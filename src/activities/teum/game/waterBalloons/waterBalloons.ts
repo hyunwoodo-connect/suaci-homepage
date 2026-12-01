@@ -58,6 +58,8 @@ const POP_SECONDS = 0.14,
   POP_SWELL = 0.5,
   POP_DROPS = 32,
   POP_SPEED = 11;
+/** 목표를 채울 때 함께 터지는 남은 물풍선 하나의 물방울 수 — 멀리 있어 조금만(물방울 묶음이 방금 먹은 것의 물방울을 덮어쓰지 않게) */
+const REST_DROPS = 8;
 /** 다시 놓일 때: 차례마다 이만큼(초) 늦게, 이 시간(초) 동안 통 하고 자란다 */
 const RETURN_STAGGER = 0.07,
   GROW_SECONDS = 0.45;
@@ -132,10 +134,11 @@ export class WaterBalloons implements Thing {
         pop: 0,
       };
     });
-    // 먹으면 성공인 수: 지도가 정한다. 없거나 맞지 않는 값(0 이하·뜬 수보다 큼)이면 전부
+    // 먹으면 성공인 수: 지도가 정한다. 없거나 맞지 않는 값(0 이하·뜬 수보다 큼·정수 아님)이면 전부
     const total = this.list.length,
       asked = s.map.waterBalloonGoal ?? total,
-      goal = asked >= 1 && asked <= total ? asked : total;
+      isUsable = Number.isInteger(asked) && asked >= 1 && asked <= total,
+      goal = isUsable ? asked : total;
     this.round = new BalloonRound(total, goal);
     this.centres = this.list.map((b) => b.centre);
     this.away = this.list.map(() => false);
@@ -306,7 +309,7 @@ export class WaterBalloons implements Thing {
       if (eaten[i]) return;
       b.pop = POP_SECONDS;
       this.away[i] = true;
-      this.splash.burst(b.centre, b.v, BALLOON_TINT, POP_DROPS, POP_SPEED);
+      this.splash.burst(b.centre, b.v, BALLOON_TINT, REST_DROPS, POP_SPEED);
     });
   }
 

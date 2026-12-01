@@ -437,8 +437,24 @@ describe("목표 수가 물풍선 수보다 적은 지도", () => {
     expect([w.game.round.count, w.popped.length]).toEqual([2, 2]);
   });
 
-  it("목표 수가 물풍선 수보다 크거나 0 이하 → 있는 만큼(전부)으로 본다", () => {
-    expect([playing(9).game.round.goal, playing(0).game.round.goal]).toEqual([3, 3]);
+  it("목표 수가 물풍선 수보다 크거나 0 이하이거나 정수가 아니면 → 있는 만큼(전부)으로 본다", () => {
+    const goals = [9, 0, 1.5].map((asked) => playing(asked).game.round.goal);
+    expect(goals).toEqual([3, 3, 3]);
+  });
+
+  it("성공한 뒤 한 번 더 → 먹지 않고 남았던 것까지 모두 다시 뜬다", () => {
+    const w = playing(2);
+    w.jumpTo(w.game, 0);
+    w.frame();
+    w.jumpTo(w.game, 1);
+    w.frame();
+    for (let i = 0; i < 60; i++) w.frame();
+    const afterClear = afloat(w.scene);
+    w.game.playAgain();
+    // 물풍선 자리에서 비켜난 뒤(그 자리에 있으면 벗어날 때까지 나오지 않는다) 차례로 돌아온다
+    w.player.goHome();
+    for (let i = 0; i < 60; i++) w.frame();
+    expect([afterClear, afloat(w.scene)]).toEqual([0, 3]);
   });
 
   it("한 번 더 → 남았던 것까지 모두 돌아오고 개수판이 0 / 목표 수", () => {
