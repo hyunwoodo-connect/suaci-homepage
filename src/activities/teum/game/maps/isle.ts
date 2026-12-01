@@ -9,6 +9,12 @@ import { V78_MAP } from "./v78";
 const LAND: MapLand = { dist: 225.8, bear: 225, reach: 90 };
 
 /**
+ * 먹으면 성공인 수: 뜬 열 개 가운데 어느 것이든 여섯 개. 열 개를 다 찾아 먹는 것은 힘들다 —
+ * 마을을 다 돌지 않아도, 높은 로켓 길 같은 어려운 자리를 건너뛰어도 채워진다
+ */
+const WATER_BALLOON_GOAL = 6;
+
+/**
  * 물풍선 열 개: 숨기지 않고 놀이기구가 데려다주는 자리에 둔다 — 놀이기구를 타면 그 궤적이 풍선을 지난다
  * (자리와 높이는 놀이기구를 하나씩 타 보고 잰 궤적 위). 마을마다 두셋, 마을 사이 길목에 둘.
  * 가만히 머물러야 닿는 자리(상승 기류 높은 곳)는 쓰지 않는다 — 날던 그대로 지나가며 먹는다
@@ -44,4 +50,5 @@ export const ISLE_MAP: GameMap = {
   ...cutToLand(V78_MAP, LAND),
   name: "isle",
   waterBalloons: WATER_BALLOONS,
+  waterBalloonGoal: WATER_BALLOON_GOAL,
 };

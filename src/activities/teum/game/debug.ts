@@ -52,7 +52,9 @@ interface Probe {
 /** 시험 창구가 돌려주는 물풍선 놀이의 지금 */
 interface WaterBalloonsProbe {
   eaten: number;
+  /** 지도에 뜬 수와, 그 가운데 먹으면 성공인 수 */
   total: number;
+  goal: number;
   seconds: number;
   stage: string;
   list: { v: number[]; alt: number; eaten: boolean }[];
@@ -213,11 +215,12 @@ function createProbe(g: Game, firstScreen: readonly string[]): Probe {
 // 물풍선 놀이의 지금. 자리는 행성 위 단위 벡터, alt 는 그 자리 땅 위 높이(m, 지도 값)
 function waterBalloonsOf(g: Game): WaterBalloonsProbe {
   const wb = g.waterBalloons;
-  if (!wb) return { eaten: 0, total: 0, seconds: 0, stage: "none", list: [] };
+  if (!wb) return { eaten: 0, total: 0, goal: 0, seconds: 0, stage: "none", list: [] };
   const round = wb.round;
   return {
     eaten: round.count,
     total: round.total,
+    goal: round.goal,
     seconds: n6(round.seconds),
     stage: round.stage,
     list: wb.list.map((b, i) => ({ v: v6(b.v), alt: n6(b.alt), eaten: round.eaten[i] })),

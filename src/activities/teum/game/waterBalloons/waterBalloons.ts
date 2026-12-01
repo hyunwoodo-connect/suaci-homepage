@@ -132,8 +132,11 @@ export class WaterBalloons implements Thing {
         pop: 0,
       };
     });
-    const total = this.list.length;
-    this.round = new BalloonRound(total);
+    // 먹으면 성공인 수: 지도가 정한다. 없거나 맞지 않는 값(0 이하·뜬 수보다 큼)이면 전부
+    const total = this.list.length,
+      asked = s.map.waterBalloonGoal ?? total,
+      goal = asked >= 1 && asked <= total ? asked : total;
+    this.round = new BalloonRound(total, goal);
     this.centres = this.list.map((b) => b.centre);
     this.away = this.list.map(() => false);
     const bodyGeo = createBalloonGeometry(),
@@ -145,11 +148,11 @@ export class WaterBalloons implements Thing {
     s.scene.add(this.bodies);
     this.splash = new Splash(s.scene, rng);
     this.hud = new WaterBalloonHud(parent);
-    this.hud.setCount(0, total);
+    this.hud.setCount(0, goal);
     const round = this.round;
     // 터지는 것을 다 보여 준 뒤에 판이 끝났다고 알린다 — 그다음 화면(랜덤박스)은 놀이를 연 쪽이 얹는다
     this.finale = new BalloonFinale(s, this.splash, rng, () =>
-      s.events.emit("waterBalloonsFinished", { total: round.total, seconds: round.seconds }),
+      s.events.emit("waterBalloonsFinished", { goal: round.goal, seconds: round.seconds }),
     );
   }
 
@@ -161,7 +164,7 @@ export class WaterBalloons implements Thing {
       b.age = -i * RETURN_STAGGER;
       b.pop = 0;
     });
-    this.hud.setCount(0, this.round.total);
+    this.hud.setCount(0, this.round.goal);
   }
 
   /** 계속 놀기: 물풍선도 화면도 치우고 떠다니기만 한다(섬은 라임으로 물든 채다) */
@@ -172,7 +175,7 @@ export class WaterBalloons implements Thing {
     this.hud.close();
   }
 
-  /** 둥실거리고, 닿으면 터지고, 다 먹으면 축하하고 성공 판을 띄운다 */
+  /** 둥실거리고, 닿으면 터지고, 목표 수를 채우면 남은 것까지 터뜨리고 축하한다 */
   update(f: Frame) {
     const { player, hud } = this.s;
     this.hud.setHidden(hud.isInStudio);
@@ -211,17 +214,20 @@ export class WaterBalloons implements Thing {
     if (this.greetIn <= 0 || hud.isInStudio) return;
     this.greetIn -= f.dt;
     if (this.greetIn > 0) return;
-    hud.say(`물풍선 ${this.round.total}개를 다 먹으면 성공이에요`, GREET_SECONDS);
+    hud.say(`물풍선 ${this.round.goal}개를 먹으면 성공이에요`, GREET_SECONDS);
   }
 
-  // 물풍선마다 이번 프레임의 자리·크기를 정해 묶음의 앞 칸부터 채운다(먹힌 것·아직 안 나온 것은 칸을 쓰지 않는다)
+  // 물풍선마다 이번 프레임의 자리·크기를 정해 묶음의 앞 칸부터 채운다(먹힌 것·아직 안 나온 것은 칸을 쓰지 않는다).
+  // 목표 수를 채운 뒤에는 남은 것도 먹힌 것처럼 터져 사라진다
   private float(f: Frame) {
     const { dt, time } = f,
-      eaten = this.round.eaten,
+      round = this.round,
+      eaten = round.eaten,
+      isOpen = round.isOpen,
       P = this.s.player.P;
     let bodyN = 0;
     this.list.forEach((b, i) => {
-      const isEaten = eaten[i];
+      const isEaten = eaten[i] || !isOpen;
       if (!isEaten) {
         // 나올 차례가 됐어도 내가 그 자리에 있으면 벗어날 때까지 기다린다
         const next = b.age + dt,
@@ -272,24 +278,36 @@ export class WaterBalloons implements Thing {
     this.before.copy(P);
   }
 
-  // 터진다: 물방울이 튀고, 수가 오르고, 마지막이면 축하가 시작된다
+  // 터진다: 물방울이 튀고, 수가 오르고, 목표 수를 채웠으면 남은 것도 함께 터지며 축하가 시작된다
   private pop(i: number) {
     const round = this.round;
     if (!round.eat(i)) return;
     const { events, fx } = this.s,
       b = this.list[i],
       count = round.count,
-      total = round.total;
+      goal = round.goal;
     b.pop = POP_SECONDS;
     this.away[i] = true;
     // 물풍선 소리를 빛 방울보다 먼저 알린다 — 빛 방울의 울림이 같은 소리를 먼저 잡으면 먹은 수만큼 높인 음이 묻힌다
-    events.emit("waterBalloonPopped", { count, total });
+    events.emit("waterBalloonPopped", { count, goal });
     this.splash.burst(b.centre, b.v, BALLOON_TINT, POP_DROPS, POP_SPEED);
     fx.burst(b.centre, 10, 9);
-    this.hud.setCount(count, total);
+    this.hud.setCount(count, goal);
     if (round.stage !== "cleared") return;
+    this.popRest();
     events.emit("waterBalloonsCleared", { seconds: round.seconds });
     this.finale.start(b.v);
+  }
+
+  // 목표 수를 채운 순간 남은 물풍선도 물방울을 튀기며 터진다(수는 오르지 않는다) — 판이 끝났는데 떠 있으면 더 먹어야 하는 줄 안다
+  private popRest() {
+    const eaten = this.round.eaten;
+    this.list.forEach((b, i) => {
+      if (eaten[i]) return;
+      b.pop = POP_SECONDS;
+      this.away[i] = true;
+      this.splash.burst(b.centre, b.v, BALLOON_TINT, POP_DROPS, POP_SPEED);
+    });
   }
 
   // 화면에 보이는 남은 물풍선마다 그 위에 핀을 얹고, 가장 가까운 것이 화면 밖이면 그쪽 가장자리에 화살표를 둔다

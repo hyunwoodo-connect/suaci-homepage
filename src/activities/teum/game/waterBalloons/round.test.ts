@@ -106,3 +106,42 @@ describe("BalloonRound 한 번 더·계속 놀기", () => {
     ]);
   });
 });
+
+describe("BalloonRound 목표 수", () => {
+  it("목표를 주지 않으면 → 물풍선을 다 먹어야 성공", () => {
+    const round = new BalloonRound(3);
+    round.eat(0);
+    round.eat(1);
+    expect([round.goal, round.stage]).toEqual([3, "running"]);
+  });
+
+  it("목표가 물풍선 수보다 적다 → 어느 것이든 그 수만큼 먹으면 성공", () => {
+    const round = new BalloonRound(5, 2);
+    round.eat(4);
+    const afterOne = round.stage;
+    round.eat(1);
+    expect([afterOne, round.stage, round.count]).toEqual(["running", "cleared", 2]);
+  });
+
+  it("성공한 뒤 → 남은 물풍선은 더 먹지 못하고 시계도 멈춘다", () => {
+    const round = new BalloonRound(5, 2);
+    round.eat(0);
+    round.tick(1);
+    round.eat(1);
+    round.tick(3);
+    expect([round.eat(2), round.count, round.seconds]).toEqual([false, 2, 1]);
+  });
+
+  it("한 번 더 → 남았던 것까지 모두 돌아오고 다시 목표 수만큼", () => {
+    const round = new BalloonRound(5, 2);
+    round.eat(0);
+    round.eat(1);
+    round.restart();
+    round.eat(3);
+    expect([round.stage, round.count, round.eaten]).toEqual([
+      "running",
+      1,
+      [false, false, false, true, false],
+    ]);
+  });
+});
