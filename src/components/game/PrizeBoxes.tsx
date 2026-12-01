@@ -95,6 +95,12 @@ interface ClearSceneProps {
 
 /** 해결: 라임 한 장에 펑 + clear!, 박스들이 떨어진다. 어느 박스를 눌러도 첫 박스부터 연다 */
 function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
+  // 박스마다 읽는 이름("랜덤박스 1 열기")
+  const openLabels: string[] = [];
+  for (let n = 1; n <= count; n++) {
+    const openLabel = fillLabel(GAME_LABELS.openBox, { n });
+    openLabels.push(openLabel);
+  }
   return (
     <div className="absolute inset-0 flex flex-col items-center bg-lime text-ink">
       <div className="relative mt-[12dvh] flex size-[min(88vw,420px)] items-center justify-center">
@@ -115,11 +121,11 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
       </div>
       <div className="mt-auto mb-[24px] flex flex-col items-center gap-[12px]">
         <div className="flex items-end justify-center gap-[8px]">
-          {Array.from({ length: count }, (_, i) => (
+          {openLabels.map((openLabel, i) => (
             <button
               key={i}
               type="button"
-              aria-label={fillLabel(GAME_LABELS.openBox, { n: i + 1 })}
+              aria-label={openLabel}
               onClick={onOpen}
               className="size-[min(28vw,112px)] animate-[game-drop_0.6s_cubic-bezier(.3,1.4,.5,1)_both] cursor-pointer border-0 bg-transparent p-0 motion-reduce:animate-none"
               style={{ animationDelay: `${0.25 + i * 0.12}s` }}

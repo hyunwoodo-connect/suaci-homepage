@@ -23,8 +23,13 @@ export function usePrizePicture(prize: BoxPrize): string | null {
     loadAvatarManifest()
       .then((manifest) => {
         if (cancelled) return;
-        const url =
-          avatarAssetUrl(manifest, thumbKey(item)) ?? avatarAssetUrl(manifest, printKey(item));
+        // 옷장 칸 그림이 없으면(무늬) 무늬 그림으로
+        const thumb = thumbKey(item);
+        let url = avatarAssetUrl(manifest, thumb);
+        if (url === null) {
+          const print = printKey(item);
+          url = avatarAssetUrl(manifest, print);
+        }
         setPicture({ item, url });
       })
       .catch(() => {});

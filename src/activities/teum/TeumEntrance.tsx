@@ -79,7 +79,8 @@ function Stage({ title, eventId, activityId }: StageProps) {
           onProgress: setProgress,
           locks: () => lockedPrizes(listBoxPlans()),
           onClear({ seconds }) {
-            recordClear({ eventId, activityId, at: Date.now(), seconds });
+            const at = Date.now();
+            recordClear({ eventId, activityId, at, seconds });
             // 깬 순간 박스를 다 뽑아 받은 옷을 남긴다 — 옷장이 바로 풀린다
             const boxPlan = getBoxPlan(eventId);
             const drawn = boxPlan ? drawBoxes(boxPlan) : [];

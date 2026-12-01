@@ -35,7 +35,9 @@ export default function GameIntro({
   onStart,
 }: GameIntroProps) {
   const isReady = progress >= 1;
-  const percent = Math.round(Math.min(1, progress) * 100);
+  const filled = Math.min(1, progress),
+    hundredth = filled * 100,
+    percent = Math.round(hundredth);
   const goalName = fillLabel(GAME_LABELS.goal, { goal: goal.name, count: goal.count, boxes });
   return (
     <div className="absolute inset-0 z-10 flex flex-col items-center bg-lime px-[16px] text-ink select-none">
