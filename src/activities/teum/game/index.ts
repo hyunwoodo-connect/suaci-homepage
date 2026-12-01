@@ -17,7 +17,7 @@ interface StartOptions {
   onProgress?: (ratio: number) => void;
   /** 아직 받지 못한 옷(지금 — 옷장이 그 칸을 잠근다). 놀이를 깨면 줄어든다 */
   locks: () => Locks;
-  /** 놀이를 깼다(물풍선을 다 먹은 순간 — 걸린 시간). 한 번 더 해서 또 깨면 또 알린다 */
+  /** 놀이를 깼다(물풍선을 목표 수만큼 먹은 순간 — 걸린 시간). 한 번 더 해서 또 깨면 또 알린다 */
   onClear: (result: { seconds: number }) => void;
   /** 깬 뒤 터지는 것까지 다 보여 줬다 — 여는 쪽이 이때 랜덤박스를 얹는다 */
   onFinished: () => void;

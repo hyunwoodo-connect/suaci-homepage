@@ -111,13 +111,13 @@ export class WaterBalloonHud {
     parent.append(this.root);
   }
 
-  /** 먹은 수를 적는다. 먹은 만큼 알약이 왼쪽부터 라임으로 차고(다 먹으면 온통 라임), 수가 올랐으면 통 하고 커졌다 돌아온다 */
-  setCount(count: number, total: number) {
-    this.countText.textContent = `${count} / ${total}`;
-    const share = (count / total) * 100,
+  /** 먹은 수를 적는다(goal: 먹으면 성공인 수). 먹은 만큼 알약이 왼쪽부터 라임으로 차고(목표를 채우면 온통 라임), 수가 올랐으면 통 하고 커졌다 돌아온다 */
+  setCount(count: number, goal: number) {
+    this.countText.textContent = `${count} / ${goal}`;
+    const share = (count / goal) * 100,
       filled = Math.round(share);
     this.pill.style.background = `linear-gradient(90deg, ${LIME} ${filled}%, ${PAPER} ${filled}%)`;
-    const spoken = `물풍선 ${total}개 가운데 ${count}개`;
+    const spoken = `물풍선 ${goal}개 가운데 ${count}개`;
     this.pill.setAttribute("aria-label", spoken);
     if (count > this.count) {
       this.bump = BUMP_SECONDS;

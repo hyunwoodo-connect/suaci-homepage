@@ -29,7 +29,7 @@ const SPOTS: readonly WaterBalloonSpot[] = [
   { dist: 60, bear: 200, alt: 3 },
 ];
 
-function world(spots: readonly WaterBalloonSpot[] | undefined) {
+function world(spots: readonly WaterBalloonSpot[] | undefined, goal?: number) {
   const terrain = new Terrain(7, { flowers: 0, mounds: 0, clouds: 0 }, []);
   const events = new GameEvents();
   const player = new Player(terrain, events);
@@ -42,7 +42,7 @@ function world(spots: readonly WaterBalloonSpot[] | undefined) {
     domBefore = parent.childElementCount;
   const s = {
     scene,
-    map: { waterBalloons: spots } as GameMap,
+    map: { waterBalloons: spots, waterBalloonGoal: goal } as GameMap,
     events,
     terrain,
     player,
@@ -73,7 +73,7 @@ function world(spots: readonly WaterBalloonSpot[] | undefined) {
     player.teleport(b.v, null, b.alt - S.hover);
   };
   /** 판이 끝났다고 알린 것(터지는 것까지 다 보여 준 뒤) */
-  const finished: { total: number; seconds: number }[] = [];
+  const finished: { goal: number; seconds: number }[] = [];
   s.events.on("waterBalloonsFinished", (e) => finished.push(e));
   const counter = () => parent.querySelector('[role="status"]')?.textContent;
   return {
@@ -94,9 +94,18 @@ function world(spots: readonly WaterBalloonSpot[] | undefined) {
   };
 }
 
-/** 물풍선이 있는 세계(놀이가 꼭 만들어진다) */
-function playing() {
-  const w = world(SPOTS);
+/** 지금 그려지는 물풍선 수(물풍선 묶음에 채운 칸) */
+function afloat(scene: THREE.Scene): number {
+  const bodies = scene.children.find(
+    (c): c is THREE.InstancedMesh =>
+      c instanceof THREE.InstancedMesh && c.geometry instanceof THREE.LatheGeometry,
+  );
+  return bodies?.count ?? 0;
+}
+
+/** 물풍선이 있는 세계(놀이가 꼭 만들어진다). goal: 먹으면 성공인 수(없으면 전부) */
+function playing(goal?: number) {
+  const w = world(SPOTS, goal);
   return { ...w, game: w.game! };
 }
 
@@ -139,7 +148,7 @@ describe("물풍선 먹기", () => {
     w.frame();
     expect([w.game.round.eaten, w.popped, w.counter()]).toEqual([
       [true, false, false],
-      [{ count: 1, total: 3 }],
+      [{ count: 1, goal: 3 }],
       "1 / 3",
     ]);
   });
@@ -233,7 +242,7 @@ describe("물풍선 성공 뒤", () => {
 
   it("조금 뒤 → 판이 끝났다고 한 번 알린다(먹은 수·걸린 시간)", () => {
     const w = cleared();
-    expect(w.finished).toEqual([{ total: 3, seconds: w.game.round.seconds }]);
+    expect(w.finished).toEqual([{ goal: 3, seconds: w.game.round.seconds }]);
   });
 
   it("한 번 더 → 수·시계가 0 으로, 몸은 그 자리 그대로", () => {
@@ -261,7 +270,7 @@ describe("물풍선 성공 뒤", () => {
     w.frame();
     expect([w.game.round.eaten, w.popped.at(-1)]).toEqual([
       [false, false, true],
-      { count: 1, total: 3 },
+      { count: 1, goal: 3 },
     ]);
   });
 
@@ -379,7 +388,7 @@ describe("물풍선 화면 숨기기·치우기", () => {
     for (let i = 0; i < 60; i++) w.frame();
     expect([during, w.hud.hint.textContent]).toEqual([
       "정처 없이 떠다니세요",
-      "물풍선 3개를 다 먹으면 성공이에요",
+      "물풍선 3개를 먹으면 성공이에요",
     ]);
   });
 
@@ -390,6 +399,75 @@ describe("물풍선 화면 숨기기·치우기", () => {
     expect([w.scene.children.length, w.parent.childElementCount]).toEqual([
       w.sceneBefore,
       w.domBefore,
+    ]);
+  });
+});
+
+describe("목표 수가 물풍선 수보다 적은 지도", () => {
+  it("만들면 → 물풍선은 지도에 있는 대로 다 뜨고, 개수판은 목표 수를 센다", () => {
+    const w = playing(2);
+    expect([w.game.list.length, w.game.round.goal, w.counter()]).toEqual([3, 2, "0 / 2"]);
+  });
+
+  it("목표 수만큼 먹으면 → 성공을 알리고, 남은 물풍선도 함께 터져 사라진다", () => {
+    const w = playing(2);
+    w.jumpTo(w.game, 2);
+    w.frame();
+    w.jumpTo(w.game, 0);
+    w.frame();
+    const stage = w.game.round.stage;
+    // 터지는 시간이 지나면 남은 것까지 묶음에서 빠진다
+    for (let i = 0; i < 60; i++) w.frame();
+    expect([stage, w.cleared.length, w.popped.at(-1), afloat(w.scene)]).toEqual([
+      "cleared",
+      1,
+      { count: 2, goal: 2 },
+      0,
+    ]);
+  });
+
+  it("성공한 뒤 남았던 자리에 닿아도 → 더 먹지 않는다", () => {
+    const w = playing(2);
+    w.jumpTo(w.game, 0);
+    w.frame();
+    w.jumpTo(w.game, 1);
+    w.frame();
+    w.jumpTo(w.game, 2);
+    w.frame();
+    expect([w.game.round.count, w.popped.length]).toEqual([2, 2]);
+  });
+
+  it("목표 수가 물풍선 수보다 크거나 0 이하이거나 정수가 아니면 → 있는 만큼(전부)으로 본다", () => {
+    const goals = [9, 0, 1.5].map((asked) => playing(asked).game.round.goal);
+    expect(goals).toEqual([3, 3, 3]);
+  });
+
+  it("성공한 뒤 한 번 더 → 먹지 않고 남았던 것까지 모두 다시 뜬다", () => {
+    const w = playing(2);
+    w.jumpTo(w.game, 0);
+    w.frame();
+    w.jumpTo(w.game, 1);
+    w.frame();
+    for (let i = 0; i < 60; i++) w.frame();
+    const afterClear = afloat(w.scene);
+    w.game.playAgain();
+    // 물풍선 자리에서 비켜난 뒤(그 자리에 있으면 벗어날 때까지 나오지 않는다) 차례로 돌아온다
+    w.player.goHome();
+    for (let i = 0; i < 60; i++) w.frame();
+    expect([afterClear, afloat(w.scene)]).toEqual([0, 3]);
+  });
+
+  it("한 번 더 → 남았던 것까지 모두 돌아오고 개수판이 0 / 목표 수", () => {
+    const w = playing(2);
+    w.jumpTo(w.game, 0);
+    w.frame();
+    w.jumpTo(w.game, 1);
+    w.frame();
+    w.game.playAgain();
+    expect([w.game.round.stage, w.game.round.eaten, w.counter()]).toEqual([
+      "waiting",
+      [false, false, false],
+      "0 / 2",
     ]);
   });
 });

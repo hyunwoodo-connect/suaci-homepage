@@ -47,7 +47,9 @@ export function keepPrizes(prizes: readonly BoxPrize[]): boolean {
   const owned = readOwned();
   for (const prize of prizes) if (prize.kind === "item") owned.add(prize.item);
   try {
-    localStorage.setItem(PRIZES_KEY, JSON.stringify({ v: 1, items: [...owned] }));
+    const items = [...owned],
+      text = JSON.stringify({ v: 1, items });
+    localStorage.setItem(PRIZES_KEY, text);
     return true;
   } catch {
     return false;

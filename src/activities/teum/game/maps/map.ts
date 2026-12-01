@@ -185,8 +185,10 @@ export interface GameMap {
   brand: BrandMap;
   /** 뭍과 바다. 없으면 온 행성이 뭍 */
   land?: MapLand;
-  /** 물풍선 놀이: 이 자리의 물풍선을 다 먹으면 성공. 없으면 놀이 없이 떠다니기만 한다 */
+  /** 물풍선 놀이: 이 자리에 물풍선이 뜬다. 없으면 놀이 없이 떠다니기만 한다 */
   waterBalloons?: readonly WaterBalloonSpot[];
+  /** 그 가운데 먹으면 성공인 수(어느 것이든). 없으면 다 먹어야 성공 */
+  waterBalloonGoal?: number;
 }
 
 /** span 안에서 roll(0..1) 만큼의 값 */

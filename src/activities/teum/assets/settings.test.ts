@@ -99,14 +99,14 @@ describe("설정 표", () => {
 });
 
 describe("물풍선 소리", () => {
-  // count 개째(모두 total 개)를 먹을 때 내는 소리들
-  const cuesFor = (count: number, total: number): readonly SoundCue[] => {
+  // count 개째(goal 개를 먹으면 성공)를 먹을 때 내는 소리들
+  const cuesFor = (count: number, goal: number): readonly SoundCue[] => {
     const rule = SOUND_EFFECTS.waterBalloonPopped;
-    const cues = typeof rule === "function" ? rule({ count, total }) : rule;
+    const cues = typeof rule === "function" ? rule({ count, goal }) : rule;
     return Array.isArray(cues) ? cues : [];
   };
-  const ringRate = (count: number, total: number) =>
-    cuesFor(count, total).find((cue) => cue.key === "snd_ring")?.rate;
+  const ringRate = (count: number, goal: number) =>
+    cuesFor(count, goal).find((cue) => cue.key === "snd_ring")?.rate;
 
   it("먹을 때마다 → 물소리와 울림을 같이 낸다", () => {
     expect(cuesFor(1, 10).map((cue) => cue.key)).toEqual(["snd_splash", "snd_ring"]);

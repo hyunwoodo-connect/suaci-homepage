@@ -318,9 +318,9 @@ export const SOUND_EFFECTS: SoundTable = {
     last
       ? { key: "snd_up", volume: 0.5, rate: 1.25 }
       : { key: "snd_pick", volume: 0.32, rate: 1 + 0.12 * step, gap: 0.03 },
-  // 물풍선: 터지는 물소리에, 먹은 수만큼 조금씩 높아지는 울림(첫 개 0.9 → 마지막 1.5)
-  waterBalloonPopped: ({ count, total }) => {
-    const rest = total - 1,
+  // 물풍선: 터지는 물소리에, 먹은 수만큼 조금씩 높아지는 울림(첫 개 0.9 → 목표를 채우는 것 1.5)
+  waterBalloonPopped: ({ count, goal }) => {
+    const rest = goal - 1,
       steps = Math.max(1, rest),
       progress = (count - 1) / steps;
     return [
