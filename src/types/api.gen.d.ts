@@ -928,6 +928,28 @@ export interface ProductSummary {
   status: ProductStatus
 }
 
+// ── src/domains/return-address/return-address.types.ts
+
+/** 보낼 곳 — 손님이 보는 세 칸(`GET /return-address`, 접수 메일) */
+export interface ReturnAddressView {
+  recipient: string
+  phone: string
+  address: string
+}
+
+/** 관리 툴의 회수 주소(`GET`·`PUT /admin/return-address`) */
+export interface ReturnAddressAdminView extends ReturnAddressView {
+  /** 한 번도 바꾼 적 없어 사업자등록 주소를 쓰는 중 */
+  isDefault: boolean
+  /** 마지막으로 바꾼 사람·때. 기본값이면 없다 */
+  changedBy?: string
+  changedAt?: number
+  changedDtm?: string
+}
+
+/** `PUT /admin/return-address` 입력 */
+export type SetReturnAddressInput = ReturnAddressView
+
 // ── src/domains/sales/sales.types.ts
 
 /** SSM 에서 읽은 판매 설정 원문. 파라미터를 안 만들었으면 시작 시각이 없고 허용 목록이 비어 있다 — 배포만으로는 아무것도 막지 않는다 */

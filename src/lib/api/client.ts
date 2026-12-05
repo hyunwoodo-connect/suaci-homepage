@@ -24,6 +24,7 @@ import type {
   CreateExchangeRequest,
   RefundPreview,
   RefundPreviewRequest,
+  ReturnAddress,
   ChangeShippingAddressRequest,
   ApiPage,
   PageParams,
@@ -72,6 +73,8 @@ export interface ApiClient {
   createExchange(orderId: string, r: CreateExchangeRequest): Promise<Claim>;
   /** 신청 상태(requested)인 반품·교환을 손님이 거둔다 */
   withdrawClaim(orderId: string, claimId: string): Promise<Claim>;
+  /** 반품·교환 상품을 보낼 곳(공개) — 주문 상세가 상품을 기다리는 반품·교환 옆에 보여 준다 */
+  getReturnAddress(): Promise<ReturnAddress>;
   /** 결제 뒤 상품 준비 전 주문의 배송지를 손님 배송지 목록의 하나로 바꾼다 */
   changeShippingAddress(orderId: string, r: ChangeShippingAddressRequest): Promise<Order>;
 }

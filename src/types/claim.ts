@@ -22,3 +22,5 @@ export type CreateExchangeRequest = Api.RequestExchangeInput;
 export type RefundPreviewRequest = Api.RefundPreviewInput;
 /** 환불 금액 미리 보기 — 서버가 신청을 만들 때와 같은 계산으로 낸 금액 */
 export type RefundPreview = Api.RefundPreviewView;
+/** 반품·교환 상품을 보낼 곳(받는 분·연락처·주소) — 관리 툴에서 바꾸고, 바꾼 적 없으면 사업자등록 주소 */
+export type ReturnAddress = Api.ReturnAddressView;

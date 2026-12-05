@@ -17,6 +17,7 @@ const {
   createReturn,
   createExchange,
   withdrawClaim,
+  getReturnAddress,
   listAddresses,
   changeShippingAddress,
 } = vi.hoisted(() => ({
@@ -29,6 +30,7 @@ const {
   createReturn: vi.fn(),
   createExchange: vi.fn(),
   withdrawClaim: vi.fn(),
+  getReturnAddress: vi.fn(),
   listAddresses: vi.fn(),
   changeShippingAddress: vi.fn(),
 }));
@@ -46,6 +48,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       createReturn,
       createExchange,
       withdrawClaim,
+      getReturnAddress,
       listAddresses,
       changeShippingAddress,
       logout: vi.fn(),
@@ -108,6 +111,13 @@ const ORDER: Order = {
 };
 
 /** 결제 대기 주문 */
+/** 관리 툴에서 바꾼 회수 주소 */
+const RETURN_ADDRESS = {
+  recipient: "수아시 반품",
+  phone: "042-123-4567",
+  address: "대전 유성구 새 사무실 1, 3층",
+};
+
 const PENDING: Order = {
   ...ORDER,
   state: "awaitingPayment",
@@ -179,6 +189,62 @@ describe("주문 상세", () => {
     listClaims.mockResolvedValue([]);
     previewRefund.mockResolvedValue(FULL_REFUND);
     getMe.mockResolvedValue({ userId: "u1", name: "지우", email: "" });
+    getReturnAddress.mockResolvedValue(RETURN_ADDRESS);
+  });
+
+  describe("보내실 곳 — 손님이 상품을 보내야 하는 반품·교환 옆", () => {
+    const requestedReturn = {
+      claimId: "r1",
+      orderId: "o1",
+      type: "return",
+      status: "requested",
+      reasonCode: "상품하자",
+      lines: [{ lineId: "l1", productId: "p1", variantId: "v1", quantity: 1 }],
+      refundAmount: 31000,
+      refundedShipping: 3000,
+      returnShippingFee: 0,
+      photoCount: 0,
+      createdAt: 0,
+      createdDtm: "",
+    } as const;
+    const delivered = { ...ORDER, state: "returnInProgress", deliveredAt: Date.now() } as const;
+
+    it("신청한 반품(회수 송장 없음) → 받는 분·연락처·주소, 방법은 메일로 안내", async () => {
+      signIn();
+      getOrder.mockResolvedValue(delivered);
+      listClaims.mockResolvedValue([requestedReturn]);
+      await renderPage();
+      expect(await screen.findByText("보내실 곳")).toBeTruthy();
+      expect(screen.getByText("수아시 반품 · 042-123-4567")).toBeTruthy();
+      expect(screen.getByText("대전 유성구 새 사무실 1, 3층")).toBeTruthy();
+      expect(screen.getByText(/보내는 방법은 메일로 안내해 드려요/)).toBeTruthy();
+    });
+
+    it("회사가 회수를 접수함(회수 송장 있음) → 보낼 곳을 받지도 보이지도 않는다", async () => {
+      signIn();
+      getOrder.mockResolvedValue(delivered);
+      listClaims.mockResolvedValue([
+        {
+          ...requestedReturn,
+          pickupCarrier: "kr.cjlogistics",
+          pickupTrackingNumber: "123412341234",
+        },
+      ]);
+      await renderPage();
+      expect(screen.getByText("회수 송장")).toBeTruthy();
+      expect(screen.queryByText("보내실 곳")).toBeNull();
+      expect(getReturnAddress).not.toHaveBeenCalled();
+    });
+
+    it("보낼 곳을 못 받음 → 줄은 그대로, 보낼 곳 칸만 없다", async () => {
+      signIn();
+      getOrder.mockResolvedValue(delivered);
+      listClaims.mockResolvedValue([requestedReturn]);
+      getReturnAddress.mockRejectedValue(new Error("down"));
+      await renderPage();
+      expect(screen.getByText(/보내는 방법은 메일로 안내해 드려요/)).toBeTruthy();
+      expect(screen.queryByText("보내실 곳")).toBeNull();
+    });
   });
 
   it("로그인 안 했으면 뼈대에 멈추지 않고 로그인 버튼", async () => {
@@ -984,7 +1050,7 @@ describe("주문 상세", () => {
       expect(screen.queryByRole("button", { name: "반품 신청" })).toBeNull();
       expect(screen.getByText("반품 신청됨")).toBeTruthy();
       expect(screen.getByText("반품 배송비 ₩3,000 차감")).toBeTruthy();
-      expect(screen.getByText(/보내실 곳과 방법을 메일로 안내해 드려요/)).toBeTruthy();
+      expect(screen.getByText(/보내는 방법은 메일로 안내해 드려요/)).toBeTruthy();
     });
 
     it("교환 새 제품 발송 → '교환 상품 발송'·택배사·송장·배송 조회(새 탭), 금액 대신 수량", async () => {

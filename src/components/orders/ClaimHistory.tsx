@@ -7,13 +7,14 @@ import { useLocale, useTranslations } from "next-intl";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import { api } from "@/lib/api";
-import { canWithdraw } from "@/lib/claims/rules";
+import { canWithdraw, isAwaitingItem } from "@/lib/claims/rules";
 import { formatDateKST, formatKRW, itemName } from "@/lib/format";
-import type { Claim, OrderItem } from "@/types";
+import type { Claim, OrderItem, ReturnAddress } from "@/types";
 
 import { claimErrorKey } from "./claimError";
 import { claimStatusKey, claimStatusTone } from "./claimStatus";
 import TrackingLine from "./TrackingLine";
+import { useReturnAddress } from "./useReturnAddress";
 import { useSubmitLock } from "./useSubmitLock";
 
 interface ClaimHistoryProps {
@@ -43,6 +44,9 @@ const PICKUP_STATUSES: readonly string[] = [
  */
 export default function ClaimHistory({ claims, items, onChanged }: ClaimHistoryProps) {
   const tc = useTranslations("claims");
+  // 상품을 보내야 하는 반품·교환이 있을 때만 보낼 곳을 받는다
+  const isAwaitingAny = claims.some(isAwaitingItem);
+  const returnTo = useReturnAddress(isAwaitingAny);
 
   if (claims.length === 0) return null;
 
@@ -53,7 +57,13 @@ export default function ClaimHistory({ claims, items, onChanged }: ClaimHistoryP
       </h2>
       <ul className="m-0 list-none p-0">
         {claims.map((c) => (
-          <ClaimRow key={c.claimId} claim={c} items={items} onChanged={onChanged} />
+          <ClaimRow
+            key={c.claimId}
+            claim={c}
+            items={items}
+            returnTo={returnTo}
+            onChanged={onChanged}
+          />
         ))}
       </ul>
     </section>
@@ -65,10 +75,13 @@ export default function ClaimHistory({ claims, items, onChanged }: ClaimHistoryP
 function ClaimRow({
   claim: c,
   items,
+  returnTo,
   onChanged,
 }: {
   claim: Claim;
   items: OrderItem[];
+  /** 보낼 곳 — 받기 전이거나 못 받았으면 null */
+  returnTo: ReturnAddress | null;
   onChanged: () => Promise<void>;
 }) {
   const tc = useTranslations("claims");
@@ -94,6 +107,8 @@ function ClaimRow({
   // 보상 환불은 손님이 신청한 게 아니라 회사가 돌려준 것 — 날짜 말을 바꾼다
   const dateKey = c.type === "compensation" ? "compensatedAt" : "requestedAt";
   // 모르는 상태 코드는 이름 없이(송장·조회 링크만)
+  // 손님이 상품을 보내야 하는 동안만 보낼 곳을 보인다(회사가 회수를 접수하면 회수 송장으로 바뀐다)
+  const sendTo = returnTo && isAwaitingItem(c) ? returnTo : null;
   const pickupStatusLabel =
     c.pickupStatus && PICKUP_STATUSES.includes(c.pickupStatus)
       ? tc(`pickup.status.${c.pickupStatus}`)
@@ -166,6 +181,15 @@ function ClaimRow({
           <span className="num">{tc("photos.count", { n: c.photoCount ?? 0 })}</span>
         )}
       </div>
+      {sendTo && (
+        <div className="mt-[8px] border border-line px-[12px] py-[10px] text-[13px] leading-[1.6] text-ink">
+          <p className="m-0 font-medium">{tc("returnTo.title")}</p>
+          <p className="num m-0">
+            {sendTo.recipient} · {sendTo.phone}
+          </p>
+          <p className="m-0 break-keep">{sendTo.address}</p>
+        </div>
+      )}
       {c.status === "requested" && c.type !== "cancel" && (
         <p className="m-0 mt-[6px] text-[13px] leading-[1.6] text-grey">
           {c.type === "return" ? tr("after") : te("after")}

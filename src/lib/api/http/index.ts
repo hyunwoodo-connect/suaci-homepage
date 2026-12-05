@@ -16,6 +16,7 @@ import type {
   OrderSummary,
   RefundPreview,
   RefundPreviewRequest,
+  ReturnAddress,
   ResetPasswordRequest,
   SignupRequest,
   SocialCompleteRequest,
@@ -102,6 +103,9 @@ export function createHttpClient(baseUrl?: string): ApiClient {
     },
     async getSalesStatus() {
       return unwrap(await request<Envelope<SalesStatus>>("/sales/status", { method: "GET" }));
+    },
+    async getReturnAddress() {
+      return unwrap(await request<Envelope<ReturnAddress>>("/return-address", { method: "GET" }));
     },
     async getCheckoutDefaults() {
       return unwrap(await authedRequest<Envelope<CheckoutDefaults>>("/checkout/defaults"));

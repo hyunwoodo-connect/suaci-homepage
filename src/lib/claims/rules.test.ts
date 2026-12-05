@@ -7,6 +7,7 @@ import {
   canRequestCancel,
   canRequestAfterDelivery,
   canWithdraw,
+  isAwaitingItem,
   kstDayEnd,
   remainingQty,
   returnWindow,
@@ -231,5 +232,34 @@ describe("hasRefundInFlight", () => {
     ["교환 회수 확인(돈 없음)", "exchange", "received", false],
   ] as const)("%s → %s", (_label, type, status, expected) => {
     expect(hasRefundInFlight([{ ...base, claimId: "c1", type, status }])).toBe(expected);
+  });
+});
+
+describe("isAwaitingItem", () => {
+  const base: Omit<Claim, "type" | "status"> = {
+    claimId: "c1",
+    orderId: "o1",
+    reasonCode: "상품하자",
+    lines: [],
+    refundAmount: 0,
+    refundedShipping: 0,
+    returnShippingFee: 0,
+    photoCount: 0,
+    createdAt: 0,
+    createdDtm: "",
+  };
+
+  it.each<[string, Claim, boolean]>([
+    ["신청한 반품", { ...base, type: "return", status: "requested" }, true],
+    ["신청한 교환", { ...base, type: "exchange", status: "requested" }, true],
+    [
+      "회수 송장이 붙은 반품(회사가 회수 접수)",
+      { ...base, type: "return", status: "requested", pickupTrackingNumber: "1" },
+      false,
+    ],
+    ["회수 확인한 교환", { ...base, type: "exchange", status: "received" }, false],
+    ["신청한 취소", { ...base, type: "cancel", status: "requested" }, false],
+  ])("%s → %s", (_name, claim, expected) => {
+    expect(isAwaitingItem(claim)).toBe(expected);
   });
 });

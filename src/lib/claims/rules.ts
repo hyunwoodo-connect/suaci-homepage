@@ -98,6 +98,16 @@ export function canWithdraw(claim: Claim): boolean {
   return WITHDRAWABLE.includes(claim.type) && claim.status === "requested";
 }
 
+/**
+ * 손님이 상품을 보내야 하는 반품·교환 — 신청 상태이고 회수 송장이 아직 없다(회사가 택배 회수를 접수하면 송장이 붙는다).
+ * 주문 상세가 이 줄 옆에 보낼 곳을 보여 준다. 서버의 반품 기다림 안내(`isAwaitingReturnItem`)와 같은 조건에 교환을 더했다
+ */
+export function isAwaitingItem(claim: Claim): boolean {
+  return (
+    WITHDRAWABLE.includes(claim.type) && claim.status === "requested" && !claim.pickupTrackingNumber
+  );
+}
+
 /** 취소 요청 버튼을 보일지 — 결제됨·발송 전·취소할 수량이 남음. suaci-api 가 같은 조건으로 막는다 */
 export function canRequestCancel(order: Order, claims: Claim[]): boolean {
   return (
