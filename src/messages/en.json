@@ -464,7 +464,7 @@
     "quoteCompensated": "we've already refunded the remaining amount as compensation.",
     "submit": "request return",
     "cancel": "close",
-    "after": "you'll find where to send it on your order page, and we'll email you how to send it. once it arrives and we've checked it, we refund within 3 business days.",
+    "after": "we'll show where to send it on your order page and in an email, and email you how to send it. once it arrives and we've checked it, we refund within 3 business days.",
     "returnFee": "return shipping {amount} deducted",
     "shippingBack": "includes original shipping {amount}",
     "needUnopened": "please check ‘the seal is intact and i haven't used it’ above."
@@ -482,7 +482,7 @@
     "submit": "request exchange",
     "cancel": "close",
     "qty": "{n} item(s)",
-    "after": "you'll find where to send it on your order page, and we'll email you how to send it. once we've checked the returned item, we'll send you a new one."
+    "after": "we'll show where to send it on your order page and in an email, and email you how to send it. once we've checked the returned item, we'll send you a new one."
   },
   "events": {
     "title": "Events",
