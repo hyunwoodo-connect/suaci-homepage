@@ -9,7 +9,7 @@ export const PRODUCT = {
   productId: "01M6Q9CRE26QQ23008GC0M9C0N",
   variantId: "01M6Q9CSF159ZC0FD4GMR8WDQB",
   name: "라임바질 페이셜 세럼 미스트 · take-01",
-  /** KRW 정가 — 한 곳(constants/checkout)의 임시 값을 그대로 쓴다 */
+  /** KRW 판매가 — 한 곳(constants/checkout)의 값을 그대로 쓴다 */
   price: CHECKOUT_PRICING.price,
   maxQuantity: 9,
 } as const;

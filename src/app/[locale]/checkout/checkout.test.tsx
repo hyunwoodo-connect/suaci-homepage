@@ -126,7 +126,7 @@ describe("주문서(첫 구매)", () => {
     expect(screen.queryByRole("radio")).toBeNull();
     // 같은 안내를 한 화면에 두 번 쓰지 않는다(위 한 줄만)
     expect(screen.queryByText("출시 전이라 아직 결제할 수 없어요.")).toBeNull();
-    expect(screen.getByText("₩31,000")).toBeTruthy();
+    expect(screen.getByText("₩22,900")).toBeTruthy();
     const cta = screen.getByRole("button", { name: "결제 준비 중" }) as HTMLButtonElement;
     expect(cta.disabled).toBe(true);
     expect(screen.getByRole("link", { name: "출시 알림 신청" })).toHaveAttribute("href", "/notify");
@@ -234,14 +234,14 @@ describe("주문서(첫 구매)", () => {
       orderId: "o1",
       paymentStatus: "pending",
       orderNo: "20261026-A",
-      totals: { grandTotal: 31000 },
+      totals: { grandTotal: 22900 },
     });
     await act(async () => {
       renderPage();
     });
     expect(await screen.findByText(/서울 중구 세종대로 110/)).toBeTruthy();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩31,000 결제하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩22,900 결제하기" }));
     });
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
     expect(createOrder.mock.calls[0]?.[0]).toMatchObject({
@@ -250,7 +250,7 @@ describe("주문서(첫 구매)", () => {
       metadata: { deliveryMemo: "문 앞에 놓아 주세요", channel: "web", screen: "checkout" },
     });
     expect((navigate.mock.calls[0] as string[])[0]).toBe(
-      "https://x/pay/complete?o=o1&paymentKey=mock_CARD_k1234567&orderId=20261026-A&amount=31000",
+      "https://x/pay/complete?o=o1&paymentKey=mock_CARD_k1234567&orderId=20261026-A&amount=22900",
     );
   });
 });
@@ -281,7 +281,7 @@ describe("주문서 — 이어가기 수량", () => {
     savePendingOrder({
       orderId: "o1",
       orderNo: "N",
-      amount: 56000,
+      amount: 42800,
       idempotencyKey: "ik",
       qty: 2,
       addressId: "a1",
@@ -291,7 +291,7 @@ describe("주문서 — 이어가기 수량", () => {
     await act(async () => {
       renderPage();
     });
-    expect(await screen.findByRole("button", { name: "₩56,000 결제하기" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "₩42,800 결제하기" })).toBeTruthy();
   });
 });
 
@@ -311,7 +311,7 @@ describe("주문서 — 주문을 못 만들면", () => {
     });
     await screen.findByText(/서울 중구 세종대로 110/);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩31,000 결제하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩22,900 결제하기" }));
     });
   }
 
@@ -321,7 +321,7 @@ describe("주문서 — 주문을 못 만들면", () => {
     expect(screen.getByRole("alert").textContent).toBe("품절된 상품이에요.");
     expect(navigate).not.toHaveBeenCalled();
     expect(
-      (screen.getByRole("button", { name: "₩31,000 결제하기" }) as HTMLButtonElement).disabled,
+      (screen.getByRole("button", { name: "₩22,900 결제하기" }) as HTMLButtonElement).disabled,
     ).toBe(false);
   });
 
@@ -333,7 +333,7 @@ describe("주문서 — 주문을 못 만들면", () => {
     );
     createOrder.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩31,000 결제하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩22,900 결제하기" }));
     });
     expect(screen.getByRole("alert").textContent).toBe(
       "일시적인 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",

@@ -174,7 +174,7 @@ describe("사기 바", () => {
     await act(async () => {
       renderBar();
     });
-    expect(screen.getByRole("button", { name: "₩28,000 · 구매하기" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "₩19,900 · 구매하기" })).toBeTruthy();
   });
 
   it("로그인에서 ?buy=1&qty=3 으로 돌아오면 → 고른 수량 3 그대로 시트를 연다", async () => {
@@ -183,35 +183,35 @@ describe("사기 바", () => {
     await act(async () => {
       renderBar();
     });
-    expect(await screen.findByRole("button", { name: "₩84,000 결제하기" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "₩59,700 결제하기" })).toBeTruthy();
   });
 
   it("미로그인 구매하기 → 로그인 시트가 돌아올 주소에 수량을 싣는다", async () => {
     authState.value = { status: "anonymous", user: null };
     renderBar();
     fireEvent.click(screen.getByRole("button", { name: "수량 더하기" }));
-    fireEvent.click(screen.getByRole("button", { name: "₩56,000 · 구매하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "₩39,800 · 구매하기" }));
     const email = await screen.findByRole("link", { name: "이메일로 로그인" });
     expect(decodeURIComponent(email.getAttribute("href") ?? "")).toContain("/?buy=1&qty=2");
   });
 
   it("버튼은 상품가(배송비 빼고) — 결제를 받을 땐 바 위 알약이 없다(배송비는 제품 섹션 가격 아래)", () => {
     renderBar();
-    expect(screen.getByRole("button", { name: "₩28,000 · 구매하기" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "₩19,900 · 구매하기" })).toBeTruthy();
     expect(screen.queryByText("배송비 ₩3,000 (₩50,000 이상 구매 시 무료)")).toBeNull();
   });
 
-  it("수량 2 → 버튼이 ₩56,000 · 구매하기 (상품가 × 수량)", () => {
+  it("수량 2 → 버튼이 ₩39,800 · 구매하기 (상품가 × 수량)", () => {
     renderBar();
     fireEvent.click(screen.getByRole("button", { name: "수량 더하기" }));
-    expect(screen.getByRole("button", { name: "₩56,000 · 구매하기" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "₩39,800 · 구매하기" })).toBeTruthy();
   });
 
   it("미로그인 사기 → LoginSheet(로그인이 필요해요)", async () => {
     authState.value = { status: "anonymous", user: null };
     renderBar();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩28,000 · 구매하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩19,900 · 구매하기" }));
     });
     expect(screen.getByText("로그인이 필요해요")).toBeTruthy();
     expect(getCheckoutDefaults).not.toHaveBeenCalled();
@@ -221,7 +221,7 @@ describe("사기 바", () => {
     getCheckoutDefaults.mockResolvedValue({ address: null, lastPaymentMethod: null });
     renderBar();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩28,000 · 구매하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩19,900 · 구매하기" }));
     });
     await waitFor(() => expect(push).toHaveBeenCalledWith("/checkout?qty=1"));
   });
@@ -230,7 +230,7 @@ describe("사기 바", () => {
     getCheckoutDefaults.mockRejectedValueOnce(new Error("network"));
     renderBar();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩28,000 · 구매하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩19,900 · 구매하기" }));
     });
     await waitFor(() => expect(push).toHaveBeenCalledWith("/checkout?qty=1"));
     expect(screen.queryByText("주문 정보를 확인해 주세요")).toBeNull();
@@ -246,7 +246,7 @@ describe("사기 바", () => {
     ).toBe("/notify");
     expect(screen.getByText("배송비 ₩3,000 (₩50,000 이상 구매 시 무료)")).toBeTruthy();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩28,000 · 구매하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩19,900 · 구매하기" }));
     });
     await waitFor(() => expect(push).toHaveBeenCalledWith("/checkout?qty=1"));
   });
@@ -270,7 +270,7 @@ describe("재구매 시트", () => {
     });
     renderBar();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩28,000 · 구매하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩19,900 · 구매하기" }));
     });
     await screen.findByText("주문 정보를 확인해 주세요");
   }
@@ -285,9 +285,9 @@ describe("재구매 시트", () => {
   it("합계 칸: 상품 × 수량 · 배송비 · 결제 금액 — 바의 상품가가 왜 결제 버튼에서 커지는지 보인다", async () => {
     await openSheet();
     expect(screen.getByText("라임바질 페이셜 세럼 미스트 × 1")).toBeTruthy();
-    expect(screen.getByText("₩28,000")).toBeTruthy();
+    expect(screen.getByText("₩19,900")).toBeTruthy();
     expect(screen.getByText("₩3,000")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "₩31,000 결제하기" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "₩22,900 결제하기" })).toBeTruthy();
   });
 
   it("배송지 '변경' → 시트 안에서 저장된 배송지를 고른다(주문서로 넘어가지 않는다)", async () => {
@@ -338,11 +338,11 @@ describe("재구매 시트", () => {
       orderId: "o1",
       paymentStatus: "pending",
       orderNo: "20261026-A",
-      totals: { grandTotal: 31000 },
+      totals: { grandTotal: 22900 },
     });
     await openSheet();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩31,000 결제하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩22,900 결제하기" }));
     });
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
     const orderArgs = createOrder.mock.calls[0]?.[0] as Record<string, unknown>;
@@ -352,10 +352,10 @@ describe("재구매 시트", () => {
       items: [{ productId: PRODUCT.productId, variantId: PRODUCT.variantId, quantity: 1 }],
       metadata: { deliveryMemo: "문 앞에 놓아 주세요", channel: "web", screen: "rebuy-sheet" },
     });
-    expect(readPendingOrder()).toMatchObject({ orderId: "o1", amount: 31000, qty: 1 });
+    expect(readPendingOrder()).toMatchObject({ orderId: "o1", amount: 22900, qty: 1 });
     const url = (navigate.mock.calls[0] as string[])[0];
     expect(url).toBe(
-      "https://x/pay/complete?o=o1&paymentKey=mock_BRANDPAY_k1234567&orderId=20261026-A&amount=31000",
+      "https://x/pay/complete?o=o1&paymentKey=mock_BRANDPAY_k1234567&orderId=20261026-A&amount=22900",
     );
   });
 
@@ -363,7 +363,7 @@ describe("재구매 시트", () => {
     savePendingOrder({
       orderId: "prev",
       orderNo: "N",
-      amount: 31000,
+      amount: 22900,
       idempotencyKey: "ik-prev",
       qty: 1,
       addressId: "a1",
@@ -373,11 +373,11 @@ describe("재구매 시트", () => {
       orderId: "o2",
       orderNo: "B",
       paymentStatus: "pending",
-      totals: { grandTotal: 31000 },
+      totals: { grandTotal: 22900 },
     });
     await openSheet();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩31,000 결제하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩22,900 결제하기" }));
     });
     await waitFor(() => expect(createOrder).toHaveBeenCalled());
     expect((createOrder.mock.calls[0]?.[0] as { idempotencyKey: string }).idempotencyKey).toBe(
@@ -389,7 +389,7 @@ describe("재구매 시트", () => {
     savePendingOrder({
       orderId: "prev",
       orderNo: "N",
-      amount: 31000,
+      amount: 22900,
       idempotencyKey: "ik-prev",
       qty: 1,
       addressId: "a1",
@@ -399,11 +399,11 @@ describe("재구매 시트", () => {
       orderId: "prev",
       orderNo: "N",
       paymentStatus: "paid",
-      totals: { grandTotal: 31000 },
+      totals: { grandTotal: 22900 },
     });
     await openSheet();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩31,000 결제하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩22,900 결제하기" }));
     });
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/orders/prev"));
     expect(navigate).not.toHaveBeenCalled();
@@ -413,7 +413,7 @@ describe("재구매 시트", () => {
     savePendingOrder({
       orderId: "prev",
       orderNo: "N",
-      amount: 31000,
+      amount: 22900,
       idempotencyKey: "ik-prev",
       qty: 1,
       addressId: "OTHER",
@@ -423,11 +423,11 @@ describe("재구매 시트", () => {
       orderId: "o2",
       orderNo: "B",
       paymentStatus: "pending",
-      totals: { grandTotal: 31000 },
+      totals: { grandTotal: 22900 },
     });
     await openSheet();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩31,000 결제하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩22,900 결제하기" }));
     });
     await waitFor(() => expect(createOrder).toHaveBeenCalled());
     expect((createOrder.mock.calls[0]?.[0] as { idempotencyKey: string }).idempotencyKey).not.toBe(
@@ -439,12 +439,12 @@ describe("재구매 시트", () => {
     createOrder.mockRejectedValueOnce(new ApiClientError("OUT_OF_STOCK", "재고가 부족합니다", 409));
     await openSheet();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩31,000 결제하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩22,900 결제하기" }));
     });
     expect(screen.getByRole("status").textContent).toBe("품절된 상품이에요.");
     expect(navigate).not.toHaveBeenCalled();
     expect(
-      (screen.getByRole("button", { name: "₩31,000 결제하기" }) as HTMLButtonElement).disabled,
+      (screen.getByRole("button", { name: "₩22,900 결제하기" }) as HTMLButtonElement).disabled,
     ).toBe(false);
   });
 
@@ -454,7 +454,7 @@ describe("재구매 시트", () => {
     createOrder.mockRejectedValueOnce(new ApiClientError("AUTH_REQUIRED", "Unauthorized", 401));
     await openSheet();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩31,000 결제하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "₩22,900 결제하기" }));
     });
     expect(screen.getByRole("status").textContent).toBe(
       "로그인 시간이 지났어요. 다시 로그인해 주세요.",
@@ -495,7 +495,7 @@ describe("이어서 줄(사기 바 위)", () => {
     savePendingOrder({
       orderId: "o1",
       orderNo: "N",
-      amount: 56000,
+      amount: 42800,
       idempotencyKey: "ik",
       qty: 2,
       addressId: "a1",
@@ -509,7 +509,7 @@ describe("이어서 줄(사기 바 위)", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "이어서 결제하기" }));
     });
-    expect(await screen.findByRole("button", { name: "₩56,000 결제하기" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "₩42,800 결제하기" })).toBeTruthy();
   });
 
   it("보류 주문이 없으면 이어서 줄이 없다", () => {
