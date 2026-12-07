@@ -113,7 +113,7 @@ describe("ProductSection — 반품 제한 고지(전자상거래법 제17조제
     expect(text).toContain("해당 없음(일반 화장품)");
     expect(text).toContain("화장품책임판매업자: 수아시 (화장품책임판매업 제53463호)");
     expect(text).toContain("상품 입고 후 표시 예정");
-    expect(text).toContain("010-6227-7918 · hello@takesuaci.com");
+    expect(text).toContain("0505-007-3757 · hello@takesuaci.com");
     expect(text).not.toContain("모든 피부");
     // 고시가 다른 접이 칸보다 먼저
     const firstDetails = document.querySelector("details");
