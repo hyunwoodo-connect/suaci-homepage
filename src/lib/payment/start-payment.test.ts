@@ -39,7 +39,7 @@ describe("startPayment", () => {
       orderId: "o1",
       orderNo: "20261107-A",
       paymentStatus: "pending",
-      totals: { grandTotal: 56000 },
+      totals: { grandTotal: 42800 },
     });
     const adapter = fakeAdapter();
     await startPayment({ ...INPUT, adapter });
@@ -52,7 +52,7 @@ describe("startPayment", () => {
     });
     expect(readPendingOrder()).toMatchObject({
       orderId: "o1",
-      amount: 56000,
+      amount: 42800,
       qty: 2,
       addressId: "a1",
       memo: "경비실에 맡겨 주세요",
@@ -61,7 +61,7 @@ describe("startPayment", () => {
       orderId: "o1",
       orderNo: "20261107-A",
       orderName: `${PRODUCT.name} 2개`,
-      amount: 56000,
+      amount: 42800,
       customerKey: "u1",
       successPath: "/pay/complete?o=o1",
       failPath: "/pay/fail?o=o1",
@@ -73,7 +73,7 @@ describe("startPayment", () => {
     savePendingOrder({
       orderId: "o1",
       orderNo: "20261107-A",
-      amount: 56000,
+      amount: 42800,
       idempotencyKey: "ik-1",
       qty: 2,
       addressId: "a1",
@@ -83,7 +83,7 @@ describe("startPayment", () => {
       orderId: "o1",
       orderNo: "20261107-A",
       paymentStatus: "paid",
-      totals: { grandTotal: 56000 },
+      totals: { grandTotal: 42800 },
     });
     const adapter = fakeAdapter();
     const outcome = await startPayment({ ...INPUT, adapter });

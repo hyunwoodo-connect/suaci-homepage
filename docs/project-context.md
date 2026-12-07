@@ -16,7 +16,7 @@
 ## 브랜드
 
 - 브랜드 **suaci** (워드마크 소문자). 코스메틱 D2C, 개발자 도현우 + 파트너.
-- 제품 **라임바질 페이셜 세럼 미스트 · take-01** (영문 lime & basil facial serum mist), **100 ml, 단일 SKU**. 임시 가격 ₩28,000. (옛 'brume no.1' 폐기. 정확한 제품명 문자열은 진시우 최종.)
+- 제품 **라임바질 페이셜 세럼 미스트 · take-01** (영문 lime & basil facial serum mist), **100 ml, 단일 SKU**. 판매가 ₩19,900(출시 초기, 정가 ₩24,900 — 오너 2026-12-07. 화면에는 판매가만). (옛 'brume no.1' 폐기. 정확한 제품명 문자열은 진시우 최종.)
 - 슬로건 **take suaci.** (take a break → take suaci). 브랜드 성격: **유쾌한 리프레쉬**. 명상·힐링·진정 톤 아님.
 - 브랜드 스토리 한 줄: "for the days your mind gets sensitive before your skin does." 본문: "people, pings, all day long. some days it's not your skin that needs a break first. / suaci is a quick, playful refresh. not silence, not meditation. just a spray, a little laugh, and back to your day."
 - 사이트 언어 **한국어(기본, 2026-10-26 #93) + 영어 + 일본어**. 영문 카피 **전부 소문자**. 미니멀 카피.
