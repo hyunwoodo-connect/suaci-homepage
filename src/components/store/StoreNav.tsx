@@ -13,21 +13,18 @@ import { HAS_REFERENCE_PHOTOS } from "./scenes";
 import StoreLink from "./StoreLink";
 
 /**
- * 스토어 왼쪽 위 — 워드마크, 언어, 계정, 그리고 네 화면으로 가는 메뉴.
+ * 왼쪽 위 — 워드마크, 언어, 계정, 그리고 네 화면으로 가는 메뉴. 틀(`StoreFrame`)이 들고 있어 화면을 옮겨도 다시 그려지지 않는다.
  * 폰에서는 메뉴가 접혀 있다가 사진 위로 반투명한 막처럼 펼쳐진다(가운데 세로 선 하나).
  */
-interface StoreNavProps {
-  /** true 면 워드마크만(언어·계정·메뉴 없이) */
-  isBare?: boolean;
-}
-
-export default function StoreNav({ isBare = false }: StoreNavProps) {
+export default function StoreNav() {
   const t = useTranslations("store");
   const pathname = usePathname();
   const locale = useLocale();
   const { status } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
+  // 결제 결과 화면은 워드마크만 — 언어 링크는 경로만 들고 가 그 주소의 쿼리를 잃는다
+  const isBare = pathname.startsWith("/pay/");
   const isSignedIn = status === "authenticated";
   const accountHref = isSignedIn ? "/account" : "/login";
   const accountLabel = isSignedIn ? t("nav.account") : t("nav.signIn");
@@ -37,11 +34,11 @@ export default function StoreNav({ isBare = false }: StoreNavProps) {
 
   return (
     // 폰: 가운데 로고 한 줄, 그 아래 메뉴 버튼과 언어·계정 한 줄. 넓은 화면: 로고 왼쪽, 언어·계정 오른쪽
-    <div className="relative order-1 flex flex-wrap items-center justify-between border-b border-ink px-[20px] pb-[14px] pt-[8px] md:items-start md:border-b-0 md:p-0">
+    <div className="store-nav relative flex flex-wrap items-center justify-between md:items-start">
       <StoreLink
         href="/"
         aria-label={t("nav.home")}
-        className="mb-[22px] w-full pl-[0.1em] text-center text-[46px] font-semibold leading-[0.9] tracking-[0.1em] md:mb-0 md:w-auto md:pl-0 md:text-left md:text-[clamp(44px,6vw,84px)] md:group-data-[view=lookbook]/shell:text-[clamp(30px,3.2vw,50px)] md:group-data-[view=story]/shell:text-[clamp(30px,3.2vw,50px)]"
+        className="store-logo mb-[22px] w-full pl-[0.1em] text-center font-semibold leading-[0.9] tracking-[0.1em] md:mb-0 md:w-auto md:pl-0 md:text-left"
       >
         suaci
       </StoreLink>

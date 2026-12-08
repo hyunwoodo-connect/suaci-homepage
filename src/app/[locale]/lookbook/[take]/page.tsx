@@ -25,7 +25,7 @@ export default async function LookPage({ params }: LookPageProps) {
   if (index < 0) notFound();
   const photos = lookPhotos(takes, index);
   return (
-    <StoreView view="look" mid={<LookMid takes={takes} index={index} />}>
+    <StoreView mid={<LookMid takes={takes} index={index} />}>
       <LookScroller photos={photos} />
     </StoreView>
   );

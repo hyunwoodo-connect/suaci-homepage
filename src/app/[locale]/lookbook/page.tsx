@@ -24,7 +24,7 @@ export default function LookbookPage() {
   const takes = lookbookTakes();
   if (takes.length === 0) notFound();
   return (
-    <StoreView view="lookbook" mid={<LookbookMid />}>
+    <StoreView mid={<LookbookMid />}>
       <LookbookGrid takes={takes} />
     </StoreView>
   );

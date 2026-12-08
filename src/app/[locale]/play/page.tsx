@@ -22,7 +22,7 @@ export default function PlayPage() {
   const tPhotos = useTranslations("store.photos");
   const photos = playPhotos(tPhotos);
   return (
-    <StoreView view="play" mid={<PlayMid />}>
+    <StoreView mid={<PlayMid />}>
       {photos.map((photo) => (
         <figure key={photo.src} data-dot="" className="relative m-0">
           <Photo photo={photo} sizes="" isFill={false} className="block h-auto w-full" />

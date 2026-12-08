@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { usePathname, useRouter } from "@/i18n/navigation";
+import type { StoreViewName } from "@/constants/store";
 
 import { StoreFrameContext } from "./store-frame";
 
@@ -10,27 +11,34 @@ import { StoreFrameContext } from "./store-frame";
 const LEAVE_MS = 420;
 
 interface StoreFrameProps {
+  /** 맨 위 흐르는 띠 */
+  ticker: React.ReactNode;
+  /** 왼쪽 위 — 워드마크·언어·계정·메뉴 */
+  nav: React.ReactNode;
+  /** 왼쪽 아래 링크 줄 */
+  foot: React.ReactNode;
+  /** 화면이 꽂는 두 조각(`StoreView` — 왼쪽 가운데 글과 오른쪽 칸) */
   children: React.ReactNode;
 }
 
 /**
- * 스토어 화면들의 바깥 틀 — 색 범위(`.store`)와 화면 높이를 잡고, 화면이 바뀔 때의 움직임을 맡는다.
+ * 사이트 모든 화면의 틀 — 색 범위(`.store`), 화면 높이, 그리고 화면을 옮겨도 그대로 서 있는 것들(띠·워드마크·메뉴·아래 링크).
  * 넓은 화면은 창 높이에 딱 맞추고(왼쪽은 서 있고 오른쪽만 스크롤), 폰은 문서가 그대로 스크롤된다.
- * 화면을 옮길 때: 지금 화면의 좌우가 반대 방향으로 나가고(`data-swap`), 새 화면이 같은 길로 들어온다(`data-moved`).
- * 앞 화면이 좌우를 어떻게 썼는지(`data-from`)도 남겨, 왼쪽 칸의 폭이 그 폭에서부터 움직이게 한다.
+ * 화면을 옮길 때: 왼쪽 가운데 글은 위로, 오른쪽 칸은 아래로 나가고(`data-swap`) 새 화면의 두 조각이 같은 길로 들어온다(`data-moved`).
+ * 서 있는 것들은 다시 그리지 않으니 좌우 폭·워드마크 크기가 화면 이름(`data-view`)을 따라 부드럽게 변한다.
  */
-export default function StoreFrame({ children }: StoreFrameProps) {
+export default function StoreFrame({ ticker, nav, foot, children }: StoreFrameProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [shownPath, setShownPath] = useState(pathname);
-  const [fromPath, setFromPath] = useState<string | null>(null);
+  const [hasMoved, setHasMoved] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 주소가 바뀐 그 그리기에서 앞 화면을 적고 나가는 표시를 거둔다(새 화면이 들어오는 움직임으로 선다)
+  // 주소가 바뀐 그 그리기에서 나가는 표시를 거둔다(새 화면의 조각이 들어오는 움직임으로 선다)
   if (shownPath !== pathname) {
-    setFromPath(shownPath);
     setShownPath(pathname);
+    setHasMoved(true);
     setIsLeaving(false);
   }
 
@@ -55,16 +63,21 @@ export default function StoreFrame({ children }: StoreFrameProps) {
     [router],
   );
   const frame = useMemo(() => ({ leaveTo }), [leaveTo]);
+  const view = viewOf(pathname);
 
   return (
     <StoreFrameContext.Provider value={frame}>
       <div
-        data-moved={fromPath !== null}
-        data-from={fromPath === null ? undefined : splitOf(fromPath)}
+        data-moved={hasMoved}
         data-swap={isLeaving}
         className="store flex min-h-dvh flex-col font-sans antialiased md:h-dvh md:overflow-hidden"
       >
-        {children}
+        {ticker}
+        <div data-view={view} className="store-shell group/shell">
+          {nav}
+          {children}
+          {foot}
+        </div>
       </div>
     </StoreFrameContext.Provider>
   );
@@ -72,9 +85,13 @@ export default function StoreFrame({ children }: StoreFrameProps) {
 
 /* ─── 내부 ─────────────────────────── */
 
-/** 그 주소의 화면이 좌우를 어떻게 쓰는가 — 룩북 격자는 왼쪽이 좁고(narrow), 스토리는 좌우가 없고(wide), 나머지는 반반(half) */
-function splitOf(path: string): "narrow" | "wide" | "half" {
-  if (path === "/lookbook") return "narrow";
-  if (path === "/story") return "wide";
-  return "half";
+/** 주소 → 화면 이름. 스토어의 여섯 화면 말고는 모두 안쪽 화면(page)이다 */
+function viewOf(path: string): StoreViewName {
+  if (path === "/") return "home";
+  if (path === "/take-01") return "take";
+  if (path === "/story") return "story";
+  if (path === "/lookbook") return "lookbook";
+  if (path.startsWith("/lookbook/")) return "look";
+  if (path === "/play") return "play";
+  return "page";
 }

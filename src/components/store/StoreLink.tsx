@@ -33,7 +33,8 @@ export default function StoreLink({ href, children, onNavigate, ...rest }: Store
   }
 
   return (
-    <Link href={href} onClick={leave} {...rest}>
+    // 다음 화면을 통째로 미리 받아 둔다 — 나가는 움직임이 끝나면 기다림 없이 새 화면이 들어온다
+    <Link href={href} prefetch onClick={leave} {...rest}>
       {children}
     </Link>
   );

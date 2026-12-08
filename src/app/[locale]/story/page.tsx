@@ -17,7 +17,7 @@ export async function generateMetadata({
 /** 스토리 — 좌우를 없애고 화면 가득 읽는 브랜드 이야기 */
 export default function StoryPage() {
   return (
-    <StoreView view="story">
+    <StoreView>
       <StoryPane />
     </StoreView>
   );

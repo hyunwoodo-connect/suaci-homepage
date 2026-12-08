@@ -27,7 +27,7 @@ export default function TakePage() {
   const photos = productPhotos(tPhotos);
   return (
     <PhotoTurnProvider>
-      <StoreView view="take" mid={<TakeMid />}>
+      <StoreView mid={<TakeMid />}>
         <Reel
           photos={photos}
           sizes="(max-width: 767px) 100vw, 50vw"

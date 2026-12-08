@@ -9,7 +9,9 @@ import { getTranslations } from "next-intl/server";
 
 import Analytics from "@/components/analytics/Analytics";
 import PointerDot from "@/components/store/PointerDot";
+import StoreFoot from "@/components/store/StoreFoot";
 import StoreFrame from "@/components/store/StoreFrame";
+import StoreNav from "@/components/store/StoreNav";
 import Ticker from "@/components/store/Ticker";
 import { routing } from "@/i18n/routing";
 import { SITE } from "@/constants/site";
@@ -85,12 +87,11 @@ export default async function LocaleLayout({
         <Analytics locale={locale} />
         <NextIntlClientProvider>
           <AuthProvider>
-            {/* 사이트의 모든 화면이 같은 틀 안에 선다 — 맨 위 흐르는 띠, 짙은 초록과 라임, 화면이 바뀔 때의 움직임 */}
-            <StoreFrame>
-              <Ticker />
+            {/* 사이트의 모든 화면이 같은 틀 안에 선다 — 띠·워드마크·메뉴는 화면을 옮겨도 그대로 서 있고, 화면은 두 조각만 꽂는다 */}
+            <StoreFrame ticker={<Ticker />} nav={<StoreNav />} foot={<StoreFoot />}>
               {children}
-              <PointerDot />
             </StoreFrame>
+            <PointerDot />
           </AuthProvider>
         </NextIntlClientProvider>
       </body>

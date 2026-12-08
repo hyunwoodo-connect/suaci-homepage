@@ -16,7 +16,7 @@ export default function StoreLegal() {
   const t = useTranslations("shell.footer");
   const tConsent = useTranslations("consent");
   return (
-    <footer className="order-10 border-t border-ink px-[20px] pb-[calc(env(safe-area-inset-bottom,0px)+20px)] pt-[16px] text-[12px] font-normal">
+    <footer className="store-legal text-[12px] font-normal">
       <BusinessInfo linkHoverClassName="hover:opacity-70" valueClassName="font-medium" />
       <div className="mt-[6px] flex flex-wrap items-center gap-x-[20px]">
         <Link href="/legal/terms" className={SMALL_LINK}>

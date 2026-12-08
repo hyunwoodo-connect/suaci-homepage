@@ -15,7 +15,7 @@ export default function Home() {
   const photos = homePhotos(tPhotos);
   return (
     <>
-      <StoreView view="home" mid={<HomeMid />}>
+      <StoreView mid={<HomeMid />}>
         <Reel
           photos={photos}
           isAuto
