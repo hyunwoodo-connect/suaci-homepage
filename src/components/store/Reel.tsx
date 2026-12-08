@@ -64,6 +64,8 @@ export default function Reel({ photos, isAuto = false, className = "", sizes }: 
             fill
             sizes={sizes}
             priority={i === 0}
+            // 기다리는 사진은 화면 밖(아래)에 있어 게으르게 받으면 올라오는 동안 비어 보인다 — 미리 받는다(한 장 40~90KB)
+            loading={i === 0 ? undefined : "eager"}
             className="object-cover"
           />
         </figure>

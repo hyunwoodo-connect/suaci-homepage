@@ -25,6 +25,7 @@ Next.js (App Router) · React · TypeScript strict · Tailwind CSS v4 · next-in
 
 ## Structure
 
+- `src/components/store/` — the storefront (home, product, story, play): a ticker on top, then one screen split in two — brand on the left (stays put), pictures on the right (scrolls). Pages under `src/app/[locale]/(store)/` each compose one `StoreView` (left text + right pane); the shared frame (ticker, colour scope `.store`) is the group layout. Colours come from two scoped variables (`--store-paper`, `--store-type`) in `globals.css`; motion mechanics live there too as `.store-*` classes. `BuyButton` is the only place a purchase starts. Inner pages (checkout, orders, account, legal, login) stay on the white `src/components/shell/PageShell`.
 - `src/activities/` — the activity registry (`index.ts`, `getActivity`) plus one module per activity (`take-four/`). An event record's `activityId` picks the module. Modules never import each other; shared code goes up to `src/lib/` or `src/components/`.
 - `src/events/` — per-event content (`getEventContent(eventId)`): the parts of an event not yet on the backend record. The shared type (`EventContent`) holds only what every event has (`activityId`, `label`); each activity defines the extra content it reads (e.g. `TakeFourEventContent` in `take-four/eventContent.ts`) and the event module `satisfies` it — events depend on activities, not the reverse. Activities read event-specific text from here, never hard-code it.
 
@@ -71,7 +72,7 @@ Type-only imports use `import type { ... }`.
 
 | What               | Convention                    | Example                  |
 | ------------------ | ----------------------------- | ------------------------ |
-| Component files    | PascalCase `.tsx`             | `BuyBar.tsx`             |
+| Component files    | PascalCase `.tsx`             | `BuyButton.tsx`          |
 | Other files        | camelCase `.ts`               | `format.ts`              |
 | `src/lib/` files   | kebab-case `.ts`              | `event-access.ts`        |
 | Directories        | lowercase                     | `home/`, `lib/`          |
