@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import ko from "@/messages/ko.json";
 
+import TakeDetails from "./TakeDetails";
 import TakeMid from "./TakeMid";
 
 vi.mock("@/i18n/navigation", () => ({
@@ -23,7 +24,15 @@ function renderTake() {
   );
 }
 
-describe("TakeMid(제품 화면 왼쪽)", () => {
+function renderDetails() {
+  return render(
+    <NextIntlClientProvider locale="ko" messages={ko}>
+      <TakeDetails />
+    </NextIntlClientProvider>,
+  );
+}
+
+describe("제품 화면의 글(왼쪽 TakeMid · 사진 아래 TakeDetails)", () => {
   it("이름·용량과 판매가·배송비가 buy 앞에 보인다", () => {
     renderTake();
     expect(screen.getByRole("heading", { level: 1, name: "take 01" })).toBeTruthy();
@@ -31,8 +40,8 @@ describe("TakeMid(제품 화면 왼쪽)", () => {
     expect(screen.getByText("배송비 ₩3,000 (₩50,000 이상 구매 시 무료)")).toBeTruthy();
   });
 
-  it("상품정보제공 고시는 펼친 채로(계약 전에 보여야 한다), 전성분·배송 안내는 접힌 칸으로 있다", () => {
-    const { container } = renderTake();
+  it("사진 아래(TakeDetails): 상품정보제공 고시는 펼친 채로(계약 전에 보여야 한다), 전성분·배송 안내는 접힌 칸으로 있다", () => {
+    const { container } = renderDetails();
     const details = [...container.querySelectorAll("details")];
     const titles = details.map((d) =>
       d.querySelector("summary")?.textContent?.replace("+", "").trim(),
@@ -44,6 +53,12 @@ describe("TakeMid(제품 화면 왼쪽)", () => {
     expect(notice?.open).toBe(true);
     // 고시의 소비자상담 전화는 사이트의 대표번호와 같다
     expect(notice?.textContent).toContain("0505-007-3757");
+  });
+
+  it("왼쪽은 짧다 — 접이 칸 없이 이름·가격·buy 만(긴 글은 오른쪽으로)", () => {
+    const { container } = renderTake();
+    expect(container.querySelector("details")).toBeNull();
+    expect(screen.getByRole("button", { name: "buy" })).toBeTruthy();
   });
 
   it("뜯거나 쓴 화장품의 반품 제한 고지는 접힌 칸 밖에 늘 보인다", () => {

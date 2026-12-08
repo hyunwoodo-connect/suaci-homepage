@@ -74,7 +74,7 @@ export default async function LocaleLayout({
   }
 
   return (
-    <html lang={locale} className={GEIST.variable}>
+    <html lang={locale} className={GEIST.variable} data-scroll-behavior="smooth">
       <head>
         <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
         <link rel="stylesheet" href={PRETENDARD_CSS} crossOrigin="anonymous" />

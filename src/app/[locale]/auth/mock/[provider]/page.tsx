@@ -53,7 +53,7 @@ function MockConsentBody({ provider }: MockConsentBodyProps) {
 
   return (
     <StoreView>
-      <div className="flex min-h-[60vh] items-center justify-center px-4 py-10 md:min-h-full">
+      <div className="flex min-h-[60vh] items-center justify-center px-4 py-10 md:min-h-[calc(100dvh-var(--store-bar))]">
         <div className="w-full max-w-[360px] border border-line bg-paper p-6">
           <div
             className="mb-5 flex h-12 items-center justify-center text-sm font-bold"

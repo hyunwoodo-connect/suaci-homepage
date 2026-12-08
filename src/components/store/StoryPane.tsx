@@ -4,12 +4,8 @@ import Photo from "./Photo";
 import Reveal from "./Reveal";
 import { storyPhotos } from "./scenes";
 
-/** 큰 글 — 화면 폭을 따라 커진다 */
-const HEADLINE =
-  "m-0 max-w-[15ch] text-[clamp(40px,7.4vw,118px)] font-medium leading-[0.94] tracking-[-0.045em] [text-wrap:balance]";
-
 /**
- * 스토리 — 좌우를 없애고 화면 가득 읽는 글. 큰 첫 문장, 사진과 글이 엇갈리는 세 줄, 마지막에 슬로건.
+ * 스토리의 오른쪽 — 사진과 글이 엇갈리는 세 줄, 마지막에 슬로건. 큰 첫 문장은 왼쪽(`StoryMid`)에 붙어 있다.
  * 사진은 `scenes` 가 정한다(미리 보기는 시안의 참고용 사진, 운영은 제품 사진).
  */
 export default function StoryPane() {
@@ -19,15 +15,14 @@ export default function StoryPane() {
   const rows = [t("body1"), t("body2"), t("body3")];
 
   return (
-    <article className="px-[20px] pb-[12vh] pt-[9vh]">
-      <h1 className={`${HEADLINE} mb-[12vh]`}>{t("headline")}</h1>
+    <article className="px-[20px] pb-[10vh] pt-[7vh] md:px-[32px]">
       {rows.map((body, i) => {
         const photo = photos[i];
         const isReversed = i % 2 === 1;
         return (
           <Reveal
             key={body}
-            className={`mb-[12vh] flex flex-col items-start gap-[5vw] md:items-end ${isReversed ? "md:flex-row-reverse" : "md:flex-row"}`}
+            className={`mb-[10vh] flex flex-col items-start gap-[5vw] md:items-end ${isReversed ? "md:flex-row-reverse" : "md:flex-row"}`}
           >
             {photo && (
               <figure
@@ -37,11 +32,11 @@ export default function StoryPane() {
                 <Photo photo={photo} sizes="" isFill={false} className="block h-auto w-full" />
               </figure>
             )}
-            <p className="m-0 max-w-[22ch] text-[clamp(20px,2.3vw,34px)] leading-[1.2]">{body}</p>
+            <p className="m-0 max-w-[22ch] text-[clamp(19px,1.9vw,28px)] leading-[1.25]">{body}</p>
           </Reveal>
         );
       })}
-      <p className={`${HEADLINE} ml-auto mt-[4vh] text-right`}>
+      <p className="m-0 ml-auto mt-[4vh] text-right text-[clamp(38px,4.6vw,76px)] font-medium leading-[0.94] tracking-[-0.045em]">
         <span className="font-normal">{t("aBreak")}</span>
         <br />
         {t("suaci")}

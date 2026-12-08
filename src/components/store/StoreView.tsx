@@ -15,8 +15,7 @@ export default function StoreView({ mid, children }: StoreViewProps) {
   return (
     <>
       {mid !== undefined && <div className="store-mid">{mid}</div>}
-      {/* 오른쪽 — 넓은 화면에서만 스크롤 칸. 띠가 이 칸의 스크롤 방향을 본다 */}
-      <div data-store-scroller="" className="store-right">
+      <div className="store-right">
         <div className="store-pane">{children}</div>
         <StoreLegal />
       </div>

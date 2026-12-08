@@ -19,7 +19,7 @@ export default function HomeMid() {
   return (
     <div className="flex flex-wrap items-end justify-between gap-[20px]">
       <div>
-        <h1 className="m-0 text-[30px] font-medium leading-[0.9] tracking-[-0.04em] md:text-[clamp(44px,5vw,72px)]">
+        <h1 className="store-title m-0 font-medium leading-[0.9] tracking-[-0.04em]">
           {t("take")}
         </h1>
         <ProductLine />

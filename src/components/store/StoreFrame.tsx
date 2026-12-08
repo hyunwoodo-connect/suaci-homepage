@@ -22,10 +22,10 @@ interface StoreFrameProps {
 }
 
 /**
- * 사이트 모든 화면의 틀 — 색 범위(`.store`), 화면 높이, 그리고 화면을 옮겨도 그대로 서 있는 것들(띠·워드마크·메뉴·아래 링크).
- * 넓은 화면은 창 높이에 딱 맞추고(왼쪽은 서 있고 오른쪽만 스크롤), 폰은 문서가 그대로 스크롤된다.
- * 화면을 옮길 때: 왼쪽 가운데 글은 위로, 오른쪽 칸은 아래로 나가고(`data-swap`) 새 화면의 두 조각이 같은 길로 들어온다(`data-moved`).
- * 서 있는 것들은 다시 그리지 않으니 좌우 폭·워드마크 크기가 화면 이름(`data-view`)을 따라 부드럽게 변한다.
+ * 사이트 모든 화면의 틀 — 색 범위(`.store`)와 화면을 옮겨도 그대로 서 있는 것들(띠·워드마크·메뉴·아래 링크).
+ * 문서가 보통처럼 스크롤되고, 넓은 화면에서는 왼쪽이 제자리에 붙어 있다(배치는 globals.css 의 `.store-shell`).
+ * 틀은 모든 화면에서 똑같다 — 바뀌는 것은 화면이 꽂는 두 조각뿐이다. 화면을 옮길 때 오른쪽 칸은 아래로 내려가고
+ * 가운데 글은 제자리에서 사라진 뒤(`data-swap`), 새 화면의 두 조각이 아래에서 올라온다(`data-moved`).
  */
 export default function StoreFrame({ ticker, nav, foot, children }: StoreFrameProps) {
   const pathname = usePathname();
@@ -34,6 +34,7 @@ export default function StoreFrame({ ticker, nav, foot, children }: StoreFramePr
   const [hasMoved, setHasMoved] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shell = useRef<HTMLDivElement>(null);
 
   // 주소가 바뀐 그 그리기에서 나가는 표시를 거둔다(새 화면의 조각이 들어오는 움직임으로 선다)
   if (shownPath !== pathname) {
@@ -46,6 +47,18 @@ export default function StoreFrame({ ticker, nav, foot, children }: StoreFramePr
     return () => {
       if (leaveTimer.current) clearTimeout(leaveTimer.current);
     };
+  }, []);
+
+  // 아래 링크 줄의 높이를 재서 CSS 에 알린다 — 그 높이만큼 가운데 글이 자리를 비운다(언어마다 줄 수가 다르다)
+  useEffect(() => {
+    const el = shell.current;
+    const foot = el?.querySelector<HTMLElement>(".store-foot");
+    if (!el || !foot || !("ResizeObserver" in window)) return;
+    const publish = () => el.style.setProperty("--store-foot-h", `${String(foot.offsetHeight)}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(foot);
+    return () => observer.disconnect();
   }, []);
 
   const leaveTo = useCallback(
@@ -70,10 +83,10 @@ export default function StoreFrame({ ticker, nav, foot, children }: StoreFramePr
       <div
         data-moved={hasMoved}
         data-swap={isLeaving}
-        className="store flex min-h-dvh flex-col font-sans antialiased md:h-dvh md:overflow-hidden"
+        className="store flex min-h-dvh flex-col font-sans antialiased"
       >
         {ticker}
-        <div data-view={view} className="store-shell group/shell">
+        <div ref={shell} data-view={view} className="store-shell group/shell">
           {nav}
           {children}
           {foot}

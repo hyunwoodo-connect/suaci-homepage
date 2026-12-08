@@ -9,23 +9,21 @@ const REPEAT = 8;
 
 /**
  * 맨 위에 흐르는 띠 — 슬로건과 제품 이름. 장식이라 읽어 주지 않는다(같은 글이 화면에 있다).
- * 스크롤을 위로 올리면 거꾸로 흐른다. 넓은 화면은 오른쪽 칸(`data-store-scroller`)이, 폰은 문서가 스크롤된다.
+ * 스크롤을 위로 올리면 거꾸로 흐른다. 넓은 화면에서는 맨 위에 붙어 있다.
  */
 export default function Ticker() {
   const t = useTranslations("store");
   const [isReverse, setIsReverse] = useState(false);
 
   useEffect(() => {
-    let lastY = 0;
-    const onScroll = (e: Event) => {
-      const y = scrollTopOf(e.target);
-      if (y === undefined) return;
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
       setIsReverse(y < lastY);
       lastY = y;
     };
-    // 스크롤은 위로 전해지지 않아 잡는 단계에서 듣는다
-    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const product = t("productName");
@@ -49,15 +47,4 @@ export default function Ticker() {
       </div>
     </div>
   );
-}
-
-/* ─── 내부 ─────────────────────────── */
-
-/** 스크롤된 곳의 세로 위치 — 문서나 스토어의 스크롤 칸일 때만(시트·목록 같은 다른 칸은 undefined) */
-function scrollTopOf(target: EventTarget | null): number | undefined {
-  if (target === document) return window.scrollY;
-  if (target instanceof HTMLElement && target.dataset.storeScroller !== undefined) {
-    return target.scrollTop;
-  }
-  return undefined;
 }

@@ -25,7 +25,7 @@ export default function PayResult({ message, children }: PayResultProps) {
   return (
     // 이 화면에서는 틀이 워드마크만 보인다(`StoreNav` — 언어 링크는 경로만 들고 가 결제 결과 주소의 쿼리를 잃는다)
     <StoreView mid={status}>
-      <div className="flex min-h-[40vh] flex-col items-stretch justify-center px-[20px] py-[32px] font-normal md:min-h-full md:px-[32px]">
+      <div className="flex min-h-[40vh] flex-col items-stretch justify-center px-[20px] py-[32px] font-normal md:min-h-[calc(100dvh-var(--store-bar))] md:px-[32px]">
         {children && (
           <div className="mx-auto flex w-full max-w-[400px] flex-col items-stretch gap-[8px]">
             {children}

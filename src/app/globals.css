@@ -208,6 +208,10 @@ body:has(.store) {
   min-height: 0;
   padding: 22px 20px 24px;
 }
+/* 왼쪽의 큰 제목(take 01·lookbook·play) — 한 크기. 넓은 화면은 창 높이도 같이 본다 */
+.store-title {
+  font-size: clamp(30px, 9vw, 44px);
+}
 .store-right {
   display: contents;
 }
@@ -236,115 +240,100 @@ body:has(.store) {
   min-height: 92vw;
 }
 
-/* 넓은 화면: 격자 — 왼쪽 줄에 위 줄·가운데 글·아래 링크, 오른쪽 줄 전체가 스크롤 칸.
-   서 있는 것들이 다시 그려지지 않으니 좌우 폭과 워드마크 크기가 화면 이름을 따라 부드럽게 변한다(룩북은 왼쪽이 좁다).
-   화면을 떠날 때 가운데 글은 위로, 오른쪽 칸은 아래로 나가고(data-swap), 새 화면의 조각이 같은 길로 들어온다(data-moved).
-   오른쪽 칸은 길이와 상관없이 화면 한 장 높이만큼만 움직인다 — 긴 화면이 멀리서 휙 날아오지 않게 */
+/* 넓은 화면: 문서가 보통처럼 스크롤되고(휠·키보드·뒤로 가기가 어디서든 먹는다) 왼쪽만 제자리에 붙어 있다.
+   틀은 모든 화면에서 똑같다(오너 2026-12-08: 헤더가 화면마다 바뀌면 산만하다) — 좌우 반반, 같은 워드마크 크기, 같은 가로 메뉴.
+   바뀌는 것은 왼쪽 가운데 글과 오른쪽 칸뿐이고, 왼쪽은 어느 화면에서도 스크롤되지 않는다(글이 헤더로 올라가지 않는다).
+   왼쪽의 세 조각(위 줄·가운데 글·아래 링크)은 왼쪽 줄 전체를 같이 쓰는 한 칸에 겹쳐 두고 각자 위·아래에 붙인다(sticky) —
+   칸이 오른쪽 내용만큼 길어서 스크롤 내내 붙어 있다. 아래 링크 줄의 높이는 틀이 재서 변수로 준다(--store-foot-h).
+   움직임은 한 방향이다 — 새 내용은 늘 아래에서 올라온다(화면 전환의 오른쪽 칸, 사진 넘김, 스토리의 줄).
+   화면을 떠날 때 오른쪽 칸은 아래로 내려가고(화면 한 장 높이만큼만), 가운데 글은 제자리에서 살짝 뜨며 사라진다 */
 @media (min-width: 768px) {
+  .store-ticker {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--paper);
+  }
   .store-shell {
     display: grid;
-    grid-template-areas:
-      "nav right"
-      "mid right"
-      "foot right";
     grid-template-columns: 50% 50%;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    transition: grid-template-columns 0.5s cubic-bezier(0.7, 0, 0.2, 1);
+    grid-template-rows: minmax(calc(100dvh - var(--store-bar)), auto);
   }
   .store-nav {
-    grid-area: nav;
+    position: sticky;
+    top: var(--store-bar);
+    z-index: 6;
+    grid-area: 1 / 1;
+    align-self: start;
     padding: 16px 24px 0 20px;
     border-bottom: 0;
   }
+  .store-title {
+    font-size: clamp(40px, min(5vw, 8vh), 72px);
+  }
+  /* 낮은 창에서도 가운데 글과 겹치지 않게 창 높이도 같이 본다 */
   .store-logo {
-    font-size: clamp(44px, 6vw, 84px);
-    transition: font-size 0.5s cubic-bezier(0.7, 0, 0.2, 1);
+    font-size: clamp(40px, min(6vw, 9.4vh), 84px);
   }
   .store-mid,
   .store-shell[data-view="home"] .store-mid {
-    grid-area: mid;
+    position: sticky;
+    bottom: 0;
+    grid-area: 1 / 1;
     align-self: end;
-    padding: 0 24px 36px 20px;
+    /* 아래 링크 줄이 이 여백 위에 겹쳐 선다 */
+    padding: 0 24px calc(var(--store-foot-h, 40px) + 16px) 20px;
     border-top: 0;
-    transition: transform 0.42s cubic-bezier(0.7, 0, 0.2, 1);
+    transition:
+      transform 0.3s cubic-bezier(0.7, 0, 0.2, 1),
+      opacity 0.3s ease;
   }
   .store-foot {
-    grid-area: foot;
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    grid-area: 1 / 1;
+    align-self: end;
     padding: 0 24px 20px 20px;
     border-top: 0;
   }
   .store-right {
     display: block;
-    grid-area: right;
+    grid-area: 1 / 2;
     min-width: 0;
-    min-height: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
+    /* 나가고 들어오는 오른쪽 칸이 문서의 스크롤 길이를 늘리지 않게 자른다(스크롤 칸은 아니다) */
+    overflow: clip;
     border-left: 1px solid var(--ink);
-    scrollbar-width: none;
-  }
-  .store-right::-webkit-scrollbar {
-    display: none;
   }
   .store-pane,
   .store-shell[data-view="home"] .store-pane {
     position: static;
-    min-height: 100%;
+    min-height: calc(100dvh - var(--store-bar));
     transition: transform 0.42s cubic-bezier(0.7, 0, 0.2, 1);
   }
   .store-legal {
     padding: 16px 20px 20px;
   }
-  /* 룩북: 왼쪽을 좁히고 워드마크를 줄인다 */
-  .store-shell[data-view="lookbook"] {
-    grid-template-columns: 24% 76%;
-  }
-  .store-shell[data-view="lookbook"] .store-logo,
-  .store-shell[data-view="story"] .store-logo {
-    font-size: clamp(30px, 3.2vw, 50px);
-  }
-  /* 제품: 왼쪽 글이 길다 — 가운데 글 칸이 스크롤된다 */
-  .store-shell[data-view="take"] .store-mid {
-    align-self: stretch;
-    overflow-y: auto;
-    padding-top: 40px;
-    scrollbar-width: none;
-  }
-  .store-shell[data-view="take"] .store-mid::-webkit-scrollbar {
-    display: none;
-  }
-  /* 스토리: 좌우를 없앤다 — 위에 위 줄과 아래 링크, 그 밑으로 화면 가득 */
-  .store-shell[data-view="story"] {
-    grid-template-areas:
-      "nav nav"
-      "foot foot"
-      "right right";
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
-  .store-shell[data-view="story"] .store-foot {
-    padding-top: 22px;
-  }
-  .store-shell[data-view="story"] .store-right {
-    border-top: 1px solid var(--ink);
-    border-left: 0;
-  }
 
   .store[data-swap="true"] .store-mid {
-    transform: translateY(-120%);
+    opacity: 0;
+    transform: translateY(-24px);
   }
   .store[data-swap="true"] .store-pane {
     transform: translateY(100dvh);
   }
   .store[data-moved="true"] .store-mid {
-    animation: store-mid-in 0.42s cubic-bezier(0.7, 0, 0.2, 1);
+    animation: store-mid-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s both;
   }
   .store[data-moved="true"] .store-pane {
-    animation: store-pane-in 0.42s cubic-bezier(0.7, 0, 0.2, 1);
+    animation: store-pane-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
+/* 가운데 글은 아래에서 살짝 올라오며 나타난다(헤더 쪽으로 넘어가지 않는 짧은 거리) */
 @keyframes store-mid-in {
   from {
-    transform: translateY(-120%);
+    opacity: 0;
+    transform: translateY(24px);
   }
 }
 @keyframes store-pane-in {
@@ -371,11 +360,7 @@ body:has(.store) {
   transform: translateY(-100%);
 }
 
-/* 룩북 타일 — 차례로 솟아오르고, 올리면 사진이 살짝 커진다 */
-.store-tile {
-  animation: store-pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  animation-delay: calc(var(--i) * 70ms);
-}
+/* 룩북 타일 — 올리면 사진이 살짝 커진다 */
 .store-tile img {
   transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -383,13 +368,6 @@ body:has(.store) {
 .store-tile:focus-visible img {
   transform: scale(1.06);
 }
-@keyframes store-pop {
-  from {
-    transform: translateY(40px) scale(0.96);
-    opacity: 0;
-  }
-}
-
 /* buy 버튼에 닿으면 분무처럼 점이 흩어진다 */
 .store-puff i {
   position: absolute;
@@ -496,14 +474,11 @@ body:has(.store) {
   .store-ticker__track,
   .store .store-mid,
   .store .store-pane,
-  .store-tile,
   .store-puff i {
     animation: none !important;
   }
   .store .store-mid,
   .store .store-pane,
-  .store-shell,
-  .store-logo,
   .store-tile img {
     transition: none;
   }

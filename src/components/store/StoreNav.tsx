@@ -121,7 +121,7 @@ export default function StoreNav() {
           <nav
             id="store-menu"
             aria-label={t("nav.sections")}
-            className={`${isMenuOpen ? "flex" : "hidden"} absolute inset-x-0 top-full z-10 min-h-[max(92vw,60dvh)] flex-col gap-[10px] bg-paper/85 px-[20px] py-[18px] text-[24px] font-semibold md:static md:z-auto md:mt-[26px] md:flex md:min-h-0 md:w-full md:flex-none md:flex-row md:gap-[clamp(18px,5vw,84px)] md:bg-transparent md:p-0 md:text-[17px] md:font-medium md:group-data-[view=lookbook]/shell:flex-col md:group-data-[view=lookbook]/shell:gap-[8px]`}
+            className={`${isMenuOpen ? "flex" : "hidden"} absolute inset-x-0 top-full z-10 min-h-[max(92vw,60dvh)] flex-col gap-[10px] bg-paper/85 px-[20px] py-[18px] text-[24px] font-semibold md:static md:z-auto md:mt-[26px] md:flex md:min-h-0 md:w-full md:flex-none md:flex-row md:gap-[clamp(18px,5vw,84px)] md:bg-transparent md:p-0 md:text-[17px] md:font-medium`}
           >
             <span
               aria-hidden="true"

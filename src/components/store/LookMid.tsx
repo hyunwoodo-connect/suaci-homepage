@@ -21,7 +21,7 @@ export default function LookMid({ takes, index }: LookMidProps) {
   return (
     <>
       <p className="m-0 mb-[10px] text-[15px]">{t("position", { no: take.no, total })}</p>
-      <h1 className="m-0 text-[clamp(56px,8vw,120px)] font-medium leading-[0.9] tracking-[-0.04em]">
+      <h1 className="m-0 text-[clamp(44px,min(7vw,11vh),104px)] font-medium leading-[0.9] tracking-[-0.04em]">
         {t("take", { no: take.no })}
         <br />
         {t(`takes.${take.key}.name`)}

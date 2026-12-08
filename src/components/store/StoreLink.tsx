@@ -12,7 +12,6 @@ interface StoreLinkProps {
   onNavigate?: () => void;
   "aria-label"?: string;
   "aria-current"?: "page";
-  style?: React.CSSProperties;
   /** 사진 위 포인터 점의 크기 */
   "data-dot"?: string;
 }

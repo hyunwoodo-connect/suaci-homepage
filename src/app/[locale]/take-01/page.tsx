@@ -6,6 +6,7 @@ import { PhotoTurnProvider } from "@/components/store/photo-turn";
 import Reel from "@/components/store/Reel";
 import { productPhotos } from "@/components/store/scenes";
 import StoreView from "@/components/store/StoreView";
+import TakeDetails from "@/components/store/TakeDetails";
 import TakeMid from "@/components/store/TakeMid";
 
 export async function generateMetadata({
@@ -19,7 +20,7 @@ export async function generateMetadata({
 }
 
 /**
- * 제품(take 01) — 오른쪽에 큰 사진 한 장을 세워 두고, 왼쪽 글(가격·buy·고시·전성분·배송 안내)이 스크롤된다.
+ * 제품(take 01) — 왼쪽에 이름·가격·buy 가 붙어 있고, 오른쪽에 큰 사진과 그 아래 긴 내용(전성분·배송 안내·고시)이 스크롤된다.
  * 왼쪽의 작은 사진을 누르면 오른쪽 사진이 넘어간다.
  */
 export default function TakePage() {
@@ -33,6 +34,7 @@ export default function TakePage() {
           sizes="(max-width: 767px) 100vw, 50vw"
           className="h-[118vw] md:h-[calc(100dvh-var(--store-bar))]"
         />
+        <TakeDetails />
       </StoreView>
     </PhotoTurnProvider>
   );
