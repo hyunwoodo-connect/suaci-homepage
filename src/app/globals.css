@@ -186,18 +186,6 @@ video {
   text-decoration: underline;
 }
 
-/* ── 홈 ─────────────────────────────────────────── */
-.home-details summary {
-  list-style: none;
-  cursor: pointer;
-}
-.home-details summary::-webkit-details-marker {
-  display: none;
-}
-.home-details[open] .home-details__icon {
-  transform: rotate(45deg);
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -214,6 +202,11 @@ video {
   background: var(--store-paper);
   color: var(--store-type);
   font-weight: 500;
+}
+/* 키보드 초점 — 짙은 바탕에서 보이게 글자색으로. 스토어에서 연 흰 시트 안은 브라우저 기본 그대로 */
+.store :focus-visible:not([role="dialog"] *) {
+  outline: 2px solid var(--store-type);
+  outline-offset: 3px;
 }
 /* 화면 끝을 당겼을 때 비치는 바탕도 같은 색 */
 html:has(.store) {

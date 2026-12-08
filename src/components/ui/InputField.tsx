@@ -1,7 +1,7 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 
 /**
- * 공용 인풋 — v5 white studio. 주문서 배송지 칸과 같은 모양.
+ * 공용 인풋 — 안쪽 화면(흰 바탕). 주문서 배송지 칸과 같은 모양.
  * 글자는 16px(iOS 사파리는 16px 보다 작은 칸에 들어가면 화면을 확대한다).
  */
 interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {

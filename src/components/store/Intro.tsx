@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 
 import { PRODUCT_PHOTOS } from "@/constants/product";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 /** 이 방문에서 인트로를 이미 지났는지 적어 두는 자리(탭을 닫으면 지워진다) */
 const SEEN_KEY = "suaci.intro.seen";
@@ -42,14 +43,19 @@ export default function Intro() {
     return () => clearTimeout(timer);
   }, [phase]);
 
+  const isCovering = !hasSeen && phase === "shown";
+  useBodyScrollLock(isCovering);
+
   useEffect(() => {
-    if (hasSeen || phase !== "shown") return;
+    if (!isCovering) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") enter();
+      // 누를 것은 enter 하나 — Tab 이 덮인 뒤 화면으로 나가지 않게 붙잡는다
+      if (e.key === "Tab") e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [enter, hasSeen, phase]);
+  }, [enter, isCovering]);
 
   if (hasSeen && phase === "shown") return null;
   if (phase === "gone") return null;
@@ -64,6 +70,7 @@ export default function Intro() {
   return (
     <div
       role="dialog"
+      aria-modal="true"
       aria-label={t("label")}
       data-out={phase === "leaving"}
       onPointerMove={trackQuarter}

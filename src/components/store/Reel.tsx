@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import Image from "next/image";
 
@@ -35,17 +35,20 @@ export default function Reel({ photos, isAuto = false, className = "", sizes }: 
   const turn = usePhotoTurn();
   const [autoIndex, setAutoIndex] = useState(0);
   const index = turn ? turn.index : autoIndex;
-  // 방금 나간 사진 — 넘어가는 동안만 위로 나가는 자리에 두고, 끝나면 아래 대기 자리로
+  // 방금 나간 사진 — 넘어가는 동안만 위로 나가는 자리에 두고, 끝나면 아래 대기 자리로.
+  // 차례가 바뀐 그 그리기에서 바로 정한다(효과에서 정하면 한 프레임 동안 나간 사진이 아래로 튀었다가 올라간다)
+  const [shown, setShown] = useState(index);
   const [leaving, setLeaving] = useState<number | null>(null);
-  const shown = useRef(index);
+  if (shown !== index) {
+    setLeaving(shown);
+    setShown(index);
+  }
 
   useEffect(() => {
-    if (shown.current === index) return;
-    setLeaving(shown.current);
-    shown.current = index;
+    if (leaving === null) return;
     const timer = setTimeout(() => setLeaving(null), TURN_MS);
     return () => clearTimeout(timer);
-  }, [index]);
+  }, [leaving, index]);
 
   useEffect(() => {
     if (!isAuto || photos.length < 2) return;

@@ -13,7 +13,7 @@ export const CHECKOUT_PRICING = {
   freeShippingOver: 50000,
 } as const;
 
-/** 배송비까지 더한 결제 금액 — 주문서·재구매 시트의 합계(사기 바엔 상품가만) */
+/** 배송비까지 더한 결제 금액 — 주문서·재구매 시트의 합계(구매 버튼엔 상품가만) */
 export function displayTotal(qty: number): number {
   const subtotal = CHECKOUT_PRICING.price * qty;
   const shipping = subtotal >= CHECKOUT_PRICING.freeShippingOver ? 0 : CHECKOUT_PRICING.shippingFee;
