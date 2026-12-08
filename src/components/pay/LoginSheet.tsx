@@ -51,7 +51,7 @@ export default function LoginSheet({ next, onClose }: LoginSheetProps) {
         aria-modal="true"
         aria-labelledby="login-sheet-title"
         tabIndex={-1}
-        className="relative flex w-full max-w-[480px] flex-col gap-[16px] rounded-t-[20px] bg-paper px-[20px] pb-[32px] pt-[20px] outline-none"
+        className="relative flex w-full max-w-[480px] flex-col gap-[16px] rounded-t-[20px] bg-paper px-[20px] pb-[32px] pt-[20px] font-normal text-ink outline-none"
       >
         <div className="-mr-[12px] -mt-[8px] flex items-center justify-between gap-[12px]">
           <h2 id="login-sheet-title" className="m-0 text-[17px] font-medium">

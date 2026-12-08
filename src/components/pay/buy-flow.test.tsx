@@ -44,6 +44,8 @@ vi.mock("@/lib/auth/auth-context", () => ({
 }));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ push, replace }),
+  // 구매 버튼은 지금 화면으로 돌아오게 로그인에 주소를 넘긴다 — 여기서는 홈
+  usePathname: () => "/",
   Link: ({
     href,
     children,
@@ -77,7 +79,7 @@ vi.mock("@/lib/payment/providers", async (importOriginal) => {
   };
 });
 
-import BuyBar from "@/components/home/BuyBar";
+import BuyButton from "@/components/store/BuyButton";
 
 void createMockAdapter;
 
@@ -94,12 +96,12 @@ const ADDRESS = {
 function renderBar() {
   return render(
     <NextIntlClientProvider locale="ko" messages={ko}>
-      <BuyBar />
+      <BuyButton hasQuantity />
     </NextIntlClientProvider>,
   );
 }
 
-describe("사기 바", () => {
+describe("구매 버튼", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetSalesStatusCache();
@@ -174,7 +176,7 @@ describe("사기 바", () => {
     await act(async () => {
       renderBar();
     });
-    expect(screen.getByRole("button", { name: "₩19,900 · 구매하기" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "구매하기" })).toBeTruthy();
   });
 
   it("로그인에서 ?buy=1&qty=3 으로 돌아오면 → 고른 수량 3 그대로 시트를 연다", async () => {
@@ -195,13 +197,13 @@ describe("사기 바", () => {
     expect(decodeURIComponent(email.getAttribute("href") ?? "")).toContain("/?buy=1&qty=2");
   });
 
-  it("버튼은 상품가(배송비 빼고) — 결제를 받을 땐 바 위 알약이 없다(배송비는 제품 섹션 가격 아래)", () => {
+  it("한 개일 땐 버튼에 '구매하기'만(가격은 바로 위 글에 있다) — 결제를 받을 땐 출시 알림 줄이 없다", () => {
     renderBar();
-    expect(screen.getByRole("button", { name: "₩19,900 · 구매하기" })).toBeTruthy();
-    expect(screen.queryByText("배송비 ₩3,000 (₩50,000 이상 구매 시 무료)")).toBeNull();
+    expect(screen.getByRole("button", { name: "구매하기" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /출시 알림 신청/ })).toBeNull();
   });
 
-  it("수량 2 → 버튼이 ₩39,800 · 구매하기 (상품가 × 수량)", () => {
+  it("수량 2 → 버튼에 합계가 붙는다: ₩39,800 · 구매하기 (상품가 × 수량)", () => {
     renderBar();
     fireEvent.click(screen.getByRole("button", { name: "수량 더하기" }));
     expect(screen.getByRole("button", { name: "₩39,800 · 구매하기" })).toBeTruthy();
@@ -211,7 +213,7 @@ describe("사기 바", () => {
     authState.value = { status: "anonymous", user: null };
     renderBar();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩19,900 · 구매하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "구매하기" }));
     });
     expect(screen.getByText("로그인이 필요해요")).toBeTruthy();
     expect(getCheckoutDefaults).not.toHaveBeenCalled();
@@ -221,7 +223,7 @@ describe("사기 바", () => {
     getCheckoutDefaults.mockResolvedValue({ address: null, lastPaymentMethod: null });
     renderBar();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩19,900 · 구매하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "구매하기" }));
     });
     await waitFor(() => expect(push).toHaveBeenCalledWith("/checkout?qty=1"));
   });
@@ -230,13 +232,13 @@ describe("사기 바", () => {
     getCheckoutDefaults.mockRejectedValueOnce(new Error("network"));
     renderBar();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩19,900 · 구매하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "구매하기" }));
     });
     await waitFor(() => expect(push).toHaveBeenCalledWith("/checkout?qty=1"));
     expect(screen.queryByText("주문 정보를 확인해 주세요")).toBeNull();
   });
 
-  it("결제를 받기 전 → 사기 버튼은 그대로, 위 안내는 '출시 준비 중' + 출시 알림 링크", async () => {
+  it("결제를 받기 전 → 구매 버튼은 그대로, 아래 안내는 '판매 준비 중' + 출시 알림 링크", async () => {
     selectMock.value = false;
     getCheckoutDefaults.mockResolvedValue({ address: null, lastPaymentMethod: null });
     renderBar();
@@ -244,9 +246,8 @@ describe("사기 바", () => {
     expect(
       screen.getByRole("link", { name: "판매 준비 중이에요. 출시 알림 신청" }).getAttribute("href"),
     ).toBe("/notify");
-    expect(screen.getByText("배송비 ₩3,000 (₩50,000 이상 구매 시 무료)")).toBeTruthy();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩19,900 · 구매하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "구매하기" }));
     });
     await waitFor(() => expect(push).toHaveBeenCalledWith("/checkout?qty=1"));
   });
@@ -270,7 +271,7 @@ describe("재구매 시트", () => {
     });
     renderBar();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "₩19,900 · 구매하기" }));
+      fireEvent.click(screen.getByRole("button", { name: "구매하기" }));
     });
     await screen.findByText("주문 정보를 확인해 주세요");
   }
@@ -482,7 +483,7 @@ describe("재구매 시트", () => {
   });
 });
 
-describe("이어서 줄(사기 바 위)", () => {
+describe("이어서 줄(구매 버튼 위)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetSalesStatusCache();

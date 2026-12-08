@@ -1,0 +1,93 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import ko from "@/messages/ko.json";
+
+import StoreNav from "./StoreNav";
+
+const { authState, pathState } = vi.hoisted(() => ({
+  authState: { value: { status: "anonymous" } as { status: string } },
+  pathState: { value: "/take-01" },
+}));
+
+vi.mock("@/i18n/navigation", () => ({
+  usePathname: () => pathState.value,
+  Link: ({
+    href,
+    locale,
+    children,
+    onClick,
+    ...rest
+  }: {
+    href: string;
+    locale?: string;
+    children: React.ReactNode;
+    onClick?: () => void;
+  }) => (
+    <a
+      href={locale ? `/${locale}${href}` : href}
+      {...rest}
+      onClick={(e) => {
+        // jsdom 은 주소를 옮기지 못한다 — 누른 뒤의 화면 상태만 본다
+        e.preventDefault();
+        onClick?.();
+      }}
+    >
+      {children}
+    </a>
+  ),
+}));
+vi.mock("@/lib/auth/auth-context", () => ({ useAuth: () => authState.value }));
+
+function renderNav() {
+  return render(
+    <NextIntlClientProvider locale="ko" messages={ko}>
+      <StoreNav />
+    </NextIntlClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  authState.value = { status: "anonymous" };
+  pathState.value = "/take-01";
+});
+
+describe("StoreNav", () => {
+  it("메뉴는 제품·스토리·놀이 — 지금 화면에 표시가 붙는다", () => {
+    renderNav();
+    const menu = screen.getByRole("navigation", { name: "화면" });
+    const links = [...menu.querySelectorAll("a")];
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/take-01", "/story", "/play"]);
+    expect(links.map((a) => a.getAttribute("aria-current"))).toEqual(["page", null, null]);
+  });
+
+  it("언어는 세 가지 — 지금 화면 그대로 그 언어로 간다", () => {
+    renderNav();
+    const group = screen.getByRole("group", { name: "언어" });
+    const hrefs = [...group.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["/ko/take-01", "/en/take-01", "/ja/take-01"]);
+  });
+
+  it("계정 아이콘 — 로그인 전엔 로그인으로, 로그인해 있으면 계정으로", () => {
+    const first = renderNav();
+    expect(screen.getByRole("link", { name: "로그인" }).getAttribute("href")).toBe("/login");
+    first.unmount();
+    authState.value = { status: "authenticated" };
+    renderNav();
+    expect(screen.getByRole("link", { name: "계정" }).getAttribute("href")).toBe("/account");
+  });
+
+  it("폰의 메뉴 버튼 — 누르면 열리고, 화면을 고르면 닫힌다", () => {
+    renderNav();
+    const toggle = screen.getByRole("button", { name: "메뉴 열기" });
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "메뉴 닫기" }).getAttribute("aria-expanded")).toBe(
+      "true",
+    );
+    fireEvent.click(screen.getByRole("link", { name: "story" }));
+    expect(screen.getByRole("button", { name: "메뉴 열기" }).getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+});

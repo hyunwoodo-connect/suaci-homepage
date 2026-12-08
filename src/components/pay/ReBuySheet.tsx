@@ -191,7 +191,7 @@ export default function ReBuySheet({ qty, defaults, onClose }: ReBuySheetProps) 
         aria-labelledby="rebuy-title"
         tabIndex={-1}
         // 합계·배송지 목록·고르기가 다 펼쳐져도 폰 화면 안에서 스크롤(시트가 화면 밖으로 넘치지 않게)
-        className="relative flex max-h-[92dvh] w-full max-w-[480px] flex-col gap-[16px] overflow-y-auto overscroll-contain rounded-t-[20px] bg-paper px-[20px] pb-[32px] pt-[16px] outline-none"
+        className="relative flex max-h-[92dvh] w-full max-w-[480px] flex-col gap-[16px] overflow-y-auto overscroll-contain rounded-t-[20px] bg-paper px-[20px] pb-[32px] pt-[16px] font-normal text-ink outline-none"
       >
         <span aria-hidden="true" className="mx-auto h-[4px] w-[36px] rounded-full bg-line" />
         <div className="-mr-[12px] -my-[8px] flex items-center justify-between gap-[12px]">

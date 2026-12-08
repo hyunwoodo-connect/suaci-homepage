@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import SiteHeader from "@/components/home/SiteHeader";
+import PageHeader from "@/components/shell/PageHeader";
 
 interface PayResultProps {
   /** 무슨 일이 있었고 무엇을 하면 되는지 한두 문장 */
@@ -16,7 +16,7 @@ interface PayResultProps {
 export default function PayResult({ message, children }: PayResultProps) {
   return (
     <main className="flex min-h-dvh flex-col bg-paper">
-      <SiteHeader minimal />
+      <PageHeader isMinimal />
       <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col items-stretch justify-center gap-[24px] px-[16px] pb-[96px] text-center">
         <p role="status" className="m-0 text-[17px] leading-[1.55] text-ink">
           {message}

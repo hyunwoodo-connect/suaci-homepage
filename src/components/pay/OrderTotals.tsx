@@ -14,7 +14,7 @@ interface OrderTotalsProps {
  */
 export default function OrderTotals({ qty, className = "" }: OrderTotalsProps) {
   const t = useTranslations("checkout");
-  const tProduct = useTranslations("home.product");
+  const tProduct = useTranslations("store.product");
   const itemsSubtotal = CHECKOUT_PRICING.price * qty;
   const total = displayTotal(qty);
   const isFree = total === itemsSubtotal;

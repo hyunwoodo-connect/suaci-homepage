@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 /* ══════════════════════════════════════════════════
-   suaci v5 — white studio
+   suaci — 스토어(짙은 초록 반반 화면)와 안쪽 화면(흰 바탕)
    흰 바탕 · 잉크 텍스트 · 스튜디오 그레이 사진 · 키컬러 suaci lime 하나.
    전부 소문자. 키컬러는 점·작은 디테일에만 (넓게 깔지 않는다).
    ══════════════════════════════════════════════════ */
 
 @theme inline {
-  /* ── v5 팔레트 ── */
-  --color-lime: #a9ff39; /* suaci key lime — 키컬러(10/27 확정). 매우 밝아 글자색으로 쓰지 않는다: 점·띠·블록, 위 글자는 ink */
+  /* ── 팔레트 ── */
+  --color-lime: #d2f074; /* suaci key lime — 키컬러(2026-12-08 새 시안, 그전 #a9ff39). 흰 바탕에서는 글자색으로 쓰지 않는다: 점·띠·블록, 위 글자는 ink. 짙은 초록 위에서는 글자·선 */
   --color-ink: #141414;
   --color-paper: #ffffff;
   --color-studio: #d3d4d8; /* 사진 배경 그레이 */
@@ -16,6 +16,11 @@
   --color-ink-soft: #3a3a38;
   --color-line: #e4e5e8;
   --color-alert: #b42318; /* 에러 글자 — 흰 바탕 대비 6.5:1 */
+
+  /* ── 스토어(반반 화면, 2026-12 시안) ── 바탕·글자는 .store 범위 변수 두 개가 정한다(아래 '스토어' 블록) */
+  --color-field: #0b5c35; /* 짙은 초록 바탕 */
+  --color-store-paper: var(--store-paper);
+  --color-store-type: var(--store-type);
 
   /* ── 폰트 ── 브랜드 기준 Geist(라틴) + Pretendard(한글·일본어). 한중일 글꼴은 언어마다 --font-cjk 로 바뀐다(아래) */
   --font-sans: var(--font-geist), var(--font-cjk), sans-serif;
@@ -196,5 +201,181 @@ video {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+
+/* ── 스토어(반반 화면) ─────────────────────────────────────────────
+   위에 흐르는 띠, 그 아래 화면을 둘로 — 왼쪽은 브랜드(스크롤 안 함), 오른쪽은 사진(스크롤).
+   색은 이 범위의 두 변수만 바꾸면 전부 따라온다: 바탕(--store-paper), 글자·선(--store-type) */
+.store {
+  --store-paper: var(--color-field);
+  --store-type: var(--color-lime);
+  --store-bar: 28px;
+  background: var(--store-paper);
+  color: var(--store-type);
+  font-weight: 500;
+}
+/* 화면 끝을 당겼을 때 비치는 바탕도 같은 색 */
+html:has(.store) {
+  background: var(--color-field);
+}
+
+/* 흐르는 띠 — 같은 글을 두 번 이어 붙여 절반만큼 옮기면 이음매 없이 돈다. 위로 스크롤하면 거꾸로 */
+.store-ticker__track {
+  display: inline-block;
+  animation: store-tick 38s linear infinite;
+}
+.store-ticker[data-reverse="true"] .store-ticker__track {
+  animation-direction: reverse;
+}
+@keyframes store-tick {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* 화면을 옮겨 왔을 때: 왼쪽 글은 위에서, 오른쪽 사진은 아래에서 들어온다(처음 연 화면은 그대로 선다) */
+@media (min-width: 768px) {
+  .store[data-moved="true"] .store-mid {
+    animation: store-mid-in 0.42s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  .store[data-moved="true"] .store-pane {
+    animation: store-pane-in 0.42s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+}
+@keyframes store-mid-in {
+  from {
+    transform: translateY(-120%);
+  }
+}
+@keyframes store-pane-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* 사진 넘김 — 다음 사진이 아래에서 밀고 올라오고 지금 사진은 위로 나간다. 기다리는 사진은 아래에 소리 없이 */
+.store-reel figure {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  transform: translateY(100%);
+  transition: transform 0.9s cubic-bezier(0.7, 0, 0.2, 1);
+}
+.store-reel figure[data-state="wait"] {
+  transition: none;
+}
+.store-reel figure[data-state="on"] {
+  transform: none;
+}
+.store-reel figure[data-state="off"] {
+  transform: translateY(-100%);
+}
+
+/* buy 버튼에 닿으면 분무처럼 점이 흩어진다 */
+.store-puff i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--store-type);
+  pointer-events: none;
+  animation: store-puff 0.7s ease-out forwards;
+}
+@keyframes store-puff {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(0.3);
+  }
+}
+
+/* 접이 칸(고시·전성분·배송) — 선과 + 표시만 */
+.store-details summary {
+  list-style: none;
+  cursor: pointer;
+}
+.store-details summary::-webkit-details-marker {
+  display: none;
+}
+.store-details[open] .store-details__icon {
+  transform: rotate(45deg);
+}
+
+/* 사진 위 포인터 점(마우스가 있는 기기만) */
+.store-dot {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: var(--store-type);
+  pointer-events: none;
+  transform: translate(-100px, -100px) scale(0);
+}
+.store-dot[data-on="true"] {
+  transform: translate(var(--mx), var(--my)) scale(1);
+}
+
+/* 인트로 — 사진 위 네 칸의 막. 포인터가 있는 칸만 걷히고, 들어가면 막이 위로 걷히며 글자가 로고 자리로 줄어든다 */
+.store-intro {
+  transition: clip-path 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.35s;
+  clip-path: inset(0 0 0 0);
+}
+.store-intro[data-out="true"] {
+  clip-path: inset(0 0 100% 0);
+}
+.store-intro__q {
+  position: absolute;
+  width: 50%;
+  height: 50%;
+  background: color-mix(in srgb, var(--store-paper) 72%, transparent);
+  transition: background-color 0.45s ease;
+}
+.store-intro__q[data-on="true"] {
+  background: transparent;
+}
+.store-intro b {
+  position: absolute;
+  font-weight: 500;
+  font-size: min(29vw, 46vh);
+  letter-spacing: -0.05em;
+  line-height: 0.8;
+  pointer-events: none;
+  transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1);
+}
+.store-intro[data-out="true"] b:nth-of-type(1) {
+  transform: translate(0, -2vh) scale(0.14);
+}
+.store-intro[data-out="true"] b:nth-of-type(2) {
+  transform: translate(-78vw, -2vh) scale(0.14);
+}
+.store-intro[data-out="true"] b:nth-of-type(3) {
+  transform: translate(8vw, -86vh) scale(0.14);
+}
+.store-intro[data-out="true"] b:nth-of-type(4) {
+  transform: translate(-70vw, -86vh) scale(0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .store-ticker__track,
+  .store .store-mid,
+  .store .store-pane,
+  .store-puff i {
+    animation: none !important;
+  }
+  .store-reel figure,
+  .store-intro,
+  .store-intro b,
+  .store-intro__q {
+    transition: none;
   }
 }
