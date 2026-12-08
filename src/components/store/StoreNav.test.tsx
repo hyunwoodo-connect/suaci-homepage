@@ -54,11 +54,11 @@ beforeEach(() => {
 });
 
 describe("StoreNav", () => {
-  it("메뉴는 제품·스토리·놀이 — 지금 화면에 표시가 붙는다", () => {
+  it("메뉴는 제품·스토리·이벤트(룩북은 사진이 있을 때만) — 지금 화면에 표시가 붙는다", () => {
     renderNav();
     const menu = screen.getByRole("navigation", { name: "화면" });
     const links = [...menu.querySelectorAll("a")];
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/take-01", "/story", "/play"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/take-01", "/story", "/events"]);
     expect(links.map((a) => a.getAttribute("aria-current"))).toEqual(["page", null, null]);
   });
 

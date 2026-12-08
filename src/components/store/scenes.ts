@@ -63,12 +63,6 @@ export function storyPhotos(altOf: AltOf): StorePhoto[] {
   return productPhotos(altOf, ["spray", "duo", "stack"]);
 }
 
-/** 놀이 화면에 쌓는 사진 */
-export function playPhotos(altOf: AltOf): StorePhoto[] {
-  if (HAS_REFERENCE_PHOTOS) return ["hair", "walk"].map(referencePhoto);
-  return productPhotos(altOf, ["stack"]);
-}
-
 /** 인트로의 배경 사진 */
 export function introPhoto(): StorePhoto {
   if (HAS_REFERENCE_PHOTOS) return referencePhoto("desk");

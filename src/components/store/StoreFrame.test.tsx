@@ -88,7 +88,7 @@ describe("StoreFrame · StoreLink(화면 전환)", () => {
   });
 
   it("나가는 동안 뒤로 가기로 주소가 바뀌면 → 기다리던 이동을 거둔다(떠나려던 곳으로 다시 밀려가지 않는다)", () => {
-    pathState.value = "/play";
+    pathState.value = "/events";
     const { rerender } = render(frame());
     fireEvent.click(screen.getByRole("link", { name: "story" }));
     pathState.value = "/";

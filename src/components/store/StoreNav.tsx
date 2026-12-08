@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 
 import { Link, usePathname } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
+import { IS_EVENTS_MENU_VISIBLE } from "@/constants/site";
 import { STORE_MENU } from "@/constants/store";
 import { useAuth } from "@/lib/auth/auth-context";
 
@@ -30,7 +31,7 @@ export default function StoreNav() {
   const accountLabel = isSignedIn ? t("nav.account") : t("nav.signIn");
   const menuLabel = isMenuOpen ? t("nav.closeMenu") : t("nav.openMenu");
   // 룩북은 사진을 불러올 곳이 있을 때만(운영에는 참고용 사진을 내보내지 않는다)
-  const menu = STORE_MENU.filter((item) => item.key !== "lookbook" || HAS_REFERENCE_PHOTOS);
+  const menu = STORE_MENU.filter(isMenuItemShown);
 
   return (
     // 폰: 가운데 로고 한 줄, 그 아래 메뉴 버튼과 언어·계정 한 줄. 넓은 화면: 로고 왼쪽, 언어·계정 오른쪽
@@ -146,4 +147,11 @@ export default function StoreNav() {
       )}
     </div>
   );
+}
+
+/** 메뉴 칸을 지금 보이는가 — 룩북은 사진이 있을 때만, 이벤트는 메뉴를 열어 둔 동안만 */
+function isMenuItemShown(item: (typeof STORE_MENU)[number]): boolean {
+  if (item.key === "lookbook") return HAS_REFERENCE_PHOTOS;
+  if (item.key === "event") return IS_EVENTS_MENU_VISIBLE;
+  return true;
 }

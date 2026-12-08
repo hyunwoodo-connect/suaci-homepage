@@ -33,7 +33,7 @@
       "take": "take 01",
       "story": "story",
       "lookbook": "lookbook",
-      "play": "play"
+      "event": "event"
     },
     "foot": {
       "label": "ご案内",
@@ -120,10 +120,9 @@
         }
       }
     },
-    "play": {
-      "title": "play",
-      "body": "ミニゲーム。準備中です。",
-      "events": "開催中のイベントを見る"
+    "event": {
+      "title": "event",
+      "body": "いま開催中のイベントです。"
     },
     "intro": {
       "label": "suaci に入る",

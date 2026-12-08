@@ -3,7 +3,7 @@ import { routing } from "@/i18n/routing";
 import { SITE } from "@/constants/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  // 스토어 화면 — 놀이(/play)는 열릴 때 넣는다
+  // 스토어 화면 — 이벤트(/events)는 공개된 이벤트가 생기면 넣는다
   const routes = ["", "/take-01", "/story"];
 
   return routes.flatMap((route) =>

@@ -115,6 +115,6 @@ function viewOf(path: string): StoreViewName {
   if (path === "/story") return "story";
   if (path === "/lookbook") return "lookbook";
   if (path.startsWith("/lookbook/")) return "look";
-  if (path === "/play") return "play";
+  if (path === "/events") return "event";
   return "page";
 }

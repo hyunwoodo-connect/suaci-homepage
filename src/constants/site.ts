@@ -10,10 +10,10 @@ export const SITE = {
 } as const;
 
 /**
- * 헤더 '이벤트' 메뉴를 보이는가. take four 를 닫아 둔 동안은 false — 메뉴만 숨기고 `/events` 목록·이벤트 페이지 주소는 그대로 열린다.
- * 이벤트를 다시 열 땐 true 로 바꾼다(API 쪽 잠금은 suaci-api 템플릿 파라미터 `TakeFourWall=open`).
+ * 메뉴의 '이벤트' 탭을 보이는가(오너 12/9: 이벤트 탭을 둔다). false 로 바꾸면 탭만 숨기고 `/events` 목록·이벤트 페이지 주소는 그대로 열린다.
+ * 목록은 서버가 공개한 이벤트만 보인다 — take four 를 여닫는 것은 suaci-api 템플릿 파라미터 `TakeFourWall` 이다.
  */
-export const IS_EVENTS_MENU_VISIBLE: boolean = false;
+export const IS_EVENTS_MENU_VISIBLE: boolean = true;
 
 /** 이벤트 페이지가 서는 운영 주소의 호스트. QR 옆 안내·스토리 주소·밖으로 넘기는 링크의 기준 */
 export const SITE_HOST = "takesuaci.com";
