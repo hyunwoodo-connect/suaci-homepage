@@ -304,6 +304,11 @@ body:has(.store) {
       transform 0.3s var(--ease-swap),
       opacity 0.3s ease;
   }
+  /* 가운데 글 안에서 연 시트(로그인·재구매)는 화면 전체를 덮어야 한다 — 붙어 있는 칸은 자기 층을 만들어서,
+     열려 있는 동안 이 칸을 위 줄·아래 링크·띠보다 위로 올린다 */
+  .store-mid:has([role="dialog"]) {
+    z-index: 60;
+  }
   .store-foot {
     position: sticky;
     bottom: 0;
@@ -339,7 +344,8 @@ body:has(.store) {
     transform: translateY(100dvh);
   }
   .store[data-moved="true"] .store-mid {
-    animation: store-mid-in 0.5s var(--ease-rise) 0.08s both;
+    /* 끝난 뒤에는 남지 않게(backwards) — 남으면 이 칸 안에서 여는 시트가 이 칸을 기준으로 선다 */
+    animation: store-mid-in 0.5s var(--ease-rise) 0.08s backwards;
   }
   .store[data-moved="true"] .store-pane {
     animation: store-pane-in 0.5s var(--ease-rise);

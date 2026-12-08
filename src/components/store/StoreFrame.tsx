@@ -43,11 +43,13 @@ export default function StoreFrame({ ticker, nav, foot, children }: StoreFramePr
     setIsLeaving(false);
   }
 
+  // 주소가 바뀌면(도착했거나, 나가는 동안 뒤로 가기를 눌렀거나) 기다리던 이동을 거둔다 — 떠나려던 곳으로 다시 밀려가지 않게
   useEffect(() => {
     return () => {
       if (leaveTimer.current) clearTimeout(leaveTimer.current);
+      leaveTimer.current = null;
     };
-  }, []);
+  }, [pathname]);
 
   // 아래 링크 줄의 높이를 재서 CSS 에 알린다 — 그 높이만큼 가운데 글이 자리를 비운다(언어마다 줄 수가 다르다)
   useEffect(() => {
@@ -65,7 +67,9 @@ export default function StoreFrame({ ticker, nav, foot, children }: StoreFramePr
     (href: string) => {
       const isStill = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const isWide = window.matchMedia("(min-width: 768px)").matches;
-      if (isStill || !isWide) {
+      // 지금 화면으로 가는 링크는 나가는 움직임 없이 — 주소가 안 바뀌면 나간 내용을 다시 들일 계기가 없다
+      const isSamePage = pathOf(href) === pathname;
+      if (isStill || !isWide || isSamePage) {
         router.push(href);
         return;
       }
@@ -73,7 +77,7 @@ export default function StoreFrame({ ticker, nav, foot, children }: StoreFramePr
       if (leaveTimer.current) clearTimeout(leaveTimer.current);
       leaveTimer.current = setTimeout(() => router.push(href), LEAVE_MS);
     },
-    [router],
+    [pathname, router],
   );
   const frame = useMemo(() => ({ leaveTo }), [leaveTo]);
   const view = viewOf(pathname);
@@ -97,6 +101,12 @@ export default function StoreFrame({ ticker, nav, foot, children }: StoreFramePr
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+/** 링크 주소에서 경로만(쿼리·해시를 뗀다) */
+function pathOf(href: string): string {
+  const [path = ""] = href.split(/[?#]/);
+  return path;
+}
 
 /** 주소 → 화면 이름. 스토어의 여섯 화면 말고는 모두 안쪽 화면(page)이다 */
 function viewOf(path: string): StoreViewName {
