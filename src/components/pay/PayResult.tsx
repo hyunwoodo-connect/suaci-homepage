@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import PageHeader from "@/components/shell/PageHeader";
+import StoreView from "@/components/store/StoreView";
 
 interface PayResultProps {
   /** 무슨 일이 있었고 무엇을 하면 되는지 한두 문장 */
@@ -14,15 +14,24 @@ interface PayResultProps {
  * 결제 흐름 한가운데라 푸터·큰 제목은 두지 않는다.
  */
 export default function PayResult({ message, children }: PayResultProps) {
+  const status = (
+    <p
+      role="status"
+      className="m-0 max-w-[440px] text-[clamp(22px,2.6vw,34px)] font-medium leading-[1.25] tracking-[-0.02em]"
+    >
+      {message}
+    </p>
+  );
   return (
-    <main className="flex min-h-dvh flex-col bg-paper">
-      <PageHeader isMinimal />
-      <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col items-stretch justify-center gap-[24px] px-[16px] pb-[96px] text-center">
-        <p role="status" className="m-0 text-[17px] leading-[1.55] text-ink">
-          {message}
-        </p>
-        {children && <div className="flex flex-col items-stretch gap-[8px]">{children}</div>}
+    // 워드마크만 — 언어 링크는 경로만 들고 가 결제 결과 주소의 쿼리를 잃는다
+    <StoreView view="page" mid={status} isBare>
+      <div className="flex min-h-[40vh] flex-col items-stretch justify-center px-[20px] py-[32px] font-normal md:min-h-full md:px-[32px]">
+        {children && (
+          <div className="mx-auto flex w-full max-w-[400px] flex-col items-stretch gap-[8px]">
+            {children}
+          </div>
+        )}
       </div>
-    </main>
+    </StoreView>
   );
 }

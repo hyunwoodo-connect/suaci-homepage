@@ -9,11 +9,19 @@ import { routing } from "@/i18n/routing";
 import { STORE_MENU } from "@/constants/store";
 import { useAuth } from "@/lib/auth/auth-context";
 
+import { HAS_REFERENCE_PHOTOS } from "./scenes";
+import StoreLink from "./StoreLink";
+
 /**
  * 스토어 왼쪽 위 — 워드마크, 언어, 계정, 그리고 네 화면으로 가는 메뉴.
  * 폰에서는 메뉴가 접혀 있다가 사진 위로 반투명한 막처럼 펼쳐진다(가운데 세로 선 하나).
  */
-export default function StoreNav() {
+interface StoreNavProps {
+  /** true 면 워드마크만(언어·계정·메뉴 없이) */
+  isBare?: boolean;
+}
+
+export default function StoreNav({ isBare = false }: StoreNavProps) {
   const t = useTranslations("store");
   const pathname = usePathname();
   const locale = useLocale();
@@ -24,111 +32,121 @@ export default function StoreNav() {
   const accountHref = isSignedIn ? "/account" : "/login";
   const accountLabel = isSignedIn ? t("nav.account") : t("nav.signIn");
   const menuLabel = isMenuOpen ? t("nav.closeMenu") : t("nav.openMenu");
+  // 룩북은 사진을 불러올 곳이 있을 때만(운영에는 참고용 사진을 내보내지 않는다)
+  const menu = STORE_MENU.filter((item) => item.key !== "lookbook" || HAS_REFERENCE_PHOTOS);
 
   return (
     // 폰: 가운데 로고 한 줄, 그 아래 메뉴 버튼과 언어·계정 한 줄. 넓은 화면: 로고 왼쪽, 언어·계정 오른쪽
-    <div className="relative order-1 flex flex-wrap items-center justify-between border-b border-store-type px-[20px] pb-[14px] pt-[8px] md:items-start md:border-b-0 md:p-0">
-      <Link
+    <div className="relative order-1 flex flex-wrap items-center justify-between border-b border-ink px-[20px] pb-[14px] pt-[8px] md:items-start md:border-b-0 md:p-0">
+      <StoreLink
         href="/"
         aria-label={t("nav.home")}
-        className="mb-[22px] w-full pl-[0.1em] text-center text-[46px] font-semibold leading-[0.9] tracking-[0.1em] md:mb-0 md:w-auto md:pl-0 md:text-left md:text-[clamp(44px,6vw,84px)] md:group-data-[view=story]/shell:text-[clamp(30px,3.2vw,50px)]"
+        className="mb-[22px] w-full pl-[0.1em] text-center text-[46px] font-semibold leading-[0.9] tracking-[0.1em] md:mb-0 md:w-auto md:pl-0 md:text-left md:text-[clamp(44px,6vw,84px)] md:group-data-[view=lookbook]/shell:text-[clamp(30px,3.2vw,50px)] md:group-data-[view=story]/shell:text-[clamp(30px,3.2vw,50px)]"
       >
         suaci
-      </Link>
-      <button
-        type="button"
-        aria-expanded={isMenuOpen}
-        aria-controls="store-menu"
-        aria-label={menuLabel}
-        onClick={() => setIsMenuOpen((isOpen) => !isOpen)}
-        className="-ml-[8px] inline-flex size-[44px] cursor-pointer items-center justify-center md:hidden"
-      >
-        <svg
-          width="26"
-          height="26"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          {isMenuOpen ? <path d="M5 5l14 14M19 5L5 19" /> : <path d="M3 6h18M3 12h18M3 18h18" />}
-        </svg>
-      </button>
-      <div className="flex items-center gap-[10px] text-[15px] tracking-[0.04em] md:pt-[8px]">
-        <div role="group" aria-label={t("nav.language")} className="flex items-center">
-          {routing.locales.map((l, i) => (
-            <span key={l} className="flex items-center">
-              {i > 0 && (
-                <span aria-hidden="true" className="opacity-60">
-                  /
-                </span>
+      </StoreLink>
+      {!isBare && (
+        <>
+          <button
+            type="button"
+            aria-expanded={isMenuOpen}
+            aria-controls="store-menu"
+            aria-label={menuLabel}
+            onClick={() => setIsMenuOpen((isOpen) => !isOpen)}
+            className="-ml-[8px] inline-flex size-[44px] cursor-pointer items-center justify-center md:hidden"
+          >
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              {isMenuOpen ? (
+                <path d="M5 5l14 14M19 5L5 19" />
+              ) : (
+                <path d="M3 6h18M3 12h18M3 18h18" />
               )}
-              <Link
-                href={pathname}
-                locale={l}
-                aria-current={l === locale ? "true" : undefined}
-                className={`flex h-[44px] items-center px-[6px] lowercase ${l === locale ? "" : "opacity-60 hover:opacity-100"}`}
+            </svg>
+          </button>
+          <div className="flex items-center gap-[10px] text-[15px] tracking-[0.04em] md:pt-[8px]">
+            <div role="group" aria-label={t("nav.language")} className="flex items-center">
+              {routing.locales.map((l, i) => (
+                <span key={l} className="flex items-center">
+                  {i > 0 && (
+                    <span aria-hidden="true" className="opacity-60">
+                      /
+                    </span>
+                  )}
+                  <Link
+                    href={pathname}
+                    locale={l}
+                    aria-current={l === locale ? "true" : undefined}
+                    className={`flex h-[44px] items-center px-[6px] lowercase ${l === locale ? "" : "opacity-60 hover:opacity-100"}`}
+                  >
+                    {l}
+                  </Link>
+                </span>
+              ))}
+            </div>
+            <Link
+              href={accountHref}
+              aria-label={accountLabel}
+              className="relative -mr-[10px] flex size-[44px] items-center justify-center"
+            >
+              {/* 로그인해 있으면 점 하나 */}
+              {isSignedIn && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-[8px] top-[9px] size-[7px] rounded-full bg-ink"
+                />
+              )}
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
               >
-                {l}
-              </Link>
-            </span>
-          ))}
-        </div>
-        <Link
-          href={accountHref}
-          aria-label={accountLabel}
-          className="relative -mr-[10px] flex size-[44px] items-center justify-center"
-        >
-          {/* 로그인해 있으면 점 하나 */}
-          {isSignedIn && (
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+              </svg>
+            </Link>
+          </div>
+          {/* 메뉴 — 폰: 위 줄 바로 아래부터 사진을 덮는 막. 넓은 화면: 로고 아래 한 줄 */}
+          <nav
+            id="store-menu"
+            aria-label={t("nav.sections")}
+            className={`${isMenuOpen ? "flex" : "hidden"} absolute inset-x-0 top-full z-10 min-h-[max(92vw,60dvh)] flex-col gap-[10px] bg-paper/85 px-[20px] py-[18px] text-[24px] font-semibold md:static md:z-auto md:mt-[26px] md:flex md:min-h-0 md:w-full md:flex-none md:flex-row md:gap-[clamp(18px,5vw,84px)] md:bg-transparent md:p-0 md:text-[17px] md:font-medium md:group-data-[view=lookbook]/shell:flex-col md:group-data-[view=lookbook]/shell:gap-[8px]`}
+          >
             <span
               aria-hidden="true"
-              className="absolute right-[8px] top-[9px] size-[7px] rounded-full bg-store-type"
+              className="absolute inset-y-0 left-1/2 border-l border-ink md:hidden"
             />
-          )}
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="8" r="4" />
-            <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
-          </svg>
-        </Link>
-      </div>
-      {/* 메뉴 — 폰: 위 줄 바로 아래부터 사진을 덮는 막. 넓은 화면: 로고 아래 한 줄 */}
-      <nav
-        id="store-menu"
-        aria-label={t("nav.sections")}
-        className={`${isMenuOpen ? "flex" : "hidden"} absolute inset-x-0 top-full z-10 min-h-[max(92vw,60dvh)] flex-col gap-[10px] bg-store-paper/85 px-[20px] py-[18px] text-[24px] font-semibold md:static md:z-auto md:mt-[26px] md:flex md:min-h-0 md:w-full md:flex-none md:flex-row md:gap-[clamp(18px,5vw,84px)] md:bg-transparent md:p-0 md:text-[17px] md:font-medium`}
-      >
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-0 left-1/2 border-l border-store-type md:hidden"
-        />
-        {STORE_MENU.map((item) => {
-          const isCurrent = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          return (
-            <Link
-              key={item.key}
-              href={item.href}
-              aria-current={isCurrent ? "page" : undefined}
-              onClick={() => setIsMenuOpen(false)}
-              className={`flex min-h-[44px] max-w-[46%] items-center lowercase md:min-h-0 md:max-w-none ${isCurrent ? "underline decoration-2 underline-offset-[5px]" : ""}`}
-            >
-              {t(`menu.${item.key}`)}
-            </Link>
-          );
-        })}
-      </nav>
+            {menu.map((item) => {
+              const isCurrent = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <StoreLink
+                  key={item.key}
+                  href={item.href}
+                  aria-current={isCurrent ? "page" : undefined}
+                  onNavigate={() => setIsMenuOpen(false)}
+                  className={`flex min-h-[44px] max-w-[46%] items-center lowercase md:min-h-0 md:max-w-none ${isCurrent ? "underline decoration-2 underline-offset-[5px]" : ""}`}
+                >
+                  {t(`menu.${item.key}`)}
+                </StoreLink>
+              );
+            })}
+          </nav>
+        </>
+      )}
     </div>
   );
 }

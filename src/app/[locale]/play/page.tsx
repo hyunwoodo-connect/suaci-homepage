@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
+import Photo from "@/components/store/Photo";
 import PlayMid from "@/components/store/PlayMid";
-import { reelPhotos } from "@/components/store/product-photos";
+import { playPhotos } from "@/components/store/scenes";
 import StoreView from "@/components/store/StoreView";
 
 export async function generateMetadata({
@@ -17,23 +17,17 @@ export async function generateMetadata({
   return { title: `${t("title")} — suaci`, description: t("body") };
 }
 
-/** 놀이 — 미니 게임이 설 자리. 지금은 한 줄 안내와 사진 한 장 */
+/** 놀이 — 미니 게임이 설 자리. 지금은 한 줄 안내와 위아래로 쌓은 사진 */
 export default function PlayPage() {
   const tPhotos = useTranslations("store.photos");
-  const [photo] = reelPhotos(tPhotos, ["stack"]);
+  const photos = playPhotos(tPhotos);
   return (
     <StoreView view="play" mid={<PlayMid />}>
-      {photo && (
-        <figure data-dot="" className="relative m-0 h-[118vw] md:h-[calc(100dvh-var(--store-bar))]">
-          <Image
-            src={photo.src}
-            alt={photo.alt}
-            fill
-            sizes="(max-width: 767px) 100vw, 50vw"
-            className="object-cover"
-          />
+      {photos.map((photo) => (
+        <figure key={photo.src} data-dot="" className="relative m-0">
+          <Photo photo={photo} sizes="" isFill={false} className="block h-auto w-full" />
         </figure>
-      )}
+      ))}
     </StoreView>
   );
 }

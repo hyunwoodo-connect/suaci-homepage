@@ -13,7 +13,7 @@ export default function QtyStepper({ value, max, onChange }: QtyStepperProps) {
   const t = useTranslations("claims");
   const set = (next: number) => onChange(Math.max(0, Math.min(max, next)));
   return (
-    <div className="flex items-center rounded-full border border-line">
+    <div className="flex items-center border border-line">
       <button
         type="button"
         aria-label={t("decrease")}

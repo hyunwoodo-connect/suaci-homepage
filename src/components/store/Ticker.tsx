@@ -36,7 +36,7 @@ export default function Ticker() {
     <div
       aria-hidden="true"
       data-reverse={isReverse}
-      className="store-ticker h-(--store-bar) flex-none overflow-hidden whitespace-nowrap border-b border-store-type text-[13px] leading-(--store-bar) tracking-[0.02em]"
+      className="store-ticker h-(--store-bar) flex-none overflow-hidden whitespace-nowrap border-b border-ink text-[13px] leading-(--store-bar) tracking-[0.02em]"
     >
       <div className="store-ticker__track">
         {[0, 1].map((copy) =>

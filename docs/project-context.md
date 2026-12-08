@@ -24,7 +24,7 @@
 
 ## 비주얼
 
-- 스토어 화면(홈·제품·스토리·놀이)은 짙은 초록 바탕에 라임 글자 — 위에 흐르는 띠, 왼쪽 브랜드(서 있음)·오른쪽 사진(스크롤). 안쪽 화면(주문서·주문·계정·약관·로그인)은 흰 바탕.
+- 사이트의 모든 화면이 짙은 초록 바탕에 라임 글자다 — 위에 흐르는 띠, 왼쪽 브랜드(서 있음)·오른쪽 사진이나 내용(스크롤). 주문서·주문·계정·약관·로그인 같은 안쪽 화면도 같은 틀(왼쪽에 큰 제목, 오른쪽에 내용)이다.
 - 팔레트: **키컬러 `lime #D2F074`**(12/8 새 시안) · **`field #0B5C35`**(스토어 바탕 — 그 위에서는 라임이 글자·선) · `ink #141414` · `paper #ffffff`(안쪽 화면 바탕) · `grey #5f5f5c` · `line #e4e5e8`. 흰 바탕에서는 라임을 **글자색으로 쓰지 않는다**(안 읽힌다) — 점·띠·블록만, 그 위 글자는 ink.
 - 폰트(브랜드 기준 Geist·Pretendard, 2026-11-04): Geist 는 next/font(`src/lib/fonts.ts`, [locale] 전용 — 이벤트 레이아웃은 자기 파일에서 따로 부른다. 같은 호출을 두 레이아웃에 두면 글꼴 CSS 가 합쳐져 홈이 이벤트 글꼴 조각을 미리 받는다). 한글은 Pretendard, 일본어 화면은 Pretendard JP — 둘 다 jsdelivr 동적 조각판(`src/constants/fonts.ts`). 언어별 한중일 글꼴은 `--font-cjk` 변수(globals.css). 일본어는 `palt`. 소문자 본문엔 자간 금지.
 - 로고는 헤더·푸터 모두 **검정**. SVG(`public/brand/logo-black.svg`, `logo-white.svg`) — 서랍 `브랜드/에셋/suaci_logo.zip`(PNG 01·02)과 같은 모양. 옛 손글씨 대문자 로고(`logo.png`)는 지웠다.
@@ -38,9 +38,9 @@
 
 - `/` 홈: 큰 'take 01' · 제품 표기 · 100 ml · 가격 · **buy**, 오른쪽에 제품 사진이 아래에서 밀고 올라오며 돈다. 처음 열면 인트로(ta/ke/sua/ci. 네 칸, 방문당 한 번).
 - `/take-01` 제품: 사진 고르기(작은 사진 → 큰 사진), 가격·배송비, 수량 + buy, 상품정보제공 고시(펼친 채)·전성분·배송 안내, 반품 제한 고지.
-- `/story`: 좌우 없이 화면 가득 읽는 브랜드 이야기. `/play`: 미니 게임 자리(이벤트를 열면 목록으로 가는 길).
+- `/story`: 좌우 없이 화면 가득 읽는 브랜드 이야기. `/lookbook`·`/lookbook/NN`: 룩북(사진이 있을 때만). `/play`: 미니 게임 자리(이벤트를 열면 목록으로 가는 길).
 - **buy 가 유일한 구매 시작점** — (로그인 시트 →) 재구매 시트 → 결제창. 시트·주문서·결제는 전과 같다.
-- 사진은 제품 사진 다섯 장뿐(`PRODUCT_PHOTOS`, `public/image/v6/`). 시안의 생활 사진은 남의 참고용이라 올리지 않는다. **룩북은 사진·문구가 오면 만든다**(시안: 12컷 격자 + 컷별 가로 넘김).
+- 사진: 화면마다 거는 사진은 `store/scenes` 가 정한다. 제품 사진 다섯 장(`PRODUCT_PHOTOS`, `public/image/v6/`)만 저장소에 있다. 시안의 생활 사진은 남의 참고용이라 저장소(공개)에 두지 않는다 — **미리 보기에서만** `NEXT_PUBLIC_REFERENCE_PHOTO_BASE`(따로 올려 둔 주소)로 불러와 'reference · replace before launch' 딱지를 붙여 보이고, 그 값이 없는 운영은 제품 사진으로 채우며 **룩북(`/lookbook`, 12컷 격자 + 컷별 가로 넘김)은 닫힌다**. 진짜 사진이 오면 `scenes` 의 목록만 바꾼다.
 - 사업자 정보(전자상거래법)·이용약관·개인정보처리방침은 모든 스토어 화면의 사진 아래(폰은 맨 아래).
 
 ## 저장소 `suaci-official` 상태
@@ -48,7 +48,7 @@
 - Next.js 16 · React 19 · Tailwind v4 · next-intl · pnpm. AWS Amplify 호스팅(main 푸시 시 자동 배포), GitHub `hyunwoodo-connect/suaci-homepage`.
 - 라우팅 `ko`(기본, 접두사 없음 — 2026-10-26 #93) + `en` + `ja`. 카탈로그 키 일치는 `src/messages/messages.test.ts`가 지킨다.
 - 라우트: `/` · `/take-01` · `/story` · `/play` · `/checkout` · `/orders` · `/orders/[id]` · `/account` · `/account/addresses` · `/login` · `/signup` · `/password/*` · `/legal/[slug]`(terms·privacy·refund·business, 백엔드 `GET /legal/{slug}` 마크다운을 react-markdown으로, 원시 HTML 차단) · `/legal/[slug]/[version]`(개정 이력). 정책 본문은 코드에 없고 관리 툴(admin.takesuaci.com)에서 판(버전)으로 고친다. 상품목록·브랜드·장바구니는 없다(단일 SKU). `@/lib/api` seam은 지금 쓰는 메서드만 둔다(YAGNI).
-- 스토어 컴포넌트 `src/components/store/`: StoreFrame·Ticker(레이아웃), StoreView(좌우 배치)·StoreNav·StoreFoot·StoreLegal, Reel·Thumbs(사진), BuyButton(구매), Intro, 화면별 글(HomeMid·TakeMid·StoryPane·PlayMid). 안쪽 화면 틀은 `src/components/shell/`(PageShell·PageHeader·PageFooter). 상수 `src/constants/product.ts`·`store.ts`.
+- 컴포넌트 `src/components/store/`: StoreFrame·Ticker(언어 레이아웃 — 모든 화면의 틀), StoreView(좌우 배치)·StoreNav·StoreFoot·StoreLegal·StoreLink(화면 전환), scenes·Photo·Reel·Thumbs(사진), LookbookGrid·LookMid·LookScroller, BuyButton(구매), Intro, 화면별 글(HomeMid·TakeMid·StoryPane·PlayMid). 안쪽 화면은 `shell/PageShell`(같은 StoreView 에 제목과 내용을 꽂는다). 색은 `.store` 범위의 `--paper`·`--ink`(globals.css) — `bg-paper`·`text-ink` 가 그 값을 따른다. 상수 `constants/product.ts`·`store.ts`.
 - 에셋: `public/image/v6/`(제품 사진 5장, 1년 캐시 `customHttp.yml` immutable — 바꿀 땐 같은 이름으로 덮지 말고 새 이름·새 폴더), `public/brand/`(하루).
 - 기능별 세부(결제·로그인·소셜·어댑터 모드·제품 사진 자리·출시 전 구매 차단·비밀번호 칸·회원 탈퇴·화면 공통·구매 흐름과 주문·클레임)는 `docs/site-notes.md`. 늘 싣지 않는다 — 고칠 기능 이름으로 `grep -n` 해서 그 줄만 읽는다.
 - 2026-12-08 새 시안으로 스토어 화면 교체(브랜치 `feat/redesign-split`) — 옛 v5 홈(히어로 영상·무드 갤러리·하단 사기 바)은 지웠다.

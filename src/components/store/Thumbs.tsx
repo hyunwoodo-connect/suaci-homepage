@@ -3,10 +3,10 @@
 import Image from "next/image";
 
 import { usePhotoTurn } from "./photo-turn";
-import type { ReelPhoto } from "./Reel";
+import type { StorePhoto } from "./scenes";
 
 interface ThumbsProps {
-  photos: readonly ReelPhoto[];
+  photos: readonly StorePhoto[];
   /** 묶음 이름(읽어 주는 말) */
   label: string;
 }
@@ -24,7 +24,7 @@ export default function Thumbs({ photos, label }: ThumbsProps) {
           aria-pressed={i === turn.index}
           aria-label={photo.alt}
           onClick={() => turn.show(i)}
-          className="relative h-[75px] w-[60px] cursor-pointer overflow-hidden opacity-50 transition-opacity duration-200 aria-pressed:opacity-100 aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-store-type"
+          className="relative h-[75px] w-[60px] cursor-pointer overflow-hidden opacity-50 transition-opacity duration-200 aria-pressed:opacity-100 aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-ink"
         >
           <Image src={photo.src} alt="" fill sizes="60px" className="object-cover" />
         </button>

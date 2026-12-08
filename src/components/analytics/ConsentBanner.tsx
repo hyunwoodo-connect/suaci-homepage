@@ -56,7 +56,7 @@ export default function ConsentBanner({ copy, privacyHref }: ConsentBannerProps)
             onClick={() => {
               saveConsent("denied");
             }}
-            className="h-[44px] flex-1 cursor-pointer rounded-full border border-line px-[18px] text-[14px] font-medium"
+            className="h-[44px] flex-1 cursor-pointer border border-line px-[18px] text-[14px] font-medium"
           >
             {copy.decline}
           </button>
@@ -65,7 +65,7 @@ export default function ConsentBanner({ copy, privacyHref }: ConsentBannerProps)
             onClick={() => {
               saveConsent("granted");
             }}
-            className="h-[44px] flex-1 cursor-pointer rounded-full border border-line px-[18px] text-[14px] font-medium"
+            className="h-[44px] flex-1 cursor-pointer border border-line px-[18px] text-[14px] font-medium"
           >
             {copy.allow}
           </button>

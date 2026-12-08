@@ -3,8 +3,8 @@ import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
 import { PhotoTurnProvider } from "@/components/store/photo-turn";
-import { reelPhotos } from "@/components/store/product-photos";
 import Reel from "@/components/store/Reel";
+import { productPhotos } from "@/components/store/scenes";
 import StoreView from "@/components/store/StoreView";
 import TakeMid from "@/components/store/TakeMid";
 
@@ -24,7 +24,7 @@ export async function generateMetadata({
  */
 export default function TakePage() {
   const tPhotos = useTranslations("store.photos");
-  const photos = reelPhotos(tPhotos);
+  const photos = productPhotos(tPhotos);
   return (
     <PhotoTurnProvider>
       <StoreView view="take" mid={<TakeMid />}>

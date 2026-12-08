@@ -1,11 +1,11 @@
 import { useTranslations } from "next-intl";
 
-import { Link } from "@/i18n/navigation";
 import { CHECKOUT_PRICING } from "@/constants/checkout";
 import { formatKRW } from "@/lib/format";
 
 import BuyButton from "./BuyButton";
 import ProductLine from "./ProductLine";
+import StoreLink from "./StoreLink";
 
 /**
  * 홈 왼쪽 가운데 — 큰 'take 01', 제품 이름과 가격, 그리고 buy. 사이트에 들어와 바로 살 수 있게.
@@ -25,12 +25,12 @@ export default function HomeMid() {
         <ProductLine />
         <p className="m-0 mt-[4px] flex flex-wrap items-center gap-x-[10px] text-[13px] font-normal">
           <span className="num">{tb("shipping", { fee, freeOver })}</span>
-          <Link
+          <StoreLink
             href="/take-01"
             className="inline-flex min-h-[44px] items-center font-medium underline underline-offset-[3px] md:min-h-0"
           >
             {t("details")}
-          </Link>
+          </StoreLink>
         </p>
       </div>
       <BuyButton />

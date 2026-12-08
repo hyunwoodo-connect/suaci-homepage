@@ -1,18 +1,17 @@
 /** 스토어 화면 이름 — 화면마다 왼쪽·오른쪽을 다르게 쓴다(`StoreView` 의 `view`) */
-export type StoreViewName = "home" | "take" | "story" | "play";
+export type StoreViewName = "home" | "take" | "story" | "lookbook" | "look" | "play" | "page";
 
-interface StoreMenuItem {
+/** 왼쪽 메뉴의 한 칸 */
+export interface StoreMenuItem {
   /** 메시지 `store.menu.{key}` */
-  key: "take" | "story" | "play";
+  key: "take" | "story" | "lookbook" | "play";
   href: string;
 }
 
-/**
- * 왼쪽 메뉴의 화면들(순서대로). 시안의 룩북은 아직 없다 — 사진이 전부 남의 참고용이고 문구도 미정이라(오너 2026-12-08),
- * 사진과 문구가 오면 화면을 만들고 여기에 넣는다.
- */
+/** 왼쪽 메뉴의 화면들(시안 순서). 룩북은 사진이 있을 때만 보인다(`store/scenes` 의 `HAS_REFERENCE_PHOTOS`) */
 export const STORE_MENU: readonly StoreMenuItem[] = [
   { key: "take", href: "/take-01" },
   { key: "story", href: "/story" },
+  { key: "lookbook", href: "/lookbook" },
   { key: "play", href: "/play" },
 ];

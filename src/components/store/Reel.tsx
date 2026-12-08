@@ -2,23 +2,17 @@
 
 import { useEffect, useState } from "react";
 
-import Image from "next/image";
-
+import Photo from "./Photo";
 import { usePhotoTurn } from "./photo-turn";
+import type { StorePhoto } from "./scenes";
 
 /** 저절로 넘길 때 한 장을 보여 주는 시간 */
 const AUTO_MS = 4200;
 /** 넘어가는 데 걸리는 시간(CSS `.store-reel figure` 와 같다) — 끝나면 나간 사진을 아래 대기 자리로 돌린다 */
 const TURN_MS = 900;
 
-/** 넘겨 볼 사진 한 장 */
-export interface ReelPhoto {
-  src: string;
-  alt: string;
-}
-
 interface ReelProps {
-  photos: readonly ReelPhoto[];
+  photos: readonly StorePhoto[];
   /** true 면 몇 초마다 저절로 넘긴다(홈). '움직임 줄이기'면 넘기지 않는다 */
   isAuto?: boolean;
   /** 사진 칸의 크기·자리(화면마다 다르다) */
@@ -61,16 +55,8 @@ export default function Reel({ photos, isAuto = false, className = "", sizes }: 
     <div data-dot="" className={`store-reel relative overflow-hidden ${className}`}>
       {photos.map((photo, i) => (
         <figure key={photo.src} data-state={stateOf(i, index, leaving)} aria-hidden={i !== index}>
-          <Image
-            src={photo.src}
-            alt={photo.alt}
-            fill
-            sizes={sizes}
-            priority={i === 0}
-            // 기다리는 사진은 화면 밖(아래)에 있어 게으르게 받으면 올라오는 동안 비어 보인다 — 미리 받는다(한 장 40~90KB)
-            loading={i === 0 ? undefined : "eager"}
-            className="object-cover"
-          />
+          {/* 기다리는 사진은 화면 밖(아래)에 있어 게으르게 받으면 올라오는 동안 비어 보인다 — 미리 받는다 */}
+          <Photo photo={photo} sizes={sizes} isPriority={i === 0} isEager />
         </figure>
       ))}
     </div>

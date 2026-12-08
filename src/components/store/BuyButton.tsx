@@ -113,7 +113,7 @@ export default function BuyButton({ hasQuantity = false }: BuyButtonProps) {
           <div
             role="group"
             aria-label={t("buy")}
-            className="flex h-[56px] items-center border border-store-type"
+            className="flex h-[56px] items-center border border-ink"
           >
             <button
               type="button"
@@ -143,7 +143,7 @@ export default function BuyButton({ hasQuantity = false }: BuyButtonProps) {
           <button
             type="button"
             disabled
-            className="flex h-[56px] cursor-not-allowed items-center whitespace-nowrap bg-store-type/60 px-[26px] text-[17px] font-semibold text-ink"
+            className="flex h-[56px] cursor-not-allowed items-center whitespace-nowrap bg-ink/60 px-[26px] text-[17px] font-semibold text-noir"
           >
             {salesDate ? t("salesStartsOn", { date: salesDate }) : t("comingSoon")}
           </button>
@@ -156,7 +156,7 @@ export default function BuyButton({ hasQuantity = false }: BuyButtonProps) {
             }}
             onPointerEnter={scatter}
             onFocus={scatter}
-            className="store-puff relative flex h-[56px] cursor-pointer items-center whitespace-nowrap bg-store-type px-[34px] text-[17px] font-semibold lowercase text-ink group-data-[view=home]/shell:max-md:h-[46px] group-data-[view=home]/shell:max-md:px-[26px]"
+            className="store-puff relative flex h-[56px] cursor-pointer items-center whitespace-nowrap bg-ink px-[34px] text-[17px] font-semibold lowercase text-noir group-data-[view=home]/shell:max-md:h-[46px] group-data-[view=home]/shell:max-md:px-[26px]"
           >
             <span className="num">{buyLabel}</span>
             {puff.map((dot) => (

@@ -9,15 +9,15 @@ import { formatKRW } from "@/lib/format";
 
 import BuyButton from "./BuyButton";
 import ProductLine from "./ProductLine";
-import { reelPhotos } from "./product-photos";
+import { productPhotos } from "./scenes";
 import Thumbs from "./Thumbs";
 
 /** 접이 칸 본문 글 — 전성분처럼 긴 글도 읽히게 */
 const DETAIL_BODY = "m-0 pb-[14px] pt-[2px] text-[14px] font-normal leading-[1.7]";
 
 /**
- * 제품 화면 왼쪽 — 이름·가격·배송비, 한 줄 소개, buy(수량), 작은 사진, 그리고 계약 전에 보여야 하는 것들
- * (상품정보제공 고시·전성분·배송과 반품 안내·반품 제한 고지). 시안의 접이 칸 셋에 고시를 더했다(펼친 채로 — 고시 Ⅳ.1).
+ * 제품 화면 왼쪽 — 시안의 순서 그대로: 이름·가격, 한 줄 소개, 작은 사진, 접이 칸 셋(사용법·전성분·배송과 반품), buy.
+ * 그 아래에 시안에 없지만 계약 전에 보여야 하는 것(반품 제한 고지, 상품정보제공 고시 — 펼친 채로)을 둔다.
  */
 export default function TakeMid() {
   const t = useTranslations("store");
@@ -36,7 +36,7 @@ export default function TakeMid() {
   const noticeRows = productNoticeRows(noticeLocale);
   const usage = usageText(noticeLocale);
   const allergens = allergenLine(locale);
-  const photos = reelPhotos(tPhotos);
+  const photos = productPhotos(tPhotos);
 
   return (
     <>
@@ -50,32 +50,10 @@ export default function TakeMid() {
       <p className="m-0 mt-[14px] max-w-[440px] text-[17px] font-normal leading-[1.4]">
         {tp("note")}
       </p>
-      <div className="mt-[22px]">
-        <BuyButton hasQuantity />
-      </div>
       <Thumbs photos={photos} label={t("photosLabel")} />
 
-      <div className="mt-[20px] max-w-[520px] border-t border-store-type">
-        {/* 상품정보제공 고시(화장품) — 값은 constants/product-notice 한 곳. 계약 전에 보여야 해서 펼친 채로 */}
-        <Detail title={tp("notice.title")} isOpen>
-          <dl className="m-0 pb-[14px]">
-            {noticeRows.map((row) => (
-              <div
-                key={row.key}
-                className="grid gap-[2px] border-t border-store-type/30 py-[9px] first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,11em)_1fr] sm:gap-[16px]"
-              >
-                <dt className="text-[13px] font-normal leading-[1.6] opacity-80">
-                  {tp(`notice.${row.key}`)}
-                </dt>
-                <dd
-                  className={`m-0 whitespace-pre-line text-[14px] font-normal leading-[1.65] ${row.isPending ? "opacity-70" : ""}`}
-                >
-                  {row.text}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </Detail>
+      {/* 시안의 접이 칸 셋 — 사용법·전성분·배송과 반품 */}
+      <div className="mt-[20px] max-w-[520px] border-t border-ink">
         {/* 사용법은 표시 문구가 확정될 때까지 메시지를 비워 두고 칸을 숨긴다 */}
         {usage && (
           <Detail title={tp("howToUse")}>
@@ -92,12 +70,39 @@ export default function TakeMid() {
           <p className={DETAIL_BODY}>{tp("shippingBody", { fee, freeOver, roundTrip })}</p>
         </Detail>
       </div>
-      {/* 접힌 칸 안에 두지 않는다 — 펼치지 않아도 보여야 한다(전자상거래법 제17조제6항) */}
+      <div className="mt-[22px]">
+        <BuyButton hasQuantity />
+      </div>
+
+      {/* 여기부터는 시안에 없지만 계약 전에 보여야 하는 것 — 시안의 배치를 밀어내지 않게 buy 아래에 둔다.
+          반품 제한 고지는 펼치지 않아도 보여야 한다(전자상거래법 제17조제6항) */}
       <ReturnNotice
-        className="mt-[14px] max-w-[520px]"
+        className="mt-[18px] max-w-[520px]"
         toneClassName="font-normal"
         linkHoverClassName="hover:opacity-70"
       />
+      {/* 상품정보제공 고시(화장품) — 값은 constants/product-notice 한 곳. 펼친 채로(고시 Ⅳ.1) */}
+      <div className="mt-[14px] max-w-[520px] border-t border-ink">
+        <Detail title={tp("notice.title")} isOpen>
+          <dl className="m-0 pb-[14px]">
+            {noticeRows.map((row) => (
+              <div
+                key={row.key}
+                className="grid gap-[2px] border-t border-line py-[9px] first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,11em)_1fr] sm:gap-[16px]"
+              >
+                <dt className="text-[13px] font-normal leading-[1.6] text-grey">
+                  {tp(`notice.${row.key}`)}
+                </dt>
+                <dd
+                  className={`m-0 whitespace-pre-line text-[14px] font-normal leading-[1.65] ${row.isPending ? "text-grey" : ""}`}
+                >
+                  {row.text}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Detail>
+      </div>
     </>
   );
 }
@@ -113,7 +118,7 @@ interface DetailProps {
 
 function Detail({ title, children, isOpen = false }: DetailProps) {
   return (
-    <details className="store-details border-b border-store-type" open={isOpen}>
+    <details className="store-details border-b border-ink" open={isOpen}>
       <summary className="flex min-h-[44px] items-center justify-between py-[10px] text-[15px] lowercase">
         {title}
         <span

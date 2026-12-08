@@ -9,18 +9,17 @@
 @theme inline {
   /* ── 팔레트 ── */
   --color-lime: #d2f074; /* suaci key lime — 키컬러(2026-12-08 새 시안, 그전 #a9ff39). 흰 바탕에서는 글자색으로 쓰지 않는다: 점·띠·블록, 위 글자는 ink. 짙은 초록 위에서는 글자·선 */
-  --color-ink: #141414;
-  --color-paper: #ffffff;
-  --color-studio: #d3d4d8; /* 사진 배경 그레이 */
-  --color-grey: #5f5f5c; /* 보조 텍스트 */
-  --color-ink-soft: #3a3a38;
-  --color-line: #e4e5e8;
-  --color-alert: #b42318; /* 에러 글자 — 흰 바탕 대비 6.5:1 */
+  /* 바탕과 글자는 범위마다 다르다 — 값은 아래 :root(흰 바탕)와 .store(짙은 초록) 에 있다. 유틸리티(bg-paper·text-ink…)는 그 범위의 값을 따른다 */
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-studio: var(--studio);
+  --color-grey: var(--grey);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-alert: var(--alert);
+  --color-noir: #111111; /* 라임 블록 위 글자 — 바탕이 바뀌어도 늘 검정 */
 
-  /* ── 스토어(반반 화면, 2026-12 시안) ── 바탕·글자는 .store 범위 변수 두 개가 정한다(아래 '스토어' 블록) */
-  --color-field: #0b5c35; /* 짙은 초록 바탕 */
-  --color-store-paper: var(--store-paper);
-  --color-store-type: var(--store-type);
+  --color-field: #0b5c35; /* 짙은 초록 바탕(2026-12 시안) */
 
   /* ── 폰트 ── 브랜드 기준 Geist(라틴) + Pretendard(한글·일본어). 한중일 글꼴은 언어마다 --font-cjk 로 바뀐다(아래) */
   --font-sans: var(--font-geist), var(--font-cjk), sans-serif;
@@ -29,6 +28,14 @@
 /* font-sans 유틸리티가 글꼴 목록을 그대로 박아 넣어서(@theme inline), 언어별로 바뀌는 부분은 변수로 둔다 —
    일본어 화면의 font-sans 칸도 Pretendard JP 로 그린다 */
 :root {
+  /* 흰 바탕의 값 — 사이트 화면은 모두 .store 범위 안이라 이 값은 그 밖(이벤트 놀이 화면 등)에서 쓴다 */
+  --ink: #141414;
+  --paper: #ffffff;
+  --studio: #d3d4d8; /* 사진 배경 그레이 */
+  --grey: #5f5f5c; /* 보조 텍스트 */
+  --ink-soft: #3a3a38;
+  --line: #e4e5e8;
+  --alert: #b42318; /* 에러 글자 — 흰 바탕 대비 6.5:1 */
   --font-cjk:
     "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
     "Malgun Gothic";
@@ -64,8 +71,8 @@ html {
 
 body {
   margin: 0;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.6;
@@ -92,68 +99,12 @@ video {
 }
 
 ::selection {
-  background: var(--color-ink);
-  color: var(--color-paper);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .num {
   font-variant-numeric: tabular-nums;
-}
-
-/* ── 서브페이지 셸 (PageShell) ─────────────────────── */
-.sec {
-  width: 100%;
-  max-width: 1344px;
-  margin: 0 auto;
-  padding: 48px 16px 32px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 16px;
-}
-.sec__ti {
-  font-size: clamp(28px, 4vw, 44px);
-  line-height: 1.1;
-  font-weight: 400;
-  letter-spacing: -0.035em;
-  text-transform: lowercase;
-  text-wrap: balance; /* 폰에서 두 줄이 되면 마지막 줄에 한두 글자만 남지 않게 */
-}
-:lang(ko) .sec__ti {
-  letter-spacing: -0.02em; /* 한글은 라틴만큼 조이면 글자가 붙는다 */
-}
-:lang(ja) .sec__ti {
-  word-break: auto-phrase; /* 일본어는 낱말 사이 공백이 없어 줄바꿈이 낱말 가운데로 들어간다 */
-}
-/* 모바일은 제목 바로 아래 왼쪽 한 줄, 넓은 화면은 제목 오른쪽 끝 */
-.sec__me {
-  flex-basis: 100%;
-  font-size: 14px;
-  color: var(--color-grey);
-}
-.sec__me:empty {
-  display: none;
-}
-.page-cell {
-  width: 100%;
-  max-width: 1344px;
-  margin: 0 auto;
-  padding: 0 16px 120px;
-}
-@media (min-width: 768px) {
-  /* 최대 폭에 좌우 여백(48×2)을 더해 둔다 — 헤더·홈 섹션처럼 본문 왼쪽 선이 화면 끝에서 48px 에 선다 */
-  .sec {
-    max-width: 1440px;
-    padding: 72px 48px 40px;
-  }
-  .sec__me {
-    flex-basis: auto;
-    margin-left: auto;
-  }
-  .page-cell {
-    max-width: 1440px;
-    padding: 0 48px 160px;
-  }
 }
 
 /* ── 정책 문서(마크다운) ───────────────────────── */
@@ -194,22 +145,29 @@ video {
 
 /* ── 스토어(반반 화면) ─────────────────────────────────────────────
    위에 흐르는 띠, 그 아래 화면을 둘로 — 왼쪽은 브랜드(스크롤 안 함), 오른쪽은 사진(스크롤).
-   색은 이 범위의 두 변수만 바꾸면 전부 따라온다: 바탕(--store-paper), 글자·선(--store-type) */
+   이 범위 안에서는 바탕(--paper)이 짙은 초록, 글자·선(--ink)이 라임이다 — 안쪽 화면의 부품(bg-paper·text-ink·border-line)도 그대로 따라온다 */
 .store {
-  --store-paper: var(--color-field);
-  --store-type: var(--color-lime);
+  --paper: var(--color-field);
+  --ink: var(--color-lime);
+  /* 보조 글자·선은 라임을 바탕에 섞어 낮춘다(투명도가 아니라 색 — 겹친 요소가 비치지 않게) */
+  --ink-soft: color-mix(in srgb, var(--color-lime) 90%, var(--color-field));
+  --grey: color-mix(in srgb, var(--color-lime) 74%, var(--color-field));
+  --line: color-mix(in srgb, var(--color-lime) 36%, var(--color-field));
+  --studio: color-mix(in srgb, var(--color-lime) 14%, var(--color-field));
+  --alert: #ffb3a6; /* 에러 글자 — 짙은 초록 위에서 읽히는 밝은 붉은색 */
   --store-bar: 28px;
-  background: var(--store-paper);
-  color: var(--store-type);
+  background: var(--paper);
+  color: var(--ink);
   font-weight: 500;
 }
 /* 키보드 초점 — 짙은 바탕에서 보이게 글자색으로. 스토어에서 연 흰 시트 안은 브라우저 기본 그대로 */
 .store :focus-visible:not([role="dialog"] *) {
-  outline: 2px solid var(--store-type);
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 /* 화면 끝을 당겼을 때 비치는 바탕도 같은 색 */
-html:has(.store) {
+html:has(.store),
+body:has(.store) {
   background: var(--color-field);
 }
 
@@ -227,13 +185,43 @@ html:has(.store) {
   }
 }
 
-/* 화면을 옮겨 왔을 때: 왼쪽 글은 위에서, 오른쪽 사진은 아래에서 들어온다(처음 연 화면은 그대로 선다) */
+/* 화면을 떠날 때: 왼쪽 글은 위로, 오른쪽 사진은 아래로 나간다(StoreFrame 이 data-swap 을 건 뒤 주소를 옮긴다).
+   옮겨 왔을 때: 같은 길로 들어온다 — 왼쪽 글은 위에서, 오른쪽 사진은 아래에서(처음 연 화면은 그대로 선다).
+   왼쪽 칸의 폭도 앞 화면의 폭에서부터 움직인다(룩북은 좁고 나머지는 반) */
 @media (min-width: 768px) {
+  .store .store-mid,
+  .store .store-pane {
+    transition: transform 0.42s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  .store[data-swap="true"] .store-mid {
+    transform: translateY(-120%);
+  }
+  .store[data-swap="true"] .store-pane {
+    transform: translateY(100%);
+  }
+  .store[data-from="half"] [data-view="lookbook"] > .store-left {
+    animation: store-left-from-half 0.5s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  .store[data-from="narrow"]
+    [data-view]:not([data-view="lookbook"], [data-view="story"])
+    > .store-left {
+    animation: store-left-from-narrow 0.5s cubic-bezier(0.7, 0, 0.2, 1);
+  }
   .store[data-moved="true"] .store-mid {
     animation: store-mid-in 0.42s cubic-bezier(0.7, 0, 0.2, 1);
   }
   .store[data-moved="true"] .store-pane {
     animation: store-pane-in 0.42s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+}
+@keyframes store-left-from-half {
+  from {
+    width: 50%;
+  }
+}
+@keyframes store-left-from-narrow {
+  from {
+    width: max(24%, 230px);
   }
 }
 @keyframes store-mid-in {
@@ -265,6 +253,25 @@ html:has(.store) {
   transform: translateY(-100%);
 }
 
+/* 룩북 타일 — 차례로 솟아오르고, 올리면 사진이 살짝 커진다 */
+.store-tile {
+  animation: store-pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 70ms);
+}
+.store-tile img {
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.store-tile:hover img,
+.store-tile:focus-visible img {
+  transform: scale(1.06);
+}
+@keyframes store-pop {
+  from {
+    transform: translateY(40px) scale(0.96);
+    opacity: 0;
+  }
+}
+
 /* buy 버튼에 닿으면 분무처럼 점이 흩어진다 */
 .store-puff i {
   position: absolute;
@@ -273,7 +280,7 @@ html:has(.store) {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--store-type);
+  background: var(--ink);
   pointer-events: none;
   animation: store-puff 0.7s ease-out forwards;
 }
@@ -310,12 +317,21 @@ html:has(.store) {
   height: 18px;
   margin: -9px 0 0 -9px;
   border-radius: 50%;
-  background: var(--store-type);
+  background: var(--ink);
   pointer-events: none;
   transform: translate(-100px, -100px) scale(0);
+  transition:
+    width 0.2s,
+    height 0.2s,
+    margin 0.2s;
 }
 .store-dot[data-on="true"] {
   transform: translate(var(--mx), var(--my)) scale(1);
+}
+.store-dot[data-big="true"] {
+  width: 76px;
+  height: 76px;
+  margin: -38px 0 0 -38px;
 }
 
 /* 인트로 — 사진 위 네 칸의 막. 포인터가 있는 칸만 걷히고, 들어가면 막이 위로 걷히며 글자가 로고 자리로 줄어든다 */
@@ -330,7 +346,7 @@ html:has(.store) {
   position: absolute;
   width: 50%;
   height: 50%;
-  background: color-mix(in srgb, var(--store-paper) 72%, transparent);
+  background: color-mix(in srgb, var(--paper) 72%, transparent);
   transition: background-color 0.45s ease;
 }
 .store-intro__q[data-on="true"] {
@@ -362,8 +378,15 @@ html:has(.store) {
   .store-ticker__track,
   .store .store-mid,
   .store .store-pane,
+  .store .store-left,
+  .store-tile,
   .store-puff i {
     animation: none !important;
+  }
+  .store .store-mid,
+  .store .store-pane,
+  .store-tile img {
+    transition: none;
   }
   .store-reel figure,
   .store-intro,

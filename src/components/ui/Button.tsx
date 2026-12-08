@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 
 /**
- * 공용 버튼 — 안쪽 화면(흰 바탕). 누르는 것은 알약 모양(상태를 알리는 Badge 는 각진 작은 사각형 — 모양으로 역할을 가른다).
+ * 공용 버튼 — 시안의 buy 버튼과 같은 각진 사각형. 채움과 선의 세기로 역할을 가른다(상태를 알리는 Badge 는 작은 사각형).
  *
  * 한 화면에 primary 는 하나만 둔다. 나머지는 한 단계씩 조용하게.
  *  - "primary"   그 화면의 목적(구매하기·결제하기·저장). 잉크 채움 + 흰 글자
@@ -32,8 +32,8 @@ const BASE =
   "inline-flex shrink-0 cursor-pointer items-center justify-center gap-[8px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:pointer-events-none disabled:opacity-40";
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  md: "h-[52px] rounded-full px-[24px] text-[15px]",
-  sm: "h-[44px] rounded-full px-[16px] text-[14px]",
+  md: "h-[52px] px-[24px] text-[15px]",
+  sm: "h-[44px] px-[16px] text-[14px]",
 };
 
 // 글자 버튼은 알약이 아니라 글줄에 맞춘다 — 좌우 여백 없이 본문 왼쪽 선에 서고, 높이만 44px

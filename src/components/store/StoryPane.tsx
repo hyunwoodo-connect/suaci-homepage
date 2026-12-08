@@ -1,8 +1,8 @@
-import Image from "next/image";
 import { useTranslations } from "next-intl";
 
-import { reelPhotos } from "./product-photos";
+import Photo from "./Photo";
 import Reveal from "./Reveal";
+import { storyPhotos } from "./scenes";
 
 /** 큰 글 — 화면 폭을 따라 커진다 */
 const HEADLINE =
@@ -10,12 +10,12 @@ const HEADLINE =
 
 /**
  * 스토리 — 좌우를 없애고 화면 가득 읽는 글. 큰 첫 문장, 사진과 글이 엇갈리는 세 줄, 마지막에 슬로건.
- * 사진은 제품 사진만 쓴다(시안의 생활 사진은 참고용이라 올리지 않는다).
+ * 사진은 `scenes` 가 정한다(미리 보기는 시안의 참고용 사진, 운영은 제품 사진).
  */
 export default function StoryPane() {
   const t = useTranslations("store.story");
   const tPhotos = useTranslations("store.photos");
-  const photos = reelPhotos(tPhotos, ["spray", "duo", "stack"]);
+  const photos = storyPhotos(tPhotos);
   const rows = [t("body1"), t("body2"), t("body3")];
 
   return (
@@ -32,15 +32,9 @@ export default function StoryPane() {
             {photo && (
               <figure
                 data-dot=""
-                className={`relative m-0 aspect-[4/5] w-[82%] flex-none md:w-[44%] ${isReversed ? "max-md:self-end" : ""}`}
+                className={`relative m-0 w-[82%] flex-none md:w-[44%] ${isReversed ? "max-md:self-end" : ""}`}
               >
-                <Image
-                  src={photo.src}
-                  alt={photo.alt}
-                  fill
-                  sizes="(max-width: 767px) 82vw, 44vw"
-                  className="object-cover"
-                />
+                <Photo photo={photo} sizes="" isFill={false} className="block h-auto w-full" />
               </figure>
             )}
             <p className="m-0 max-w-[22ch] text-[clamp(20px,2.3vw,34px)] leading-[1.2]">{body}</p>

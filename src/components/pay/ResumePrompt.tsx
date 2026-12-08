@@ -32,7 +32,7 @@ export default function ResumePrompt({ onResume }: ResumePromptProps) {
 
   const qty = Math.min(pending.qty, PRODUCT.maxQuantity);
   return (
-    <p className="pointer-events-auto m-0 flex items-center gap-[4px] rounded-full bg-paper py-[0] pl-[16px] pr-[4px] text-[13px] text-ink shadow-[0_2px_10px_rgba(20,20,20,0.10)]">
+    <p className="pointer-events-auto m-0 flex items-center gap-[4px] border border-ink bg-paper py-[0] pl-[16px] pr-[4px] text-[13px] text-ink shadow-[0_2px_10px_rgba(20,20,20,0.10)]">
       <span>{t("resume")}</span>
       <button
         type="button"

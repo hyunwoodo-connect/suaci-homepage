@@ -60,6 +60,7 @@
     "menu": {
       "take": "take 01",
       "story": "story",
+      "lookbook": "lookbook",
       "play": "play"
     },
     "foot": {
@@ -86,6 +87,66 @@
       "body3": "ひと吹きして、ちょっと笑って、また一日へ。",
       "aBreak": "take a break.",
       "suaci": "take suaci."
+    },
+    "lookbook": {
+      "title": "lookbook",
+      "body": "twelve takes on a short break.",
+      "position": "lookbook / {no} of {total}",
+      "take": "take {no}",
+      "prev": "← prev",
+      "next": "next →",
+      "all": "all takes",
+      "tileLabel": "take {no} {name}",
+      "takes": {
+        "read": {
+          "name": "read",
+          "line": "3pm. inbox full."
+        },
+        "play": {
+          "name": "play",
+          "line": "five minutes later."
+        },
+        "reset": {
+          "name": "reset",
+          "line": "then back to it."
+        },
+        "mini": {
+          "name": "mini",
+          "line": "one loud chord."
+        },
+        "nap": {
+          "name": "nap",
+          "line": "battery: 2%."
+        },
+        "turn": {
+          "name": "turn",
+          "line": "look back once."
+        },
+        "rinse": {
+          "name": "rinse",
+          "line": "rinse the afternoon off."
+        },
+        "hide": {
+          "name": "hide",
+          "line": "after the meeting."
+        },
+        "snack": {
+          "name": "snack",
+          "line": "something sweet."
+        },
+        "mist": {
+          "name": "mist",
+          "line": "five seconds, eyes closed."
+        },
+        "spin": {
+          "name": "spin",
+          "line": "one more track."
+        },
+        "pick": {
+          "name": "pick",
+          "line": "lime. basil. that is the idea."
+        }
+      }
     },
     "play": {
       "title": "play",

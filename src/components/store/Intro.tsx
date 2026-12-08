@@ -2,16 +2,19 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
-import Image from "next/image";
 import { useTranslations } from "next-intl";
 
-import { PRODUCT_PHOTOS } from "@/constants/product";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+
+import Photo from "./Photo";
+import { introPhoto } from "./scenes";
 
 /** 이 방문에서 인트로를 이미 지났는지 적어 두는 자리(탭을 닫으면 지워진다) */
 const SEEN_KEY = "suaci.intro.seen";
 /** 막이 걷히는 데 걸리는 시간(CSS `.store-intro` 의 늦춤 0.35s + 0.7s 보다 조금 길게) — 끝나면 치운다 */
 const LEAVE_MS = 1150;
+/** 배경 사진(시안의 책상 사진 자리) */
+const BACKDROP = introPhoto();
 /** 네 칸: 왼쪽 위·오른쪽 위·왼쪽 아래·오른쪽 아래. 글자는 'ta ke sua ci.' */
 const QUARTERS = [
   { text: "ta", box: "left-0 top-0", letter: "left-[0.4vw] top-[3.4vh] origin-top-left" },
@@ -77,16 +80,9 @@ export default function Intro() {
       onPointerDown={trackQuarter}
       onPointerLeave={() => setActiveQuarter(null)}
       onClick={enter}
-      className="store-intro fixed inset-0 z-30 cursor-pointer overflow-hidden bg-store-paper"
+      className="store-intro fixed inset-0 z-30 cursor-pointer overflow-hidden bg-paper"
     >
-      <Image
-        src={PRODUCT_PHOTOS[0].src}
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        className="object-cover object-[50%_35%]"
-      />
+      <Photo photo={BACKDROP} sizes="100vw" isPriority className="object-cover object-[50%_20%]" />
       {QUARTERS.map((quarter, i) => (
         <div
           key={quarter.text}
@@ -103,7 +99,7 @@ export default function Intro() {
         type="button"
         autoFocus
         onClick={enter}
-        className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+18px)] left-1/2 z-[2] flex min-h-[44px] -translate-x-1/2 cursor-pointer items-center bg-store-type px-[22px] text-[15px] font-semibold lowercase text-ink"
+        className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+18px)] left-1/2 z-[2] flex min-h-[44px] -translate-x-1/2 cursor-pointer items-center bg-ink px-[22px] text-[15px] font-semibold lowercase text-noir"
       >
         {t("enter")} ›
       </button>

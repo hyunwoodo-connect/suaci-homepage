@@ -11,9 +11,9 @@ vi.mock("next/image", () => ({
 }));
 
 const PHOTOS = [
-  { src: "/a.webp", alt: "첫째" },
-  { src: "/b.webp", alt: "둘째" },
-  { src: "/c.webp", alt: "셋째" },
+  { src: "/a.webp", alt: "첫째", isReference: false },
+  { src: "/b.webp", alt: "둘째", isReference: false },
+  { src: "/c.webp", alt: "셋째", isReference: false },
 ];
 
 /** 사진들의 자리(on·off·wait)를 차례대로 */
