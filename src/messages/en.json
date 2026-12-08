@@ -13,34 +13,6 @@
     "errorTitle": "something went wrong",
     "errorBody": "try again, or start over from home."
   },
-  "shell": {
-    "header": {
-      "account": "account",
-      "signIn": "sign in",
-      "lang": "language",
-      "events": "events"
-    },
-    "footer": {
-      "orderLookup": "order lookup",
-      "shipping": "shipping & returns",
-      "contact": "contact",
-      "instagram": "instagram",
-      "business": {
-        "name": "company",
-        "representatives": "representatives",
-        "registrationNo": "business registration no.",
-        "verify": "verify",
-        "mailOrderNo": "mail-order business no.",
-        "cosmeticsNo": "cosmetics distributor no.",
-        "address": "address",
-        "phone": "customer service",
-        "email": "email",
-        "privacyOfficer": "privacy officer"
-      },
-      "terms": "terms",
-      "privacy": "privacy"
-    }
-  },
   "store": {
     "slogan": "take suaci.",
     "ticker": "*take suaci. — {product}*",
@@ -179,6 +151,23 @@
         "quality": "quality guarantee",
         "contact": "customer service"
       }
+    },
+    "legal": {
+      "terms": "terms",
+      "privacy": "privacy",
+      "instagram": "instagram"
+    },
+    "business": {
+      "name": "company",
+      "representatives": "representatives",
+      "registrationNo": "business registration no.",
+      "verify": "verify",
+      "mailOrderNo": "mail-order business no.",
+      "cosmeticsNo": "cosmetics distributor no.",
+      "address": "address",
+      "phone": "customer service",
+      "email": "email",
+      "privacyOfficer": "privacy officer"
     }
   },
   "auth": {

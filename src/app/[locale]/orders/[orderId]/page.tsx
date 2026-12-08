@@ -305,7 +305,7 @@ function OrderDetail({ orderId }: { orderId: string }) {
 function WelcomeBand({ orderNo }: { orderNo: ReactNode }) {
   const tp = useTranslations("pay.result");
   return (
-    <div className="mb-[24px] flex flex-wrap items-baseline justify-between gap-[8px_16px] bg-lime px-[16px] py-[14px] text-ink">
+    <div className="mb-[24px] flex flex-wrap items-baseline justify-between gap-[8px_16px] bg-lime px-[16px] py-[14px] text-noir">
       <b className="block text-[17px] font-medium">{tp("done")}</b>
       <span className="num text-[13px]">{orderNo}</span>
     </div>

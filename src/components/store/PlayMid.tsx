@@ -9,7 +9,7 @@ export default function PlayMid() {
   return (
     <>
       <h1 className="store-title m-0 font-medium leading-[0.9] tracking-[-0.04em]">{t("title")}</h1>
-      <p className="m-0 mt-[14px] max-w-[440px] text-[17px] leading-[1.4]">{t("body")}</p>
+      <p className="store-lead">{t("body")}</p>
       {IS_EVENTS_MENU_VISIBLE && (
         <Link
           href="/events"

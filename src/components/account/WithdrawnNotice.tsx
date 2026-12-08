@@ -16,7 +16,7 @@ export default function WithdrawnNotice() {
   return (
     <p
       role="status"
-      className="pointer-events-auto m-0 flex min-h-[44px] items-center border border-ink bg-paper px-[16px] text-[13px] text-ink shadow-[0_2px_10px_rgba(20,20,20,0.10)]"
+      className="pointer-events-auto m-0 flex min-h-[44px] items-center border border-ink bg-paper px-[16px] text-[13px] text-ink"
     >
       {t("done")}
     </p>

@@ -21,6 +21,10 @@
 
   --color-field: #0b5c35; /* 짙은 초록 바탕(2026-12 시안) */
 
+  /* ── 움직임 ── 곡선은 이 둘뿐이다: 넘기고 나갈 때(swap), 올라와 자리 잡을 때(rise) */
+  --ease-swap: cubic-bezier(0.7, 0, 0.2, 1);
+  --ease-rise: cubic-bezier(0.2, 0.8, 0.2, 1);
+
   /* ── 폰트 ── 브랜드 기준 Geist(라틴) + Pretendard(한글·일본어). 한중일 글꼴은 언어마다 --font-cjk 로 바뀐다(아래) */
   --font-sans: var(--font-geist), var(--font-cjk), sans-serif;
 }
@@ -160,6 +164,11 @@ video {
   color: var(--ink);
   font-weight: 500;
 }
+/* 체크박스·라디오의 채움도 글자색으로 */
+.store input[type="checkbox"],
+.store input[type="radio"] {
+  accent-color: var(--ink);
+}
 /* 키보드 초점 — 짙은 바탕에서 보이게 글자색으로. 스토어에서 연 흰 시트 안은 브라우저 기본 그대로 */
 .store :focus-visible:not([role="dialog"] *) {
   outline: 2px solid var(--ink);
@@ -207,6 +216,13 @@ body:has(.store) {
   order: 2;
   min-height: 0;
   padding: 22px 20px 24px;
+}
+/* 큰 제목 아래의 설명 글(제품 표기·한 줄 소개) — 한 모양 */
+.store-lead {
+  max-width: 440px;
+  margin: 14px 0 0;
+  font-size: 17px;
+  line-height: 1.4;
 }
 /* 왼쪽의 큰 제목(take 01·lookbook·play) — 한 크기. 넓은 화면은 창 높이도 같이 본다 */
 .store-title {
@@ -285,7 +301,7 @@ body:has(.store) {
     padding: 0 24px calc(var(--store-foot-h, 40px) + 16px) 20px;
     border-top: 0;
     transition:
-      transform 0.3s cubic-bezier(0.7, 0, 0.2, 1),
+      transform 0.3s var(--ease-swap),
       opacity 0.3s ease;
   }
   .store-foot {
@@ -309,7 +325,7 @@ body:has(.store) {
   .store-shell[data-view="home"] .store-pane {
     position: static;
     min-height: calc(100dvh - var(--store-bar));
-    transition: transform 0.42s cubic-bezier(0.7, 0, 0.2, 1);
+    transition: transform 0.42s var(--ease-swap);
   }
   .store-legal {
     padding: 16px 20px 20px;
@@ -323,10 +339,10 @@ body:has(.store) {
     transform: translateY(100dvh);
   }
   .store[data-moved="true"] .store-mid {
-    animation: store-mid-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s both;
+    animation: store-mid-in 0.5s var(--ease-rise) 0.08s both;
   }
   .store[data-moved="true"] .store-pane {
-    animation: store-pane-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: store-pane-in 0.5s var(--ease-rise);
   }
 }
 /* 가운데 글은 아래에서 살짝 올라오며 나타난다(헤더 쪽으로 넘어가지 않는 짧은 거리) */
@@ -348,7 +364,7 @@ body:has(.store) {
   inset: 0;
   margin: 0;
   transform: translateY(100%);
-  transition: transform 0.9s cubic-bezier(0.7, 0, 0.2, 1);
+  transition: transform 0.9s var(--ease-swap);
 }
 .store-reel figure[data-state="wait"] {
   transition: none;
@@ -362,7 +378,7 @@ body:has(.store) {
 
 /* 룩북 타일 — 올리면 사진이 살짝 커진다 */
 .store-tile img {
-  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.6s var(--ease-rise);
 }
 .store-tile:hover img,
 .store-tile:focus-visible img {
@@ -432,7 +448,7 @@ body:has(.store) {
 
 /* 인트로 — 사진 위 네 칸의 막. 포인터가 있는 칸만 걷히고, 들어가면 막이 위로 걷히며 글자가 로고 자리로 줄어든다 */
 .store-intro {
-  transition: clip-path 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.35s;
+  transition: clip-path 0.7s var(--ease-swap) 0.35s;
   clip-path: inset(0 0 0 0);
 }
 .store-intro[data-out="true"] {
@@ -455,7 +471,7 @@ body:has(.store) {
   letter-spacing: -0.05em;
   line-height: 0.8;
   pointer-events: none;
-  transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1);
+  transition: transform 0.7s var(--ease-swap);
 }
 .store-intro[data-out="true"] b:nth-of-type(1) {
   transform: translate(0, -2vh) scale(0.14);

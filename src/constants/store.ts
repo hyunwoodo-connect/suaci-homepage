@@ -2,7 +2,7 @@
 export type StoreViewName = "home" | "take" | "story" | "lookbook" | "look" | "play" | "page";
 
 /** 왼쪽 메뉴의 한 칸 */
-export interface StoreMenuItem {
+interface StoreMenuItem {
   /** 메시지 `store.menu.{key}` */
   key: "take" | "story" | "lookbook" | "play";
   href: string;

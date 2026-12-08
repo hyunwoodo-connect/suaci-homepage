@@ -34,7 +34,7 @@ export default function Reveal({ children, className = "" }: RevealProps) {
   return (
     <div
       ref={el}
-      className={`transition-[transform,opacity] duration-[800ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] data-[reveal=wait]:translate-y-[40px] data-[reveal=wait]:opacity-0 ${className}`}
+      className={`transition-[transform,opacity] duration-[800ms] ease-rise data-[reveal=wait]:translate-y-[40px] data-[reveal=wait]:opacity-0 ${className}`}
     >
       {children}
     </div>

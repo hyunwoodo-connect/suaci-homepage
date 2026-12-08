@@ -26,9 +26,7 @@ export default function LookMid({ takes, index }: LookMidProps) {
         <br />
         {t(`takes.${take.key}.name`)}
       </h1>
-      <p className="m-0 mt-[14px] max-w-[440px] text-[17px] leading-[1.4]">
-        {t(`takes.${take.key}.line`)}
-      </p>
+      <p className="store-lead">{t(`takes.${take.key}.line`)}</p>
       <nav aria-label={t("title")} className="mt-[22px] flex flex-wrap gap-x-[26px] text-[17px]">
         {previous && (
           <StoreLink href={`/lookbook/${previous.no}`} className={LOOK_LINK}>

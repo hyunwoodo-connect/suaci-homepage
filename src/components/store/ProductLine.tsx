@@ -8,7 +8,7 @@ export default function ProductLine() {
   const t = useTranslations("store");
   const price = formatKRW(PRODUCT.price);
   return (
-    <p className="m-0 mt-[14px] max-w-[440px] text-[17px] leading-[1.4] group-data-[view=home]/shell:max-md:mt-[6px] group-data-[view=home]/shell:max-md:text-[14px]">
+    <p className="store-lead group-data-[view=home]/shell:max-md:mt-[6px]! group-data-[view=home]/shell:max-md:text-[14px]!">
       {t("productName")}
       <br />
       <span className="num">{t("sizeAndPrice", { price })}</span>

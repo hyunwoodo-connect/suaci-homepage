@@ -91,7 +91,7 @@ export default function WithdrawSheet({ onClose, onWithdrawn }: WithdrawSheetPro
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center">
       {/* 바깥 누르기 — 읽는 길은 X 버튼이 맡는다 */}
-      <div aria-hidden="true" onClick={close} className="absolute inset-0 bg-ink/30" />
+      <div aria-hidden="true" onClick={close} className="absolute inset-0 bg-noir/55" />
       <div
         ref={panelRef}
         role="dialog"
@@ -99,7 +99,7 @@ export default function WithdrawSheet({ onClose, onWithdrawn }: WithdrawSheetPro
         aria-labelledby="withdraw-sheet-title"
         tabIndex={-1}
         // 작은 폰에서 안내가 길어도 화면 안에서 스크롤
-        className="relative flex max-h-[92dvh] w-full max-w-[480px] flex-col gap-[16px] overflow-y-auto overscroll-contain rounded-t-[20px] bg-paper px-[20px] pb-[32px] pt-[20px] outline-none"
+        className="relative flex max-h-[92dvh] w-full max-w-[480px] flex-col gap-[16px] overflow-y-auto overscroll-contain border border-b-0 border-ink bg-paper px-[20px] pb-[32px] pt-[20px] outline-none"
       >
         <div className="-mr-[12px] -mt-[8px] flex items-center justify-between gap-[12px]">
           <h2 id="withdraw-sheet-title" className="m-0 text-[17px] font-medium">

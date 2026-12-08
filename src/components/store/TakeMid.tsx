@@ -38,11 +38,7 @@ export default function TakeMid() {
         <BuyButton hasQuantity />
       </div>
       {/* 펼치지 않아도 보여야 한다(전자상거래법 제17조제6항) — buy 바로 아래 */}
-      <ReturnNotice
-        className="mt-[12px] max-w-[520px]"
-        toneClassName="font-normal"
-        linkHoverClassName="hover:opacity-70"
-      />
+      <ReturnNotice className="mt-[12px] max-w-[520px]" />
     </>
   );
 }

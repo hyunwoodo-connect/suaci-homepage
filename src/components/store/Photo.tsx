@@ -47,7 +47,7 @@ export default function Photo({
         <img src={photo.src} alt={photo.alt} className={className} />
       )}
       {photo.isReference && (
-        <span className="absolute bottom-[12px] left-[12px] bg-white px-[9px] py-[5px] text-[10px] font-semibold uppercase leading-[1.4] tracking-[0.06em] text-[#111]">
+        <span className="absolute bottom-[12px] left-[12px] bg-white px-[9px] py-[5px] text-[10px] font-semibold uppercase leading-[1.4] tracking-[0.06em] text-noir">
           reference · replace before launch
         </span>
       )}

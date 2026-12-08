@@ -13,11 +13,11 @@ const SMALL_LINK = "inline-flex min-h-[44px] items-center hover:underline underl
  * 시안에는 없지만 첫 화면에서 닿아야 하는 것들이라 모든 스토어 화면의 사진 아래(폰은 맨 아래)에 둔다.
  */
 export default function StoreLegal() {
-  const t = useTranslations("shell.footer");
+  const t = useTranslations("store.legal");
   const tConsent = useTranslations("consent");
   return (
     <footer className="store-legal text-[12px] font-normal">
-      <BusinessInfo linkHoverClassName="hover:opacity-70" valueClassName="font-medium" />
+      <BusinessInfo />
       <div className="mt-[6px] flex flex-wrap items-center gap-x-[20px]">
         <Link href="/legal/terms" className={SMALL_LINK}>
           {t("terms")}
