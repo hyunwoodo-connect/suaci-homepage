@@ -19,7 +19,7 @@ export default function DetailField({ id, label, placeholder, value, onChange }:
         onChange={(e) => onChange(e.target.value)}
         rows={3}
         placeholder={placeholder}
-        className="w-full resize-y border border-line bg-paper px-[12px] py-[11px] text-[16px] text-ink outline-none transition-colors placeholder:text-grey/50 focus:border-ink"
+        className="w-full resize-y border border-edge bg-paper px-[12px] py-[11px] text-[16px] text-ink outline-none transition-colors placeholder:text-grey focus:border-ink"
       />
     </div>
   );

@@ -46,8 +46,8 @@ export default function ConsentChecks({ value, onChange }: ConsentChecksProps) {
       </label>
       <ul className="m-0 flex list-none flex-col px-[16px] py-[8px]">
         {ROWS.map((row) => (
-          <li key={row.key} className="flex min-h-[40px] items-center justify-between gap-[12px]">
-            <label className="flex cursor-pointer items-center gap-[12px] text-[14px]">
+          <li key={row.key} className="flex min-h-[44px] items-center justify-between gap-[12px]">
+            <label className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-[12px] text-[14px]">
               <input
                 type="checkbox"
                 checked={value[row.key]}
@@ -63,7 +63,7 @@ export default function ConsentChecks({ value, onChange }: ConsentChecksProps) {
                 href={row.href}
                 target="_blank"
                 aria-label={`${t(row.key)} ${t("view")}`}
-                className="shrink-0 text-[13px] text-grey underline underline-offset-[3px] hover:text-ink"
+                className="-mr-[8px] inline-flex min-h-[44px] shrink-0 items-center px-[8px] text-[13px] text-grey underline underline-offset-[3px] hover:text-ink"
               >
                 {t("view")}
               </Link>

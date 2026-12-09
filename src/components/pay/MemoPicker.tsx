@@ -21,7 +21,7 @@ interface MemoPickerProps {
 export default function MemoPicker({ memo, isCustom, onPick, onCustom, onType }: MemoPickerProps) {
   const t = useTranslations("pay");
   return (
-    <div className="flex flex-wrap items-center gap-[8px]">
+    <div className="grid grid-cols-2 gap-[8px] sm:flex sm:flex-wrap sm:items-center">
       {DELIVERY_MEMOS.map((m) => (
         <button
           key={m}
@@ -51,7 +51,7 @@ export default function MemoPicker({ memo, isCustom, onPick, onCustom, onType }:
           }}
           aria-label={t("sheet.memo")}
           maxLength={40}
-          className="w-full border border-line bg-paper px-[12px] py-[11px] text-[16px] outline-none focus:border-ink"
+          className="col-span-2 w-full border border-edge bg-paper px-[12px] py-[11px] text-[16px] outline-none focus:border-ink"
           autoFocus
         />
       )}

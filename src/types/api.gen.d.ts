@@ -1580,7 +1580,7 @@ export interface Order extends OpenWorkKeys<OpenOrderKey> {
   GSI2SK: string
 }
 
-/** 주문 헤더의 품목 요약 — 손님 목록이 라인을 읽지 않고 '라임바질 … 외 N · 2개'를 보이게 */
+/** 주문 헤더의 품목 요약 — 손님 목록이 라인을 읽지 않고 'take 01 … 외 N · 2개'를 보이게 */
 export interface OrderItemSummary {
   productName: string
   productNameKo?: string

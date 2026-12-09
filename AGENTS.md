@@ -25,6 +25,7 @@ Next.js (App Router) · React · TypeScript strict · Tailwind CSS v4 · next-in
 
 ## Structure
 
+- `src/components/store/` — the storefront (home, product, story, lookbook, events): a ticker on top, then one screen split in two — brand on the left (stays put), pictures on the right (scrolls). The frame (`StoreFrame`, in the locale layout) holds the ticker, wordmark, menu and foot links and is identical on every screen — never restyle it per screen; pages under `src/app/[locale]/` each render one `StoreView` that plugs in only the left text (`mid`) and the right pane. The document scrolls normally and the left side is pinned (layout lives in `globals.css` under `.store-shell`), so long content always goes in the right pane. Every `[locale]` page sits inside `StoreFrame` (locale layout): there are only two colours, set once in `globals.css` `:root` — `--paper` (lime background) and `--ink` (deep green text, icons, lines) — so `bg-paper`/`text-ink`/`border-line` follow; inverted blocks (buy button, ticker, current menu item) use `bg-ink text-paper`. Motion mechanics live in `globals.css` as `.store-*` classes; links between screens use `StoreLink` (plays the leave/enter movement). `BuyButton` is the only place a purchase starts. Inner pages (checkout, orders, account, legal, login) use `src/components/shell/PageShell`, which composes the same `StoreView` (big title left, content right). Which photo hangs where is decided in `store/scenes.ts`: third-party reference photos are never committed — they load from `NEXT_PUBLIC_REFERENCE_PHOTO_BASE` and carry a 'reference · replace before launch' tag (set on the preview and, by the owner's decision of 2026-12-09, on production too until real photos arrive); without it product photos fill in and the lookbook is closed.
 - `src/activities/` — the activity registry (`index.ts`, `getActivity`) plus one module per activity (`take-four/`). An event record's `activityId` picks the module. Modules never import each other; shared code goes up to `src/lib/` or `src/components/`.
 - `src/events/` — per-event content (`getEventContent(eventId)`): the parts of an event not yet on the backend record. The shared type (`EventContent`) holds only what every event has (`activityId`, `label`); each activity defines the extra content it reads (e.g. `TakeFourEventContent` in `take-four/eventContent.ts`) and the event module `satisfies` it — events depend on activities, not the reverse. Activities read event-specific text from here, never hard-code it.
 
@@ -71,7 +72,7 @@ Type-only imports use `import type { ... }`.
 
 | What               | Convention                    | Example                  |
 | ------------------ | ----------------------------- | ------------------------ |
-| Component files    | PascalCase `.tsx`             | `BuyBar.tsx`             |
+| Component files    | PascalCase `.tsx`             | `BuyButton.tsx`          |
 | Other files        | camelCase `.ts`               | `format.ts`              |
 | `src/lib/` files   | kebab-case `.ts`              | `event-access.ts`        |
 | Directories        | lowercase                     | `home/`, `lib/`          |

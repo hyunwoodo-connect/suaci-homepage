@@ -1,5 +1,5 @@
 /**
- * 언어별 사이트의 <html> — 메타데이터(제목·OG·hreflang)와 번역·로그인·카트 컨텍스트.
+ * 언어별 사이트의 <html> — 메타데이터(제목·OG·hreflang)와 번역·로그인 컨텍스트, 그리고 모든 화면의 공통 틀(`StoreFrame`·띠).
  * 이벤트 페이지(/events)는 [locale] 밖이라 자기 레이아웃을 쓴다.
  */
 import type { Metadata } from "next";
@@ -8,6 +8,11 @@ import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
 import Analytics from "@/components/analytics/Analytics";
+import PointerDot from "@/components/store/PointerDot";
+import StoreFoot from "@/components/store/StoreFoot";
+import StoreFrame from "@/components/store/StoreFrame";
+import StoreNav from "@/components/store/StoreNav";
+import Ticker from "@/components/store/Ticker";
 import { routing } from "@/i18n/routing";
 import { SITE } from "@/constants/site";
 import { AuthProvider } from "@/lib/auth/auth-context";
@@ -69,7 +74,7 @@ export default async function LocaleLayout({
   }
 
   return (
-    <html lang={locale} className={GEIST.variable}>
+    <html lang={locale} className={GEIST.variable} data-scroll-behavior="smooth">
       <head>
         <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
         <link rel="stylesheet" href={PRETENDARD_CSS} crossOrigin="anonymous" />
@@ -81,7 +86,13 @@ export default async function LocaleLayout({
         {/* 동의 배너가 화면 맨 위에 뜨므로 읽는 순서도 맨 앞 */}
         <Analytics locale={locale} />
         <NextIntlClientProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            {/* 사이트의 모든 화면이 같은 틀 안에 선다 — 띠·워드마크·메뉴는 화면을 옮겨도 그대로 서 있고, 화면은 두 조각만 꽂는다 */}
+            <StoreFrame ticker={<Ticker />} nav={<StoreNav />} foot={<StoreFoot />}>
+              {children}
+            </StoreFrame>
+            <PointerDot />
+          </AuthProvider>
         </NextIntlClientProvider>
       </body>
     </html>

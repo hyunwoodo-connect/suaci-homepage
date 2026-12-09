@@ -108,7 +108,7 @@ export default function AddressesPage() {
 
   return (
     <PageShell title={t("title")} meta={t("meta")}>
-      <div className="flex max-w-[480px] flex-col gap-[24px]">
+      <div className="flex max-w-[560px] flex-col gap-[24px]">
         {note && (
           <p role="alert" className="m-0 text-[13px] text-alert">
             {note}

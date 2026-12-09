@@ -12,6 +12,7 @@ import {
   safeRedirectTarget,
 } from "@/lib/auth/social";
 import type { SocialProvider } from "@/types";
+import StoreView from "@/components/store/StoreView";
 
 /**
  * 목업 동의 화면 — 실키 전 개발 대역. 실제 프로바이더 동의 화면 자리에서
@@ -51,48 +52,50 @@ function MockConsentBody({ provider }: MockConsentBodyProps) {
   };
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-studio px-4">
-      <div className="w-full max-w-[360px] border border-line bg-paper p-6">
-        <div
-          className="mb-5 flex h-12 items-center justify-center text-sm font-bold"
-          style={{ backgroundColor: bg, color: fg }}
-        >
-          {provider}
-        </div>
-        <h1 className="mb-4 text-base font-medium">{t("title", { provider })}</h1>
-        <label className="mb-5 block text-sm">
-          {t("name")}
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="mt-1 w-full border border-line px-3 py-2 text-base"
-            autoFocus
-          />
-        </label>
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              const mockCode = `mock:${provider}:${name.trim() || "mina"}`;
-              const encodedCode = encodeURIComponent(mockCode);
-              go(`code=${encodedCode}`);
-            }}
-            className="w-full py-3 text-sm font-medium"
+    <StoreView>
+      <div className="flex min-h-[60vh] items-center justify-center px-4 py-10 md:min-h-[calc(100dvh-var(--store-bar))]">
+        <div className="w-full max-w-[360px] border border-line bg-paper p-6">
+          <div
+            className="mb-5 flex h-12 items-center justify-center text-sm font-bold"
             style={{ backgroundColor: bg, color: fg }}
           >
-            {t("agree")}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              go("error=access_denied");
-            }}
-            className="w-full border border-line py-3 text-sm"
-          >
-            {t("cancel")}
-          </button>
+            {provider}
+          </div>
+          <h1 className="mb-4 text-base font-medium">{t("title", { provider })}</h1>
+          <label className="mb-5 block text-sm">
+            {t("name")}
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="mt-1 w-full border border-edge px-3 py-2 text-base"
+              autoFocus
+            />
+          </label>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const mockCode = `mock:${provider}:${name.trim() || "mina"}`;
+                const encodedCode = encodeURIComponent(mockCode);
+                go(`code=${encodedCode}`);
+              }}
+              className="w-full py-3 text-sm font-medium"
+              style={{ backgroundColor: bg, color: fg }}
+            >
+              {t("agree")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                go("error=access_denied");
+              }}
+              className="w-full border border-line py-3 text-sm"
+            >
+              {t("cancel")}
+            </button>
+          </div>
         </div>
       </div>
-    </main>
+    </StoreView>
   );
 }

@@ -181,9 +181,9 @@ export default function ReBuySheet({ qty, defaults, onClose }: ReBuySheetProps) 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center md:justify-start md:pl-[20px]">
       {/* 바깥 누르기 — 읽는 길은 X 버튼이 맡는다 */}
-      <div aria-hidden="true" onClick={close} className="absolute inset-0 bg-ink/30" />
+      <div aria-hidden="true" onClick={close} className="absolute inset-0 bg-ink/60" />
       <div
         ref={panelRef}
         role="dialog"
@@ -191,7 +191,7 @@ export default function ReBuySheet({ qty, defaults, onClose }: ReBuySheetProps) 
         aria-labelledby="rebuy-title"
         tabIndex={-1}
         // 합계·배송지 목록·고르기가 다 펼쳐져도 폰 화면 안에서 스크롤(시트가 화면 밖으로 넘치지 않게)
-        className="relative flex max-h-[92dvh] w-full max-w-[480px] flex-col gap-[16px] overflow-y-auto overscroll-contain rounded-t-[20px] bg-paper px-[20px] pb-[32px] pt-[16px] outline-none"
+        className="relative flex max-h-[92dvh] w-full max-w-[480px] flex-col md:max-w-[min(480px,calc(50vw-40px))] gap-[16px] overflow-y-auto overscroll-contain border border-b-0 border-ink bg-paper px-[20px] pb-[32px] pt-[16px] font-normal text-ink outline-none"
       >
         <span aria-hidden="true" className="mx-auto h-[4px] w-[36px] rounded-full bg-line" />
         <div className="-mr-[12px] -my-[8px] flex items-center justify-between gap-[12px]">
@@ -337,7 +337,7 @@ function AddressPicker({
             type="button"
             aria-pressed={isOn}
             onClick={() => onPick(a)}
-            className={`flex min-h-[44px] w-full cursor-pointer flex-col items-start gap-[2px] rounded-[12px] border px-[14px] py-[10px] text-left transition-colors ${isOn ? CHIP_ON : CHIP_OFF}`}
+            className={`flex min-h-[44px] w-full cursor-pointer flex-col items-start gap-[2px] border px-[14px] py-[10px] text-left transition-colors ${isOn ? CHIP_ON : CHIP_OFF}`}
           >
             <span className="text-[14px] font-medium">{addressName(a)}</span>
             <span className="text-[13px] opacity-80">

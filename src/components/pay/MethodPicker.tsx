@@ -16,7 +16,7 @@ interface MethodPickerProps {
 export default function MethodPicker({ methods, value, onChange }: MethodPickerProps) {
   const t = useTranslations("pay.method");
   return (
-    <div role="radiogroup" className="flex flex-wrap gap-[8px]">
+    <div role="radiogroup" className="grid grid-cols-2 gap-[8px] sm:flex sm:flex-wrap">
       {methods.map((m) => (
         <button
           key={m}

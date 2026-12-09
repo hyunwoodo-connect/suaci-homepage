@@ -1,7 +1,7 @@
 {
   "site": {
-    "title": "suaci — take suaci.",
-    "description": "lime & basil facial serum mist · take-01. a quick, playful refresh for the days your mind gets sensitive before your skin does."
+    "title": "suaci — take suaci",
+    "description": "take 01 facial serum mist. for when you need a short break — a serum mist that adds moisture to your skin, with the fresh scent of lime and basil."
   },
   "common": {
     "loading": "loading…",
@@ -13,57 +13,133 @@
     "errorTitle": "something went wrong",
     "errorBody": "try again, or start over from home."
   },
-  "home": {
-    "header": {
+  "store": {
+    "slogan": "take suaci",
+    "ticker": "*take suaci — {product}*",
+    "productName": "facial serum mist",
+    "scent": "lime & basil scent",
+    "take": "take 01",
+    "sizeAndPrice": "100 ml · {price}",
+    "size": "100 ml",
+    "details": "product details",
+    "nav": {
+      "home": "suaci home",
       "account": "account",
       "signIn": "sign in",
-      "lang": "language",
-      "events": "events"
+      "language": "language",
+      "sections": "sections",
+      "openMenu": "open menu",
+      "closeMenu": "close menu"
     },
-    "hero": {
-      "title": "take suaci.",
-      "product": "lime & basil facial serum mist · take-01",
-      "productLine": "lime & basil facial serum mist · 100 ml · {price}",
-      "videoLabel": "a woman in a lime-green knit cardigan sitting cross-legged on a studio floor beside a mesh bag of limes, tilting her head with a soft smile"
+    "menu": {
+      "take": "take 01",
+      "story": "story",
+      "lookbook": "lookbook",
+      "event": "event"
     },
-    "video": {
-      "pause": "pause {name}",
-      "play": "play {name}",
-      "hero": "the intro video",
-      "water": "the water video"
+    "foot": {
+      "label": "footer",
+      "about": "about",
+      "orderLookup": "order lookup",
+      "contact": "contact",
+      "shipping": "shipping and returns",
+      "privacy": "privacy policy"
+    },
+    "photosLabel": "product photos",
+    "photos": {
+      "hero": "the mist bottle beaded with water, with lime halves and basil leaves",
+      "spray": "the mist bottle spraying a fine mist against deep green",
+      "withBox": "the mist bottle lying beside its lime-green box",
+      "flatlay": "two mist bottles lying front and back, with two lime-green boxes",
+      "boxes": "three lime-green boxes stacked against a deep green wall",
+      "frontBack": "the mist bottle on white, front and back labels",
+      "box": "the lime-green box standing on white"
     },
     "story": {
-      "label": "our story",
+      "title": "story",
       "headline": "for the days your mind gets sensitive before your skin does.",
       "body1": "people, pings, all day long. some days it’s not your skin that needs a break first.",
-      "body2": "suaci is a quick, playful refresh. not silence, not meditation. just a spray, a little laugh, and back to your day.",
-      "take": "take",
-      "aBreak": "a break",
-      "suaci": "suaci."
+      "body2": "suaci is a quick, playful refresh. not silence, not meditation.",
+      "body3": "just a spray, a little laugh, and back to your day.",
+      "aBreak": "take a break.",
+      "suaci": "take suaci"
     },
-    "moments": {
-      "label": "moments",
-      "paper": "after the meeting.",
-      "paperAlt": "a woman sitting on the studio floor with a smiley-face paper over her face",
-      "waterAlt": "soft lime-tinted water ripples",
-      "turntableAlt": "a lime slice spinning on a white turntable",
-      "basketAlt": "a small metal mesh basket of limes on a white table",
-      "earringsAlt": "a woman in a lime knit cardigan holding two limes up like earrings",
-      "chair": "battery: 2%.",
-      "chairAlt": "a woman slumped on a wooden chair with an open book over her face, one arm hanging down, legs stretched out in lime socks",
-      "earrings": "five minutes later.",
-      "bottleAlt": "holding a bottle of lime & basil facial serum mist"
+    "lookbook": {
+      "title": "lookbook",
+      "body": "twelve takes on a short break.",
+      "position": "lookbook / {no} of {total}",
+      "take": "take {no}",
+      "prev": "← prev",
+      "next": "next →",
+      "all": "all takes",
+      "tileLabel": "take {no} {name}",
+      "takes": {
+        "read": {
+          "name": "read",
+          "line": "3pm. inbox full."
+        },
+        "play": {
+          "name": "play",
+          "line": "five minutes later."
+        },
+        "reset": {
+          "name": "reset",
+          "line": "then back to it."
+        },
+        "mini": {
+          "name": "mini",
+          "line": "one loud chord."
+        },
+        "nap": {
+          "name": "nap",
+          "line": "battery: 2%."
+        },
+        "turn": {
+          "name": "turn",
+          "line": "look back once."
+        },
+        "rinse": {
+          "name": "rinse",
+          "line": "rinse the afternoon off."
+        },
+        "hide": {
+          "name": "hide",
+          "line": "after the meeting."
+        },
+        "snack": {
+          "name": "snack",
+          "line": "something sweet."
+        },
+        "mist": {
+          "name": "mist",
+          "line": "five seconds, eyes closed."
+        },
+        "spin": {
+          "name": "spin",
+          "line": "one more track."
+        },
+        "pick": {
+          "name": "pick",
+          "line": "lime. basil. that is the idea."
+        }
+      }
+    },
+    "event": {
+      "title": "event",
+      "body": "what's open right now."
+    },
+    "intro": {
+      "label": "enter suaci",
+      "enter": "enter"
     },
     "product": {
-      "name": "lime & basil facial serum mist",
-      "descriptor": "take-01 · 100 ml",
-      "note": "a fine, cool mist of lime and basil. spray, breathe, back to your day. over makeup is fine.",
+      "name": "take 01 facial serum mist",
+      "note": "for when you need a short break. a serum mist that adds moisture to your skin, with the fresh scent of lime and basil.",
+      "imageNote": "product photos are AI-generated renderings. small details may differ from the actual product.",
       "howToUse": "how to use",
       "ingredients": "ingredients",
       "shipping": "shipping & returns",
       "shippingBody": "we ship within korea only. orders go out within 3 business days of payment and usually arrive in 1–3 days. shipping is {fee}, free on orders of {freeOver} or more. you can request a return within 7 days of delivery, but opened or used cosmetics can't be returned for a change of mind. for a change of mind, return shipping is {fee} one way, or {roundTrip} if your order shipped free (the original shipping is included). damaged, leaking, wrong or not-as-described items can be exchanged or refunded within 3 months of delivery (30 days from when you notice), even if opened, and we cover all shipping.",
-      "label": "the product",
-      "photoAlt": "a 100 ml bottle of lime & basil facial serum mist",
       "allergens": "fragrance allergens: {names}",
       "notice": {
         "title": "product information",
@@ -80,25 +156,22 @@
         "contact": "customer service"
       }
     },
-    "footer": {
-      "orderLookup": "order lookup",
-      "shipping": "shipping & returns",
-      "contact": "contact",
-      "instagram": "instagram",
-      "business": {
-        "name": "company",
-        "representatives": "representatives",
-        "registrationNo": "business registration no.",
-        "verify": "verify",
-        "mailOrderNo": "mail-order business no.",
-        "cosmeticsNo": "cosmetics distributor no.",
-        "address": "address",
-        "phone": "customer service",
-        "email": "email",
-        "privacyOfficer": "privacy officer"
-      },
+    "legal": {
       "terms": "terms",
-      "privacy": "privacy"
+      "privacy": "privacy",
+      "instagram": "instagram"
+    },
+    "business": {
+      "name": "company",
+      "representatives": "representatives",
+      "registrationNo": "business registration no.",
+      "verify": "verify",
+      "mailOrderNo": "mail-order business no.",
+      "cosmeticsNo": "cosmetics distributor no.",
+      "address": "address",
+      "phone": "customer service",
+      "email": "email",
+      "privacyOfficer": "privacy officer"
     }
   },
   "auth": {
@@ -603,7 +676,6 @@
   "waitlist": {
     "title": "get notified",
     "meta": "be the first to hear when take-01 launches",
-    "lead": "leave your email and we'll tell you first when take-01 is out.",
     "email": "email",
     "privacyConsent": "i agree to the collection and use of my personal information (required)",
     "privacyDetail": "collected: email · purpose: launch notice and suaci news · kept until you unsubscribe",

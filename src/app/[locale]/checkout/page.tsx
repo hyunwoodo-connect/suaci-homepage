@@ -56,6 +56,7 @@ function CheckoutBody() {
   const t = useTranslations("checkout");
   const tp = useTranslations("pay");
   const tc = useTranslations("common");
+  const tProduct = useTranslations("store.product");
   const router = useRouter();
   const search = useSearchParams();
   const { status, user, recheckSession } = useAuth();
@@ -213,17 +214,17 @@ function CheckoutBody() {
   }
 
   const totalLabel = formatKRW(total);
+  // 무엇을 얼마에 사는지를 제목 바로 아래에 — 주소·결제수단을 고르는 동안에도 보인다(넓은 화면은 왼쪽에 붙어 있다)
+  const itemLabel = tProduct("name");
+  const orderLine = `${itemLabel} × ${String(qty)} · ${totalLabel}`;
 
   return (
-    <PageShell title={t("title")}>
-      <div className="flex max-w-[480px] flex-col gap-[28px]">
+    <PageShell title={t("title")} meta={orderLine}>
+      <div className="flex max-w-[560px] flex-col gap-[28px]">
         {/* 출시 전엔 주소를 다 쓰고 나서야 막히지 않게 — 맨 위에서 먼저 알린다 */}
         {!ready && (
           <p className="m-0 flex items-start gap-[10px] border border-line px-[14px] py-[12px] text-[13px] leading-[1.6] text-ink">
-            <span
-              aria-hidden="true"
-              className="mt-[7px] size-[7px] shrink-0 rounded-full bg-lime"
-            />
+            <span aria-hidden="true" className="mt-[7px] size-[7px] shrink-0 rounded-full bg-ink" />
             {tp("checkout.closedNotice")}
           </p>
         )}
@@ -256,26 +257,24 @@ function CheckoutBody() {
                       className={`w-full cursor-pointer border p-[16px] text-left transition-colors ${
                         active
                           ? "border-ink bg-ink text-paper"
-                          : "border-line bg-transparent text-ink hover:border-ink"
+                          : "border-edge bg-transparent text-ink hover:border-ink"
                       }`}
                     >
                       <div className="mb-[6px] flex flex-wrap items-center gap-x-[10px] gap-y-[2px]">
                         <b className="text-[15px] font-medium">{addressName(a)}</b>
-                        <span
-                          className={`num text-[13px] ${active ? "text-paper/80" : "text-grey"}`}
-                        >
+                        <span className={`num text-[13px] ${active ? "text-paper" : "text-grey"}`}>
                           {addressName(a) === a.recipient ? a.phone : `${a.recipient} · ${a.phone}`}
                         </span>
                         {/* 상태 표시 — 버튼(알약)과 다르게 각진 작은 표. 라임 위 글자는 먹색이라 고른 칸(검정)·안 고른 칸(흰색) 어디서나 읽힌다 */}
                         {a.isDefault && (
-                          <span className="cursor-default select-none rounded-[4px] bg-lime px-[6px] py-[1px] text-[12px] text-ink">
+                          <span
+                            className={`cursor-default select-none px-[6px] py-[1px] text-[12px] ${active ? "bg-paper text-ink" : "bg-ink text-paper"}`}
+                          >
                             {t("defaultBadge")}
                           </span>
                         )}
                       </div>
-                      <p
-                        className={`m-0 text-[14px] leading-[1.6] ${active ? "text-paper/90" : ""}`}
-                      >
+                      <p className="m-0 text-[14px] leading-[1.6]">
                         ({a.zipcode}) {a.addr1}
                         <br />
                         {a.addr2 ?? ""}

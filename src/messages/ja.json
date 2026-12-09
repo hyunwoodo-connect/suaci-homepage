@@ -1,7 +1,7 @@
 {
   "site": {
-    "title": "suaci — take suaci.",
-    "description": "ライム&バジル フェイシャル セラムミスト · take-01。肌より先に心がゆらぐ日のための、軽くて愉快なリフレッシュ。"
+    "title": "suaci — take suaci",
+    "description": "take 01 フェイシャルセラムミスト。ひと息つきたいときに。ライムとバジルのさわやかな香りとともに、肌にうるおいを与えるセラムミスト。"
   },
   "common": {
     "loading": "読み込み中…",
@@ -13,57 +13,133 @@
     "errorTitle": "問題が発生しました",
     "errorBody": "もう一度試すか、ホームからやり直してください。"
   },
-  "home": {
-    "header": {
+  "store": {
+    "slogan": "take suaci",
+    "ticker": "*take suaci — {product}*",
+    "productName": "facial serum mist",
+    "scent": "lime & basil scent",
+    "take": "take 01",
+    "sizeAndPrice": "100 ml · {price}",
+    "size": "100 ml",
+    "details": "商品情報",
+    "nav": {
+      "home": "suaci ホーム",
       "account": "アカウント",
       "signIn": "ログイン",
-      "lang": "言語",
-      "events": "イベント"
+      "language": "言語",
+      "sections": "メニュー",
+      "openMenu": "メニューを開く",
+      "closeMenu": "メニューを閉じる"
     },
-    "hero": {
-      "title": "take suaci.",
-      "product": "ライム&バジル フェイシャル セラムミスト · take-01",
-      "productLine": "ライム&バジル フェイシャル セラムミスト · 100 ml · {price}",
-      "videoLabel": "ライムグリーンのニットを着た女性が、ライムの入ったネットバッグの横で床に座り、小さく首をかしげて微笑む"
+    "menu": {
+      "take": "take 01",
+      "story": "story",
+      "lookbook": "lookbook",
+      "event": "event"
     },
-    "video": {
-      "pause": "{name}を一時停止",
-      "play": "{name}を再生",
-      "hero": "トップの動画",
-      "water": "水面の動画"
+    "foot": {
+      "label": "ご案内",
+      "about": "ブランドについて",
+      "orderLookup": "注文照会",
+      "contact": "お問い合わせ",
+      "shipping": "配送・返品",
+      "privacy": "プライバシーポリシー"
+    },
+    "photosLabel": "商品写真",
+    "photos": {
+      "hero": "水滴のついたミストボトルとライム、バジルの葉",
+      "spray": "深い緑を背景にミストを噴くボトル",
+      "withBox": "ライム色の箱の横に置いたミストボトル",
+      "flatlay": "表と裏を見せて置いたミストボトルふたつとライム色の箱ふたつ",
+      "boxes": "深い緑の壁の前に積んだライム色の箱みっつ",
+      "frontBack": "白い背景に立てたミストボトルの表と裏のラベル",
+      "box": "白い背景に立てたライム色の箱"
     },
     "story": {
-      "label": "ストーリー",
+      "title": "ストーリー",
       "headline": "肌より先に、心がゆらぐ日のために。",
       "body1": "人と、通知と、一日じゅう。肌より先に、ひと息が必要な日がある。",
-      "body2": "suaciは、軽くて愉快なリフレッシュ。静けさでも、瞑想でもない。ひと吹きして、ちょっと笑って、また一日へ。",
-      "take": "take",
-      "aBreak": "a break",
-      "suaci": "suaci."
+      "body2": "suaciは、軽くて愉快なリフレッシュ。静けさでも、瞑想でもない。",
+      "body3": "ひと吹きして、ちょっと笑って、また一日へ。",
+      "aBreak": "take a break.",
+      "suaci": "take suaci"
     },
-    "moments": {
-      "label": "ある日の場面",
-      "paper": "会議のあとで。",
-      "paperAlt": "顔にスマイルの紙を貼って床に座る女性",
-      "waterAlt": "ライム色にゆらめく水面",
-      "turntableAlt": "白いターンテーブルの上で回るライムのスライス",
-      "basketAlt": "白いテーブルの上の、ライムが入った小さなメタルメッシュのかご",
-      "earringsAlt": "ライムをイヤリングのように耳元に持つ、ライム色のニットの女性",
-      "chair": "バッテリー残り2%。",
-      "chairAlt": "木の椅子にぐったりもたれ、開いた本で顔を覆い、ライム色の靴下の脚を投げ出す女性",
-      "earrings": "5分後。",
-      "bottleAlt": "ライム&バジル フェイシャル セラムミストのボトルを持つ様子"
+    "lookbook": {
+      "title": "lookbook",
+      "body": "twelve takes on a short break.",
+      "position": "lookbook / {no} of {total}",
+      "take": "take {no}",
+      "prev": "← prev",
+      "next": "next →",
+      "all": "all takes",
+      "tileLabel": "take {no} {name}",
+      "takes": {
+        "read": {
+          "name": "read",
+          "line": "3pm. inbox full."
+        },
+        "play": {
+          "name": "play",
+          "line": "five minutes later."
+        },
+        "reset": {
+          "name": "reset",
+          "line": "then back to it."
+        },
+        "mini": {
+          "name": "mini",
+          "line": "one loud chord."
+        },
+        "nap": {
+          "name": "nap",
+          "line": "battery: 2%."
+        },
+        "turn": {
+          "name": "turn",
+          "line": "look back once."
+        },
+        "rinse": {
+          "name": "rinse",
+          "line": "rinse the afternoon off."
+        },
+        "hide": {
+          "name": "hide",
+          "line": "after the meeting."
+        },
+        "snack": {
+          "name": "snack",
+          "line": "something sweet."
+        },
+        "mist": {
+          "name": "mist",
+          "line": "five seconds, eyes closed."
+        },
+        "spin": {
+          "name": "spin",
+          "line": "one more track."
+        },
+        "pick": {
+          "name": "pick",
+          "line": "lime. basil. that is the idea."
+        }
+      }
+    },
+    "event": {
+      "title": "event",
+      "body": "いま開催中のイベントです。"
+    },
+    "intro": {
+      "label": "suaci に入る",
+      "enter": "enter"
     },
     "product": {
-      "name": "ライム&バジル フェイシャル セラムミスト",
-      "descriptor": "take-01 · 100 ml",
-      "note": "ライムとバジルの、細かくてひんやりしたミスト。ひと吹きして、深呼吸して、また一日へ。メイクの上からでも。",
+      "name": "take 01 フェイシャルセラムミスト",
+      "note": "ひと息つきたいときに。ライムとバジルのさわやかな香りとともに、肌にうるおいを与えるセラムミスト。",
+      "imageNote": "商品写真はAIで作成したイメージです。実際の商品と細部が少し異なる場合があります。",
       "howToUse": "使い方",
       "ingredients": "全成分",
       "shipping": "配送・返品",
       "shippingBody": "配送は韓国国内のみです。決済日から3営業日以内に発送し、通常1〜3日で届きます。送料は{fee}、{freeOver}以上のご注文は無料です。返品は受け取りから7日以内に申請できます。ただし、開封または使用した化粧品はお客様都合で返品できません。お客様都合の返品送料は片道{fee}で、送料無料でお受け取りの場合は最初の送料を含め{roundTrip}をご負担いただきます。破損・液漏れ・誤配送・商品説明と異なる場合は、開封後でも受け取りから3か月以内(気づいた日から30日以内)に交換または返金し、送料は当社が負担します。",
-      "label": "製品",
-      "photoAlt": "ライム&バジル フェイシャル セラムミスト 100 ml のボトル",
       "allergens": "香料中のアレルギー物質：{names}",
       "notice": {
         "title": "商品情報（韓国の表示義務項目）",
@@ -80,25 +156,22 @@
         "contact": "お客様相談窓口"
       }
     },
-    "footer": {
-      "orderLookup": "注文照会",
-      "shipping": "配送・返品",
-      "contact": "お問い合わせ",
-      "instagram": "インスタグラム",
-      "business": {
-        "name": "商号",
-        "representatives": "代表者",
-        "registrationNo": "事業者登録番号",
-        "verify": "事業者情報の確認",
-        "mailOrderNo": "通信販売業届出番号",
-        "cosmeticsNo": "化粧品責任販売業",
-        "address": "所在地",
-        "phone": "カスタマーサービス",
-        "email": "メール",
-        "privacyOfficer": "個人情報保護責任者"
-      },
+    "legal": {
       "terms": "利用規約",
-      "privacy": "プライバシー"
+      "privacy": "プライバシー",
+      "instagram": "インスタグラム"
+    },
+    "business": {
+      "name": "商号",
+      "representatives": "代表者",
+      "registrationNo": "事業者登録番号",
+      "verify": "事業者情報の確認",
+      "mailOrderNo": "通信販売業届出番号",
+      "cosmeticsNo": "化粧品責任販売業",
+      "address": "所在地",
+      "phone": "カスタマーサービス",
+      "email": "メール",
+      "privacyOfficer": "個人情報保護責任者"
     }
   },
   "auth": {
@@ -603,7 +676,6 @@
   "waitlist": {
     "title": "発売のお知らせを受け取る",
     "meta": "take-01の発売情報をいち早くお届けします",
-    "lead": "メールアドレスを登録すると、take-01の発売日にいち早くお知らせします。",
     "email": "メールアドレス",
     "privacyConsent": "個人情報の収集・利用に同意します（必須）",
     "privacyDetail": "収集項目：メールアドレス・目的：発売のお知らせとsuaciのニュースの送信・保有期間：配信停止まで",

@@ -114,7 +114,7 @@ describe("주문 내역", () => {
   });
 
   it("한 줄에 무엇을 몇 개 — 여러 줄이면 '외 N건'", async () => {
-    const mist = { productName: "mist", productNameKo: "라임바질 미스트" };
+    const mist = { productName: "mist", productNameKo: "take 01 미스트" };
     listOrders.mockResolvedValue({
       data: [
         summary({ orderId: "o1", itemSummary: { ...mist, quantity: 1, lineCount: 1 } }),
@@ -127,8 +127,8 @@ describe("주문 내역", () => {
       ],
     });
     await renderPage();
-    expect(screen.getByText("라임바질 미스트 × 1")).toBeTruthy();
-    expect(screen.getByText("라임바질 미스트 외 1건 · 3개")).toBeTruthy();
+    expect(screen.getByText("take 01 미스트 × 1")).toBeTruthy();
+    expect(screen.getByText("take 01 미스트 외 1건 · 3개")).toBeTruthy();
   });
 
   it("없으면 → 안내 + 제품으로 가는 길", async () => {

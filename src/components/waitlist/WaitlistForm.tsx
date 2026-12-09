@@ -88,7 +88,6 @@ export default function WaitlistForm({ locale, source }: WaitlistFormProps) {
       }}
       className="flex max-w-[440px] flex-col gap-[12px]"
     >
-      <p className="m-0 text-[14px] text-ink">{t("lead")}</p>
       <InputField
         label={t("email")}
         id={`${detailId}-email`}

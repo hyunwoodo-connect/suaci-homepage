@@ -3,17 +3,17 @@ export const SITE = {
   name: "suaci",
   wordmark: "suaci",
   url: process.env.NEXT_PUBLIC_SITE_URL || "https://suaci.com",
-  title: "suaci — take suaci.",
+  title: "suaci — take suaci",
   description:
-    "lime & basil facial serum mist · take-01. a quick, playful refresh for the days your mind gets sensitive before your skin does.",
+    "take 01 facial serum mist. for when you need a short break — a serum mist that adds moisture to your skin, with the fresh scent of lime and basil.",
   copyright: "© 2026 suaci",
 } as const;
 
 /**
- * 헤더 '이벤트' 메뉴를 보이는가. take four 를 닫아 둔 동안은 false — 메뉴만 숨기고 `/events` 목록·이벤트 페이지 주소는 그대로 열린다.
- * 이벤트를 다시 열 땐 true 로 바꾼다(API 쪽 잠금은 suaci-api 템플릿 파라미터 `TakeFourWall=open`).
+ * 메뉴의 '이벤트' 탭을 보이는가(오너 12/9: 이벤트 탭을 둔다). false 로 바꾸면 탭만 숨기고 `/events` 목록·이벤트 페이지 주소는 그대로 열린다.
+ * 목록은 서버가 공개한 이벤트만 보인다 — take four 를 여닫는 것은 suaci-api 템플릿 파라미터 `TakeFourWall` 이다.
  */
-export const IS_EVENTS_MENU_VISIBLE: boolean = false;
+export const IS_EVENTS_MENU_VISIBLE: boolean = true;
 
 /** 이벤트 페이지가 서는 운영 주소의 호스트. QR 옆 안내·스토리 주소·밖으로 넘기는 링크의 기준 */
 export const SITE_HOST = "takesuaci.com";
@@ -37,3 +37,9 @@ export const BUSINESS = {
   /** 공정위 사업자정보 공개 페이지(시행규칙 제7조 — 사이버몰 초기 화면에서 연결) */
   verifyUrl: "https://www.ftc.go.kr/bizCommPop.do?wrkr_no=3151568551",
 } as const;
+
+/**
+ * 사이트의 두 색(바탕·글씨)과 에러 글자색 — CSS 변수(`globals.css` :root 의 --paper·--ink·--alert)를 읽을 수 없는 곳에서 쓰는 같은 값:
+ * 브라우저 테마색, 앱 매니페스트, 루트 404, 잠금 화면. 색을 바꿀 땐 `globals.css` 와 여기를 같이 고친다.
+ */
+export const BRAND_COLORS = { paper: "#d2f074", ink: "#0b5c35", alert: "#a51d12" } as const;

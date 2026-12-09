@@ -1,7 +1,7 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 
 /**
- * 공용 인풋 — v5 white studio. 주문서 배송지 칸과 같은 모양.
+ * 공용 인풋 — 안쪽 화면(흰 바탕). 주문서 배송지 칸과 같은 모양.
  * 글자는 16px(iOS 사파리는 16px 보다 작은 칸에 들어가면 화면을 확대한다).
  */
 interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -31,7 +31,10 @@ export default function InputField({
   const errorId = `${inputId}-error`;
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ");
   const trailingPad = trailing ? "pr-[52px]" : "";
-  const borderTone = error ? "border-alert" : "border-line";
+  const borderTone = error ? "border-alert" : "border-edge";
+  // 이메일·비밀번호는 폰 자판이 첫 글자를 대문자로 바꾸거나 맞춤법을 고치지 않게
+  const isPlain = type === "email" || type === "password";
+  const plain = isPlain ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {};
   return (
     <div>
       <label htmlFor={inputId} className="mb-[6px] block text-[13px] text-grey">
@@ -43,7 +46,8 @@ export default function InputField({
           type={type}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
-          className={`w-full border ${borderTone} bg-paper px-[12px] py-[11px] text-[16px] text-ink outline-none transition-colors placeholder:text-grey/50 focus:border-ink ${trailingPad} ${className}`}
+          {...plain}
+          className={`w-full border ${borderTone} bg-paper px-[12px] py-[11px] text-[16px] text-ink outline-none transition-colors placeholder:text-grey focus:border-ink ${trailingPad} ${className}`}
           {...rest}
         />
         {trailing && <div className="absolute inset-y-0 right-0 flex items-center">{trailing}</div>}

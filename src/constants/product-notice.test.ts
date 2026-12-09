@@ -25,7 +25,17 @@ describe("product-notice", () => {
     }
   });
 
-  it("사용방법이 정해지기 전에는 usageText 가 null(사용법 칸을 숨긴다)", () => {
-    expect(usageText("ko")).toBeNull();
+  it("포장의 확정 문구를 그대로 쓴다 — 사용방법·제조업자·제조국은 값이 있고, 남은 빈칸은 사용기한뿐", () => {
+    expect(usageText("ko")).toBe(
+      "두 층으로 나뉜 제형이에요. 사용 전 가볍게 흔들고, 눈을 감은 채 얼굴에서 20~30cm 떨어져 2~3회 뿌려 주세요.",
+    );
+    const rows = productNoticeRows("ko");
+    const pending = rows.filter((row) => row.isPending).map((row) => row.key);
+    expect(pending).toEqual(["expiry"]);
+    const maker = rows.find((row) => row.key === "maker")?.text ?? "";
+    expect(maker).toContain(
+      "화장품제조업자: (주)에스엘씨, 대구광역시 달성군 논공읍 비슬로262길 59-9",
+    );
+    expect(rows.find((row) => row.key === "origin")?.text).toBe("대한민국");
   });
 });

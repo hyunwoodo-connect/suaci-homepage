@@ -16,7 +16,7 @@ interface SkeletonProps {
 const SHAPE_CLASSES: Record<SkeletonShape, string> = {
   bar: "rounded-[2px]",
   badge: "rounded-[4px]",
-  pill: "rounded-full",
+  pill: "rounded-none",
 };
 
 export default function Skeleton({ className = "", shape = "bar", inline = false }: SkeletonProps) {

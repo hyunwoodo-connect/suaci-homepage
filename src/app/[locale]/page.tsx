@@ -1,28 +1,29 @@
-import BuyBar from "@/components/home/BuyBar";
-import Hero from "@/components/home/Hero";
-import Moments from "@/components/home/Moments";
-import ProductSection from "@/components/home/ProductSection";
-import SiteFooter from "@/components/home/SiteFooter";
-import SiteHeader from "@/components/home/SiteHeader";
-import Story from "@/components/home/Story";
+import { useTranslations } from "next-intl";
+
+import HomeMid from "@/components/store/HomeMid";
+import Intro from "@/components/store/Intro";
+import Reel from "@/components/store/Reel";
+import { homePhotos } from "@/components/store/scenes";
+import StoreView from "@/components/store/StoreView";
 
 /**
- * Home v5 — white studio. 단일 SKU(라임바질 페이셜 세럼 미스트 · take-01) 원페이지.
- * 히어로 영상 → 브랜드 스토리 → 제품 → 무드 갤러리 → 하단 원클릭 바 → 푸터.
- * 제품(가격·고시·전성분)은 갤러리 앞 — 사진 여섯 장·영상 뒤 페이지 72% 지점에 있으면 무엇을 파는지 늦게 읽힌다(UX 리뷰 A2).
- * 바는 푸터 앞에 둔다 — 스크롤 중엔 화면 아래에 붙고, 끝에선 제품 바로 밑에 내려앉아
- * 푸터(맨 아래 잘려 나가는 로고)가 페이지 끝이 된다. 푸터 뒤에 두면 로고 아래에 바 자리만큼 빈 띠가 생긴다.
+ * 홈 — 왼쪽에 'take 01'·가격·buy, 오른쪽에 사진이 아래에서 밀고 올라오며 돈다. 처음 열면 인트로가 한 번 덮는다.
+ * 단일 SKU(take 01 페이셜 세럼 미스트)라 들어오자마자 살 수 있다.
  */
 export default function Home() {
+  const tPhotos = useTranslations("store.photos");
+  const photos = homePhotos(tPhotos);
   return (
-    <main className="relative w-full bg-paper">
-      <SiteHeader overlay />
-      <Hero />
-      <Story />
-      <ProductSection />
-      <Moments />
-      <BuyBar />
-      <SiteFooter />
-    </main>
+    <>
+      <StoreView mid={<HomeMid />}>
+        <Reel
+          photos={photos}
+          isAuto
+          sizes="(max-width: 767px) 100vw, 50vw"
+          className="max-md:absolute max-md:inset-0 md:h-[calc(100dvh-var(--store-bar))]"
+        />
+      </StoreView>
+      <Intro />
+    </>
   );
 }
