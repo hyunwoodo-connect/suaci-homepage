@@ -37,10 +37,11 @@
 맨 위 흐르는 띠(_take suaci. — 제품 표기_, 위로 스크롤하면 거꾸로) → 화면을 둘로: 왼쪽은 워드마크·언어(ko/en/ja)·계정·메뉴(take 01 · story · lookbook · event — 오너 12/9: 시안의 play 는 룩북에 합치고 이벤트 탭을 둔다)·가운데 글·아래 링크, 오른쪽은 사진이나 내용. **틀은 모든 화면에서 똑같다**(오너 12/8: 헤더가 화면마다 바뀌면 산만하다 — 좌우 반반·같은 워드마크·같은 가로 메뉴). 문서가 보통처럼 스크롤되고 넓은 화면에서는 왼쪽이 제자리에 붙어 있다(왼쪽은 스크롤되지 않는다). 화면을 옮기면 틀은 그대로 서 있고 왼쪽 가운데 글과 오른쪽 칸만 바뀐다 — 새 내용은 늘 아래에서 올라온다. 폰은 한 줄로 쌓는다(메뉴는 사진 위 막으로 펼침).
 
 - `/` 홈: 큰 'take 01' · 제품 표기 · 100 ml · 가격 · **buy**, 오른쪽에 제품 사진이 아래에서 밀고 올라오며 돈다. 처음 열면 인트로(ta/ke/sua/ci. 네 칸, 방문당 한 번).
-- `/take-01` 제품: 왼쪽에 이름·가격·배송비·작은 사진·수량 + buy·반품 제한 고지(붙어 있다), 오른쪽에 큰 사진과 그 아래 전성분·배송 안내·상품정보제공 고시(펼친 채).
+- `/take-01` 제품: 왼쪽에 이름, 가격표(용량·큰 값·배송비), 한 줄 소개, 작은 사진 한 줄, 수량 + buy(가격표·사진·buy 는 같은 폭 440px), 반품 제한 고지(붙어 있다). 오른쪽에 큰 사진과 그 아래 전성분·배송 안내(접이 칸)·상품정보제공 고시(접지 않는 구역). **폰은 사진 → 이름·가격·buy → 긴 내용 순서**(`globals.css` 의 `data-view="take"` 규칙)이고, buy 줄이 화면 밖에 있는 동안 아래에 구매 띠가 붙는다(`BuyButton` 의 `hasPhoneBar` — 넓은 화면은 왼쪽이 늘 보여 필요 없다).
+- 2026-12-09 디자인 리뷰(Impeccable) 반영 — 지킬 것: ① 작은 보조 글자는 `text-grey`(바탕 대비 4.7:1), 입력칸·칩·체크박스 테두리는 `border-edge`(3.4:1), 칸을 가르는 장식 선만 `border-line`. ② `globals.css` 에 직접 쓰는 색은 범위 변수(`var(--ink)`·`var(--grey)`…)로 — `var(--color-ink)` 는 `:root` 에서 계산된 값이라 스토어 안에서도 검정이 된다. ③ 체크박스·라디오는 `.store` 규칙이 직접 그린다(브라우저 기본 흰 상자 금지). ④ buy 는 왼쪽 글의 폭을 채운다(`isWide`). ⑤ 로그인·재구매 시트는 넓은 화면에서 왼쪽 칸 아래에 붙는다(buy 가 있는 쪽). ⑥ 폰 메뉴는 꽉 찬 바탕(뒤 화면이 비치지 않게).
 - `/story`: 왼쪽에 큰 첫 문장, 오른쪽에 사진과 글 세 줄·슬로건. `/lookbook`·`/lookbook/NN`: 룩북(오른쪽 절반의 두 줄 격자 / 컷별 가로 넘김 — 사진이 있을 때만). `/events`: 이벤트 탭 — 왼쪽에 제목, 오른쪽에 공개된 이벤트를 큰 띠로(넓은 화면에서 한 띠가 오른쪽 칸 높이의 절반). 탭은 `IS_EVENTS_MENU_VISIBLE`(`constants/site.ts`)로 숨길 수 있다.
 - **buy 가 유일한 구매 시작점** — (로그인 시트 →) 재구매 시트 → 결제창. 시트·주문서·결제는 전과 같다.
-- 사진: 화면마다 거는 사진은 `store/scenes` 가 정한다. 제품 사진 다섯 장(`PRODUCT_PHOTOS`, `public/image/v6/`)만 저장소에 있다. 시안의 생활 사진은 남의 참고용이라 저장소(공개)에 두지 않는다 — **미리 보기에서만** `NEXT_PUBLIC_REFERENCE_PHOTO_BASE`(따로 올려 둔 주소)로 불러와 'reference · replace before launch' 딱지를 붙여 보이고, 그 값이 없는 운영은 제품 사진으로 채우며 **룩북(`/lookbook`, 12컷 격자 + 컷별 가로 넘김)은 닫힌다**. 진짜 사진이 오면 `scenes` 의 목록만 바꾼다.
+- 사진: 화면마다 거는 사진은 `store/scenes` 가 정한다. 제품 사진 일곱 장(`PRODUCT_PHOTOS`, `public/image/v7/take-01-{hero,spray,with-box,flatlay,boxes,front-back,box}.webp` — 오너 12/9)만 저장소에 있다. 흰 바탕의 두 장(front-back·box)은 잘리지 않게 칸에 통째로 넣는다(`isWhole`). 시안의 생활 사진은 남의 참고용이라 저장소(공개)에 두지 않는다 — **미리 보기에서만** `NEXT_PUBLIC_REFERENCE_PHOTO_BASE`(따로 올려 둔 주소)로 불러와 'reference · replace before launch' 딱지를 붙여 보이고, 그 값이 없는 운영은 제품 사진으로 채우며 **룩북(`/lookbook`, 12컷 격자 + 컷별 가로 넘김)은 닫힌다**. 진짜 사진이 오면 `scenes` 의 목록만 바꾼다.
 - 사업자 정보(전자상거래법)·이용약관·개인정보처리방침은 모든 스토어 화면의 사진 아래(폰은 맨 아래).
 
 ## 저장소 `suaci-official` 상태
@@ -49,7 +50,7 @@
 - 라우팅 `ko`(기본, 접두사 없음 — 2026-10-26 #93) + `en` + `ja`. 카탈로그 키 일치는 `src/messages/messages.test.ts`가 지킨다.
 - 라우트: `/` · `/take-01` · `/story` · `/lookbook`(사진이 있을 때만) · `/events` · `/checkout` · `/orders` · `/orders/[id]` · `/account` · `/account/addresses` · `/login` · `/signup` · `/password/*` · `/legal/[slug]`(terms·privacy·refund·business, 백엔드 `GET /legal/{slug}` 마크다운을 react-markdown으로, 원시 HTML 차단) · `/legal/[slug]/[version]`(개정 이력). 정책 본문은 코드에 없고 관리 툴(admin.takesuaci.com)에서 판(버전)으로 고친다. 상품목록·브랜드·장바구니는 없다(단일 SKU). `@/lib/api` seam은 지금 쓰는 메서드만 둔다(YAGNI).
 - 컴포넌트 `src/components/store/`: StoreFrame·Ticker(언어 레이아웃 — 모든 화면의 틀), StoreView(좌우 배치)·StoreNav·StoreFoot·StoreLegal·StoreLink(화면 전환), scenes·Photo·Reel·Thumbs(사진), LookbookGrid·LookMid·LookScroller, BuyButton(구매), Intro, 화면별 글(HomeMid·TakeMid·StoryPane). 안쪽 화면은 `shell/PageShell`(같은 StoreView 에 제목과 내용을 꽂는다). 색은 `.store` 범위의 `--paper`·`--ink`(globals.css) — `bg-paper`·`text-ink` 가 그 값을 따른다. 상수 `constants/product.ts`·`store.ts`.
-- 에셋: `public/image/v6/`(제품 사진 5장, 1년 캐시 `customHttp.yml` immutable — 바꿀 땐 같은 이름으로 덮지 말고 새 이름·새 폴더), `public/brand/`(하루).
+- 에셋: `public/image/v7/`(제품 사진 7장, 1년 캐시 `customHttp.yml` immutable — 바꿀 땐 같은 이름으로 덮지 말고 새 이름·새 폴더), `public/brand/`(하루).
 - 기능별 세부(결제·로그인·소셜·어댑터 모드·제품 사진 자리·출시 전 구매 차단·비밀번호 칸·회원 탈퇴·화면 공통·구매 흐름과 주문·클레임)는 `docs/site-notes.md`. 늘 싣지 않는다 — 고칠 기능 이름으로 `grep -n` 해서 그 줄만 읽는다.
 - 2026-12-08 새 시안으로 스토어 화면 교체(브랜치 `feat/redesign-split`) — 옛 v5 홈(히어로 영상·무드 갤러리·하단 사기 바)은 지웠다.
 

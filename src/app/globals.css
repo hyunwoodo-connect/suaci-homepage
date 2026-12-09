@@ -16,6 +16,9 @@
   --color-grey: var(--grey);
   --color-ink-soft: var(--ink-soft);
   --color-line: var(--line);
+  --color-edge: var(
+    --edge
+  ); /* 입력칸·칩·체크박스의 테두리 — 장식 선(line)보다 또렷하게(바탕 대비 3:1 이상) */
   --color-alert: var(--alert);
   --color-noir: #111111; /* 라임 블록 위 글자 — 바탕이 바뀌어도 늘 검정 */
 
@@ -39,6 +42,7 @@
   --grey: #5f5f5c; /* 보조 텍스트 */
   --ink-soft: #3a3a38;
   --line: #e4e5e8;
+  --edge: #8c8d91; /* 입력칸 테두리 — 흰 바탕 대비 3.3:1 */
   --alert: #b42318; /* 에러 글자 — 흰 바탕 대비 6.5:1 */
   --font-cjk:
     "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
@@ -118,10 +122,11 @@ video {
 .legal-doc h1,
 .legal-doc h2,
 .legal-doc h3 {
-  margin-top: 32px;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--color-ink);
+  margin-top: 36px;
+  font-size: 17px;
+  font-weight: 600;
+  /* 범위의 글자색(--ink). --color-ink 는 :root 에서 한 번 계산된 값이라 스토어 안에서도 검정이 된다 */
+  color: var(--ink);
 }
 .legal-doc > :is(h1, h2, h3):first-child {
   margin-top: 0;
@@ -155,8 +160,21 @@ video {
   --ink: var(--color-lime);
   /* 보조 글자·선은 라임을 바탕에 섞어 낮춘다(투명도가 아니라 색 — 겹친 요소가 비치지 않게) */
   --ink-soft: color-mix(in srgb, var(--color-lime) 90%, var(--color-field));
-  --grey: color-mix(in srgb, var(--color-lime) 74%, var(--color-field));
-  --line: color-mix(in srgb, var(--color-lime) 36%, var(--color-field));
+  --grey: color-mix(
+    in srgb,
+    var(--color-lime) 80%,
+    var(--color-field)
+  ); /* 작은 보조 글자 — 바탕 대비 4.7:1 */
+  --edge: color-mix(
+    in srgb,
+    var(--color-lime) 60%,
+    var(--color-field)
+  ); /* 입력칸·칩 테두리 — 3.4:1 */
+  --line: color-mix(
+    in srgb,
+    var(--color-lime) 36%,
+    var(--color-field)
+  ); /* 장식 선(칸을 가르는 선) */
   --studio: color-mix(in srgb, var(--color-lime) 14%, var(--color-field));
   --alert: #ffb3a6; /* 에러 글자 — 짙은 초록 위에서 읽히는 밝은 붉은색 */
   --store-bar: 28px;
@@ -164,13 +182,58 @@ video {
   color: var(--ink);
   font-weight: 500;
 }
-/* 체크박스·라디오의 채움도 글자색으로 */
+/* 체크박스·라디오 — 브라우저 기본(흰 상자)이 화면에서 가장 밝아 보이지 않게 직접 그린다: 가는 테두리, 고르면 라임 채움 */
 .store input[type="checkbox"],
 .store input[type="radio"] {
-  accent-color: var(--ink);
+  appearance: none;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid var(--edge);
+  background: transparent center / 14px no-repeat;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
-/* 키보드 초점 — 짙은 바탕에서 보이게 글자색으로. 스토어에서 연 흰 시트 안은 브라우저 기본 그대로 */
-.store :focus-visible:not([role="dialog"] *) {
+.store input[type="radio"] {
+  border-radius: 50%;
+}
+.store input[type="checkbox"]:hover,
+.store input[type="radio"]:hover {
+  border-color: var(--ink);
+}
+.store input[type="checkbox"]:checked,
+.store input[type="radio"]:checked {
+  border-color: var(--ink);
+  background-color: var(--ink);
+}
+.store input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23111111' stroke-width='2'%3E%3Cpath d='M2.5 7.5l3 3 6-7'/%3E%3C/svg%3E");
+}
+.store input[type="radio"]:checked {
+  box-shadow: inset 0 0 0 4px var(--paper);
+}
+.store input[type="checkbox"]:disabled,
+.store input[type="radio"]:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+/* 글 고르기 — 라임 바탕에 검정 글자 */
+.store ::selection {
+  background: var(--ink);
+  color: var(--color-noir);
+}
+/* 줄바꿈 — 문단은 끝줄에 한 낱말만 남지 않게, 제목은 줄 길이를 고르게 */
+.store :is(p, li, dd) {
+  text-wrap: pretty;
+}
+.store :is(h1, h2, .store-lead) {
+  text-wrap: balance;
+}
+/* 키보드 초점 — 짙은 바탕에서 보이게 글자색으로(시트 안도 같다). 시트의 겉 칸은 초점을 받아도 테를 두르지 않는다 */
+.store :focus-visible:not([role="dialog"]) {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
@@ -413,7 +476,11 @@ body:has(.store) {
   }
 }
 
-/* 접이 칸(고시·전성분·배송) — 선과 + 표시만 */
+/* 접이 칸(사용법·전성분·배송) — 선과 + 표시만. 펼치면 + 의 세로 획이 접혀 − 가 되고,
+   내용은 높이가 자라며 열린다(::details-content 를 아는 브라우저에서 — 모르는 브라우저는 바로 열린다) */
+.store-details {
+  interpolate-size: allow-keywords;
+}
 .store-details summary {
   list-style: none;
   cursor: pointer;
@@ -421,8 +488,62 @@ body:has(.store) {
 .store-details summary::-webkit-details-marker {
   display: none;
 }
-.store-details[open] .store-details__icon {
-  transform: rotate(45deg);
+.store-details__bar {
+  transform-origin: 8px 8px;
+  transition: transform 0.35s var(--ease-rise);
+}
+.store-details[open] .store-details__bar {
+  transform: scaleY(0);
+}
+.store-details::details-content {
+  block-size: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    block-size 0.45s var(--ease-rise),
+    opacity 0.3s ease,
+    content-visibility 0.45s allow-discrete;
+}
+.store-details[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .store-details__bar,
+  .store-details::details-content {
+    transition: none;
+  }
+}
+
+/* 폰의 제품 화면 — 사진 → 이름·가격·buy → 긴 내용. 오른쪽 칸을 풀어(contents) 사진과 긴 내용 사이에 가운데 글을 끼운다 */
+@media (max-width: 767px) {
+  .store-shell[data-view="take"] .store-pane {
+    display: contents;
+  }
+  .store-shell[data-view="take"] .store-reel {
+    order: 2;
+    flex-shrink: 0;
+  }
+  .store-shell[data-view="take"] .store-mid {
+    order: 3;
+  }
+  .store-shell[data-view="take"] .store-take-details {
+    order: 4;
+  }
+}
+/* 낮은 창(넓은 화면)에서는 왼쪽 글이 위 줄에 닿지 않게 작은 사진을 낮추고, 더 낮으면 한 줄 소개를 접는다 */
+@media (min-width: 768px) and (max-height: 760px) {
+  .store-thumbs button {
+    aspect-ratio: 1;
+  }
+}
+@media (min-width: 768px) and (max-height: 660px) {
+  .store-thumbs button {
+    aspect-ratio: 4 / 3;
+  }
+  .store-take-note {
+    display: none;
+  }
 }
 
 /* 사진 위 포인터 점(마우스가 있는 기기만) */

@@ -42,7 +42,7 @@ export default function LoginSheet({ next, onClose }: LoginSheetProps) {
   }, [close]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center md:justify-start md:pl-[20px]">
       {/* 바깥 누르기 — 읽는 길은 X 버튼이 맡는다 */}
       <div aria-hidden="true" onClick={close} className="absolute inset-0 bg-noir/55" />
       <div
@@ -51,7 +51,7 @@ export default function LoginSheet({ next, onClose }: LoginSheetProps) {
         aria-modal="true"
         aria-labelledby="login-sheet-title"
         tabIndex={-1}
-        className="relative flex w-full max-w-[480px] flex-col gap-[16px] border border-b-0 border-ink bg-paper px-[20px] pb-[32px] pt-[20px] font-normal text-ink outline-none"
+        className="relative flex w-full max-w-[480px] flex-col md:max-w-[min(480px,calc(50vw-40px))] gap-[16px] border border-b-0 border-ink bg-paper px-[20px] pb-[32px] pt-[20px] font-normal text-ink outline-none"
       >
         <div className="-mr-[12px] -mt-[8px] flex items-center justify-between gap-[12px]">
           <h2 id="login-sheet-title" className="m-0 text-[17px] font-medium">

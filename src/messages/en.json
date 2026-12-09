@@ -19,6 +19,7 @@
     "productName": "lime & basil facial relief serum mist",
     "take": "take 01",
     "sizeAndPrice": "100 ml · {price}",
+    "size": "100 ml",
     "details": "product details",
     "nav": {
       "home": "suaci home",
@@ -46,10 +47,12 @@
     "photosLabel": "product photos",
     "photos": {
       "hero": "the mist bottle beaded with water, with lime halves and basil leaves",
-      "spray": "a hand spraying the mist in front of a white wall",
-      "box": "the mist bottle lying beside its lime-green box",
-      "duo": "two lime-green boxes and two mist bottles",
-      "stack": "three lime-green boxes stacked against a deep green wall"
+      "spray": "the mist bottle spraying a fine mist against deep green",
+      "withBox": "the mist bottle lying beside its lime-green box",
+      "flatlay": "two mist bottles lying front and back, with two lime-green boxes",
+      "boxes": "three lime-green boxes stacked against a deep green wall",
+      "frontBack": "the mist bottle on white, front and back labels",
+      "box": "the lime-green box standing on white"
     },
     "story": {
       "title": "story",
@@ -671,7 +674,6 @@
   "waitlist": {
     "title": "get notified",
     "meta": "be the first to hear when take-01 launches",
-    "lead": "leave your email and we'll tell you first when take-01 is out.",
     "email": "email",
     "privacyConsent": "i agree to the collection and use of my personal information (required)",
     "privacyDetail": "collected: email · purpose: launch notice and suaci news · kept until you unsubscribe",

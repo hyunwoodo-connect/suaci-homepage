@@ -38,7 +38,7 @@ const TEXT_SIZE_CLASSES: Record<ButtonSize, string> = {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary: "bg-ink text-paper hover:bg-ink-soft",
-  secondary: "border border-ink/25 bg-paper text-ink hover:border-ink",
+  secondary: "border border-edge bg-paper text-ink hover:border-ink",
   text: "text-grey underline-offset-[4px] hover:text-ink hover:underline",
   danger: "border border-alert/35 bg-paper text-alert hover:border-alert hover:bg-alert/[0.04]",
 };

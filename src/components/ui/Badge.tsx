@@ -22,14 +22,14 @@ interface BadgeProps {
 const TONE_CLASSES: Record<BadgeTone, string> = {
   neutral: "bg-ink/[0.14] text-ink",
   done: "bg-lime text-noir",
-  muted: "bg-ink/[0.07] text-grey",
+  muted: "bg-ink/[0.07] text-ink-soft",
   problem: "bg-alert/[0.16] text-alert",
 };
 
 const DOT_CLASSES: Record<BadgeTone, string> = {
   neutral: "bg-ink",
   done: "bg-noir",
-  muted: "bg-grey/50",
+  muted: "bg-grey",
   problem: "bg-alert",
 };
 

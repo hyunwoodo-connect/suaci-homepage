@@ -15,7 +15,7 @@ export default function StoreFoot() {
   return (
     <nav
       aria-label={t("label")}
-      className="store-foot flex flex-col text-[15px] md:flex-row md:flex-wrap md:justify-between md:gap-[12px] md:text-[13px]"
+      className="store-foot grid grid-cols-2 gap-x-[16px] text-[15px] md:flex md:flex-row md:flex-wrap md:justify-between md:gap-[12px] md:text-[13px]"
     >
       <Link href="/story" className={FOOT_LINK}>
         {t("about")}

@@ -25,9 +25,12 @@ export default function Photo({
   isPriority = false,
   isEager = false,
   isFill = true,
-  className = "object-cover",
+  className,
 }: PhotoProps) {
   const loading = isEager && !isPriority ? "eager" : undefined;
+  // 흰 바탕 제품 컷은 통째로(남는 자리는 같은 흰색), 나머지는 칸을 가득 채운다
+  const fit = photo.isWhole ? "bg-white object-contain" : "object-cover";
+  const photoClass = className ?? fit;
   return (
     <>
       {isFill ? (
@@ -39,12 +42,12 @@ export default function Photo({
           priority={isPriority}
           loading={loading}
           unoptimized={photo.isReference}
-          className={className}
+          className={photoClass}
         />
       ) : (
         // 제 비율대로 — 크기를 모르는 참고용 사진이라 폭만 정하고 높이는 사진을 따른다
         // eslint-disable-next-line @next/next/no-img-element -- 크기를 모르는 사진을 제 비율로 세운다
-        <img src={photo.src} alt={photo.alt} className={className} />
+        <img src={photo.src} alt={photo.alt} className={photoClass} />
       )}
       {photo.isReference && (
         <span className="absolute bottom-[12px] left-[12px] bg-white px-[9px] py-[5px] text-[10px] font-semibold uppercase leading-[1.4] tracking-[0.06em] text-noir">

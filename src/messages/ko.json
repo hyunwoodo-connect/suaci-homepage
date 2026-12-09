@@ -19,6 +19,7 @@
     "productName": "lime & basil facial relief serum mist",
     "take": "take 01",
     "sizeAndPrice": "100 ml · {price}",
+    "size": "100 ml",
     "details": "제품 정보",
     "nav": {
       "home": "suaci 홈",
@@ -46,10 +47,12 @@
     "photosLabel": "제품 사진",
     "photos": {
       "hero": "물방울 맺힌 미스트 병과 라임, 바질 잎",
-      "spray": "흰 벽 앞에서 손으로 미스트를 뿌리는 모습",
-      "box": "라임색 상자 옆에 누인 미스트 병",
-      "duo": "라임색 상자 두 개와 미스트 병 두 개",
-      "stack": "짙은 초록 벽 앞에 쌓은 라임색 상자 세 개"
+      "spray": "짙은 초록 배경에서 안개를 뿜는 미스트 병",
+      "withBox": "라임색 상자 옆에 누인 미스트 병",
+      "flatlay": "앞면과 뒷면이 보이게 누인 미스트 병 두 개와 라임색 상자 두 개",
+      "boxes": "짙은 초록 벽 앞에 쌓은 라임색 상자 세 개",
+      "frontBack": "흰 바탕에 세운 미스트 병의 앞면과 뒷면 라벨",
+      "box": "흰 바탕에 세운 라임색 상자"
     },
     "story": {
       "title": "이야기",
@@ -671,7 +674,6 @@
   "waitlist": {
     "title": "출시 알림 신청",
     "meta": "take-01 출시 소식을 이메일로 알려 드려요",
-    "lead": "이메일을 입력하시면 take-01 출시일에 알려 드려요.",
     "email": "이메일",
     "privacyConsent": "개인정보 수집·이용에 동의합니다 (필수)",
     "privacyDetail": "수집 항목: 이메일 · 목적: 출시 알림과 suaci 소식 발송 · 보유 기간: 수신을 거부할 때까지",

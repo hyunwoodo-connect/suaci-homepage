@@ -14,6 +14,8 @@ export interface StorePhoto {
   alt: string;
   /** 남의 참고용 사진인가(딱지를 붙이고, 그림 최적화 서버를 거치지 않는다) */
   isReference: boolean;
+  /** 칸에 통째로 넣는다(흰 바탕 제품 컷 — 라벨·상자가 잘리면 안 된다). 없으면 칸을 가득 채운다 */
+  isWhole?: boolean;
 }
 
 /** 룩북의 한 컷 */
@@ -54,13 +56,13 @@ type AltOf = (key: ProductPhoto["key"]) => string;
 /** 홈의 사진 넘김 */
 export function homePhotos(altOf: AltOf): StorePhoto[] {
   if (HAS_REFERENCE_PHOTOS) return ["lake", "lounge", "pop"].map(referencePhoto);
-  return productPhotos(altOf, ["hero", "spray", "stack"]);
+  return productPhotos(altOf, ["hero", "spray", "boxes"]);
 }
 
 /** 스토리의 세 줄 옆 사진 */
 export function storyPhotos(altOf: AltOf): StorePhoto[] {
   if (HAS_REFERENCE_PHOTOS) return ["lounge", "stairs", "knit"].map(referencePhoto);
-  return productPhotos(altOf, ["spray", "duo", "stack"]);
+  return productPhotos(altOf, ["spray", "flatlay", "boxes"]);
 }
 
 /** 인트로의 배경 사진 */
@@ -74,7 +76,12 @@ export function productPhotos(altOf: AltOf, keys?: readonly ProductPhoto["key"][
   const picked = keys
     ? keys.map((key) => PRODUCT_PHOTOS.find((photo) => photo.key === key)).filter(isPhoto)
     : PRODUCT_PHOTOS;
-  return picked.map((photo) => ({ src: photo.src, alt: altOf(photo.key), isReference: false }));
+  return picked.map((photo) => ({
+    src: photo.src,
+    alt: altOf(photo.key),
+    isReference: false,
+    isWhole: photo.isWhole,
+  }));
 }
 
 /** 룩북의 컷들(순서대로). 참고용 사진을 불러올 곳이 없으면 비어 있다 */

@@ -31,7 +31,7 @@ export default function InputField({
   const errorId = `${inputId}-error`;
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ");
   const trailingPad = trailing ? "pr-[52px]" : "";
-  const borderTone = error ? "border-alert" : "border-line";
+  const borderTone = error ? "border-alert" : "border-edge";
   return (
     <div>
       <label htmlFor={inputId} className="mb-[6px] block text-[13px] text-grey">
@@ -43,7 +43,7 @@ export default function InputField({
           type={type}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
-          className={`w-full border ${borderTone} bg-paper px-[12px] py-[11px] text-[16px] text-ink outline-none transition-colors placeholder:text-grey/50 focus:border-ink ${trailingPad} ${className}`}
+          className={`w-full border ${borderTone} bg-paper px-[12px] py-[11px] text-[16px] text-ink outline-none transition-colors placeholder:text-grey focus:border-ink ${trailingPad} ${className}`}
           {...rest}
         />
         {trailing && <div className="absolute inset-y-0 right-0 flex items-center">{trailing}</div>}

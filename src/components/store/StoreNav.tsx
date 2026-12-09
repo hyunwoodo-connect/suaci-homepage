@@ -75,7 +75,7 @@ export default function StoreNav() {
               {routing.locales.map((l, i) => (
                 <span key={l} className="flex items-center">
                   {i > 0 && (
-                    <span aria-hidden="true" className="opacity-60">
+                    <span aria-hidden="true" className="text-grey">
                       /
                     </span>
                   )}
@@ -83,7 +83,7 @@ export default function StoreNav() {
                     href={pathname}
                     locale={l}
                     aria-current={l === locale ? "true" : undefined}
-                    className={`flex h-[44px] items-center px-[6px] lowercase ${l === locale ? "" : "opacity-60 hover:opacity-100"}`}
+                    className={`flex h-[44px] items-center px-[6px] lowercase ${l === locale ? "" : "text-grey hover:text-ink"}`}
                   >
                     {l}
                   </Link>
@@ -118,16 +118,12 @@ export default function StoreNav() {
               </svg>
             </Link>
           </div>
-          {/* 메뉴 — 폰: 위 줄 바로 아래부터 사진을 덮는 막. 넓은 화면: 로고 아래 한 줄 */}
+          {/* 메뉴 — 폰: 위 줄 바로 아래로 펼치는 막(뒤 화면이 비치지 않게 꽉 찬 바탕). 넓은 화면: 로고 아래 한 줄 */}
           <nav
             id="store-menu"
             aria-label={t("nav.sections")}
-            className={`${isMenuOpen ? "flex" : "hidden"} absolute inset-x-0 top-full z-10 min-h-[max(92vw,60dvh)] flex-col gap-[10px] bg-paper/85 px-[20px] py-[18px] text-[24px] font-semibold md:static md:z-auto md:mt-[26px] md:flex md:min-h-0 md:w-full md:flex-none md:flex-row md:gap-[clamp(18px,5vw,84px)] md:bg-transparent md:p-0 md:text-[17px] md:font-medium`}
+            className={`${isMenuOpen ? "flex" : "hidden"} absolute inset-x-0 top-full z-10 min-h-dvh flex-col gap-[10px] border-b border-ink bg-paper md:border-b-0 px-[20px] py-[18px] text-[28px] font-semibold md:static md:z-auto md:mt-[26px] md:flex md:min-h-0 md:w-full md:flex-none md:flex-row md:gap-[clamp(18px,5vw,84px)] md:bg-transparent md:p-0 md:text-[17px] md:font-medium`}
           >
-            <span
-              aria-hidden="true"
-              className="absolute inset-y-0 left-1/2 border-l border-ink md:hidden"
-            />
             {menu.map((item) => {
               const isCurrent = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
@@ -136,7 +132,7 @@ export default function StoreNav() {
                   href={item.href}
                   aria-current={isCurrent ? "page" : undefined}
                   onNavigate={() => setIsMenuOpen(false)}
-                  className={`flex min-h-[44px] max-w-[46%] items-center lowercase md:min-h-0 md:max-w-none ${isCurrent ? "underline decoration-2 underline-offset-[5px]" : ""}`}
+                  className={`flex min-h-[44px] items-center lowercase md:min-h-0 ${isCurrent ? "underline decoration-2 underline-offset-[5px]" : ""}`}
                 >
                   {t(`menu.${item.key}`)}
                 </StoreLink>

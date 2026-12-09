@@ -18,9 +18,9 @@ describe("scenes(화면마다 거는 사진)", () => {
     expect(scenes.HAS_REFERENCE_PHOTOS).toBe(false);
     const home = scenes.homePhotos(altOf);
     expect(home.map((p) => p.src)).toEqual([
-      "/image/v6/take-01-hero.webp",
-      "/image/v6/take-01-spray.webp",
-      "/image/v6/take-01-stack.webp",
+      "/image/v7/take-01-hero.webp",
+      "/image/v7/take-01-spray.webp",
+      "/image/v7/take-01-boxes.webp",
     ]);
     expect(home.every((p) => !p.isReference)).toBe(true);
     expect(home[0]?.alt).toBe("alt:hero");
@@ -53,10 +53,12 @@ describe("scenes(화면마다 거는 사진)", () => {
     expect(wrapped).toEqual(["walk.webp", "zest.webp", "lake.webp", "knit.webp", "hair.webp"]);
   });
 
-  it("제품 화면의 사진은 늘 제품 사진 다섯 장이다", async () => {
+  it("제품 화면의 사진은 늘 제품 사진 일곱 장이다 — 흰 바탕의 두 장만 통째로 넣는다", async () => {
     const scenes = await loadScenes("https://cdn.example/ref");
     const photos = scenes.productPhotos(altOf);
-    expect(photos).toHaveLength(5);
+    expect(photos).toHaveLength(7);
     expect(photos.every((p) => !p.isReference)).toBe(true);
+    const whole = photos.filter((p) => p.isWhole).map((p) => p.src.split("/").pop());
+    expect(whole).toEqual(["take-01-front-back.webp", "take-01-box.webp"]);
   });
 });

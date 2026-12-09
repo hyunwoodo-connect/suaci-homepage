@@ -67,7 +67,7 @@ function MockConsentBody({ provider }: MockConsentBodyProps) {
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full border border-line px-3 py-2 text-base"
+              className="mt-1 w-full border border-edge px-3 py-2 text-base"
               autoFocus
             />
           </label>

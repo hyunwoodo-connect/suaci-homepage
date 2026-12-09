@@ -17,23 +17,22 @@ export default function HomeMid() {
   const fee = formatKRW(CHECKOUT_PRICING.shippingFee);
   const freeOver = formatKRW(CHECKOUT_PRICING.freeShippingOver);
   return (
-    <div className="flex flex-wrap items-end justify-between gap-[20px]">
-      <div>
-        <h1 className="store-title m-0 font-medium leading-[0.9] tracking-[-0.04em]">
-          {t("take")}
-        </h1>
-        <ProductLine />
-        <p className="m-0 mt-[4px] flex flex-wrap items-center gap-x-[10px] text-[13px] font-normal">
-          <span className="num">{tb("shipping", { fee, freeOver })}</span>
-          <StoreLink
-            href="/take-01"
-            className="inline-flex min-h-[44px] items-center font-medium underline underline-offset-[3px] md:min-h-0"
-          >
-            {t("details")}
-          </StoreLink>
-        </p>
+    <>
+      <h1 className="store-title m-0 font-medium leading-[0.9] tracking-[-0.04em]">{t("take")}</h1>
+      <ProductLine />
+      <p className="m-0 mt-[4px] flex flex-wrap items-center gap-x-[10px] text-[13px] font-normal">
+        <span className="num">{tb("shipping", { fee, freeOver })}</span>
+        <StoreLink
+          href="/take-01"
+          className="inline-flex min-h-[44px] items-center font-medium underline underline-offset-[3px] md:min-h-0"
+        >
+          {t("details")}
+        </StoreLink>
+      </p>
+      {/* 사이트의 하나뿐인 행동 — 왼쪽 글의 폭을 채운다 */}
+      <div className="mt-[6px] md:mt-[16px]">
+        <BuyButton isWide />
       </div>
-      <BuyButton />
-    </div>
+    </>
   );
 }

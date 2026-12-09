@@ -123,18 +123,20 @@ function LoginBody() {
           </p>
         )}
 
-        {/* 이메일은 접어 둔다(결정 2: 숨김, 삭제 아님) */}
-        <div className="mt-[36px] border-t border-line pt-[20px]">
+        <p className="m-0 mt-[14px] text-center text-[12px] text-grey">{tp("hint")}</p>
+        {/* 이메일은 접어 둔다(결정 2: 숨김, 삭제 아님) — 구매 시트와 같은 테두리 버튼으로 연다 */}
+        <div className={showEmail ? "mt-[28px] border-t border-line pt-[20px]" : "mt-[16px]"}>
           {!showEmail ? (
-            <button
+            <Button
               type="button"
+              variant="secondary"
               onClick={() => {
                 setShowEmail(true);
               }}
-              className="-my-[10px] inline-flex min-h-[44px] cursor-pointer items-center text-[14px] text-grey underline underline-offset-[3px] hover:text-ink"
+              className="w-full"
             >
               {t("emailLogin")}
-            </button>
+            </Button>
           ) : (
             <>
               <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-[16px]">
@@ -156,7 +158,6 @@ function LoginBody() {
                   label={t("password")}
                   required
                   autoComplete="current-password"
-                  placeholder="••••••••"
                   value={password}
                   error={passwordMissing ? t("passwordRequired") : null}
                   onChange={(e) => {

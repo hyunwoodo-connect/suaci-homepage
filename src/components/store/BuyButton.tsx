@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -25,6 +25,10 @@ const PUFF_DOTS = 14;
 interface BuyButtonProps {
   /** true 면 수량 −/+ 를 같이 둔다(제품 화면). 홈은 한 개로 바로 산다 */
   hasQuantity?: boolean;
+  /** 왼쪽 글의 폭(440px)을 채운다 — 제품 화면. 없으면 글자만큼 */
+  isWide?: boolean;
+  /** 폰에서 buy 줄이 화면 밖에 있는 동안 아래에 구매 띠를 붙인다 — 제품 화면(넓은 화면은 왼쪽이 늘 보여 필요 없다) */
+  hasPhoneBar?: boolean;
 }
 
 /**
@@ -33,8 +37,13 @@ interface BuyButtonProps {
  * 결제를 받기 전(토스 키 전)에도 버튼은 열어 둔다(카드 심사자가 흐름을 본다) — 결제 버튼 자리에서 '결제 준비 중'으로 멈춘다.
  * 판매를 막아 두면(#286) '출시 예정'으로 막고 출시 알림 길만 남긴다.
  */
-export default function BuyButton({ hasQuantity = false }: BuyButtonProps) {
+export default function BuyButton({
+  hasQuantity = false,
+  isWide = false,
+  hasPhoneBar = false,
+}: BuyButtonProps) {
   const t = useTranslations("pay.bar");
+  const tStore = useTranslations("store");
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -45,6 +54,10 @@ export default function BuyButton({ hasQuantity = false }: BuyButtonProps) {
   const [isBusy, setIsBusy] = useState(false);
   const [hasAutoOpened, setHasAutoOpened] = useState(false);
   const [puff, setPuff] = useState<PuffDot[]>([]);
+  // 폰의 아래 구매 띠 — buy 줄이 화면에 없고, 아직 화면 끝(아래 링크)에 닿지 않은 동안만 보인다
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [isRowSeen, setIsRowSeen] = useState(true);
+  const [isEndSeen, setIsEndSeen] = useState(false);
 
   const env = paymentEnv();
   const paymentsOpen = canTakePayment(env);
@@ -99,8 +112,21 @@ export default function BuyButton({ hasQuantity = false }: BuyButtonProps) {
     setPuff(dots);
   }
 
+  useEffect(() => {
+    const row = rowRef.current;
+    const end = document.querySelector(".store-foot");
+    if (!hasPhoneBar || !row || !end || !("IntersectionObserver" in window)) return;
+    const rowWatch = watchSeen(row, setIsRowSeen);
+    const endWatch = watchSeen(end, setIsEndSeen);
+    return () => {
+      rowWatch.disconnect();
+      endWatch.disconnect();
+    };
+  }, [hasPhoneBar]);
+  const isBarShown = !isRowSeen && !isEndSeen && sheet === null;
+
   return (
-    <div className="flex flex-col items-start gap-[10px]">
+    <div className={`flex flex-col gap-[10px] ${isWide ? "w-full max-w-[440px]" : "items-start"}`}>
       <WithdrawnNotice />
       <ResumePrompt
         onResume={(resumeQty) => {
@@ -108,7 +134,7 @@ export default function BuyButton({ hasQuantity = false }: BuyButtonProps) {
           void buy(resumeQty);
         }}
       />
-      <div className="flex items-center gap-[12px]">
+      <div ref={rowRef} className="flex items-center gap-[12px]">
         {hasQuantity && (
           <div
             role="group"
@@ -143,7 +169,7 @@ export default function BuyButton({ hasQuantity = false }: BuyButtonProps) {
           <button
             type="button"
             disabled
-            className="flex h-[56px] cursor-not-allowed items-center whitespace-nowrap bg-ink/60 px-[26px] text-[17px] font-semibold text-noir"
+            className={`flex h-[56px] cursor-not-allowed items-center whitespace-nowrap bg-ink/60 px-[26px] text-[17px] font-semibold text-noir ${isWide ? "flex-1 justify-center" : ""}`}
           >
             {salesDate ? t("salesStartsOn", { date: salesDate }) : t("comingSoon")}
           </button>
@@ -156,7 +182,7 @@ export default function BuyButton({ hasQuantity = false }: BuyButtonProps) {
             }}
             onPointerEnter={scatter}
             onFocus={scatter}
-            className="store-puff relative flex h-[56px] cursor-pointer items-center whitespace-nowrap bg-ink px-[34px] text-[17px] font-semibold lowercase text-noir group-data-[view=home]/shell:max-md:h-[46px] group-data-[view=home]/shell:max-md:px-[26px]"
+            className={`store-puff relative flex h-[56px] cursor-pointer items-center whitespace-nowrap bg-ink px-[34px] text-[17px] font-semibold lowercase text-noir group-data-[view=home]/shell:max-md:h-[52px] ${isWide ? "flex-1 justify-center" : ""}`}
           >
             <span className="num">{buyLabel}</span>
             {puff.map((dot) => (
@@ -174,6 +200,29 @@ export default function BuyButton({ hasQuantity = false }: BuyButtonProps) {
           {salesLock.locked ? soonText : t("soon")}
           <span className="font-medium underline underline-offset-[3px]">{t("notify")}</span>
         </Link>
+      )}
+      {hasPhoneBar && !salesLock.locked && (
+        <div
+          data-shown={isBarShown}
+          aria-hidden={!isBarShown}
+          inert={!isBarShown}
+          className="fixed inset-x-0 bottom-0 z-[25] flex items-center gap-[14px] border-t border-ink bg-paper px-[20px] pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-[10px] transition-transform duration-300 ease-rise data-[shown=false]:translate-y-full md:hidden"
+        >
+          <p className="m-0 min-w-0 flex-1 leading-[1.25]">
+            <span className="block truncate text-[13px] font-normal">{tStore("take")}</span>
+            <span className="num block text-[19px] font-medium tracking-[-0.02em]">{total}</span>
+          </p>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => {
+              void buy();
+            }}
+            className="flex h-[48px] cursor-pointer items-center whitespace-nowrap bg-ink px-[30px] text-[16px] font-semibold text-noir"
+          >
+            {t("buy")}
+          </button>
+        </div>
       )}
       {sheet === "login" && (
         <LoginSheet
@@ -218,6 +267,16 @@ function makePuff(): PuffDot[] {
       style: { "--x": `${String(x)}px`, "--y": `${String(y)}px` } as React.CSSProperties,
     };
   });
+}
+
+/** 요소가 화면에 보이는지를 지켜본다 — 바뀔 때마다 알려 준다 */
+function watchSeen(el: Element, onChange: (isSeen: boolean) => void): IntersectionObserver {
+  const watch = new IntersectionObserver((entries) => {
+    const last = entries.at(-1);
+    if (last) onChange(last.isIntersecting);
+  });
+  watch.observe(el);
+  return watch;
 }
 
 /** 돌아온 주소의 수량 — 1~최대 정수만, 아니면 undefined(지금 고른 수량) */

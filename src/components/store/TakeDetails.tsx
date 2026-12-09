@@ -6,12 +6,15 @@ import { productNoticeRows, usageText } from "@/constants/product-notice";
 import { routing } from "@/i18n/routing";
 import { formatKRW } from "@/lib/format";
 
+/** 접이 칸과 고시의 제목 — 한 모양 */
+const DETAIL_TITLE =
+  "text-[20px] font-medium leading-[1.2] tracking-[-0.02em] lowercase md:text-[22px]";
 /** 접이 칸 본문 글 — 전성분처럼 긴 글도 읽히게 */
-const DETAIL_BODY = "m-0 pb-[14px] pt-[2px] text-[14px] font-normal leading-[1.7]";
+const DETAIL_BODY = "m-0 text-[15px] font-normal leading-[1.7]";
 
 /**
- * 제품 화면 오른쪽, 사진 아래 — 사용법·전성분·배송과 반품(시안의 접이 칸 셋)과 상품정보제공 고시(펼친 채로 — 고시 Ⅳ.1).
- * 왼쪽은 스크롤되지 않으니 긴 글은 모두 여기 둔다.
+ * 제품 화면 오른쪽, 사진 아래 — 사용법·전성분·배송과 반품(접이 칸)과 상품정보제공 고시(접지 않는다 — 고시 Ⅳ.1, 계약 전에 보여야 한다).
+ * 왼쪽은 스크롤되지 않으니 긴 글은 모두 여기 둔다. 칸의 제목 줄과 고시 표가 같은 선·같은 여백을 쓴다.
  */
 export default function TakeDetails() {
   const tp = useTranslations("store.product");
@@ -29,44 +32,48 @@ export default function TakeDetails() {
   const allergens = allergenLine(locale);
 
   return (
-    <div className="px-[20px] pb-[56px] pt-[28px] md:px-[32px] md:pb-[72px] md:pt-[40px]">
-      <div className="max-w-[560px] border-t border-ink">
-        {/* 사용법은 표시 문구가 확정될 때까지 메시지를 비워 두고 칸을 숨긴다 */}
-        {usage && (
-          <Detail title={tp("howToUse")}>
-            <p className={DETAIL_BODY}>{usage}</p>
-          </Detail>
-        )}
-        {/* 전성분은 처방 표 한 곳(constants/ingredients)에서. 알레르기 유발 성분은 묻히지 않게 따로 */}
-        <Detail title={tp("ingredients")}>
-          <p className={DETAIL_BODY}>{ingredientLine(locale)}</p>
-          <p className={`${DETAIL_BODY} font-medium!`}>{tp("allergens", { names: allergens })}</p>
+    <div className="store-take-details @container px-[20px] pb-[64px] max-md:border-t max-md:border-ink md:px-[32px] md:pb-[88px]">
+      {/* 사용법은 표시 문구가 확정될 때까지 메시지를 비워 두고 칸을 숨긴다 */}
+      {usage && (
+        <Detail title={tp("howToUse")}>
+          <p className={DETAIL_BODY}>{usage}</p>
         </Detail>
-        {/* 배송·교환·환불 안내의 요약. 금액은 주문서와 같은 상수에서 — 바뀌면 정책 문서(관리 툴)도 같이 */}
-        <Detail title={tp("shipping")}>
-          <p className={DETAIL_BODY}>{tp("shippingBody", { fee, freeOver, roundTrip })}</p>
-        </Detail>
-        {/* 상품정보제공 고시(화장품) — 값은 constants/product-notice 한 곳. 계약 전에 보여야 해서 펼친 채로 */}
-        <Detail title={tp("notice.title")} isOpen>
-          <dl className="m-0 pb-[14px]">
-            {noticeRows.map((row) => (
-              <div
-                key={row.key}
-                className="grid gap-[2px] border-t border-line py-[9px] first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,11em)_1fr] sm:gap-[16px]"
+      )}
+      {/* 전성분은 처방 표 한 곳(constants/ingredients)에서. 알레르기 유발 성분은 묻히지 않게 따로 */}
+      <Detail title={tp("ingredients")}>
+        <p className={DETAIL_BODY}>{ingredientLine(locale)}</p>
+        <p className={`${DETAIL_BODY} font-medium!`}>{tp("allergens", { names: allergens })}</p>
+      </Detail>
+      {/* 배송·교환·환불 안내의 요약. 금액은 주문서와 같은 상수에서 — 바뀌면 정책 문서(관리 툴)도 같이 */}
+      <Detail title={tp("shipping")}>
+        <p className={DETAIL_BODY}>{tp("shippingBody", { fee, freeOver, roundTrip })}</p>
+      </Detail>
+      {/* 상품정보제공 고시(화장품) — 값은 constants/product-notice 한 곳. 계약 전에 보여야 해서 접지 않는다 */}
+      <section aria-labelledby="take-notice">
+        <h2
+          id="take-notice"
+          className={`m-0 flex min-h-[68px] items-center border-b border-ink ${DETAIL_TITLE}`}
+        >
+          {tp("notice.title")}
+        </h2>
+        <dl className="m-0">
+          {noticeRows.map((row) => (
+            <div
+              key={row.key}
+              className="grid gap-[2px] border-b border-line py-[12px] last:border-b-0 @lg:grid-cols-[minmax(0,12em)_1fr] @lg:gap-[20px]"
+            >
+              <dt className="text-[13px] font-normal leading-[1.6] text-grey">
+                {tp(`notice.${row.key}`)}
+              </dt>
+              <dd
+                className={`m-0 whitespace-pre-line text-[15px] font-normal leading-[1.65] ${row.isPending ? "text-grey" : ""}`}
               >
-                <dt className="text-[13px] font-normal leading-[1.6] text-grey">
-                  {tp(`notice.${row.key}`)}
-                </dt>
-                <dd
-                  className={`m-0 whitespace-pre-line text-[14px] font-normal leading-[1.65] ${row.isPending ? "text-grey" : ""}`}
-                >
-                  {row.text}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </Detail>
-      </div>
+                {row.text}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </div>
   );
 }
@@ -76,23 +83,29 @@ export default function TakeDetails() {
 interface DetailProps {
   title: string;
   children: React.ReactNode;
-  /** 처음부터 펼친다(고시처럼 계약 전에 보여야 하는 것) */
-  isOpen?: boolean;
 }
 
-function Detail({ title, children, isOpen = false }: DetailProps) {
+/** 접이 칸 — 제목 줄을 누르면 열린다. + 의 세로 획이 접혀 − 가 된다 */
+function Detail({ title, children }: DetailProps) {
   return (
-    <details className="store-details border-b border-ink" open={isOpen}>
-      <summary className="flex min-h-[44px] items-center justify-between py-[10px] text-[15px] lowercase">
-        {title}
-        <span
+    <details className="store-details border-b border-ink">
+      <summary
+        className={`group flex min-h-[68px] items-center justify-between gap-[16px] ${DETAIL_TITLE}`}
+      >
+        <span className="decoration-2 underline-offset-[5px] group-hover:underline">{title}</span>
+        <svg
           aria-hidden="true"
-          className="store-details__icon text-[18px] leading-none transition-transform duration-300"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          className="size-[16px] shrink-0"
         >
-          +
-        </span>
+          <path d="M1 8h14" />
+          <path className="store-details__bar" d="M8 1v14" />
+        </svg>
       </summary>
-      {children}
+      <div className="max-w-[62ch] pb-[26px] [&>p+p]:mt-[10px]">{children}</div>
     </details>
   );
 }

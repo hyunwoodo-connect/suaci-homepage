@@ -159,7 +159,6 @@ function SignupBody() {
               label={t("password")}
               required
               autoComplete="new-password"
-              placeholder="••••••••"
               hint={t("passwordRule")}
               error={passwordIssue === "tooShort" ? t("passwordTooShort") : null}
               value={password}
@@ -178,7 +177,6 @@ function SignupBody() {
               label={t("passwordConfirm")}
               required
               autoComplete="new-password"
-              placeholder="••••••••"
               error={
                 isPasswordMismatch(password, passwordConfirm) || passwordIssue === "mismatch"
                   ? t("passwordMismatch")
