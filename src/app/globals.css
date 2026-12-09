@@ -1,28 +1,23 @@
 @import "tailwindcss";
 
 /* ══════════════════════════════════════════════════
-   suaci — 스토어(짙은 초록 반반 화면)와 안쪽 화면(흰 바탕)
+   suaci — 라임 바탕에 짙은 초록 글씨(색은 둘뿐). 스토어의 반반 화면과 안쪽 화면이 같은 색을 쓴다
    흰 바탕 · 잉크 텍스트 · 스튜디오 그레이 사진 · 키컬러 suaci lime 하나.
    전부 소문자. 키컬러는 점·작은 디테일에만 (넓게 깔지 않는다).
    ══════════════════════════════════════════════════ */
 
 @theme inline {
-  /* ── 팔레트 ── */
-  --color-lime: #d2f074; /* suaci key lime — 키컬러(2026-12-08 새 시안, 그전 #a9ff39). 흰 바탕에서는 글자색으로 쓰지 않는다: 점·띠·블록, 위 글자는 ink. 짙은 초록 위에서는 글자·선 */
-  /* 바탕과 글자는 범위마다 다르다 — 값은 아래 :root(흰 바탕)와 .store(짙은 초록) 에 있다. 유틸리티(bg-paper·text-ink…)는 그 범위의 값을 따른다 */
-  --color-ink: var(--ink);
+  /* ── 색 ── 사이트의 색은 둘뿐이다: 바탕(paper)과 글씨·아이콘·선(ink). 값은 아래 :root 한 곳(2026-12-09 오너).
+     buy 버튼·흐르는 띠·현재 메뉴처럼 뒤집는 곳은 bg-ink + text-paper.
+     나머지 단계(ink-soft·grey·edge·line·studio)는 그 둘을 섞은 것이고, 둘 밖의 색은 에러 글자(alert) 하나다 */
   --color-paper: var(--paper);
-  --color-studio: var(--studio);
-  --color-grey: var(--grey);
+  --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
+  --color-grey: var(--grey);
+  --color-edge: var(--edge);
   --color-line: var(--line);
-  --color-edge: var(
-    --edge
-  ); /* 입력칸·칩·체크박스의 테두리 — 장식 선(line)보다 또렷하게(바탕 대비 3:1 이상) */
+  --color-studio: var(--studio);
   --color-alert: var(--alert);
-  --color-noir: #111111; /* 라임 블록 위 글자 — 바탕이 바뀌어도 늘 검정 */
-
-  --color-field: #0b5c35; /* 짙은 초록 바탕(2026-12 시안) */
 
   /* ── 움직임 ── 곡선은 이 둘뿐이다: 넘기고 나갈 때(swap), 올라와 자리 잡을 때(rise) */
   --ease-swap: cubic-bezier(0.7, 0, 0.2, 1);
@@ -35,15 +30,15 @@
 /* font-sans 유틸리티가 글꼴 목록을 그대로 박아 넣어서(@theme inline), 언어별로 바뀌는 부분은 변수로 둔다 —
    일본어 화면의 font-sans 칸도 Pretendard JP 로 그린다 */
 :root {
-  /* 흰 바탕의 값 — 사이트 화면은 모두 .store 범위 안이라 이 값은 그 밖(이벤트 놀이 화면 등)에서 쓴다 */
-  --ink: #141414;
-  --paper: #ffffff;
-  --studio: #d3d4d8; /* 사진 배경 그레이 */
-  --grey: #5f5f5c; /* 보조 텍스트 */
-  --ink-soft: #3a3a38;
-  --line: #e4e5e8;
-  --edge: #8c8d91; /* 입력칸 테두리 — 흰 바탕 대비 3.3:1 */
-  --alert: #b42318; /* 에러 글자 — 흰 바탕 대비 6.5:1 */
+  --paper: #d2f074; /* 바탕 — 키컬러 라임 */
+  --ink: #0b5c35; /* 글씨·아이콘·선 — 짙은 초록(바탕 대비 6.3:1) */
+  /* 아래는 글씨색을 바탕에 섞어 낮춘 단계(투명도가 아니라 색 — 겹친 요소가 비치지 않게) */
+  --ink-soft: color-mix(in srgb, var(--ink) 95%, var(--paper)); /* 한 단계 낮은 글자 — 5.7:1 */
+  --grey: color-mix(in srgb, var(--ink) 86%, var(--paper)); /* 작은 보조 글자 — 4.7:1 */
+  --edge: color-mix(in srgb, var(--ink) 70%, var(--paper)); /* 입력칸·칩·체크박스 테두리 — 3.4:1 */
+  --line: color-mix(in srgb, var(--ink) 40%, var(--paper)); /* 장식 선(칸을 가르는 선) */
+  --studio: color-mix(in srgb, var(--ink) 10%, var(--paper)); /* 옅은 채움 */
+  --alert: #a51d12; /* 에러 글자 — 라임 바탕 대비 5.9:1 */
   --font-cjk:
     "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
     "Malgun Gothic";
@@ -58,7 +53,7 @@
    스크롤 칸이 되어서, html 에만 두면 body 안쪽에 닿지 않는다.
    입력칸 초점 확대는 글자를 16px 아래로 내리지 않아서 생기지 않는다(입력칸은 모두 16px, 우편번호 찾기 칸은 18px) */
 html {
-  background: #ffffff;
+  background: var(--paper);
   scroll-behavior: smooth;
   touch-action: manipulation;
 }
@@ -125,7 +120,7 @@ video {
   margin-top: 36px;
   font-size: 17px;
   font-weight: 600;
-  /* 범위의 글자색(--ink). --color-ink 는 :root 에서 한 번 계산된 값이라 스토어 안에서도 검정이 된다 */
+  /* 본문과 같은 글씨색 */
   color: var(--ink);
 }
 .legal-doc > :is(h1, h2, h3):first-child {
@@ -154,44 +149,25 @@ video {
 
 /* ── 스토어(반반 화면) ─────────────────────────────────────────────
    위에 흐르는 띠, 그 아래 화면을 둘로 — 왼쪽은 브랜드(스크롤 안 함), 오른쪽은 사진(스크롤).
-   이 범위 안에서는 바탕(--paper)이 짙은 초록, 글자·선(--ink)이 라임이다 — 안쪽 화면의 부품(bg-paper·text-ink·border-line)도 그대로 따라온다 */
+   색은 사이트 전체와 같은 두 변수(:root 의 --paper·--ink)를 쓴다 */
 .store {
-  --paper: var(--color-field);
-  --ink: var(--color-lime);
-  /* 보조 글자·선은 라임을 바탕에 섞어 낮춘다(투명도가 아니라 색 — 겹친 요소가 비치지 않게) */
-  --ink-soft: color-mix(in srgb, var(--color-lime) 90%, var(--color-field));
-  --grey: color-mix(
-    in srgb,
-    var(--color-lime) 80%,
-    var(--color-field)
-  ); /* 작은 보조 글자 — 바탕 대비 4.7:1 */
-  --edge: color-mix(
-    in srgb,
-    var(--color-lime) 60%,
-    var(--color-field)
-  ); /* 입력칸·칩 테두리 — 3.4:1 */
-  --line: color-mix(
-    in srgb,
-    var(--color-lime) 36%,
-    var(--color-field)
-  ); /* 장식 선(칸을 가르는 선) */
-  --studio: color-mix(in srgb, var(--color-lime) 14%, var(--color-field));
-  --alert: #ffb3a6; /* 에러 글자 — 짙은 초록 위에서 읽히는 밝은 붉은색 */
   --store-bar: 28px;
   background: var(--paper);
   color: var(--ink);
   font-weight: 500;
 }
-/* 체크박스·라디오 — 브라우저 기본(흰 상자)이 화면에서 가장 밝아 보이지 않게 직접 그린다: 가는 테두리, 고르면 라임 채움 */
+/* 체크박스·라디오 — 브라우저 기본(흰 상자)을 쓰지 않고 직접 그린다: 가는 테두리, 고르면 글씨색 채움에 바탕색 표시 */
 .store input[type="checkbox"],
 .store input[type="radio"] {
   appearance: none;
+  display: inline-grid;
+  place-content: center;
   flex: none;
   width: 20px;
   height: 20px;
   margin: 0;
   border: 1.5px solid var(--edge);
-  background: transparent center / 14px no-repeat;
+  background: transparent;
   cursor: pointer;
   transition:
     background-color 0.15s,
@@ -209,8 +185,18 @@ video {
   border-color: var(--ink);
   background-color: var(--ink);
 }
-.store input[type="checkbox"]:checked {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23111111' stroke-width='2'%3E%3Cpath d='M2.5 7.5l3 3 6-7'/%3E%3C/svg%3E");
+/* 체크 표시 — 바탕색으로 그린다(그림 파일이 아니라 모양을 오려 내서 변수 색을 그대로 쓴다) */
+.store input[type="checkbox"]::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: var(--paper);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  transform: scale(0);
+  transition: transform 0.12s ease-out;
+}
+.store input[type="checkbox"]:checked::before {
+  transform: scale(1);
 }
 .store input[type="radio"]:checked {
   box-shadow: inset 0 0 0 4px var(--paper);
@@ -219,11 +205,6 @@ video {
 .store input[type="radio"]:disabled {
   opacity: 0.4;
   cursor: not-allowed;
-}
-/* 글 고르기 — 라임 바탕에 검정 글자 */
-.store ::selection {
-  background: var(--ink);
-  color: var(--color-noir);
 }
 /* 줄바꿈 — 문단은 끝줄에 한 낱말만 남지 않게, 제목은 줄 길이를 고르게 */
 .store :is(p, li, dd) {
@@ -237,13 +218,11 @@ video {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
-/* 화면 끝을 당겼을 때 비치는 바탕도 같은 색 */
-html:has(.store),
-body:has(.store) {
-  background: var(--color-field);
-}
-
 /* 흐르는 띠 — 같은 글을 두 번 이어 붙여 절반만큼 옮기면 이음매 없이 돈다. 위로 스크롤하면 거꾸로 */
+.store-ticker {
+  background: var(--ink);
+  color: var(--paper);
+}
 .store-ticker__track {
   display: inline-block;
   animation: store-tick 38s linear infinite;
@@ -331,7 +310,6 @@ body:has(.store) {
     position: sticky;
     top: 0;
     z-index: 20;
-    background: var(--paper);
   }
   .store-shell {
     display: grid;

@@ -118,7 +118,7 @@ function LoginBody() {
         <SocialLoginButtons next={next} />
         {lastProviderName && (
           <p className="m-0 mt-[14px] flex items-center gap-[8px] text-[13px] text-grey">
-            <span aria-hidden="true" className="size-[6px] shrink-0 rounded-full bg-lime" />
+            <span aria-hidden="true" className="size-[6px] shrink-0 rounded-full bg-ink" />
             {t("lastUsed", { provider: lastProviderName })}
           </p>
         )}

@@ -32,7 +32,7 @@ export default function ConsentBanner({ copy, privacyHref }: ConsentBannerProps)
       aria-label={copy.title}
       className="fixed inset-x-0 top-0 z-40 flex justify-center px-[8px] pt-[8px]"
     >
-      <div className="flex max-h-[80vh] w-full max-w-[560px] flex-col gap-[10px] overflow-y-auto rounded-[16px] bg-paper px-[16px] py-[14px] text-[13px] leading-[1.6] text-ink shadow-[0_6px_24px_rgba(17,17,17,0.14)]">
+      <div className="flex max-h-[80vh] w-full max-w-[560px] flex-col gap-[10px] overflow-y-auto rounded-[16px] border border-ink bg-paper px-[16px] py-[14px] text-[13px] leading-[1.6] text-ink">
         <p className="m-0 text-[14px] font-medium">{copy.title}</p>
         <p className="m-0">{copy.body}</p>
         <details className="group">
@@ -56,7 +56,7 @@ export default function ConsentBanner({ copy, privacyHref }: ConsentBannerProps)
             onClick={() => {
               saveConsent("denied");
             }}
-            className="h-[44px] flex-1 cursor-pointer border border-line px-[18px] text-[14px] font-medium"
+            className="h-[44px] flex-1 cursor-pointer border border-edge px-[18px] text-[14px] font-medium"
           >
             {copy.decline}
           </button>
@@ -65,7 +65,7 @@ export default function ConsentBanner({ copy, privacyHref }: ConsentBannerProps)
             onClick={() => {
               saveConsent("granted");
             }}
-            className="h-[44px] flex-1 cursor-pointer border border-line px-[18px] text-[14px] font-medium"
+            className="h-[44px] flex-1 cursor-pointer border border-edge px-[18px] text-[14px] font-medium"
           >
             {copy.allow}
           </button>

@@ -169,7 +169,7 @@ export default function BuyButton({
           <button
             type="button"
             disabled
-            className={`flex h-[56px] cursor-not-allowed items-center whitespace-nowrap bg-ink/60 px-[26px] text-[17px] font-semibold text-noir ${isWide ? "flex-1 justify-center" : ""}`}
+            className={`flex h-[56px] cursor-not-allowed items-center whitespace-nowrap bg-grey px-[26px] text-[17px] font-semibold text-paper ${isWide ? "flex-1 justify-center" : ""}`}
           >
             {salesDate ? t("salesStartsOn", { date: salesDate }) : t("comingSoon")}
           </button>
@@ -182,7 +182,7 @@ export default function BuyButton({
             }}
             onPointerEnter={scatter}
             onFocus={scatter}
-            className={`store-puff relative flex h-[56px] cursor-pointer items-center whitespace-nowrap bg-ink px-[34px] text-[17px] font-semibold lowercase text-noir group-data-[view=home]/shell:max-md:h-[52px] ${isWide ? "flex-1 justify-center" : ""}`}
+            className={`store-puff relative flex h-[56px] cursor-pointer items-center whitespace-nowrap bg-ink px-[34px] text-[17px] font-semibold lowercase text-paper group-data-[view=home]/shell:max-md:h-[52px] ${isWide ? "flex-1 justify-center" : ""}`}
           >
             <span className="num">{buyLabel}</span>
             {puff.map((dot) => (
@@ -218,7 +218,7 @@ export default function BuyButton({
             onClick={() => {
               void buy();
             }}
-            className="flex h-[48px] cursor-pointer items-center whitespace-nowrap bg-ink px-[30px] text-[16px] font-semibold text-noir"
+            className="flex h-[48px] cursor-pointer items-center whitespace-nowrap bg-ink px-[30px] text-[16px] font-semibold text-paper"
           >
             {t("buy")}
           </button>

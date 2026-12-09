@@ -183,7 +183,7 @@ export default function ReBuySheet({ qty, defaults, onClose }: ReBuySheetProps) 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:justify-start md:pl-[20px]">
       {/* 바깥 누르기 — 읽는 길은 X 버튼이 맡는다 */}
-      <div aria-hidden="true" onClick={close} className="absolute inset-0 bg-noir/55" />
+      <div aria-hidden="true" onClick={close} className="absolute inset-0 bg-ink/60" />
       <div
         ref={panelRef}
         role="dialog"

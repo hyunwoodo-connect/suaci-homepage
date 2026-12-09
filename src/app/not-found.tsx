@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { BRAND_COLORS } from "@/constants/site";
 
 import { routing } from "@/i18n/routing";
 
@@ -18,8 +19,8 @@ export default async function NotFound() {
           justifyContent: "center",
           minHeight: "100dvh",
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif",
-          color: "#141414",
-          background: "#ffffff",
+          color: BRAND_COLORS.ink,
+          background: BRAND_COLORS.paper,
           margin: 0,
           padding: "0 16px",
           wordBreak: "keep-all",
@@ -27,7 +28,7 @@ export default async function NotFound() {
       >
         <div style={{ textAlign: "center" }}>
           <h1 style={{ fontSize: "28px", fontWeight: 400, margin: 0 }}>{t("notFoundTitle")}</h1>
-          <p style={{ margin: "12px 0 28px", color: "#5f5f5c", fontSize: "15px" }}>
+          <p style={{ margin: "12px 0 28px", opacity: 0.86, fontSize: "15px" }}>
             {t("notFoundBody")}
           </p>
           <Link
@@ -38,8 +39,8 @@ export default async function NotFound() {
               height: "52px",
               padding: "0 24px",
               borderRadius: "999px",
-              background: "#141414",
-              color: "#ffffff",
+              background: BRAND_COLORS.ink,
+              color: BRAND_COLORS.paper,
               fontSize: "15px",
               textDecoration: "none",
             }}

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { SITE } from "@/constants/site";
+import { SITE, BRAND_COLORS } from "@/constants/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -11,7 +11,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#ffffff",
+  themeColor: BRAND_COLORS.paper,
 };
 
 export default function RootLayout({

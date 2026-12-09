@@ -99,7 +99,7 @@ export default function Intro() {
         type="button"
         autoFocus
         onClick={enter}
-        className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+18px)] left-1/2 z-[2] flex min-h-[44px] -translate-x-1/2 cursor-pointer items-center bg-ink px-[22px] text-[15px] font-semibold lowercase text-noir"
+        className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+18px)] left-1/2 z-[2] flex min-h-[44px] -translate-x-1/2 cursor-pointer items-center bg-ink px-[22px] text-[15px] font-semibold lowercase text-paper"
       >
         {t("enter")} ›
       </button>

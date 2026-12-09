@@ -2,7 +2,7 @@
 
 > 브랜드·비주얼·진행 상황. 코드 규칙은 `AGENTS.md`. claude.ai 프로젝트 지식으로 붙여 넣어도 된다.
 >
-> **⚠️ 브랜드 최신 기준 (2026-12-08 새 시안, 오너 확정):** 키컬러 **#D2F074** · 바탕 **짙은 초록 #0B5C35** · 제품 표기 **take 01 / facial serum mist, 향은 따로 lime & basil scent**(패키지 최종 정리 2026-12-09 — 시안의 'lime & basil facial relief serum mist' 와 그전 이름들은 쓰지 않는다). 색은 12/8 시안에서 바뀌었다(그전 #A9FF39). 파비콘·공유 이미지·틈은 아직 옛 라임이다(따로 맞춘다).
+> **⚠️ 브랜드 최신 기준 (2026-12-08 새 시안, 오너 확정):** **색은 둘뿐(2026-12-09 오너): 바탕 라임 #D2F074 · 글씨·아이콘·선 짙은 초록 #0B5C35** (buy 버튼·흐르는 띠·현재 메뉴는 뒤집은 조합) · 제품 표기 **take 01 / facial serum mist, 향은 따로 lime & basil scent**(패키지 최종 정리 2026-12-09 — 시안의 'lime & basil facial relief serum mist' 와 그전 이름들은 쓰지 않는다). 색은 12/8 시안에서 바뀌었다(그전 #A9FF39). 파비콘·공유 이미지·틈은 아직 옛 라임이다(따로 맞춘다).
 
 ## 일하는 규칙 (반드시)
 
@@ -24,8 +24,8 @@
 
 ## 비주얼
 
-- 사이트의 모든 화면이 짙은 초록 바탕에 라임 글자다 — 위에 흐르는 띠, 왼쪽 브랜드(서 있음)·오른쪽 사진이나 내용(스크롤). 주문서·주문·계정·약관·로그인 같은 안쪽 화면도 같은 틀(왼쪽에 큰 제목, 오른쪽에 내용)이다.
-- 팔레트: **키컬러 `lime #D2F074`**(12/8 새 시안) · **`field #0B5C35`**(스토어 바탕 — 그 위에서는 라임이 글자·선) · `ink #141414` · `paper #ffffff`(안쪽 화면 바탕) · `grey #5f5f5c` · `line #e4e5e8`. 흰 바탕에서는 라임을 **글자색으로 쓰지 않는다**(안 읽힌다) — 점·띠·블록만, 그 위 글자는 ink.
+- 사이트의 모든 화면이 라임 바탕에 짙은 초록 글씨다 — 위에 흐르는 띠, 왼쪽 브랜드(서 있음)·오른쪽 사진이나 내용(스크롤). 주문서·주문·계정·약관·로그인 같은 안쪽 화면도 같은 틀(왼쪽에 큰 제목, 오른쪽에 내용)이다.
+- 색: **바탕 `paper #D2F074`(라임) · 글씨·아이콘·선 `ink #0B5C35`(짙은 초록)** 둘뿐이고 값은 `globals.css` 의 `:root` 한 곳(CSS 밖에서 쓰는 같은 값은 `constants/site.ts` 의 `BRAND_COLORS`). 뒤집는 곳(buy 버튼·흐르는 띠·현재 메뉴·완료 뱃지)은 `bg-ink text-paper`. 보조 단계(`ink-soft`·`grey`·`edge`·`line`·`studio`)는 그 둘을 섞은 값이고, 둘 밖의 색은 에러 글자 `alert #A51D12` 하나다. 화면에 색 값을 직접 적지 않는다 — 예외는 사진 위 흰 라벨·흰 바탕 제품컷의 여백, 카카오·네이버 공식 버튼, take four 이벤트의 자기 팔레트.
 - 폰트(브랜드 기준 Geist·Pretendard, 2026-11-04): Geist 는 next/font(`src/lib/fonts.ts`, [locale] 전용 — 이벤트 레이아웃은 자기 파일에서 따로 부른다. 같은 호출을 두 레이아웃에 두면 글꼴 CSS 가 합쳐져 홈이 이벤트 글꼴 조각을 미리 받는다). 한글은 Pretendard, 일본어 화면은 Pretendard JP — 둘 다 jsdelivr 동적 조각판(`src/constants/fonts.ts`). 언어별 한중일 글꼴은 `--font-cjk` 변수(globals.css). 일본어는 `palt`. 소문자 본문엔 자간 금지.
 - 로고는 헤더·푸터 모두 **검정**. SVG(`public/brand/logo-black.svg`, `logo-white.svg`) — 서랍 `브랜드/에셋/suaci_logo.zip`(PNG 01·02)과 같은 모양. 옛 손글씨 대문자 로고(`logo.png`)는 지웠다.
 - 파비콘·아이콘은 워드마크의 `s`를 라임 바탕에 ink로(`src/app/favicon.ico`·`apple-icon.png`, 매니페스트 `public/brand/icon-{192,512}.png`). 공유 미리보기(OG)는 paper `#FAFAF7` 위 워드마크 + 아래 라임 띠(`src/app/opengraph-image.png`).

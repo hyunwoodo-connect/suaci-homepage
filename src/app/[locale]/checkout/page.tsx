@@ -224,10 +224,7 @@ function CheckoutBody() {
         {/* 출시 전엔 주소를 다 쓰고 나서야 막히지 않게 — 맨 위에서 먼저 알린다 */}
         {!ready && (
           <p className="m-0 flex items-start gap-[10px] border border-line px-[14px] py-[12px] text-[13px] leading-[1.6] text-ink">
-            <span
-              aria-hidden="true"
-              className="mt-[7px] size-[7px] shrink-0 rounded-full bg-lime"
-            />
+            <span aria-hidden="true" className="mt-[7px] size-[7px] shrink-0 rounded-full bg-ink" />
             {tp("checkout.closedNotice")}
           </p>
         )}
@@ -271,7 +268,7 @@ function CheckoutBody() {
                         {/* 상태 표시 — 버튼(알약)과 다르게 각진 작은 표. 라임 위 글자는 먹색이라 고른 칸(검정)·안 고른 칸(흰색) 어디서나 읽힌다 */}
                         {a.isDefault && (
                           <span
-                            className={`cursor-default select-none px-[6px] py-[1px] text-[12px] ${active ? "bg-paper text-ink" : "bg-lime text-noir"}`}
+                            className={`cursor-default select-none px-[6px] py-[1px] text-[12px] ${active ? "bg-paper text-ink" : "bg-ink text-paper"}`}
                           >
                             {t("defaultBadge")}
                           </span>

@@ -301,11 +301,11 @@ function OrderDetail({ orderId }: { orderId: string }) {
   );
 }
 
-/** 결제 직후 띠 — 이 화면의 라임은 이 띠 하나, 위 글자는 먹색 */
+/** 결제 직후 띠 — 뒤집은 조합(글씨색 바탕 + 바탕색 글씨)은 이 화면에서 이 띠 하나 */
 function WelcomeBand({ orderNo }: { orderNo: ReactNode }) {
   const tp = useTranslations("pay.result");
   return (
-    <div className="mb-[24px] flex flex-wrap items-baseline justify-between gap-[8px_16px] bg-lime px-[16px] py-[14px] text-noir">
+    <div className="mb-[24px] flex flex-wrap items-baseline justify-between gap-[8px_16px] bg-ink px-[16px] py-[14px] text-paper">
       <b className="block text-[17px] font-medium">{tp("done")}</b>
       <span className="num text-[13px]">{orderNo}</span>
     </div>

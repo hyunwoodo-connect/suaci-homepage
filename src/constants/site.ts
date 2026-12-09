@@ -37,3 +37,9 @@ export const BUSINESS = {
   /** 공정위 사업자정보 공개 페이지(시행규칙 제7조 — 사이버몰 초기 화면에서 연결) */
   verifyUrl: "https://www.ftc.go.kr/bizCommPop.do?wrkr_no=3151568551",
 } as const;
+
+/**
+ * 사이트의 두 색(바탕·글씨)과 에러 글자색 — CSS 변수(`globals.css` :root 의 --paper·--ink·--alert)를 읽을 수 없는 곳에서 쓰는 같은 값:
+ * 브라우저 테마색, 앱 매니페스트, 루트 404, 잠금 화면. 색을 바꿀 땐 `globals.css` 와 여기를 같이 고친다.
+ */
+export const BRAND_COLORS = { paper: "#d2f074", ink: "#0b5c35", alert: "#a51d12" } as const;

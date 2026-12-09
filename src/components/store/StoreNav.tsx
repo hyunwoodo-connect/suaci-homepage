@@ -132,9 +132,14 @@ export default function StoreNav() {
                   href={item.href}
                   aria-current={isCurrent ? "page" : undefined}
                   onNavigate={() => setIsMenuOpen(false)}
-                  className={`flex min-h-[44px] items-center lowercase md:min-h-0 ${isCurrent ? "underline decoration-2 underline-offset-[5px]" : ""}`}
+                  className="flex min-h-[44px] items-center lowercase md:min-h-0"
                 >
-                  {t(`menu.${item.key}`)}
+                  {/* 지금 화면 — 뒤집은 조합(글씨색 바탕 + 바탕색 글씨). 자리는 그대로 두고 칸만 글자 둘레로 넓힌다 */}
+                  <span
+                    className={isCurrent ? "-mx-[8px] bg-ink px-[8px] py-[2px] text-paper" : ""}
+                  >
+                    {t(`menu.${item.key}`)}
+                  </span>
                 </StoreLink>
               );
             })}

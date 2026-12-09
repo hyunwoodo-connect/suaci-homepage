@@ -4,6 +4,7 @@
  * 비번이 설정 안 됐으면 아무도 못 들어간다(잘못 열리는 쪽보다 낫다).
  */
 import { PRETENDARD_CSS, PRETENDARD_JP_CSS } from "@/constants/fonts";
+import { BRAND_COLORS } from "@/constants/site";
 
 /** 비번을 맞힌 브라우저에 심는 쿠키 이름 */
 export const SITE_LOCK_COOKIE = "suaci_preview";
@@ -137,28 +138,29 @@ export function gateHtml({
 <link href="${GATE_FONT_CSS[locale]}" rel="stylesheet" crossorigin>
 <style>
   *{box-sizing:border-box}
-  html,body{margin:0;min-height:100%;background:#fff;color:#141414;touch-action:manipulation}
+  :root{--paper:${BRAND_COLORS.paper};--ink:${BRAND_COLORS.ink};--soft:color-mix(in srgb,var(--ink) 86%,var(--paper));--edge:color-mix(in srgb,var(--ink) 70%,var(--paper));--line:color-mix(in srgb,var(--ink) 40%,var(--paper))}
+  html,body{margin:0;min-height:100%;background:var(--paper);color:var(--ink);touch-action:manipulation}
   body{display:flex;min-height:100dvh;padding:24px 16px;font-family:Geist,"Pretendard JP Variable","Pretendard Variable",-apple-system,"Apple SD Gothic Neo",sans-serif;-webkit-font-smoothing:antialiased;word-break:keep-all}
   main{width:100%;max-width:360px;margin:auto;display:flex;flex-direction:column}
   .logo{height:20px;width:auto;align-self:flex-start;margin-bottom:40px}
   h1{margin:0;font-size:24px;line-height:1.35;font-weight:500;letter-spacing:-0.02em}
-  h1 .dot{display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:#a9ff39;vertical-align:middle}
-  .body{margin:12px 0 0;color:#5f5f5c;font-size:15px;line-height:1.7}
-  .btn{display:flex;align-items:center;justify-content:center;height:52px;margin-top:28px;border-radius:999px;background:#141414;color:#fff;font-size:15px;font-weight:500;text-decoration:none}
-  details{margin-top:48px;border-top:1px solid #e4e5e8;padding-top:16px}
-  summary{cursor:pointer;color:#5f5f5c;font-size:13px;width:max-content}
+  h1 .dot{display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:var(--ink);vertical-align:middle}
+  .body{margin:12px 0 0;color:var(--soft);font-size:15px;line-height:1.7}
+  .btn{display:flex;align-items:center;justify-content:center;height:52px;margin-top:28px;border-radius:999px;background:var(--ink);color:var(--paper);font-size:15px;font-weight:500;text-decoration:none}
+  details{margin-top:48px;border-top:1px solid var(--line);padding-top:16px}
+  summary{cursor:pointer;color:var(--soft);font-size:13px;width:max-content}
   form{display:flex;flex-direction:column;gap:10px;margin-top:16px}
-  label{color:#5f5f5c;font-size:12px}
-  input[name=pin]{width:100%;height:48px;border:1px solid #e4e5e8;padding:0 12px;font:inherit;font-size:16px;letter-spacing:0.3em;color:#141414;outline:none}
-  input[name=pin]:focus{border-color:#141414}
-  button{height:48px;border:1px solid #e4e5e8;border-radius:999px;background:#fff;color:#141414;font:inherit;font-size:14px;cursor:pointer}
-  a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #141414;outline-offset:2px}
-  .err{margin:0;color:#b42318;font-size:13px}
+  label{color:var(--soft);font-size:12px}
+  input[name=pin]{width:100%;height:48px;border:1px solid var(--edge);background:transparent;padding:0 12px;font:inherit;font-size:16px;letter-spacing:0.3em;color:var(--ink);outline:none}
+  input[name=pin]:focus{border-color:var(--ink)}
+  button{height:48px;border:1px solid var(--edge);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+  a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .err{margin:0;color:${BRAND_COLORS.alert};font-size:13px}
 </style>
 </head>
 <body>
 <main>
-  <img class="logo" src="/brand/logo-black.svg" alt="suaci" width="80" height="20">
+  <img class="logo" src="/brand/logo-ink.svg" alt="suaci" width="80" height="20">
   <h1>${c.heading}<span class="dot" aria-hidden="true"></span></h1>
   <p class="body">${c.body}</p>
   <a class="btn" href="${home}">${c.home}</a>
