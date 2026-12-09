@@ -246,13 +246,14 @@ video {
   flex-direction: column;
   min-height: 0;
 }
+/* 폰의 위 줄은 얇은 한 줄이다 — 작은 로고 왼쪽, 언어·계정·메뉴 오른쪽(큰 로고는 넓은 화면에서만) */
 .store-nav {
   order: 1;
-  padding: 8px 20px 14px;
+  padding: 6px 20px;
   border-bottom: 1px solid var(--ink);
 }
 .store-logo {
-  font-size: 46px;
+  font-size: 25px;
 }
 .store-mid {
   order: 2;
@@ -294,8 +295,9 @@ video {
 .store-shell[data-view="home"] .store-pane {
   position: relative;
   order: 2;
-  flex: 1;
-  min-height: 92vw;
+  flex: none;
+  /* 첫 화면에서 위 줄(57px)과 아래 제품 글(약 208px)을 뺀 높이 — 맨 아래 안내가 첫 화면에 올라오지 않게 */
+  height: max(92vw, calc(100svh - var(--store-bar) - 57px - 208px));
 }
 
 /* 넓은 화면: 문서가 보통처럼 스크롤되고(휠·키보드·뒤로 가기가 어디서든 먹는다) 왼쪽만 제자리에 붙어 있다.
@@ -498,9 +500,40 @@ video {
   .store-shell[data-view="take"] .store-pane {
     display: contents;
   }
-  .store-shell[data-view="take"] .store-reel {
+  .store-shell[data-view="take"] .store-reel-box {
     order: 2;
     flex-shrink: 0;
+  }
+  .store-shell[data-view="take"] .store-thumbs-rail {
+    order: 2;
+  }
+  /* 사진을 옆으로 이어 놓고 손으로 넘긴다 — 한 장씩 걸리게(scroll-snap). 넓은 화면의 '아래에서 밀고 올라오기'는 쓰지 않는다 */
+  .store-reel[data-swipe] {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .store-reel[data-swipe]::-webkit-scrollbar {
+    display: none;
+  }
+  .store-reel[data-swipe] figure,
+  .store-reel[data-swipe] figure[data-state] {
+    position: relative;
+    inset: auto;
+    flex: 0 0 100%;
+    height: 100%;
+    transform: none;
+    transition: none;
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+  }
+  /* 맨 아래 — 링크 줄과 사업자 정보를 한 덩어리로 짧게(사업자 정보는 폰에서도 다 보인다) */
+  .store-legal {
+    padding-top: 2px;
+    border-top: 0;
   }
   .store-shell[data-view="take"] .store-mid {
     order: 3;
@@ -509,6 +542,65 @@ video {
     order: 4;
   }
 }
+/* 폰의 움직임 — 넓은 화면과 같은 말투로, 짧게: 화면을 옮기면 새 내용이 아래에서 살짝 올라오고, 메뉴는 위에서 펼쳐지며 칸이 차례로 오른다.
+   가운데 글(.store-mid)은 옮기지 않고 밝기만 바꾼다 — 그 안에 화면에 붙는 구매 띠가 있어, 옮기면 띠가 따라 움직인다 */
+@keyframes store-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes store-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes store-menu-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .store[data-moved="true"] .store-pane,
+  .store[data-moved="true"] .store-shell[data-view="take"] .store-pane > * {
+    animation: store-rise-in 0.55s var(--ease-rise) backwards;
+  }
+  .store[data-moved="true"] .store-mid {
+    animation: store-fade-in 0.5s ease 0.1s backwards;
+  }
+  #store-menu[data-open="true"] {
+    animation: store-menu-in 0.34s var(--ease-swap) both;
+  }
+  #store-menu[data-open="true"] > a {
+    animation: store-rise-in 0.5s var(--ease-rise) 0.06s backwards;
+  }
+  #store-menu[data-open="true"] > a:nth-child(2) {
+    animation-delay: 0.11s;
+  }
+  #store-menu[data-open="true"] > a:nth-child(3) {
+    animation-delay: 0.16s;
+  }
+  #store-menu[data-open="true"] > a:nth-child(4) {
+    animation-delay: 0.21s;
+  }
+}
+/* 폰: 스크롤로 들어오는 큰 칸(룩북 사진·이벤트 띠·제품의 긴 내용)이 화면 아래 끝에서 살짝 오르며 나타난다.
+   스크롤에 맞춰 도는 움직임을 아는 브라우저에서만 — 모르는 브라우저는 처음부터 제자리 */
+@supports (animation-timeline: view()) {
+  @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+    .store-tile,
+    .store-event,
+    .store-take-details > * {
+      animation: store-rise-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+
 /* 낮은 창(넓은 화면)에서는 왼쪽 글이 위 줄에 닿지 않게 작은 사진을 낮추고, 더 낮으면 한 줄 소개를 접는다 */
 @media (min-width: 768px) and (max-height: 760px) {
   .store-thumbs button {

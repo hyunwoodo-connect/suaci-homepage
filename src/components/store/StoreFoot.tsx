@@ -4,7 +4,7 @@ import { Link } from "@/i18n/navigation";
 
 // 누르는 자리는 44px(폰) — 넓은 화면은 한 줄 글자 높이 그대로
 const FOOT_LINK =
-  "flex min-h-[44px] items-center md:min-h-0 hover:underline underline-offset-[4px]";
+  "flex min-h-[36px] items-center md:min-h-0 hover:underline underline-offset-[4px]";
 
 /**
  * 스토어 왼쪽 아래 링크 줄 — 소개·주문 조회·고객센터·배송과 반품·개인정보처리방침.
@@ -12,10 +12,11 @@ const FOOT_LINK =
  */
 export default function StoreFoot() {
   const t = useTranslations("store.foot");
+  const tLegal = useTranslations("store.legal");
   return (
     <nav
       aria-label={t("label")}
-      className="store-foot grid grid-cols-2 gap-x-[16px] text-[15px] md:flex md:flex-row md:flex-wrap md:justify-between md:gap-[12px] md:text-[13px]"
+      className="store-foot flex flex-wrap gap-x-[16px] text-[13px] md:justify-between md:gap-[12px]"
     >
       <Link href="/story" className={FOOT_LINK}>
         {t("about")}
@@ -33,6 +34,19 @@ export default function StoreFoot() {
       <Link href="/legal/privacy" className={`${FOOT_LINK} font-semibold`}>
         {t("privacy")}
       </Link>
+      {/* 폰에서는 링크를 이 한 줄에 모은다(넓은 화면은 오른쪽 아래 법적 표시 줄에 있다) */}
+      <Link href="/legal/terms" className={`${FOOT_LINK} md:hidden`}>
+        {tLegal("terms")}
+      </Link>
+      <a
+        href="https://www.instagram.com/suaci_/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`${FOOT_LINK} gap-[4px] md:hidden`}
+      >
+        {tLegal("instagram")}
+        <span aria-hidden="true">↗</span>
+      </a>
     </nav>
   );
 }

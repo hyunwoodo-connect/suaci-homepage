@@ -6,7 +6,8 @@ import BusinessInfo from "@/components/legal/BusinessInfo";
 import { hasAnalytics } from "@/lib/analytics";
 import { SITE } from "@/constants/site";
 
-const SMALL_LINK = "inline-flex min-h-[44px] items-center hover:underline underline-offset-[3px]";
+const SMALL_LINK =
+  "inline-flex min-h-[36px] items-center hover:underline underline-offset-[3px] md:min-h-[44px]";
 
 /**
  * 스토어 화면 끝의 법적 표시 — 사업자 정보(전자상거래법), 이용약관·개인정보처리방침, 인스타그램, 저작권.
@@ -18,18 +19,19 @@ export default function StoreLegal() {
   return (
     <footer className="store-legal text-[12px] font-normal">
       <BusinessInfo />
-      <div className="mt-[6px] flex flex-wrap items-center gap-x-[20px]">
-        <Link href="/legal/terms" className={SMALL_LINK}>
+      <div className="mt-[4px] flex flex-wrap items-center gap-x-[16px] md:mt-[6px] md:gap-x-[20px]">
+        <Link href="/legal/terms" className={`${SMALL_LINK} max-md:hidden`}>
           {t("terms")}
         </Link>
-        <Link href="/legal/privacy" className={`${SMALL_LINK} font-semibold`}>
+        {/* 폰에서는 바로 위 링크 줄에 같은 링크가 있다 */}
+        <Link href="/legal/privacy" className={`${SMALL_LINK} font-semibold max-md:hidden`}>
           {t("privacy")}
         </Link>
         <a
           href="https://www.instagram.com/suaci_/"
           target="_blank"
           rel="noopener noreferrer"
-          className={`${SMALL_LINK} gap-[4px]`}
+          className={`${SMALL_LINK} gap-[4px] max-md:hidden`}
         >
           {t("instagram")}
           <span aria-hidden="true">↗</span>
@@ -38,7 +40,9 @@ export default function StoreLegal() {
         {hasAnalytics() && (
           <ConsentSettingsButton label={tConsent("settings")} className={SMALL_LINK} />
         )}
-        <span>{SITE.copyright}</span>
+        <span className="max-md:flex max-md:min-h-[32px] max-md:items-center">
+          {SITE.copyright}
+        </span>
       </div>
     </footer>
   );

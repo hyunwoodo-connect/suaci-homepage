@@ -34,11 +34,12 @@ export default function BusinessInfo() {
   ];
 
   return (
-    <dl className="m-0 flex max-w-[760px] flex-wrap gap-x-[16px] gap-y-[6px] leading-[1.6]">
+    // 폰: 글처럼 이어 붙여 줄 수를 줄인다(칸마다 줄을 바꾸지 않는다). 넓은 화면: 칸으로 나눠 흐른다
+    <dl className="m-0 max-w-[760px] leading-[1.6] md:flex md:flex-wrap md:gap-x-[16px] md:gap-y-[6px]">
       {rows.map(([key, value]) => (
-        <div key={key} className="flex gap-[6px]">
-          <dt className="shrink-0 text-grey">{t(key)}</dt>
-          <dd className="m-0 font-medium">{value}</dd>
+        <div key={key} className="max-md:inline md:flex md:gap-[6px]">
+          <dt className="text-grey max-md:mr-[5px] max-md:inline md:shrink-0">{t(key)}</dt>
+          <dd className="m-0 font-medium max-md:mr-[12px] max-md:inline">{value}</dd>
         </div>
       ))}
     </dl>

@@ -182,7 +182,7 @@ export default function BuyButton({
             }}
             onPointerEnter={scatter}
             onFocus={scatter}
-            className={`store-puff relative flex h-[56px] cursor-pointer items-center whitespace-nowrap bg-ink px-[34px] text-[17px] font-semibold lowercase text-paper group-data-[view=home]/shell:max-md:h-[52px] ${isWide ? "flex-1 justify-center" : ""}`}
+            className={`store-puff relative flex h-[56px] cursor-pointer items-center transition-transform duration-150 active:scale-[0.97] whitespace-nowrap bg-ink px-[34px] text-[17px] font-semibold lowercase text-paper group-data-[view=home]/shell:max-md:h-[52px] ${isWide ? "flex-1 justify-center" : ""}`}
           >
             <span className="num">{buyLabel}</span>
             {puff.map((dot) => (
@@ -218,7 +218,7 @@ export default function BuyButton({
             onClick={() => {
               void buy();
             }}
-            className="flex h-[48px] cursor-pointer items-center whitespace-nowrap bg-ink px-[30px] text-[16px] font-semibold text-paper"
+            className="flex h-[48px] cursor-pointer items-center whitespace-nowrap bg-ink px-[30px] text-[16px] font-semibold text-paper transition-transform duration-150 active:scale-[0.97]"
           >
             {t("buy")}
           </button>

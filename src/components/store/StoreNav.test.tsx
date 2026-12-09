@@ -6,13 +6,15 @@ import ko from "@/messages/ko.json";
 
 import StoreNav from "./StoreNav";
 
-const { authState, pathState } = vi.hoisted(() => ({
+const { authState, pathState, replaceLocale } = vi.hoisted(() => ({
   authState: { value: { status: "anonymous" } as { status: string } },
   pathState: { value: "/take-01" },
+  replaceLocale: vi.fn(),
 }));
 
 vi.mock("@/i18n/navigation", () => ({
   usePathname: () => pathState.value,
+  useRouter: () => ({ replace: replaceLocale }),
   Link: ({
     href,
     locale,
@@ -23,15 +25,15 @@ vi.mock("@/i18n/navigation", () => ({
     href: string;
     locale?: string;
     children: React.ReactNode;
-    onClick?: () => void;
+    onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   }) => (
     <a
       href={locale ? `/${locale}${href}` : href}
       {...rest}
       onClick={(e) => {
-        // jsdom 은 주소를 옮기지 못한다 — 누른 뒤의 화면 상태만 본다
+        // 링크가 받는 그대로 누름 사건을 넘긴다. jsdom 은 주소를 옮기지 못한다 — 누른 뒤의 화면 상태만 본다
+        onClick?.(e);
         e.preventDefault();
-        onClick?.();
       }}
     >
       {children}
@@ -60,6 +62,16 @@ describe("StoreNav", () => {
     const links = [...menu.querySelectorAll("a")];
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["/take-01", "/story", "/events"]);
     expect(links.map((a) => a.getAttribute("aria-current"))).toEqual(["page", null, null]);
+  });
+
+  it("폰의 언어 고르기 — 지금 언어만 보이는 고르기 하나, 고르면 지금 화면 그대로 그 언어로 간다", () => {
+    renderNav();
+    const select = screen.getByRole("combobox", { name: "언어" }) as HTMLSelectElement;
+    expect(select.value).toBe("ko");
+    const names = [...select.options].map((o) => o.textContent);
+    expect(names).toEqual(["한국어", "English", "日本語"]);
+    fireEvent.change(select, { target: { value: "ja" } });
+    expect(replaceLocale).toHaveBeenCalledWith("/take-01", { locale: "ja" });
   });
 
   it("언어는 세 가지 — 지금 화면 그대로 그 언어로 간다", () => {

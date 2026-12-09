@@ -20,7 +20,7 @@ export default function EventCard({ event }: EventCardProps) {
   return (
     <Link
       href={`/events/${slug}`}
-      className="group flex min-h-[56vw] flex-col justify-between gap-[32px] px-[20px] py-[20px] transition-colors duration-300 hover:bg-ink/[0.06] md:min-h-[calc((100dvh-var(--store-bar))/2)] md:px-[32px] md:py-[28px]"
+      className="store-event group flex min-h-[56vw] flex-col justify-between gap-[32px] px-[20px] py-[20px] transition-colors duration-300 hover:bg-ink/[0.06] md:min-h-[calc((100dvh-var(--store-bar))/2)] md:px-[32px] md:py-[28px]"
     >
       <div className="flex items-center justify-between gap-[12px]">
         <PhaseTag phase={phase} />
