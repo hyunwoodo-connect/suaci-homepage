@@ -37,7 +37,7 @@ export default function BusinessInfo() {
     <dl className="m-0 flex max-w-[760px] flex-wrap gap-x-[16px] gap-y-[6px] leading-[1.6]">
       {rows.map(([key, value]) => (
         <div key={key} className="flex gap-[6px]">
-          <dt className="shrink-0">{t(key)}</dt>
+          <dt className="shrink-0 text-grey">{t(key)}</dt>
           <dd className="m-0 font-medium">{value}</dd>
         </div>
       ))}
