@@ -47,28 +47,42 @@
   --font-cjk: "Pretendard JP Variable", "Pretendard Variable", "Hiragino Sans", "Yu Gothic";
 }
 
-/* 폰 확대 — 화면 확대 자체는 막지 않는다(손가락 두 개로 벌리기는 그대로, 웹 접근성 1.4.4·안드로이드는 막으면 정말 못 키운다).
-   막는 건 iOS 의 '두 번 톡 확대'뿐(touch-action: manipulation) — 수량 −/+ 처럼 빨리 두 번 누르면 화면이 커지고 저절로 안 돌아온다.
-   html·body 둘 다에 둔다: Safari 는 스크롤 칸(overflow auto)에서 touch-action 을 새로 센다. body 는 아래 overflow-x: hidden 때문에
-   스크롤 칸이 되어서, html 에만 두면 body 안쪽에 닿지 않는다.
-   입력칸 초점 확대는 글자를 16px 아래로 내리지 않아서 생기지 않는다(입력칸은 모두 16px, 우편번호 찾기 칸은 18px) */
+/* 폰의 기본 세팅(오너 2026-12-09)
+   - 확대하지 않는다: 손가락 벌리기·두 번 톡을 받지 않고 위아래·옆 밀기만 받는다(touch-action: pan-x pan-y).
+     아이폰 사파리는 뷰포트의 user-scalable=no 를 무시해서 여기서 막아야 한다. 사파리는 스크롤 칸 안에서 touch-action 을
+     새로 세므로 모든 요소에 둔다(다른 값이 필요한 곳은 touch-none 같은 유틸리티가 이긴다 — base 층).
+     입력칸 초점 확대는 글자를 16px 아래로 내리지 않아서 생기지 않는다(입력칸은 모두 16px 이상).
+   - 옆으로 밀리지 않는다: 가로로 넘친 것은 잘라 내고(overflow-x: clip — 스크롤 칸을 만들지 않아 붙어 있는 조각이 그대로다),
+     옆 끝에서 화면이 딸려 오지 않게 한다.
+   - 글자를 저절로 키우지 않는다(가로로 돌렸을 때), 누를 때 회색 번쩍임을 없앤다, 어두운 화면에서 색을 뒤집지 않는다. */
 html {
   background: var(--paper);
   scroll-behavior: smooth;
-  touch-action: manipulation;
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  color-scheme: only light;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
 }
 
-/* 누르는 것들과 입력칸(textarea 는 자기도 스크롤 칸)에도 직접 둔다. 유틸리티(touch-none 등)가 이기게 base 층에 */
 @layer base {
-  a,
-  button,
+  * {
+    touch-action: pan-x pan-y;
+  }
+  /* 입력칸: 깜박이는 막대도 글씨색, 자동 채움의 푸르스름한 바탕 대신 바탕색 */
   input,
-  label,
-  select,
-  summary,
   textarea,
-  [role="button"] {
-    touch-action: manipulation;
+  select {
+    caret-color: var(--ink);
+  }
+  input:-webkit-autofill,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--ink);
+    box-shadow: 0 0 0 1000px var(--paper) inset;
+    caret-color: var(--ink);
   }
 }
 
@@ -80,8 +94,10 @@ body {
   font-size: 16px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  /* clip 을 모르는 옛 브라우저는 hidden, 아는 브라우저는 clip(스크롤 칸을 만들지 않는다) */
   overflow-x: hidden;
-  touch-action: manipulation;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
 }
 
 :lang(ja) body {
@@ -152,9 +168,37 @@ video {
    색은 사이트 전체와 같은 두 변수(:root 의 --paper·--ink)를 쓴다 */
 .store {
   --store-bar: 28px;
+  /* 가로로 돌린 폰의 노치 자리만큼 안으로(세로에서는 0) */
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   background: var(--paper);
   color: var(--ink);
   font-weight: 500;
+}
+/* 누르는 것과 틀의 글은 길게 눌러도 글자가 골라지지 않게, 사진은 끌려 나오거나 미리 보기가 뜨지 않게(넘길 때 걸리적거린다) */
+.store-ticker,
+.store-nav,
+.store button,
+.store summary,
+.store-thumbs,
+.store-thumbs-rail {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.store button,
+.store summary,
+.store-reel img,
+.store-thumbs-rail img,
+.store-tile img {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+/* 손가락으로 누르는 기기: 회색 번쩍임 대신 누르는 동안 살짝 옅어진다 */
+@media (hover: none) {
+  .store a:active,
+  .store button:active,
+  .store summary:active {
+    opacity: 0.72;
+  }
 }
 /* 체크박스·라디오 — 브라우저 기본(흰 상자)을 쓰지 않고 직접 그린다: 가는 테두리, 고르면 글씨색 채움에 바탕색 표시 */
 .store input[type="checkbox"],

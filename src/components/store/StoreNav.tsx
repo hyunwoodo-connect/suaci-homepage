@@ -182,7 +182,7 @@ function LocaleSelect({ label }: LocaleSelectProps) {
         aria-label={label}
         value={locale}
         onChange={pick}
-        className="peer absolute inset-0 cursor-pointer text-[16px] opacity-0"
+        className="peer absolute inset-0 size-full cursor-pointer text-[16px] opacity-0"
       >
         {routing.locales.map((l) => (
           <option key={l} value={l}>

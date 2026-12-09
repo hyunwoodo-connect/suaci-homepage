@@ -32,6 +32,9 @@ export default function InputField({
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ");
   const trailingPad = trailing ? "pr-[52px]" : "";
   const borderTone = error ? "border-alert" : "border-edge";
+  // 이메일·비밀번호는 폰 자판이 첫 글자를 대문자로 바꾸거나 맞춤법을 고치지 않게
+  const isPlain = type === "email" || type === "password";
+  const plain = isPlain ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {};
   return (
     <div>
       <label htmlFor={inputId} className="mb-[6px] block text-[13px] text-grey">
@@ -43,6 +46,7 @@ export default function InputField({
           type={type}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
+          {...plain}
           className={`w-full border ${borderTone} bg-paper px-[12px] py-[11px] text-[16px] text-ink outline-none transition-colors placeholder:text-grey focus:border-ink ${trailingPad} ${className}`}
           {...rest}
         />
