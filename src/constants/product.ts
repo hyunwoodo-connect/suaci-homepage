@@ -17,22 +17,23 @@ export const PRODUCT = {
 } as const;
 
 /**
- * 제품 사진 — 실제 사이트에 올려도 되는 사진은 이 일곱 장이다(오너가 2026-12-09 에 준 사진. 시안의 생활 사진은 남의 참고용).
+ * 제품 사진 — 우리 사진은 이 일곱 장이다(오너가 2026-12-09 에 준 에셋 묶음 `suaci_take01_에셋_전체/1_이미지`. 시안의 생활 사진은 남의 참고용).
  * 순서가 곧 제품 화면의 사진 넘김 순서. 대체 글은 메시지 `store.photos.{key}`.
  * 앞의 다섯 장은 4:5(1792×2240). 흰 바탕의 두 장(frontBack·box)은 2:3(1360×2048)이고 라벨·상자가 잘리면 안 되는 컷이라
  * 칸에 통째로 넣는다(`isWhole`).
- * 파일은 패키지 최종 정리 PDF(2026-12-09)에 들어 있던 원본 그대로 둔다(다시 압축하지 않는다 — 병의 색 번짐이 얼룩진다.
- * 채팅에 붙여 받은 사본은 줄고 다시 압축된 것이라 쓰지 않는다). 화면에 낼 때의 압축도 약하게(`Photo` 의 quality).
- * v7 폴더는 1년 캐시(`customHttp.yml`) — 사진을 바꿀 땐 같은 이름으로 덮지 말고 새 이름·새 폴더로.
+ * 파일은 에셋 묶음의 원본에서 한 번만 만든다 — PNG 는 JPEG 품질 95·색 줄임 없음(4:4:4), JPEG 원본은 그대로 복사
+ * (여러 번 압축하면 병의 색 번짐이 얼룩진다. 채팅에 붙여 받은 사본은 줄고 다시 압축된 것이라 쓰지 않는다). 화면에 낼 때의 압축도 약하게(`Photo` 의 quality).
+ * 용기 라벨은 12/9 저녁 판이다(제품명 바로 아래 lime & basil, 뒷면 한 단).
+ * v8 폴더는 1년 캐시(`customHttp.yml`) — 사진을 바꿀 땐 같은 이름으로 덮지 말고 새 이름·새 폴더로.
  */
 export const PRODUCT_PHOTOS = [
-  { key: "hero", src: "/image/v7/take-01-hero.jpg", isWhole: false },
-  { key: "spray", src: "/image/v7/take-01-spray.jpg", isWhole: false },
-  { key: "withBox", src: "/image/v7/take-01-with-box.jpg", isWhole: false },
-  { key: "flatlay", src: "/image/v7/take-01-flatlay.jpg", isWhole: false },
-  { key: "boxes", src: "/image/v7/take-01-boxes.jpg", isWhole: false },
-  { key: "frontBack", src: "/image/v7/take-01-front-back.jpg", isWhole: true },
-  { key: "box", src: "/image/v7/take-01-box.jpg", isWhole: true },
+  { key: "hero", src: "/image/v8/take-01-hero.jpg", isWhole: false },
+  { key: "spray", src: "/image/v8/take-01-spray.jpg", isWhole: false },
+  { key: "withBox", src: "/image/v8/take-01-with-box.jpg", isWhole: false },
+  { key: "flatlay", src: "/image/v8/take-01-flatlay.jpg", isWhole: false },
+  { key: "boxes", src: "/image/v8/take-01-boxes.jpg", isWhole: false },
+  { key: "frontBack", src: "/image/v8/take-01-front-back.jpg", isWhole: true },
+  { key: "box", src: "/image/v8/take-01-box.jpg", isWhole: true },
 ] as const;
 
 /** 제품 사진 한 장 */

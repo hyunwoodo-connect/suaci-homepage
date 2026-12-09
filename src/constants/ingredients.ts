@@ -5,8 +5,9 @@ export interface Ingredient {
 }
 
 /**
- * 전성분 — 1차 전성분표(서랍 제조/안전·표시 `2026-11-03-1차-전성분표-듀얼미스트.pdf`, 제조사 SLC) 순서 그대로(많이 든 순).
- * 처방이 바뀌면(예: 방부제 클로페네신) 그 줄만 고친다. 한국어 화면은 `ko`, 영어·일본어 화면은 INCI.
+ * 전성분 — 단상자 뒷면의 표시 그대로(패키지 최종 정리 2026-12-09 저녁 판, 팩토 표시기재 문서 기준). 순서는 많이 든 순.
+ * 처음 값은 1차 전성분표(2026-11-03, 제조사 SLC)였고, 12/9 판에서 방부제 한 줄이 바뀌었다(클로페네신 → 하이드록시아세토페논).
+ * 처방이 바뀌면 그 줄만 고친다. 한국어 화면은 `ko`, 영어·일본어 화면은 INCI.
  */
 export const INGREDIENTS: readonly Ingredient[] = [
   { ko: "정제수", inci: "Aqua" },
@@ -16,7 +17,7 @@ export const INGREDIENTS: readonly Ingredient[] = [
   { ko: "1,2-헥산다이올", inci: "1,2-Hexanediol" },
   { ko: "호호바씨오일", inci: "Simmondsia Chinensis (Jojoba) Seed Oil" },
   { ko: "솔비톨", inci: "Sorbitol" },
-  { ko: "클로페네신", inci: "Chlorphenesin" },
+  { ko: "하이드록시아세토페논", inci: "Hydroxyacetophenone" },
   { ko: "아보카도오일", inci: "Persea Gratissima (Avocado) Oil" },
   { ko: "퀸즈랜드넛오일", inci: "Macadamia Integrifolia Seed Oil" },
   { ko: "해바라기씨오일", inci: "Helianthus Annuus (Sunflower) Seed Oil" },
