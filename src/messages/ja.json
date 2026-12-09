@@ -1,6 +1,6 @@
 {
   "site": {
-    "title": "suaci — take suaci.",
+    "title": "suaci — take suaci",
     "description": "take 01 フェイシャルセラムミスト。ひと息つきたいときに。ライムとバジルのさわやかな香りとともに、肌にうるおいを与えるセラムミスト。"
   },
   "common": {
@@ -14,8 +14,8 @@
     "errorBody": "もう一度試すか、ホームからやり直してください。"
   },
   "store": {
-    "slogan": "take suaci.",
-    "ticker": "*take suaci. — {product}*",
+    "slogan": "take suaci",
+    "ticker": "*take suaci — {product}*",
     "productName": "facial serum mist",
     "scent": "lime & basil scent",
     "take": "take 01",
@@ -62,7 +62,7 @@
       "body2": "suaciは、軽くて愉快なリフレッシュ。静けさでも、瞑想でもない。",
       "body3": "ひと吹きして、ちょっと笑って、また一日へ。",
       "aBreak": "take a break.",
-      "suaci": "take suaci."
+      "suaci": "take suaci"
     },
     "lookbook": {
       "title": "lookbook",

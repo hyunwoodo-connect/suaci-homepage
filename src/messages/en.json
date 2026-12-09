@@ -1,6 +1,6 @@
 {
   "site": {
-    "title": "suaci — take suaci.",
+    "title": "suaci — take suaci",
     "description": "take 01 facial serum mist. for when you need a short break — a serum mist that adds moisture to your skin, with the fresh scent of lime and basil."
   },
   "common": {
@@ -14,8 +14,8 @@
     "errorBody": "try again, or start over from home."
   },
   "store": {
-    "slogan": "take suaci.",
-    "ticker": "*take suaci. — {product}*",
+    "slogan": "take suaci",
+    "ticker": "*take suaci — {product}*",
     "productName": "facial serum mist",
     "scent": "lime & basil scent",
     "take": "take 01",
@@ -62,7 +62,7 @@
       "body2": "suaci is a quick, playful refresh. not silence, not meditation.",
       "body3": "just a spray, a little laugh, and back to your day.",
       "aBreak": "take a break.",
-      "suaci": "take suaci."
+      "suaci": "take suaci"
     },
     "lookbook": {
       "title": "lookbook",

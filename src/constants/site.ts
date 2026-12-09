@@ -3,7 +3,7 @@ export const SITE = {
   name: "suaci",
   wordmark: "suaci",
   url: process.env.NEXT_PUBLIC_SITE_URL || "https://suaci.com",
-  title: "suaci — take suaci.",
+  title: "suaci — take suaci",
   description:
     "take 01 facial serum mist. for when you need a short break — a serum mist that adds moisture to your skin, with the fresh scent of lime and basil.",
   copyright: "© 2026 suaci",

@@ -22,7 +22,7 @@ function buildMockDetail(): EventDetail {
     endDtm: new Date(endKstMs).toISOString().replace("Z", "+09:00"),
     card: {
       title: "take four",
-      summary: "네 컷으로 남기는 take suaci.",
+      summary: "네 컷으로 남기는 take suaci",
       order: 1,
     },
     copy: {

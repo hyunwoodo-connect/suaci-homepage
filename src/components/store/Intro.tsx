@@ -15,16 +15,16 @@ const SEEN_KEY = "suaci.intro.seen";
 const LEAVE_MS = 1150;
 /** 배경 사진(시안의 책상 사진 자리) */
 const BACKDROP = introPhoto();
-/** 네 칸: 왼쪽 위·오른쪽 위·왼쪽 아래·오른쪽 아래. 글자는 'ta ke sua ci.' */
+/** 네 칸: 왼쪽 위·오른쪽 위·왼쪽 아래·오른쪽 아래. 글자는 'ta ke sua ci' — 슬로건 take suaci 에는 마침표가 없다(오너 2026-12-09) */
 const QUARTERS = [
   { text: "ta", box: "left-0 top-0", letter: "left-[0.4vw] top-[3.4vh] origin-top-left" },
   { text: "ke", box: "left-1/2 top-0", letter: "right-[1vw] top-[3.4vh] origin-top-right" },
   { text: "sua", box: "left-0 top-1/2", letter: "bottom-[5vh] left-[0.4vw] origin-bottom-left" },
-  { text: "ci.", box: "left-1/2 top-1/2", letter: "bottom-[5vh] right-[1vw] origin-bottom-right" },
+  { text: "ci", box: "left-1/2 top-1/2", letter: "bottom-[5vh] right-[1vw] origin-bottom-right" },
 ] as const;
 
 /**
- * 인트로 — 홈을 처음 열면 사진 위에 네 칸의 막과 큰 'take suaci.' 가 덮는다. 포인터가 있는 칸만 걷히고,
+ * 인트로 — 홈을 처음 열면 사진 위에 네 칸의 막과 큰 'take suaci' 가 덮는다. 포인터가 있는 칸만 걷히고,
  * 들어가면(누르기·enter·Esc) 막이 위로 걷히며 글자가 로고 자리로 줄어든다. 한 방문에 한 번만(`sessionStorage`).
  * 구매를 이어서 하러 돌아온 주소(?buy=1)에서는 가리지 않는다.
  */
