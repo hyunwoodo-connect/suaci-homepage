@@ -1,7 +1,7 @@
 {
   "site": {
     "title": "suaci — take suaci.",
-    "description": "ライム&バジル フェイシャル セラムミスト · take-01。肌より先に心がゆらぐ日のための、軽くて愉快なリフレッシュ。"
+    "description": "take 01 フェイシャルセラムミスト。ひと息つきたいときに。ライムとバジルのさわやかな香りとともに、肌にうるおいを与えるセラムミスト。"
   },
   "common": {
     "loading": "読み込み中…",
@@ -16,7 +16,8 @@
   "store": {
     "slogan": "take suaci.",
     "ticker": "*take suaci. — {product}*",
-    "productName": "lime & basil facial relief serum mist",
+    "productName": "facial serum mist",
+    "scent": "lime & basil scent",
     "take": "take 01",
     "sizeAndPrice": "100 ml · {price}",
     "size": "100 ml",
@@ -132,8 +133,8 @@
       "enter": "enter"
     },
     "product": {
-      "name": "ライム&バジル フェイシャル セラムミスト",
-      "note": "ライムとバジルの、細かくてひんやりしたミスト。ひと吹きして、深呼吸して、また一日へ。メイクの上からでも。",
+      "name": "take 01 フェイシャルセラムミスト",
+      "note": "ひと息つきたいときに。ライムとバジルのさわやかな香りとともに、肌にうるおいを与えるセラムミスト。",
       "howToUse": "使い方",
       "ingredients": "全成分",
       "shipping": "配送・返品",

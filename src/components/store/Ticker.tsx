@@ -26,7 +26,8 @@ export default function Ticker() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const product = t("productName");
+  // 제품 이름은 용기 정면의 두 줄 그대로 — take 01 · facial serum mist
+  const product = `${t("take")} ${t("productName")}`;
   const line = t("ticker", { product });
   const half = Array.from({ length: REPEAT }, (_, i) => i);
 

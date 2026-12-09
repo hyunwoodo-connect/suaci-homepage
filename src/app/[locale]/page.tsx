@@ -8,7 +8,7 @@ import StoreView from "@/components/store/StoreView";
 
 /**
  * 홈 — 왼쪽에 'take 01'·가격·buy, 오른쪽에 사진이 아래에서 밀고 올라오며 돈다. 처음 열면 인트로가 한 번 덮는다.
- * 단일 SKU(라임바질 페이셜 세럼 미스트 · take 01)라 들어오자마자 살 수 있다.
+ * 단일 SKU(take 01 페이셜 세럼 미스트)라 들어오자마자 살 수 있다.
  */
 export default function Home() {
   const tPhotos = useTranslations("store.photos");

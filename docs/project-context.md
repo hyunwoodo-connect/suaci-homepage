@@ -16,7 +16,7 @@
 ## 브랜드
 
 - 브랜드 **suaci** (워드마크 소문자). 코스메틱 D2C, 개발자 도현우 + 파트너.
-- 제품 **라임바질 페이셜 세럼 미스트 · take-01** (영문 lime & basil facial serum mist), **100 ml, 단일 SKU**. 판매가 ₩19,900(출시 초기, 정가 ₩24,900 — 오너 2026-12-07. 화면에는 판매가만). (옛 'brume no.1' 폐기. 정확한 제품명 문자열은 진시우 최종.)
+- 제품 **take 01 (테이크 01) 페이셜 세럼 미스트** (영문 take 01 / facial serum mist, 향 표기는 따로 lime & basil scent — 이름에 붙이지 않는다), **100 ml(3.38 fl.oz), 단일 SKU**. 이름·설명·사용방법·주의사항·제조업자(㈜에스엘씨)·제조국은 **패키지 최종 정리(2026-12-09)의 확정 문구**를 그대로 쓴다(`messages` 의 `store.*`, `constants/product-notice.ts`). 판매가 ₩19,900(출시 초기, 정가 ₩24,900 — 오너 2026-12-07. 화면에는 판매가만). (옛 'brume no.1'·'라임바질 페이셜 세럼 미스트' 표기는 쓰지 않는다.)
 - 슬로건 **take suaci.** (take a break → take suaci). 브랜드 성격: **유쾌한 리프레쉬**. 명상·힐링·진정 톤 아님.
 - 브랜드 스토리 한 줄: "for the days your mind gets sensitive before your skin does." 본문: "people, pings, all day long. some days it's not your skin that needs a break first. / suaci is a quick, playful refresh. not silence, not meditation. just a spray, a little laugh, and back to your day."
 - 사이트 언어 **한국어(기본, 2026-10-26 #93) + 영어 + 일본어**. 영문 카피 **전부 소문자**. 미니멀 카피.
@@ -41,7 +41,7 @@
 - 2026-12-09 디자인 리뷰(Impeccable) 반영 — 지킬 것: ① 작은 보조 글자는 `text-grey`(바탕 대비 4.7:1), 입력칸·칩·체크박스 테두리는 `border-edge`(3.4:1), 칸을 가르는 장식 선만 `border-line`. ② `globals.css` 에 직접 쓰는 색은 범위 변수(`var(--ink)`·`var(--grey)`…)로 — `var(--color-ink)` 는 `:root` 에서 계산된 값이라 스토어 안에서도 검정이 된다. ③ 체크박스·라디오는 `.store` 규칙이 직접 그린다(브라우저 기본 흰 상자 금지). ④ buy 는 왼쪽 글의 폭을 채운다(`isWide`). ⑤ 로그인·재구매 시트는 넓은 화면에서 왼쪽 칸 아래에 붙는다(buy 가 있는 쪽). ⑥ 폰 메뉴는 꽉 찬 바탕(뒤 화면이 비치지 않게).
 - `/story`: 왼쪽에 큰 첫 문장, 오른쪽에 사진과 글 세 줄·슬로건. `/lookbook`·`/lookbook/NN`: 룩북(오른쪽 절반의 두 줄 격자 / 컷별 가로 넘김 — 사진이 있을 때만). `/events`: 이벤트 탭 — 왼쪽에 제목, 오른쪽에 공개된 이벤트를 큰 띠로(넓은 화면에서 한 띠가 오른쪽 칸 높이의 절반). 탭은 `IS_EVENTS_MENU_VISIBLE`(`constants/site.ts`)로 숨길 수 있다.
 - **buy 가 유일한 구매 시작점** — (로그인 시트 →) 재구매 시트 → 결제창. 시트·주문서·결제는 전과 같다.
-- 사진: 화면마다 거는 사진은 `store/scenes` 가 정한다. 제품 사진 일곱 장(`PRODUCT_PHOTOS`, `public/image/v7/take-01-{hero,spray,with-box,flatlay,boxes,front-back,box}.webp` — 오너 12/9)만 저장소에 있다. 흰 바탕의 두 장(front-back·box)은 잘리지 않게 칸에 통째로 넣는다(`isWhole`). 시안의 생활 사진은 남의 참고용이라 저장소(공개)에 두지 않는다 — **미리 보기에서만** `NEXT_PUBLIC_REFERENCE_PHOTO_BASE`(따로 올려 둔 주소)로 불러와 'reference · replace before launch' 딱지를 붙여 보이고, 그 값이 없는 운영은 제품 사진으로 채우며 **룩북(`/lookbook`, 12컷 격자 + 컷별 가로 넘김)은 닫힌다**. 진짜 사진이 오면 `scenes` 의 목록만 바꾼다.
+- 사진: 화면마다 거는 사진은 `store/scenes` 가 정한다. 제품 사진 일곱 장(`PRODUCT_PHOTOS`, `public/image/v7/take-01-{hero,spray,with-box,flatlay,boxes,front-back,box}.jpg` — 오너 12/9)만 저장소에 있다. 흰 바탕의 두 장(front-back·box)은 잘리지 않게 칸에 통째로 넣는다(`isWhole`). 사진 파일은 패키지 PDF 에서 꺼낸 원본(1792×2240) 그대로 두고(다시 압축하면 병의 색 번짐이 얼룩진다) 화면에는 품질 92 로 낸다(`Photo` · `next.config.ts` 의 `images.qualities`). 시안의 생활 사진은 남의 참고용이라 저장소(공개)에 두지 않는다 — **미리 보기에서만** `NEXT_PUBLIC_REFERENCE_PHOTO_BASE`(따로 올려 둔 주소)로 불러와 'reference · replace before launch' 딱지를 붙여 보이고, 그 값이 없는 운영은 제품 사진으로 채우며 **룩북(`/lookbook`, 12컷 격자 + 컷별 가로 넘김)은 닫힌다**. 진짜 사진이 오면 `scenes` 의 목록만 바꾼다.
 - 사업자 정보(전자상거래법)·이용약관·개인정보처리방침은 모든 스토어 화면의 사진 아래(폰은 맨 아래).
 
 ## 저장소 `suaci-official` 상태

@@ -45,3 +45,6 @@ next-env.d.ts
 
 # claude code (per-user)
 .claude/settings.local.json
+
+# 디자인 리뷰 도구(Impeccable)가 남기는 로컬 기록 — 저장소에 올리지 않는다
+.impeccable/

@@ -2,6 +2,9 @@ import Image from "next/image";
 
 import type { StorePhoto } from "./scenes";
 
+/** 제품 사진을 낼 때의 압축 품질 — 기본(75)은 병의 색 번짐과 물방울이 뭉개진다. `next.config.ts` 의 `images.qualities` 에 있는 값 */
+const PHOTO_QUALITY = 92;
+
 interface PhotoProps {
   photo: StorePhoto;
   /** 브라우저에 알려 주는 사진 폭 */
@@ -42,6 +45,7 @@ export default function Photo({
           priority={isPriority}
           loading={loading}
           unoptimized={photo.isReference}
+          quality={PHOTO_QUALITY}
           className={photoClass}
         />
       ) : (

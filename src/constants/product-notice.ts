@@ -6,10 +6,10 @@ import { BUSINESS } from "./site";
  * 상품정보제공 고시 '화장품' 11개 항목(공정위 「전자상거래 등에서의 상품 등의 정보제공에 관한 고시」 Ⅲ.1 (18)) — 값은 여기 한 곳.
  * 근거·값 출처: suaci-docs `research/2026-11-09-product-info-notice-cosmetics.md`(항목·문안), 사내 안전·표시 문서(주의사항).
  * 항목 이름은 메시지 `home.product.notice.{key}`. 영어·일본어는 번역이고 한국어가 법적 기준(국내 판매).
+ * 사용방법·주의사항·제조업자·제조국·용량은 패키지 최종 정리(2026-12-09 — 용기 라벨·단상자의 확정 문구, 표시사항은 제조사 표시기재 문서 기준)와 같은 글이다.
+ * 포장이 바뀌면 여기도 같이 고친다. 영어·일본어는 번역.
  * 값을 아직 정하지 못한 칸은 `value: null` 과 사유(`pending`)를 둔다 — 고시 Ⅱ.3(줄 수 없는 정보는 사유를 적는다). 임의 값을 넣지 않는다.
- *   사용기한: 제조사 안정성 자료·입고 뒤(고시 Ⅱ.4 — 보유 재고 중 가장 빠른 날짜로 적어도 된다)
- *   사용방법: 포장 표시 문구 확정 뒤(진시우) — 같은 글이 제품 섹션 '사용법' 칸에도 보인다
- *   제조업자 상호·주소·제조국: 제조사 서면 확인 뒤(#305)
+ *   사용기한: 포장에는 '별도표기'(제조번호와 함께 찍는다) — 입고 뒤 실제 날짜로(고시 Ⅱ.4 — 보유 재고 중 가장 빠른 날짜로 적어도 된다)
  * 출시(1/5) 전에 `pending` 이 하나도 없어야 한다.
  */
 
@@ -47,46 +47,52 @@ const AFTER_STOCK: Localized = {
   ja: "入荷後に表示予定",
 };
 
-const AFTER_MAKER: Localized = {
-  ko: "제조사 확인 후 표시 예정",
-  en: "to be listed once confirmed by the manufacturer",
-  ja: "製造元の確認後に表示予定",
-};
+/** 화장품제조업자 — 단상자 표시 그대로 */
+const MAKER = {
+  name: "(주)에스엘씨",
+  address: "대구광역시 달성군 논공읍 비슬로262길 59-9",
+} as const;
 
 const CONTACT = `${BUSINESS.phone} · ${BUSINESS.email}`;
 
 /** 고시 값 — 바뀌면 이 표의 글자만 고친다 */
 export const PRODUCT_NOTICE: Readonly<Record<ProductNoticeKey, ProductNoticeRow>> = {
-  volume: { key: "volume", value: { ko: "100 ml", en: "100 ml", ja: "100 ml" } },
+  volume: {
+    key: "volume",
+    value: { ko: "100 ml / 3.38 fl.oz.", en: "100 ml / 3.38 fl.oz.", ja: "100 ml / 3.38 fl.oz." },
+  },
   // 피부 타입은 구분하지 않는다 — '모든 피부'는 자극 시험을 마치기 전에는 쓰지 않는다(사내 안전·표시 문서 C절)
   spec: {
     key: "spec",
     value: {
-      ko: "제형: 씻어내지 않는 페이셜 세럼 미스트 · 향: 라임·바질 · 색상: 해당 없음(색조 제품 아님)",
-      en: "type: leave-on facial serum mist · scent: lime & basil · shade: not applicable (not a color cosmetic)",
-      ja: "タイプ：洗い流さないフェイシャルセラムミスト・香り：ライム・バジル・色：該当なし（色物ではありません）",
+      ko: "제형: 두 층으로 나뉜 페이셜 세럼 미스트(흔들어 쓰고, 씻어내지 않음) · 향: 라임·바질 향 · 색상: 해당 없음(색조 제품 아님)",
+      en: "type: two-layer leave-on facial serum mist (shake before use) · scent: lime & basil · shade: not applicable (not a color cosmetic)",
+      ja: "タイプ：二層式の洗い流さないフェイシャルセラムミスト（振って使用）・香り：ライム・バジル・色：該当なし（色物ではありません）",
     },
   },
   expiry: { key: "expiry", value: null, pending: AFTER_STOCK },
+  // 단상자 뒷면의 사용방법 그대로 — 같은 글이 제품 화면 '사용법' 칸에도 보인다
   usage: {
     key: "usage",
-    value: null,
-    pending: {
-      ko: "포장 표시 문구 확정 후 표시 예정",
-      en: "to be listed once the package text is final",
-      ja: "パッケージ表示の確定後に表示予定",
+    value: {
+      ko: "두 층으로 나뉜 제형이에요. 사용 전 가볍게 흔들고, 눈을 감은 채 얼굴에서 20~30cm 떨어져 2~3회 뿌려 주세요.",
+      en: "a two-layer formula. shake gently before use. close your eyes and mist 2-3 times from 20-30 cm away.",
+      ja: "二層に分かれたタイプです。使う前に軽く振り、目を閉じて顔から20〜30cm離して2〜3回スプレーしてください。",
     },
   },
-  // 주소는 사업자 표시와 같은 상수 — 사무실을 옮기면(#261) 한 곳만 바뀐다
+  // 책임판매업자 주소는 사업자 표시와 같은 상수 — 사무실을 옮기면(#261) 한 곳만 바뀐다
   maker: {
     key: "maker",
     value: {
-      ko: `화장품책임판매업자: ${BUSINESS.name} (화장품책임판매업 ${BUSINESS.cosmeticsNo}), ${BUSINESS.address}\n화장품제조업자: ${AFTER_MAKER.ko}`,
-      en: `responsible seller: suaci (${BUSINESS.name}, cosmetics responsible seller ${BUSINESS.cosmeticsNo}), ${BUSINESS.address}\nmanufacturer: ${AFTER_MAKER.en}`,
-      ja: `化粧品責任販売業者：スアシ（${BUSINESS.name}、化粧品責任販売業 ${BUSINESS.cosmeticsNo}）、${BUSINESS.address}\n化粧品製造業者：${AFTER_MAKER.ja}`,
+      ko: `화장품책임판매업자: ${BUSINESS.name} (화장품책임판매업 ${BUSINESS.cosmeticsNo}), ${BUSINESS.address}\n화장품제조업자: ${MAKER.name}, ${MAKER.address}`,
+      en: `responsible seller: suaci (${BUSINESS.name}, cosmetics responsible seller ${BUSINESS.cosmeticsNo}), ${BUSINESS.address}\nmanufacturer: SLC (${MAKER.name}), ${MAKER.address}`,
+      ja: `化粧品責任販売業者：スアシ（${BUSINESS.name}、化粧品責任販売業 ${BUSINESS.cosmeticsNo}）、${BUSINESS.address}\n化粧品製造業者：SLC（${MAKER.name}）、${MAKER.address}`,
     },
   },
-  origin: { key: "origin", value: null, pending: AFTER_MAKER },
+  origin: {
+    key: "origin",
+    value: { ko: "대한민국", en: "made in Korea", ja: "韓国製（大韓民国）" },
+  },
   ingredients: {
     key: "ingredients",
     value: {
@@ -103,13 +109,13 @@ export const PRODUCT_NOTICE: Readonly<Record<ProductNoticeKey, ProductNoticeRow>
       ja: "該当なし（一般化粧品）",
     },
   },
-  // 사내 안전·표시 문서의 공통 주의사항 문안 그대로 + 분사형 권장 추가 한 줄
+  // 단상자 뒷면의 '사용할 때의 주의사항' 그대로(제조사 표시기재 문서 기준)
   caution: {
     key: "caution",
     value: {
-      ko: "1. 화장품 사용 시 또는 사용 후 직사광선에 의하여 사용 부위가 붉은 반점, 부어오름 또는 가려움증 등의 이상 증상이나 부작용이 있는 경우 전문의 등과 상담할 것\n2. 상처가 있는 부위 등에는 사용을 자제할 것\n3. 보관 및 취급 시의 주의사항: 가) 어린이의 손이 닿지 않는 곳에 보관할 것 나) 직사광선을 피해서 보관할 것\n4. 눈에 들어가지 않도록 눈을 감고 20~30cm 거리에서 분사할 것",
-      en: "1. if redness, swelling, itching or other irritation appears on the area during or after use, including from direct sunlight, consult a dermatologist.\n2. avoid using on broken or wounded skin.\n3. storage: a) keep out of reach of children. b) keep away from direct sunlight.\n4. close your eyes and spray from 20–30 cm away so it doesn't get into your eyes.",
-      ja: "1. 使用中または使用後に直射日光などで使用部位に赤み・腫れ・かゆみなどの異常や副作用が出た場合は、専門医などに相談してください。\n2. 傷のある部位などへの使用はお控えください。\n3. 保管・取り扱い上の注意：ア）お子さまの手の届かない所に保管してください。イ）直射日光を避けて保管してください。\n4. 目に入らないよう、目を閉じて20〜30cm離して吹きかけてください。",
+      ko: "가. 화장품 사용 시 또는 사용 후 직사광선에 의하여 사용부위가 붉은 반점, 부어오름 또는 가려움증 등의 이상 증상이나 부작용이 있는 경우에는 전문의 등과 상담할 것\n나. 상처가 있는 부위 등에는 사용을 자제할 것\n다. 보관 및 취급 시 주의사항\n1) 어린이의 손이 닿지 않는 곳에 보관할 것\n2) 직사광선을 피해서 보관할 것",
+      en: "a. if redness, swelling, itching or other irritation appears on the area during or after use, including from direct sunlight, consult a dermatologist.\nb. avoid using on broken or wounded skin.\nc. storage and handling\n1) keep out of reach of children.\n2) store away from direct sunlight.",
+      ja: "ア．使用中または使用後に直射日光などで使用部位に赤み・腫れ・かゆみなどの異常や副作用が出た場合は、専門医などに相談してください。\nイ．傷のある部位などへの使用はお控えください。\nウ．保管・取り扱い上の注意\n1）お子さまの手の届かない所に保管してください。\n2）直射日光を避けて保管してください。",
     },
   },
   // 배송·교환·환불 안내(환불 정책 v2)와 같은 기간 — 둘이 어긋나면 약관 쪽을 기준으로 맞춘다

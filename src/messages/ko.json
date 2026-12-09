@@ -1,7 +1,7 @@
 {
   "site": {
     "title": "suaci — take suaci.",
-    "description": "라임바질 페이셜 세럼 미스트 · take-01. 피부보다 마음이 먼저 예민해지는 날을 위한, 가볍고 유쾌한 리프레시."
+    "description": "take 01 페이셜 세럼 미스트. 잠깐의 틈이 필요할 때. 라임과 바질의 산뜻한 향과 함께 피부에 촉촉함을 더하는 세럼 미스트."
   },
   "common": {
     "loading": "불러오는 중…",
@@ -16,7 +16,8 @@
   "store": {
     "slogan": "take suaci.",
     "ticker": "*take suaci. — {product}*",
-    "productName": "lime & basil facial relief serum mist",
+    "productName": "facial serum mist",
+    "scent": "lime & basil scent",
     "take": "take 01",
     "sizeAndPrice": "100 ml · {price}",
     "size": "100 ml",
@@ -132,8 +133,8 @@
       "enter": "enter"
     },
     "product": {
-      "name": "라임바질 페이셜 세럼 미스트",
-      "note": "라임과 바질의 곱고 시원한 미스트. 뿌리고, 숨 쉬고, 다시 하루로. 메이크업 위에 뿌려도 된다.",
+      "name": "take 01 페이셜 세럼 미스트",
+      "note": "잠깐의 틈이 필요할 때. 라임과 바질의 산뜻한 향과 함께 피부에 촉촉함을 더하는 세럼 미스트.",
       "howToUse": "사용법",
       "ingredients": "전성분",
       "shipping": "배송/교환/반품 안내",

@@ -18,9 +18,9 @@ describe("scenes(화면마다 거는 사진)", () => {
     expect(scenes.HAS_REFERENCE_PHOTOS).toBe(false);
     const home = scenes.homePhotos(altOf);
     expect(home.map((p) => p.src)).toEqual([
-      "/image/v7/take-01-hero.webp",
-      "/image/v7/take-01-spray.webp",
-      "/image/v7/take-01-boxes.webp",
+      "/image/v7/take-01-hero.jpg",
+      "/image/v7/take-01-spray.jpg",
+      "/image/v7/take-01-boxes.jpg",
     ]);
     expect(home.every((p) => !p.isReference)).toBe(true);
     expect(home[0]?.alt).toBe("alt:hero");
@@ -59,6 +59,6 @@ describe("scenes(화면마다 거는 사진)", () => {
     expect(photos).toHaveLength(7);
     expect(photos.every((p) => !p.isReference)).toBe(true);
     const whole = photos.filter((p) => p.isWhole).map((p) => p.src.split("/").pop());
-    expect(whole).toEqual(["take-01-front-back.webp", "take-01-box.webp"]);
+    expect(whole).toEqual(["take-01-front-back.jpg", "take-01-box.jpg"]);
   });
 });

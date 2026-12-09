@@ -5,7 +5,7 @@ export const SITE = {
   url: process.env.NEXT_PUBLIC_SITE_URL || "https://suaci.com",
   title: "suaci — take suaci.",
   description:
-    "lime & basil facial serum mist · take-01. a quick, playful refresh for the days your mind gets sensitive before your skin does.",
+    "take 01 facial serum mist. for when you need a short break — a serum mist that adds moisture to your skin, with the fresh scent of lime and basil.",
   copyright: "© 2026 suaci",
 } as const;
 

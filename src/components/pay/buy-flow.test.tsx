@@ -285,7 +285,7 @@ describe("재구매 시트", () => {
 
   it("합계 칸: 상품 × 수량 · 배송비 · 결제 금액 — 바의 상품가가 왜 결제 버튼에서 커지는지 보인다", async () => {
     await openSheet();
-    expect(screen.getByText("라임바질 페이셜 세럼 미스트 × 1")).toBeTruthy();
+    expect(screen.getByText("take 01 페이셜 세럼 미스트 × 1")).toBeTruthy();
     expect(screen.getByText("₩19,900")).toBeTruthy();
     expect(screen.getByText("₩3,000")).toBeTruthy();
     expect(screen.getByRole("button", { name: "₩22,900 결제하기" })).toBeTruthy();

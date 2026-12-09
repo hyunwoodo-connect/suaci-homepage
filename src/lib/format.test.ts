@@ -13,16 +13,16 @@ describe("format", () => {
 
 describe("itemName", () => {
   const item = {
-    productName: "lime & basil facial serum mist",
-    productNameKo: "라임바질 페이셜 세럼 미스트",
+    productName: "take 01 facial serum mist",
+    productNameKo: "take 01 페이셜 세럼 미스트",
   };
   it("한국어 화면 → 한국어 이름, 없으면(옛 주문) 원래 이름", () => {
-    expect(itemName(item, "ko")).toBe("라임바질 페이셜 세럼 미스트");
+    expect(itemName(item, "ko")).toBe("take 01 페이셜 세럼 미스트");
     expect(itemName({ productName: "mist" }, "ko")).toBe("mist");
   });
   it("영어·일본어 화면 → 원래(영문) 이름", () => {
-    expect(itemName(item, "en")).toBe("lime & basil facial serum mist");
-    expect(itemName(item, "ja")).toBe("lime & basil facial serum mist");
+    expect(itemName(item, "en")).toBe("take 01 facial serum mist");
+    expect(itemName(item, "ja")).toBe("take 01 facial serum mist");
   });
 });
 
