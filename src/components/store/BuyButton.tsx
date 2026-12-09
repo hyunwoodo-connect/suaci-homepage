@@ -206,7 +206,7 @@ export default function BuyButton({
           data-shown={isBarShown}
           aria-hidden={!isBarShown}
           inert={!isBarShown}
-          className="fixed inset-x-0 bottom-0 z-[25] flex items-center gap-[14px] border-t border-ink bg-paper px-[20px] pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-[10px] transition-transform duration-300 ease-rise data-[shown=false]:translate-y-full md:hidden"
+          className="store-buy-bar fixed inset-x-0 bottom-0 z-[25] flex items-center gap-[14px] border-t border-ink bg-paper px-[20px] pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-[10px] transition-transform duration-300 ease-rise data-[shown=false]:translate-y-full md:hidden"
         >
           <p className="m-0 min-w-0 flex-1 leading-[1.25]">
             <span className="block truncate text-[13px] font-normal">{tStore("take")}</span>

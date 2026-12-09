@@ -192,6 +192,10 @@ video {
   -webkit-touch-callout: none;
   -webkit-user-drag: none;
 }
+/* 메뉴를 펼친 동안에는 폰의 구매 띠를 감춘다 — 띠가 메뉴보다 위층이라 메뉴 위에 떠서 눌렸다 */
+.store:has(#store-menu[data-open="true"]) .store-buy-bar {
+  visibility: hidden;
+}
 /* 손가락으로 누르는 기기: 회색 번쩍임 대신 누르는 동안 살짝 옅어진다 */
 @media (hover: none) {
   .store a:active,

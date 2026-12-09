@@ -2,9 +2,9 @@ import { PRODUCT_PHOTOS, type ProductPhoto } from "@/constants/product";
 
 /**
  * 화면마다 거는 사진 — 시안의 자리 그대로.
- * 시안의 생활 사진은 남의 참고용이라 저장소(공개)에 두지 않는다. 미리 보기에서만 따로 올려 둔 주소
+ * 시안의 생활 사진은 남의 참고용이라 저장소(공개)에 두지 않는다. 따로 올려 둔 주소
  * (`NEXT_PUBLIC_REFERENCE_PHOTO_BASE`)에서 불러와 시안과 같게 보여 주고, 사진에 'reference · replace before launch' 딱지를 붙인다.
- * 그 값이 없는 운영에서는 참고용 사진이 나가지 않는다 — 제품 사진으로 채우고 룩북은 닫는다. 진짜 사진이 오면 이 파일의 목록만 바꾼다.
+ * 그 값이 없는 곳에서는 참고용 사진이 나가지 않는다 — 제품 사진으로 채우고 룩북은 닫는다. 진짜 사진이 오면 이 파일의 목록만 바꾼다.
  */
 
 /** 화면에 거는 사진 한 장 */
@@ -29,7 +29,7 @@ export interface LookbookTake {
 
 const REFERENCE_BASE = process.env.NEXT_PUBLIC_REFERENCE_PHOTO_BASE ?? "";
 
-/** 참고용 사진을 불러올 곳이 있는가(미리 보기). 없으면 룩북은 없는 화면이다 */
+/** 참고용 사진을 불러올 곳이 있는가. 없으면 룩북은 없는 화면이다 */
 export const HAS_REFERENCE_PHOTOS = REFERENCE_BASE !== "";
 
 // 시안의 룩북 순서 — 사진 이름과 컷 이름이 짝이다
