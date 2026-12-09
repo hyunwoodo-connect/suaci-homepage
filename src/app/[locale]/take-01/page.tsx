@@ -21,8 +21,8 @@ export async function generateMetadata({
 }
 
 /**
- * 제품(take 01) — 왼쪽에 이름·가격·buy 가 붙어 있고, 오른쪽에 큰 사진과 그 아래 긴 내용(전성분·배송 안내·고시)이 스크롤된다.
- * 왼쪽의 작은 사진을 누르면 오른쪽 사진이 넘어간다. 폰은 다른 모양이다 — 사진을 옆으로 넘기고, 작은 사진 줄이 사진 바로 아래에 붙는다.
+ * 제품(take 01) — 왼쪽에 이름·가격·buy 가 붙어 있고, 오른쪽에 큰 사진과 그 아래 긴 내용(소개·전성분·배송 안내·고시)이 스크롤된다.
+ * 작은 사진은 큰 사진에 붙어 있다 — 넓은 화면은 사진 위 왼쪽 아래의 작은 판, 폰은 사진 바로 아래 한 줄(폰은 사진을 옆으로도 넘긴다).
  */
 export default function TakePage() {
   const t = useTranslations("store");
@@ -31,14 +31,16 @@ export default function TakePage() {
   return (
     <PhotoTurnProvider>
       <StoreView mid={<TakeMid />}>
-        <Reel
-          photos={photos}
-          isSwipeOnPhone
-          sizes="(max-width: 767px) 100vw, 50vw"
-          className="h-[125vw] md:h-[calc(100dvh-var(--store-bar))]"
-        />
-        {/* 폰: 고르는 곳을 보는 곳 바로 아래에 붙인다(넓은 화면의 작은 사진은 왼쪽 글 안에 있다) */}
-        <Thumbs photos={photos} label={t("photosLabel")} variant="rail" />
+        {/* 사진과 고르는 곳을 한 덩이로 — 폰은 사진 바로 아래 한 줄, 넓은 화면은 사진 위 왼쪽 아래 */}
+        <div className="store-shots relative">
+          <Reel
+            photos={photos}
+            isSwipeOnPhone
+            sizes="(max-width: 767px) 100vw, 50vw"
+            className="h-[125vw] md:h-[calc(100dvh-var(--store-bar))]"
+          />
+          <Thumbs photos={photos} label={t("photosLabel")} />
+        </div>
         <TakeDetails />
       </StoreView>
     </PhotoTurnProvider>

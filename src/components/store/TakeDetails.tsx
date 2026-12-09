@@ -13,8 +13,8 @@ const DETAIL_TITLE =
 const DETAIL_BODY = "m-0 text-[15px] font-normal leading-[1.7]";
 
 /**
- * 제품 화면 오른쪽, 사진 아래 — 사용법·전성분·배송과 반품(접이 칸)과 상품정보제공 고시(접지 않는다 — 고시 Ⅳ.1, 계약 전에 보여야 한다).
- * 왼쪽은 스크롤되지 않으니 긴 글은 모두 여기 둔다. 칸의 제목 줄과 고시 표가 같은 선·같은 여백을 쓴다.
+ * 제품 화면 오른쪽, 사진 아래 — 한 줄 소개, 사용법·전성분·배송과 반품(접이 칸), 상품정보제공 고시(접지 않는다 — 고시 Ⅳ.1, 계약 전에 보여야 한다).
+ * 왼쪽은 스크롤되지 않으니 긴 글은 모두 여기 둔다. 고시 표는 늘 펼쳐 있어서 칸마다 선을 긋지 않고 간격으로만 나눈다(조용하게).
  */
 export default function TakeDetails() {
   const tp = useTranslations("store.product");
@@ -33,6 +33,10 @@ export default function TakeDetails() {
 
   return (
     <div className="store-take-details @container px-[20px] pb-[64px] max-md:border-t max-md:border-ink md:px-[32px] md:pb-[88px]">
+      {/* 한 줄 소개 — 긴 내용의 첫 줄 */}
+      <p className="m-0 border-b border-ink py-[24px] text-[17px] font-normal leading-[1.55] md:py-[28px] md:text-[18px]">
+        <span className="block max-w-[34em] text-balance">{tp("note")}</span>
+      </p>
       {/* 사용법은 표시 문구가 확정될 때까지 메시지를 비워 두고 칸을 숨긴다 */}
       {usage && (
         <Detail title={tp("howToUse")}>
@@ -56,11 +60,11 @@ export default function TakeDetails() {
         >
           {tp("notice.title")}
         </h2>
-        <dl className="m-0">
+        <dl className="m-0 py-[14px]">
           {noticeRows.map((row) => (
             <div
               key={row.key}
-              className="grid gap-[2px] border-b border-line py-[12px] last:border-b-0 @lg:grid-cols-[minmax(0,12em)_1fr] @lg:gap-[20px]"
+              className="grid gap-[2px] py-[8px] @lg:grid-cols-[minmax(0,12em)_1fr] @lg:gap-[20px]"
             >
               <dt className="text-[13px] font-normal leading-[1.6] text-grey">
                 {tp(`notice.${row.key}`)}

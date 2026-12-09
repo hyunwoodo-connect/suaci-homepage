@@ -179,15 +179,14 @@ video {
 .store-nav,
 .store button,
 .store summary,
-.store-thumbs,
-.store-thumbs-rail {
+.store-thumbs {
   -webkit-user-select: none;
   user-select: none;
 }
 .store button,
 .store summary,
 .store-reel img,
-.store-thumbs-rail img,
+.store-thumbs img,
 .store-tile img {
   -webkit-touch-callout: none;
   -webkit-user-drag: none;
@@ -550,12 +549,9 @@ video {
   .store-shell[data-view="take"] .store-pane {
     display: contents;
   }
-  .store-shell[data-view="take"] .store-reel-box {
+  .store-shell[data-view="take"] .store-shots {
     order: 2;
     flex-shrink: 0;
-  }
-  .store-shell[data-view="take"] .store-thumbs-rail {
-    order: 2;
   }
   /* 사진을 옆으로 이어 놓고 손으로 넘긴다 — 한 장씩 걸리게(scroll-snap). 넓은 화면의 '아래에서 밀고 올라오기'는 쓰지 않는다 */
   .store-reel[data-swipe] {
@@ -648,21 +644,6 @@ video {
       animation-timeline: view();
       animation-range: entry 0% entry 45%;
     }
-  }
-}
-
-/* 낮은 창(넓은 화면)에서는 왼쪽 글이 위 줄에 닿지 않게 작은 사진을 낮추고, 더 낮으면 한 줄 소개를 접는다 */
-@media (min-width: 768px) and (max-height: 760px) {
-  .store-thumbs button {
-    aspect-ratio: 1;
-  }
-}
-@media (min-width: 768px) and (max-height: 660px) {
-  .store-thumbs button {
-    aspect-ratio: 4 / 3;
-  }
-  .store-take-note {
-    display: none;
   }
 }
 
