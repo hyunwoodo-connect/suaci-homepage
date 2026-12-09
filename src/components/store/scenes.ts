@@ -104,7 +104,7 @@ export function lookPhotos(takes: readonly LookbookTake[], index: number): Store
 /* ─── 내부 ─────────────────────────── */
 
 function referencePhoto(name: string): StorePhoto {
-  return { src: `${REFERENCE_BASE}/${name}.webp`, alt: "", isReference: true };
+  return { src: `${REFERENCE_BASE}/${name}.jpg`, alt: "", isReference: true };
 }
 
 function isPhoto(photo: ProductPhoto | undefined): photo is ProductPhoto {

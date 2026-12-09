@@ -74,6 +74,10 @@ export default function TakeDetails() {
           ))}
         </dl>
       </section>
+      {/* 제품컷은 만든 이미지다(패키지 최종 정리 2026-12-09) — 실물과 다를 수 있는 것을 숨기지 않는다 */}
+      <p className="m-0 mt-[24px] max-w-[62ch] text-[13px] font-normal leading-[1.6] text-grey">
+        {tp("imageNote")}
+      </p>
     </div>
   );
 }

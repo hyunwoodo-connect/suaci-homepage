@@ -32,12 +32,12 @@ describe("scenes(화면마다 거는 사진)", () => {
     const scenes = await loadScenes("https://cdn.example/ref");
     expect(scenes.HAS_REFERENCE_PHOTOS).toBe(true);
     expect(scenes.homePhotos(altOf).map((p) => p.src)).toEqual([
-      "https://cdn.example/ref/lake.webp",
-      "https://cdn.example/ref/lounge.webp",
-      "https://cdn.example/ref/pop.webp",
+      "https://cdn.example/ref/lake.jpg",
+      "https://cdn.example/ref/lounge.jpg",
+      "https://cdn.example/ref/pop.jpg",
     ]);
     expect(scenes.storyPhotos(altOf).every((p) => p.isReference)).toBe(true);
-    expect(scenes.introPhoto().src).toBe("https://cdn.example/ref/desk.webp");
+    expect(scenes.introPhoto().src).toBe("https://cdn.example/ref/desk.jpg");
   });
 
   it("룩북은 열두 컷 — 번호는 두 자리, 컷 화면은 그 컷부터 정해 둔 칸 뒤의 사진 다섯 장", async () => {
@@ -48,9 +48,9 @@ describe("scenes(화면마다 거는 사진)", () => {
     expect(takes[11]).toMatchObject({ no: "12", key: "pick" });
     // 셋째 컷(reset, lake)부터 0·2·4·5·7 칸 뒤 — 끝을 넘으면 처음으로 돈다
     const look = scenes.lookPhotos(takes, 2).map((p) => p.src.split("/").pop());
-    expect(look).toEqual(["lake.webp", "lounge.webp", "stairs.webp", "water.webp", "net.webp"]);
+    expect(look).toEqual(["lake.jpg", "lounge.jpg", "stairs.jpg", "water.jpg", "net.jpg"]);
     const wrapped = scenes.lookPhotos(takes, 10).map((p) => p.src.split("/").pop());
-    expect(wrapped).toEqual(["walk.webp", "zest.webp", "lake.webp", "knit.webp", "hair.webp"]);
+    expect(wrapped).toEqual(["walk.jpg", "zest.jpg", "lake.jpg", "knit.jpg", "hair.jpg"]);
   });
 
   it("제품 화면의 사진은 늘 제품 사진 일곱 장이다 — 흰 바탕의 두 장만 통째로 넣는다", async () => {
