@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -43,7 +50,6 @@ export default function BuyButton({
   hasPhoneBar = false,
 }: BuyButtonProps) {
   const t = useTranslations("pay.bar");
-  const tStore = useTranslations("store");
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -135,35 +141,7 @@ export default function BuyButton({
         }}
       />
       <div ref={rowRef} className="flex items-center gap-[12px]">
-        {hasQuantity && (
-          <div
-            role="group"
-            aria-label={t("buy")}
-            className="flex h-[56px] items-center border border-ink"
-          >
-            <button
-              type="button"
-              aria-label={t("decrease")}
-              disabled={qty <= 1}
-              onClick={() => setQty((q) => Math.max(1, q - 1))}
-              className="h-full w-[44px] cursor-pointer text-[19px] disabled:opacity-30"
-            >
-              −
-            </button>
-            <span className="num w-[22px] text-center text-[17px]" aria-live="polite">
-              {qty}
-            </span>
-            <button
-              type="button"
-              aria-label={t("increase")}
-              disabled={qty >= PRODUCT.maxQuantity}
-              onClick={() => setQty((q) => Math.min(PRODUCT.maxQuantity, q + 1))}
-              className="h-full w-[44px] cursor-pointer text-[19px] disabled:opacity-30"
-            >
-              +
-            </button>
-          </div>
-        )}
+        {hasQuantity && <QuantityStepper qty={qty} onChange={setQty} />}
         {salesLock.locked ? (
           // 판매 전 — 누를 수 없는 버튼에 '출시 예정'이나 판매 시작 날짜(서버도 주문·결제 승인을 막는다)
           <button
@@ -202,27 +180,13 @@ export default function BuyButton({
         </Link>
       )}
       {hasPhoneBar && !salesLock.locked && (
-        <div
-          data-shown={isBarShown}
-          aria-hidden={!isBarShown}
-          inert={!isBarShown}
-          className="store-buy-bar fixed inset-x-0 bottom-0 z-[25] flex items-center gap-[14px] border-t border-ink bg-paper px-[20px] pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-[10px] transition-transform duration-300 ease-rise data-[shown=false]:translate-y-full md:hidden"
-        >
-          <p className="m-0 min-w-0 flex-1 leading-[1.25]">
-            <span className="block truncate text-[13px] font-normal">{tStore("take")}</span>
-            <span className="num block text-[19px] font-medium tracking-[-0.02em]">{total}</span>
-          </p>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => {
-              void buy();
-            }}
-            className="flex h-[48px] cursor-pointer items-center whitespace-nowrap bg-ink px-[30px] text-[16px] font-semibold text-paper transition-transform duration-150 active:scale-[0.97]"
-          >
-            {t("buy")}
-          </button>
-        </div>
+        <PhoneBuyBar
+          isShown={isBarShown}
+          total={total}
+          onBuy={() => {
+            void buy();
+          }}
+        />
       )}
       {sheet === "login" && (
         <LoginSheet
@@ -241,6 +205,82 @@ export default function BuyButton({
           }}
         />
       )}
+    </div>
+  );
+}
+
+/* ─── 하위 컴포넌트 ─────────────────────────── */
+
+interface QuantityStepperProps {
+  qty: number;
+  onChange: Dispatch<SetStateAction<number>>;
+}
+
+/** 수량 −/+ — 1 개부터 `PRODUCT.maxQuantity` 까지 */
+function QuantityStepper({ qty, onChange }: QuantityStepperProps) {
+  const t = useTranslations("pay.bar");
+  return (
+    <div
+      role="group"
+      aria-label={t("buy")}
+      className="flex h-[56px] items-center border border-ink"
+    >
+      <button
+        type="button"
+        aria-label={t("decrease")}
+        disabled={qty <= 1}
+        onClick={() => onChange((q) => Math.max(1, q - 1))}
+        className="h-full w-[44px] cursor-pointer text-[19px] disabled:opacity-30"
+      >
+        −
+      </button>
+      <span className="num w-[22px] text-center text-[17px]" aria-live="polite">
+        {qty}
+      </span>
+      <button
+        type="button"
+        aria-label={t("increase")}
+        disabled={qty >= PRODUCT.maxQuantity}
+        onClick={() => onChange((q) => Math.min(PRODUCT.maxQuantity, q + 1))}
+        className="h-full w-[44px] cursor-pointer text-[19px] disabled:opacity-30"
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
+interface PhoneBuyBarProps {
+  /** buy 줄이 화면 밖이고, 화면 끝(아래 링크)에 닿지 않았고, 시트가 닫혀 있을 때만 */
+  isShown: boolean;
+  /** 지금 수량의 합계(표시용) */
+  total: string;
+  onBuy: () => void;
+}
+
+/** 폰의 아래 구매 띠 — 보이지 않는 동안은 읽히지도 눌리지도 않는다(inert) */
+function PhoneBuyBar({ isShown, total, onBuy }: PhoneBuyBarProps) {
+  const t = useTranslations("pay.bar");
+  const tStore = useTranslations("store");
+  return (
+    <div
+      data-shown={isShown}
+      aria-hidden={!isShown}
+      inert={!isShown}
+      className="store-buy-bar fixed inset-x-0 bottom-0 z-[25] flex items-center gap-[14px] border-t border-ink bg-paper px-[20px] pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-[10px] transition-transform duration-300 ease-rise data-[shown=false]:translate-y-full md:hidden"
+    >
+      <p className="m-0 min-w-0 flex-1 leading-[1.25]">
+        <span className="block truncate text-[13px] font-normal">{tStore("take")}</span>
+        <span className="num block text-[19px] font-medium tracking-[-0.02em]">{total}</span>
+      </p>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={onBuy}
+        className="flex h-[48px] cursor-pointer items-center whitespace-nowrap bg-ink px-[30px] text-[16px] font-semibold text-paper transition-transform duration-150 active:scale-[0.97]"
+      >
+        {t("buy")}
+      </button>
     </div>
   );
 }

@@ -27,7 +27,7 @@
 - 사이트의 모든 화면이 라임 바탕에 짙은 초록 글씨다 — 위에 흐르는 띠, 왼쪽 브랜드(서 있음)·오른쪽 사진이나 내용(스크롤). 주문서·주문·계정·약관·로그인 같은 안쪽 화면도 같은 틀(왼쪽에 큰 제목, 오른쪽에 내용)이다.
 - 색: **바탕 `paper #D2F074`(라임) · 글씨·아이콘·선 `ink #0B5C35`(짙은 초록)** 둘뿐이고 값은 `globals.css` 의 `:root` 한 곳(CSS 밖에서 쓰는 같은 값은 `constants/site.ts` 의 `BRAND_COLORS`). 뒤집는 곳(buy 버튼·흐르는 띠·현재 메뉴·완료 뱃지)은 `bg-ink text-paper`. 보조 단계(`ink-soft`·`grey`·`edge`·`line`·`studio`)는 그 둘을 섞은 값이고, 둘 밖의 색은 에러 글자 `alert #A51D12` 하나다. 화면에 색 값을 직접 적지 않는다 — 예외는 사진 위 흰 라벨·흰 바탕 제품컷의 여백, 카카오·네이버 공식 버튼, take four 이벤트의 자기 팔레트.
 - 폰트(브랜드 기준 Geist·Pretendard, 2026-11-04): Geist 는 next/font(`src/lib/fonts.ts`, [locale] 전용 — 이벤트 레이아웃은 자기 파일에서 따로 부른다. 같은 호출을 두 레이아웃에 두면 글꼴 CSS 가 합쳐져 홈이 이벤트 글꼴 조각을 미리 받는다). 한글은 Pretendard, 일본어 화면은 Pretendard JP — 둘 다 jsdelivr 동적 조각판(`src/constants/fonts.ts`). 언어별 한중일 글꼴은 `--font-cjk` 변수(globals.css). 일본어는 `palt`. 소문자 본문엔 자간 금지.
-- 로고는 헤더·푸터 모두 **검정**. SVG(`public/brand/logo-black.svg`, `logo-white.svg`) — 서랍 `브랜드/에셋/suaci_logo.zip`(PNG 01·02)과 같은 모양. 옛 손글씨 대문자 로고(`logo.png`)는 지웠다.
+- 로고: 스토어의 워드마크는 그림이 아니라 글자다(`StoreNav` 의 `.store-logo`, 글씨색 ink). 그림 파일은 사이트 잠금 화면만 쓴다(`public/brand/logo-ink.svg`, 짙은 초록). 옛 검정·흰 SVG 와 손글씨 대문자 로고는 지웠다.
 - 파비콘·아이콘은 워드마크의 `s`를 라임 바탕에 ink로(`src/app/favicon.ico`·`apple-icon.png`, 매니페스트 `public/brand/icon-{192,512}.png`). 공유 미리보기(OG)는 라임 바탕 위 짙은 초록 워드마크 + 아래 짙은 초록 띠(`src/app/opengraph-image.png`).
 - 모델: 20대 중후반 동아시아 여성, 밝고 행복한 표정(무표정 X), 포즈 반복 X. 히어로 모델(라임 니트 카디건) 컷을 레퍼런스로 유지.
 - 배경색은 스튜디오 그레이로 통일. 라임이 매번 등장하는 건 지양, 라임 **색**을 쓰는 쪽.
@@ -57,12 +57,13 @@
 - 라우트: `/` · `/take-01` · `/story` · `/lookbook`(사진이 있을 때만) · `/events` · `/checkout` · `/orders` · `/orders/[id]` · `/account` · `/account/addresses` · `/login` · `/signup` · `/password/*` · `/legal/[slug]`(terms·privacy·refund·business, 백엔드 `GET /legal/{slug}` 마크다운을 react-markdown으로, 원시 HTML 차단) · `/legal/[slug]/[version]`(개정 이력). 정책 본문은 코드에 없고 관리 툴(admin.takesuaci.com)에서 판(버전)으로 고친다. 상품목록·브랜드·장바구니는 없다(단일 SKU). `@/lib/api` seam은 지금 쓰는 메서드만 둔다(YAGNI).
 - 컴포넌트 `src/components/store/`: StoreFrame·Ticker(언어 레이아웃 — 모든 화면의 틀), StoreView(좌우 배치)·StoreNav·StoreFoot·StoreLegal·StoreLink(화면 전환), scenes·Photo·Reel·Thumbs(사진), LookbookGrid·LookMid·LookScroller, BuyButton(구매), Intro, 화면별 글(HomeMid·TakeMid·StoryPane). 안쪽 화면은 `shell/PageShell`(같은 StoreView 에 제목과 내용을 꽂는다). 색은 `.store` 범위의 `--paper`·`--ink`(globals.css) — `bg-paper`·`text-ink` 가 그 값을 따른다. 상수 `constants/product.ts`·`store.ts`.
 - 에셋: `public/image/v8/`(제품 사진 7장, 1년 캐시 `customHttp.yml` immutable — 바꿀 땐 같은 이름으로 덮지 말고 새 이름·새 폴더), `public/brand/`(하루).
+- 공용 조각 — 새로 만들기 전에 먼저 쓴다: 입력칸 `ui/InputField`(ref 도 받는다), 붉은 오류 한 줄 `ui/ErrorText`, 시트의 열고 닫기(스크롤 잠금·뒤로가기·Esc·초점) `hooks/useSheet`, 결제 준비(결제 수단·판매 막힘·테스트 결제 알림·배송 메모) `pay/usePaySetup`, 주문 화면의 상자·제목·품목 줄 `orders/orderLayout`, 큰 제목 `.store-title`.
 - 기능별 세부(결제·로그인·소셜·어댑터 모드·제품 사진 자리·출시 전 구매 차단·비밀번호 칸·회원 탈퇴·화면 공통·구매 흐름과 주문·클레임)는 `docs/site-notes.md`. 늘 싣지 않는다 — 고칠 기능 이름으로 `grep -n` 해서 그 줄만 읽는다.
 - 2026-12-08 새 시안으로 스토어 화면 교체(브랜치 `feat/redesign-split`) — 옛 v5 홈(히어로 영상·무드 갤러리·하단 사기 바)은 지웠다.
 
 ## 디자인 캔버스
 
-- claude.ai Design 아티팩트 "suaci Web": Main(1440, fluid) / Tablet / Mobile / Buy sheet / Color system 보드. 저장소와 동일한 v5 상태.
+- claude.ai Design 아티팩트 "suaci Web"(Main 1440 / Tablet / Mobile / Buy sheet / Color system 보드)는 옛 v5 디자인이다 — 지금 사이트와 다르다. 지금 기준은 이 문서와 코드.
 
 ## 도구
 
