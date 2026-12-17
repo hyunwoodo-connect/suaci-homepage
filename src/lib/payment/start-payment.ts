@@ -9,7 +9,7 @@ import { paymentEnv, type PayMethodId, type PaymentAdapter } from "./providers";
 import { isLiveClientKey } from "./toss";
 
 /** `startPayment` 입력 — 주문서·재구매 시트가 고른 수단·수량·배송지·메모 */
-export interface StartPaymentInput {
+interface StartPaymentInput {
   adapter: PaymentAdapter;
   method: PayMethodId;
   qty: number;
@@ -22,7 +22,7 @@ export interface StartPaymentInput {
 }
 
 /** 결제 시작 결과 — 결제창이 닫혔으면 빈 값, 이미 결제된 주문이면 그 id */
-export interface StartPaymentOutcome {
+interface StartPaymentOutcome {
   alreadyPaidOrderId?: string;
 }
 

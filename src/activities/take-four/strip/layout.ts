@@ -42,7 +42,7 @@ export interface CellEdge {
 }
 
 /** `cardLayout` 이 돌려주는 카드의 자리 — 네 칸과 칸마다의 가장자리 글자 */
-export interface CardLayout {
+interface CardLayout {
   /** 칸 네 개. 찍은 순서대로 왼쪽 위 → 오른쪽 위 → 왼쪽 아래 → 오른쪽 아래 */
   cells: Rect[];
   edges: CellEdge[];

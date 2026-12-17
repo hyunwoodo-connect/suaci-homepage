@@ -13,7 +13,7 @@ const JPEG_QUALITY = 0.9;
 export const STORY_HASHTAG = "#그라데이션웃음챌린지";
 
 /** 스토리 캔버스 위 글자·카드 자리(px). `storyLayout` 이 시안 값을 3배로 채운다 */
-export interface StoryLayout {
+interface StoryLayout {
   /** `take four.` 가운데 x·기준선 y */
   title: { x: number; baseline: number; size: number; letterSpacing: number };
   /** 합성 카드 자리. 시안 img(왼쪽 30·위 112·폭 300), 높이는 카드 비율대로 */

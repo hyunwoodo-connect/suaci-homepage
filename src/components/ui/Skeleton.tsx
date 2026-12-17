@@ -4,7 +4,7 @@
  * 같아야 다 불러온 뒤 화면이 튀지 않는다.
  * 화면 읽기에는 막대마다가 아니라 감싸는 쪽(role="status" + aria-label '불러오는 중…')이 한 번만 알린다.
  */
-export type SkeletonShape = "bar" | "badge" | "pill";
+type SkeletonShape = "bar" | "badge" | "pill";
 
 interface SkeletonProps {
   className?: string;

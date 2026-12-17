@@ -18,7 +18,7 @@ export default function HomeMid() {
   const freeOver = formatKRW(CHECKOUT_PRICING.freeShippingOver);
   return (
     <>
-      <h1 className="store-title m-0 font-medium leading-[0.9] tracking-[-0.04em]">{t("take")}</h1>
+      <h1 className="store-title">{t("take")}</h1>
       <ProductLine />
       <p className="m-0 mt-[4px] flex flex-wrap items-center gap-x-[10px] text-[13px] font-normal">
         <span className="num">{tb("shipping", { fee, freeOver })}</span>

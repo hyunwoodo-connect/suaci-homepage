@@ -1,5 +1,5 @@
 /** 부스 단계. ready(찰칵 전) → count(3·2·1) → flash(찰칵) → 다음 장 count … → done */
-export type BoothStep = "ready" | "count" | "flash" | "done";
+type BoothStep = "ready" | "count" | "flash" | "done";
 
 /** 촬영 상태. shot은 지금 찍는 장(0~3), 다 찍으면 4 */
 export interface BoothState {

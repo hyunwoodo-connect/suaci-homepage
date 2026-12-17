@@ -31,7 +31,7 @@ export function createWaitlistApi(baseUrl: string): WaitlistApi {
 }
 
 /** 운영에서 주소가 빠지면 남긴 척하지 않는다. 화면이 "잠시 뒤 다시"를 보인다. */
-export function createEmptyWaitlistApi(): WaitlistApi {
+function createEmptyWaitlistApi(): WaitlistApi {
   return {
     async join() {
       throw new ApiClientError("UNAVAILABLE", "waitlist backend not configured", 503);

@@ -6,7 +6,7 @@ import { SHOT_INDEXES } from "../shots";
 export const EDGE_WORDS = { top: "take four.", bottom: "suaci" } as const;
 
 /** 칸 하나의 필름 번호. 왼쪽 `▲ 11`, 오른쪽 가운데 `28`. */
-export interface EdgeNumbers {
+interface EdgeNumbers {
   frame: number;
   edge: number;
 }

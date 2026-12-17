@@ -63,7 +63,7 @@ export function createMockAdapter(deps: AdapterDeps): PaymentAdapter {
 }
 
 /** 결제창을 고르는 데 쓰는 빌드 환경 */
-export interface PaymentEnv {
+interface PaymentEnv {
   tossClientKey?: string;
   apiMode: string;
   nodeEnv: string;

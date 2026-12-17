@@ -7,7 +7,7 @@
 const MAX_EDGE = 1600;
 const QUALITIES = [0.85, 0.7, 0.55];
 /** 서버가 받는 한 장 최대 크기(suaci-api 와 같다) */
-export const CLAIM_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+const CLAIM_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 /** 한 신청에 붙일 수 있는 사진 수 */
 export const CLAIM_PHOTO_LIMIT = 3;
 

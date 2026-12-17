@@ -314,9 +314,13 @@ video {
   font-size: 17px;
   line-height: 1.4;
 }
-/* 왼쪽의 큰 제목(take 01·lookbook·play) — 한 크기. 넓은 화면은 창 높이도 같이 본다 */
+/* 왼쪽의 큰 제목(take 01·lookbook·event) — 한 모양(크기·굵기·줄 간격·자간). 넓은 화면은 창 높이도 같이 본다 */
 .store-title {
+  margin: 0;
   font-size: clamp(30px, 9vw, 44px);
+  font-weight: 500;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
 }
 .store-right {
   display: contents;

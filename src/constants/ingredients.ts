@@ -1,5 +1,5 @@
 /** 전성분 한 줄 — 한국어 표시 이름과 INCI 이름 */
-export interface Ingredient {
+interface Ingredient {
   ko: string;
   inci: string;
 }
@@ -45,7 +45,7 @@ export const INGREDIENTS: readonly Ingredient[] = [
 ];
 
 /** 향료 속 알레르기 유발 성분 — 향료와 따로 이름을 적어야 한다(화장품 표시 기준). 전성분 맨 끝에 붙인다 */
-export const FRAGRANCE_ALLERGENS: readonly Ingredient[] = [
+const FRAGRANCE_ALLERGENS: readonly Ingredient[] = [
   { ko: "리모넨", inci: "Limonene" },
   { ko: "리날룰", inci: "Linalool" },
 ];

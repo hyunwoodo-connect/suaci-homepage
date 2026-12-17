@@ -14,7 +14,6 @@
     "errorBody": "もう一度試すか、ホームからやり直してください。"
   },
   "store": {
-    "slogan": "take suaci",
     "ticker": "*take suaci — {product}*",
     "productName": "facial serum mist",
     "scent": "lime & basil scent",
@@ -247,8 +246,7 @@
     "emailRequired": "メールアドレスを入力してください。",
     "emailInvalid": "メールアドレスを確認してください。",
     "passwordRequired": "パスワードを入力してください。",
-    "nameRequired": "お名前を入力してください。",
-    "codeRequired": "認証コードを入力してください。"
+    "nameRequired": "お名前を入力してください。"
   },
   "account": {
     "title": "アカウント",

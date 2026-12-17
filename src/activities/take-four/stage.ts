@@ -1,7 +1,7 @@
 import type { EventDetail } from "@/types";
 
 /** 레코드 스위치로 켜는 기능 중 이 놀이가 아는 것. */
-export type Stage = "wall" | "entry";
+type Stage = "wall" | "entry";
 
 /**
  * 코드에 나와 있는 기능. 레코드 스위치만 켜지고 기능이 없으면 막다른 길이라, 레코드 스위치와 AND로 막는다.

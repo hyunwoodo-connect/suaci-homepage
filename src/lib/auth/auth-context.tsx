@@ -14,10 +14,10 @@ import { api } from "@/lib/api";
 import { tokenStore } from "./token-store";
 
 /** 로그인 상태. 저장된 토큰을 확인하는 동안은 `loading` 이라 로그인 화면으로 보내지 않는다 */
-export type AuthStatus = "loading" | "authenticated" | "anonymous";
+type AuthStatus = "loading" | "authenticated" | "anonymous";
 
 /** `useAuth` 가 돌려주는 값 — 지금 로그인한 사람과 로그인·로그아웃 동작 */
-export interface AuthContextValue {
+interface AuthContextValue {
   user: User | null;
   status: AuthStatus;
   /** 로그인해 있던 세션이 끝났다(토큰 만료 등) — '로그인이 풀렸어요' 안내용. 다시 로그인하거나 로그아웃하면 false */

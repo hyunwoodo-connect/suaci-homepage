@@ -4,7 +4,7 @@ import { formatKstMonthDay } from "@/lib/event-date";
 import type { EventCopy, EventDetail } from "@/types";
 
 /** 이벤트 문구에 채우는 날짜. 기간 형식은 쓰는 곳이 정하고, 발표일은 늘 KST `M월 D일`(없으면 null). */
-export interface EventDates {
+interface EventDates {
   start: string;
   end: string;
   announce: string | null;

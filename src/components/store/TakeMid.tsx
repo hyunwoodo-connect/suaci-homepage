@@ -21,7 +21,7 @@ export default function TakeMid() {
 
   return (
     <>
-      <h1 className="store-title m-0 font-medium leading-[0.9] tracking-[-0.04em]">{t("take")}</h1>
+      <h1 className="store-title">{t("take")}</h1>
       <ProductLine />
       <p className="num m-0 mt-[4px] text-[13px] font-normal">
         {tb("shipping", { fee, freeOver })}

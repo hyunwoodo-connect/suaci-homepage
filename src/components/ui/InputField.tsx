@@ -1,7 +1,7 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
 
 /**
- * 공용 인풋 — 안쪽 화면(흰 바탕). 주문서 배송지 칸과 같은 모양.
+ * 공용 인풋 — 로그인·가입·비밀번호·배송지(주문서·내 계정)가 모두 이 칸을 쓴다. 테두리는 `border-edge`(바탕 대비 3.4:1).
  * 글자는 16px(iOS 사파리는 16px 보다 작은 칸에 들어가면 화면을 확대한다).
  */
 interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -12,6 +12,8 @@ interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string | null;
   /** 칸 안 오른쪽 끝의 버튼(비밀번호 보기 등) */
   trailing?: ReactNode;
+  /** 칸 자체(초점을 옮길 때 — 배송지의 상세 주소). React 19 는 ref 를 보통 props 로 넘긴다 */
+  ref?: Ref<HTMLInputElement>;
 }
 
 export default function InputField({

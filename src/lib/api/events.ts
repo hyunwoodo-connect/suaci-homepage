@@ -35,7 +35,7 @@ export function createEventsApi(baseUrl: string): EventsApi {
 }
 
 /** 운영에서 주소가 빠져도 가짜 이벤트를 내보내지 않도록 빈 응답으로 둔다. */
-export function createEmptyEventsApi(): EventsApi {
+function createEmptyEventsApi(): EventsApi {
   return {
     async list() {
       return [];

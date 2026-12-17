@@ -11,7 +11,5 @@ export const LEGAL_SLUGS = [
 export type LegalSlug = Api.LegalSlug;
 /** 문서의 한 판. 본문은 마크다운. 시각은 `*At`=Unix ms, `*Dtm`=KST ISO */
 export type LegalVersion = Api.LegalVersionView;
-/** 개정 이력 한 줄(본문 없음) */
-export type LegalHistoryItem = Api.LegalHistoryItem;
 /** 시행 중인 판 + 시행 전 예고 판 + 게시 이력 */
 export type LegalDocument = Api.LegalDocumentView;

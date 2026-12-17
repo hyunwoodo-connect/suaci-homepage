@@ -8,7 +8,7 @@ import { useSyncExternalStore } from "react";
  */
 
 /** 허용·거부 */
-export type ConsentChoice = "granted" | "denied";
+type ConsentChoice = "granted" | "denied";
 
 const CONSENT_KEY = "suaci.consent.analytics";
 const CONSENT_EVENT = "suaci:consent";

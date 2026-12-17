@@ -13,6 +13,7 @@ import type { Address, Order, ShippingAddressSnapshot } from "@/types";
 
 import { claimErrorKey } from "./claimError";
 import { useSubmitLock } from "./useSubmitLock";
+import { ORDER_BOX, ORDER_SECTION_TITLE } from "./orderLayout";
 
 interface ShippingAddressBoxProps {
   order: Order;
@@ -40,10 +41,8 @@ export default function ShippingAddressBox({
   const [changed, setChanged] = useState(false);
 
   return (
-    <div className="border border-line p-[16px]">
-      <h2 className="m-0 mb-[12px] text-[14px] font-medium leading-[24px] text-ink">
-        {t("shippingTo")}
-      </h2>
+    <div className={ORDER_BOX}>
+      <h2 className={ORDER_SECTION_TITLE}>{t("shippingTo")}</h2>
       <p className="m-0 text-[14px] leading-[24px] text-ink">
         <b>{a.recipient}</b>
         <br />({a.zipcode}) {a.addr1} {a.addr2 ?? ""}

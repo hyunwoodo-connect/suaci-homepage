@@ -37,7 +37,7 @@ function isPreview(): boolean {
 }
 
 /** 구매를 막을지 — 판매 전이고 점검 모드가 아니면. 받기 전에는 막지 않는다(지금 판매 중인 것이 기본) */
-export interface SalesLock {
+interface SalesLock {
   locked: boolean;
   /** 판매 시작 날짜를 이 화면 언어로('1월 5일') — 시각을 모르면 없다 */
   opensOn?: string;

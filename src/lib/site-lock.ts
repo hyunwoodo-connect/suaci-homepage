@@ -40,7 +40,7 @@ export function safeNext(next: unknown): string {
 }
 
 /** 잠금 화면 언어. 사이트 로케일과 같다 */
-export type GateLocale = "ko" | "en" | "ja";
+type GateLocale = "ko" | "en" | "ja";
 
 const GATE_LOCALES: readonly GateLocale[] = ["ko", "en", "ja"];
 

@@ -32,7 +32,7 @@ export function canvasToBlob(
 }
 
 /** canvas가 쓸 글꼴 이름 둘. */
-export interface FontFamily {
+interface FontFamily {
   /** `ctx.font`용 전체 목록(`'Fraunces', 'Fraunces Fallback', serif`) */
   stack: string;
   /** `document.fonts.load`·`check`용 진짜 웹 글꼴 하나(`'Fraunces'`) */

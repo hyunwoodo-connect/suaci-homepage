@@ -16,7 +16,7 @@ import { BUSINESS } from "./site";
 type Localized = Readonly<Record<Locale, string>>;
 
 /** 고시 한 칸 — 값이 있거나, 없으면 그 사유 */
-export interface ProductNoticeRow {
+interface ProductNoticeRow {
   key: ProductNoticeKey;
   value: Localized | null;
   /** 값이 없을 때 손님에게 보이는 사유(고시 Ⅱ.3) */
@@ -39,7 +39,7 @@ export const PRODUCT_NOTICE_KEYS = [
 ] as const;
 
 /** 고시 칸 이름 */
-export type ProductNoticeKey = (typeof PRODUCT_NOTICE_KEYS)[number];
+type ProductNoticeKey = (typeof PRODUCT_NOTICE_KEYS)[number];
 
 const AFTER_STOCK: Localized = {
   ko: "상품 입고 후 표시 예정",

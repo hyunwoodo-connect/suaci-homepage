@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { EventDetail } from "@/types";
 
 /** 입구·하위 화면이 받는 요청 정보. */
-export interface RouteContext {
+interface RouteContext {
   /** 요청 UA. PC·인앱·카메라 안내를 서버에서 고른다(깜빡임 없이) */
   userAgent: string;
   /** 입구의 절대 주소(쓸 수 있는 미리보기 토큰 포함). PC QR·밖의 브라우저로 넘길 때 쓴다 */

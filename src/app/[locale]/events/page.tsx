@@ -58,7 +58,7 @@ function EventsMid() {
   const t = useTranslations("store.event");
   return (
     <>
-      <h1 className="store-title m-0 font-medium leading-[0.9] tracking-[-0.04em]">{t("title")}</h1>
+      <h1 className="store-title">{t("title")}</h1>
       <p className="store-lead">{t("body")}</p>
     </>
   );

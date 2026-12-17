@@ -1,5 +1,5 @@
 /** 공유·저장을 시도한 결과. `cancelled` 는 손님이 시트를 닫았거나 앞선 공유가 아직 열려 있을 때 */
-export type ShareResult = "shared" | "downloaded" | "cancelled";
+type ShareResult = "shared" | "downloaded" | "cancelled";
 
 /**
  * 파일 공유가 되는 폰이면 공유 시트, 아니면(PC 크롬·구형 브라우저) 내려받기.

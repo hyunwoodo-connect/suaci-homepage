@@ -16,6 +16,7 @@ import { claimStatusKey, claimStatusTone } from "./claimStatus";
 import TrackingLine from "./TrackingLine";
 import { useReturnAddress } from "./useReturnAddress";
 import { useSubmitLock } from "./useSubmitLock";
+import { ORDER_BOX, ORDER_SECTION_TITLE } from "./orderLayout";
 
 interface ClaimHistoryProps {
   claims: Claim[];
@@ -51,10 +52,8 @@ export default function ClaimHistory({ claims, items, onChanged }: ClaimHistoryP
   if (claims.length === 0) return null;
 
   return (
-    <section className="mb-[28px] border border-line p-[16px] pb-0">
-      <h2 className="m-0 mb-[12px] text-[14px] font-medium leading-[24px] text-ink">
-        {tc("historyTitle")}
-      </h2>
+    <section className={`mb-[28px] pb-0 ${ORDER_BOX}`}>
+      <h2 className={ORDER_SECTION_TITLE}>{tc("historyTitle")}</h2>
       <ul className="m-0 list-none p-0">
         {claims.map((c) => (
           <ClaimRow

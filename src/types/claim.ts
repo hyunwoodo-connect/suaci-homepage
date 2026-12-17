@@ -8,8 +8,6 @@ export type ClaimFormType = Exclude<ClaimType, "compensation">;
 export type ReturnReason = Api.ReturnReason;
 /** 교환 사유 — 회사 탓만(단순 변심은 반품 후 새 주문) */
 export type ExchangeReason = Api.CustomerExchangeReason;
-/** 클레임에 걸린 주문 줄 */
-export type ClaimLine = Api.ClaimLine;
 /** 취소·반품·교환 한 건 */
 export type Claim = Api.ClaimView;
 /** 발송 전 취소 요청 */

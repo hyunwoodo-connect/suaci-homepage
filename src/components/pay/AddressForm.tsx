@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { formatPhoneInput, isValidPhone } from "@/lib/checkout/phone";
 import type { CreateAddressRequest } from "@/types";
 import Button from "@/components/ui/Button";
+import InputField from "@/components/ui/InputField";
 
 interface AddressFormProps {
   onSubmit: (r: CreateAddressRequest) => Promise<void>;
@@ -126,54 +127,39 @@ export default function AddressForm({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-[16px]">
       {withLabel && (
-        <Field label={t("label")}>
-          {(id) => (
-            <input
-              id={id}
-              value={label}
-              onChange={(e) => {
-                setLabel(e.target.value);
-              }}
-              maxLength={LABEL_MAX}
-              placeholder={t("labelPlaceholder")}
-              autoComplete="off"
-              className="w-full border border-line px-[12px] py-[11px] text-[16px]"
-            />
-          )}
-        </Field>
+        <InputField
+          label={t("label")}
+          value={label}
+          onChange={(e) => {
+            setLabel(e.target.value);
+          }}
+          maxLength={LABEL_MAX}
+          placeholder={t("labelPlaceholder")}
+          autoComplete="off"
+        />
       )}
-      <Field label={t("recipient")}>
-        {(id) => (
-          <input
-            id={id}
-            value={recipient}
-            onChange={(e) => {
-              setRecipient(e.target.value);
-            }}
-            required
-            autoComplete="name"
-            className="w-full border border-line px-[12px] py-[11px] text-[16px]"
-          />
-        )}
-      </Field>
-      <Field label={t("phone")}>
-        {(id) => (
-          <input
-            id={id}
-            value={phone}
-            onChange={(e) => {
-              const formattedPhone = formatPhoneInput(e.target.value);
-              setPhone(formattedPhone);
-            }}
-            required
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            placeholder="010-"
-            className="w-full border border-line px-[12px] py-[11px] text-[16px]"
-          />
-        )}
-      </Field>
+      <InputField
+        label={t("recipient")}
+        value={recipient}
+        onChange={(e) => {
+          setRecipient(e.target.value);
+        }}
+        required
+        autoComplete="name"
+      />
+      <InputField
+        label={t("phone")}
+        value={phone}
+        onChange={(e) => {
+          const formattedPhone = formatPhoneInput(e.target.value);
+          setPhone(formattedPhone);
+        }}
+        required
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        placeholder="010-"
+      />
 
       {/* 주소 찾기 — 레이어가 항상 보인다(고르면 값이 채워진다) */}
       {!picked && (
@@ -187,21 +173,16 @@ export default function AddressForm({
           ({zipcode}) {addr1}
         </p>
       )}
-      <Field label={t("detail")}>
-        {(id) => (
-          <input
-            id={id}
-            ref={detailRef}
-            value={addr2}
-            onChange={(e) => {
-              setAddr2(e.target.value);
-            }}
-            placeholder={t("detailPlaceholder")}
-            autoComplete="address-line2"
-            className="w-full border border-line px-[12px] py-[11px] text-[16px]"
-          />
-        )}
-      </Field>
+      <InputField
+        ref={detailRef}
+        label={t("detail")}
+        value={addr2}
+        onChange={(e) => {
+          setAddr2(e.target.value);
+        }}
+        placeholder={t("detailPlaceholder")}
+        autoComplete="address-line2"
+      />
 
       <label className="flex min-h-[44px] cursor-pointer items-center gap-[10px] text-[14px]">
         <input
@@ -224,21 +205,5 @@ export default function AddressForm({
         {submitLabel}
       </Button>
     </form>
-  );
-}
-
-/* ─── 하위 컴포넌트 ─────────────────────────── */
-
-let fieldSeq = 0;
-
-function Field({ label, children }: { label: string; children: (id: string) => React.ReactNode }) {
-  const [id] = useState(() => `af-${String(++fieldSeq)}`);
-  return (
-    <div>
-      <label htmlFor={id} className="mb-[6px] block text-[13px] text-grey">
-        {label}
-      </label>
-      {children(id)}
-    </div>
   );
 }

@@ -33,7 +33,7 @@ const CLAIM_STATUS_TONE = {
 } as const satisfies { [T in ClaimType]: Record<ClaimStatusByType[T], BadgeTone> };
 
 /** 메시지 `claims` 아래 상태 이름 키 — 그 종류에 있는 상태만(없는 짝의 문구는 두지 않는다) */
-export type ClaimStatusKey = {
+type ClaimStatusKey = {
   [T in ClaimType]: `status.${T}.${ClaimStatusByType[T]}`;
 }[ClaimType];
 

@@ -3,7 +3,7 @@ import { ApiClientError } from "../errors";
 import { tokenStore } from "@/lib/auth/token-store";
 
 /** 요청 옵션. `auth` 를 켜면 로그인 토큰을 붙인다 */
-export interface RequestOpts {
+interface RequestOpts {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   /** 기본 Content-Type에 더해 보낼 헤더(예: `X-Device-Token`) */

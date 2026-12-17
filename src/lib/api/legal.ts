@@ -38,7 +38,7 @@ export function createLegalApi(baseUrl: string): LegalApi {
 }
 
 /** 운영에서 주소가 빠져도 가짜 약관을 내보내지 않도록 빈 응답으로 둔다. */
-export function createEmptyLegalApi(): LegalApi {
+function createEmptyLegalApi(): LegalApi {
   return {
     async get() {
       return null;

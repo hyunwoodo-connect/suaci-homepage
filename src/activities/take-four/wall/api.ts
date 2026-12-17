@@ -25,13 +25,13 @@ export interface UploadTarget {
 }
 
 /** 네컷을 만든 응답 — 새 id 와 사진을 올릴 자리 둘(원본·썸네일) */
-export interface CreatedStrip {
+interface CreatedStrip {
   stripId: string;
   uploads: { original: UploadTarget; thumb: UploadTarget };
 }
 
 /** 벽 목록 한 쪽. `cursor` 가 null 이면 더 부를 쪽이 없다 */
-export interface WallPage {
+interface WallPage {
   items: StripView[];
   cursor: string | null;
 }
@@ -116,7 +116,7 @@ export function createWallApi(baseUrl: string): WallApi {
 }
 
 /** 운영에서 주소가 빠지면 빈 벽 — 가짜 네컷을 보이거나 받지 않는다. */
-export function createEmptyWallApi(): WallApi {
+function createEmptyWallApi(): WallApi {
   const unavailable = async (): Promise<never> => {
     throw new ApiClientError("WALL_UNAVAILABLE", "벽을 열 수 없어요", 503);
   };

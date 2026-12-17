@@ -71,7 +71,7 @@ export function isSocialProvider(value: unknown): value is SocialProvider {
 }
 
 /** 소셜 로그인 어댑터 모드 — `live` 실제 로그인, `mock` 앱 안 동의 화면, `off` 버튼을 뺀다 */
-export type SocialMode = "live" | "mock" | "off";
+type SocialMode = "live" | "mock" | "off";
 
 /** 지금 쓸 소셜 로그인 어댑터 — 실키+실서버(live) > 목업(개발·mock 모드) > 꺼짐(운영 실서버) */
 export function socialMode(env: {
@@ -111,7 +111,7 @@ export function takeLoginState(state: string | null): { next: string } | null {
 }
 
 /** 같은 사이트 경로인가 — `/` 로 시작하고 `//` 가 아니며, 브라우저가 `/` 로 읽는 `\\`·지워 버리는 제어 문자(탭·줄바꿈)가 없다 */
-export function isSameSitePath(path: string): boolean {
+function isSameSitePath(path: string): boolean {
   // `/\evil.com`·`/\t/evil.com` 은 브라우저 URL 파서에서 `//evil.com` 이 된다(다른 사이트로 나간다)
   return path.startsWith("/") && !path.startsWith("//") && !/[\\\u0000-\u001f\u007f]/.test(path);
 }

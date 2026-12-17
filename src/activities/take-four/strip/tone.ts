@@ -2,7 +2,7 @@
  * 시안 촬영 화면의 사진 톤. 미리보기는 CSS filter로, 저장 카드는 같은 계산을 픽셀에 직접 한다 —
  * 사파리 canvas엔 `ctx.filter`가 없어서다. 순서는 CSS와 같다(채도 → 대비 → 밝기, sRGB).
  */
-export const FILM_TONE = { saturate: 0.9, contrast: 0.94, brightness: 1.04 } as const;
+const FILM_TONE = { saturate: 0.9, contrast: 0.94, brightness: 1.04 } as const;
 
 /** 미리보기 `<video>`에 거는 CSS filter */
 export const FILM_TONE_CSS = `saturate(${FILM_TONE.saturate}) contrast(${FILM_TONE.contrast}) brightness(${FILM_TONE.brightness})`;

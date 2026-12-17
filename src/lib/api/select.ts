@@ -1,5 +1,5 @@
 /** 한 API의 세 구현. live는 백엔드 주소로 만든다. */
-export interface ApiImpls<T> {
+interface ApiImpls<T> {
   live: (baseUrl: string) => T;
   /** 로컬 개발·테스트 대역 */
   mock: () => T;

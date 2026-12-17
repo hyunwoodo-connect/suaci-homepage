@@ -52,7 +52,7 @@ export function trackBeginCheckout(value: number, quantity: number): void {
 const PURCHASE_SENT_KEY = "suaci.analytics.purchased";
 
 /** 결제를 마친 주문 한 건. 같은 주문은 이 브라우저에서 한 번만 보낸다(완료 화면 새로고침) */
-export interface PurchaseEvent {
+interface PurchaseEvent {
   orderNo: string;
   value: number;
   quantity: number;
