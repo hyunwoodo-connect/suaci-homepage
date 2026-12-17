@@ -10,6 +10,7 @@ import { routing } from "@/i18n/routing";
 import Button from "@/components/ui/Button";
 import InputField from "@/components/ui/InputField";
 import PasswordField from "@/components/ui/PasswordField";
+import ErrorText from "@/components/ui/ErrorText";
 import PageShell from "@/components/shell/PageShell";
 import ConsentChecks from "@/components/auth/ConsentChecks";
 import { api, ApiClientError } from "@/lib/api";
@@ -191,7 +192,7 @@ function SignupBody() {
             <div className="mt-[8px]">
               <ConsentChecks value={consents} onChange={setConsents} />
             </div>
-            {error && <ErrorNote text={error} />}
+            {error && <ErrorText>{error}</ErrorText>}
             <Button type="submit" disabled={busy} className="mt-[4px]">
               {t("submitSignup")}
             </Button>
@@ -210,7 +211,7 @@ function SignupBody() {
                 setCode(e.target.value);
               }}
             />
-            {error && <ErrorNote text={error} />}
+            {error && <ErrorText>{error}</ErrorText>}
             <Button type="submit" disabled={busy} className="mt-[4px]">
               {t("submitConfirm")}
             </Button>
@@ -228,13 +229,5 @@ function SignupBody() {
         </p>
       </div>
     </PageShell>
-  );
-}
-
-function ErrorNote({ text }: { text: string }) {
-  return (
-    <p role="alert" className="m-0 text-[13px] text-alert">
-      {text}
-    </p>
   );
 }

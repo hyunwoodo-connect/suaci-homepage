@@ -9,6 +9,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import Button from "@/components/ui/Button";
 import InputField from "@/components/ui/InputField";
 import PasswordField from "@/components/ui/PasswordField";
+import ErrorText from "@/components/ui/ErrorText";
 import PageShell from "@/components/shell/PageShell";
 import SocialLoginButtons from "@/components/auth/SocialLoginButtons";
 import {
@@ -165,11 +166,7 @@ function LoginBody() {
                     setPasswordMissing(false);
                   }}
                 />
-                {hasError && (
-                  <p role="alert" className="m-0 text-[13px] text-alert">
-                    {t("loginError")}
-                  </p>
-                )}
+                {hasError && <ErrorText>{t("loginError")}</ErrorText>}
                 <Button type="submit" disabled={busy} className="mt-[4px]">
                   {t("submitLogin")}
                 </Button>

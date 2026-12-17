@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
+import ErrorText from "@/components/ui/ErrorText";
 import { api } from "@/lib/api";
 import { canWithdraw, isAwaitingItem } from "@/lib/claims/rules";
 import { formatDateKST, formatKRW, itemName } from "@/lib/format";
@@ -195,9 +196,9 @@ function ClaimRow({
         </p>
       )}
       {error && (
-        <p role="alert" className="m-0 mt-[10px] text-[14px] text-alert">
+        <ErrorText size="md" className="m-0 mt-[10px]">
           {error}
-        </p>
+        </ErrorText>
       )}
       {canWithdraw(c) && <WithdrawControl claim={c} onChanged={onChanged} onError={setError} />}
     </li>

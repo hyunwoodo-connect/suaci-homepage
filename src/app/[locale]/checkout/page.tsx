@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -14,29 +14,25 @@ import MethodPicker from "@/components/pay/MethodPicker";
 import OrderTotals from "@/components/pay/OrderTotals";
 import { CHIP, CHIP_OFF } from "@/components/pay/chip";
 import { orderErrorKey } from "@/components/pay/orderError";
-import { DELIVERY_MEMOS, displayTotal } from "@/constants/checkout";
+import { usePaySetup } from "@/components/pay/usePaySetup";
+import { displayTotal } from "@/constants/checkout";
 import { PRODUCT } from "@/constants/product";
 import { api, isAuthRequired } from "@/lib/api";
 import { useAuth } from "@/lib/auth/auth-context";
 import { readLastProvider } from "@/lib/auth/social";
 import { addressName } from "@/lib/checkout/address";
-import { readSavedMemo } from "@/lib/checkout/memo";
 import { formatKRW } from "@/lib/format";
 import { readPendingOrder } from "@/lib/payment/pending";
 import {
   adapterFor,
-  availableMethods,
-  browserPaymentAdapters,
   defaultMethod,
-  paymentEnv,
   PREVIEW_METHODS,
   type PayMethodId,
 } from "@/lib/payment/providers";
-import { useSalesLock } from "@/lib/sales/sales-lock";
 import { startPayment } from "@/lib/payment/start-payment";
-import { isTestClientKey } from "@/lib/payment/toss";
 import type { Address, CreateAddressRequest } from "@/types";
 import Button from "@/components/ui/Button";
+import ErrorText from "@/components/ui/ErrorText";
 
 /**
  * 주문서 — 첫 구매·배송지 변경용 한 화면(스펙 §2 C). 배송지(없으면 Daum 레이어로 바로 만들기) →
@@ -86,8 +82,6 @@ function CheckoutBody() {
   const [overrideId, setOverrideId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [method, setMethod] = useState<PayMethodId>("CARD");
-  const [memo, setMemo] = useState<string>(DELIVERY_MEMOS[0]);
-  const [customMemo, setCustomMemo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
@@ -117,20 +111,12 @@ function CheckoutBody() {
     if (status === "authenticated") refreshAddresses();
   }, [status, refreshAddresses]);
 
-  const adapters = useMemo(() => browserPaymentAdapters(), []);
-  const methods = useMemo(() => availableMethods(adapters), [adapters]);
+  // 결제 수단·판매 막힘·테스트 결제 알림·배송 메모는 재구매 시트와 같은 준비를 쓴다
+  const { adapters, methods, salesLock, ready, lockedLabel, isTestPayment, memo, memoPicker } =
+    usePaySetup();
 
-  // 저장한 메모·기본 수단 — 재구매 시트와 같은 규칙(지난 수단 → 로그인 프로바이더 페이 → 카드, 지금 열린 수단 안에서).
+  // 기본 수단 — 재구매 시트와 같은 규칙(지난 수단 → 로그인 프로바이더 페이 → 카드, 지금 열린 수단 안에서).
   // 두 화면의 기본이 다르면 손님이 어느 쪽으로 결제되는지 모른다(UX 리뷰 D2). 지난 수단을 못 읽으면 없는 것으로
-  useEffect(() => {
-    Promise.resolve().then(() => {
-      const saved = readSavedMemo();
-      if (saved) {
-        setMemo(saved.memo);
-        if (saved.isCustom) setCustomMemo(true);
-      }
-    });
-  }, []);
   useEffect(() => {
     if (status !== "authenticated") return;
     const loginProvider = readLastProvider();
@@ -147,15 +133,6 @@ function CheckoutBody() {
         setMethod(initialMethod);
       });
   }, [status, methods]);
-  // 출시 전 구매 차단(#286) — 막혀 있으면 결제 버튼을 '출시 예정'(시작 날짜를 알면 그 날짜)으로 막는다(서버도 막는다)
-  const salesLock = useSalesLock();
-  const ready = adapters.length > 0 && !salesLock.locked;
-  const lockedLabel = salesLock.opensOn
-    ? tp("bar.salesStartsOn", { date: salesLock.opensOn })
-    : tp("bar.comingSoon");
-  const { tossClientKey } = paymentEnv();
-  // 카드 심사 동안 운영도 토스 테스트 키로 연다 — 손님이 실제로 산 줄 알지 않게 알린다
-  const isTestPayment = isTestClientKey(tossClientKey);
 
   const defaultId = (addresses.find((a) => a.isDefault) ?? addresses[0])?.addressId ?? null;
   const selectedId =
@@ -301,19 +278,7 @@ function CheckoutBody() {
         {/* ── 배송 메모 ── */}
         <section>
           <SectionLabel>{tp("sheet.memo")}</SectionLabel>
-          <MemoPicker
-            memo={memo}
-            isCustom={customMemo}
-            onPick={(m) => {
-              setMemo(m);
-              setCustomMemo(false);
-            }}
-            onCustom={() => {
-              setCustomMemo(true);
-              setMemo("");
-            }}
-            onType={setMemo}
-          />
+          <MemoPicker {...memoPicker} />
         </section>
 
         {/* ── 결제수단 ── */}
@@ -348,11 +313,7 @@ function CheckoutBody() {
         <section>
           <OrderTotals qty={qty} className="mb-[16px]" />
           <ReturnNotice className="mb-[14px]" />
-          {note && (
-            <p role="alert" className="mb-[14px] text-[13px] text-alert">
-              {note}
-            </p>
-          )}
+          {note && <ErrorText className="mb-[14px]">{note}</ErrorText>}
           <Button
             type="button"
             onClick={() => {

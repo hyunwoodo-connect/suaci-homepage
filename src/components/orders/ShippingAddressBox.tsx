@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 
 import Button from "@/components/ui/Button";
 import ButtonLink from "@/components/ui/ButtonLink";
+import ErrorText from "@/components/ui/ErrorText";
 import { BUSINESS } from "@/constants/site";
 import { api } from "@/lib/api";
 import { canChangeShippingAddress } from "@/lib/claims/rules";
@@ -161,11 +162,7 @@ function AddressPicker({ order, onClose, onChanged, onFailed }: AddressPickerPro
 
   return (
     <div className="mt-[16px] flex flex-col gap-[12px] border-t border-line pt-[16px]">
-      {error && (
-        <p role="alert" className="m-0 text-[14px] text-alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText size="md">{error}</ErrorText>}
       {loadFailed ? (
         <p role="alert" className="m-0 text-[14px] text-ink">
           {t("addressLoadError")}

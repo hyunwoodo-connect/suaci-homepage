@@ -10,6 +10,7 @@ import InputField from "@/components/ui/InputField";
 import PageShell from "@/components/shell/PageShell";
 import { api } from "@/lib/api";
 import ButtonLink from "@/components/ui/ButtonLink";
+import ErrorText from "@/components/ui/ErrorText";
 
 /**
  * 비밀번호 찾기(forgotPassword).
@@ -70,11 +71,7 @@ export default function ForgotPasswordPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
-              {error && (
-                <p role="alert" className="m-0 text-[13px] text-alert">
-                  {error}
-                </p>
-              )}
+              {error && <ErrorText>{error}</ErrorText>}
               <Button type="submit" disabled={busy} className="mt-[4px]">
                 {t("submitForgot")}
               </Button>

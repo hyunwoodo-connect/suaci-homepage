@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { useTranslations } from "next-intl";
 
@@ -9,9 +9,8 @@ import { useSubmitLock } from "@/components/orders/useSubmitLock";
 import Button from "@/components/ui/Button";
 import ButtonLink from "@/components/ui/ButtonLink";
 import CloseButton from "@/components/ui/CloseButton";
-import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
-import { useCloseOnBack } from "@/hooks/useCloseOnBack";
-import { useFocusTrap } from "@/hooks/useFocusTrap";
+import ErrorText from "@/components/ui/ErrorText";
+import { useSheet } from "@/hooks/useSheet";
 import { ApiClientError, isAuthRequired } from "@/lib/api";
 import { useAuth } from "@/lib/auth/auth-context";
 import { clearSavedMemo } from "@/lib/checkout/memo";
@@ -45,22 +44,10 @@ export default function WithdrawSheet({ onClose, onWithdrawn }: WithdrawSheetPro
   const [isDone, setIsDone] = useState(false);
   const isLocked = busy || isDone;
 
-  useBodyScrollLock(true);
-  const close = useCloseOnBack(true, () => {
+  // 보내는 중이거나 탈퇴가 끝난 뒤에는 닫지 않는다
+  const { close, panelRef } = useSheet(() => {
     if (!isLocked) onClose();
   });
-  const panelRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(panelRef);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [close]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,11 +140,7 @@ export default function WithdrawSheet({ onClose, onWithdrawn }: WithdrawSheetPro
               </label>
             </div>
 
-            {problem === "failed" && (
-              <p role="alert" className="m-0 text-[14px] text-alert">
-                {t("error")}
-              </p>
-            )}
+            {problem === "failed" && <ErrorText size="md">{t("error")}</ErrorText>}
 
             <Button
               type="submit"

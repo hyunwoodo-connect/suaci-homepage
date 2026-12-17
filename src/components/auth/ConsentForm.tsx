@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import Button from "@/components/ui/Button";
 import InputField from "@/components/ui/InputField";
+import ErrorText from "@/components/ui/ErrorText";
 import ConsentChecks from "@/components/auth/ConsentChecks";
 import SocialLoginButtons from "@/components/auth/SocialLoginButtons";
 import { api } from "@/lib/api";
@@ -98,11 +99,7 @@ export default function ConsentForm({ stash }: ConsentFormProps) {
           if (error === "required" && v.terms && v.privacy && v.age) setError(null);
         }}
       />
-      {error === "required" && (
-        <p role="alert" className="m-0 text-[13px] text-alert">
-          {t("required")}
-        </p>
-      )}
+      {error === "required" && <ErrorText>{t("required")}</ErrorText>}
       <Button type="submit" disabled={busy}>
         {busy ? t("working") : t("submit")}
       </Button>

@@ -1,40 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useTranslations } from "next-intl";
 
 import { useRouter } from "@/i18n/navigation";
-import { DELIVERY_MEMOS, displayTotal } from "@/constants/checkout";
+import { displayTotal } from "@/constants/checkout";
 import ReturnNotice from "@/components/legal/ReturnNotice";
 import MemoPicker, { memoLabel } from "@/components/pay/MemoPicker";
 import MethodPicker from "@/components/pay/MethodPicker";
 import OrderTotals from "@/components/pay/OrderTotals";
 import { CHIP_OFF, CHIP_ON } from "@/components/pay/chip";
 import { orderErrorKey } from "@/components/pay/orderError";
-import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
-import { useCloseOnBack } from "@/hooks/useCloseOnBack";
-import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { usePaySetup } from "@/components/pay/usePaySetup";
 import { api, isAuthRequired } from "@/lib/api";
 import { useAuth } from "@/lib/auth/auth-context";
 import { readLastProvider } from "@/lib/auth/social";
 import { addressName } from "@/lib/checkout/address";
-import { readSavedMemo } from "@/lib/checkout/memo";
 import { formatKRW } from "@/lib/format";
-import {
-  adapterFor,
-  availableMethods,
-  browserPaymentAdapters,
-  defaultMethod,
-  paymentEnv,
-  type PayMethodId,
-} from "@/lib/payment/providers";
-import { useSalesLock } from "@/lib/sales/sales-lock";
+import { adapterFor, defaultMethod, type PayMethodId } from "@/lib/payment/providers";
 import { startPayment } from "@/lib/payment/start-payment";
-import { isTestClientKey } from "@/lib/payment/toss";
 import type { Address, CheckoutDefaults } from "@/types";
 import Button from "@/components/ui/Button";
 import CloseButton from "@/components/ui/CloseButton";
+import ErrorText from "@/components/ui/ErrorText";
+import { useSheet } from "@/hooks/useSheet";
 
 interface ReBuySheetProps {
   qty: number;
@@ -55,8 +45,6 @@ export default function ReBuySheet({ qty, defaults, onClose }: ReBuySheetProps) 
   const { user, recheckSession } = useAuth();
 
   const [method, setMethod] = useState<PayMethodId>("CARD");
-  const [memo, setMemo] = useState<string>(DELIVERY_MEMOS[0]);
-  const [customMemo, setCustomMemo] = useState(false);
   const [pickMethod, setPickMethod] = useState(false);
   const [pickMemo, setPickMemo] = useState(false);
   // 배송지 바꾸기 — 시트 안에서 저장된 배송지 중 고른다(주문서로 넘어가면 흐름이 끊긴다, UX 리뷰 D3). 새 주소는 주문서에서
@@ -68,31 +56,16 @@ export default function ReBuySheet({ qty, defaults, onClose }: ReBuySheetProps) 
   const [note, setNote] = useState<string | null>(null);
   // 결제를 시작하지 못한 이유 — 주문서와 같은 문구
   const [error, setError] = useState<string | null>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  // 닫히면 초점이 연 버튼(구매하기)으로 돌아간다
+  const { close, panelRef } = useSheet(onClose);
 
-  useBodyScrollLock(true);
+  // 결제 수단·판매 막힘·테스트 결제 알림·배송 메모는 주문서와 같은 준비를 쓴다
+  const { adapters, methods, salesLock, ready, lockedLabel, isTestPayment, memo, memoPicker } =
+    usePaySetup();
 
-  // 어댑터 목록 — 토스 클라이언트 키가 있으면 토스 결제창, 개발·목업이면 목업
-  const adapters = useMemo(() => browserPaymentAdapters(), []);
-  const methods = useMemo(() => availableMethods(adapters), [adapters]);
-  // 출시 전 구매 차단(#286) — 막혀 있으면 결제 버튼을 '출시 예정'(시작 날짜를 알면 그 날짜)으로 막는다(서버도 막는다)
-  const salesLock = useSalesLock();
-  const ready = adapters.length > 0 && !salesLock.locked;
-  const lockedLabel = salesLock.opensOn
-    ? tPay("bar.salesStartsOn", { date: salesLock.opensOn })
-    : tPay("bar.comingSoon");
-  const { tossClientKey } = paymentEnv();
-  // 카드 심사 동안 운영도 토스 테스트 키로 연다 — 손님이 실제로 산 줄 알지 않게 알린다
-  const isTestPayment = isTestClientKey(tossClientKey);
-
-  // 저장된 메모·기본 수단은 마운트 뒤에 읽는다(렌더 중 storage 접근 금지, setState 는 .then 안 — 린트)
+  // 기본 수단은 마운트 뒤에 정한다(렌더 중 storage 접근 금지, setState 는 .then 안 — 린트)
   useEffect(() => {
     Promise.resolve().then(() => {
-      const saved = readSavedMemo();
-      if (saved) {
-        setMemo(saved.memo);
-        if (saved.isCustom) setCustomMemo(true);
-      }
       const loginProvider = readLastProvider();
       const initialMethod = defaultMethod({
         lastPaymentMethod: defaults.lastPaymentMethod,
@@ -102,20 +75,6 @@ export default function ReBuySheet({ qty, defaults, onClose }: ReBuySheetProps) 
       setMethod(initialMethod);
     });
   }, [defaults.lastPaymentMethod, methods]);
-
-  const close = useCloseOnBack(true, onClose);
-  // 열리면 시트로 초점, Tab 은 시트 안에서만, 닫히면 연 버튼으로(UX 리뷰 H1)
-  useFocusTrap(panelRef);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [close]);
 
   const total = displayTotal(qty);
   const totalLabel = formatKRW(total);
@@ -205,9 +164,7 @@ export default function ReBuySheet({ qty, defaults, onClose }: ReBuySheetProps) 
           {address ? `${address.addr1} ${address.addr2 ?? ""} · ${address.recipient}` : ""}
         </SheetRow>
         {addressLoadFailed && (
-          <p role="alert" className="-mt-[8px] m-0 text-[13px] text-alert">
-            {t("addressLoadFailed")}
-          </p>
+          <ErrorText className="-mt-[8px] m-0">{t("addressLoadFailed")}</ErrorText>
         )}
         {pickAddress && (
           <AddressPicker
@@ -251,21 +208,7 @@ export default function ReBuySheet({ qty, defaults, onClose }: ReBuySheetProps) 
         >
           {memoLabel(memo, tPay)}
         </SheetRow>
-        {pickMemo && (
-          <MemoPicker
-            memo={memo}
-            isCustom={customMemo}
-            onPick={(m) => {
-              setMemo(m);
-              setCustomMemo(false);
-            }}
-            onCustom={() => {
-              setCustomMemo(true);
-              setMemo("");
-            }}
-            onType={setMemo}
-          />
-        )}
+        {pickMemo && <MemoPicker {...memoPicker} />}
 
         {method === "BRANDPAY" && (
           <p className="m-0 text-[13px] text-grey">{tPay("checkout.brandpayHint")}</p>

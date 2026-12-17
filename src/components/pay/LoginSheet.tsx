@@ -1,15 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-
 import { useTranslations } from "next-intl";
 
 import SocialLoginButtons from "@/components/auth/SocialLoginButtons";
 import ButtonLink from "@/components/ui/ButtonLink";
 import CloseButton from "@/components/ui/CloseButton";
-import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
-import { useCloseOnBack } from "@/hooks/useCloseOnBack";
-import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useSheet } from "@/hooks/useSheet";
 
 interface LoginSheetProps {
   /** 로그인 뒤 돌아갈 경로(구매 이어가기) */
@@ -25,21 +21,8 @@ export default function LoginSheet({ next, onClose }: LoginSheetProps) {
   const t = useTranslations("pay.login");
   const tc = useTranslations("common");
   const ta = useTranslations("auth");
-  useBodyScrollLock(true);
-  const close = useCloseOnBack(true, onClose);
-  // 열리면 시트로 초점, Tab 은 시트 안에서만, 닫히면 '구매하기'로 돌아간다(UX 리뷰 H1)
-  const panelRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(panelRef);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [close]);
+  // 닫히면 초점이 '구매하기'로 돌아간다
+  const { close, panelRef } = useSheet(onClose);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:justify-start md:pl-[20px]">

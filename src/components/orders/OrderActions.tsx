@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 import Button from "@/components/ui/Button";
+import ErrorText from "@/components/ui/ErrorText";
 import { BUSINESS } from "@/constants/site";
 import { api, ApiClientError } from "@/lib/api";
 import { canRequestAfterDelivery, canRequestCancel, isShippedPaid } from "@/lib/claims/rules";
@@ -119,7 +120,7 @@ export default function OrderActions({ order, claims, reload }: OrderActionsProp
         {showInTransitNote && (
           <p className="m-0 text-[14px] leading-[1.6] text-ink">{t("shippedNoCancel")}</p>
         )}
-        {error && <ErrorNote text={error} />}
+        {error && <ErrorText size="md">{error}</ErrorText>}
 
         {/* 결제 대기 주문의 취소는 보조 — 주 버튼은 위 '이 주문 결제하기'(UX 리뷰 E3) */}
         {canCancel &&
@@ -236,14 +237,6 @@ function ContactNote() {
           </a>
         ),
       })}
-    </p>
-  );
-}
-
-function ErrorNote({ text }: { text: string }) {
-  return (
-    <p role="alert" className="m-0 text-[14px] text-alert">
-      {text}
     </p>
   );
 }

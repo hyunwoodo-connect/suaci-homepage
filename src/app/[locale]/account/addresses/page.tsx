@@ -11,6 +11,7 @@ import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import ButtonLink from "@/components/ui/ButtonLink";
 import Skeleton from "@/components/ui/Skeleton";
+import ErrorText from "@/components/ui/ErrorText";
 import { addressName } from "@/lib/checkout/address";
 import { api, isAuthRequired } from "@/lib/api";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -109,11 +110,7 @@ export default function AddressesPage() {
   return (
     <PageShell title={t("title")} meta={t("meta")}>
       <div className="flex max-w-[560px] flex-col gap-[24px]">
-        {note && (
-          <p role="alert" className="m-0 text-[13px] text-alert">
-            {note}
-          </p>
-        )}
+        {note && <ErrorText>{note}</ErrorText>}
 
         {(status === "loading" || (items === null && !loadFailed)) && (
           <AddressesSkeleton label={tc("loading")} />

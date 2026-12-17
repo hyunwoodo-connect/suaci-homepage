@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 import Button from "@/components/ui/Button";
+import ErrorText from "@/components/ui/ErrorText";
 import { api } from "@/lib/api";
 import { remainingQty } from "@/lib/claims/rules";
 import { formatKRW } from "@/lib/format";
@@ -111,11 +112,7 @@ export default function CancelRequestForm({
       onSubmit={handleSubmit}
       className="flex flex-col gap-[20px] border-t border-line pt-[16px]"
     >
-      {error && (
-        <p role="alert" className="m-0 text-[14px] text-alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText size="md">{error}</ErrorText>}
 
       <ReasonPicker
         legend={tc("formTitle")}

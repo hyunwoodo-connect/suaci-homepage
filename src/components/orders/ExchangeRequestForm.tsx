@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { useTranslations } from "next-intl";
 
 import Button from "@/components/ui/Button";
+import ErrorText from "@/components/ui/ErrorText";
 import { BUSINESS } from "@/constants/site";
 import { api } from "@/lib/api";
 import { EXCHANGE_REASONS, remainingQty } from "@/lib/claims/rules";
@@ -52,8 +53,6 @@ export default function ExchangeRequestForm({
   const [error, setError] = useState<string | null>(null);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   const [photosBusy, setPhotosBusy] = useState(false);
-  const handlePhotos = useCallback((ids: string[]) => setPhotoIds(ids), []);
-  const handlePhotosBusy = useCallback((isBusy: boolean) => setPhotosBusy(isBusy), []);
   const left = remainingQty(order, claims);
   const pick = useLineSelection(order, left);
 
@@ -86,11 +85,7 @@ export default function ExchangeRequestForm({
       onSubmit={handleSubmit}
       className="flex flex-col gap-[20px] border-t border-line pt-[16px]"
     >
-      {error && (
-        <p role="alert" className="m-0 text-[14px] text-alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText size="md">{error}</ErrorText>}
 
       <ReasonPicker
         legend={t("formTitle")}
@@ -121,11 +116,7 @@ export default function ExchangeRequestForm({
         onChange={setDetail}
       />
 
-      <PhotoPicker
-        orderId={order.orderId}
-        onChange={handlePhotos}
-        onBusyChange={handlePhotosBusy}
-      />
+      <PhotoPicker orderId={order.orderId} onChange={setPhotoIds} onBusyChange={setPhotosBusy} />
 
       <LinesPicker
         order={order}

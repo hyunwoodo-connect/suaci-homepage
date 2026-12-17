@@ -6,6 +6,7 @@ import { formatPhoneInput, isValidPhone } from "@/lib/checkout/phone";
 import type { CreateAddressRequest } from "@/types";
 import Button from "@/components/ui/Button";
 import InputField from "@/components/ui/InputField";
+import ErrorText from "@/components/ui/ErrorText";
 
 interface AddressFormProps {
   onSubmit: (r: CreateAddressRequest) => Promise<void>;
@@ -197,9 +198,7 @@ export default function AddressForm({
       </label>
 
       {error && (
-        <p role="alert" className="m-0 text-[13px] text-alert">
-          {error === "detail" ? t("detailRequired") : t("phoneInvalid")}
-        </p>
+        <ErrorText>{error === "detail" ? t("detailRequired") : t("phoneInvalid")}</ErrorText>
       )}
       <Button type="submit" disabled={busy || !picked}>
         {submitLabel}
