@@ -210,6 +210,7 @@ describe("이메일 회원가입 — 인증 코드 걸음", () => {
     await press("인증하고 가입 완료");
     expect(screen.getByRole("alert").textContent).toMatch(/다른 가입이 진행 중/);
     expect(screen.queryByRole("button", { name: "코드 다시 받기" })).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("인증 코드").disabled).toBe(true);
     await press("처음부터 다시 가입하기");
     expect(screen.getByRole("button", { name: "가입하기" })).toBeTruthy();
   });

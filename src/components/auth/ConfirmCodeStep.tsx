@@ -42,6 +42,7 @@ export default function ConfirmCodeStep({
   const [errorKey, setErrorKey] = useState<string | null>(initialErrorKey);
   const [hasResent, setHasResent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const mustRestart = needsNewSignup(errorKey);
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,8 +78,6 @@ export default function ConfirmCodeStep({
     }
   };
 
-  const mustRestart = needsNewSignup(errorKey);
-
   return (
     <form noValidate onSubmit={handleConfirm} className="flex flex-col gap-[16px]">
       {/* 띄어쓰기 없는 긴 이메일 주소가 폰 화면 밖으로 나가지 않게 */}
@@ -87,6 +86,8 @@ export default function ConfirmCodeStep({
         label={t("codeLabel")}
         required
         autoFocus
+        // 칸 하나뿐인 폼은 보내기 버튼이 없어도 엔터로 보내진다 — 이어 갈 수 없는 가입이면 막는다
+        disabled={mustRestart}
         inputMode="numeric"
         autoComplete="one-time-code"
         placeholder="000000"
