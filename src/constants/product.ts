@@ -1,8 +1,8 @@
 import { CHECKOUT_PRICING } from "./checkout";
 
 /**
- * 단일 SKU — take 01 (테이크 01) 페이셜 세럼 미스트. 이름·향 표기는 패키지 최종 정리(2026-12-09)의 확정 문구:
- * 영문 `take 01` / `facial serum mist`, 향은 따로 `lime & basil scent`(이름에 붙이지 않는다). 화면 표기는 메시지 `store.productName`·`store.scent`·`store.product.name`.
+ * 단일 SKU — 테이크 01 페이셜 릴리프 세럼 미스트. 이름·향·용량 표기는 서랍 'take 01 확정본 (12.14)'의 표시 문구 그대로:
+ * 영문 `take 01` / `facial relief serum mist`, 향은 따로 `lime & basil`(이름에 붙이지 않는다), 용량은 중량 100 g / 3.52 oz. 화면 표기는 메시지 `store.productName`·`store.scent`·`store.product.name`.
  * 홈·구매 시트가 참조하는 정적 값. 가격·재고의 권위는 백엔드(seam)이며,
  * id는 운영 상품(관리 API로 2026-11-06 등록, slug `take-01`)의 번호 그대로 — 목업 fixtures 도 같은 번호를 쓴다.
  */
@@ -10,7 +10,7 @@ export const PRODUCT = {
   productId: "01M6Q9CRE26QQ23008GC0M9C0N",
   variantId: "01M6Q9CSF159ZC0FD4GMR8WDQB",
   /** 결제창·카드 명세에 찍히는 주문 이름의 앞부분 */
-  name: "take 01 페이셜 세럼 미스트",
+  name: "테이크 01 페이셜 릴리프 세럼 미스트",
   /** KRW 판매가 — 한 곳(constants/checkout)의 값을 그대로 쓴다 */
   price: CHECKOUT_PRICING.price,
   maxQuantity: 9,
@@ -23,7 +23,7 @@ export const PRODUCT = {
  * 칸에 통째로 넣는다(`isWhole`).
  * 파일은 에셋 묶음의 원본에서 한 번만 만든다 — PNG 는 JPEG 품질 95·색 줄임 없음(4:4:4), JPEG 원본은 그대로 복사
  * (여러 번 압축하면 병의 색 번짐이 얼룩진다. 채팅에 붙여 받은 사본은 줄고 다시 압축된 것이라 쓰지 않는다). 화면에 낼 때의 압축도 약하게(`Photo` 의 quality).
- * 용기 라벨은 12/9 저녁 판이다(제품명 바로 아래 lime & basil, 뒷면 한 단).
+ * 용기 라벨은 확정본(12.14) 전의 판이다(이름에 relief 가 없고 100 ml) — 실물 사진이 오면 모두 바꾼다.
  * v8 폴더는 1년 캐시(`customHttp.yml`) — 사진을 바꿀 땐 같은 이름으로 덮지 말고 새 이름·새 폴더로.
  */
 export const PRODUCT_PHOTOS = [

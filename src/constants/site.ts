@@ -5,7 +5,7 @@ export const SITE = {
   url: process.env.NEXT_PUBLIC_SITE_URL || "https://suaci.com",
   title: "suaci — take suaci",
   description:
-    "take 01 facial serum mist. for when you need a short break — a serum mist that adds moisture to your skin, with the fresh scent of lime and basil.",
+    "take 01 facial relief serum mist. for when you need a short break — a serum mist that adds moisture to your skin, with the fresh scent of lime and basil.",
   copyright: "© 2026 suaci",
 } as const;
 
@@ -28,7 +28,7 @@ export const BUSINESS = {
   registrationNo: "315-15-68551",
   mailOrderNo: "제2026-대전유성-0535호",
   cosmeticsNo: "제53463호",
-  /** 새 사업장 주소(오너 2026-12-09) — 패키지 최종 정리의 화장품책임판매업자 주소 표기 그대로. 약관의 '사업자 정보' 판과 같아야 한다 */
+  /** 새 사업장 주소(오너 2026-12-09) — 단상자의 화장품책임판매업자 주소 표기 그대로. 약관의 '사업자 정보' 판과 같아야 한다 */
   address: "대전광역시 서구 계백로 1159, 5층",
   /** 고객센터 대표번호(2026-12-04 개통, 오너 12/7) */
   phone: "0505-007-3757",

@@ -1,7 +1,7 @@
 {
   "site": {
     "title": "suaci — take suaci",
-    "description": "take 01 facial serum mist. for when you need a short break — a serum mist that adds moisture to your skin, with the fresh scent of lime and basil."
+    "description": "take 01 facial relief serum mist. for when you need a short break — a serum mist that adds moisture to your skin, with the fresh scent of lime and basil."
   },
   "common": {
     "loading": "loading…",
@@ -15,10 +15,10 @@
   },
   "store": {
     "ticker": "*take suaci — {product}*",
-    "productName": "facial serum mist",
-    "scent": "lime & basil scent",
+    "productName": "facial relief serum mist",
+    "scent": "lime & basil",
     "take": "take 01",
-    "sizeAndPrice": "100 ml · {price}",
+    "sizeAndPrice": "100 g · {price}",
     "details": "product details",
     "nav": {
       "home": "suaci home",
@@ -131,7 +131,7 @@
       "enter": "enter"
     },
     "product": {
-      "name": "take 01 facial serum mist",
+      "name": "take 01 facial relief serum mist",
       "note": "for when you need a short break. a serum mist that adds moisture to your skin, with the fresh scent of lime and basil.",
       "imageNote": "product photos are AI-generated renderings. small details may differ from the actual product.",
       "howToUse": "how to use",
@@ -141,7 +141,7 @@
       "allergens": "fragrance allergens: {names}",
       "notice": {
         "title": "product information",
-        "volume": "volume",
+        "volume": "volume or weight",
         "spec": "key specifications",
         "expiry": "expiry or period after opening",
         "usage": "how to use",

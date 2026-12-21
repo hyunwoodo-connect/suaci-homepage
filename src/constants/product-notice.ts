@@ -6,10 +6,10 @@ import { BUSINESS } from "./site";
  * 상품정보제공 고시 '화장품' 11개 항목(공정위 「전자상거래 등에서의 상품 등의 정보제공에 관한 고시」 Ⅲ.1 (18)) — 값은 여기 한 곳.
  * 근거·값 출처: suaci-docs `research/2026-11-09-product-info-notice-cosmetics.md`(항목·문안), 사내 안전·표시 문서(주의사항).
  * 항목 이름은 메시지 `home.product.notice.{key}`. 영어·일본어는 번역이고 한국어가 법적 기준(국내 판매).
- * 사용방법·주의사항·제조업자·제조국·용량은 패키지 최종 정리(2026-12-09 — 용기 라벨·단상자의 확정 문구, 표시사항은 제조사 표시기재 문서 기준)와 같은 글이다.
+ * 사용방법·주의사항·제조업자·제조국·용량은 서랍 'take 01 확정본 (12.14)'의 표시 문구(인쇄용 용기 라벨·단상자의 글자)와 같은 글이다.
  * 포장이 바뀌면 여기도 같이 고친다. 영어·일본어는 번역.
  * 값을 아직 정하지 못한 칸은 `value: null` 과 사유(`pending`)를 둔다 — 고시 Ⅱ.3(줄 수 없는 정보는 사유를 적는다). 임의 값을 넣지 않는다.
- *   사용기한: 포장에는 '별도표기'(제조번호와 함께 찍는다) — 입고 뒤 실제 날짜로(고시 Ⅱ.4 — 보유 재고 중 가장 빠른 날짜로 적어도 된다)
+ *   사용기한: 포장에는 '용기 하단'·'단상자 하단'(제조번호와 함께 찍는다) — 입고 뒤 실제 날짜로(고시 Ⅱ.4 — 보유 재고 중 가장 빠른 날짜로 적어도 된다)
  * 출시(1/5) 전에 `pending` 이 하나도 없어야 한다.
  */
 
@@ -59,15 +59,19 @@ const CONTACT = `${BUSINESS.phone} · ${BUSINESS.email}`;
 export const PRODUCT_NOTICE: Readonly<Record<ProductNoticeKey, ProductNoticeRow>> = {
   volume: {
     key: "volume",
-    value: { ko: "100 ml / 3.38 fl.oz.", en: "100 ml / 3.38 fl.oz.", ja: "100 ml / 3.38 fl.oz." },
+    value: {
+      ko: "중량 100 g / 3.52 oz.",
+      en: "net weight 100 g / 3.52 oz.",
+      ja: "100 g / 3.52 oz.",
+    },
   },
   // 피부 타입은 구분하지 않는다 — '모든 피부'는 자극 시험을 마치기 전에는 쓰지 않는다(사내 안전·표시 문서 C절)
   spec: {
     key: "spec",
     value: {
-      ko: "제형: 두 층으로 나뉜 페이셜 세럼 미스트(흔들어 쓰고, 씻어내지 않음) · 향: 라임·바질 향 · 색상: 해당 없음(색조 제품 아님)",
-      en: "type: two-layer leave-on facial serum mist (shake before use) · scent: lime & basil · shade: not applicable (not a color cosmetic)",
-      ja: "タイプ：二層式の洗い流さないフェイシャルセラムミスト（振って使用）・香り：ライム・バジル・色：該当なし（色物ではありません）",
+      ko: "제형: 두 층으로 나뉜 페이셜 릴리프 세럼 미스트(흔들어 쓰고, 씻어내지 않음) · 향: 라임·바질 향 · 색상: 해당 없음(색조 제품 아님)",
+      en: "type: two-layer leave-on facial relief serum mist (shake before use) · scent: lime & basil · shade: not applicable (not a color cosmetic)",
+      ja: "タイプ：二層式の洗い流さないフェイシャルリリーフセラムミスト（振って使用）・香り：ライム・バジル・色：該当なし（色物ではありません）",
     },
   },
   expiry: { key: "expiry", value: null, pending: AFTER_STOCK },

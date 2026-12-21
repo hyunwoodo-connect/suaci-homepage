@@ -49,7 +49,7 @@ function deliveredOrder(shippingFee = 3000): Order {
         variantId: "v1",
         sku: "S",
         productName: "take-01",
-        optionName: "100 ml",
+        optionName: "100 g",
         unitPrice: 28000,
         compareAtPrice: 28000,
         quantity: 1,

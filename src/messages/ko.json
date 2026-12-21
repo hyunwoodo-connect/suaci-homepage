@@ -1,7 +1,7 @@
 {
   "site": {
     "title": "suaci — take suaci",
-    "description": "take 01 페이셜 세럼 미스트. 잠깐의 틈이 필요할 때. 라임과 바질의 산뜻한 향과 함께 피부에 촉촉함을 더하는 세럼 미스트."
+    "description": "테이크 01 페이셜 릴리프 세럼 미스트. 잠깐의 틈이 필요할 때. 라임과 바질의 산뜻한 향과 함께 피부에 촉촉함을 더하는 세럼 미스트."
   },
   "common": {
     "loading": "불러오는 중…",
@@ -15,10 +15,10 @@
   },
   "store": {
     "ticker": "*take suaci — {product}*",
-    "productName": "facial serum mist",
-    "scent": "lime & basil scent",
+    "productName": "facial relief serum mist",
+    "scent": "lime & basil",
     "take": "take 01",
-    "sizeAndPrice": "100 ml · {price}",
+    "sizeAndPrice": "100 g · {price}",
     "details": "제품 정보",
     "nav": {
       "home": "suaci 홈",
@@ -131,7 +131,7 @@
       "enter": "enter"
     },
     "product": {
-      "name": "take 01 페이셜 세럼 미스트",
+      "name": "테이크 01 페이셜 릴리프 세럼 미스트",
       "note": "잠깐의 틈이 필요할 때. 라임과 바질의 산뜻한 향과 함께 피부에 촉촉함을 더하는 세럼 미스트.",
       "imageNote": "제품 사진은 AI로 만든 연출 이미지예요. 실제 제품과 세부가 조금 다를 수 있어요.",
       "howToUse": "사용법",

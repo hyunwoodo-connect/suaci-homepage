@@ -36,8 +36,8 @@ describe("제품 화면의 글(왼쪽 TakeMid · 사진 아래 TakeDetails)", ()
     renderTake();
     expect(screen.getByRole("heading", { level: 1, name: "take 01" })).toBeTruthy();
     // 향 표기는 이름(…mist)과 떨어뜨려 용량 옆에 — 패키지와 같은 규칙
-    expect(screen.getByText("facial serum mist")).toBeTruthy();
-    expect(screen.getByText("lime & basil scent · 100 ml · ₩19,900")).toBeTruthy();
+    expect(screen.getByText("facial relief serum mist")).toBeTruthy();
+    expect(screen.getByText("lime & basil · 100 g · ₩19,900")).toBeTruthy();
     expect(screen.getByText("배송비 ₩3,000 (₩50,000 이상 구매 시 무료)")).toBeTruthy();
   });
 
