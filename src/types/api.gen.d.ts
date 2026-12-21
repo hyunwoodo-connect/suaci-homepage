@@ -100,8 +100,8 @@ export interface SignupInput {
 export interface ConfirmInput {
   email: string
   code: string
-  /** 가입할 때 넣은 비밀번호 — 내가 한 가입일 때만 인증한다(남이 내 이메일로 해 둔 가입을 열어 주지 않게). 없으면 보지 않는다(옛 화면) */
-  password?: string
+  /** 가입할 때 넣은 비밀번호 — 내가 한 가입일 때만 인증한다(남이 내 이메일로 해 둔 가입을 열어 주지 않게) */
+  password: string
 }
 
 /** POST /auth/login 본문. 형식은 검증하지 않는다(틀린 자격은 Cognito 가 거절). */
@@ -601,9 +601,9 @@ export interface CheckoutInput {
   items: OrderLineRequest[]
   /**
    * 손님 화면이 보여 준 결제 금액(상품 합계 + 배송비, 원). 서버가 계산한 금액과 다르면 주문을 만들지 않는다 —
-   * 화면과 서버의 가격이 어긋난 사이에 손님이 본 것과 다른 금액을 받지 않게. 없으면 보지 않는다(옛 화면)
+   * 화면과 서버의 가격이 어긋난 사이에 손님이 본 것과 다른 금액을 받지 않게
    */
-  expectedTotal?: number
+  expectedTotal: number
   metadata?: Metadata
 }
 
