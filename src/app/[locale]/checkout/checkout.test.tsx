@@ -325,8 +325,23 @@ describe("주문서 — 주문을 못 만들면", () => {
     ).toBe(false);
   });
 
+  it("화면의 가격이 옛 것(ORDER_TOTAL_MISMATCH) → 가격이 바뀌었다는 말과 새로고침 버튼, 다시 누르면 버튼은 사라진다", async () => {
+    createOrder.mockRejectedValueOnce(new ApiClientError("ORDER_TOTAL_MISMATCH", "", 409));
+    await pay();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "가격이 바뀌었어요. 새로고침하면 지금 가격이 보여요.",
+    );
+    expect(screen.getByRole("button", { name: "새로고침" })).toBeTruthy();
+    expect(navigate).not.toHaveBeenCalled();
+    createOrder.mockRejectedValueOnce(new ApiClientError("OUT_OF_STOCK", "", 409));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "₩22,900 결제하기" }));
+    });
+    expect(screen.queryByRole("button", { name: "새로고침" })).toBeNull();
+  });
+
   it("모르는 코드·네트워크 오류 → 일시적인 문제 한 줄", async () => {
-    createOrder.mockRejectedValueOnce(new ApiClientError("ITEM_NOT_PURCHASABLE", "", 400));
+    createOrder.mockRejectedValueOnce(new ApiClientError("SOMETHING_ELSE", "", 400));
     await pay();
     expect(screen.getByRole("alert").textContent).toBe(
       "일시적인 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",

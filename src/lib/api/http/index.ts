@@ -5,6 +5,7 @@ import type {
   Claim,
   ConfirmPaymentRequest,
   ConfirmRequest,
+  ResendCodeRequest,
   CreateAddressRequest,
   CreateClaimRequest,
   CreateReturnRequest,
@@ -60,6 +61,14 @@ export function createHttpClient(baseUrl?: string): ApiClient {
     async confirm(r: ConfirmRequest) {
       return unwrap(
         await request<Envelope<{ confirmed: boolean }>>("/auth/confirm", {
+          method: "POST",
+          body: r,
+        }),
+      );
+    },
+    async resendCode(r: ResendCodeRequest) {
+      return unwrap(
+        await request<Envelope<{ sent: boolean }>>("/auth/resend-code", {
           method: "POST",
           body: r,
         }),

@@ -246,7 +246,22 @@
     "emailRequired": "please enter your email.",
     "emailInvalid": "please check your email address.",
     "passwordRequired": "please enter your password.",
-    "nameRequired": "please enter your name."
+    "nameRequired": "please enter your name.",
+    "confirmFromLogin": "your email isn't verified yet. enter the 6-digit code we just sent.",
+    "confirmUnsent": "your email isn't verified yet. get a new code and enter it here.",
+    "resend": "send the code again",
+    "resent": "sent again. check spam too.",
+    "restartSignup": "start sign-up again",
+    "forgotHint": "no email? you may not have finished signing up with this address. please sign up again.",
+    "errors": {
+      "AUTH_EMAIL_EXISTS": "this email already has an account. please sign in.",
+      "AUTH_SIGNUP_PENDING": "a sign-up with this email is in progress. sign in to verify it, or try again in 15 minutes.",
+      "AUTH_SIGNUP_INCOMPLETE": "your sign-up wasn't saved all the way. please start again.",
+      "AUTH_CODE_INVALID": "that code is wrong or has expired. please check it again.",
+      "AUTH_RATE_LIMITED": "too many requests. please try again in a moment.",
+      "confirmOtherSignup": "another sign-up with this email is in progress. please start again."
+    },
+    "resetSignsOut": "your other devices will be signed out."
   },
   "account": {
     "title": "my account",
@@ -310,12 +325,15 @@
     "grandTotal": "amount due",
     "error": {
       "ADDRESS_NOT_FOUND": "address not found",
-      "PAYMENT_AMOUNT_MISMATCH": "payment amount doesn't match",
       "OUT_OF_STOCK": "some items are out of stock",
       "AUTH_REQUIRED": "please sign in again",
       "GENERIC": "please try again in a moment",
-      "SALES_NOT_OPEN": "it's not on sale yet. please try again once sales open."
-    }
+      "SALES_NOT_OPEN": "it's not on sale yet. please try again once sales open.",
+      "ORDER_TOTAL_MISMATCH": "the price has changed. refresh to see the current one.",
+      "ITEM_NOT_PURCHASABLE": "this item isn't available right now.",
+      "RATE_LIMITED": "you've reached today's order limit. please try again tomorrow."
+    },
+    "reloadPrice": "refresh"
   },
   "orders": {
     "title": "orders",

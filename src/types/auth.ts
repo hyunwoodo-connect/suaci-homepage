@@ -10,6 +10,8 @@ export type Consents = Api.ConsentInput;
 export type SignupRequest = Api.SignupInput;
 /** 가입 인증번호 확인 요청 */
 export type ConfirmRequest = Api.ConfirmInput;
+/** 가입 인증번호 다시 받기 요청 */
+export type ResendCodeRequest = Api.ResendCodeInput;
 /** 이메일 로그인 요청 */
 export type LoginRequest = Api.LoginInput;
 /** 소셜 로그인 프로바이더(화면 순서) — 늘리는 법은 docs/site-notes.md '소셜 프로바이더 추가' */

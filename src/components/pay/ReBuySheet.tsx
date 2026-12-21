@@ -11,7 +11,8 @@ import MemoPicker, { memoLabel } from "@/components/pay/MemoPicker";
 import MethodPicker from "@/components/pay/MethodPicker";
 import OrderTotals from "@/components/pay/OrderTotals";
 import { CHIP_OFF, CHIP_ON } from "@/components/pay/chip";
-import { orderErrorKey } from "@/components/pay/orderError";
+import { isPriceChanged, orderErrorKey } from "@/components/pay/orderError";
+import ReloadPriceButton from "@/components/pay/ReloadPriceButton";
 import { usePaySetup } from "@/components/pay/usePaySetup";
 import { api, isAuthRequired } from "@/lib/api";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -56,6 +57,8 @@ export default function ReBuySheet({ qty, defaults, onClose }: ReBuySheetProps) 
   const [note, setNote] = useState<string | null>(null);
   // 결제를 시작하지 못한 이유 — 주문서와 같은 문구
   const [error, setError] = useState<string | null>(null);
+  // 화면의 가격이 옛 것이라 막혔다 — 다시 누르는 대신 새로고침하게 한다
+  const [priceChanged, setPriceChanged] = useState(false);
   // 닫히면 초점이 연 버튼(구매하기)으로 돌아간다
   const { close, panelRef } = useSheet(onClose);
 
@@ -111,6 +114,7 @@ export default function ReBuySheet({ qty, defaults, onClose }: ReBuySheetProps) 
     const payingNote = t("paying");
     setNote(payingNote);
     setError(null);
+    setPriceChanged(false);
     try {
       const { alreadyPaidOrderId } = await startPayment({
         adapter,
@@ -133,6 +137,8 @@ export default function ReBuySheet({ qty, defaults, onClose }: ReBuySheetProps) 
       const errorKey = orderErrorKey(e);
       const errorMessage = tCheckout(errorKey);
       setError(errorMessage);
+      const nextPriceChanged = isPriceChanged(e);
+      setPriceChanged(nextPriceChanged);
       // 화면 상태만 로그인으로 남지 않게 — 다음 '구매하기'가 로그인 시트를 연다
       if (isAuthRequired(e)) void recheckSession();
       setBusy(false);
@@ -237,6 +243,7 @@ export default function ReBuySheet({ qty, defaults, onClose }: ReBuySheetProps) 
         >
           {error ?? note ?? (!ready ? t("preparing") : isTestPayment ? t("testNotice") : "")}
         </p>
+        {priceChanged && <ReloadPriceButton />}
       </div>
     </div>
   );

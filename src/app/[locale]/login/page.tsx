@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 
 import { Link, useRouter } from "@/i18n/navigation";
@@ -11,7 +11,9 @@ import InputField from "@/components/ui/InputField";
 import PasswordField from "@/components/ui/PasswordField";
 import ErrorText from "@/components/ui/ErrorText";
 import PageShell from "@/components/shell/PageShell";
+import ConfirmCodeStep from "@/components/auth/ConfirmCodeStep";
 import SocialLoginButtons from "@/components/auth/SocialLoginButtons";
+import { api } from "@/lib/api";
 import {
   afterLoginPath,
   readLastProvider,
@@ -19,7 +21,9 @@ import {
   visibleProviders,
 } from "@/lib/auth/social";
 import { useAuth } from "@/lib/auth/auth-context";
+import { authErrorKey, isNotConfirmed } from "@/lib/auth/auth-errors";
 import { EMAIL_ERROR_KEY, emailProblem, isBlank, type EmailProblem } from "@/lib/auth/fields";
+import { mailLocaleOf } from "@/lib/auth/mail-locale";
 import { tokenStore } from "@/lib/auth/token-store";
 import type { SocialProvider } from "@/types";
 
@@ -37,9 +41,16 @@ export default function LoginPage() {
 
 /* ─── 하위 컴포넌트 ─────────────────────────── */
 
+/** 로그인에서 넘어온 인증 코드 걸음 — `errorKey` 는 코드 메일을 못 보낸 이유(`auth` 메시지 키) */
+interface ConfirmingState {
+  errorKey: string | null;
+}
+
 function LoginBody() {
   const t = useTranslations("auth");
   const tp = useTranslations("pay.login");
+  // 인증번호 메일을 이 화면 언어로 보낸다
+  const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { login, status, recheckSession } = useAuth();
@@ -57,7 +68,10 @@ function LoginBody() {
   // 칸 아래 오류(보낼 때 본다) — 고쳐 쓰기 시작하면 지운다
   const [emailIssue, setEmailIssue] = useState<EmailProblem | null>(null);
   const [passwordMissing, setPasswordMissing] = useState(false);
-  const [hasError, setHasError] = useState(false);
+  // 로그인하지 못한 이유의 메시지 키
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+  // 비밀번호는 맞는데 가입 때 이메일 인증을 안 마쳤다 — 같은 화면에서 코드 걸음으로 잇는다
+  const [confirming, setConfirming] = useState<ConfirmingState | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -82,6 +96,17 @@ function LoginBody() {
     });
   }, []);
 
+  /** 가입 때 받은 코드는 만료됐을 수 있다 — 코드 걸음을 열기 전에 새 코드를 한 번 보낸다 */
+  const sendConfirmCode = async (): Promise<ConfirmingState> => {
+    try {
+      const mailLocale = mailLocaleOf(locale);
+      await api.resendCode({ email, locale: mailLocale });
+      return { errorKey: null };
+    } catch (err) {
+      return { errorKey: authErrorKey(err) };
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     // 칸 아래 우리 문구로(브라우저 기본 말풍선 대신) — 비었거나 이메일 모양이 틀리면 보내지 않는다
@@ -91,12 +116,18 @@ function LoginBody() {
     setPasswordMissing(nextPasswordMissing);
     if (nextEmailIssue || nextPasswordMissing) return;
     setBusy(true);
-    setHasError(false);
+    setErrorKey(null);
     try {
       // 성공하면 status 가 authenticated 로 바뀌고 위 효과가 next 로 보낸다
       await login(email, password);
-    } catch {
-      setHasError(true);
+    } catch (err) {
+      if (isNotConfirmed(err)) {
+        const nextConfirming = await sendConfirmCode();
+        setConfirming(nextConfirming);
+        return;
+      }
+      const nextErrorKey = authErrorKey(err, "loginError");
+      setErrorKey(nextErrorKey);
     } finally {
       setBusy(false);
     }
@@ -106,12 +137,42 @@ function LoginBody() {
   const emailErrorKey = emailIssue ? EMAIL_ERROR_KEY[emailIssue] : null;
   const emailError = emailErrorKey ? t(emailErrorKey) : null;
 
+  if (confirming) {
+    return (
+      <PageShell title={t("confirmSub")}>
+        <div className="flex max-w-[400px] flex-col gap-[4px]">
+          {/* 인증이 끝나면 로그인 상태가 바뀌고 위 효과가 next 로 보낸다 */}
+          <ConfirmCodeStep
+            email={email}
+            password={password}
+            lead={confirming.errorKey ? t("confirmUnsent") : t("confirmFromLogin")}
+            initialErrorKey={confirming.errorKey}
+            onRestart={() => {
+              router.push({ pathname: "/signup", query: { next } });
+            }}
+          />
+          <Button
+            type="button"
+            variant="text"
+            size="sm"
+            onClick={() => {
+              setConfirming(null);
+            }}
+            className="self-start"
+          >
+            {t("backToLogin")}
+          </Button>
+        </div>
+      </PageShell>
+    );
+  }
+
   return (
     <PageShell title={tp("title")} meta={t("loginSub")}>
       <div className="flex max-w-[400px] flex-col">
         {justReset && (
           <p role="status" className="m-0 mb-[24px] text-[15px] text-ink">
-            {t("resetDone")}
+            {t("resetDone")} {t("resetSignsOut")}
           </p>
         )}
 
@@ -166,7 +227,7 @@ function LoginBody() {
                     setPasswordMissing(false);
                   }}
                 />
-                {hasError && <ErrorText>{t("loginError")}</ErrorText>}
+                {errorKey && <ErrorText>{t(errorKey)}</ErrorText>}
                 <Button type="submit" disabled={busy} className="mt-[4px]">
                   {t("submitLogin")}
                 </Button>

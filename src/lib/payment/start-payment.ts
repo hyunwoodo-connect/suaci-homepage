@@ -36,6 +36,8 @@ interface StartPaymentOutcome {
 export async function startPayment(input: StartPaymentInput): Promise<StartPaymentOutcome> {
   const { adapter, method, qty, addressId, memo, screen, customerKey } = input;
   saveMemo(memo);
+  // 손님이 화면에서 본 금액 — 서버가 계산한 금액과 다르면 주문을 만들지 않고 409 ORDER_TOTAL_MISMATCH 로 멈춘다
+  const expectedTotal = displayTotal(qty);
   // 금액·배송지·메모가 전부 같을 때만 기존 키 — 서버는 멱등 히트면 입력을 무시한다
   const { order, idempotencyKey } = await createOrderReusingPending(
     (key) =>
@@ -44,9 +46,10 @@ export async function startPayment(input: StartPaymentInput): Promise<StartPayme
         idempotencyKey: key,
         // 바로 구매 — 장바구니를 거치지 않고 이 화면의 상품·수량을 주문에 싣는다
         items: [{ productId: PRODUCT.productId, variantId: PRODUCT.variantId, quantity: qty }],
+        expectedTotal,
         metadata: { deliveryMemo: memo, channel: "web", screen },
       }),
-    { amount: displayTotal(qty), addressId, memo },
+    { amount: expectedTotal, addressId, memo },
   );
   // 결제 전(pending)이 아니면 이미 처리된 주문이다(닫힌 voided 는 위에서 새 주문으로 바꿨다) — 같은 주문번호로 결제창을 또 열면 토스 오류 화면으로 빠진다
   if (order.paymentStatus !== "pending") {

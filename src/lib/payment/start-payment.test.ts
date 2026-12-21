@@ -48,6 +48,7 @@ describe("startPayment", () => {
       addressId: "a1",
       idempotencyKey: expect.any(String),
       items: [{ productId: PRODUCT.productId, variantId: PRODUCT.variantId, quantity: 2 }],
+      expectedTotal: 42800,
       metadata: { deliveryMemo: "경비실에 맡겨 주세요", channel: "web", screen: "rebuy-sheet" },
     });
     expect(readPendingOrder()).toMatchObject({

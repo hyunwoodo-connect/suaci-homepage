@@ -3,10 +3,12 @@ import { ApiClientError, isAuthRequired } from "@/lib/api";
 /** 주문을 만들다 실패한 이유 중 손님에게 따로 알리는 코드 — 메시지 `checkout.error.{code}` */
 const KNOWN_ORDER_ERRORS = [
   "ADDRESS_NOT_FOUND",
-  "PAYMENT_AMOUNT_MISMATCH",
   "OUT_OF_STOCK",
   "AUTH_REQUIRED",
   "SALES_NOT_OPEN",
+  "ORDER_TOTAL_MISMATCH",
+  "ITEM_NOT_PURCHASABLE",
+  "RATE_LIMITED",
 ] as const;
 
 /**
@@ -20,4 +22,9 @@ export function orderErrorKey(err: unknown): string {
     (KNOWN_ORDER_ERRORS as readonly string[]).includes(err.code)
     ? `error.${err.code}`
     : "error.GENERIC";
+}
+
+/** 화면의 가격이 옛 것이라 주문이 막혔나 — 새로고침해야 풀린다(`ReloadPriceButton`) */
+export function isPriceChanged(err: unknown): boolean {
+  return err instanceof ApiClientError && err.code === "ORDER_TOTAL_MISMATCH";
 }

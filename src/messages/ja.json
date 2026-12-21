@@ -246,7 +246,22 @@
     "emailRequired": "メールアドレスを入力してください。",
     "emailInvalid": "メールアドレスを確認してください。",
     "passwordRequired": "パスワードを入力してください。",
-    "nameRequired": "お名前を入力してください。"
+    "nameRequired": "お名前を入力してください。",
+    "confirmFromLogin": "メール認証がまだ終わっていません。いま送った6桁のコードを入力してください。",
+    "confirmUnsent": "メール認証がまだ終わっていません。コードをもう一度受け取って入力してください。",
+    "resend": "コードをもう一度送る",
+    "resent": "もう一度送りました。迷惑メールもご確認ください。",
+    "restartSignup": "最初から登録し直す",
+    "forgotHint": "メールが届かないときは、登録が終わっていないメールアドレスかもしれません。もう一度登録してください。",
+    "errors": {
+      "AUTH_EMAIL_EXISTS": "登録済みのメールアドレスです。ログインしてください。",
+      "AUTH_SIGNUP_PENDING": "このメールアドレスは登録の途中です。ログインして認証を終えるか、15分後にもう一度登録してください。",
+      "AUTH_SIGNUP_INCOMPLETE": "登録が最後まで保存されませんでした。最初から登録し直してください。",
+      "AUTH_CODE_INVALID": "認証コードが違うか、期限が切れています。もう一度ご確認ください。",
+      "AUTH_RATE_LIMITED": "リクエストが多すぎます。少し待ってからもう一度お試しください。",
+      "confirmOtherSignup": "このメールアドレスで別の登録が進んでいます。最初から登録し直してください。"
+    },
+    "resetSignsOut": "ほかの端末ではログアウトされます。"
   },
   "account": {
     "title": "アカウント",
@@ -310,12 +325,15 @@
     "grandTotal": "お支払い予定金額",
     "error": {
       "ADDRESS_NOT_FOUND": "配送先が見つかりません",
-      "PAYMENT_AMOUNT_MISMATCH": "支払い金額が一致しません",
       "OUT_OF_STOCK": "在庫が不足している商品があります",
       "AUTH_REQUIRED": "もう一度ログインしてください",
       "GENERIC": "しばらくしてからもう一度お試しください",
-      "SALES_NOT_OPEN": "まだ販売前です。販売開始後にもう一度お試しください。"
-    }
+      "SALES_NOT_OPEN": "まだ販売前です。販売開始後にもう一度お試しください。",
+      "ORDER_TOTAL_MISMATCH": "価格が変わりました。再読み込みすると今の価格が表示されます。",
+      "ITEM_NOT_PURCHASABLE": "この商品はいま購入できません。",
+      "RATE_LIMITED": "本日のご注文数の上限に達しました。明日もう一度お試しください。"
+    },
+    "reloadPrice": "再読み込み"
   },
   "orders": {
     "title": "注文履歴",

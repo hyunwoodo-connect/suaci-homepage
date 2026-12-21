@@ -334,6 +334,17 @@ describe("재구매 시트", () => {
     );
   });
 
+  it("화면의 가격이 옛 것(ORDER_TOTAL_MISMATCH) → 가격이 바뀌었다는 말과 새로고침 버튼", async () => {
+    createOrder.mockRejectedValueOnce(new ApiClientError("ORDER_TOTAL_MISMATCH", "", 409));
+    await openSheet();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "₩22,900 결제하기" }));
+    });
+    expect(screen.getByText("가격이 바뀌었어요. 새로고침하면 지금 가격이 보여요.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "새로고침" })).toBeTruthy();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("결제하기 → createOrder(메타데이터) → pending 저장 → 목업 결제창 이동", async () => {
     createOrder.mockResolvedValue({
       orderId: "o1",

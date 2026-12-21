@@ -8,6 +8,7 @@ import type {
   TokenResponse,
   SignupRequest,
   ConfirmRequest,
+  ResendCodeRequest,
   LoginRequest,
   ResetPasswordRequest,
   WithdrawAccountRequest,
@@ -34,7 +35,9 @@ import type {
 /** 커머스 API 의 모양 — `createHttpClient` 가 구현하고, 화면 테스트는 이 모양으로 `@/lib/api` 를 바꿔 낀다 */
 export interface ApiClient {
   signup(r: SignupRequest): Promise<{ email: string }>;
+  /** 가입 인증번호 확인 — `password` 가 가입한 비밀번호와 다르면 401 `AUTH_INVALID_CREDENTIALS`(남이 한 가입을 열어 주지 않는다) */
   confirm(r: ConfirmRequest): Promise<{ confirmed: boolean }>;
+  resendCode(r: ResendCodeRequest): Promise<{ sent: boolean }>;
   login(r: LoginRequest): Promise<TokenResponse>;
   refresh(refreshToken: string): Promise<TokenResponse>;
   /** 비밀번호 재설정 인증번호 메일 — `locale` 은 메일 언어(화면 언어) */

@@ -6,13 +6,20 @@ import ko from "@/messages/ko.json";
 import { AuthProvider } from "@/lib/auth/auth-context";
 import { tokenStore } from "@/lib/auth/token-store";
 
-const { signup, getMe } = vi.hoisted(() => ({ signup: vi.fn(), getMe: vi.fn() }));
+const { signup, confirm, login, resendCode, getMe, push } = vi.hoisted(() => ({
+  signup: vi.fn(),
+  confirm: vi.fn(),
+  login: vi.fn(),
+  resendCode: vi.fn(),
+  getMe: vi.fn(),
+  push: vi.fn(),
+}));
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
-  return { ...actual, api: { signup, confirm: vi.fn(), login: vi.fn(), getMe, logout: vi.fn() } };
+  return { ...actual, api: { signup, confirm, login, resendCode, getMe, logout: vi.fn() } };
 });
 vi.mock("@/i18n/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn() }),
   usePathname: () => "/signup",
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={typeof href === "string" ? href : "#"}>{children}</a>
@@ -51,6 +58,20 @@ function fillForm(password: string, confirm: string) {
 async function submit() {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "가입하기" }));
+  });
+}
+
+/** 가입 요청을 보내 인증 코드 걸음까지 간다 */
+async function reachConfirmStep() {
+  signup.mockResolvedValue({ email: "jiwoo@example.com" });
+  await renderPage();
+  fillForm("abcd1234", "abcd1234");
+  await submit();
+}
+
+async function press(name: string) {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name }));
   });
 }
 
@@ -120,5 +141,76 @@ describe("이메일 회원가입", () => {
   it("두 비밀번호 칸 모두 '비밀번호 보기' 단추가 있다", async () => {
     await renderPage();
     expect(screen.getAllByRole("button", { name: "비밀번호 보기" })).toHaveLength(2);
+  });
+});
+
+describe("이메일 회원가입 — 서버가 막은 이유", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tokenStore.clear();
+  });
+
+  it.each([
+    ["AUTH_EMAIL_EXISTS", 409, /이미 가입된 이메일/],
+    ["AUTH_SIGNUP_PENDING", 409, /15분 뒤에 다시 가입/],
+    ["AUTH_RATE_LIMITED", 429, /요청이 많아요/],
+  ])("%s → 그 이유를 말하고 가입 칸을 그대로 둔다", async (code, status, message) => {
+    signup.mockRejectedValue(new ApiClientError(code, "x", status));
+    await renderPage();
+    fillForm("abcd1234", "abcd1234");
+    await submit();
+    expect(screen.getByRole("alert").textContent).toMatch(message);
+    expect(screen.getByRole("button", { name: "가입하기" })).toBeTruthy();
+  });
+});
+
+describe("이메일 회원가입 — 인증 코드 걸음", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tokenStore.clear();
+  });
+
+  it("코드를 넣기 전에는 꺼져 있고, 넣으면 가입한 비밀번호를 같이 보내 확인한 뒤 바로 로그인해 보낸다", async () => {
+    confirm.mockResolvedValue({ confirmed: true });
+    login.mockResolvedValue({ accessToken: "a", idToken: "i", refreshToken: "r", expiresIn: 3600 });
+    getMe.mockResolvedValue({ userId: "u1", email: "jiwoo@example.com", name: "지우" });
+    await reachConfirmStep();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "인증하고 가입 완료" }).disabled,
+    ).toBe(true);
+    fill("인증 코드", " 123456 ");
+    await press("인증하고 가입 완료");
+    expect(confirm).toHaveBeenCalledWith({
+      email: "jiwoo@example.com",
+      code: "123456",
+      password: "abcd1234",
+    });
+    expect(login).toHaveBeenCalledWith({ email: "jiwoo@example.com", password: "abcd1234" });
+    expect(push).toHaveBeenCalledWith("/account");
+  });
+
+  it("코드가 틀림 → 이유를 말하고, 코드 다시 받기는 화면 언어로 보낸다", async () => {
+    confirm.mockRejectedValue(new ApiClientError("AUTH_CODE_INVALID", "x", 400));
+    resendCode.mockResolvedValue({ sent: true });
+    await reachConfirmStep();
+    fill("인증 코드", "000000");
+    await press("인증하고 가입 완료");
+    expect(screen.getByRole("alert").textContent).toMatch(/맞지 않거나 시간이 지났어요/);
+    expect(login).not.toHaveBeenCalled();
+    await press("코드 다시 받기");
+    expect(resendCode).toHaveBeenCalledWith({ email: "jiwoo@example.com", locale: "ko" });
+    expect(screen.getByRole("status").textContent).toMatch(/다시 보냈어요/);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("그사이 다른 사람이 같은 이메일로 가입함(401) → 코드를 더 받게 하지 않고 처음부터 다시", async () => {
+    confirm.mockRejectedValue(new ApiClientError("AUTH_INVALID_CREDENTIALS", "x", 401));
+    await reachConfirmStep();
+    fill("인증 코드", "123456");
+    await press("인증하고 가입 완료");
+    expect(screen.getByRole("alert").textContent).toMatch(/다른 가입이 진행 중/);
+    expect(screen.queryByRole("button", { name: "코드 다시 받기" })).toBeNull();
+    await press("처음부터 다시 가입하기");
+    expect(screen.getByRole("button", { name: "가입하기" })).toBeTruthy();
   });
 });

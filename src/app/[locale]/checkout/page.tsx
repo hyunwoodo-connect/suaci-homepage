@@ -13,7 +13,8 @@ import MemoPicker from "@/components/pay/MemoPicker";
 import MethodPicker from "@/components/pay/MethodPicker";
 import OrderTotals from "@/components/pay/OrderTotals";
 import { CHIP, CHIP_OFF } from "@/components/pay/chip";
-import { orderErrorKey } from "@/components/pay/orderError";
+import { isPriceChanged, orderErrorKey } from "@/components/pay/orderError";
+import ReloadPriceButton from "@/components/pay/ReloadPriceButton";
 import { usePaySetup } from "@/components/pay/usePaySetup";
 import { displayTotal } from "@/constants/checkout";
 import { PRODUCT } from "@/constants/product";
@@ -84,6 +85,8 @@ function CheckoutBody() {
   const [method, setMethod] = useState<PayMethodId>("CARD");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // 화면의 가격이 옛 것이라 막혔다 — 다시 누르는 대신 새로고침하게 한다
+  const [priceChanged, setPriceChanged] = useState(false);
 
   // 로그인 게이트 — 미인증이면 로그인으로(복귀 경로 포함)
   useEffect(() => {
@@ -156,6 +159,7 @@ function CheckoutBody() {
     if (!adapter) return;
     setBusy(true);
     setNote(null);
+    setPriceChanged(false);
     try {
       const { alreadyPaidOrderId } = await startPayment({
         adapter,
@@ -176,6 +180,8 @@ function CheckoutBody() {
       const errorKey = orderErrorKey(e);
       const errorNote = t(errorKey);
       setNote(errorNote);
+      const nextPriceChanged = isPriceChanged(e);
+      setPriceChanged(nextPriceChanged);
       // 토큰이 풀렸는데 화면 상태만 남은 경우 — 상태를 다시 확인하면 로그인으로 보내는 효과가 수량까지 붙여 보낸다
       if (isAuthRequired(e)) void recheckSession();
       setBusy(false);
@@ -314,6 +320,11 @@ function CheckoutBody() {
           <OrderTotals qty={qty} className="mb-[16px]" />
           <ReturnNotice className="mb-[14px]" />
           {note && <ErrorText className="mb-[14px]">{note}</ErrorText>}
+          {priceChanged && (
+            <div className="mb-[14px]">
+              <ReloadPriceButton />
+            </div>
+          )}
           <Button
             type="button"
             onClick={() => {

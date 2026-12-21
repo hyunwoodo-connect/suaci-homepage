@@ -100,6 +100,8 @@ export interface SignupInput {
 export interface ConfirmInput {
   email: string
   code: string
+  /** 가입할 때 넣은 비밀번호 — 내가 한 가입일 때만 인증한다(남이 내 이메일로 해 둔 가입을 열어 주지 않게). 없으면 보지 않는다(옛 화면) */
+  password?: string
 }
 
 /** POST /auth/login 본문. 형식은 검증하지 않는다(틀린 자격은 Cognito 가 거절). */
@@ -134,10 +136,10 @@ export interface ResetPasswordInput {
   newPassword: string
 }
 
-/** POST /auth/password/change 본문(로그인 상태). access token 은 헤더에서 따로 읽는다. */
+/** POST /auth/password/change 본문(로그인 상태). */
 export interface ChangePasswordInput {
   previousPassword: string
-  proposedPassword: string
+  newPassword: string
 }
 
 /** 인증 토큰 묶음 (로그인/리프레시 응답) */
@@ -326,6 +328,11 @@ export type ResolveExchangeInput =
   | { action: 'complete' }
   | { action: 'reject'; reason: string }
 
+/** 교환 처리 한 단계의 응답. `restockKept` 면 거절은 됐지만 돌아온 제품이 이미 팔려 재고에서 다시 빼지 않았다 — 손님은 반품(환불)으로 안내 */
+export interface ResolvedExchangeView extends ClaimView {
+  restockKept?: boolean
+}
+
 /** 관리자 화면의 클레임 한 줄: 손님 뷰 + 누가 열고 처리했는지·교환 메모·재고 되돌림 여부. */
 export interface AdminClaimView extends ClaimView {
   /** 관리자가 연 클레임이면 그 사람, 손님이 연 것은 없다 */
@@ -339,12 +346,29 @@ export interface AdminClaimView extends ClaimView {
   feeNote?: string
   /** 반품 환불·교환 회수 확인 때 재고를 되돌리는지(단순 변심만) — 관리 툴 확인 창 문구 */
   restock: boolean
+  /** 거절한 교환: 돌아온 제품이 이미 팔려 재고를 다시 빼지 않았다 */
+  restockKept?: boolean
+  /** 단순 변심인데 재고를 되돌리지 않는 반품·교환: 이 교환(claimId)에서 이미 되돌렸다. 수량이 더 많으면 나머지는 재고 화면에서 맞춘다 */
+  restockSkippedFor?: string
   /** 이 클레임이 손님 화면에서 보이는 상태 이름(한국어) — 관리 화면 이름과 다를 때 '고객 화면: …' */
   customerStatusLabel: string
   /** 이 클레임으로 손님에게 간(또는 못 간) 메일 — 관리 툴 주문 상세의 메일 기록 */
   emails: ClaimEmailRecord[]
+  /** 끝나지 않은 환불을 토스가 마지막으로 거절한 이유(토스 오류 코드)와 때 — 주문 상세·클레임 목록에만(오늘 할 일에는 없다) */
+  refundError?: { code: string; at: number }
+  /** 수동 환불처리 중 표시 — 결제취소 실패(refund_failed)에서 이 값의 유무와 `verifiedAt` 이 관리 화면의 세 모양을 가른다 */
+  manualHold?: Claim['manualHold']
+  /** 마지막으로 수동 환불처리를 거둔 기록 */
+  manualHoldCancelled?: Claim['manualHoldCancelled']
   /** 처리기한(Unix ms, 보여 주기만) — 교환 수거완료 뒤 재배송까지 3영업일(네이버 기준). 그 상태일 때만 */
   processBy?: number
+}
+
+/** 수동 환불처리 시작·확인·거두기의 응답 — 지금 표시(거뒀으면 없음). `verifiedAt` 이 있어야 이체해도 된다 */
+export interface ManualRefundProgress {
+  orderId: string
+  claimId: string
+  manualHold?: Claim['manualHold']
 }
 
 /**
@@ -575,6 +599,11 @@ export interface CheckoutInput {
   /** 중복 주문 방지용 클라이언트 멱등키. */
   idempotencyKey: string
   items: OrderLineRequest[]
+  /**
+   * 손님 화면이 보여 준 결제 금액(상품 합계 + 배송비, 원). 서버가 계산한 금액과 다르면 주문을 만들지 않는다 —
+   * 화면과 서버의 가격이 어긋난 사이에 손님이 본 것과 다른 금액을 받지 않게. 없으면 보지 않는다(옛 화면)
+   */
+  expectedTotal?: number
   metadata?: Metadata
 }
 
@@ -1224,6 +1253,19 @@ export type ClaimEmailKind =
   | 'exchangeCompleted'
   | 'exchangeRejected'
 
+/** 수동 환불처리를 거둔 기록 — 누가 언제 왜 거뒀고, 누가 언제 시작한 것이었나(이체한 뒤 거두면 이중 환불이라 남긴다) */
+export interface ManualHoldCancelled {
+  by: string
+  at: number
+  dtm: string
+  utc: string
+  reason: string
+  startedBy: string
+  startedAt: number
+  /** 토스 확인까지 끝나 '이체해도 된다'가 뜬 뒤에 거뒀으면 그 확인 시각 — 두 번 환불됐다는 연락이 오면 여기부터 본다 */
+  verifiedAt?: number
+}
+
 /** 클레임이 취소한 라인과 수량. 재고 복원의 단위. */
 export interface ClaimLine {
   lineId: string
@@ -1265,11 +1307,15 @@ export interface ClaimFields extends OpenWorkKeys<OpenClaimKey> {
    * 취소는 늘 되돌린다(이 칸 없음) — 시스템이 연 취소만 false(확정 전이라 재고가 빠진 적이 없다)
    */
   restock?: boolean
+  /** 거절한 교환: 회수 때 재고로 되돌린 제품이 그사이 팔려 다시 빼지 못했다 — 그 제품은 이미 재고 계산에 들어 있다 */
+  restockKept?: boolean
+  /** 단순 변심인데 재고를 되돌리지 않는 까닭: 같은 제품을 이 교환(`restockKept`)에서 이미 되돌렸다 */
+  restockSkippedFor?: string
   /** 시스템이 연 취소의 까닭(`createdBy` 가 `system` 일 때만) */
   systemReason?: SystemCancelReason
   /** 결제키 스냅샷 (PG 환불용). */
   pgTxKey: string
-  /** 전자상거래법 제18조 환급기한 — 취소는 신청 + 3영업일, 반품은 회수 확인 + 3영업일(신청 상태에선 없음). */
+  /** 전자상거래법 제18조 환급기한 — 취소는 신청 + 3영업일, 반품은 상품 도착(기록이 없으면 회수 확인) + 3영업일(신청 상태에선 없음). */
   refundDueAt?: number
   refundDueDtm?: string
   /** 반품: 관리자가 회수를 확인하고 환불을 시작한 때·사람 */
@@ -1321,6 +1367,10 @@ export interface ClaimFields extends OpenWorkKeys<OpenClaimKey> {
   feeNote?: string
   /** 토스가 끝내 거절한 환불을 관리자가 토스 밖에서 돌려주고 닫은 기록(사유·사람·시각) */
   manualRefund?: { reason: string; by: string; at: number }
+  /** 수동 환불처리 중 표시의 화면용 사본(판정은 환불 거래의 것으로 한다). 환불이 끝난 뒤에도 이력으로 남는다 */
+  manualHold?: ManualRefundHold
+  /** 마지막으로 수동 환불처리를 거둔 기록 — 거두면 자동 재시도가 다시 돈다 */
+  manualHoldCancelled?: ManualHoldCancelled
   metadata?: Metadata
   createdAt: number
   createdDtm: string
@@ -1514,6 +1564,15 @@ export interface Order extends OpenWorkKeys<OpenOrderKey> {
   /** 결제 기한(주문 + 30분). 지나고 토스가 '안 된 결제'라고 하면 reconcile 이 주문을 닫는다. */
   paymentDueAt: number
   paymentDueDtm: string
+  /** 정리 작업이 이 결제 대기 주문을 다음에 볼 때(Unix ms). 없으면 기한이 지나는 대로. 결제창을 안 연 주문이 정리 작업의 앞자리를 차지하지 않게 한다 */
+  nextCheckAt?: number
+  /** 정리 작업이 결제 대기로 보고 넘긴 횟수 — 다음에 볼 때까지의 간격을 정한다 */
+  pendingChecks?: number
+  /**
+   * 이 주문에서 본 토스 결제 키(DynamoDB 문자열 집합) — 승인을 부르기 직전과 웹훅이 온 때에 적는다. 한 주문번호에 결제가 여럿이면(첫 카드 거절 뒤
+   * 둘째 카드) 주문번호 조회가 어느 것을 줄지 모르므로 키로 직접 묻는다. 확정된 결제는 `pgTxKey`
+   */
+  paymentKeysSeen?: Set<string>
   metadata?: Metadata
   createdAt: number
   createdDtm: string
@@ -1590,6 +1649,37 @@ export interface OrderItemSummary {
   lineCount: number
 }
 
+/** 토스가 환불 요청에 답한 오류 한 번 — 어느 멱등키 차례(`attempt`)에 언제 */
+export interface RefundPgError {
+  code: string
+  httpStatus: number
+  attempt: number
+  at: number
+  dtm: string
+  utc: string
+}
+
+/** 결제 승인이 주문에 확정된 길 */
+export type CaptureSource = 'confirm' | 'webhook' | 'reconcile' | 'cancel'
+
+/**
+ * 수동 환불처리 중 표시 — 관리자가 토스 밖에서(계좌이체) 돌려주기로 하고 자동 재시도를 멈춘 환불. 환불 거래가 기준이고 클레임에는 화면용 사본을 둔다
+ * (두 행은 늘 한 트랜잭션에서 같이 쓴다). 표시가 있으면 토스에 다시 보내지 않는다. `verifiedAt` 이 있어야 이체해도 된다
+ */
+export interface ManualRefundHold {
+  /** 시작한 사람 */
+  by: string
+  at: number
+  dtm: string
+  utc: string
+  /** 이때부터 토스 확인을 할 수 있다 — 마지막 거절 뒤 늦게 처리된 환불이 토스 잔액에 비칠 때까지 기다린다 */
+  readyAt: number
+  /** 토스 잔액으로 "아직 안 돌려줬다"를 확인한 때 */
+  verifiedAt?: number
+  /** 확인한 사람, 정리 작업이면 `system` */
+  verifiedBy?: string
+}
+
 /** 결제 원장 (append-only). capture=결제(payment), refund=환불(claim/자동환불). */
 export interface OrderTransaction {
   PK: `ORDER#${string}`
@@ -1619,6 +1709,12 @@ export interface OrderTransaction {
   pgAttempt?: number
   /** 지금 차례의 키에 토스가 오류로 답한 때(그 키는 실행되지 않았다 — 다음 재시도는 새 키) */
   pgKeyBurnedAt?: number
+  /** 토스가 이 환불을 마지막으로 거절한 이유 — 토스 오류 코드 그대로(관리 툴·운영 알림이 보여 준다). 성공한 뒤에도 이력으로 남는다 */
+  lastPgError?: RefundPgError
+  /** 결제(capture) 거래: 어느 길로 확정됐나 — 손님 확정 요청·토스 웹훅·정리 작업·결제 전 취소가 찾아낸 승인 */
+  source?: CaptureSource
+  /** 수동 환불처리 중 — 있으면 정리 작업·관리자 다시 시도가 토스에 보내지 않는다 */
+  manualHold?: ManualRefundHold
   /** 재시도 잠금 — 이 시각까지 다른 재시도·수동 환불처리가 토스에 보내지 않는다(정리 작업·관리자 다시 시도가 동시에 보내지 않게) */
   retryLockUntil?: number
   createdAt: number

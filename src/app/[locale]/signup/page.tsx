@@ -2,20 +2,21 @@
 
 import { Suspense, useState } from "react";
 
-import { hasLocale, useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 
 import { Link, useRouter } from "@/i18n/navigation";
-import { routing } from "@/i18n/routing";
 import Button from "@/components/ui/Button";
 import InputField from "@/components/ui/InputField";
 import PasswordField from "@/components/ui/PasswordField";
 import ErrorText from "@/components/ui/ErrorText";
 import PageShell from "@/components/shell/PageShell";
+import ConfirmCodeStep from "@/components/auth/ConfirmCodeStep";
 import ConsentChecks from "@/components/auth/ConsentChecks";
 import { api, ApiClientError } from "@/lib/api";
-import { useAuth } from "@/lib/auth/auth-context";
+import { authErrorKey } from "@/lib/auth/auth-errors";
 import { EMAIL_ERROR_KEY, emailProblem, isBlank, type EmailProblem } from "@/lib/auth/fields";
+import { mailLocaleOf } from "@/lib/auth/mail-locale";
 import {
   isPasswordMismatch,
   PASSWORD_MIN_LENGTH,
@@ -48,7 +49,6 @@ function SignupBody() {
   const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { login } = useAuth();
   const nextParam = searchParams.get("next");
   const next = afterLoginPath(nextParam);
 
@@ -70,7 +70,6 @@ function SignupBody() {
     age: false,
     marketing: false,
   });
-  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -95,8 +94,7 @@ function SignupBody() {
     setBusy(true);
     setError(null);
     try {
-      // 인증 메일 언어 — 화면 언어가 사이트가 아는 언어일 때만 싣는다(아니면 서버 기본값)
-      const mailLocale = hasLocale(routing.locales, locale) ? locale : undefined;
+      const mailLocale = mailLocaleOf(locale);
       await api.signup({ email, password, name, consents, locale: mailLocale });
       setStep("confirm");
     } catch (err) {
@@ -104,23 +102,8 @@ function SignupBody() {
         setPasswordIssue("tooShort");
         return;
       }
-      const errorMessage = t("error");
-      setError(errorMessage);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleConfirm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await api.confirm({ email, code });
-      await login(email, password);
-      router.push(next);
-    } catch {
-      const errorMessage = t("error");
+      const errorKey = authErrorKey(err);
+      const errorMessage = t(errorKey);
       setError(errorMessage);
     } finally {
       setBusy(false);
@@ -198,24 +181,17 @@ function SignupBody() {
             </Button>
           </form>
         ) : (
-          <form onSubmit={handleConfirm} className="flex flex-col gap-[16px]">
-            <p className="m-0 text-[15px] text-ink">{t("confirmBody", { email })}</p>
-            <InputField
-              label={t("codeLabel")}
-              required
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="000000"
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value);
-              }}
-            />
-            {error && <ErrorText>{error}</ErrorText>}
-            <Button type="submit" disabled={busy} className="mt-[4px]">
-              {t("submitConfirm")}
-            </Button>
-          </form>
+          <ConfirmCodeStep
+            email={email}
+            password={password}
+            lead={t("confirmBody", { email })}
+            onDone={() => {
+              router.push(next);
+            }}
+            onRestart={() => {
+              setStep("form");
+            }}
+          />
         )}
 
         <p className="m-0 mt-[24px] text-[13px] text-grey">

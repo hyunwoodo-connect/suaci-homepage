@@ -12,6 +12,7 @@ import PasswordField from "@/components/ui/PasswordField";
 import ErrorText from "@/components/ui/ErrorText";
 import PageShell from "@/components/shell/PageShell";
 import { api, ApiClientError } from "@/lib/api";
+import { authErrorKey } from "@/lib/auth/auth-errors";
 import {
   isPasswordMismatch,
   passwordProblem,
@@ -72,7 +73,8 @@ function ResetForm() {
         setPasswordIssue("tooShort");
         return;
       }
-      const errorMessage = t("error");
+      const errorKey = authErrorKey(err);
+      const errorMessage = t(errorKey);
       setError(errorMessage);
     } finally {
       setBusy(false);

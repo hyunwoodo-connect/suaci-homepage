@@ -9,6 +9,7 @@ import Button from "@/components/ui/Button";
 import InputField from "@/components/ui/InputField";
 import PageShell from "@/components/shell/PageShell";
 import { api } from "@/lib/api";
+import { authErrorKey } from "@/lib/auth/auth-errors";
 import ButtonLink from "@/components/ui/ButtonLink";
 import ErrorText from "@/components/ui/ErrorText";
 
@@ -33,8 +34,9 @@ export default function ForgotPasswordPage() {
     try {
       await api.forgotPassword(email, locale);
       setSent(true);
-    } catch {
-      const errorMessage = t("error");
+    } catch (err) {
+      const errorKey = authErrorKey(err);
+      const errorMessage = t(errorKey);
       setError(errorMessage);
     } finally {
       setBusy(false);
@@ -46,9 +48,11 @@ export default function ForgotPasswordPage() {
       <div className="max-w-[440px]">
         {sent ? (
           <div className="flex flex-col gap-[16px]">
-            <p role="status" className="m-0 text-[15px] text-ink">
+            <p role="status" className="m-0 text-[15px] wrap-anywhere text-ink">
               {t("forgotSent", { email })}
             </p>
+            {/* 가입을 마치지 않은 이메일로는 코드가 가지 않는다 — 서버는 그 사실을 답하지 않아 여기서 길을 알려 준다 */}
+            <p className="m-0 text-[13px] text-grey">{t("forgotHint")}</p>
             <ButtonLink href={{ pathname: "/password/reset", query: { email } }}>
               {t("goReset")}
             </ButtonLink>
