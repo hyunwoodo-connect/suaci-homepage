@@ -33,7 +33,7 @@
       "take": "take 01",
       "story": "story",
       "lookbook": "lookbook",
-      "event": "event"
+      "refresh": "refresh"
     },
     "foot": {
       "label": "ご案内",
@@ -122,9 +122,9 @@
         }
       }
     },
-    "event": {
-      "title": "event",
-      "body": "いま開催中のイベントです。"
+    "refresh": {
+      "title": "refresh",
+      "body": "一日一回、ちょっとひと休み。"
     },
     "intro": {
       "label": "suaci に入る",
@@ -572,15 +572,6 @@
     "qty": "{n}点",
     "after": "送り先は注文詳細とメールで、送り方はメールでご案内します。返送品を確認後、新しい商品をお送りします。"
   },
-  "events": {
-    "title": "イベント",
-    "empty": "まだイベントはありません。",
-    "phase": {
-      "upcoming": "近日公開",
-      "live": "開催中",
-      "ended": "終了"
-    }
-  },
   "legal": {
     "terms": "利用規約",
     "privacy": "プライバシーポリシー",
@@ -723,5 +714,28 @@
     "decline": "拒否する",
     "details": "プライバシーポリシーを見る",
     "settings": "Cookie設定"
+  },
+  "refresh": {
+    "title": "refresh",
+    "empty": "いま遊べるゲームはありません。もうすぐ開きます。",
+    "cleared": "クリア済み",
+    "phase": {
+      "upcoming": "近日公開",
+      "live": "開催中",
+      "ended": "終了"
+    },
+    "avatar": {
+      "title": "マイアバター",
+      "hint": "このコーデでゲームに参加します。",
+      "turnTip": "スワイプで回せます",
+      "dress": "着せ替え",
+      "dressing": "アバターの着せ替え",
+      "loading": "アバターを読み込み中",
+      "failed": "アバターを読み込めませんでした。"
+    },
+    "boxes": "ランダムボックス{count}個",
+    "always": "いつでもオープン",
+    "from": "{date}から",
+    "games": "ゲーム"
   }
 }

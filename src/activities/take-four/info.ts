@@ -50,7 +50,7 @@ export function infoView(
   const start = formatKstDotDate(event.startAt);
   const stamp = {
     upcoming: `${start} open`,
-    live: `${start} – ${formatKstDotDate(event.endAt)}`,
+    live: event.endAt !== undefined ? `${start} – ${formatKstDotDate(event.endAt)}` : `${start} –`,
     ended: "closed",
     announced: event.announceAt !== undefined ? formatKstDotDate(event.announceAt) : "",
   }[phase];
@@ -60,7 +60,7 @@ export function infoView(
     title: content?.label ?? event.card.title,
     stamp,
     headline: recordCopy || content?.fallbackCopy[phase](dates) || "",
-    period: `${dates.start} – ${dates.end}`,
+    period: dates.end ? `${dates.start} – ${dates.end}` : `${dates.start} –`,
     announce: dates.announce,
     reward: content?.reward ?? null,
     cta: CTA[phase],

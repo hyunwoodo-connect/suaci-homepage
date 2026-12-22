@@ -1,5 +1,5 @@
 /**
- * 모든 페이지 요청의 입구. 이벤트 페이지(/events/{slug})는 공개 여부·미리보기 토큰으로 열고,
+ * 모든 페이지 요청의 입구. 게임 페이지(/refresh/{slug})는 공개 여부·미리보기 토큰으로 열고,
  * 그 밖은 next-intl 로 언어를 붙인다.
  */
 import createMiddleware from "next-intl/middleware";
@@ -9,6 +9,7 @@ import { routing } from "./i18n/routing";
 import {
   checkEventAccess,
   eventSlugFromPath,
+  movedEventPath,
   previewCookieName,
   validPreviewToken,
 } from "./lib/event-access";
@@ -19,6 +20,14 @@ const intl = createMiddleware(routing);
 const EVENT_PREVIEW_MAX_AGE_S = 7 * 24 * 60 * 60;
 
 export default async function middleware(req: NextRequest) {
+  // 옛 주소(/events…)는 refresh 로 넘긴다 — 쿼리(미리보기 토큰)는 그대로 들고 간다
+  const movedPath = movedEventPath(req.nextUrl.pathname);
+  if (movedPath) {
+    const target = req.nextUrl.clone();
+    target.pathname = movedPath;
+    return NextResponse.redirect(target, 308);
+  }
+
   // 이벤트 페이지는 공개 이벤트이거나 미리보기 토큰이 맞으면 연다. 아니면 사이트 비번(테스터)으로만.
   // [locale] 밖이라 next-intl을 태우지 않는다(언어 접두사가 붙으면 안 된다).
   const slug = eventSlugFromPath(req.nextUrl.pathname);
@@ -46,7 +55,7 @@ export default async function middleware(req: NextRequest) {
           httpOnly: true,
           secure: process.env.NODE_ENV === "production",
           sameSite: "lax",
-          path: `/events/${slug}`,
+          path: `/refresh/${slug}`,
           maxAge: EVENT_PREVIEW_MAX_AGE_S,
         });
       }

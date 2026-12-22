@@ -13,7 +13,7 @@ const ANDROID_INSTAGRAM =
 const IPHONE_INSTAGRAM =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 350.0.0.0";
 const EVENT = { slug: "take-four" } as EventDetail;
-const URL_WITH_TOKEN = "https://takesuaci.com/events/take-four?preview=cookie-token-1234567";
+const URL_WITH_TOKEN = "https://takesuaci.com/refresh/take-four?preview=cookie-token-1234567";
 
 function open(userAgent: string) {
   render(<NoCameraScreen event={EVENT} userAgent={userAgent} url={URL_WITH_TOKEN} />);
@@ -29,11 +29,11 @@ describe("NoCameraScreen", () => {
     expect(screen.getByRole("heading", { name: "카메라가 막혀 있어요" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "앨범에서 넉 장 고르기" })).toHaveAttribute(
       "href",
-      "/events/take-four/album",
+      "/refresh/take-four/album",
     );
     expect(screen.getByRole("link", { name: "허용했어요, 다시 열기" })).toHaveAttribute(
       "href",
-      "/events/take-four/booth",
+      "/refresh/take-four/booth",
     );
   });
 
@@ -50,7 +50,7 @@ describe("NoCameraScreen", () => {
     expect(screen.getByRole("link", { name: "앨범에서 넉 장 고르기" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "다른 브라우저로 열기" })).toHaveAttribute(
       "href",
-      "intent://takesuaci.com/events/take-four?preview=cookie-token-1234567#Intent;scheme=https;package=com.android.chrome;end",
+      "intent://takesuaci.com/refresh/take-four?preview=cookie-token-1234567#Intent;scheme=https;package=com.android.chrome;end",
     );
   });
 

@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { routing, type Locale } from "@/i18n/routing";
-import { IS_EVENTS_MENU_VISIBLE } from "@/constants/site";
+import { IS_REFRESH_MENU_VISIBLE } from "@/constants/site";
 import { STORE_MENU } from "@/constants/store";
 import { useAuth } from "@/lib/auth/auth-context";
 
@@ -213,6 +213,6 @@ function LocaleSelect({ label }: LocaleSelectProps) {
 /** 메뉴 칸을 지금 보이는가 — 룩북은 사진이 있을 때만, 이벤트는 메뉴를 열어 둔 동안만 */
 function isMenuItemShown(item: (typeof STORE_MENU)[number]): boolean {
   if (item.key === "lookbook") return HAS_REFERENCE_PHOTOS;
-  if (item.key === "event") return IS_EVENTS_MENU_VISIBLE;
+  if (item.key === "refresh") return IS_REFRESH_MENU_VISIBLE;
   return true;
 }

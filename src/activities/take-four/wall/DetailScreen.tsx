@@ -21,16 +21,16 @@ import { useRibbon } from "./useRibbon";
 
 interface DetailScreenProps {
   event: EventDetail;
-  /** 경로 `/events/{slug}/wall/{stripId}`의 네컷 id */
+  /** 경로 `/refresh/{slug}/wall/{stripId}`의 네컷 id */
   stripId: string;
 }
 
 /**
- * `/events/{slug}/wall/{stripId}`. 시안 Detail — 원본 카드를 크게, 리본, 신고.
+ * `/refresh/{slug}/wall/{stripId}`. 시안 Detail — 원본 카드를 크게, 리본, 신고.
  * 없거나 가려졌으면(신고·관리자) 벽에 없다고만 알린다.
  */
 export default function DetailScreen({ event, stripId }: DetailScreenProps) {
-  const wallHref = `/events/${event.slug}/wall`;
+  const wallHref = `/refresh/${event.slug}/wall`;
   /** 받는 중 undefined, 벽에 없으면 null */
   const [strip, setStrip] = useState<StripView | null | undefined>(undefined);
 

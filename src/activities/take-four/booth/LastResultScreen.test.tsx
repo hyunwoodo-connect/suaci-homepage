@@ -45,7 +45,7 @@ describe("LastResultScreen", () => {
     );
     expect(screen.getByRole("link", { name: "다시 찍기" })).toHaveAttribute(
       "href",
-      "/events/take-four/booth",
+      "/refresh/take-four/booth",
     );
   });
 
@@ -55,7 +55,7 @@ describe("LastResultScreen", () => {
     expect(screen.getByText(/아까 찍은 네컷이 없어요/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "커튼 열기" })).toHaveAttribute(
       "href",
-      "/events/take-four/booth",
+      "/refresh/take-four/booth",
     );
   });
 

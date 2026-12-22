@@ -45,7 +45,7 @@ describe("storyLayout", () => {
 
   it("파일 이름·주소", () => {
     expect(storyFilename("take-four-1022.jpg")).toBe("take-four-1022-story.jpg");
-    expect(storyLink("take-four")).toBe("takesuaci.com/events/take-four");
+    expect(storyLink("take-four")).toBe("takesuaci.com/refresh/take-four");
   });
 });
 
@@ -114,7 +114,7 @@ describe("composeStory", () => {
   const STRIP_BLOB = new Blob(["card"], { type: "image/jpeg" });
 
   it("1080×1920 JPEG 0.9, 카드 비트맵을 레이아웃 자리에 그리고 놓는다", async () => {
-    const blob = await composeStory(STRIP_BLOB, "takesuaci.com/events/take-four");
+    const blob = await composeStory(STRIP_BLOB, "takesuaci.com/refresh/take-four");
     expect(blob.type).toBe("image/jpeg");
     expect(canvas.sizeAtBlob).toEqual([1080, 1920]);
     expect(createImageBitmap).toHaveBeenCalledWith(STRIP_BLOB);
@@ -125,14 +125,14 @@ describe("composeStory", () => {
   });
 
   it("글꼴을 다 받은 뒤에 글자 — 제목·워드마크는 Fraunces, 해시태그·주소는 Gowun Batang", async () => {
-    await composeStory(STRIP_BLOB, "takesuaci.com/events/take-four");
+    await composeStory(STRIP_BLOB, "takesuaci.com/refresh/take-four");
     expect(order.indexOf("fillText")).toBeGreaterThan(order.lastIndexOf("fonts.load"));
     expect(ctx.texts).toEqual([
       { text: "take four.", font: expect.stringMatching(/^italic 600 138px .*Fraunces/) },
       { text: "suaci", font: expect.stringMatching(/^700 45px .*Fraunces/) },
       { text: STORY_HASHTAG, font: expect.stringMatching(/^400 36px .*Gowun Batang/) },
       {
-        text: "takesuaci.com/events/take-four",
+        text: "takesuaci.com/refresh/take-four",
         font: expect.stringMatching(/^400 36px .*Gowun Batang/),
       },
     ]);

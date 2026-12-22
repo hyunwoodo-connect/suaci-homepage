@@ -35,7 +35,7 @@ export default function DesktopScreen({ slug, url, label }: DesktopScreenProps) 
               <div className="flex flex-col gap-[6px] text-[15px]">
                 <span>또는 폰에서 직접</span>
                 <span className="font-(family-name:--tf-latin) text-[20px] font-bold whitespace-nowrap">
-                  {SITE_HOST}/events/{slug}
+                  {SITE_HOST}/refresh/{slug}
                 </span>
               </div>
             </div>

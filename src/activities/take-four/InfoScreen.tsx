@@ -14,11 +14,11 @@ interface InfoScreenProps {
 }
 
 /**
- * `/events/{slug}/info`. 시안 Event — 이벤트 레코드(copy·기간·발표일)로 그린 회차 안내.
+ * `/refresh/{slug}/info`. 시안 Event — 이벤트 레코드(copy·기간·발표일)로 그린 회차 안내.
  * 부스는 상설이라 어느 상태든 부스로 가는 버튼을 둔다(문구만 phase별).
  */
 export default function InfoScreen({ event, now }: InfoScreenProps) {
-  const base = `/events/${event.slug}`;
+  const base = `/refresh/${event.slug}`;
   const content = getTakeFourContent(event.eventId);
   const view = infoView(event, content, now);
 

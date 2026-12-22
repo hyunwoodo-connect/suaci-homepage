@@ -16,7 +16,7 @@ const EVENT = {
   copy: {},
   switches: {},
 } as unknown as EventDetail;
-const CTX = { userAgent: "", url: "https://takesuaci.com/events/take-four" };
+const CTX = { userAgent: "", url: "https://takesuaci.com/refresh/take-four" };
 
 describe("TAKE_FOUR.route", () => {
   it("booth → 부스(셔터)", () => {

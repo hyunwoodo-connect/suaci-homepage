@@ -192,7 +192,7 @@ describe("BoothScreen", () => {
       expect(screen.getByText("카메라가 막혀 있어요")).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "다른 방법 보기" })).toHaveAttribute(
         "href",
-        "/events/take-four/no-camera",
+        "/refresh/take-four/no-camera",
       );
       expect(screen.queryByRole("button", { name: /찍기 시작/ })).toBeNull();
     },

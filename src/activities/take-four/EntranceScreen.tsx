@@ -22,7 +22,7 @@ import { isStageOn } from "./stage";
  * 회차 이름·쪽지 문구는 이벤트 내용(`getTakeFourContent`)에서 — 없으면 회차 표시·쪽지 없이 연다.
  */
 export default function EntranceScreen({ event, userAgent, url }: EntranceProps) {
-  const base = `/events/${event.slug}`;
+  const base = `/refresh/${event.slug}`;
   const content = getTakeFourContent(event.eventId);
   // 시안 머리 라벨은 소문자(`no.01`)
   const barLabel = content?.label.toLowerCase();

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { usePathname, useRouter } from "@/i18n/navigation";
+import { REFRESH_PATH } from "@/constants/site";
 import type { StoreViewName } from "@/constants/store";
 
 import { StoreFrameContext } from "./store-frame";
@@ -115,6 +116,6 @@ function viewOf(path: string): StoreViewName {
   if (path === "/story") return "story";
   if (path === "/lookbook") return "lookbook";
   if (path.startsWith("/lookbook/")) return "look";
-  if (path === "/events") return "event";
+  if (path === REFRESH_PATH) return "refresh";
   return "page";
 }

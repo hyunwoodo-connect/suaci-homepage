@@ -18,10 +18,10 @@ interface LastResultScreenProps {
   event: EventDetail;
 }
 
-/** `/events/{slug}/result`. 입구 `아까 찍은 네컷` 카드가 여는 마지막 카드의 완성 화면. */
+/** `/refresh/{slug}/result`. 입구 `아까 찍은 네컷` 카드가 여는 마지막 카드의 완성 화면. */
 export default function LastResultScreen({ event }: LastResultScreenProps) {
   const [last, setLast] = useState<LastStrip | null | undefined>(undefined);
-  const base = `/events/${event.slug}`;
+  const base = `/refresh/${event.slug}`;
 
   useEffect(() => {
     let isCancelled = false;

@@ -27,11 +27,11 @@ afterEach(() => {
 describe("TopBar", () => {
   it("href 있는 뒤로 → 이름 붙은 링크 + 오른쪽 라벨", () => {
     render(
-      <TopBar nav={{ icon: "back", label: "밖으로", href: "/events/take-four" }} label="1 / 4" />,
+      <TopBar nav={{ icon: "back", label: "밖으로", href: "/refresh/take-four" }} label="1 / 4" />,
     );
     expect(screen.getByRole("link", { name: "밖으로" })).toHaveAttribute(
       "href",
-      "/events/take-four",
+      "/refresh/take-four",
     );
     expect(screen.getByText("1 / 4")).toBeInTheDocument();
   });
@@ -126,13 +126,13 @@ describe("ShareIcon · SaveIcon", () => {
 describe("NoteSticker", () => {
   it("쪽지 전체가 링크, 이름에 머리와 본문", () => {
     render(
-      <NoteSticker href="/events/take-four/event" title="No.01">
+      <NoteSticker href="/refresh/take-four/event" title="No.01">
         인화해서 보내 드려요
       </NoteSticker>,
     );
     expect(screen.getByRole("link", { name: /No\.01\s*인화해서 보내 드려요/ })).toHaveAttribute(
       "href",
-      "/events/take-four/event",
+      "/refresh/take-four/event",
     );
   });
 });
@@ -183,10 +183,10 @@ describe("Shutter", () => {
 
 describe("PillButton", () => {
   it("href 있으면 링크", () => {
-    render(<PillButton href="/events/take-four/booth">커튼 열기</PillButton>);
+    render(<PillButton href="/refresh/take-four/booth">커튼 열기</PillButton>);
     expect(screen.getByRole("link", { name: "커튼 열기" })).toHaveAttribute(
       "href",
-      "/events/take-four/booth",
+      "/refresh/take-four/booth",
     );
   });
 
@@ -218,7 +218,7 @@ describe("PillButton 상태", () => {
 
   it("href + disabled → 링크가 아니라 비활성 버튼", () => {
     render(
-      <PillButton href="/events/take-four/booth" disabled>
+      <PillButton href="/refresh/take-four/booth" disabled>
         커튼 열기
       </PillButton>,
     );
@@ -229,10 +229,10 @@ describe("PillButton 상태", () => {
 
 describe("TextLink", () => {
   it("href 있으면 링크", () => {
-    render(<TextLink href="/events/take-four">다시 찍기</TextLink>);
+    render(<TextLink href="/refresh/take-four">다시 찍기</TextLink>);
     expect(screen.getByRole("link", { name: "다시 찍기" })).toHaveAttribute(
       "href",
-      "/events/take-four",
+      "/refresh/take-four",
     );
   });
 

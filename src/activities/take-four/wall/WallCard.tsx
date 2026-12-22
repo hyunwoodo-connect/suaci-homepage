@@ -9,7 +9,7 @@ import { useRibbon } from "./useRibbon";
 
 interface WallCardProps {
   strip: StripView;
-  /** 크게 보기 주소(`/events/{slug}/wall/{stripId}`) */
+  /** 크게 보기 주소(`/refresh/{slug}/wall/{stripId}`) */
   href: string;
   /** 이 폰이 붙인 네컷 — 잉크 외곽선·떼기(리본 대신) */
   isMine: boolean;

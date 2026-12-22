@@ -41,7 +41,8 @@ export function eventDates(
 ): EventDates {
   return {
     start: formatPeriod(event.startAt),
-    end: formatPeriod(event.endAt),
+    // 기간 없는 놀거리면 끝이 없다 — 빈 글로 두고, 기간을 적는 쪽이 시작만 적는다
+    end: event.endAt !== undefined ? formatPeriod(event.endAt) : "",
     announce: event.announceAt !== undefined ? formatKstMonthDay(event.announceAt) : null,
   };
 }

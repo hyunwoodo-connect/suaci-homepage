@@ -31,7 +31,7 @@ vi.mock("./stage", async (importOriginal) => {
   };
 });
 
-const PAGE_URL = "https://takesuaci.com/events/take-four?preview=tok-1234567890abcd";
+const PAGE_URL = "https://takesuaci.com/refresh/take-four?preview=tok-1234567890abcd";
 
 function event(
   phase: EventPhase = "live",
@@ -67,11 +67,11 @@ describe("EntranceScreen", () => {
     render(<EntranceScreen event={event("live")} userAgent={UA.iosSafari} url={PAGE_URL} />);
     expect(screen.getByRole("link", { name: /No\.01\s*인화해서 보내 드려요/ })).toHaveAttribute(
       "href",
-      "/events/take-four/info",
+      "/refresh/take-four/info",
     );
     expect(screen.getByRole("link", { name: "커튼 열기" })).toHaveAttribute(
       "href",
-      "/events/take-four/booth",
+      "/refresh/take-four/booth",
     );
     expect(screen.queryByText(/카메라가 안 열려요/)).toBeNull();
   });
@@ -138,7 +138,7 @@ describe("EntranceScreen", () => {
     );
     expect(screen.getByRole("link", { name: "다른 사람들 네컷 보기" })).toHaveAttribute(
       "href",
-      "/events/take-four/wall",
+      "/refresh/take-four/wall",
     );
   });
 
@@ -147,7 +147,7 @@ describe("EntranceScreen", () => {
     expect(screen.getByText(/여기선 카메라가 안 열려요/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "브라우저로 열기" })).toHaveAttribute(
       "href",
-      "intent://takesuaci.com/events/take-four?preview=tok-1234567890abcd#Intent;scheme=https;package=com.android.chrome;end",
+      "intent://takesuaci.com/refresh/take-four?preview=tok-1234567890abcd#Intent;scheme=https;package=com.android.chrome;end",
     );
     expect(screen.queryByText("커튼 열기")).toBeNull();
   });
@@ -164,7 +164,7 @@ describe("EntranceScreen", () => {
     render(<EntranceScreen event={event()} userAgent={UA.iosInstagram} url={PAGE_URL} />);
     expect(screen.getByRole("link", { name: "앨범에서 넉 장 고르기" })).toHaveAttribute(
       "href",
-      "/events/take-four/album",
+      "/refresh/take-four/album",
     );
   });
 
@@ -216,7 +216,7 @@ describe("EntranceScreen", () => {
       <EntranceScreen event={event()} userAgent={UA.androidInstagram} url={PAGE_URL} />,
     );
     expect(html).toContain(
-      'href="intent://takesuaci.com/events/take-four?preview=tok-1234567890abcd#Intent;scheme=https;package=com.android.chrome;end"',
+      'href="intent://takesuaci.com/refresh/take-four?preview=tok-1234567890abcd#Intent;scheme=https;package=com.android.chrome;end"',
     );
   });
 
@@ -243,7 +243,7 @@ describe("EntranceScreen", () => {
   it("PC UA → 폰에서만 열려요 안내와 주소, 커튼 열기 없음", () => {
     render(<EntranceScreen event={event()} userAgent={UA.macChrome} url={PAGE_URL} />);
     expect(screen.getByText("폰에서만 열려요.")).toBeInTheDocument();
-    expect(screen.getByText("takesuaci.com/events/take-four")).toBeInTheDocument();
+    expect(screen.getByText("takesuaci.com/refresh/take-four")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /QR 코드/ })).toBeInTheDocument();
     expect(screen.queryByText("커튼 열기")).toBeNull();
   });

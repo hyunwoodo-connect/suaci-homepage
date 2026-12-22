@@ -461,28 +461,31 @@ export type EventPhase = 'upcoming' | 'live' | 'ended'
 
 // ── src/domains/event/event.types.ts
 
-/** 이벤트 생성 입력 (admin). `activityId` 는 받지 않고 레지스트리에서 채운다. */
+/** 이벤트 생성 입력 (admin). `endAt` 이 없으면 기간 없는 놀거리, `play` 가 없으면 게임 틀 밖의 놀거리. */
 export interface CreateEventInput {
   eventId: string
   slug: string
+  activityId: string
   visibility?: EventVisibility
   startAt: number
-  endAt: number
+  endAt?: number
   announceAt?: number
   card: EventCard
   copy?: EventCopy
   switches?: Record<string, boolean>
   locales?: string[]
+  play?: EventPlay
 }
 
 /**
- * 이벤트 수정 입력 (admin). `eventId`·`slug` 는 변경 불가. `card`·`copy` 는 보낸 칸만 덮어쓴다.
- * `null`(지움)은 `announceAt`·`card.thumbnail` 만 받는다. `copy` 의 칸은 덮어쓸 수만 있고 지우지 못한다.
+ * 이벤트 수정 입력 (admin). `eventId`·`slug`·`activityId` 는 변경 불가. `card`·`copy` 는 보낸 칸만 덮어쓴다.
+ * `null`(지움)은 `endAt`·`announceAt`·`play`·`card.thumbnail` 만 받는다. `copy` 의 칸은 덮어쓸 수만 있고 지우지 못한다.
  */
 export interface UpdateEventInput {
   visibility?: EventVisibility
   startAt?: number
-  endAt?: number
+  /** `null` 이면 종료일을 지운다(기간 없는 놀거리로). */
+  endAt?: number | null
   /** `null` 이면 발표 시각을 지운다. */
   announceAt?: number | null
   /** `card.thumbnail: null` 이면 썸네일을 지운다. */
@@ -490,6 +493,16 @@ export interface UpdateEventInput {
   copy?: EventCopy
   switches?: Record<string, boolean>
   locales?: string[]
+  /** 통째로 바꾼다. `null` 이면 규칙을 지운다. */
+  play?: EventPlay | null
+}
+
+/** 손님에게 보이는 놀거리 규칙 — 박스 풀의 무게와 받는 점수의 한계는 싣지 않는다. */
+export interface EventPlayView {
+  minSeconds: number
+  rank: EventRank
+  points: number
+  boxCount: number
 }
 
 /** 목록 카드용 공개 뷰. */
@@ -500,11 +513,14 @@ export interface EventSummaryView {
   phase: EventPhase
   startAt: number
   startDtm: string
-  endAt: number
-  endDtm: string
+  /** 없으면 기간 없는 놀거리. */
+  endAt?: number
+  endDtm?: string
   announceAt?: number
   announceDtm?: string
   card: EventCard
+  /** 게임 틀을 쓰는 놀거리만 가진다. */
+  play?: EventPlayView
 }
 
 /** 상세 공개 뷰. */
@@ -515,7 +531,9 @@ export type EventDetailView = EventSummaryView & {
 }
 
 /** 관리자 뷰. 공개 여부와 미리보기 토큰까지 보인다. */
-export type AdminEventView = EventDetailView & {
+export type AdminEventView = Omit<EventDetailView, 'play'> & {
+  /** 관리 툴은 규칙 전부(박스 풀 포함)를 본다. */
+  play?: EventPlay
   visibility: EventVisibility
   previewToken: string
   createdDtm: string
@@ -1445,6 +1463,26 @@ export type SiteLocale = 'ko' | 'en' | 'ja'
 export type Metadata = Record<string, string>
 
 // ── src/types/event.ts
+
+/** 박스 풀의 한 칸. 덤 포인트이거나 옷(옷장의 잠긴 칸 id). `weight` 가 클수록 자주 나온다. */
+export type BoxSlot = { weight: number } & ({ kind: 'points'; points: number } | { kind: 'item'; item: string })
+
+/** 게임 틀을 쓰는 놀거리의 규칙 — 깼다는 보고를 무엇으로 거르고, 하루 첫 판에 무엇을 주는가. */
+export interface EventPlay {
+  /** 이보다 빨리 깼다는 보고는 받지 않는다(초). */
+  minSeconds: number
+  /** 랭킹에 올리는 값. `seconds` 는 작을수록, `score` 는 클수록 위. `none` 이면 랭킹 없음. */
+  rank: EventRank
+  /** `rank` 가 `score` 일 때 받는 가장 큰 점수. */
+  scoreMax?: number
+  /** 하루 첫 판에 늘 주는 포인트. */
+  points: number
+  /** 하루 첫 판에 여는 박스 수와 풀(무게 뽑기). 풀에는 포인트 칸이 하나 이상 있다 — 옷을 다 가진 사람의 박스가 갈 곳. */
+  boxes: { count: number; pool: BoxSlot[] }
+}
+
+/** 랭킹에 올리는 값의 종류. */
+export type EventRank = 'none' | 'seconds' | 'score'
 
 /** 공개 상태. hidden 은 관리 툴에서만, preview 는 토큰이 맞을 때만, public 은 모두에게. */
 export type EventVisibility = 'hidden' | 'preview' | 'public'

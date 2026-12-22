@@ -24,7 +24,7 @@ describe("isSensitiveLocation", () => {
     "https://takesuaci.com/auth/kakao/callback?code=c&state=s",
     "https://takesuaci.com/ja/pay/complete?paymentKey=k",
     "https://takesuaci.com/pay/fail?code=USER_CANCEL",
-    "https://takesuaci.com/events/spring?preview=tok",
+    "https://takesuaci.com/refresh/spring?preview=tok",
   ])("%s → 보내지 않는다", (href) => {
     expect(isSensitiveLocation(href)).toBe(true);
   });
@@ -34,7 +34,7 @@ describe("isSensitiveLocation", () => {
     "https://takesuaci.com/?buy=1&qty=3",
     "https://takesuaci.com/en/checkout?qty=3",
     "https://takesuaci.com/orders/01ABC?welcome=1",
-    "https://takesuaci.com/events/spring",
+    "https://takesuaci.com/refresh/spring",
     "https://takesuaci.com/payment-guide",
   ])("%s → 보내도 된다", (href) => {
     expect(isSensitiveLocation(href)).toBe(false);
