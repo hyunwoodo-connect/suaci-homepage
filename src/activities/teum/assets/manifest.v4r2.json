@@ -1,5 +1,5 @@
 {
-  "version": "v4",
+  "version": "v4r2",
   "assets": {
     "snd_bgm": {
       "file": "audio/bgm/bgm.mp3",
@@ -119,7 +119,7 @@
     "SUACI_AV": {
       "file": "avatar/body/base.glb",
       "category": "avatar/body",
-      "bytes": 818016,
+      "bytes": 1017940,
       "tris": 13920,
       "box": [
         -0.0020756134390830993, 0, -0.004369854331016541, 0.0020756137371063235,

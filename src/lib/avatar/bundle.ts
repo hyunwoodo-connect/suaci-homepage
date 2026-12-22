@@ -8,7 +8,7 @@ import { assetUrl, fetchManifest } from "@/lib/asset-kit/manifest";
 export const AVATAR_BUNDLE: BundleAddress = {
   base:
     process.env.NEXT_PUBLIC_TEUM_ASSET_BASE || "https://d1s7tfjxu4yefe.cloudfront.net/events/teum",
-  version: "v4",
+  version: "v4r2",
 };
 
 let manifestJob: Promise<Manifest> | null = null;

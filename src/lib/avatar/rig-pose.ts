@@ -118,7 +118,7 @@ export function poseFrame(rig: Rig, { dt, tot, vy, air, fx, time: t }: PoseInput
   // 팔: 멈추면 살짝 벌려 늘어뜨리고 살랑, 나아가면 옆으로 펴서 뒤로 젖힌 날개, 솟으면 위로, 떨어지면 위에서 허우적
   const wobPhase = t * 2.3,
     wobWave = Math.sin(wobPhase);
-  const low = 0.8 * idle + 0.07 * idle * swayLate - 0.18 * glide - 1.25 * rise - 0.85 * fall,
+  const low = 0.4 * idle + 0.07 * idle * swayLate - 0.5 * glide - 1.45 * rise - 1.1 * fall,
     back = 0.55 * glide,
     wob = 0.22 * fall * flail + 0.06 * glide * wobWave;
   const leftArmSwing = 0.12 * idle * sway,

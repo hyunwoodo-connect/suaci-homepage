@@ -8,7 +8,7 @@ import { AVATAR_BODY, AVATAR_COMPANION, PARTS, thumbKey } from "@/lib/avatar/par
 import { MAPS } from "../game/maps";
 import { CATALOG, RETIRED } from "../tools/catalog.mjs";
 import { TEUM_BUNDLE } from "./config";
-import manifestJson from "./manifest.v4.json";
+import manifestJson from "./manifest.v4r2.json";
 import {
   BIG_FLOWERS,
   CREATURES,
@@ -18,7 +18,7 @@ import {
   TREE_CROWN_BASE,
 } from "./settings";
 
-// 배포본 manifest(v4 사본)와 분류표·코드가 서로 맞는지 본다
+// 배포본 manifest(v4r2 사본)와 분류표·코드가 서로 맞는지 본다
 
 /** 올라가 있지만 일부러 받지 않는 에셋과 그 까닭 */
 const INTENTIONALLY_UNUSED: Record<string, string> = {
