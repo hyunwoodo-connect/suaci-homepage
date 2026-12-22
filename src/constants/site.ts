@@ -12,6 +12,9 @@ export const SITE = {
 /** refresh — 내 아바타와 게임들이 있는 곳의 주소. 게임 하나는 그 아래(`/refresh/{slug}`, 언어 접두사 없음) */
 export const REFRESH_PATH = "/refresh";
 
+/** 로그인 화면의 주소(기본 언어 — 게임 화면처럼 언어 접두사가 없는 곳에서 쓴다) */
+export const LOGIN_PATH = "/login";
+
 /**
  * 메뉴의 refresh 탭을 보이는가. false 로 바꾸면 탭만 숨기고 `/refresh` 와 게임 주소는 그대로 열린다.
  */

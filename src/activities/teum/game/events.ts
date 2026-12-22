@@ -73,6 +73,8 @@ export interface GameEventMap {
   outfitPicked: { random: boolean };
   /** 물풍선을 먹었다(count: 이번 판에 먹은 수, goal: 먹으면 성공인 수) */
   waterBalloonPopped: { count: number; goal: number };
+  /** 판의 시계가 돌기 시작했다(처음 움직인 때) — 한 번 더 하면 또 알린다 */
+  waterBalloonsStarted: Record<string, never>;
   /** 물풍선을 목표 수만큼 먹었다(seconds: 처음 움직인 때부터 걸린 시간) */
   waterBalloonsCleared: { seconds: number };
   /** 목표 수를 채우고 터지는 것까지 다 보여 줬다 — 놀이를 연 쪽이 이어서 랜덤박스를 얹는다 */

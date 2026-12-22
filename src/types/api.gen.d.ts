@@ -546,6 +546,26 @@ export type AdminEventView = Omit<EventDetailView, 'play'> & {
  */
 export type FindLiveEventId = (activityId: string, now: number) => Promise<string | null>
 
+/** 놀이 한 판이 이벤트에서 알아야 하는 것. `test` 는 미리보기 토큰으로 들어온 판이다(보상은 주되 랭킹·통계에서 뺀다). */
+export interface PlayableEvent {
+  eventId: string
+  slug: string
+  activityId: string
+  title: string
+  phase: EventPhase
+  play: EventPlay | undefined
+  test: boolean
+}
+
+/**
+ * 놀이 기록(play)·랭킹 도메인이 보는 이벤트 포트. `findPlayable` 은 상세 조회와 같은 공개 규칙(공개이거나, 미리보기에 토큰이 맞거나)으로
+ * 찾고 안 보이면 `null`. `findPlayableById` 는 이미 연 판의 규칙을 다시 읽는다(공개 여부는 판을 열 때 봤다).
+ */
+export interface PlayEventPort {
+  findPlayable(slug: string, previewToken: string | undefined, now: number): Promise<PlayableEvent | null>
+  findPlayableById(eventId: string, now: number): Promise<PlayableEvent | null>
+}
+
 // ── src/domains/legal/legal.types.ts
 
 /** 새 판(초안) 입력 (admin). `effectiveAt` 은 Unix ms. */
@@ -887,6 +907,112 @@ export interface WebhookEvent {
   data: { paymentKey: string; orderId: string; status: string }
 }
 
+// ── src/domains/play/play.types.ts
+
+/** 판의 주인. 회원은 회원 파티션에, 손님은 기기 파티션에 쓴다. 회원도 기기 해시를 같이 남길 수 있다. */
+export type PlayOwner =
+  | { kind: 'user'; userId: string; deviceHash?: string; ipHash?: string }
+  | { kind: 'device'; deviceHash: string; ipHash?: string }
+
+/** `POST /plays`·`POST /guest/plays` 본문. */
+export interface StartPlayInput {
+  slug: string
+  previewToken?: string
+  client?: PlayClient
+  userAgent?: string
+}
+
+/** `POST /plays/{playId}/clear` 본문. `seconds` 는 게임이 잰 시간(소수 셋째 자리까지), `score` 는 점수로 줄 세우는 놀거리만. */
+export interface ClearPlayInput {
+  seconds: number
+  score?: number
+}
+
+/** 판을 연 답. */
+export interface StartedPlayView {
+  playId: string
+}
+
+/**
+ * 깼다는 보고의 답. `first` 가 true 면 오늘 이 놀거리의 첫 판이라 `reward` 가 있다. `balance` 는 회원만(보상 뒤의 잔액).
+ * 같은 판을 다시 보내면 처음 답을 그대로 돌려준다.
+ */
+export interface ClearedPlayView {
+  first: boolean
+  reward?: PlayReward
+  balance?: number
+}
+
+/** 손님 때 받은 것을 계정으로 옮긴 결과 — 옮긴 판 수와 이번에 받은 포인트·옷, 옮긴 뒤의 잔액. 옮길 것이 없으면 전부 0. */
+export interface ClaimedPlaysView {
+  plays: number
+  points: number
+  items: string[]
+  balance: number
+}
+
+/** 관리자: 놀거리의 하루 통계. 미리보기로 연 판(`test`)은 따로 센다. */
+export interface PlayDayStatsView {
+  eventId: string
+  /** KST 날짜 `yyyyMMdd`. */
+  day: string
+  started: number
+  cleared: number
+  rejected: number
+  /** 깬 판을 손님·회원으로 가른 수. */
+  clearedByGuest: number
+  clearedByMember: number
+  /** 그날 보상을 받은 사람 수(첫 판). */
+  firstClears: number
+  /** 미리보기로 연 판 — 위 숫자에 들어 있지 않다. */
+  test: number
+}
+
+// ── src/domains/point/point.types.ts
+
+/** `POST /admin/users/{userId}/points` 본문. `delta` 는 0 이 아닌 정수(양수는 주기, 음수는 거두기), 사유는 필수. */
+export interface AdjustPointsInput {
+  /** 화면이 조정 한 번마다 만드는 키 — 같은 키로 다시 오면 처음 결과를 돌려준다 */
+  idempotencyKey: string
+  delta: number
+  reason: string
+}
+
+/** 회원의 포인트 요약. */
+export interface PointBalanceView {
+  userId: string
+  balance: number
+  earnedTotal: number
+  spentTotal: number
+}
+
+/** 장부 한 줄(관리자 화면). */
+export interface PointEntryView {
+  entryId: string
+  type: PointLedgerEntry['type']
+  delta: number
+  eventId?: string
+  playId?: string
+  item?: string
+  reason?: string
+  actor: string
+  createdAt: number
+  createdDtm: string
+}
+
+/** `GET /admin/users/{userId}/points` — 요약과 장부 한 페이지. `cursor` 가 있으면 다음 페이지가 있다. */
+export interface AdminPointsView {
+  balance: PointBalanceView
+  entries: PointEntryView[]
+  cursor?: string
+}
+
+/** 조정한 답 — 넣은 줄과 조정 뒤의 요약. */
+export interface AdjustedPointsView {
+  entry: PointEntryView
+  balance: PointBalanceView
+}
+
 // ── src/domains/product/product.types.ts
 
 /** 가격 입력 (통화는 서버에서 KRW 고정). */
@@ -973,6 +1099,55 @@ export interface ProductSummary {
   category: string
   images: string[]
   status: ProductStatus
+}
+
+// ── src/domains/ranking/ranking.types.ts
+
+/** 랭킹 한 줄(공개). `name` 은 정한 이름이나 기본 이름, `look` 은 그 사람의 지금 차림. */
+export interface RankRowView {
+  rank: number
+  name: string
+  value: number
+  look?: WardrobeLook
+  achievedAt: number
+}
+
+/** `GET /events/{slug}/ranking` — 한 주의 위 50명. `kind` 가 `none` 이면 랭킹이 없는 놀거리(`rows` 는 빈 목록). */
+export interface RankingView {
+  eventId: string
+  week: string
+  kind: 'none' | 'seconds' | 'score'
+  rows: RankRowView[]
+}
+
+/** `GET /me/ranking` — 내 이번 주 기록. 기록이 없으면 `value`·`rank` 가 없다. 1,000위 밖이면 `rank` 대신 `isBeyond`. */
+export interface MyRankView {
+  eventId: string
+  week: string
+  kind: 'none' | 'seconds' | 'score'
+  value?: number
+  rank?: number
+  isBeyond?: boolean
+  isHidden?: boolean
+}
+
+/** 관리자가 보는 랭킹 한 줄 — 가린 것도, 회원 id 도 보인다. */
+export interface AdminRankRowView {
+  userId: string
+  name: string
+  nickname?: string
+  value: number
+  playId: string
+  achievedAt: number
+  achievedDtm: string
+  hidden: boolean
+}
+
+/** `GET /admin/events/{eventId}/ranking` — 그 주에 오른 사람 전부(좋은 기록부터). */
+export interface AdminRankingView {
+  eventId: string
+  week: string
+  rows: AdminRankRowView[]
 }
 
 // ── src/domains/return-address/return-address.types.ts
@@ -1157,6 +1332,8 @@ export interface WithdrawContext {
 export interface WithdrawalProgress {
   removedAddresses: number
   removedConsents: number
+  /** refresh 에서 지운 행(놀이 기록·포인트·옷장·랭킹) */
+  removedRefreshRows: number
   /** 소셜 연결 파티션에서 지운 행(연결 + 해제 기록) */
   removedSocialRows: number
   providersUnlinked: SocialProvider[]
@@ -1192,6 +1369,65 @@ export interface WaitlistEntryView {
   source?: string
   createdAt: number
   createdDtm: string
+}
+
+// ── src/domains/wardrobe/wardrobe.types.ts
+
+/** `GET /refresh/wardrobe` — 잠긴 옷의 목록(공개). 손님의 옷장도 이것으로 잠근다. */
+export interface WardrobeLockView {
+  items: LockedItem[]
+}
+
+/** `GET /me/refresh` — refresh 화면이 한 번에 받는 내 것. `name` 은 보이는 이름(정한 것이 없으면 기본 이름). */
+export interface MeRefreshView {
+  points: { balance: number; earnedTotal: number; spentTotal: number }
+  owned: string[]
+  look?: WardrobeLook
+  nickname?: string
+  name: string
+  /** 오늘(KST) 이미 보상을 받은 놀거리의 id. */
+  clearedToday: string[]
+}
+
+/** `PUT /me/wardrobe/look` 본문. */
+export interface SaveLookInput {
+  look: WardrobeLook
+}
+
+/** `PUT /me/nickname` 본문. `null` 이면 이름을 지운다(기본 이름으로 돌아간다). */
+export interface SetNicknameInput {
+  nickname: string | null
+}
+
+/** 이름을 정한 답. */
+export interface NicknameView {
+  nickname?: string
+  name: string
+}
+
+/** `POST /me/wardrobe/buy` 본문. */
+export interface BuyItemInput {
+  item: string
+}
+
+/** 옷을 산 답 — 산 옷, 낸 값, 사고 난 뒤의 잔액과 가진 옷. */
+export interface BoughtItemView {
+  item: string
+  price: number
+  balance: number
+  owned: string[]
+}
+
+/** `PUT /admin/refresh/wardrobe` 본문. */
+export interface SaveWardrobeConfigInput {
+  items: LockedItem[]
+}
+
+/** 관리자가 보는 잠긴 옷 설정. */
+export interface AdminWardrobeConfigView {
+  items: LockedItem[]
+  updatedBy?: string
+  updatedDtm?: string
 }
 
 // ── src/shared/display-state.ts
@@ -1236,7 +1472,8 @@ export interface UploadTarget {
  * 탈퇴가 지우는 단계(순서대로). `cognito` 까지는 회원 행·로그인이 살아 있어 회원이 다시 불러 이어서 끝낼 수 있고,
  * 그 뒤(`social`·`user_row`·`record`)에서 멈추면 로그인 계정이 이미 없어 사람이 끝내야 한다
  */
-export type WithdrawalStage = 'addresses' | 'consents' | 'waitlist' | 'cognito' | 'social' | 'user_row' | 'record'
+export type WithdrawalStage =
+  'addresses' | 'consents' | 'waitlist' | 'refresh' | 'cognito' | 'social' | 'user_row' | 'record'
 
 // ── src/types/claim.ts
 
@@ -1761,6 +1998,59 @@ export interface OrderTransaction {
   createdUtc?: string
 }
 
+// ── src/types/play.ts
+
+/** 박스 하나에서 나온 것. 풀의 칸에서 무게를 뗀 모양. */
+export type BoxPrize = { kind: 'points'; points: number } | { kind: 'item'; item: string }
+
+/** 하루 첫 판의 보상. `points` 는 늘 주는 포인트, `boxes` 는 박스마다 나온 것. */
+export interface PlayReward {
+  points: number
+  boxes: BoxPrize[]
+}
+
+/** 홈페이지가 판을 열 때 같이 보내는 맥락. 전부 선택 — 없다고 판을 막지 않는다. */
+export interface PlayClient {
+  /** 홈페이지 빌드 커밋·게임 버전·에셋 버전. */
+  build?: string
+  game?: string
+  assets?: string
+  /** 입력 방식과 화면 크기(`390x844`). */
+  input?: 'touch' | 'mouse'
+  screen?: string
+  locale?: string
+  referrer?: string
+  utm?: { source?: string; medium?: string; campaign?: string }
+}
+
+// ── src/types/point.ts
+
+/** 변동 종류. play: 놀이 보상, claim: 손님 때 받은 것을 옮김, buy: 옷을 삼, adjust: 관리자가 주거나 거둠. */
+export type PointLedgerType = 'play' | 'claim' | 'buy' | 'adjust'
+
+/** 포인트 변동 한 건. `delta` 는 부호 있는 정수(0 아님). */
+export interface PointLedgerEntry {
+  PK: `USER#${string}`
+  SK: `POINT#${string}`
+  entityType: 'POINT_LEDGER_ENTRY'
+  schemaVersion: number
+  entryId: string
+  userId: string
+  type: PointLedgerType
+  delta: number
+  /** 놀이·옮김의 출처. */
+  eventId?: string
+  playId?: string
+  /** 산 옷. */
+  item?: string
+  /** 관리자 작업의 사유. */
+  reason?: string
+  /** 관리자 작업 = `X-Admin-Actor`, 그 밖은 `system`. */
+  actor: string
+  createdAt: number
+  createdDtm: string
+}
+
 // ── src/types/product.ts
 
 /** 정가/할인가/통화. 할인율은 파생. */
@@ -1802,3 +2092,16 @@ export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number]
  */
 /** 변동 종류. 관리자 작업(`receive`·`adjust`)과 시스템 작업(`sale` 결제 차감·`restore` 환불·교환 회수 복원·`exchange` 교환 새 제품 출고). 새 종류는 값만 더한다. */
 export type StockLedgerType = 'receive' | 'adjust' | 'sale' | 'restore' | 'exchange'
+
+// ── src/types/wardrobe.ts
+
+/** 지금 차림 — 칸 이름(윗옷·치마·손…)마다 고른 것의 id. 칸의 뜻은 홈페이지가 안다. */
+export type WardrobeLook = Record<string, string>
+
+/** 잠긴 옷 하나 — 어디서 받는지와 포인트 값(값이 없으면 살 수 없다). */
+export interface LockedItem {
+  item: string
+  /** 받는 곳 이름(놀거리 이름) — 옷장의 잠긴 칸에 "'틈'에서 받아요"로 보인다. */
+  source: string
+  price?: number
+}

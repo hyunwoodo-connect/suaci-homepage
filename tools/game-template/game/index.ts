@@ -1,7 +1,7 @@
 import type { GameHost, RunningGame } from "@/activities/game";
 
 // 가장 작은 게임: 화면에 뜬 점을 다섯 번 누르면 깬다. 이 파일을 게임으로 갈아 끼운다.
-// 지킬 것은 셋 — ① 받을 것을 다 받으면 onProgress(1), 받지 못하면 onFail() ② 깬 순간 onClear, 연출이 끝나면 onFinished ③ stop 에서 만든 것을 모두 치운다
+// 지킬 것은 셋 — ① 받을 것을 다 받으면 onProgress(1), 받지 못하면 onFail() ② 시계를 켜는 순간 onRound, 깬 순간 onClear, 연출이 끝나면 onFinished ③ stop 에서 만든 것을 모두 치운다
 
 /** 깨려면 눌러야 하는 수(index.ts 의 goal.count 와 같아야 시작 화면의 말이 맞는다) */
 const GOAL = 5;
@@ -15,7 +15,8 @@ export function start(canvas: HTMLCanvasElement, host: GameHost): RunningGame {
   const ctx = canvas.getContext("2d");
   let hits = 0;
   let isGoalOn = true;
-  let startedAt = performance.now();
+  // 시계는 첫 점을 누른 때부터 — 그때 틀에 판이 시작됐다고 알린다
+  let startedAt: number | null = null;
   let dot = { x: 0, y: 0 };
   let celebrate: ReturnType<typeof setTimeout> | null = null;
 
@@ -47,11 +48,16 @@ export function start(canvas: HTMLCanvasElement, host: GameHost): RunningGame {
     const isHit = Math.hypot(e.clientX - box.left - dot.x, e.clientY - box.top - dot.y) <= DOT;
     if (!isHit) return;
     moveDot();
+    if (isGoalOn && startedAt === null) {
+      startedAt = performance.now();
+      host.onRound();
+    }
     if (isGoalOn) hits += 1;
     draw();
     if (isGoalOn && hits === GOAL) {
       isGoalOn = false;
-      host.onClear({ seconds: Math.round((performance.now() - startedAt) / 1000) });
+      const elapsed = performance.now() - (startedAt ?? performance.now());
+      host.onClear({ seconds: Math.round(elapsed / 100) / 10 });
       celebrate = setTimeout(() => host.onFinished(), CELEBRATE_MS);
     }
   };
@@ -66,7 +72,7 @@ export function start(canvas: HTMLCanvasElement, host: GameHost): RunningGame {
     playAgain() {
       hits = 0;
       isGoalOn = true;
-      startedAt = performance.now();
+      startedAt = null;
       draw();
     },
     keepPlaying() {

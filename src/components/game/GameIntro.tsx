@@ -12,6 +12,8 @@ interface GameIntroProps {
   goal: GameGoal;
   /** 깨면 받는 박스 수(없으면 0 — 박스 그림이 빠진다) */
   boxes: number;
+  /** 하루 첫 판에 주는 포인트(없으면 0) */
+  points: number;
   /** 게임을 받는 중(0..1). 1 이면 '시작'이 열린다 */
   progress: number;
   isFailed: boolean;
@@ -26,6 +28,7 @@ export default function GameIntro({
   title,
   goal,
   boxes,
+  points,
   progress,
   isFailed,
   onStart,
@@ -34,8 +37,8 @@ export default function GameIntro({
   const filled = Math.min(1, progress),
     hundredth = filled * 100,
     percent = Math.round(hundredth);
-  const goalKey = boxes > 0 ? GAME_LABELS.goal : GAME_LABELS.goalOnly;
-  const goalName = fillLabel(goalKey, { goal: goal.name, count: goal.count, boxes });
+  const goalKey = goalLabel(boxes, points);
+  const goalName = fillLabel(goalKey, { goal: goal.name, count: goal.count, boxes, points });
   return (
     <div className="absolute inset-0 z-10 flex flex-col bg-paper px-[20px] text-ink select-none md:px-[32px]">
       <div className="flex h-[57px] shrink-0 items-center justify-between">
@@ -125,4 +128,12 @@ export default function GameIntro({
       </div>
     </div>
   );
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 목표 한 줄: 무엇을 받는지(포인트·박스)에 따라 고른다
+function goalLabel(boxes: number, points: number): string {
+  if (points > 0) return boxes > 0 ? GAME_LABELS.goalPoints : GAME_LABELS.goalPointsOnly;
+  return boxes > 0 ? GAME_LABELS.goal : GAME_LABELS.goalOnly;
 }

@@ -19,6 +19,8 @@ interface StartOptions {
   onFail?: () => void;
   /** 아직 받지 못한 옷(지금 — 옷장이 그 칸을 잠근다). 놀이를 깨면 줄어든다 */
   locks: () => Locks;
+  /** 판의 시계가 돌기 시작했다(처음 움직인 때). 한 번 더 하면 또 알린다 */
+  onRound: () => void;
   /** 놀이를 깼다(물풍선을 목표 수만큼 먹은 순간 — 걸린 시간). 한 번 더 해서 또 깨면 또 알린다 */
   onClear: (result: { seconds: number }) => void;
   /** 깬 뒤 터지는 것까지 다 보여 줬다 — 여는 쪽이 이때 랜덤박스를 얹는다 */
@@ -44,13 +46,14 @@ interface RunningGame {
  */
 export function start(
   canvas: HTMLCanvasElement,
-  { assets, onProgress, onFail, locks, onClear, onFinished, onLeave }: StartOptions,
+  { assets, onProgress, onFail, locks, onRound, onClear, onFinished, onLeave }: StartOptions,
 ): RunningGame {
   const seed = devSeed() ?? randomSeed();
   const map = devMap() ?? DEFAULT_MAP;
   const festival = devFestival();
   const game = new Game(canvas, assets, seed, map, festival, locks);
   // 놀이는 시작과 끝으로 닫혀 있다: 깬 것과 나가겠다는 것만 밖에 알리고, 기록·이동은 여는 쪽이 한다
+  game.s.events.on("waterBalloonsStarted", onRound);
   game.s.events.on("waterBalloonsCleared", ({ seconds }) => onClear({ seconds }));
   game.s.events.on("waterBalloonsFinished", () => onFinished());
   game.s.events.on("leavePressed", onLeave);

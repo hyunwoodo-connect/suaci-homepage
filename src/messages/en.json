@@ -736,6 +736,41 @@
     "boxes": "{count} random boxes",
     "always": "always open",
     "from": "from {date}",
-    "games": "games"
+    "games": "games",
+    "reward": "{points} points and {count} random boxes on your first clear of the day",
+    "rewardPoints": "{points} points on your first clear of the day",
+    "mine": {
+      "label": "my points and name",
+      "points": "my points",
+      "nameLabel": "name on the ranking",
+      "rename": "change",
+      "nameHint": "2–10 letters or numbers. leave it empty to go back to the default name.",
+      "nameInvalid": "use 2–10 letters or numbers.",
+      "nameNotAllowed": "that name can't be used. try another one.",
+      "nameFailed": "couldn't change the name. try again in a moment.",
+      "save": "save",
+      "cancel": "cancel",
+      "guest": "log in to keep your points and put your name on the ranking.",
+      "login": "log in",
+      "failed": "couldn't load your points. refresh the page.",
+      "moved": "moved {points} points and {items} items from this device to your account."
+    },
+    "ranking": {
+      "title": "{game} this week",
+      "resets": "starts over every monday",
+      "empty": "no records yet. be the first.",
+      "mine": "my record {value} · no. {rank}",
+      "mineBeyond": "my record {value} · outside the top 100",
+      "mineNone": "no record from you this week yet.",
+      "guest": "log in and clear the game to get on the ranking."
+    },
+    "shop": {
+      "title": "clothes for points",
+      "price": "{price} points",
+      "buy": "get",
+      "short": "{more} more points to go",
+      "bought": "you got {item}. try it on in dress up.",
+      "failed": "couldn't get it. try again in a moment."
+    }
   }
 }

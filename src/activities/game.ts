@@ -18,7 +18,9 @@ export interface GameHost {
   onFail(): void;
   /** 아직 받지 못한 옷(지금). 게임 안에서 옷장을 여는 게임이 그 칸을 잠그는 데 쓴다 */
   locks(): Locks;
-  /** 깼다(걸린 시간). 한 번 더 해서 또 깨면 또 알린다 */
+  /** 판의 시계가 돌기 시작했다 — 틀이 이때 서버에 판을 연다(서버도 여기서부터 잰다). 한 번 더 하면 또 알린다 */
+  onRound(): void;
+  /** 깼다(onRound 부터 걸린 시간). 한 번 더 해서 또 깨면 또 알린다 */
   onClear(result: { seconds: number }): void;
   /** 깬 뒤의 연출까지 다 보여 줬다 — 틀이 이때 랜덤박스를 얹는다 */
   onFinished(): void;

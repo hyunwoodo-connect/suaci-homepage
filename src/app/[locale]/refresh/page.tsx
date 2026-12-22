@@ -5,8 +5,10 @@ import { getTranslations } from "next-intl/server";
 import AvatarStage from "@/components/avatar/AvatarStage";
 import EventCard from "@/components/events/EventCard";
 import DuoFilter from "@/components/game/DuoFilter";
+import ItemShop from "@/components/refresh/ItemShop";
+import RankingBoard from "@/components/refresh/RankingBoard";
+import RefreshMine from "@/components/refresh/RefreshMine";
 import StoreView from "@/components/store/StoreView";
-import { listBoxPlans } from "@/events/boxes";
 import { eventsApi } from "@/lib/api";
 import type { EventSummary } from "@/types";
 
@@ -23,8 +25,8 @@ export async function generateMetadata({
 }
 
 /**
- * refresh — 잠깐 쉬러 오는 곳. 왼쪽에 제목, 오른쪽에 내 아바타(여기서 꾸민다)와 그 아래 게임들의 띠.
- * 아바타는 그것을 데리고 들어가는 게임이 열려 있거나 곧 열릴 때만 선다. 불러오기에 실패하면 빈 상태로 보여 준다.
+ * refresh — 잠깐 쉬러 오는 곳. 왼쪽에 제목, 오른쪽에 위에서부터 내 아바타(여기서 꾸민다) · 내 포인트와 이름 · 게임들의 띠 · 게임마다 이번 주 랭킹 · 포인트로 받는 옷.
+ * 게임을 불러오지 못하면 빈 상태로 보여 준다(아바타와 내 것은 그대로 선다).
  */
 export default async function RefreshPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -37,11 +39,15 @@ export default async function RefreshPage({ params }: { params: Promise<{ locale
     events = [];
   }
 
+  // 줄 세우는 게임만 랭킹이 있다(끝난 게임의 랭킹은 보이지 않는다)
+  const ranked = events.filter((e) => e.phase === "live" && e.play && e.play.rank !== "none");
+
   return (
     <StoreView mid={<RefreshMid />}>
       <DuoFilter />
       {/* 아바타는 열린 게임이 없어도 늘 서 있다(오너 12/22) — refresh 는 내 아바타가 사는 곳이다 */}
-      <AvatarStage plans={listBoxPlans()} />
+      <AvatarStage />
+      <RefreshMine />
       {events.length === 0 ? (
         <p className="m-0 px-[20px] py-[24px] text-[17px] leading-[1.4] text-grey md:px-[32px] md:py-[32px]">
           {t("empty")}
@@ -49,12 +55,16 @@ export default async function RefreshPage({ params }: { params: Promise<{ locale
       ) : (
         <ul aria-label={t("games")} className="m-0 list-none p-0">
           {events.map((event) => (
-            <li key={event.eventId} className="border-b border-line last:border-b-0">
+            <li key={event.eventId} className="border-b border-line">
               <EventCard event={event} />
             </li>
           ))}
         </ul>
       )}
+      {ranked.map((event) => (
+        <RankingBoard key={event.eventId} slug={event.slug} title={event.card.title} />
+      ))}
+      <ItemShop />
     </StoreView>
   );
 }

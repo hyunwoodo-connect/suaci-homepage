@@ -736,6 +736,41 @@
     "boxes": "랜덤박스 {count}개",
     "always": "늘 열려 있어요",
     "from": "{date}부터",
-    "games": "게임"
+    "games": "게임",
+    "reward": "하루 첫 판 {points}포인트 · 랜덤박스 {count}개",
+    "rewardPoints": "하루 첫 판 {points}포인트",
+    "mine": {
+      "label": "내 포인트와 이름",
+      "points": "내 포인트",
+      "nameLabel": "랭킹에 보이는 이름",
+      "rename": "바꾸기",
+      "nameHint": "한글·영문·숫자 2~10자. 비우면 기본 이름으로 돌아가요.",
+      "nameInvalid": "한글·영문·숫자 2~10자로 정해 주세요.",
+      "nameNotAllowed": "쓸 수 없는 이름이에요. 다른 이름으로 정해 주세요.",
+      "nameFailed": "이름을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.",
+      "save": "저장",
+      "cancel": "취소",
+      "guest": "로그인하면 포인트가 쌓이고 랭킹에 이름이 올라요.",
+      "login": "로그인",
+      "failed": "포인트를 불러오지 못했어요. 새로고침해 주세요.",
+      "moved": "이 기기에 맡아 둔 {points}포인트와 옷 {items}벌을 계정으로 옮겼어요."
+    },
+    "ranking": {
+      "title": "이번 주 {game}",
+      "resets": "월요일마다 새로 시작해요",
+      "empty": "아직 기록이 없어요. 첫 기록을 남겨 보세요.",
+      "mine": "내 기록 {value} · {rank}위",
+      "mineBeyond": "내 기록 {value} · 100위 밖",
+      "mineNone": "이번 주 내 기록은 아직 없어요.",
+      "guest": "로그인하고 깨면 랭킹에 올라요."
+    },
+    "shop": {
+      "title": "포인트로 받는 옷",
+      "price": "{price}포인트",
+      "buy": "받기",
+      "short": "{more}포인트 더 모으면 받아요",
+      "bought": "{item} 받았어요. 꾸미기에서 입어 보세요.",
+      "failed": "받지 못했어요. 잠시 뒤에 다시 해 주세요."
+    }
   }
 }

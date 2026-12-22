@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GameHost, GameModule } from "@/activities/game";
 import { readClear } from "@/lib/play-record";
+import { readOwnedItems } from "@/lib/prize-box";
+import { resetRefresh } from "@/lib/refresh-state";
 
 // 진짜 라우터처럼 늘 같은 것을 돌려준다(그릴 때마다 새것이면 틀이 게임을 다시 연다)
 const router = vi.hoisted(() => ({ push: vi.fn() }));
@@ -21,10 +23,24 @@ const fake = vi.hoisted(() => ({
 }));
 vi.mock("@/activities/games", () => ({ getGame: () => fake.game }));
 
+/** 서버 대역: 판 열기·깼다 알리기·잠긴 옷 */
+const { refreshApi, token } = vi.hoisted(() => ({
+  refreshApi: { locks: vi.fn(), me: vi.fn(), startPlay: vi.fn(), clearPlay: vi.fn() },
+  token: { value: null as string | null },
+}));
+vi.mock("@/lib/api/refresh", () => ({ refreshApi }));
+vi.mock("@/lib/auth/token-store", () => ({ tokenStore: { getAccessToken: () => token.value } }));
+
 import GameShell from "./GameShell";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
+  resetRefresh();
+  token.value = null;
+  refreshApi.locks.mockResolvedValue([{ item: "board", source: "틈", price: 150 }]);
+  refreshApi.startPlay.mockResolvedValue("play-1");
+  refreshApi.clearPlay.mockResolvedValue({ first: true, reward: REWARD });
   fake.host = null;
   fake.game = {
     id: "dots",
@@ -38,11 +54,40 @@ beforeEach(() => {
   };
 });
 
+/** 하루 첫 판의 보상: 10포인트 + 박스 셋(옷 하나, 덤 포인트 둘) */
+const REWARD = {
+  points: 10,
+  boxes: [
+    { kind: "item", item: "board" },
+    { kind: "points", points: 5 },
+    { kind: "points", points: 5 },
+  ],
+};
+
 /** 틀을 띄우고 게임 코드가 올 때까지 기다린다 */
 async function mount(eventId = "teum01") {
-  const view = render(<GameShell title="틈" eventId={eventId} activityId="dots" />);
+  const view = render(
+    <GameShell
+      title="틈"
+      eventId={eventId}
+      slug="teum"
+      activityId="dots"
+      previewToken="pv"
+      points={10}
+      boxes={3}
+    />,
+  );
   await act(async () => {});
   return view;
+}
+
+/** 시작을 누르고, 깼다 → 연출 끝까지 */
+async function playThrough(seconds: number) {
+  act(() => fake.host?.onProgress(1));
+  fireEvent.click(screen.getByRole("button", { name: "시작" }));
+  act(() => fake.host?.onRound());
+  act(() => fake.host?.onClear({ seconds }));
+  await act(async () => fake.host?.onFinished());
 }
 
 describe("GameShell", () => {
@@ -54,24 +99,73 @@ describe("GameShell", () => {
     expect(screen.queryByRole("heading", { name: "틈" })).toBeNull();
   });
 
-  it("깼다 → 이 기기에 기록하고, 연출이 끝났다고 하면 → 뽑아 둔 박스를 얹는다", async () => {
+  it("게임의 시계가 돌 때 → 서버에 판을 연다(시작 단추가 아니다 — 손님이면 손님으로, 미리보기 토큰과 함께)", async () => {
     await mount();
-    act(() => fake.host?.onClear({ seconds: 42 }));
-    expect(readClear("teum01")?.bestSeconds).toBe(42);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    act(() => fake.host?.onFinished());
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: /랜덤박스 \d 열기/ })).toHaveLength(3);
+    act(() => fake.host?.onProgress(1));
+    fireEvent.click(screen.getByRole("button", { name: "시작" }));
+    expect(refreshApi.startPlay).not.toHaveBeenCalled();
+    act(() => fake.host?.onRound());
+    expect(refreshApi.startPlay).toHaveBeenCalledWith({ slug: "teum", previewToken: "pv" }, false);
   });
 
-  it("박스가 없는 놀거리를 깨면 → 기록만 남고 끝 화면(다시 하기·나가기)이 뜬다", async () => {
-    await mount("no-boxes");
-    act(() => fake.host?.onClear({ seconds: 7 }));
-    act(() => fake.host?.onFinished());
-    expect(readClear("no-boxes")?.bestSeconds).toBe(7);
+  it("깼다 → 서버에 알리고 이 기기에 기록, 연출이 끝나면 → 서버가 뽑은 박스를 얹고 받은 옷이 풀린다", async () => {
+    await mount();
+    const lockedBefore = [...(fake.host?.locks() ?? [])];
+    await playThrough(42);
+    expect(refreshApi.clearPlay).toHaveBeenCalledWith("play-1", 42, false);
+    expect(readClear("teum01")?.bestSeconds).toBe(42);
+    expect(screen.getAllByRole("button", { name: /랜덤박스 \d 열기/ })).toHaveLength(3);
+    expect([lockedBefore, [...readOwnedItems()], [...(fake.host?.locks() ?? [])]]).toEqual([
+      [["board", "틈"]],
+      ["board"],
+      [],
+    ]);
+  });
+
+  it("연출이 서버 답보다 먼저 끝나면 → 답이 온 뒤에 박스를 얹는다", async () => {
+    let answer!: (value: unknown) => void;
+    refreshApi.clearPlay.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await mount();
+    await playThrough(42);
+    const before = screen.queryByRole("dialog");
+    await act(async () => answer({ first: true, reward: REWARD }));
+    expect([before, !!screen.getByRole("dialog")]).toEqual([null, true]);
+  });
+
+  it("오늘 이미 받은 판 → 박스 없이 그 까닭과 다시 하기, 다시 하면 판을 새로 연다", async () => {
+    refreshApi.clearPlay.mockResolvedValue({ first: false });
+    await mount();
+    await playThrough(7);
+    expect(screen.getByRole("status").textContent).toBe(
+      "오늘 보상은 이미 받았어요. 내일 또 받아요.",
+    );
     fireEvent.click(screen.getByRole("button", { name: "다시 하기" }));
     expect(fake.running.playAgain).toHaveBeenCalledTimes(1);
+    act(() => fake.host?.onRound());
+    expect(refreshApi.startPlay).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("서버에 닿지 못해도 → 게임은 끝까지 가고 남기지 못했다고 알린다", async () => {
+    refreshApi.startPlay.mockRejectedValue(new Error("offline"));
+    await mount();
+    await playThrough(7);
+    expect(screen.getByRole("status").textContent).toBe("연결이 끊겨 기록을 남기지 못했어요.");
+    expect(readOwnedItems().size).toBe(0);
+  });
+
+  it("로그인해 있으면 → 회원의 판으로 연다", async () => {
+    token.value = "t";
+    refreshApi.me.mockResolvedValue({
+      points: { balance: 0 },
+      owned: [],
+      name: "n",
+      clearedToday: [],
+    });
+    await mount();
+    await playThrough(30);
+    expect(refreshApi.startPlay.mock.calls[0][1]).toBe(true);
+    expect(refreshApi.clearPlay.mock.calls[0][2]).toBe(true);
   });
 
   it("게임이 나가겠다고 하면 → refresh 로", async () => {

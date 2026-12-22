@@ -13,15 +13,29 @@ export const GAME_LABELS = {
   again: "다시 하기",
   leave: "나가기",
   close: "닫기",
-  mist: "진짜 미스트",
   /** 읽는 이름(그림만 보이는 칸) */
   box: "랜덤박스",
   openBox: "랜덤박스 {n} 열기",
   boxes: "랜덤박스 {total}개 가운데 {opened}개 열었어요",
   goal: "{goal} {count}개를 모으면 랜덤박스 {boxes}개를 받아요.",
+  /** 포인트도 주는 게임의 목표(하루 첫 판) */
+  goalPoints: "{goal} {count}개를 모으면 하루 한 번 {points}포인트와 랜덤박스 {boxes}개를 받아요.",
+  /** 포인트만 주는 게임의 목표 */
+  goalPointsOnly: "{goal} {count}개를 모으면 하루 한 번 {points}포인트를 받아요.",
   /** 박스가 없는 게임의 목표 */
   goalOnly: "{goal} {count}개를 모으면 끝나요.",
   won: "받은 것",
+  /** 박스에서 나온 덤 포인트·오늘 받은 포인트 */
+  points: "{points}포인트",
+  earned: "+{points}포인트",
+  balance: "지금 {balance}포인트",
+  /** 보상이 없는 판의 한 줄 */
+  repeat: "오늘 보상은 이미 받았어요. 내일 또 받아요.",
+  rejected: "이번 기록은 받지 못했어요.",
+  unsaved: "연결이 끊겨 기록을 남기지 못했어요.",
+  /** 손님이 받았을 때 */
+  guest: "로그인하면 받은 것이 계정에 쌓여요.",
+  login: "로그인",
 } as const;
 
 /** 글자 속 {이름} 자리에 값을 넣는다 */

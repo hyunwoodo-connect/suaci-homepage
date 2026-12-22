@@ -6,10 +6,20 @@ import { useRouter } from "next/navigation";
 import type { RunningGame } from "@/activities/game";
 import { getGame } from "@/activities/games";
 import { REFRESH_PATH } from "@/constants/site";
-import { getBoxPlan, listBoxPlans } from "@/events/boxes";
+import { refreshApi } from "@/lib/api/refresh";
+import { tokenStore } from "@/lib/auth/token-store";
 import { recordClear } from "@/lib/play-record";
-import type { BoxPrize } from "@/lib/prize-box";
-import { drawBoxes, keepPrizes, lockedPrizes } from "@/lib/prize-box";
+import { createPlaySession } from "@/lib/play-session";
+import type { PlayOutcome } from "@/lib/play-session";
+import { keepPrizes } from "@/lib/prize-box";
+import { forgetClaim } from "@/lib/refresh-claim";
+import {
+  addOwned,
+  currentLocks,
+  loadRefreshSoon,
+  patchBalance,
+  touchRefresh,
+} from "@/lib/refresh-state";
 
 import DuoFilter from "./DuoFilter";
 import GameIntro from "./GameIntro";
@@ -18,51 +28,74 @@ import PrizeBoxes from "./PrizeBoxes";
 interface GameShellProps {
   title: string;
   eventId: string;
+  /** 놀거리 주소 — 서버에 판을 열 때 쓴다 */
+  slug: string;
   activityId: string;
+  /** 미공개 놀거리의 미리보기 토큰 */
+  previewToken?: string;
+  /** 하루 첫 판에 주는 포인트와 박스 수(시작 화면에 적는다. 실제 보상은 서버가 정한다) */
+  points: number;
+  boxes: number;
 }
 
 /**
  * 게임 틀: 시작 화면 → 게임 → 랜덤박스 × N. 모든 게임이 같은 이 틀 안에서 돈다 — 게임은 캔버스를 받아 깼다·다 보여 줬다·나간다만 알린다(activities/game.ts).
  * 시작 화면이 게임을 받는 동안 진행 막대를 채우고, 다 받으면 '시작'으로 바뀐다. 게임 코드는 이 화면에서만, 열릴 때 따로 받는다.
- * 깬 순간 기록을 남기고 박스를 다 뽑아 받은 옷을 이 기기에 남긴다(열기 전에 나가도 받은 것이다). 연출이 끝나면 랜덤박스 화면을 게임 위에 얹는다.
- * 나가면 내 아바타와 게임들이 있는 refresh 로 간다
+ * '시작'과 '다시 하기'마다 서버에 판을 열고, 깬 순간 서버에 알려 보상(하루 첫 판의 포인트와 박스)을 받는다 — 받은 옷은 바로 이 기기에 남겨 옷장이 풀린다.
+ * 서버에 닿지 못해도 게임은 그대로 가고 끝 화면이 남기지 못했다고 알린다. 나가면 내 아바타와 게임들이 있는 refresh 로 간다
  */
-export default function GameShell({ title, eventId, activityId }: GameShellProps) {
+export default function GameShell({
+  title,
+  eventId,
+  slug,
+  activityId,
+  previewToken,
+  points,
+  boxes,
+}: GameShellProps) {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<RunningGame | null>(null);
-  /** 이번에 깨서 뽑아 둔 박스(다 보여 준 뒤에 화면에 올린다) */
-  const drawnRef = useRef<BoxPrize[]>([]);
+  /** 이번에 깬 판의 결과(서버 답을 기다리는 중일 수 있다 — 연출이 끝나면 화면에 올린다) */
+  const pendingRef = useRef<Promise<PlayOutcome> | null>(null);
+  const [session] = useState(() =>
+    createPlaySession({
+      api: refreshApi,
+      slug,
+      previewToken,
+      isMember: () => tokenStore.getAccessToken() !== null,
+    }),
+  );
   const [progress, setProgress] = useState(0);
   const [isFailed, setIsFailed] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
-  const [prizes, setPrizes] = useState<BoxPrize[] | null>(null);
+  const [outcome, setOutcome] = useState<PlayOutcome | null>(null);
   const game = getGame(activityId);
-  const plan = getBoxPlan(eventId);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !game) return;
     let running: RunningGame | null = null;
     let cancelled = false;
-    game
-      .load()
-      .then((loaded) => {
+    // 잠긴 옷을 먼저 알아야 게임 안의 옷장이 맞게 잠긴다(못 받으면 이 기기에 적어 둔 지난 목록으로 간다)
+    Promise.all([game.load(), loadRefreshSoon()])
+      .then(([loaded]) => {
         if (cancelled) return;
         running = loaded.start(canvas, {
           onProgress: setProgress,
           onFail: () => setIsFailed(true),
-          locks: () => lockedPrizes(listBoxPlans()),
+          locks: currentLocks,
+          // 판은 게임의 시계가 도는 순간에 연다 — 시작 단추에서 열면 꾸미는 시간이 서버 시계에 들어가 기록이 랭킹에서 빠진다
+          onRound: () => session.begin(),
           onClear({ seconds }) {
-            const at = Date.now();
-            recordClear({ eventId, activityId, at, seconds });
-            // 깬 순간 박스를 다 뽑아 받은 옷을 남긴다 — 옷장이 바로 풀린다
-            const boxPlan = getBoxPlan(eventId);
-            const drawn = boxPlan ? drawBoxes(boxPlan) : [];
-            keepPrizes(drawn);
-            drawnRef.current = drawn;
+            recordClear({ eventId, activityId, at: Date.now(), seconds });
+            pendingRef.current = session.clear(seconds).then(keepOutcome);
           },
-          onFinished: () => setPrizes(drawnRef.current),
+          onFinished() {
+            void pendingRef.current?.then((result) => {
+              if (!cancelled) setOutcome(result);
+            });
+          },
           onLeave: () => router.push(REFRESH_PATH),
         });
         gameRef.current = running;
@@ -75,7 +108,7 @@ export default function GameShell({ title, eventId, activityId }: GameShellProps
       gameRef.current = null;
       running?.stop();
     };
-  }, [game, eventId, activityId, router]);
+  }, [game, eventId, activityId, router, session]);
 
   return (
     <main className="fixed inset-0 overflow-hidden bg-paper select-none">
@@ -93,26 +126,51 @@ export default function GameShell({ title, eventId, activityId }: GameShellProps
         <GameIntro
           title={title}
           goal={game.goal}
-          boxes={plan?.count ?? 0}
+          boxes={boxes}
+          points={points}
           progress={progress}
           isFailed={isFailed}
           onStart={() => setHasStarted(true)}
         />
       )}
-      {prizes ? (
+      {outcome ? (
         <PrizeBoxes
-          prizes={prizes}
+          outcome={outcome}
           onAgain={() => {
-            setPrizes(null);
+            setOutcome(null);
             gameRef.current?.playAgain();
           }}
           onLeave={() => router.push(REFRESH_PATH)}
           onClose={() => {
-            setPrizes(null);
+            setOutcome(null);
             gameRef.current?.keepPlaying();
           }}
         />
       ) : null}
     </main>
   );
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 받은 것을 이 기기와 화면 상태에 남긴다(박스를 열기 전에 나가도 받은 것이다) — 옷장이 바로 풀린다
+function keepOutcome(outcome: PlayOutcome): PlayOutcome {
+  if (outcome.status !== "rewarded") return outcome;
+  if (outcome.isMember) {
+    // 회원의 것은 계정에만 둔다 — 이 기기에 적으면 다음에 로그인하는 다른 사람에게 풀려 보인다
+    addOwned(wonItems(outcome.prizes));
+    if (outcome.balance !== undefined) patchBalance(outcome.balance);
+  } else {
+    keepPrizes(outcome.prizes);
+    forgetClaim();
+  }
+  touchRefresh();
+  return outcome;
+}
+
+// 박스에서 나온 옷의 id 만
+function wonItems(prizes: PlayOutcome["prizes"]): string[] {
+  const items: string[] = [];
+  for (const prize of prizes) if (prize.kind === "item") items.push(prize.item);
+  return items;
 }

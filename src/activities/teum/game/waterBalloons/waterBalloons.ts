@@ -189,7 +189,8 @@ export class WaterBalloons implements Thing {
     if (round.stage === "over") return;
     this.greet(f);
     // 시계는 내가 처음 움직일 때부터(꾸미기 씬 동안은 입력이 막혀 있어 켜지지 않는다)
-    if (player.m0 > 0) round.begin();
+    const hasStartedNow = round.stage === "waiting" && player.m0 > 0;
+    if (hasStartedNow) this.startRound();
     round.tick(f.dt);
     this.float(f);
     this.eatTouched();
@@ -281,9 +282,17 @@ export class WaterBalloons implements Thing {
     this.before.copy(P);
   }
 
+  // 시계를 켜고 판이 시작됐다고 알린다(여는 쪽이 이때 서버에 판을 연다)
+  private startRound() {
+    this.round.begin();
+    this.s.events.emit("waterBalloonsStarted", {});
+  }
+
   // 터진다: 물방울이 튀고, 수가 오르고, 목표 수를 채웠으면 남은 것도 함께 터지며 축하가 시작된다
   private pop(i: number) {
     const round = this.round;
+    // 움직이지 않고(놀이기구에 실려) 첫 물풍선에 닿으면 이때가 판의 시작이다
+    if (round.stage === "waiting" && round.isOpen) this.startRound();
     if (!round.eat(i)) return;
     const { events, fx } = this.s,
       b = this.list[i],

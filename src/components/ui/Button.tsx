@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 
 /**
  * 공용 버튼 — 시안의 buy 버튼과 같은 각진 사각형. 채움과 선의 세기로 역할을 가른다(상태를 알리는 Badge 는 작은 사각형).
@@ -18,6 +18,8 @@ export type ButtonVariant = "primary" | "secondary" | "text" | "danger";
 export type ButtonSize = "md" | "sm";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  /** 초점을 돌려줄 때 쓴다 */
+  ref?: Ref<HTMLButtonElement>;
   variant?: ButtonVariant;
   size?: ButtonSize;
 }

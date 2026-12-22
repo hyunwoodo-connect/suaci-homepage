@@ -3,27 +3,22 @@ import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ko from "@/messages/ko.json";
-import type { BoxPlan } from "@/lib/prize-box";
 import { keepPrizes } from "@/lib/prize-box";
+import { resetRefresh } from "@/lib/refresh-state";
 
 // 방(3D)은 대역: 화면이 넘긴 알림 함수를 잡아 두고, 화면이 부르는 것만 센다
-const { room, openAvatarRoom, fetchManifest } = vi.hoisted(() => {
+const { room, openAvatarRoom, fetchManifest, refreshApi, token } = vi.hoisted(() => {
   const room = { dress: vi.fn(), finish: vi.fn(), stop: vi.fn() };
-  return { room, openAvatarRoom: vi.fn(), fetchManifest: vi.fn() };
+  const refreshApi = { locks: vi.fn(), me: vi.fn(), saveLook: vi.fn() };
+  const token = { value: null as string | null };
+  return { room, openAvatarRoom: vi.fn(), fetchManifest: vi.fn(), refreshApi, token };
 });
+vi.mock("@/lib/api/refresh", () => ({ refreshApi }));
+vi.mock("@/lib/auth/token-store", () => ({ tokenStore: { getAccessToken: () => token.value } }));
 vi.mock("@/lib/avatar/room", () => ({ openAvatarRoom }));
 vi.mock("@/lib/avatar/bundle", () => ({ loadAvatarManifest: fetchManifest }));
 
 import AvatarStage from "./AvatarStage";
-
-const PLANS: BoxPlan[] = [
-  {
-    eventId: "teum01",
-    from: "틈",
-    count: 1,
-    pool: [{ prize: { kind: "item", item: "board" }, weight: 1 }],
-  },
-];
 
 /** 방이 화면에 알리는 것(openAvatarRoom 의 마지막 인자) */
 interface Handlers {
@@ -38,7 +33,7 @@ async function renderStage() {
   await act(async () => {
     utils = render(
       <NextIntlClientProvider locale="ko" messages={ko}>
-        <AvatarStage plans={PLANS} />
+        <AvatarStage />
       </NextIntlClientProvider>,
     );
   });
@@ -53,6 +48,11 @@ const dressButton = () => screen.getByRole("button", { name: "꾸미기" });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
+  resetRefresh();
+  token.value = null;
+  refreshApi.locks.mockResolvedValue([{ item: "board", source: "틈", price: 150 }]);
+  refreshApi.saveLook.mockResolvedValue(undefined);
   fetchManifest.mockResolvedValue({ version: "v9", assets: {} });
   openAvatarRoom.mockReturnValue(room);
 });
@@ -123,7 +123,7 @@ describe("AvatarStage", () => {
     expect(openAvatarRoom.mock.calls[0][2].locale).toBe("ko");
   });
 
-  it("박스에서 아직 받지 못한 옷 → 잠긴 것으로 넘기고, 받으면 풀린다(방을 다시 열지 않아도)", async () => {
+  it("서버가 잠근 옷 → 잠긴 것으로 넘기고, 받으면 풀린다(방을 다시 열지 않아도)", async () => {
     await renderStage();
     const locks = openAvatarRoom.mock.calls[0][2].locks as () => Map<string, string>;
     const before = [...locks()];
@@ -143,6 +143,32 @@ describe("AvatarStage", () => {
       true,
       true,
     ]);
+  });
+
+  it("옷장을 닫으면 → 로그인했을 때만 지금 차림을 계정에 남긴다", async () => {
+    const look = {
+      top: "daisy",
+      bot: "",
+      shoe: "",
+      hair: "",
+      face: "",
+      ear: "",
+      hand: "",
+      board: "",
+    };
+    localStorage.setItem("suaci.avatar", JSON.stringify({ v: 1, look, dressed: true }));
+    await renderStage();
+    await act(async () => handlers().onToggle(false));
+    const asGuest = refreshApi.saveLook.mock.calls.length;
+    token.value = "t";
+    await act(async () => handlers().onToggle(false));
+    expect([asGuest, refreshApi.saveLook.mock.calls[0][0].top]).toEqual([0, "daisy"]);
+  });
+
+  it("잠긴 옷을 받지 못해도 → 방은 열린다", async () => {
+    refreshApi.locks.mockRejectedValue(new Error("offline"));
+    await renderStage();
+    expect(openAvatarRoom).toHaveBeenCalledTimes(1);
   });
 
   it("화면을 떠나면 → 방을 치운다", async () => {

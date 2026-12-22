@@ -4,8 +4,10 @@ import { useEffect, useId, useState } from "react";
 import Image from "next/image";
 
 import { closetLabels } from "@/lib/avatar/closet-labels";
+import { LOGIN_PATH, REFRESH_PATH } from "@/constants/site";
 import { GAME_LABELS, fillLabel } from "@/lib/game-labels";
-import type { BoxPrize } from "@/lib/prize-box";
+import type { PlayOutcome } from "@/lib/play-session";
+import type { BoxPrize } from "@/types";
 
 import { BOX_PICTURE, BURST_PICTURE } from "./pictures";
 import { usePrizePicture } from "./usePrizePicture";
@@ -14,8 +16,8 @@ import { usePrizePicture } from "./usePrizePicture";
 export const SHAKE_MS = 700;
 
 interface PrizeBoxesProps {
-  /** 이번에 깨서 받은 박스의 속(뽑기는 깬 순간 끝나 있다 — 여기서는 하나씩 열어 보인다) */
-  prizes: readonly BoxPrize[];
+  /** 이번에 깬 판의 결과: 보상이 있으면 박스의 속(서버가 깬 순간 뽑았다 — 여기서는 하나씩 열어 보인다), 없으면 그 까닭 */
+  outcome: PlayOutcome;
   /** 다시 하기 */
   onAgain(): void;
   /** 나가기(refresh 로) */
@@ -29,9 +31,11 @@ type Step = { at: "clear" } | { at: "open"; index: number; isPopped: boolean } |
 
 /**
  * 게임 틀의 끝: 해결 → 랜덤박스 × N. 모든 게임이 깬 뒤에 같은 이 화면을 게임 위에 얹는다.
- * 글은 적게 — 박스를 누르면 흔들리다 펑 터지고 나온 것이 크게 뜬다. 미스트가 나오면 바탕이 먹색으로 바뀐다
+ * 글은 적게 — 박스를 누르면 흔들리다 펑 터지고 나온 것이 크게 뜬다(옷은 그림, 덤 포인트는 숫자). 다 열면 오늘 받은 포인트와 옷을 모아 보인다.
+ * 보상이 없는 판(오늘 이미 받음·기록을 남기지 못함)은 박스 없이 끝 화면에 그 까닭 한 줄만 보인다
  */
-export default function PrizeBoxes({ prizes, onAgain, onLeave, onClose }: PrizeBoxesProps) {
+export default function PrizeBoxes({ outcome, onAgain, onLeave, onClose }: PrizeBoxesProps) {
+  const { prizes } = outcome;
   const [step, setStep] = useState<Step>(prizes.length > 0 ? { at: "clear" } : { at: "end" });
   const titleId = useId();
 
@@ -75,7 +79,7 @@ export default function PrizeBoxes({ prizes, onAgain, onLeave, onClose }: PrizeB
       {step.at === "end" ? (
         <EndScene
           titleId={titleId}
-          prizes={prizes}
+          outcome={outcome}
           onAgain={onAgain}
           onLeave={onLeave}
           onClose={onClose}
@@ -104,14 +108,17 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
   return (
     <div className="absolute inset-0 flex flex-col items-center bg-paper text-ink">
       <div className="relative mt-[12dvh] flex size-[min(88vw,420px)] items-center justify-center">
-        <Image
-          src={BURST_PICTURE}
-          width={720}
-          height={720}
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 size-full animate-[game-spin_24s_linear_infinite] motion-reduce:animate-none"
-        />
+        {/* 도는 것은 바깥 칸, 두 색으로 찍는 것은 그림 — 필터를 건 채 돌리면 프레임마다 다시 찍는다 */}
+        <div className="absolute inset-0 animate-[game-spin_24s_linear_infinite] motion-reduce:animate-none">
+          <Image
+            src={BURST_PICTURE}
+            width={720}
+            height={720}
+            alt=""
+            aria-hidden="true"
+            className="game-duo size-full"
+          />
+        </div>
         <h2
           id={titleId}
           className="relative m-0 animate-[game-pop_0.5s_cubic-bezier(.3,1.6,.5,1)_both] text-[64px] leading-none font-medium tracking-[-0.05em]"
@@ -171,46 +178,50 @@ interface OpenSceneProps {
 
 /** 박스 하나 열기: 흔들리다 펑 — 나온 것이 크게, 이름만. 아래 박스 줄이 몇 개째인지 그림으로 보인다 */
 function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenSceneProps) {
-  const isMist = prize.kind === "mist";
   const picture = usePrizePicture(prize);
   const name = prizeName(prize);
-  const isDark = isPopped && isMist;
   const opened = isPopped ? index + 1 : index;
   return (
-    <div
-      className={`absolute inset-0 flex flex-col items-center transition-colors duration-300 ${isDark ? "bg-ink text-paper" : "bg-paper text-ink"}`}
-    >
+    <div className="absolute inset-0 flex flex-col items-center bg-paper text-ink">
       <div className="relative mt-[14dvh] flex size-[min(88vw,400px)] items-center justify-center">
         {isPopped ? (
           <>
-            <Image
-              src={BURST_PICTURE}
-              width={720}
-              height={720}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 size-full animate-[game-pop_0.45s_cubic-bezier(.3,1.6,.5,1)_both]"
-            />
+            <div className="absolute inset-0 animate-[game-pop_0.45s_cubic-bezier(.3,1.6,.5,1)_both]">
+              <Image
+                src={BURST_PICTURE}
+                width={720}
+                height={720}
+                alt=""
+                aria-hidden="true"
+                className="game-duo size-full"
+              />
+            </div>
             <div className="relative flex size-[52%] animate-[game-pop_0.5s_0.08s_cubic-bezier(.3,1.6,.5,1)_both] items-center justify-center rounded-full bg-paper">
               {picture ? (
                 // eslint-disable-next-line @next/next/no-img-element -- 옷장 칸 그림은 아바타 에셋 CDN(버전마다 주소가 바뀐다)이라 next/image 최적화를 못 탄다
-                <img
-                  src={picture}
-                  alt=""
-                  className={`object-contain ${isMist ? "h-[86%] w-auto" : "size-[78%] rounded-[16px]"}`}
-                />
+                <img src={picture} alt="" className="size-[78%] rounded-[16px] object-contain" />
+              ) : null}
+              {prize.kind === "points" ? (
+                <span
+                  aria-hidden="true"
+                  className="num text-[64px] leading-none font-medium tracking-[-0.05em]"
+                >
+                  +{prize.points}
+                </span>
               ) : null}
             </div>
           </>
         ) : (
-          <Image
-            src={BOX_PICTURE}
-            width={435}
-            height={480}
-            alt=""
-            aria-hidden="true"
-            className="size-[60%] animate-[game-shake_0.35s_ease-in-out_infinite] motion-reduce:animate-none"
-          />
+          <div className="size-[60%] animate-[game-shake_0.35s_ease-in-out_infinite] motion-reduce:animate-none">
+            <Image
+              src={BOX_PICTURE}
+              width={435}
+              height={480}
+              alt=""
+              aria-hidden="true"
+              className="game-duo size-full"
+            />
+          </div>
         )}
       </div>
       <h2
@@ -226,7 +237,7 @@ function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenScene
           type="button"
           onClick={onNext}
           disabled={!isPopped}
-          className={`h-[56px] w-full max-w-[420px] cursor-pointer rounded-[2px] border-0 text-[17px] font-medium transition-opacity disabled:cursor-default disabled:opacity-0 ${isDark ? "bg-paper text-ink" : "bg-ink text-paper"}`}
+          className="h-[56px] w-full max-w-[420px] cursor-pointer rounded-[2px] border-0 bg-ink text-[17px] font-medium text-paper transition-opacity disabled:cursor-default disabled:opacity-0"
         >
           {GAME_LABELS.next}
         </button>
@@ -255,7 +266,7 @@ function BoxRow({ total, opened }: BoxRowProps) {
           width={435}
           height={480}
           alt=""
-          className={`size-[36px] transition-opacity ${i < opened ? "opacity-25" : ""}`}
+          className={`game-duo size-[36px] transition-opacity ${i < opened ? "opacity-25" : ""}`}
         />
       ))}
     </div>
@@ -264,14 +275,18 @@ function BoxRow({ total, opened }: BoxRowProps) {
 
 interface EndSceneProps {
   titleId: string;
-  prizes: readonly BoxPrize[];
+  outcome: PlayOutcome;
   onAgain(): void;
   onLeave(): void;
   onClose(): void;
 }
 
-/** 다 연 뒤: 받은 것 칸들, 다시 하기 · 나가기. 왼쪽 위 닫기는 게임으로 돌아간다 */
-function EndScene({ titleId, prizes, onAgain, onLeave, onClose }: EndSceneProps) {
+/** 다 연 뒤: 오늘 받은 포인트와 옷(없으면 그 까닭 한 줄), 다시 하기 · 나가기. 왼쪽 위 닫기는 게임으로 돌아간다 */
+function EndScene({ titleId, outcome, onAgain, onLeave, onClose }: EndSceneProps) {
+  const items = outcome.prizes.filter((prize) => prize.kind === "item");
+  const earned = earnedPoints(outcome);
+  const note = outcomeNote(outcome);
+  const isGuestReward = outcome.status === "rewarded" && !outcome.isMember;
   return (
     <div className="absolute inset-0 flex flex-col bg-paper text-ink">
       <div className="flex h-[50px] shrink-0 items-center px-[4px] pt-[6px]">
@@ -299,17 +314,45 @@ function EndScene({ titleId, prizes, onAgain, onLeave, onClose }: EndSceneProps)
         <h2 id={titleId} className="m-0 text-[56px] leading-none font-medium tracking-[-0.05em]">
           {GAME_LABELS.cleared}
         </h2>
-        {prizes.length > 0 ? (
+        {earned > 0 ? (
+          <p className="m-0 flex flex-col items-center gap-[6px]">
+            <span className="num text-[40px] leading-none font-medium tracking-[-0.04em]">
+              {fillLabel(GAME_LABELS.earned, { points: earned })}
+            </span>
+            {outcome.balance === undefined ? null : (
+              <span className="num text-[14px] text-grey">
+                {fillLabel(GAME_LABELS.balance, { balance: outcome.balance })}
+              </span>
+            )}
+          </p>
+        ) : null}
+        {items.length > 0 ? (
           <ul
             aria-label={GAME_LABELS.won}
-            className="m-0 grid w-full max-w-[420px] list-none grid-cols-3 gap-[10px] p-0"
+            className="m-0 flex w-full max-w-[420px] list-none justify-center gap-[10px] p-0"
           >
-            {prizes.map((prize, i) => (
-              <li key={i}>
+            {items.map((prize, i) => (
+              <li key={i} className="w-[calc((100%-20px)/3)]">
                 <PrizeTile prize={prize} />
               </li>
             ))}
           </ul>
+        ) : null}
+        {note ? (
+          <p role="status" className="m-0 max-w-[18em] text-center text-[17px] leading-[1.4]">
+            {note}
+          </p>
+        ) : null}
+        {isGuestReward ? (
+          <p className="m-0 flex flex-col items-center gap-[2px] text-center text-[14px] leading-[1.4] text-grey">
+            {GAME_LABELS.guest}
+            <a
+              href={`${LOGIN_PATH}?next=${REFRESH_PATH}`}
+              className="flex min-h-[44px] items-center text-[15px] font-medium text-ink underline underline-offset-[4px]"
+            >
+              {GAME_LABELS.login}
+            </a>
+          </p>
         ) : null}
       </div>
       <div className="flex flex-col gap-[4px] px-[16px] pb-[28px]">
@@ -336,22 +379,15 @@ interface PrizeTileProps {
   prize: BoxPrize;
 }
 
-/** 받은 것 한 칸: 그림과 이름. 미스트는 먹색 칸 */
+/** 받은 옷 한 칸: 그림과 이름 */
 function PrizeTile({ prize }: PrizeTileProps) {
   const picture = usePrizePicture(prize);
-  const isMist = prize.kind === "mist";
   return (
     <figure className="m-0 flex flex-col items-center gap-[8px]">
-      <span
-        className={`flex aspect-square w-full items-center justify-center rounded-[16px] ${isMist ? "bg-ink" : "bg-studio"}`}
-      >
+      <span className="flex aspect-square w-full items-center justify-center rounded-[16px] bg-studio">
         {picture ? (
           // eslint-disable-next-line @next/next/no-img-element -- 옷장 칸 그림은 아바타 에셋 CDN(버전마다 주소가 바뀐다)이라 next/image 최적화를 못 탄다
-          <img
-            src={picture}
-            alt=""
-            className={`object-contain ${isMist ? "h-[80%] w-auto" : "size-[80%] rounded-[12px]"}`}
-          />
+          <img src={picture} alt="" className="size-[80%] rounded-[12px] object-contain" />
         ) : null}
       </span>
       <figcaption className="text-center text-[13px] leading-[1.3]">{prizeName(prize)}</figcaption>
@@ -361,8 +397,23 @@ function PrizeTile({ prize }: PrizeTileProps) {
 
 /* ─── 내부 ─────────────────────────── */
 
-// 나온 것의 이름: 옷장 칸은 옷장에 보이는 이름 그대로(이벤트 화면은 한국어)
+// 나온 것의 이름: 덤 포인트는 "5포인트", 옷장 칸은 옷장에 보이는 이름 그대로(게임 화면은 한국어)
 function prizeName(prize: BoxPrize): string {
-  if (prize.kind === "mist") return GAME_LABELS.mist;
+  if (prize.kind === "points") return fillLabel(GAME_LABELS.points, { points: prize.points });
   return closetLabels("ko").options[prize.item] ?? prize.item;
+}
+
+// 이번 판에 받은 포인트: 늘 주는 것 + 박스에서 나온 덤
+function earnedPoints(outcome: PlayOutcome): number {
+  let total = outcome.points;
+  for (const prize of outcome.prizes) if (prize.kind === "points") total += prize.points;
+  return total;
+}
+
+// 보상이 없는 판의 까닭 한 줄(보상을 받았으면 없다)
+function outcomeNote(outcome: PlayOutcome): string | null {
+  if (outcome.status === "repeat") return GAME_LABELS.repeat;
+  if (outcome.status === "rejected") return GAME_LABELS.rejected;
+  if (outcome.status === "failed") return GAME_LABELS.unsaved;
+  return null;
 }

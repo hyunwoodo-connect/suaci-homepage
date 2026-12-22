@@ -6,7 +6,6 @@ import { getActivity } from "@/activities";
 import ClearMark from "@/components/events/ClearMark";
 import PhaseTag from "@/components/events/PhaseTag";
 import { REFRESH_PATH } from "@/constants/site";
-import { getBoxPlan } from "@/events/boxes";
 import { formatDateKST } from "@/lib/format";
 import type { EventSummary } from "@/types";
 
@@ -15,8 +14,8 @@ interface EventCardProps {
 }
 
 /**
- * refresh 의 게임 한 칸 — 넓은 화면에서는 오른쪽 칸 높이의 절반을 차지하는 띠다. 글은 왼쪽(위에 언제 열려 있는지, 아래에 큰 이름과 한 줄·받는 박스 수),
- * 그림은 오른쪽에 두 색으로 찍어 건다. 폰은 그림이 위, 글이 아래. 끝난 게임은 박스를 적지 않는다(더 받을 수 없다)
+ * refresh 의 게임 한 칸 — 넓은 화면에서는 오른쪽 칸 높이의 절반을 차지하는 띠다. 글은 왼쪽(위에 언제 열려 있는지, 아래에 큰 이름과 한 줄·하루 첫 판에 받는 것),
+ * 그림은 오른쪽에 두 색으로 찍어 건다. 폰은 그림이 위, 글이 아래. 끝난 게임은 받는 것을 적지 않는다(더 받을 수 없다)
  */
 export default function EventCard({ event }: EventCardProps) {
   const { card, slug, phase, eventId, activityId } = event;
@@ -25,7 +24,7 @@ export default function EventCard({ event }: EventCardProps) {
   // 끝이 없는 게임: 열려 있으면 늘 열려 있다고, 아직이면 언제 여는지를 적는다
   const openEndedLabel =
     phase === "upcoming" ? t("from", { date: formatDateKST(event.startAt) }) : t("always");
-  const plan = phase === "ended" ? undefined : getBoxPlan(eventId);
+  const reward = phase === "ended" ? null : rewardLine(event.play, t);
   const when = periodLabel(event.startAt, event.endAt) ?? openEndedLabel;
   // 게임 페이지는 [locale] 밖이라 언어 접두사가 붙으면 안 되므로 next/link를 쓴다(AGENTS.md 예외)
   return (
@@ -58,11 +57,7 @@ export default function EventCard({ event }: EventCardProps) {
               {card.title}
             </h2>
             {card.summary ? <p className="store-lead">{card.summary}</p> : null}
-            {plan ? (
-              <p className="m-0 mt-[10px] text-[14px] text-grey">
-                {t("boxes", { count: plan.count })}
-              </p>
-            ) : null}
+            {reward ? <p className="num m-0 mt-[10px] text-[14px] text-grey">{reward}</p> : null}
           </div>
           <svg
             aria-hidden="true"
@@ -81,6 +76,18 @@ export default function EventCard({ event }: EventCardProps) {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+/** 하루 첫 판에 받는 것 한 줄(포인트·박스). 주는 것이 없으면 null */
+function rewardLine(
+  play: EventSummary["play"],
+  t: (key: string, values: Record<string, number>) => string,
+): string | null {
+  if (!play) return null;
+  const { points, boxCount: count } = play;
+  if (points > 0 && count > 0) return t("reward", { points, count });
+  if (points > 0) return t("rewardPoints", { points });
+  return count > 0 ? t("boxes", { count }) : null;
+}
 
 /** 기간이 있는 놀거리의 "시작 – 끝". 끝이 없으면(늘 열려 있는 게임) null */
 function periodLabel(startAt: number, endAt: number | undefined): string | null {

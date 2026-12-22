@@ -9,30 +9,23 @@ import { useCloseOnBack } from "@/hooks/useCloseOnBack";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { loadAvatarManifest } from "@/lib/avatar/bundle";
 import type { OpenRoom } from "@/lib/avatar/room";
-import type { BoxPlan } from "@/lib/prize-box";
-import { lockedPrizes } from "@/lib/prize-box";
+import { LocalAvatarStore } from "@/lib/avatar/record";
+import { refreshApi } from "@/lib/api/refresh";
+import { tokenStore } from "@/lib/auth/token-store";
+import { currentLocks, loadRefreshSoon } from "@/lib/refresh-state";
 
 /** 아바타 칸의 상태: 받는 중 · 서 있음 · 받지 못함 */
 type StageStatus = "loading" | "ready" | "failed";
 
-interface AvatarStageProps {
-  /** 게임을 깨면 받는 랜덤박스 모두 — 박스에서 아직 받지 못한 옷은 옷장에서 잠겨 있다 */
-  plans: readonly BoxPlan[];
-}
-
 /**
  * refresh 의 내 아바타: 옅은 채움 칸에 지금 차림의 아바타가 서 있고(밀어서 돌려 본다), '꾸미기'를 누르면 같은 칸이 화면 가득 커져 옷장이 열린다.
- * 완성을 누르면(또는 Esc·폰 뒤로가기) 제자리로 돌아온다 — 고른 차림은 이 기기의 아바타 기록에 남아 어느 놀이에서든 그대로 나온다.
+ * 완성을 누르면(또는 Esc·폰 뒤로가기) 제자리로 돌아온다 — 고른 차림은 이 기기의 아바타 기록에 남아 어느 놀이에서든 그대로 나오고, 로그인했으면 계정에도 남아 랭킹에 그 차림으로 보인다.
+ * 아직 받지 못한 옷은 옷장에서 잠겨 있다(잠긴 옷은 서버가 정한다 — lib/refresh-state).
  * 3D 코드(three)는 이 칸이 뜬 뒤에 따로 받는다(목록은 먼저 보인다). 옷장 안의 글자는 꾸미기 씬이 이 화면의 언어로 그린다(lib/avatar/closet-labels)
  */
-export default function AvatarStage({ plans }: AvatarStageProps) {
+export default function AvatarStage() {
   const t = useTranslations("refresh.avatar");
   const locale = useLocale();
-  // 서버가 다시 그릴 때마다 새 목록이 온다 — 그때마다 방을 다시 열지 않게 지금 것만 들고 있는다
-  const plansRef = useRef(plans);
-  useEffect(() => {
-    plansRef.current = plans;
-  }, [plans]);
   const headingId = useId();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -47,13 +40,17 @@ export default function AvatarStage({ plans }: AvatarStageProps) {
     let cancelled = false;
     const manifestJob = loadAvatarManifest();
     const roomJob = import("@/lib/avatar/room");
-    Promise.all([manifestJob, roomJob])
+    // 잠긴 옷을 알고 나서 방을 연다 — 처음 꾸미는 사람에게 잠긴 옷이 입혀지지 않게(못 받으면 지난 목록으로 간다)
+    Promise.all([manifestJob, roomJob, loadRefreshSoon()])
       .then(([manifest, room]) => {
         if (cancelled) return;
-        const options = { locale, locks: () => lockedPrizes(plansRef.current) };
+        const options = { locale, locks: currentLocks };
         roomRef.current = room.openAvatarRoom(canvas, manifest, options, {
           onReady: () => setStatus("ready"),
-          onToggle: setIsDressing,
+          onToggle(isOpen) {
+            setIsDressing(isOpen);
+            if (!isOpen) void pushLook();
+          },
           onTurn: () => setHasTurned(true),
           onFail: () => setStatus("failed"),
         });
@@ -149,4 +146,17 @@ export default function AvatarStage({ plans }: AvatarStageProps) {
       </figure>
     </section>
   );
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 옷장을 닫으면 지금 차림을 계정에도 남긴다(로그인했을 때만). 실패해도 조용히 지나간다 — 이 기기의 차림은 이미 남았다
+async function pushLook(): Promise<void> {
+  if (tokenStore.getAccessToken() === null) return;
+  try {
+    const record = await new LocalAvatarStore().load();
+    if (record.look) await refreshApi.saveLook(record.look);
+  } catch {
+    // 다음에 옷장을 닫을 때 다시 보낸다
+  }
 }

@@ -10,10 +10,20 @@ import GameShell from "./GameShell";
  * 게임 틀을 쓰는 모든 게임의 입구. 열려 있으면 게임 틀(GameShell)이 시작 화면 → 게임 → 랜덤박스를 돌리고,
  * 열리기 전·끝난 뒤에는 놀거리 기록의 문구만 사이트의 두 색으로 보인다
  */
-export default function GameEntrance({ event }: EntranceProps) {
+export default function GameEntrance({ event, url }: EntranceProps) {
   if (event.phase === "live") {
+    // 미공개 놀거리는 미리보기 토큰이 있어야 판이 열린다 — 입구 주소에 실려 온 것을 그대로 넘긴다
+    const previewToken = new URL(url).searchParams.get("preview") ?? undefined;
     return (
-      <GameShell title={event.card.title} eventId={event.eventId} activityId={event.activityId} />
+      <GameShell
+        title={event.card.title}
+        eventId={event.eventId}
+        slug={event.slug}
+        activityId={event.activityId}
+        previewToken={previewToken}
+        points={event.play?.points ?? 0}
+        boxes={event.play?.boxCount ?? 0}
+      />
     );
   }
   const message = event.phase === "upcoming" ? event.copy.upcoming : event.copy.ended;

@@ -204,6 +204,16 @@ describe("물풍선 시계", () => {
     expect(w.game.round.seconds).toBeCloseTo(1, 5);
   });
 
+  it("처음 움직인 프레임 → 판이 시작됐다고 한 번 알린다(가만히 있는 동안은 알리지 않는다)", () => {
+    const w = playing();
+    let started = 0;
+    w.s.events.on("waterBalloonsStarted", () => started++);
+    for (let i = 0; i < 30; i++) w.frame();
+    expect(started).toBe(0);
+    for (let i = 0; i < 30; i++) w.frame(FORWARD);
+    expect(started).toBe(1);
+  });
+
   it("다 먹으면 → 걸린 시간과 함께 알리고 시계가 멈춘다", () => {
     const w = playing();
     for (let i = 0; i < 60; i++) w.frame(FORWARD);

@@ -1,0 +1,115 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+
+import { usePrizePicture } from "@/components/game/usePrizePicture";
+import Button from "@/components/ui/Button";
+import { refreshApi } from "@/lib/api/refresh";
+import { closetLabels } from "@/lib/avatar/closet-labels";
+import { currentLocks, patchMe, reloadRefresh } from "@/lib/refresh-state";
+import type { LockedItem, MeRefresh } from "@/types";
+
+import { useRefresh } from "./useRefresh";
+
+/**
+ * 포인트로 받는 옷: 값이 붙은 잠긴 옷 가운데 아직 없는 것. 포인트가 모자라면 얼마나 더 모아야 하는지를 적고, 손님에게는 값만 보인다(받기는 로그인한 뒤).
+ * 받으면 그 자리에서 옷장이 풀린다 — 위의 '꾸미기'에서 바로 입는다. 살 옷이 없으면 칸을 그리지 않는다
+ */
+export default function ItemShop() {
+  const t = useTranslations("refresh.shop");
+  const { locked, me } = useRefresh();
+  const [bought, setBought] = useState<string | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (bought) noticeRef.current?.focus();
+  }, [bought]);
+  const locks = currentLocks();
+  const items = locked.filter((row) => row.price !== undefined && locks.has(row.item));
+  if (items.length === 0 && !bought) return null;
+  return (
+    <section className="flex flex-col gap-[16px] px-[20px] py-[24px] md:px-[32px] md:py-[28px]">
+      <h2 className="m-0 text-[22px] leading-[1.1] font-medium tracking-[-0.03em]">{t("title")}</h2>
+      {/* 늘 서 있는 칸에 글만 바뀌어야 읽어 준다. 받기 단추가 사라지면 초점도 여기로 온다 */}
+      <p
+        ref={noticeRef}
+        role="status"
+        tabIndex={-1}
+        className="m-0 text-[15px] leading-[1.4] outline-none empty:hidden"
+      >
+        {bought ? t("bought", { item: bought }) : null}
+      </p>
+      <ul className="m-0 grid list-none grid-cols-2 gap-x-[12px] gap-y-[24px] p-0 sm:grid-cols-3">
+        {items.map((row) => (
+          <li key={row.item}>
+            <ShopItem row={row} me={me} onBought={setBought} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/* ─── 하위 컴포넌트 ─────────────────────────── */
+
+interface ShopItemProps {
+  row: LockedItem;
+  me: MeRefresh | null;
+  /** 받았다(그 옷의 이름) */
+  onBought(name: string): void;
+}
+
+/** 옷 한 벌: 옷장에 보이는 그 그림, 이름, 값, 받기 */
+function ShopItem({ row, me, onBought }: ShopItemProps) {
+  const t = useTranslations("refresh.shop");
+  const locale = useLocale();
+  const picture = usePrizePicture({ kind: "item", item: row.item });
+  const [isBuying, setIsBuying] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+  const name = closetLabels(locale).options[row.item] ?? row.item;
+  const price = row.price ?? 0;
+  const short = me ? price - me.points.balance : 0;
+
+  async function buy() {
+    setIsBuying(true);
+    setHasFailed(false);
+    try {
+      const result = await refreshApi.buy(row.item);
+      if (me) patchMe({ owned: result.owned, points: { ...me.points, balance: result.balance } });
+      onBought(name);
+    } catch {
+      setHasFailed(true);
+      setIsBuying(false);
+      // 포인트가 모자라거나 이미 가진 옷일 수 있다 — 지금 값을 다시 받아 화면을 맞춘다
+      void reloadRefresh();
+    }
+  }
+
+  return (
+    <figure className="m-0 flex flex-col gap-[10px]">
+      <span className="flex aspect-square w-full items-center justify-center bg-studio">
+        {picture ? (
+          // eslint-disable-next-line @next/next/no-img-element -- 옷장 칸 그림은 아바타 에셋 CDN(버전마다 주소가 바뀐다)이라 next/image 최적화를 못 탄다
+          <img src={picture} alt="" className="game-duo size-[72%] object-contain" />
+        ) : null}
+      </span>
+      <figcaption className="flex flex-col gap-[2px]">
+        <span className="text-[15px] leading-[1.3] font-medium">{name}</span>
+        <span className="num text-[14px] text-grey">{t("price", { price })}</span>
+      </figcaption>
+      {me && short <= 0 ? (
+        <Button variant="secondary" size="sm" disabled={isBuying} onClick={() => void buy()}>
+          {t("buy")}
+        </Button>
+      ) : null}
+      {me && short > 0 ? (
+        <p className="num m-0 text-[13px] leading-[1.4] text-grey">{t("short", { more: short })}</p>
+      ) : null}
+      {hasFailed ? (
+        <p role="alert" className="m-0 text-[13px] leading-[1.4] text-alert">
+          {t("failed")}
+        </p>
+      ) : null}
+    </figure>
+  );
+}

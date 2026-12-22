@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { BoxPrize } from "@/lib/prize-box";
+import type { PlayOutcome } from "@/lib/play-session";
+import type { BoxPrize } from "@/types";
 
 vi.mock("@/lib/avatar/bundle", () => ({
   // 받는 중으로 둔다(그림이 오기 전의 칸 — 이름은 그대로 보인다)
@@ -12,11 +13,13 @@ vi.mock("@/lib/avatar/bundle", () => ({
 import PrizeBoxes, { SHAKE_MS } from "./PrizeBoxes";
 
 const ITEM: BoxPrize = { kind: "item", item: "board" };
-const MIST: BoxPrize = { kind: "mist" };
+const BONUS: BoxPrize = { kind: "points", points: 5 };
 
-function mount(prizes: BoxPrize[]) {
+/** 하루 첫 판(10포인트)에 그 박스들을 받은 결과. 덮어써서 다른 결과를 만든다 */
+function mount(prizes: BoxPrize[], over: Partial<PlayOutcome> = {}) {
   const on = { onAgain: vi.fn(), onLeave: vi.fn(), onClose: vi.fn() };
-  render(<PrizeBoxes prizes={prizes} {...on} />);
+  const outcome: PlayOutcome = { status: "rewarded", points: 10, prizes, isMember: true, ...over };
+  render(<PrizeBoxes outcome={outcome} {...on} />);
   return on;
 }
 
@@ -37,7 +40,7 @@ afterEach(() => {
 
 describe("PrizeBoxes", () => {
   it("처음 → clear! 와 박스 수만큼의 박스", () => {
-    mount([ITEM, MIST]);
+    mount([ITEM, BONUS]);
     expect([
       !!screen.getByText("clear!"),
       screen.getAllByRole("button", { name: /랜덤박스 \d 열기/ }).length,
@@ -52,28 +55,55 @@ describe("PrizeBoxes", () => {
     expect([during, !!screen.getByText("스케이트보드")]).toEqual([null, true]);
   });
 
-  it("미스트가 나오면 → 바탕이 먹색으로 바뀐다", () => {
-    mount([MIST]);
+  it("덤 포인트가 나오면 → 그림 자리에 숫자, 이름은 5포인트", () => {
+    mount([BONUS]);
     fireEvent.click(screen.getByRole("button", { name: "랜덤박스 1 열기" }));
     waitPop();
-    const scene = screen.getByText("진짜 미스트").parentElement!;
-    expect(scene.className).toContain("bg-ink");
-  });
-
-  it("다음 → 다음 박스를 열고, 마지막 뒤에는 받은 것 모두와 다시 하기", () => {
-    mount([ITEM, MIST]);
-    fireEvent.click(screen.getByRole("button", { name: "랜덤박스 1 열기" }));
-    waitPop();
-    fireEvent.click(screen.getByRole("button", { name: "다음" }));
-    waitPop();
-    const second = !!screen.getByText("진짜 미스트");
-    fireEvent.click(screen.getByRole("button", { name: "다음" }));
-    const won = screen.getByRole("list", { name: "받은 것" }).textContent;
-    expect([second, won, !!screen.getByRole("button", { name: "다시 하기" })]).toEqual([
+    expect([!!screen.getByText("+5"), !!screen.getByRole("heading", { name: "5포인트" })]).toEqual([
       true,
-      "스케이트보드진짜 미스트",
       true,
     ]);
+  });
+
+  it("다음 → 다음 박스를 열고, 마지막 뒤에는 오늘 받은 포인트(늘 주는 것 + 덤)·잔액·받은 옷과 다시 하기", () => {
+    mount([ITEM, BONUS], { balance: 135 });
+    fireEvent.click(screen.getByRole("button", { name: "랜덤박스 1 열기" }));
+    waitPop();
+    fireEvent.click(screen.getByRole("button", { name: "다음" }));
+    waitPop();
+    const second = !!screen.getByRole("heading", { name: "5포인트" });
+    fireEvent.click(screen.getByRole("button", { name: "다음" }));
+    const won = screen.getByRole("list", { name: "받은 것" }).textContent;
+    expect([
+      second,
+      !!screen.getByText("+15포인트"),
+      !!screen.getByText("지금 135포인트"),
+      won,
+      !!screen.getByRole("button", { name: "다시 하기" }),
+    ]).toEqual([true, true, true, "스케이트보드", true]);
+  });
+
+  it.each([
+    ["repeat", "오늘 보상은 이미 받았어요. 내일 또 받아요."],
+    ["rejected", "이번 기록은 받지 못했어요."],
+    ["failed", "연결이 끊겨 기록을 남기지 못했어요."],
+  ] as const)("보상이 없는 판(%s) → 박스 없이 그 까닭 한 줄", (status, note) => {
+    mount([], { status, points: 0 });
+    expect([
+      screen.queryByRole("button", { name: /랜덤박스/ }),
+      screen.getByRole("status").textContent,
+    ]).toEqual([null, note]);
+  });
+
+  it("손님이 받으면 → 로그인하면 계정에 쌓인다고 알리고 로그인으로 가는 길, 회원에게는 없다", () => {
+    mount([], { isMember: false });
+    const link = screen.getByRole("link", { name: "로그인" });
+    expect(link.getAttribute("href")).toBe("/login?next=/refresh");
+  });
+
+  it("회원이 받으면 → 로그인 안내가 없다", () => {
+    mount([]);
+    expect(screen.queryByRole("link", { name: "로그인" })).toBeNull();
   });
 
   it("다 연 뒤 다시 하기 · 나가기 · 닫기 → 누른 것을 알린다", () => {

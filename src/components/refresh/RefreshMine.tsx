@@ -1,0 +1,185 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+
+import Button from "@/components/ui/Button";
+import ButtonLink from "@/components/ui/ButtonLink";
+import InputField from "@/components/ui/InputField";
+import { REFRESH_PATH } from "@/constants/site";
+import { ApiClientError } from "@/lib/api/errors";
+import { refreshApi } from "@/lib/api/refresh";
+import { useAuth } from "@/lib/auth/auth-context";
+import { claimHeldOnce } from "@/lib/refresh-claim";
+import { patchMe, reloadRefresh } from "@/lib/refresh-state";
+import type { ClaimedPlays, MeRefresh } from "@/types";
+
+import { useRefresh } from "./useRefresh";
+
+/** 서버의 이름 규칙(한글·영문·숫자 2~10자)과 같다 — 보내기 전에 같은 까닭을 먼저 알린다 */
+const NICKNAME_PATTERN = /^[가-힣a-zA-Z0-9]{2,10}$/;
+
+const LOGIN_HREF = { pathname: "/login", query: { next: REFRESH_PATH } } as const;
+
+/**
+ * refresh 의 내 것: 로그인했으면 가진 포인트(큰 숫자)와 랭킹에 보이는 이름, 손님이면 로그인하면 무엇이 달라지는지 한 줄과 로그인.
+ * 로그인한 직후에는 손님일 때 이 기기가 받아 둔 포인트와 옷을 계정으로 옮기고 한 줄로 알린다
+ */
+export default function RefreshMine() {
+  const t = useTranslations("refresh.mine");
+  const { status, user } = useAuth();
+  const { me, isMeLoading } = useRefresh();
+  const [moved, setMoved] = useState<ClaimedPlays | null>(null);
+  const userId = user?.userId;
+
+  useEffect(() => {
+    if (status !== "authenticated" || !userId) return;
+    let cancelled = false;
+    void claimHeldOnce(userId).then((claimed) => {
+      if (cancelled || !claimed) return;
+      setMoved(claimed);
+      // 옮겨 온 포인트와 옷이 보이게 다시 받는다(받는 중이던 것은 옮기기 전의 값일 수 있다)
+      void reloadRefresh();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [status, userId]);
+
+  // 로그인 상태를 알기 전에도 같은 칸이 같은 높이로 서 있다 — 정해진 뒤에 아래 게임들이 밀려 내려가지 않게
+  return (
+    <section
+      aria-label={t("label")}
+      aria-busy={status === "loading" || isMeLoading}
+      className="flex min-h-[132px] flex-col justify-center gap-[16px] border-b border-line px-[20px] py-[24px] md:px-[32px] md:py-[28px]"
+    >
+      {status === "authenticated" && me ? <Member me={me} /> : null}
+      {status === "authenticated" && !me && !isMeLoading ? (
+        <p className="m-0 text-[15px] leading-[1.4] text-grey">{t("failed")}</p>
+      ) : null}
+      {status === "anonymous" ? (
+        <div className="flex flex-wrap items-end justify-between gap-[16px]">
+          <p className="m-0 max-w-[20em] text-[17px] leading-[1.4]">{t("guest")}</p>
+          <ButtonLink href={LOGIN_HREF} variant="secondary" size="sm">
+            {t("login")}
+          </ButtonLink>
+        </div>
+      ) : null}
+      {moved ? (
+        <p role="status" className="num m-0 text-[14px] leading-[1.4] text-grey">
+          {t("moved", { points: moved.points, items: moved.items.length })}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+/* ─── 하위 컴포넌트 ─────────────────────────── */
+
+interface MemberProps {
+  me: MeRefresh;
+}
+
+/** 로그인한 사람: 포인트는 이 칸의 주인공이라 게임 이름만큼 크게, 그 아래 랭킹에 보이는 이름과 바꾸기 */
+function Member({ me }: MemberProps) {
+  const t = useTranslations("refresh.mine");
+  const [isEditing, setIsEditing] = useState(false);
+  const renameRef = useRef<HTMLButtonElement>(null);
+  // 이름 칸을 닫으면 초점을 '바꾸기'로 돌려 준다(키보드로 온 사람이 길을 잃지 않게)
+  const closeForm = () => {
+    setIsEditing(false);
+    requestAnimationFrame(() => renameRef.current?.focus());
+  };
+  const balance = me.points.balance.toLocaleString("en-US");
+  return (
+    <>
+      <p className="m-0 flex flex-col gap-[6px]">
+        <span className="text-[14px] text-grey">{t("points")}</span>
+        <span className="num text-[clamp(44px,5vw,84px)] leading-[0.94] font-medium tracking-[-0.04em]">
+          {balance}
+        </span>
+      </p>
+      {isEditing ? (
+        <NameForm me={me} onDone={closeForm} />
+      ) : (
+        <p className="m-0 flex flex-wrap items-center gap-x-[12px] text-[15px] leading-[1.4]">
+          <span className="text-grey">{t("nameLabel")}</span>
+          <span className="font-medium">{me.name}</span>
+          <Button ref={renameRef} variant="text" size="sm" onClick={() => setIsEditing(true)}>
+            {t("rename")}
+          </Button>
+        </p>
+      )}
+    </>
+  );
+}
+
+interface NameFormProps {
+  me: MeRefresh;
+  onDone(): void;
+}
+
+/** 랭킹에 보이는 이름 바꾸기: 저장하면 바로 닫힌다. 비우고 저장하면 기본 이름으로 돌아간다 */
+function NameForm({ me, onDone }: NameFormProps) {
+  const t = useTranslations("refresh.mine");
+  const [value, setValue] = useState(me.nickname ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  async function save() {
+    const nickname = value.trim();
+    if (nickname !== "" && !NICKNAME_PATTERN.test(nickname)) {
+      setError(t("nameInvalid"));
+      return;
+    }
+    setIsSaving(true);
+    setError(null);
+    try {
+      const saved = await refreshApi.setNickname(nickname === "" ? null : nickname);
+      patchMe({ nickname: saved.nickname, name: saved.name });
+      onDone();
+    } catch (err) {
+      setError(t(nameErrorKey(err)));
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <form
+      className="flex max-w-[420px] flex-col gap-[12px]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <InputField
+        label={t("nameLabel")}
+        value={value}
+        maxLength={10}
+        autoFocus
+        autoComplete="off"
+        hint={t("nameHint")}
+        error={error}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <div className="flex gap-[8px]">
+        <Button type="submit" size="sm" disabled={isSaving}>
+          {t("save")}
+        </Button>
+        <Button type="button" variant="secondary" size="sm" disabled={isSaving} onClick={onDone}>
+          {t("cancel")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 서버가 이름을 받지 않은 까닭 → 문구 키
+function nameErrorKey(err: unknown): "nameInvalid" | "nameNotAllowed" | "nameFailed" {
+  const code = err instanceof ApiClientError ? err.code : "";
+  if (code === "NICKNAME_INVALID") return "nameInvalid";
+  if (code === "NICKNAME_NOT_ALLOWED") return "nameNotAllowed";
+  return "nameFailed";
+}
