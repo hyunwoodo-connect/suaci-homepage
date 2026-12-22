@@ -2,15 +2,15 @@ import * as THREE from "three";
 
 import type { Rig, SkinPoint } from "./rig-body";
 
-// 손에 든 것은 손뼈가 아니라 보이는 손의 살을 따라간다. 자동 뼈대가 손 살을 손뼈 아닌 뼈에 묶어 두어서(오른손은 머리 앞 뼈
-// headfront 에 거의 다, 왼손은 여러 뼈에 나눠서), 손뼈에 끼우면 팔을 크게 움직일 때(솟구치기·떨어지기·날기) 보이는 손에서 떨어진다.
-// 쥔 자리 살이 거의 한 뼈에 묶였으면 그 뼈에 끼우고, 나눠 묶였으면 살(점) 몇 개를 매 프레임 따라간다 — 이때 방향은 몸에 대해
-// 그대로 둔다(가방은 늘 몸 아래쪽으로 늘어진다)
+// 손에 든 것은 손뼈가 아니라 보이는 손의 살을 따라간다. 자동 뼈대가 살과 어긋나 있어서다 — 손뼈는 가슴 앞뒤에 있고, 손 살은 손뼈가
+// 아닌 뼈에 묶여 있다(한쪽은 머리 앞 뼈 headfront, 다른 쪽은 다리 뼈). 손뼈 자리에 놓으면 든 것이 몸 앞 허공에 뜬다.
+// 그래서 손이 어디인지도 살에서 찾는다(처음 자세의 몸 옆 끝). 그 살이 거의 한 뼈에 묶였으면 그 뼈에 끼우고, 나눠 묶였으면
+// 살(점) 몇 개를 매 프레임 따라간다 — 이때 방향은 몸에 대해 그대로 둔다(가방은 늘 몸 아래쪽으로 늘어진다)
 
 /** 손에 든 것이 따라가는 손 살(점) 수 */
 const PALM_POINTS = 12;
-/** 손 살로 치지 않는 점: 몸통·다리 뼈에 가장 많이 묶인 점(팔을 내리면 손이 허리께라 둘레에 치마·엉덩이 살이 섞인다) */
-const BODY_BONE = /Hips|Spine|UpLeg|Leg|Foot|Toe/;
+/** 처음 자세의 몸 옆 끝에서 이만큼 안쪽까지를 손으로 친다(몸 기준 — 키 1.2 의 손 길이) */
+const HAND_DEPTH = 0.07;
 
 const pv = new THREE.Vector3();
 
@@ -33,21 +33,27 @@ export function followHand(rig: Rig) {
   palmCenter(rig, held.points, held.G.position).add(held.offset);
 }
 
-/** 지금 자세에서 쥔 자리(몸 모델 기준)에 가장 가까운 손 살(점)들 */
-export function palmPointsNear(rig: Rig, point: THREE.Vector3): SkinPoint[] {
-  const near: { d: number; p: SkinPoint }[] = [];
+/**
+ * 그 쪽(side — z 의 부호) 손의 살(점)들. 처음 자세는 팔을 옆(z)으로 뻗고 서 있어서, 몸 옆 끝에서 HAND_DEPTH 안쪽까지가 손이다.
+ * 그중 손 가운데에 가까운 PALM_POINTS 개만 쓴다(가운데가 손끝 쪽으로 쏠리지 않게)
+ */
+export function handSkinPoints(rig: Rig, side: number): SkinPoint[] {
+  const edge = rig.ct.z + (side * rig.sz.z) / 2;
+  const hand: { p: SkinPoint; at: THREE.Vector3 }[] = [];
+  const middle = new THREE.Vector3();
   for (const mesh of rig.skins) {
-    mesh.skeleton.update();
-    const count = mesh.geometry.attributes.position.count;
-    for (let i = 0; i < count; i++) {
-      const p = { mesh, i };
-      if (isBodySkin(p)) continue;
-      const d = skinAt(rig.av, p).distanceToSquared(point);
-      near.push({ d, p });
+    const position = mesh.geometry.attributes.position;
+    for (let i = 0; i < position.count; i++) {
+      const at = new THREE.Vector3().fromBufferAttribute(position, i);
+      if (Math.abs(edge - at.z) > HAND_DEPTH) continue;
+      hand.push({ p: { mesh, i }, at });
+      middle.add(at);
     }
   }
-  near.sort((a, b) => a.d - b.d);
-  return near.slice(0, PALM_POINTS).map(({ p }) => p);
+  if (hand.length === 0) return [];
+  middle.divideScalar(hand.length);
+  hand.sort((a, b) => a.at.distanceToSquared(middle) - b.at.distanceToSquared(middle));
+  return hand.slice(0, PALM_POINTS).map(({ p }) => p);
 }
 
 /** 점들이 가장 많이 묶인 뼈와 그 몫(0..1) */
@@ -81,20 +87,6 @@ function skinAt(av: THREE.Group, { mesh, i }: SkinPoint) {
   mesh.getVertexPosition(i, pv);
   pv.applyMatrix4(mesh.matrixWorld);
   return av.worldToLocal(pv);
-}
-
-// 이 점이 가장 많이 묶인 뼈가 몸통·다리인가
-function isBodySkin(p: SkinPoint): boolean {
-  const bone = topBone(p);
-  return BODY_BONE.test(bone.name);
-}
-
-// 이 점이 가장 많이 묶인 뼈
-function topBone({ mesh, i }: SkinPoint): THREE.Bone {
-  const pairs = skinPairs(mesh, i);
-  let top = pairs[0];
-  for (const pair of pairs) if (pair[1] > top[1]) top = pair;
-  return mesh.skeleton.bones[top[0]];
 }
 
 // 점 하나의 [뼈 차례, 무게] 넷

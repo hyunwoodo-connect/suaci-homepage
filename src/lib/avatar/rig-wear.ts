@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { PartFit, PartSlot } from "./parts";
 import { PARTS } from "./parts";
 import type { Rig } from "./rig-body";
-import { mainBoneOf, palmCenter, palmPointsNear } from "./rig-hand";
+import { handSkinPoints, mainBoneOf, palmCenter } from "./rig-hand";
 import { poseBone } from "./rig-pose";
 
 // 꾸미기: 칸(slot)마다 하나씩, 같은 칸에 새로 끼우면 바뀐다. 뼈에 끼울 때는 처음 선 자세(바인드) 기준으로 자리를 계산해서,
@@ -19,8 +19,8 @@ export interface ModelSource {
   when(key: string, cb: (root: THREE.Group) => void): void;
 }
 
-/** 손에 든 것: 손뼈 원점은 실제 손보다 몸 안쪽에 있어, 팔 방향으로 (처음 자세의 손끝까지 남은 길이 × 이 비율)만큼 더 나간 자리가 손이다 */
-const HAND_REACH = 0.45;
+/** 늘어뜨리는 것의 끈 꼭대기가 손 가운데보다 이만큼 위에 온다(몸 기준) */
+const HANG_GRIP = 0.02;
 /** 쥔 자리 살의 이만큼이 한 뼈에 묶였으면 그 뼈에 끼운다(살과 함께 돌아서 정확하다). 아니면 살(점)을 매 프레임 따라간다 */
 const RIGID_SHARE = 0.85;
 
@@ -128,53 +128,38 @@ function placeEars(
   return G;
 }
 
-// 손에 든 것: 팔을 내린 자세의 손에 놓고, 쥔 자리 살이 한 뼈에 묶였으면 그 뼈에, 아니면 살을 따라가게 둔다
+// 손에 든 것: 지금 선 자세의 보이는 손(살)에 놓고, 그 살이 한 뼈에 묶였으면 그 뼈에, 아니면 살을 따라가게 둔다
 function placeInHand(
   rig: Rig,
   d: Extract<PartFit, { slot: "hand" }>,
   { m, bs, yaw, G }: Piece,
 ): THREE.Group | null {
-  const { av, B, ct, sz, faceDir } = rig;
-  const bone = B[d.bone],
-    fore = B[d.bone.replace("Hand", "ForeArm")];
-  if (!bone) return null;
+  const { av, faceDir, leftDir } = rig;
+  const side = d.bone === "LeftHand" ? leftDir : -leftDir,
+    points = handSkinPoints(rig, side);
+  if (points.length === 0) return null;
   const k = d.size / Math.max(bs.x, bs.y, bs.z);
-  toBind(rig);
-  // 처음 자세(팔을 옆으로 뻗음)에서 손뼈부터 몸 옆 끝(손끝)까지
-  const handAtBind = local(av, bone),
-    fromMiddle = handAtBind.z - ct.z,
-    handOut = Math.abs(fromMiddle),
-    tip = sz.z / 2 - handOut - 0.04,
-    reach = Math.max(0, tip) * HAND_REACH;
   toIdle(rig);
-  const hp = local(av, bone);
-  if (fore) {
-    const elbow = local(av, fore),
-      along = hp.clone().sub(elbow).normalize();
-    hp.addScaledVector(along, reach);
-  }
+  av.updateMatrixWorld(true);
+  const hand = new THREE.Vector3();
+  palmCenter(rig, points, hand);
   G.add(m);
   G.scale.setScalar(k);
   // 드는 것(부케)은 손목에서 앞으로 기울이고, 늘어뜨리는 것(가방)은 손 아래로 곧게
   const tilt = d.hang ? 0 : -faceDir * 0.45;
   G.rotation.set(0, yaw, tilt);
-  const handX = hp.x + faceDir * (d.hang ? 0.02 : 0.09),
-    handY = hp.y + (d.hang ? -bs.y * k * 0.52 : bs.y * k * 0.22),
-    handZ = hp.z + Math.sign(hp.z) * (d.hang ? 0.08 : 0.03);
-  G.position.set(handX, handY, handZ);
-  // 쥔 자리: 드는 것은 놓은 가운데(손에 쥔 듯 보이게 맞춘 자리), 늘어뜨리는 것은 끈 꼭대기
-  const gripY = d.hang ? hp.y : handY,
-    grip = new THREE.Vector3(handX, gripY, handZ),
-    points = palmPointsNear(rig, grip);
+  // 늘어뜨리는 것은 끈 꼭대기가 손을 살짝 넘게(손이 끈 고리 안에 들어가 쥔 것으로 보인다), 드는 것은 손이 아래쪽 줄기를 쥐게
+  const height = bs.y * k,
+    lift = d.hang ? HANG_GRIP - height / 2 : height * 0.22,
+    forward = d.hang ? 0 : faceDir * 0.03;
+  G.position.set(hand.x + forward, hand.y + lift, hand.z);
   const { main, share } = mainBoneOf(points);
-  if (points.length === 0 || share >= RIGID_SHARE) {
-    attachTo(av, main ?? bone, G);
+  if (main && share >= RIGID_SHARE) {
+    attachTo(av, main, G);
     return G;
   }
   av.add(G);
-  const center = new THREE.Vector3();
-  palmCenter(rig, points, center);
-  const offset = G.position.clone().sub(center);
+  const offset = G.position.clone().sub(hand);
   rig.held = { G, points, offset };
   return G;
 }
@@ -226,11 +211,4 @@ function attachTo(av: THREE.Group, bone: THREE.Bone, G: THREE.Group) {
   av.add(G);
   G.updateMatrixWorld(true);
   bone.attach(G);
-}
-
-// 한 물체의 세계 자리를 몸 모델 기준으로
-function local(av: THREE.Group, o: THREE.Object3D) {
-  const w = new THREE.Vector3();
-  o.getWorldPosition(w);
-  return av.worldToLocal(w);
 }
