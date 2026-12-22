@@ -87,6 +87,19 @@ describe("EventCard", () => {
     expect(html).toContain(">always open<");
   });
 
+  it("끝나는 날이 없고 아직 열리지 않았으면 → 언제 여는지를 적는다", () => {
+    const upcoming = summary("upcoming");
+    delete upcoming.endAt;
+    delete upcoming.endDtm;
+    const html = renderToStaticMarkup(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <EventCard event={upcoming} />
+      </NextIntlClientProvider>,
+    );
+    expect(html).not.toContain("always open");
+    expect(html).toMatch(/>from \d{4}\.\d{2}\.\d{2}</);
+  });
+
   it("박스가 없는 이벤트 → 박스 줄이 없다", () => {
     expect(render("live")).not.toContain("random boxes");
   });

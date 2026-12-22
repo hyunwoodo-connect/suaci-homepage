@@ -735,6 +735,7 @@
     },
     "boxes": "랜덤박스 {count}개",
     "always": "늘 열려 있어요",
+    "from": "{date}부터",
     "games": "게임"
   }
 }

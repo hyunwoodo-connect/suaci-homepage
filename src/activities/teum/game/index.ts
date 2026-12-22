@@ -15,6 +15,8 @@ interface StartOptions {
   assets: Manifest;
   /** 첫 화면 에셋을 받는 동안(받은 바이트 / 전체). 다 받고 첫 프레임을 그리기 직전에 1 */
   onProgress?: (ratio: number) => void;
+  /** 받다가 실패했다(틀이 알린다) */
+  onFail?: () => void;
   /** 아직 받지 못한 옷(지금 — 옷장이 그 칸을 잠근다). 놀이를 깨면 줄어든다 */
   locks: () => Locks;
   /** 놀이를 깼다(물풍선을 목표 수만큼 먹은 순간 — 걸린 시간). 한 번 더 해서 또 깨면 또 알린다 */
@@ -42,7 +44,7 @@ interface RunningGame {
  */
 export function start(
   canvas: HTMLCanvasElement,
-  { assets, onProgress, locks, onClear, onFinished, onLeave }: StartOptions,
+  { assets, onProgress, onFail, locks, onClear, onFinished, onLeave }: StartOptions,
 ): RunningGame {
   const seed = devSeed() ?? randomSeed();
   const map = devMap() ?? DEFAULT_MAP;
@@ -113,7 +115,10 @@ export function start(
       raf = requestAnimationFrame(tick);
       return loader.loadMany(later, deliver).then(() => game.restArrived());
     })
-    .catch((err) => console.error("teum", err));
+    .catch((err) => {
+      console.error("teum", err);
+      onFail?.();
+    });
   return {
     playAgain: () => game.waterBalloons?.playAgain(),
     keepPlaying: () => game.waterBalloons?.keepPlaying(),

@@ -735,6 +735,7 @@
     },
     "boxes": "{count} random boxes",
     "always": "always open",
+    "from": "from {date}",
     "games": "games"
   }
 }

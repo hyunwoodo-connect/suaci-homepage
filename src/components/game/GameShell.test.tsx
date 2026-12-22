@@ -86,6 +86,12 @@ describe("GameShell", () => {
     expect(screen.getByRole("alert").textContent).toBe("불러오지 못했어요");
   });
 
+  it("게임이 받다가 실패했다고 하면 → 불러오지 못했다고 알린다", async () => {
+    await mount();
+    act(() => fake.host?.onFail());
+    expect(screen.getByRole("alert").textContent).toBe("불러오지 못했어요");
+  });
+
   it("화면을 떠나면 → 게임을 멈춘다", async () => {
     const view = await mount();
     view.unmount();

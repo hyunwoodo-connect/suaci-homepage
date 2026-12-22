@@ -22,8 +22,11 @@ export default function EventCard({ event }: EventCardProps) {
   const { card, slug, phase, eventId, activityId } = event;
   const t = useTranslations("refresh");
   const thumbnail = getActivity(activityId)?.thumbnail;
+  // 끝이 없는 게임: 열려 있으면 늘 열려 있다고, 아직이면 언제 여는지를 적는다
+  const openEndedLabel =
+    phase === "upcoming" ? t("from", { date: formatDateKST(event.startAt) }) : t("always");
   const plan = phase === "ended" ? undefined : getBoxPlan(eventId);
-  const when = periodLabel(event.startAt, event.endAt) ?? t("always");
+  const when = periodLabel(event.startAt, event.endAt) ?? openEndedLabel;
   // 게임 페이지는 [locale] 밖이라 언어 접두사가 붙으면 안 되므로 next/link를 쓴다(AGENTS.md 예외)
   return (
     <Link

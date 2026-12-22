@@ -12,7 +12,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const from = path.join(root, "tools/game-template");
 const to = path.join(root, "src/activities", id);
 const registry = path.join(root, "src/activities/games.ts");
-if (fs.existsSync(to)) {
+if (fs.existsSync(to) || fs.existsSync(`${to}.ts`)) {
   console.error(`이미 있다: src/activities/${id}`);
   process.exit(1);
 }

@@ -1,7 +1,7 @@
 import type { GameHost, RunningGame } from "@/activities/game";
 
 // 가장 작은 게임: 화면에 뜬 점을 다섯 번 누르면 깬다. 이 파일을 게임으로 갈아 끼운다.
-// 지킬 것은 셋 — ① 받을 것을 다 받으면 onProgress(1) ② 깬 순간 onClear, 연출이 끝나면 onFinished ③ stop 에서 만든 것을 모두 치운다
+// 지킬 것은 셋 — ① 받을 것을 다 받으면 onProgress(1), 받지 못하면 onFail() ② 깬 순간 onClear, 연출이 끝나면 onFinished ③ stop 에서 만든 것을 모두 치운다
 
 /** 깨려면 눌러야 하는 수(index.ts 의 goal.count 와 같아야 시작 화면의 말이 맞는다) */
 const GOAL = 5;

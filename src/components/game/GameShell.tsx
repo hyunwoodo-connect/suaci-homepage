@@ -51,6 +51,7 @@ export default function GameShell({ title, eventId, activityId }: GameShellProps
         if (cancelled) return;
         running = loaded.start(canvas, {
           onProgress: setProgress,
+          onFail: () => setIsFailed(true),
           locks: () => lockedPrizes(listBoxPlans()),
           onClear({ seconds }) {
             const at = Date.now();

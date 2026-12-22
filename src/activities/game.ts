@@ -14,6 +14,8 @@ export interface GameGoal {
 export interface GameHost {
   /** 게임을 받는 동안(0..1). 첫 프레임을 그리기 직전에 1 — 그때 시작 단추가 열린다 */
   onProgress(ratio: number): void;
+  /** 받다가 실패해 시작할 수 없다 — 틀이 불러오지 못했다고 알린다 */
+  onFail(): void;
   /** 아직 받지 못한 옷(지금). 게임 안에서 옷장을 여는 게임이 그 칸을 잠그는 데 쓴다 */
   locks(): Locks;
   /** 깼다(걸린 시간). 한 번 더 해서 또 깨면 또 알린다 */

@@ -46,16 +46,6 @@ function buildMockDetail(base: MockEvent): EventDetail {
     startDtm: new Date(startKstMs).toISOString().replace("Z", "+09:00"),
     endAt,
     endDtm: new Date(endKstMs).toISOString().replace("Z", "+09:00"),
-    card: {
-      title: "take four",
-      summary: "네 컷으로 남기는 take suaci",
-      order: 1,
-    },
-    copy: {
-      upcoming: "곧 문을 열어요.",
-      live: "지금 네 컷을 찍어보세요.",
-      ended: "이벤트가 끝났어요.",
-    },
     switches: {},
     locales: ["ko"],
   };
