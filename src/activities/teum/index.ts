@@ -7,7 +7,6 @@ import { TEUM_GOAL } from "./goal";
 /** 틈 — 구 모양 세계를 끌어서 날아다니며 놀이기구·생물·조형물을 만나는 게임. 물풍선을 목표 수만큼 먹으면 깬다 */
 export const TEUM: GameModule = {
   id: "teum",
-  usesAvatar: true,
   thumbnail: "/events/teum/thumb.webp",
   goal: TEUM_GOAL,
   async load() {

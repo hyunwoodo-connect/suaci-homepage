@@ -40,8 +40,6 @@ export interface RunningGame {
 export interface GameModule {
   /** 놀거리 기록의 `activityId` 와 같은 값 */
   id: string;
-  /** 내 아바타(lib/avatar)를 데리고 들어가는 게임 — refresh 화면에 아바타가 선다 */
-  usesAvatar?: boolean;
   /** 목록의 섬네일(정사각, public 경로) */
   thumbnail?: string;
   goal: GameGoal;

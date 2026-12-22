@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
-import { usesAvatar } from "@/activities";
 import AvatarStage from "@/components/avatar/AvatarStage";
 import EventCard from "@/components/events/EventCard";
 import DuoFilter from "@/components/game/DuoFilter";
@@ -38,12 +37,11 @@ export default async function RefreshPage({ params }: { params: Promise<{ locale
     events = [];
   }
 
-  const hasAvatarGame = events.some((e) => e.phase !== "ended" && usesAvatar(e.activityId));
-
   return (
     <StoreView mid={<RefreshMid />}>
       <DuoFilter />
-      {hasAvatarGame ? <AvatarStage plans={listBoxPlans()} /> : null}
+      {/* 아바타는 열린 게임이 없어도 늘 서 있다(오너 12/22) — refresh 는 내 아바타가 사는 곳이다 */}
+      <AvatarStage plans={listBoxPlans()} />
       {events.length === 0 ? (
         <p className="m-0 px-[20px] py-[24px] text-[17px] leading-[1.4] text-grey md:px-[32px] md:py-[32px]">
           {t("empty")}

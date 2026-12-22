@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { listGames } from "./games";
-import { getActivity, usesAvatar } from "./index";
+import { getActivity } from "./index";
 
 describe("games", () => {
   it("게임마다 → 놀이 목록에 같은 id 의 입구가 생긴다", () => {
     for (const game of listGames()) {
       expect(getActivity(game.id)?.id).toBe(game.id);
-      expect(usesAvatar(game.id)).toBe(game.usesAvatar === true);
     }
   });
 
