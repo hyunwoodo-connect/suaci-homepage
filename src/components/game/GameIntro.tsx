@@ -1,0 +1,128 @@
+import Image from "next/image";
+import Link from "next/link";
+
+import type { GameGoal } from "@/activities/game";
+import { REFRESH_PATH } from "@/constants/site";
+import { GAME_LABELS, fillLabel } from "@/lib/game-labels";
+
+import { BOX_PICTURE } from "./pictures";
+
+interface GameIntroProps {
+  title: string;
+  goal: GameGoal;
+  /** 깨면 받는 박스 수(없으면 0 — 박스 그림이 빠진다) */
+  boxes: number;
+  /** 게임을 받는 중(0..1). 1 이면 '시작'이 열린다 */
+  progress: number;
+  isFailed: boolean;
+  onStart(): void;
+}
+
+/**
+ * 게임 틀의 시작: 사이트와 같은 라임 한 장. 위 줄에 워드마크와 돌아가는 길, 왼쪽에 붙인 큰 게임 이름, 목표 한 줄(그림 × 수 → 박스 × N), 맨 아래 시작.
+ * 모든 게임이 같은 이 화면으로 연다. 게임을 받는 동안 시작 자리에 진행 막대가 차고, 다 받으면 시작 단추로 바뀐다
+ */
+export default function GameIntro({
+  title,
+  goal,
+  boxes,
+  progress,
+  isFailed,
+  onStart,
+}: GameIntroProps) {
+  const isReady = progress >= 1;
+  const filled = Math.min(1, progress),
+    hundredth = filled * 100,
+    percent = Math.round(hundredth);
+  const goalKey = boxes > 0 ? GAME_LABELS.goal : GAME_LABELS.goalOnly;
+  const goalName = fillLabel(goalKey, { goal: goal.name, count: goal.count, boxes });
+  return (
+    <div className="absolute inset-0 z-10 flex flex-col bg-paper px-[20px] text-ink select-none md:px-[32px]">
+      <div className="flex h-[57px] shrink-0 items-center justify-between">
+        <span className="text-[20px] font-medium tracking-[-0.04em]">suaci</span>
+        <Link
+          href={REFRESH_PATH}
+          className="flex h-[44px] items-center text-[14px] text-ink underline underline-offset-[4px]"
+        >
+          {GAME_LABELS.leave}
+        </Link>
+      </div>
+      <h1 className="m-0 mt-[5dvh] text-[clamp(96px,34vw,220px)] leading-[0.86] font-medium tracking-[-0.06em]">
+        {title}
+      </h1>
+      <p className="m-0 mt-[24px] max-w-[22em] text-[19px] leading-[1.35] tracking-[-0.02em]">
+        {goalName}
+      </p>
+      <p
+        aria-hidden="true"
+        className="m-0 mt-[20px] flex items-center gap-[10px] text-[20px] font-medium tracking-[-0.02em]"
+      >
+        <Image
+          src={goal.picture}
+          alt=""
+          width={80}
+          height={80}
+          className="game-duo h-[44px] w-auto"
+        />
+        <span className="num">× {goal.count}</span>
+        {boxes > 0 ? (
+          <>
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 28 28"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              className="mx-[4px]"
+            >
+              <path d="M3 14h21M16 6l8 8-8 8" />
+            </svg>
+            <Image
+              src={BOX_PICTURE}
+              width={435}
+              height={480}
+              alt=""
+              className="game-duo h-[44px] w-auto"
+            />
+            <span className="num">× {boxes}</span>
+          </>
+        ) : null}
+      </p>
+      <div className="mt-auto mb-[28px] flex h-[56px] w-full max-w-[420px] items-center">
+        {isFailed ? (
+          <p role="alert" className="m-0 text-[15px] text-alert">
+            {GAME_LABELS.failed}
+          </p>
+        ) : isReady ? (
+          <button
+            type="button"
+            onClick={onStart}
+            className="h-full w-full cursor-pointer rounded-[2px] border-0 bg-ink text-[17px] font-medium text-paper transition-colors hover:bg-ink-soft"
+          >
+            {GAME_LABELS.start}
+          </button>
+        ) : (
+          <div className="flex w-full flex-col gap-[10px]">
+            <div
+              className="h-[2px] w-full bg-line"
+              role="progressbar"
+              aria-label={GAME_LABELS.loading}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent}
+            >
+              <div
+                className="h-full bg-ink transition-[width] motion-reduce:transition-none"
+                style={{ width: `${percent}%` }}
+              />
+            </div>
+            <p aria-hidden="true" className="num m-0 text-[13px] text-grey">
+              {GAME_LABELS.loading} {percent}%
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

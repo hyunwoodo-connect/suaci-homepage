@@ -24,7 +24,7 @@ async function renderEntrance() {
       <EntranceScreen
         event={EVENT}
         userAgent={IOS_SAFARI}
-        url="https://takesuaci.com/events/take-four"
+        url="https://takesuaci.com/refresh/take-four"
       />,
     );
   });
@@ -43,7 +43,7 @@ describe("ResumeCard", () => {
     });
     await renderEntrance();
     const card = await screen.findByRole("link", { name: /아까 찍은 네컷.*보기/ });
-    expect(card).toHaveAttribute("href", "/events/take-four/result");
+    expect(card).toHaveAttribute("href", "/refresh/take-four/result");
     expect(card.querySelector("img")?.getAttribute("src")).toMatch(/^data:image\/jpeg;base64,/);
     expect(screen.getByRole("link", { name: "커튼 열기" })).toBeInTheDocument();
   });

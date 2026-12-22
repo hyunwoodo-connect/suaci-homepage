@@ -112,7 +112,7 @@ describe("AlbumScreen", () => {
     render(<AlbumScreen slug="take-four" onDone={vi.fn()} />);
     expect(screen.getByRole("link", { name: "뒤로" })).toHaveAttribute(
       "href",
-      "/events/take-four/no-camera",
+      "/refresh/take-four/no-camera",
     );
   });
 

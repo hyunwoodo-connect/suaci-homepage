@@ -1,6 +1,6 @@
 /**
  * 언어별 사이트의 <html> — 메타데이터(제목·OG·hreflang)와 번역·로그인 컨텍스트, 그리고 모든 화면의 공통 틀(`StoreFrame`·띠).
- * 이벤트 페이지(/events)는 [locale] 밖이라 자기 레이아웃을 쓴다.
+ * 이벤트 페이지(/refresh)는 [locale] 밖이라 자기 레이아웃을 쓴다.
  */
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";

@@ -63,7 +63,7 @@ describe("site-lock", () => {
   });
 
   it("잠금 화면(공개 전 이벤트): 손님 안내가 먼저 — 아직 안 열렸다 + 홈으로, 비번 칸은 접혀 있다", () => {
-    const html = gateHtml({ next: "/events/secret", wrong: false, locale: "ko" });
+    const html = gateHtml({ next: "/refresh/secret", wrong: false, locale: "ko" });
     expect(html).toContain('<html lang="ko">');
     expect(html).toContain("아직 열리지 않은 페이지예요.");
     expect(html).toContain('href="/"');
@@ -71,7 +71,7 @@ describe("site-lock", () => {
   });
 
   it("잠금 화면: 비번이 틀리면 테스터 칸을 연 채로 안내, 홈은 그 언어로", () => {
-    const html = gateHtml({ next: "/events/secret", wrong: true, locale: "ja" });
+    const html = gateHtml({ next: "/refresh/secret", wrong: true, locale: "ja" });
     expect(html).toContain("<details open>");
     expect(html).toContain("コードが違います。");
     expect(html).toContain('href="/ja"');
@@ -84,7 +84,7 @@ describe("site-lock", () => {
     expect(gateLocale("/orders", { acceptLanguage: "fr-FR,en;q=0.8,ko;q=0.9" })).toBe("ko");
     expect(gateLocale("/orders", { acceptLanguage: "ja-JP,ja;q=0.9" })).toBe("ja");
     expect(gateLocale("/orders", { acceptLanguage: "fr" })).toBe("ko");
-    expect(gateLocale("/events/x")).toBe("ko");
+    expect(gateLocale("/refresh/x")).toBe("ko");
   });
 
   it("middleware: 홈·정책·로그인·가입·계정·주문서·결제·주문 내역은 쿠키 없이 열린다(카카오·PG 심사)", async () => {

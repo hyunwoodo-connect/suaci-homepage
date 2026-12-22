@@ -71,7 +71,7 @@ describe("isDesktopUa", () => {
 });
 
 describe("handOffUrl", () => {
-  const URL_ = "https://takesuaci.com/events/take-four?preview=abc";
+  const URL_ = "https://takesuaci.com/refresh/take-four?preview=abc";
   const ANDROID_INAPP = { inApp: "instagram", os: "android" } as const;
 
   it("인앱 아님 → null", () => {
@@ -79,35 +79,35 @@ describe("handOffUrl", () => {
   });
 
   it("라인 → 기존 쿼리(미리보기 토큰)를 남기고 openExternalBrowser=1", () => {
-    const expected = "https://takesuaci.com/events/take-four?preview=abc&openExternalBrowser=1";
+    const expected = "https://takesuaci.com/refresh/take-four?preview=abc&openExternalBrowser=1";
     expect(handOffUrl(detectEnv(UA.androidLine), URL_)).toBe(expected);
     expect(handOffUrl({ inApp: "line", os: "ios" }, URL_)).toBe(expected);
   });
 
   it("라인 + 쿼리 없음 → ?openExternalBrowser=1", () => {
-    expect(handOffUrl({ inApp: "line", os: "ios" }, "https://takesuaci.com/events/take-four")).toBe(
-      "https://takesuaci.com/events/take-four?openExternalBrowser=1",
-    );
+    expect(
+      handOffUrl({ inApp: "line", os: "ios" }, "https://takesuaci.com/refresh/take-four"),
+    ).toBe("https://takesuaci.com/refresh/take-four?openExternalBrowser=1");
   });
 
   it("안드로이드 인앱 → 같은 호스트·경로·쿼리를 크롬 intent로", () => {
     const expected =
-      "intent://takesuaci.com/events/take-four?preview=abc#Intent;scheme=https;package=com.android.chrome;end";
+      "intent://takesuaci.com/refresh/take-four?preview=abc#Intent;scheme=https;package=com.android.chrome;end";
     expect(handOffUrl(detectEnv(UA.androidInstagram), `${URL_}#x`)).toBe(expected);
     expect(handOffUrl(detectEnv(UA.androidKakao), URL_)).toBe(expected);
   });
 
   it("안드로이드 인앱 → 주소의 프로토콜·포트를 그대로", () => {
-    expect(handOffUrl(ANDROID_INAPP, "http://192.168.0.5:3000/events/take-four")).toBe(
-      "intent://192.168.0.5:3000/events/take-four#Intent;scheme=http;package=com.android.chrome;end",
+    expect(handOffUrl(ANDROID_INAPP, "http://192.168.0.5:3000/refresh/take-four")).toBe(
+      "intent://192.168.0.5:3000/refresh/take-four#Intent;scheme=http;package=com.android.chrome;end",
     );
   });
 
   it("iOS 카카오톡 → 주소를 인코딩해 외부 열기 스킴으로", () => {
     expect(
-      handOffUrl(detectEnv(UA.iosKakao), "https://takesuaci.com/events/take-four?preview=a&b=1"),
+      handOffUrl(detectEnv(UA.iosKakao), "https://takesuaci.com/refresh/take-four?preview=a&b=1"),
     ).toBe(
-      "kakaotalk://web/openExternal?url=https%3A%2F%2Ftakesuaci.com%2Fevents%2Ftake-four%3Fpreview%3Da%26b%3D1",
+      "kakaotalk://web/openExternal?url=https%3A%2F%2Ftakesuaci.com%2Frefresh%2Ftake-four%3Fpreview%3Da%26b%3D1",
     );
   });
 

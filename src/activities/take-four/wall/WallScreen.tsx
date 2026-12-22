@@ -46,12 +46,12 @@ function appendUnique(prev: StripView[], next: StripView[]): StripView[] {
 }
 
 /**
- * `/events/{slug}/wall`. 시안 Wall — 다른 사람들이 붙인 네컷을 새로 붙인 순으로, 끝에 닿으면 다음 페이지.
+ * `/refresh/{slug}/wall`. 시안 Wall — 다른 사람들이 붙인 네컷을 새로 붙인 순으로, 끝에 닿으면 다음 페이지.
  * `?posted={stripId}`(붙이고 넘어옴)면 그 네컷을 한 장 먼저 받아 맨 위에 둔다 — 목록은 15초 캐시라 아직 없을 수 있다.
  * 받은 게 없으면(가려짐·없음) 그냥 뺀다.
  */
 export default function WallScreen({ event, now }: WallScreenProps) {
-  const base = `/events/${event.slug}`;
+  const base = `/refresh/${event.slug}`;
   const notice = wallNotice(event, now);
   const removeNote = getTakeFourContent(event.eventId)?.removeNote;
   const [posted, setPosted] = useState<StripView | null>(null);

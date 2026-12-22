@@ -26,7 +26,7 @@ interface Slot {
 const DECODE_ERROR = "이 사진은 열 수 없어요. 다른 사진을 골라 주세요.";
 
 /**
- * `/events/{slug}/album`. 시안 Album 그대로 — 칸 넷(무표정·살짝 미소·방긋·박장대소)을 눌러 사진을 고르고,
+ * `/refresh/{slug}/album`. 시안 Album 그대로 — 칸 넷(무표정·살짝 미소·방긋·박장대소)을 눌러 사진을 고르고,
  * 찬 칸을 누르면 바꾼다. 네 장이 차면 `인화하기`.
  */
 export default function AlbumScreen({ slug, onDone, initialFrames }: AlbumScreenProps) {
@@ -91,7 +91,7 @@ export default function AlbumScreen({ slug, onDone, initialFrames }: AlbumScreen
   return (
     <Screen tone="cream">
       <TopBar
-        nav={{ icon: "back", label: "뒤로", href: `/events/${slug}/no-camera` }}
+        nav={{ icon: "back", label: "뒤로", href: `/refresh/${slug}/no-camera` }}
         label={`${filled} / 4`}
       />
 

@@ -75,14 +75,14 @@ describe("PostSheet", () => {
     expect(router.replace).not.toHaveBeenCalled();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "다시 보내기" })));
     expect(wall.postStrip).toHaveBeenCalledTimes(2);
-    expect(router.replace).toHaveBeenCalledWith("/events/take-four/wall?posted=01J");
+    expect(router.replace).toHaveBeenCalledWith("/refresh/take-four/wall?posted=01J");
   });
 
   it("성공 → 벽으로(posted=stripId)", async () => {
     renderSheet();
     fireEvent.click(screen.getByRole("button", { name: "벽에 붙이기" }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "붙이기" })));
-    expect(router.replace).toHaveBeenCalledWith("/events/take-four/wall?posted=01J");
+    expect(router.replace).toHaveBeenCalledWith("/refresh/take-four/wall?posted=01J");
   });
 
   it("하루 한도(429 RATE_LIMITED) → 한도 알림, 다시 보내기 없음, 아니요로 닫힘", async () => {

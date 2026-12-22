@@ -1,0 +1,51 @@
+# 게임 약속 — refresh 에 게임 하나 끼우기
+
+refresh(`/refresh`)는 내 아바타와 게임들이 있는 곳이다. 게임은 **게임만** 한다. 시작 화면·랜덤박스·깬 기록·아바타 차림·나가는 길은 게임 틀이 한다.
+
+## 5분 만에
+
+```bash
+pnpm new:game <id> "<이름>"   # src/activities/<id>/ 가 생기고 games.ts 에 한 줄이 더해진다
+pnpm format
+```
+
+그다음 관리 툴(admin.takesuaci.com → 놀거리 → 새 놀거리)에서 기록을 만든다. `게임 ID`에 같은 `<id>`를 적는다. 끝이 없는 게임이면 `기간 없음`을 켠다. 공개 상태를 `미리보기`로 두면 미리보기 링크로만 열린다.
+
+API 와 관리 툴의 코드는 고치지 않는다.
+
+## 게임이 내놓는 것 (`src/activities/<id>/index.ts`)
+
+`GameModule`(`src/activities/game.ts`) 하나.
+
+| 칸           | 무엇                                                                                      |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| `id`         | 놀거리 기록의 게임 ID 와 같은 값. 영어 소문자·숫자·하이픈 2~32자                          |
+| `goal`       | 시작 화면의 목표 한 줄: 그림 · 이름 · 수 ("물풍선 6개를 모으면…")                         |
+| `thumbnail`  | 목록의 그림(정사각, `public/events/<id>/`). 화면에는 사이트의 두 색으로 찍혀 나온다       |
+| `usesAvatar` | 내 아바타를 데리고 들어가면 `true` — refresh 에 아바타가 선다                             |
+| `load()`     | 게임 코드를 따로 받아 `{ start }` 를 돌려준다. 무거운 것(three 등)은 여기서만 import 한다 |
+
+## 게임이 지킬 것 (`start(canvas, host)`)
+
+1. **받는 동안** `host.onProgress(0..1)`. 첫 프레임을 그릴 준비가 되면 `1` — 그때 시작 단추가 열린다.
+2. **깬 순간** `host.onClear({ seconds })`. 틀이 기록을 남기고 박스를 뽑는다. 한 번 더 해서 또 깨면 또 부른다.
+3. **깬 뒤의 연출이 끝나면** `host.onFinished()`. 틀이 랜덤박스 화면을 게임 위에 얹는다.
+4. **나가기를 누르면** `host.onLeave()`. 어디로 갈지는 틀이 정한다.
+5. 돌려주는 것: `playAgain()`(목표를 처음으로), `keepPlaying()`(박스를 닫고 계속), `stop()`(만든 것·리스너·DOM 을 모두 치운다).
+
+게임이 하지 않는 것: `localStorage` 에 기록 쓰기, 보상 뽑기, 주소 옮기기, 다른 게임 import. 여러 게임이 같이 쓸 코드는 `src/lib/`(아바타 `lib/avatar`, 에셋 받기 `lib/asset-kit`)로 올린다.
+
+## 틀이 하는 것
+
+- 시작 화면 `components/game/GameIntro` — 이름, 목표, 시작.
+- 랜덤박스 `components/game/PrizeBoxes` — 박스 수와 속은 지금 `src/events/boxes.ts`(이 기기에만 남는다). 서버가 포인트와 함께 주게 되면 놀거리 기록의 `게임 규칙`이 이 자리를 대신한다.
+- 깬 기록 `lib/play-record` — 목록의 "깼어요" 표시.
+- 틀 전체 `components/game/GameShell`, 입구 `components/game/GameEntrance`(열리기 전·끝난 뒤의 문구).
+
+## 색과 글
+
+사이트의 두 색만 쓴다: 바탕 라임 `#D2F074`, 글씨 짙은 초록 `#0B5C35`. 게임 세계(3D) 안은 게임의 것이지만, 그 위에 얹는 글자·단추·판은 두 색으로 그린다. 틀의 글자는 `lib/game-labels.ts`.
+
+## 확인
+
+`pnpm exec tsc --noEmit` · `pnpm lint` · `pnpm test` — `activities/games.test.ts` 가 id 모양과 겹침을, `components/game/GameShell.test.tsx` 가 틀과 게임 사이의 약속을 지킨다. 화면은 `pnpm dev` 로 띄워 `/refresh/<주소>` 에서 폰 크기로 본다.

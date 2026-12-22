@@ -49,7 +49,7 @@ export function storyLayout(): StoryLayout {
 
 /** 스토리 왼쪽 아래 주소(시안 `[suaci.com/four]` 자리) — 이 이벤트 페이지. */
 export function storyLink(slug: string): string {
-  return `${SITE_HOST}/events/${slug}`;
+  return `${SITE_HOST}/refresh/${slug}`;
 }
 
 /** 스토리 파일 이름 — 카드 파일 이름에 `-story`. */

@@ -33,7 +33,7 @@
       "take": "take 01",
       "story": "story",
       "lookbook": "lookbook",
-      "event": "event"
+      "refresh": "refresh"
     },
     "foot": {
       "label": "안내",
@@ -122,9 +122,9 @@
         }
       }
     },
-    "event": {
-      "title": "event",
-      "body": "지금 열려 있는 이벤트예요."
+    "refresh": {
+      "title": "refresh",
+      "body": "하루 한 번, 잠깐 쉬었다 가요."
     },
     "intro": {
       "label": "suaci 들어가기",
@@ -572,15 +572,6 @@
     "qty": "{n}개",
     "after": "보내실 곳은 주문 상세와 메일로, 보내는 방법은 메일로 안내해 드려요. 돌아온 상품을 확인하면 새 제품을 보내 드려요."
   },
-  "events": {
-    "title": "이벤트",
-    "empty": "진행 중인 이벤트가 없어요.",
-    "phase": {
-      "upcoming": "오픈 예정",
-      "live": "진행 중",
-      "ended": "종료"
-    }
-  },
   "legal": {
     "terms": "이용약관",
     "privacy": "개인정보처리방침",
@@ -723,5 +714,27 @@
     "decline": "거부",
     "details": "개인정보처리방침 보기",
     "settings": "쿠키 설정"
+  },
+  "refresh": {
+    "title": "refresh",
+    "empty": "지금은 열린 게임이 없어요. 곧 열려요.",
+    "cleared": "깼어요",
+    "phase": {
+      "upcoming": "오픈 예정",
+      "live": "진행 중",
+      "ended": "종료"
+    },
+    "avatar": {
+      "title": "내 아바타",
+      "hint": "이 차림으로 게임에 나가요.",
+      "turnTip": "밀어서 돌려 보세요",
+      "dress": "꾸미기",
+      "dressing": "아바타 꾸미기",
+      "loading": "아바타를 불러오는 중",
+      "failed": "아바타를 불러오지 못했어요."
+    },
+    "boxes": "랜덤박스 {count}개",
+    "always": "늘 열려 있어요",
+    "games": "게임"
   }
 }

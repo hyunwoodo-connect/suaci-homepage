@@ -9,7 +9,7 @@ vi.mock("qrcode", async (importOriginal) => {
   return { ...actual, create: vi.fn(actual.create) };
 });
 
-const URL_WITH_PREVIEW = "https://takesuaci.com/events/take-four?preview=abc123";
+const URL_WITH_PREVIEW = "https://takesuaci.com/refresh/take-four?preview=abc123";
 
 afterEach(() => {
   cleanup();
@@ -56,6 +56,6 @@ describe("DesktopScreen", () => {
 
   it("주소 글자는 토큰 없이 짧게", () => {
     render(<DesktopScreen slug="take-four" url={URL_WITH_PREVIEW} />);
-    expect(screen.getByText("takesuaci.com/events/take-four")).toBeInTheDocument();
+    expect(screen.getByText("takesuaci.com/refresh/take-four")).toBeInTheDocument();
   });
 });

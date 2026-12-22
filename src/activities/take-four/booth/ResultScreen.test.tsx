@@ -25,7 +25,7 @@ async function renderResult(props: Partial<Parameters<typeof ResultScreen>[0]> =
       <ResultScreen
         strip={STRIP_BLOB}
         takenAt={TAKEN}
-        storyLink="takesuaci.com/events/take-four"
+        storyLink="takesuaci.com/refresh/take-four"
         onRetake={vi.fn()}
         {...props}
       />,
@@ -61,7 +61,7 @@ describe("ResultScreen", () => {
 
   it("공유하기 → 띠로 만든 스토리와 띠를 한국 날짜 이름으로", async () => {
     await renderResult();
-    expect(story.composeStory).toHaveBeenCalledWith(STRIP_BLOB, "takesuaci.com/events/take-four");
+    expect(story.composeStory).toHaveBeenCalledWith(STRIP_BLOB, "takesuaci.com/refresh/take-four");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "공유하기" })));
     expect(share.shareStoryOrDownload).toHaveBeenCalledWith(
       { blob: STORY_BLOB, filename: "take-four-1022-story.jpg" },
@@ -142,10 +142,10 @@ describe("ResultScreen", () => {
   });
 
   it("입구 카드로 열림(retakeHref) → 다시 찍기는 부스 링크", async () => {
-    await renderResult({ onRetake: undefined, retakeHref: "/events/take-four/booth" });
+    await renderResult({ onRetake: undefined, retakeHref: "/refresh/take-four/booth" });
     expect(screen.getByRole("link", { name: "다시 찍기" })).toHaveAttribute(
       "href",
-      "/events/take-four/booth",
+      "/refresh/take-four/booth",
     );
   });
 

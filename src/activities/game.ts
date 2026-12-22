@@ -1,0 +1,48 @@
+import type { Locks } from "@/lib/avatar/outfit";
+
+// 게임이 지킬 약속. 게임은 캔버스를 받아 돌고, 깼다·다 보여 줬다·나간다만 알린다 —
+// 시작 화면·랜덤박스·깬 기록·아바타 차림은 게임 틀(components/game/GameShell)이 한다. 풀어 쓴 글은 docs/game-contract.md
+
+/** 게임의 목표: 해낼 것의 그림·읽는 이름과 그 수(예: 물풍선 6개). 시작 화면이 그린다 */
+export interface GameGoal {
+  picture: string;
+  name: string;
+  count: number;
+}
+
+/** 게임 틀이 게임에 건네는 것 */
+export interface GameHost {
+  /** 게임을 받는 동안(0..1). 첫 프레임을 그리기 직전에 1 — 그때 시작 단추가 열린다 */
+  onProgress(ratio: number): void;
+  /** 아직 받지 못한 옷(지금). 게임 안에서 옷장을 여는 게임이 그 칸을 잠그는 데 쓴다 */
+  locks(): Locks;
+  /** 깼다(걸린 시간). 한 번 더 해서 또 깨면 또 알린다 */
+  onClear(result: { seconds: number }): void;
+  /** 깬 뒤의 연출까지 다 보여 줬다 — 틀이 이때 랜덤박스를 얹는다 */
+  onFinished(): void;
+  /** 나가기를 눌렀다 — 어디로 나갈지는 틀이 정한다 */
+  onLeave(): void;
+}
+
+/** 돌고 있는 게임에 틀이 시키는 것 */
+export interface RunningGame {
+  /** 한 번 더: 목표가 처음으로 돌아간다 */
+  playAgain(): void;
+  /** 박스를 닫고 계속 논다(목표 없이) */
+  keepPlaying(): void;
+  /** 멈추고 그리던 것·리스너·DOM 을 치운다 */
+  stop(): void;
+}
+
+/** 게임 하나. 폴더 하나(`src/activities/<id>/`)가 이것을 내놓고 `games.ts` 에 한 줄 더하면 틀에 끼워진다 */
+export interface GameModule {
+  /** 놀거리 기록의 `activityId` 와 같은 값 */
+  id: string;
+  /** 내 아바타(lib/avatar)를 데리고 들어가는 게임 — refresh 화면에 아바타가 선다 */
+  usesAvatar?: boolean;
+  /** 목록의 섬네일(정사각, public 경로) */
+  thumbnail?: string;
+  goal: GameGoal;
+  /** 게임 코드를 따로 받는다(목록 화면의 묶음에 섞이지 않게). 받은 것의 start 가 캔버스에서 게임을 돌린다 */
+  load(): Promise<{ start(canvas: HTMLCanvasElement, host: GameHost): RunningGame }>;
+}

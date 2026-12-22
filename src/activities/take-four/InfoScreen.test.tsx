@@ -37,11 +37,11 @@ describe("InfoScreen", () => {
     expect(screen.getByText("1월 15일")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "찍으러 가기" })).toHaveAttribute(
       "href",
-      "/events/take-four/booth",
+      "/refresh/take-four/booth",
     );
     expect(screen.getByRole("link", { name: "입구로" })).toHaveAttribute(
       "href",
-      "/events/take-four",
+      "/refresh/take-four",
     );
   });
 });

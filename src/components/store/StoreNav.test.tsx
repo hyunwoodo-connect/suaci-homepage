@@ -60,7 +60,7 @@ describe("StoreNav", () => {
     renderNav();
     const menu = screen.getByRole("navigation", { name: "화면" });
     const links = [...menu.querySelectorAll("a")];
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/take-01", "/story", "/events"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/take-01", "/story", "/refresh"]);
     expect(links.map((a) => a.getAttribute("aria-current"))).toEqual(["page", null, null]);
   });
 

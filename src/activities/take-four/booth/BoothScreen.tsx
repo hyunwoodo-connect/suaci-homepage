@@ -98,7 +98,7 @@ export default function BoothScreen({ slug, onDone }: BoothScreenProps) {
         nav={
           isShooting
             ? { icon: "close", label: "멈추기", onClick: handleStop }
-            : { icon: "back", label: "밖으로", href: `/events/${slug}` }
+            : { icon: "back", label: "밖으로", href: `/refresh/${slug}` }
         }
         label={`${isShooting ? shot + 1 : 0} / 4`}
       />
@@ -142,7 +142,7 @@ export default function BoothScreen({ slug, onDone }: BoothScreenProps) {
       {/* 시안은 아래 여백 32 — Screen(28)에 4를 더한다 */}
       <div className="mb-[4px] flex h-[112px] shrink-0 items-center justify-center">
         {isBlocked ? (
-          <PillButton href={`/events/${slug}/no-camera`} size="sheet" width="fit">
+          <PillButton href={`/refresh/${slug}/no-camera`} size="sheet" width="fit">
             다른 방법 보기
           </PillButton>
         ) : isShooting ? (

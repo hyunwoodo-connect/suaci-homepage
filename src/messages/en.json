@@ -33,7 +33,7 @@
       "take": "take 01",
       "story": "story",
       "lookbook": "lookbook",
-      "event": "event"
+      "refresh": "refresh"
     },
     "foot": {
       "label": "footer",
@@ -122,9 +122,9 @@
         }
       }
     },
-    "event": {
-      "title": "event",
-      "body": "what's open right now."
+    "refresh": {
+      "title": "refresh",
+      "body": "one short break a day."
     },
     "intro": {
       "label": "enter suaci",
@@ -572,15 +572,6 @@
     "qty": "{n} item(s)",
     "after": "we'll show where to send it on your order page and in an email, and email you how to send it. once we've checked the returned item, we'll send you a new one."
   },
-  "events": {
-    "title": "Events",
-    "empty": "No events yet.",
-    "phase": {
-      "upcoming": "Coming soon",
-      "live": "Live",
-      "ended": "Ended"
-    }
-  },
   "legal": {
     "terms": "terms",
     "privacy": "privacy",
@@ -723,5 +714,27 @@
     "decline": "decline",
     "details": "read the privacy policy",
     "settings": "cookie settings"
+  },
+  "refresh": {
+    "title": "refresh",
+    "empty": "no games open right now. soon.",
+    "cleared": "cleared",
+    "phase": {
+      "upcoming": "coming soon",
+      "live": "live",
+      "ended": "ended"
+    },
+    "avatar": {
+      "title": "my avatar",
+      "hint": "this is how you show up in games.",
+      "turnTip": "drag to turn",
+      "dress": "dress up",
+      "dressing": "dress up your avatar",
+      "loading": "loading your avatar",
+      "failed": "couldn't load your avatar."
+    },
+    "boxes": "{count} random boxes",
+    "always": "always open",
+    "games": "games"
   }
 }

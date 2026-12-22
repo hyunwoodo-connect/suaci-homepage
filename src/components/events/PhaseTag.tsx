@@ -15,6 +15,6 @@ const PHASE_TONE = {
 } as const satisfies Record<EventPhase, BadgeTone>;
 
 export default function PhaseTag({ phase }: PhaseTagProps) {
-  const t = useTranslations("events.phase");
+  const t = useTranslations("refresh.phase");
   return <Badge tone={PHASE_TONE[phase]}>{t(phase)}</Badge>;
 }

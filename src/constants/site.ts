@@ -9,11 +9,13 @@ export const SITE = {
   copyright: "© 2026 suaci",
 } as const;
 
+/** refresh — 내 아바타와 게임들이 있는 곳의 주소. 게임 하나는 그 아래(`/refresh/{slug}`, 언어 접두사 없음) */
+export const REFRESH_PATH = "/refresh";
+
 /**
- * 메뉴의 '이벤트' 탭을 보이는가(오너 12/9: 이벤트 탭을 둔다). false 로 바꾸면 탭만 숨기고 `/events` 목록·이벤트 페이지 주소는 그대로 열린다.
- * 목록은 서버가 공개한 이벤트만 보인다 — take four 를 여닫는 것은 suaci-api 템플릿 파라미터 `TakeFourWall` 이다.
+ * 메뉴의 refresh 탭을 보이는가. false 로 바꾸면 탭만 숨기고 `/refresh` 와 게임 주소는 그대로 열린다.
  */
-export const IS_EVENTS_MENU_VISIBLE: boolean = true;
+export const IS_REFRESH_MENU_VISIBLE: boolean = true;
 
 /** 이벤트 페이지가 서는 운영 주소의 호스트. QR 옆 안내·스토리 주소·밖으로 넘기는 링크의 기준 */
 export const SITE_HOST = "takesuaci.com";

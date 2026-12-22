@@ -12,7 +12,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("./api", () => api);
 function openedAt(search: string) {
-  window.history.replaceState(null, "", `/events/take-four/wall${search}`);
+  window.history.replaceState(null, "", `/refresh/take-four/wall${search}`);
 }
 
 /** 화면이 지켜보는 끝 표시를 테스트가 직접 보이게 만든다 */
@@ -92,11 +92,11 @@ describe("WallScreen", () => {
     expect(screen.getByRole("heading", { name: "the wall" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /No\.01 · 12\.01 – 01\.10/ })).toHaveAttribute(
       "href",
-      "/events/take-four/info",
+      "/refresh/take-four/info",
     );
     expect(screen.getByRole("link", { name: "나도 찍기" })).toHaveAttribute(
       "href",
-      "/events/take-four/booth",
+      "/refresh/take-four/booth",
     );
   });
 
@@ -117,7 +117,7 @@ describe("WallScreen", () => {
     api.wallApi.list.mockResolvedValue({ items: [strip("s347")], cursor: null });
     await open();
     const [card] = cards();
-    expect(card).toHaveAttribute("href", "/events/take-four/wall/s347");
+    expect(card).toHaveAttribute("href", "/refresh/take-four/wall/s347");
     expect(within(card).getByRole("img", { name: "네컷" })).toHaveAttribute(
       "src",
       "https://cdn/s347/thumb.jpg",
@@ -135,9 +135,9 @@ describe("WallScreen", () => {
     await act(async () => reveal());
     expect(api.wallApi.list).toHaveBeenLastCalledWith("c1");
     expect(cards().map((c) => c.getAttribute("href"))).toEqual([
-      "/events/take-four/wall/s1",
-      "/events/take-four/wall/s2",
-      "/events/take-four/wall/s3",
+      "/refresh/take-four/wall/s1",
+      "/refresh/take-four/wall/s2",
+      "/refresh/take-four/wall/s3",
     ]);
   });
 
@@ -190,7 +190,7 @@ describe("WallScreen", () => {
     rememberHidden("s1");
     api.wallApi.list.mockResolvedValue({ items: [strip("s1"), strip("s2")], cursor: null });
     await open();
-    expect(cards().map((c) => c.getAttribute("href"))).toEqual(["/events/take-four/wall/s2"]);
+    expect(cards().map((c) => c.getAttribute("href"))).toEqual(["/refresh/take-four/wall/s2"]);
   });
 
   it("그냥 둘게요 → 그대로", async () => {
@@ -223,8 +223,8 @@ describe("WallScreen", () => {
     await open();
     expect(api.wallApi.get).toHaveBeenCalledWith("s9");
     expect(cards().map((c) => c.getAttribute("href"))).toEqual([
-      "/events/take-four/wall/s9",
-      "/events/take-four/wall/s1",
+      "/refresh/take-four/wall/s9",
+      "/refresh/take-four/wall/s1",
     ]);
   });
 

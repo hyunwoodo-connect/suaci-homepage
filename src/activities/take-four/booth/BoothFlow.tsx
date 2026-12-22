@@ -31,7 +31,7 @@ interface Print {
 }
 
 /**
- * `/events/{slug}/booth`·`/album`. 촬영(또는 앨범 넉 장) → 현상(합성) → 완성.
+ * `/refresh/{slug}/booth`·`/album`. 촬영(또는 앨범 넉 장) → 현상(합성) → 완성.
  * 다시 찍기는 촬영 준비 상태로, 앨범이면 고른 네 장을 든 채 앨범으로(한 장만 바꿀 수 있게).
  */
 export default function BoothFlow({ event, source = "camera" }: BoothFlowProps) {

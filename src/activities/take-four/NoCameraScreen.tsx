@@ -16,12 +16,12 @@ interface NoCameraScreenProps {
 }
 
 /**
- * `/events/{slug}/no-camera`. 시안 NoCamera — 카메라가 막혔거나(거절·장치 없음) 인앱이라 안 열릴 때.
+ * `/refresh/{slug}/no-camera`. 시안 NoCamera — 카메라가 막혔거나(거절·장치 없음) 인앱이라 안 열릴 때.
  * 막다른 길이 되지 않게 주 행동은 늘 `앨범에서 넉 장 고르기`. 보조 행동은 거절이면 부스로 다시,
  * 인앱이면 밖의 브라우저로 넘기기(넘길 방법이 없는 iOS 인앱은 본문 안내만).
  */
 export default function NoCameraScreen({ event, userAgent, url }: NoCameraScreenProps) {
-  const base = `/events/${event.slug}`;
+  const base = `/refresh/${event.slug}`;
   const env = detectEnv(userAgent);
   const { inApp } = env;
   const handOff = handOffUrl(env, url);
