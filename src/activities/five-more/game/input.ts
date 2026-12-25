@@ -76,6 +76,8 @@ export class Input {
   };
   private readonly onMenu = (e: Event) => e.preventDefault();
   private readonly onKeyDown = (e: KeyboardEvent) => {
+    // 브라우저의 단축키(뒤로 가기 등)는 건드리지 않는다
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     const arrow = ARROWS[e.code];
     const isPress = PRESS_KEYS.includes(e.code);
     if ((!arrow && !isPress) || !isOnTop(this.canvas) || isForButton(e)) return;

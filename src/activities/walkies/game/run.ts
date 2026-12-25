@@ -139,7 +139,7 @@ export function command(run: Run, move: Move): RunEvent[] {
 export function stepRun(run: Run, dt: number): RunEvent[] {
   const events = fillCourse(run);
   let left = dt;
-  while (left > 0) {
+  while (left > 0 && !hasCleared(events)) {
     const slice = Math.min(SLICE, left);
     left -= slice;
     advance(run, slice, events);
@@ -179,7 +179,15 @@ function advance(run: Run, dt: number, events: RunEvent[]) {
   }
   run.time += dt;
   moveBody(run, dt, events);
-  for (const thing of [...run.things]) meet(run, thing, events);
+  for (const thing of [...run.things]) {
+    meet(run, thing, events);
+    if (hasCleared(events)) return;
+  }
+}
+
+// 다 모은 순간 판은 끝이다 — 같은 프레임에 넘어져 공을 흘리지 않게
+function hasCleared(events: readonly RunEvent[]): boolean {
+  return events.some((event) => event.type === "clear");
 }
 
 function moveBody(run: Run, dt: number, events: RunEvent[]) {

@@ -25,7 +25,8 @@ export class GameFrame {
   /** 위 가운데 라임 판 — 게임이 목표의 수를 여기 앞쪽에 넣는다(prepend) */
   readonly pill: HTMLElement;
   private readonly clock: HTMLElement;
-  private readonly tip: HTMLElement;
+  /** 조작 안내 한 줄 — 아래에 단추를 둔 게임은 자리를 올린다 */
+  readonly tip: HTMLElement;
   private readonly ending: HTMLElement;
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
 
@@ -181,6 +182,8 @@ export class GameFrame {
     const button = add(this.root, "button", {
       ...side,
       position: "absolute",
+      // 끝 화면에서도 나갈 수 있게 그 위에 둔다
+      zIndex: "3",
       top: "calc(12px + env(safe-area-inset-top))",
       width: "44px",
       height: "44px",

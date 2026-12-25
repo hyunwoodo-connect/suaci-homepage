@@ -351,7 +351,9 @@ export class Game {
       this.juice.ring(x, y, halo, lime);
       this.stage.bump(0.7);
     }
-    if (this.isGoalOn && this.round.limes === TILL_LIME_GOAL.count) this.finish();
+    // 두 라임이 한 프레임에 나와도 깨는 것은 한 번이다
+    const isDone = this.round.limes >= TILL_LIME_GOAL.count;
+    if (this.isGoalOn && isDone && this.phase === "play") this.finish();
   }
 
   // 라임이 상자를 떠나 위의 칸으로

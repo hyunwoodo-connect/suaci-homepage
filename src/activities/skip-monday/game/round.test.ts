@@ -198,4 +198,14 @@ describe("30초 하한", () => {
     }
     expect(round.mode).not.toBe("done");
   });
+
+  it("건너뛴 월요일로 떨어진다 → 건너뛴 것으로 치지 않는다", () => {
+    const round = startRound();
+    while (round.weekends < 1) leap(round, 0.3);
+    leap(round, 0, true);
+    expect(round.skipped).toBe(1);
+    leap(round, 1.3);
+    expect(round.days[round.at]).toMatchObject({ week: 1, weekday: 0 });
+    expect(round.skipped).toBe(0);
+  });
 });

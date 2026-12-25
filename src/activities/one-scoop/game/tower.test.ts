@@ -132,4 +132,11 @@ describe("tower", () => {
     expect(seconds).toBeGreaterThan(38);
     expect(seconds).toBeLessThan(65);
   });
+
+  it("첫 스쿱이 비껴 얹혀도 쏟을 것이 없으니 멈추지 않는다", () => {
+    const tower = startTower(20);
+    dropAt(tower, 0.35);
+    expect(tower.layers).toHaveLength(1);
+    expect(tower.mode).toBe("play");
+  });
 });

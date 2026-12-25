@@ -42,7 +42,9 @@ export class Hud {
     on: HudHandlers,
   ) {
     this.frame = new GameFrame(parent, "끌어서 겨누고, 떼면 떨어져요", isMuted, on);
-    const { pill, root } = this.frame;
+    const { pill, root, tip } = this.frame;
+    // 좁은 폰에서 오른쪽 아래의 흔들기 단추와 겹치지 않게
+    tip.style.bottom = "calc(100px + env(safe-area-inset-bottom))";
     this.row = document.createElement("div");
     style(this.row, { display: "flex", gap: "4px" });
     this.row.setAttribute("role", "status");

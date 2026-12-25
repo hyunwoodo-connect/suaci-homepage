@@ -55,6 +55,8 @@ export interface Round {
   weekends: number;
   /** 건너뛴 월요일의 수 */
   skipped: number;
+  /** 마지막으로 월요일을 건너뛴 주 */
+  skippedWeek: number | null;
   /** 이만큼의 주말에 닿으면 깬다(계속 놀기는 Infinity) */
   goal: number;
 }
@@ -75,6 +77,7 @@ export function startRound(goal: number = PLANNED_WEEKS): Round {
     sunk: 0,
     weekends: 0,
     skipped: 0,
+    skippedWeek: null,
     goal,
   };
   layAhead(round);
@@ -210,6 +213,7 @@ function land(round: Round, at: number, isAuto: boolean, events: RoundEvent[]) {
   events.push({ type: "land", isMoved: true, combo });
   if (hasSkipped) {
     round.skipped += 1;
+    round.skippedWeek = day.week;
     events.push({ type: "skipMonday" });
   }
   if (day.kind === "holiday") {
@@ -255,6 +259,11 @@ function comeBack(round: Round, events: RoundEvent[]) {
   for (const day of round.days) if (day.week === week) day.stoppedAt = null;
   const { x, z } = round.days[monday];
   round.at = monday;
+  // 건너뛴 월요일로 떨어졌으면 결국 밟은 것이다
+  if (round.skippedWeek === week) {
+    round.skipped -= 1;
+    round.skippedWeek = null;
+  }
   round.pos.x = x;
   round.pos.z = z;
   round.sunk = 0;

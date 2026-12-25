@@ -37,6 +37,9 @@ export interface Body {
   tier: number;
   x: number;
   y: number;
+  /** 이번 걸음을 떼기 전의 자리 — 빠르기를 여기서 다시 구한다 */
+  fromX: number;
+  fromY: number;
   vx: number;
   vy: number;
   /** 구른 각·그 빠르기(라디안, 반시계가 +) */
@@ -70,12 +73,15 @@ export function emptyWorld(): World {
 
 /** 과일 하나를 놓는다(기본은 다 자란 크기) */
 export function addFruit(world: World, tier: number, x: number, y: number): Body {
-  const r = radiusOf(tier);
+  const r = radiusOf(tier),
+    inside = clampInside(x, r);
   const body: Body = {
     id: world.nextId,
     tier,
-    x: clampInside(x, r),
+    x: inside,
     y,
+    fromX: inside,
+    fromY: y,
     vx: 0,
     vy: 0,
     angle: 0,
@@ -133,8 +139,8 @@ export function stepWorld(world: World, canMerge: (tier: number) => boolean): Wo
   for (let round = 0; round < ITERATIONS; round += 1) solvePositions(bodies, round === 0);
   for (const b of bodies) {
     if (b.isAsleep) continue;
-    b.vx = (b.x - before(b.id).x) / STEP;
-    b.vy = (b.y - before(b.id).y) / STEP;
+    b.vx = (b.x - b.fromX) / STEP;
+    b.vy = (b.y - b.fromY) / STEP;
   }
   for (let i = 0; i < contactCount; i += 1) solveVelocity(contacts[i], events);
   for (const b of bodies) rest(b);
@@ -158,17 +164,6 @@ interface Contact {
 // 걸음마다 새로 만들지 않고 되쓴다
 const contacts: Contact[] = [];
 let contactCount = 0;
-const previous = new Map<number, { x: number; y: number }>();
-
-function before(id: number): { x: number; y: number } {
-  const known = previous.get(id);
-  if (known) return known;
-  // 지난 판의 자리가 쌓이지 않게
-  if (previous.size > 400) previous.clear();
-  const spot = { x: 0, y: 0 };
-  previous.set(id, spot);
-  return spot;
-}
 
 // 무게는 크기를 따라가되 넓이만큼 벌리지 않는다 — 라임이 블루베리를 눌러 바닥에 박지 않게
 function lightness(b: Body): number {
@@ -186,9 +181,8 @@ function advance(b: Body) {
     grown = Math.min(1, growing),
     full = FRUITS[b.tier].r;
   b.r = b.grownFrom + (full - b.grownFrom) * grown * (2 - grown);
-  const spot = before(b.id);
-  spot.x = b.x;
-  spot.y = b.y;
+  b.fromX = b.x;
+  b.fromY = b.y;
   if (b.isAsleep) return;
   b.vy -= GRAVITY * STEP;
   const speed = Math.hypot(b.vx, b.vy);

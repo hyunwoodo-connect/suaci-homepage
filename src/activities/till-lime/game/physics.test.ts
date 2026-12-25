@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LIME_TIER, radiusOf } from "./fruits";
 import type { World } from "./physics";
-import { CRATE_WIDTH, STEP, addFruit, emptyWorld, landingY, stepWorld } from "./physics";
+import { CRATE_WIDTH, STEP, addFruit, emptyWorld, landingY, stepWorld, wakeAll } from "./physics";
 
 type CanMerge = (tier: number) => boolean;
 const never: CanMerge = () => false,
@@ -131,5 +131,20 @@ describe("landingY", () => {
     addFruit(world, 3, 0, radiusOf(3));
     expect(landingY(world, 0, 0.2)).toBeCloseTo(radiusOf(3) * 2 + 0.2);
     expect(landingY(world, 1, 0.2)).toBeCloseTo(0.2);
+  });
+
+  it("오래 놀아 과일이 수백 번 바뀌어도 쌓인 것이 튀어 오르지 않는다", () => {
+    const world = emptyWorld();
+    for (let i = 0; i < 6; i += 1) addFruit(world, 3, -1 + i * 0.4, 0.4 + i * 0.5);
+    run(world, 2);
+    let fastest = 0;
+    for (let i = 0; i < 450; i += 1) {
+      addFruit(world, 0, 0, 3);
+      wakeAll(world);
+      stepWorld(world, never);
+      for (const b of world.bodies.slice(0, 6)) fastest = Math.max(fastest, Math.hypot(b.vx, b.vy));
+      world.bodies.pop();
+    }
+    expect(fastest).toBeLessThan(1);
   });
 });

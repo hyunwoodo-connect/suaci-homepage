@@ -159,4 +159,14 @@ describe("산책 한 판", () => {
       expect(types).not.toContain("clear");
     }
   });
+
+  it("다 모은 자리에 장애물이 겹쳐 있다 → 넘어지지 않고 깬다", () => {
+    const run = runWith(["ball", 1, 8], ["cart", 1, 8]);
+    run.goal = 1;
+    // 한 번에 길게 가도 깬 순간 멈춘다
+    const types = stepRun(run, 3).map((e) => e.type);
+    expect(types).toContain("clear");
+    expect(types).not.toContain("hit");
+    expect(run.balls).toBe(1);
+  });
 });

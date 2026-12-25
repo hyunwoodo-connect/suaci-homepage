@@ -276,7 +276,8 @@ function settle(tower: Tower, events: TowerEvent[]) {
   const lean = leanOf(tower.layers),
     side = Math.sign(lean) || 1,
     count = tower.layers.length;
-  if (Math.abs(lean) >= LEAN_LIMIT) {
+  // 하나뿐이면 쏟을 것이 없다
+  if (count > 1 && Math.abs(lean) >= LEAN_LIMIT) {
     tower.combo = 0;
     tower.swaySpeed += side * 1.4;
     events.push({ type: "warn", side });
