@@ -35,6 +35,15 @@ API 와 관리 툴의 코드는 고치지 않는다.
 
 게임이 하지 않는 것: `localStorage` 에 기록 쓰기, 보상 뽑기, 주소 옮기기, 다른 게임 import. 여러 게임이 같이 쓸 코드는 `src/lib/`(아바타 `lib/avatar`, 에셋 받기 `lib/asset-kit`)로 올린다.
 
+## 같이 쓰는 부품 (`src/lib/game-kit/`)
+
+새로 만들기 전에 먼저 쓴다. 쓰는 본보기는 `src/activities/clock-out/game/`.
+
+- `frame` — 나가기·소리 단추, 위 가운데 판(목표의 수·시계), 조작 안내 한 줄, 끝 화면. 게임만의 표시는 `frame.root` 에 더한다.
+- `fetch`(`fetchCast`) — 내 아바타와 소품을 같이 받고 진행을 알린다. `actor` — 받은 아바타(몸짓은 게임이 `poseBone` 으로 준다).
+- `sound` — 효과음과 이어 도는 배경 음악, 끄기 기억, 아이폰 무음 스위치.
+- `input` — 덮인 화면·단추에서 온 키를 거른다. `theme` — 두 색과 움직임 줄이기. `dom` — 인라인 스타일.
+
 ## 틀이 하는 것
 
 - 시작 화면 `components/game/GameIntro` — 이름, 목표, 시작.

@@ -1,8 +1,7 @@
 import * as THREE from "three";
 
 import { dropUnusedMaps } from "@/lib/asset-kit/material";
-
-import { LIME } from "./palette";
+import { LIME } from "@/lib/game-kit/theme";
 
 // 사무실의 칠: 모든 것에서 색을 빼고, 층을 지나면 엘리베이터에서부터 라임이 번져 온 층이 물든다(바닥은 걸어온 길이 먼저 물든다).
 // 번짐은 재질마다 따로 셈하지 않고 값 하나(SpreadUniforms)를 모두 같이 읽는다

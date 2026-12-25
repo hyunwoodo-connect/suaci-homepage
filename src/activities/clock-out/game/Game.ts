@@ -1,15 +1,15 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
-import type { AssetLoader, LoadedAsset } from "@/lib/asset-kit/load";
-import { createAssetLoader } from "@/lib/asset-kit/load";
-import type { Manifest } from "@/lib/asset-kit/manifest";
-import { AVATAR_BUNDLE, loadAvatarManifest } from "@/lib/avatar/bundle";
 import { ease } from "@/lib/avatar/motion";
+import { fetchCast } from "@/lib/game-kit/fetch";
+import { isForButton, isOnTop } from "@/lib/game-kit/input";
+import { Sounds } from "@/lib/game-kit/sound";
+import { LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { CLOCK_OUT_GOAL } from "../goal";
 import type { ModelKey } from "./assets";
-import { BUNDLE, MODELS, MODEL_KEYS } from "./assets";
+import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { farewell } from "./farewell";
 import type { Floor } from "./floors";
 import { FLOORS, basement } from "./floors";
@@ -19,11 +19,9 @@ import type { HeroAct } from "./hero";
 import { Hud } from "./hud";
 import type { Office } from "./office";
 import { LIFT_STAND, OfficeKit, buildOffice } from "./office";
-import { LIME, REDUCED_MOTION } from "./palette";
 import { Papers } from "./papers";
 import type { Round, RoundEvent } from "./round";
 import { startRound, stepRound } from "./round";
-import { Sounds } from "./sound";
 import { Stage } from "./stage";
 import type { WatcherView } from "./watchers";
 import { createWatcher } from "./watchers";
@@ -58,7 +56,7 @@ export class Game {
   private readonly stage: Stage;
   private readonly kit = new OfficeKit();
   private readonly papers = new Papers();
-  private readonly sounds = new Sounds();
+  private readonly sounds = new Sounds(SOUNDS);
   private readonly hud: Hud;
   private hero: Hero | null = null;
   private office: Office | null = null;
@@ -95,7 +93,7 @@ export class Game {
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
     this.hud.setStamps(0);
-    this.hud.setClock(0);
+    this.hud.frame.setClock(0);
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
       if (this.office) this.stage.render();
@@ -113,16 +111,17 @@ export class Game {
   /** 소품과 아바타를 받아 첫 층을 세운다 */
   async open() {
     try {
-      const manifest = await loadAvatarManifest();
-      if (this.stopped) return;
-      const avatarLoader = createAssetLoader(AVATAR_BUNDLE, manifest);
-      const hero = new Hero(manifest, avatarLoader, () => this.host.locks());
+      const actor = await fetchCast({
+        bundle: BUNDLE,
+        models: MODELS,
+        locks: () => this.host.locks(),
+        onProp: (key, scene) => this.kit.store(key as ModelKey, scene),
+        onProgress: (ratio) => this.host.onProgress(ratio),
+        isStopped: () => this.stopped,
+      });
+      if (!actor) return;
+      const hero = new Hero(actor);
       this.hero = hero;
-      await hero.ready;
-      if (this.stopped) return;
-      await this.fetchAll(hero, manifest, avatarLoader);
-      if (this.stopped) return;
-      if (!hero.hasBody || !this.kit.isStocked) throw new Error("아바타나 소품을 받지 못했다");
       // 사람은 복도의 안쪽(-z)을 본다
       hero.root.rotation.y = Math.PI;
       this.stage.scene.add(hero.root);
@@ -143,16 +142,17 @@ export class Game {
     this.startedAt = null;
     this.hud.setDepth(null);
     this.hud.setStamps(0);
-    this.hud.setClock(0);
+    this.hud.frame.setClock(0);
     this.enter(0);
     this.go("ready");
-    this.hud.showTip(true);
+    this.hud.frame.showTip(true);
   }
 
   /** 박스를 닫고 계속 논다: 지하로 내려간다 */
   keepPlaying() {
     this.hud.clear();
     this.isGoalOn = false;
+    this.hud.frame.setClock(null);
     this.enter(FLOORS.length);
     this.go("play");
   }
@@ -180,35 +180,6 @@ export class Game {
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 소품과 아바타를 같이 받는다. 진행은 받은 바이트로 센다(첫 프레임을 그리기 전까지 1 에 닿지 않는다)
-  private async fetchAll(hero: Hero, manifest: Manifest, avatarLoader: AssetLoader) {
-    const heroKeys = hero.assetKeys();
-    const share = { props: 0, hero: 0 };
-    const propBytes = sumBytes(MODELS, MODEL_KEYS),
-      heroBytes = sumBytes(manifest, heroKeys);
-    const report = () => {
-      const ratio = (share.props + share.hero) / (propBytes + heroBytes);
-      const shown = Math.min(0.98, ratio);
-      if (!this.stopped) this.host.onProgress(shown);
-    };
-    const onProp = (key: string, asset: LoadedAsset) => {
-      if (asset.kind === "model") this.kit.store(key as ModelKey, asset.scene);
-    };
-    const onHero = (key: string, asset: LoadedAsset) => {
-      if (asset.kind === "model") hero.deliver(key, asset.scene);
-    };
-    await Promise.all([
-      createAssetLoader(BUNDLE, MODELS).loadMany(MODEL_KEYS, onProp, (loaded) => {
-        share.props = loaded;
-        report();
-      }),
-      avatarLoader.loadMany(heroKeys, onHero, (loaded) => {
-        share.hero = loaded;
-        report();
-      }),
-    ]);
-  }
-
   private readonly onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0) return;
     this.held.add(e.pointerId);
@@ -217,10 +188,9 @@ export class Game {
     this.held.delete(e.pointerId);
   };
   private readonly onKeyDown = (e: KeyboardEvent) => {
-    if (!WALK_KEYS.includes(e.code) || !this.isOnTop()) return;
+    if (!WALK_KEYS.includes(e.code) || !isOnTop(this.canvas)) return;
     // 나가기·소리 단추나 시작 화면에 초점이 있으면 그 단추의 키다
-    const { target } = e;
-    if (target instanceof HTMLElement && target.closest("button, a, input")) return;
+    if (isForButton(e)) return;
     e.preventDefault();
     this.held.add(e.code);
   };
@@ -230,14 +200,6 @@ export class Game {
   private readonly onBlur = () => this.held.clear();
   // 길게 눌러 뜨는 메뉴는 손을 뗀 것을 삼킨다
   private readonly onMenu = (e: Event) => e.preventDefault();
-
-  // 시작 화면이나 랜덤박스가 게임을 덮고 있지 않나 — 그 뒤에서 키로 판이 시작되지 않게
-  private isOnTop(): boolean {
-    const { left, top, width, height } = this.canvas.getBoundingClientRect();
-    const x = left + width / 2,
-      y = top + height / 2;
-    return document.elementFromPoint(x, y) === this.canvas;
-  }
 
   private readonly tick = (now: number) => {
     if (this.stopped) return;
@@ -267,7 +229,7 @@ export class Game {
     if (this.phase === "play") for (const event of events) this.react(event);
     if (this.isGoalOn && this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.setClock(seconds);
+      this.hud.frame.setClock(seconds);
     }
     if (this.phase === "board") this.board();
     if (this.phase === "ending") this.end();
@@ -357,7 +319,7 @@ export class Game {
     this.startedAt = null;
     const seconds = elapsed / 1000,
       tenths = elapsed / 100;
-    this.hud.setClock(seconds);
+    this.hud.frame.setClock(seconds);
     const record = Math.round(tenths) / 10;
     this.host.onClear({ seconds: record });
   }
@@ -371,7 +333,7 @@ export class Game {
       this.sounds.play("win");
       const now = new Date(),
         note = farewell(now);
-      this.hud.showEnding(note);
+      this.hud.frame.showEnding(note, "퇴근할게요");
     }
     if (this.isFinished || this.phaseTime < ENDING_AFTER + ENDING_SECONDS) return;
     this.isFinished = true;
@@ -458,7 +420,7 @@ export class Game {
     }
     // 첫 눈을 지나면 조작은 익힌 것이다
     const isLearning = this.isGoalOn && this.floorAt === 0 && round.s < 5.5;
-    this.hud.showTip(isLearning && !hasArrived);
+    this.hud.frame.showTip(isLearning && !hasArrived);
   }
 
   private actOf(isTurned: boolean): HeroAct {
@@ -475,8 +437,4 @@ export class Game {
 function floorOf(at: number): Floor {
   const depth = at - FLOORS.length + 1;
   return FLOORS[at] ?? basement(depth);
-}
-
-function sumBytes(manifest: Manifest, keys: readonly string[]): number {
-  return keys.reduce((sum, key) => sum + (manifest.assets[key]?.bytes ?? 0), 0);
 }

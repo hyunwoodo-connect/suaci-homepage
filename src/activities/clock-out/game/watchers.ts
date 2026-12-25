@@ -1,12 +1,12 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { INK } from "@/lib/game-kit/theme";
 
 import type { Gaze, Watcher } from "./gaze";
 import { patrolAt } from "./gaze";
 import type { OfficeKit } from "./office";
 import { WALL_X } from "./office";
-import { INK } from "./palette";
 
 // 보는 눈의 모습: 동료는 의자를 돌리고, 팀장은 문에서 나오거나 복도를 오가고, 카메라는 고개를 젓는다.
 // 바닥의 짙은 자리가 보는 토막 그대로다 — 판정(gaze)이 준 from..to 를 가운데 줄에서 정확히 지나게 그려서, 보이는 것과 들키는 것이 같다.

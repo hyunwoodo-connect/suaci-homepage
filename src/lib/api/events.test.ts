@@ -59,9 +59,18 @@ describe("eventsApi (http)", () => {
 });
 
 describe("eventsApi (mock)", () => {
-  it("list: take-four·teum·clock-out 셋, 모두 live", async () => {
+  it("list: 등록한 놀거리가 순서대로, 모두 live", async () => {
     const list = await createMockEventsApi().list();
-    expect(list.map((e) => e.slug)).toEqual(["take-four", "teum", "clock-out"]);
+    expect(list.map((e) => e.slug)).toEqual([
+      "take-four",
+      "teum",
+      "clock-out",
+      "skip-monday",
+      "five-more",
+      "walkies",
+      "one-scoop",
+      "till-lime",
+    ]);
     expect(list.every((e) => e.phase === "live")).toBe(true);
   });
 
@@ -82,7 +91,7 @@ describe("selectEventsApi", () => {
 
   it("개발 + 주소 없음 → mock", async () => {
     const api = selectEventsApi(undefined, "development");
-    expect(await api.list()).toHaveLength(3);
+    expect(await api.list()).toHaveLength(8);
   });
 
   it("주소가 있으면 운영에서도 http", async () => {

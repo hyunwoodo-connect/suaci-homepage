@@ -42,6 +42,61 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "skipmonday01",
+    slug: "skip-monday",
+    activityId: "skip-monday",
+    card: { title: "월요일 건너뛰기", summary: "꾹 눌렀다 떼면, 주말까지 폴짝.", order: 4 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "오래 누를수록 멀리 뛰어요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "fivemore01",
+    slug: "five-more",
+    activityId: "five-more",
+    card: { title: "5분만 더", summary: "울리기 전에 끄면 더 잘 수 있어요.", order: 5 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "알람만 끄세요. 고양이는 말고.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "walkies01",
+    slug: "walkies",
+    activityId: "walkies",
+    card: { title: "산책 갈 사람?", summary: "누가 누구를 산책시키는지는 비밀.", order: 6 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "옆으로 밀면 피하고, 위로 밀면 뛰어요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "onescoop01",
+    slug: "one-scoop",
+    activityId: "one-scoop",
+    card: { title: "한 스쿱 더", summary: "무너지기 전까지는 1인분.", order: 7 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "톡 누르면 한 스쿱 떨어져요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "tilllime01",
+    slug: "till-lime",
+    activityId: "till-lime",
+    card: { title: "라임이 될 때까지", summary: "합치고 합치면 결국 라임.", order: 8 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "같은 과일끼리 붙이면 커져요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {

@@ -1,29 +1,41 @@
+import type { BundleAddress } from "@/lib/asset-kit/manifest";
 import { assetUrl } from "@/lib/asset-kit/manifest";
-
-import type { SoundKey } from "./assets";
-import { BUNDLE, SOUND_VOLUMES } from "./assets";
 
 // 소리: 브라우저는 사람이 건드리기 전에는 소리를 막으므로 첫 손짓에 장치를 깨우고 배경 음악을 튼다.
 // 끄기는 이 기기에 기억하고, 꺼져 있거나 탭이 숨으면 장치를 멈춘다.
 // 아이폰은 무음 스위치가 웹 소리를 끈다 → 나는 동안만 소리 세션을 '재생'으로 두고, 멈추면 돌려 다른 앱의 음악이 다시 돌게 한다
 
-const MUTED_KEY = "suaci.clock-out.muted";
 const UNLOCK_EVENTS = ["pointerdown", "touchend", "keydown"] as const;
-/** 배경 음악의 크기와, 이어 도는 토막(초 — 이 길이만큼 떨어진 두 곳이 같은 박자다) */
-const MUSIC_VOLUME = 0.24,
-  MUSIC_LOOP_FROM = 2.15,
-  MUSIC_LOOP_SECONDS = 34.29;
+
+/** 이어 도는 배경 음악(bgm.mp3). from 과 from + seconds 는 같은 박자여야 이음새가 들리지 않는다 */
+export interface MusicLoop {
+  volume: number;
+  from: number;
+  seconds: number;
+}
+
+/** 한 게임의 소리: 파일은 <이름>.mp3, volumes 의 값은 크기 */
+export interface SoundSet<Key extends string> {
+  /** 게임 ID — 끄기를 `suaci.<id>.muted` 로 기억한다 */
+  id: string;
+  bundle: BundleAddress;
+  volumes: Readonly<Record<Key, number>>;
+  music: MusicLoop;
+}
 
 /** 소리판 */
-export class Sounds {
+export class Sounds<Key extends string> {
   private ctx: AudioContext | null = null;
   private isUnlocked = false;
-  private muted = readMuted();
+  private readonly mutedKey: string;
+  private muted: boolean;
   private readonly buffers = new Map<string, Promise<AudioBuffer | null>>();
   private readonly unlock = () => this.wake();
   private readonly follow = () => this.applyState();
 
-  constructor() {
+  constructor(private readonly set: SoundSet<Key>) {
+    this.mutedKey = `suaci.${set.id}.muted`;
+    this.muted = readMuted(this.mutedKey);
     for (const type of UNLOCK_EVENTS)
       addEventListener(type, this.unlock, { capture: true, passive: true });
     document.addEventListener("visibilitychange", this.follow);
@@ -36,17 +48,17 @@ export class Sounds {
   /** 끄기·켜기(이 기기에 기억한다) */
   setMuted(muted: boolean) {
     this.muted = muted;
-    writeMuted(muted);
+    writeMuted(this.mutedKey, muted);
     this.applyState();
   }
 
   /** 효과음 한 번(rate: 빠르기이자 음높이) */
-  play(key: SoundKey, rate = 1) {
+  play(key: Key, rate = 1) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== "running") return;
     void this.load(ctx, key).then((buffer) => {
       if (!buffer || this.ctx !== ctx) return;
-      const source = this.connect(ctx, buffer, SOUND_VOLUMES[key]);
+      const source = this.connect(ctx, buffer, this.set.volumes[key]);
       source.playbackRate.value = rate;
       source.start();
     });
@@ -70,13 +82,14 @@ export class Sounds {
     if (!this.ctx) {
       const ctx = new AudioContext();
       this.ctx = ctx;
-      for (const key of Object.keys(SOUND_VOLUMES)) void this.load(ctx, key);
+      for (const key of Object.keys(this.set.volumes)) void this.load(ctx, key);
       void this.load(ctx, "bgm").then((buffer) => {
         if (!buffer || this.ctx !== ctx) return;
-        const source = this.connect(ctx, buffer, MUSIC_VOLUME);
+        const { volume, from, seconds } = this.set.music;
+        const source = this.connect(ctx, buffer, volume);
         source.loop = true;
-        source.loopStart = MUSIC_LOOP_FROM;
-        source.loopEnd = MUSIC_LOOP_FROM + MUSIC_LOOP_SECONDS;
+        source.loopStart = from;
+        source.loopEnd = from + seconds;
         source.start();
       });
     }
@@ -106,7 +119,7 @@ export class Sounds {
   private load(ctx: AudioContext, key: string): Promise<AudioBuffer | null> {
     const known = this.buffers.get(key);
     if (known) return known;
-    const url = assetUrl(BUNDLE, `${key}.mp3`);
+    const url = assetUrl(this.set.bundle, `${key}.mp3`);
     const job = fetch(url)
       .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
       .then((data) => ctx.decodeAudioData(data))
@@ -118,18 +131,18 @@ export class Sounds {
 
 /* ─── 내부 ─────────────────────────── */
 
-function readMuted(): boolean {
+function readMuted(key: string): boolean {
   try {
-    return localStorage.getItem(MUTED_KEY) === "1";
+    return localStorage.getItem(key) === "1";
   } catch {
     return false;
   }
 }
 
-function writeMuted(muted: boolean) {
+function writeMuted(key: string, muted: boolean) {
   try {
-    if (muted) localStorage.setItem(MUTED_KEY, "1");
-    else localStorage.removeItem(MUTED_KEY);
+    if (muted) localStorage.setItem(key, "1");
+    else localStorage.removeItem(key);
   } catch {}
 }
 

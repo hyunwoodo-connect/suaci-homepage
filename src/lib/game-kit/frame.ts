@@ -1,0 +1,210 @@
+import type { Css } from "./dom";
+import { add, style } from "./dom";
+import { INK, LIME, REDUCED_MOTION } from "./theme";
+
+// 모든 게임이 똑같이 얹는 화면 표시(DOM): 왼쪽 위 나가기·오른쪽 위 소리, 위 가운데 판(목표의 수·시계),
+// 아래 조작 안내 한 줄, 깬 뒤의 끝 화면. 게임만의 표시는 root 에 더한다
+
+/** 화면 표시가 알리는 것 */
+export interface FrameHandlers {
+  onLeave(): void;
+  onMute(isMuted: boolean): void;
+}
+
+const LEAVE_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const SOUND_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/></svg>';
+const MUTED_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+
+/** 모든 게임이 같이 쓰는 화면 표시 */
+export class GameFrame {
+  /** 화면을 덮는 판(누름은 통과한다) */
+  readonly root: HTMLElement;
+  /** 위 가운데 라임 판 — 게임이 목표의 수를 여기 앞쪽에 넣는다(prepend) */
+  readonly pill: HTMLElement;
+  private readonly clock: HTMLElement;
+  private readonly tip: HTMLElement;
+  private readonly ending: HTMLElement;
+  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
+
+  /** tip: 조작 안내 한 줄 */
+  constructor(parent: HTMLElement, tip: string, isMuted: boolean, on: FrameHandlers) {
+    this.root = document.createElement("div");
+    style(this.root, {
+      position: "absolute",
+      inset: "0",
+      overflow: "hidden",
+      pointerEvents: "none",
+      color: INK,
+    });
+    this.pill = add(this.root, "div", {
+      position: "absolute",
+      top: "calc(12px + env(safe-area-inset-top))",
+      left: "50%",
+      transform: "translateX(-50%)",
+      height: "44px",
+      padding: "0 14px 0 10px",
+      display: "flex",
+      alignItems: "center",
+      gap: "10px",
+      borderRadius: "999px",
+      background: LIME,
+      whiteSpace: "nowrap",
+    });
+    this.clock = add(this.pill, "span", {
+      minWidth: "34px",
+      textAlign: "right",
+      fontSize: "15px",
+      fontWeight: "600",
+      fontVariantNumeric: "tabular-nums",
+    });
+    this.addButtons(isMuted, on);
+
+    this.tip = add(this.root, "p", {
+      position: "absolute",
+      left: "50%",
+      bottom: "calc(44px + env(safe-area-inset-bottom))",
+      transform: "translateX(-50%)",
+      margin: "0",
+      padding: "13px 20px",
+      borderRadius: "999px",
+      background: INK,
+      color: LIME,
+      fontSize: "17px",
+      fontWeight: "600",
+      whiteSpace: "nowrap",
+      transition: "opacity .25s",
+    });
+    this.tip.textContent = tip;
+
+    this.ending = add(this.root, "div", {
+      position: "absolute",
+      inset: "0",
+      zIndex: "2",
+      display: "none",
+      flexDirection: "column",
+      justifyContent: "center",
+      pointerEvents: "auto",
+      padding: "0 24px 8vh",
+      background: LIME,
+    });
+    parent.append(this.root);
+  }
+
+  /** 걸린 시간(초). null 이면 시계를 감춘다(목표 없이 계속 놀 때) */
+  setClock(seconds: number | null) {
+    this.clock.style.display = seconds === null ? "none" : "block";
+    if (seconds === null) return;
+    const text = clockText(seconds);
+    if (this.clock.textContent !== text) this.clock.textContent = text;
+  }
+
+  /** 조작 안내를 보이고 감춘다 */
+  showTip(isShown: boolean) {
+    this.tip.style.opacity = isShown ? "1" : "0";
+  }
+
+  /** 끝 화면: 라임이 (화면 높이의 fromY% 에서) 번지고 note 한 줄과 큰 글 title */
+  showEnding(note: string, title: string, fromY = 42) {
+    this.ending.replaceChildren();
+    const small = add(this.ending, "div", { fontSize: "20px", fontWeight: "600" });
+    small.textContent = note;
+    const perLetter = 96 / title.length,
+      size = Math.min(26, perLetter);
+    const big = add(this.ending, "div", {
+      marginTop: "8px",
+      fontSize: `min(${size}vw, 120px)`,
+      fontWeight: "800",
+      letterSpacing: "-0.07em",
+      lineHeight: "1",
+      whiteSpace: "nowrap",
+    });
+    big.textContent = title;
+    this.ending.style.display = "flex";
+    if (REDUCED_MOTION) return;
+    const closed = `circle(0% at 50% ${fromY}%)`,
+      open = `circle(125% at 50% ${fromY}%)`;
+    this.ending.animate([{ clipPath: closed }, { clipPath: open }], {
+      duration: 520,
+      easing: "cubic-bezier(.6,0,.3,1)",
+    });
+  }
+
+  /** ms 뒤에 run — clear·dispose 하면 부르지 않는다 */
+  after(ms: number, run: () => void) {
+    const timer = setTimeout(() => {
+      this.timers.delete(timer);
+      run();
+    }, ms);
+    this.timers.add(timer);
+  }
+
+  /** 끝 화면과 기다리던 일을 거둔다(한 번 더, 계속 놀기) */
+  clear() {
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
+    this.ending.style.display = "none";
+  }
+
+  /** 치운다 */
+  dispose() {
+    this.clear();
+    this.root.remove();
+  }
+
+  /* ─── 내부 ─────────────────────────── */
+
+  private addButtons(isMuted: boolean, on: FrameHandlers) {
+    const leave = this.addButton({ left: "12px" }, "나가기");
+    leave.innerHTML = LEAVE_ICON;
+    leave.addEventListener("click", () => on.onLeave());
+    let muted = isMuted;
+    const sound = this.addButton({ right: "12px" }, "소리");
+    const showSound = () => {
+      const pressed = String(!muted);
+      sound.innerHTML = muted ? MUTED_ICON : SOUND_ICON;
+      sound.setAttribute("aria-pressed", pressed);
+    };
+    showSound();
+    sound.addEventListener("click", (e) => {
+      // 마우스로 누른 단추에 초점이 남으면 다음 스페이스가 게임이 아니라 소리를 누른다
+      if (e.detail > 0) sound.blur();
+      muted = !muted;
+      showSound();
+      on.onMute(muted);
+    });
+  }
+
+  private addButton(side: Css, label: string): HTMLButtonElement {
+    const button = add(this.root, "button", {
+      ...side,
+      position: "absolute",
+      top: "calc(12px + env(safe-area-inset-top))",
+      width: "44px",
+      height: "44px",
+      padding: "0",
+      display: "grid",
+      placeItems: "center",
+      border: "0",
+      borderRadius: "50%",
+      background: LIME,
+      color: INK,
+      cursor: "pointer",
+      pointerEvents: "auto",
+    });
+    button.type = "button";
+    button.setAttribute("aria-label", label);
+    return button;
+  }
+}
+
+/** 초 → 분:초(예: 73.4 → 1:13) */
+export function clockText(seconds: number): string {
+  const whole = Math.floor(seconds),
+    spare = whole % 60,
+    minutes = (whole - spare) / 60,
+    rest = String(spare).padStart(2, "0");
+  return `${minutes}:${rest}`;
+}

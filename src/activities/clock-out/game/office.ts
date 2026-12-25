@@ -1,12 +1,14 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
+import { INK, LIME } from "@/lib/game-kit/theme";
+
 import type { ModelKey } from "./assets";
 import { MODEL_KEYS } from "./assets";
 import type { Floor } from "./floors";
 import type { SpreadUniforms } from "./paint";
 import { blankSpread, officeMaterial, paintProp } from "./paint";
-import { DOOR, FLOOR, FLOOR_LINE, GLASS, INK, LIME, SHADE, TRIM, WALL } from "./palette";
+import { DOOR, FLOOR, FLOOR_LINE, GLASS, SHADE, TRIM, WALL } from "./palette";
 
 // 사무실 한 층: 복도 바닥과 두 벽, 벽에 붙은 소품, 끝의 엘리베이터. 복도는 -z 로 뻗는다(s m 앞 = z -s).
 // 층을 옮길 때마다 새로 짓고, 도형·재질·모델은 창고(OfficeKit) 하나를 같이 쓴다
@@ -71,11 +73,6 @@ export class OfficeKit {
     const root = new THREE.Group();
     root.add(holder);
     this.models.set(key, root);
-  }
-
-  /** 소품을 다 받았나(동료나 팀장이 없으면 누가 보는지 알 수 없다) */
-  get isStocked(): boolean {
-    return this.models.size === MODEL_KEYS.length;
   }
 
   /** 소품 하나(도형과 재질은 같이 쓴다). 못 받은 모델이면 빈 것 */

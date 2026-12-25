@@ -1,4 +1,5 @@
 import type { BundleAddress, Manifest } from "@/lib/asset-kit/manifest";
+import type { SoundSet } from "@/lib/game-kit/sound";
 
 // 이 게임의 에셋. 모두 합쳐 1MB 가 안 되어 사이트와 같이 싣는다(public/events/clock-out) — 틈처럼 CDN 의 버전 폴더에 두지 않는다
 
@@ -24,19 +25,23 @@ export const MODELS: Manifest = {
   },
 };
 
-/** 소리. 파일은 <이름>.mp3, 값은 크기 */
-export const SOUND_VOLUMES = {
-  step: 0.22,
-  hide: 0.7,
-  lift: 0.3,
-  turn: 0.4,
-  boost: 0.5,
-  caught: 0.7,
-  ding: 0.5,
-  doors: 0.4,
-  stamp: 0.9,
-  win: 0.7,
-} as const;
-
-/** 소리 하나 */
-export type SoundKey = keyof typeof SOUND_VOLUMES;
+/** 소리 */
+export const SOUNDS: SoundSet<
+  "step" | "hide" | "lift" | "turn" | "boost" | "caught" | "ding" | "doors" | "stamp" | "win"
+> = {
+  id: "clock-out",
+  bundle: BUNDLE,
+  volumes: {
+    step: 0.22,
+    hide: 0.7,
+    lift: 0.3,
+    turn: 0.4,
+    boost: 0.5,
+    caught: 0.7,
+    ding: 0.5,
+    doors: 0.4,
+    stamp: 0.9,
+    win: 0.7,
+  },
+  music: { volume: 0.24, from: 2.15, seconds: 34.29 },
+};

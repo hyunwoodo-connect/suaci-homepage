@@ -1,25 +1,13 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
-import type { AssetLoader } from "@/lib/asset-kit/load";
-import type { Manifest } from "@/lib/asset-kit/manifest";
-import { legacyAvatar } from "@/lib/avatar/legacy-record";
-import { AvatarModels } from "@/lib/avatar/models";
 import { ease } from "@/lib/avatar/motion";
-import type { Locks } from "@/lib/avatar/outfit";
-import { blankOutfit } from "@/lib/avatar/outfit-shader";
-import { AVATAR_BODY } from "@/lib/avatar/parts";
-import { AvatarProfile } from "@/lib/avatar/profile";
-import { LocalAvatarStore } from "@/lib/avatar/record";
-import type { RigHandle } from "@/lib/avatar/rig";
 import type { Rig } from "@/lib/avatar/rig-body";
-import { measureRig } from "@/lib/avatar/rig-body";
 import { followHand } from "@/lib/avatar/rig-hand";
 import { poseBone } from "@/lib/avatar/rig-pose";
-import { stripSlot, wearPart } from "@/lib/avatar/rig-wear";
-import { Wardrobe } from "@/lib/avatar/wardrobe";
-
-import { INK, LIME } from "./palette";
+import type { Actor } from "@/lib/game-kit/actor";
+import { BODY_CENTER } from "@/lib/game-kit/actor";
+import { INK, LIME } from "@/lib/game-kit/theme";
 
 // 퇴근하는 사람: 사이트의 내 아바타가 지금 차림 그대로 나온다. 틈에서는 떠다니지만 여기서는 살금살금 걷고,
 // 숨을 때는 어디선가 떨어진 종이 상자를 뒤집어쓴다(상자 밑으로 신발만 보인다)
@@ -37,8 +25,6 @@ export interface HeroFrame {
   isWatched: boolean;
 }
 
-/** 발에서 몸 가운데까지(m) — 아바타의 키는 1.5 로 맞춰져 온다 */
-const BODY_CENTER = 0.75;
 /** 1m 걷는 동안 도는 걸음의 각(라디안) */
 const STRIDE = 4.1;
 /** 상자의 크기(m)와, 기다리는 높이 */
@@ -53,14 +39,9 @@ const CROUCH = 0.36;
 
 /** 내 아바타와 상자 */
 export class Hero {
-  readonly root = new THREE.Group();
-  /** 기록을 읽어 차림이 정해졌다(그 뒤에 assetKeys 를 부른다) */
-  readonly ready: Promise<void>;
-  private readonly tilt = new THREE.Group();
+  readonly root: THREE.Group;
+  private readonly tilt: THREE.Group;
   private readonly box: THREE.Mesh<RoundedBoxGeometry, THREE.MeshStandardMaterial>;
-  private readonly models: AvatarModels;
-  private readonly wardrobe: Wardrobe;
-  private rig: Rig | null = null;
   private stride = 0;
   private time = 0;
   /** 상자를 얼마나 썼나(0..1)·걷기와 신남이 몸에 밴 정도(0..1) */
@@ -68,55 +49,11 @@ export class Hero {
   private walk = 0;
   private cheer = 0;
 
-  constructor(manifest: Manifest, loader: AssetLoader, locks: () => Locks) {
-    const outfit = blankOutfit();
-    this.models = new AvatarModels(manifest, loader, outfit);
-    const waiting: ((handle: RigHandle) => void)[] = [];
-    this.models.when(AVATAR_BODY, (body) => {
-      const rig = measureRig(body, { tiltG: this.tilt, standIns: [] });
-      this.rig = rig;
-      body.traverse((c) => {
-        c.castShadow = true;
-      });
-      const handle: RigHandle = {
-        hold: rig.hold,
-        // 몸짓은 이 게임의 것을 쓴다(아래 pose) — 옷장은 끼우고 빼기만 부른다
-        pose: () => {},
-        wear: (key) => wearPart(rig, this.models, key),
-        strip: (slot) => stripSlot(rig, slot),
-      };
-      for (const cb of waiting) cb(handle);
-    });
-    const store = new LocalAvatarStore();
-    const profile = new AvatarProfile(store, legacyAvatar);
-    const owner = { whenRig: (cb: (handle: RigHandle) => void) => void waiting.push(cb) };
-    this.wardrobe = new Wardrobe(outfit, owner, profile, {
-      dressNewcomer: true,
-      rand: () => Math.random(),
-      locks,
-    });
-    this.wardrobe.useLoader(loader);
-    this.ready = this.wardrobe.ready;
-    this.tilt.position.y = BODY_CENTER;
+  constructor(private readonly actor: Actor) {
+    this.root = actor.root;
+    this.tilt = actor.tilt;
     this.box = createBox();
-    this.root.add(this.tilt, this.box);
-  }
-
-  /** 첫 화면에 받을 것: 몸과 지금 차림(보드는 빼고 걷는다) */
-  assetKeys(): string[] {
-    const { board } = this.wardrobe.look;
-    const worn = this.wardrobe.assetKeys().filter((key) => key !== board);
-    return [AVATAR_BODY, ...worn];
-  }
-
-  /** 받은 모델을 넘긴다 */
-  deliver(key: string, scene: THREE.Group) {
-    this.models.deliver(key, scene);
-  }
-
-  /** 몸이 왔나(없으면 게임을 열 수 없다) */
-  get hasBody(): boolean {
-    return this.rig !== null;
+    this.root.add(this.box);
   }
 
   /** 한 프레임 */
@@ -129,11 +66,9 @@ export class Hero {
     this.walk += (Number(act === "walk") - this.walk) * ease(14, dt);
     this.cheer += (Number(act === "cheer") - this.cheer) * ease(10, dt);
     this.placeBox(isWatched && isHiding);
-    const rig = this.rig;
+    const { rig } = this.actor;
     if (!rig) return;
-    // 판이 바닥에 끌리므로 보드를 고른 사람도 걷는 동안은 내려놓는다
-    const board = rig.worn.board;
-    if (board) board.visible = false;
+    this.actor.hideBoard();
     const crouch = 1 - CROUCH * this.cover;
     this.tilt.scale.set(1, crouch, 1);
     const strideWave = Math.sin(this.stride);
@@ -150,11 +85,10 @@ export class Hero {
 
   /** 치운다 */
   dispose() {
-    this.root.removeFromParent();
     this.box.geometry.dispose();
     this.box.material.map?.dispose();
     this.box.material.dispose();
-    this.models.dispose();
+    this.actor.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */
