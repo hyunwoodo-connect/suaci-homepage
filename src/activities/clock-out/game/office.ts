@@ -4,7 +4,6 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { INK, LIME } from "@/lib/game-kit/theme";
 
 import type { ModelKey } from "./assets";
-import { MODEL_KEYS } from "./assets";
 import type { Floor } from "./floors";
 import type { SpreadUniforms } from "./paint";
 import { blankSpread, officeMaterial, paintProp } from "./paint";
