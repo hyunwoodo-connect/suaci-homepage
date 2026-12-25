@@ -50,7 +50,10 @@ export default function GameIntro({
           {GAME_LABELS.leave}
         </Link>
       </div>
-      <h1 className="m-0 mt-[5dvh] text-[clamp(96px,34vw,220px)] leading-[0.86] font-medium tracking-[-0.06em]">
+      <h1
+        className="m-0 mt-[5dvh] leading-[0.86] font-medium tracking-[-0.06em] whitespace-nowrap"
+        style={{ fontSize: titleSize(title) }}
+      >
         {title}
       </h1>
       <p className="m-0 mt-[24px] max-w-[22em] text-[19px] leading-[1.35] tracking-[-0.02em]">
@@ -131,6 +134,16 @@ export default function GameIntro({
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+/** 한 글자 이름('틈')의 크기(화면 폭의 %) — 이보다 크면 아래 목표가 밀려난다 */
+const TITLE_MAX_VW = 34;
+
+// 게임 이름은 화면 폭을 채운다: 글자 수로 나눠, 긴 이름도 한 줄에 다 보인다
+function titleSize(title: string): string {
+  const perLetter = 100 / title.length,
+    share = Math.min(TITLE_MAX_VW, perLetter);
+  return `clamp(40px, ${share}vw, 220px)`;
+}
 
 // 목표 한 줄: 무엇을 받는지(포인트·박스)에 따라 고른다
 function goalLabel(boxes: number, points: number): string {
