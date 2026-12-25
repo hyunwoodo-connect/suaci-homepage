@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+
+import { recapLine } from "./note";
+
+describe("recapLine", () => {
+  it("상자를 여러 번 엎었다 → 그 이야기가 먼저다", () => {
+    expect(recapLine({ drops: 90, spills: 3, bestChain: 9 })).toBe("상자를 3번 엎긴 했지만");
+  });
+  it("길게 이어 합쳤다 → 연쇄를 자랑한다", () => {
+    expect(recapLine({ drops: 60, spills: 1, bestChain: 7 })).toBe("한 번에 7번 톡톡톡");
+  });
+  it("적게 떨어뜨렸다 → 알뜰하다고 한다", () => {
+    expect(recapLine({ drops: 44, spills: 0, bestChain: 4 })).toBe("과일 44알로 알뜰하게");
+  });
+  it("한 번 엎었다 → 고양이를 떠올린다", () => {
+    expect(recapLine({ drops: 60, spills: 1, bestChain: 4 })).toBe("고양이는 좀 놀랐지만");
+  });
+  it("별일 없었다 → 떨어뜨린 수를 말한다", () => {
+    expect(recapLine({ drops: 60, spills: 0, bestChain: 4 })).toBe("과일 60알을 떨어뜨린 끝에");
+  });
+});
