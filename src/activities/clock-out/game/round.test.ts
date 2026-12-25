@@ -65,4 +65,18 @@ describe("stepRound", () => {
     expect(types.filter((type) => type === "arrive")).toHaveLength(1);
     expect(round.s).toBe(10);
   });
+
+  it("보는 동안 톡톡 두드린다 → 유예가 이어지지 않고 들킨다", () => {
+    const round = startRound(FLOOR);
+    const [first] = FLOOR.watchers;
+    round.s = first.at;
+    let isCaught = false;
+    for (let frame = 0; frame < 60 * 12 && !isCaught; frame += 1) {
+      round.s = first.at;
+      const isHeld = frame % 10 < 8;
+      const events = stepRound(round, isHeld, 1 / 60);
+      isCaught = events.some((event) => event.type === "caught");
+    }
+    expect(isCaught).toBe(true);
+  });
 });

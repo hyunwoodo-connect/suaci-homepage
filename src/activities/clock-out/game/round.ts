@@ -99,7 +99,9 @@ export function stepRound(round: Round, isHeld: boolean, dt: number): RoundEvent
 // 숨어 있는 동안: 눈이 막 닿았는데 숨은 지 얼마 안 됐으면 아슬아슬했다
 function hide(round: Round, before: readonly Gaze[], dt: number, events: RoundEvent[]) {
   round.hiddenFor += dt;
-  round.seenFor = 0;
+  // 눈이 닿아 있는 동안은 들킨 시간을 지우지 않는다 — 톡톡 두드려 유예만 이어 쓰며 지나가지 못하게
+  const isSeen = round.gazes.some((gaze) => isSeeing(gaze, round.s));
+  if (!isSeen) round.seenFor = 0;
   const isJustSeen = round.gazes.some(
     (gaze, i) => isSeeing(gaze, round.s) && !isSeeing(before[i], round.s),
   );

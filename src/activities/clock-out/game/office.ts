@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 import type { ModelKey } from "./assets";
+import { MODEL_KEYS } from "./assets";
 import type { Floor } from "./floors";
 import type { SpreadUniforms } from "./paint";
 import { blankSpread, officeMaterial, paintProp } from "./paint";
@@ -70,6 +71,11 @@ export class OfficeKit {
     const root = new THREE.Group();
     root.add(holder);
     this.models.set(key, root);
+  }
+
+  /** 소품을 다 받았나(동료나 팀장이 없으면 누가 보는지 알 수 없다) */
+  get isStocked(): boolean {
+    return this.models.size === MODEL_KEYS.length;
   }
 
   /** 소품 하나(도형과 재질은 같이 쓴다). 못 받은 모델이면 빈 것 */

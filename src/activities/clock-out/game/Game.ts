@@ -43,6 +43,8 @@ const ENDING_AFTER = 0.75,
 const MAX_STEP = 0.05;
 /** 발소리 하나의 길이(m) */
 const STEP_LENGTH = 0.76;
+/** 걷는 키 */
+const WALK_KEYS: readonly string[] = ["Space", "ArrowUp"];
 /** 의자·문소리가 들리는 거리(m) */
 const HEARING = 6;
 /** 엘리베이터 문이 열리기 시작하는 거리(m) */
@@ -73,8 +75,8 @@ export class Game {
   private caughtBy = -1;
   private doors = 0;
   private walked = 0;
-  private isPointerDown = false;
-  private isKeyDown = false;
+  /** 지금 누르고 있는 손가락과 키 — 하나라도 남아 있으면 걷는다 */
+  private readonly held = new Set<number | string>();
   private raf = 0;
   private last = 0;
   private stopped = false;
@@ -100,6 +102,7 @@ export class Game {
     });
     this.sizer.observe(canvas);
     canvas.addEventListener("pointerdown", this.onPointerDown);
+    canvas.addEventListener("contextmenu", this.onMenu);
     for (const type of ["pointerup", "pointercancel"] as const)
       addEventListener(type, this.onPointerUp);
     addEventListener("keydown", this.onKeyDown);
@@ -116,9 +119,10 @@ export class Game {
       const hero = new Hero(manifest, avatarLoader, () => this.host.locks());
       this.hero = hero;
       await hero.ready;
+      if (this.stopped) return;
       await this.fetchAll(hero, manifest, avatarLoader);
       if (this.stopped) return;
-      if (!hero.hasBody) throw new Error("아바타의 몸을 받지 못했다");
+      if (!hero.hasBody || !this.kit.isStocked) throw new Error("아바타나 소품을 받지 못했다");
       // 사람은 복도의 안쪽(-z)을 본다
       hero.root.rotation.y = Math.PI;
       this.stage.scene.add(hero.root);
@@ -159,6 +163,7 @@ export class Game {
     cancelAnimationFrame(this.raf);
     this.sizer.disconnect();
     this.canvas.removeEventListener("pointerdown", this.onPointerDown);
+    this.canvas.removeEventListener("contextmenu", this.onMenu);
     for (const type of ["pointerup", "pointercancel"] as const)
       removeEventListener(type, this.onPointerUp);
     removeEventListener("keydown", this.onKeyDown);
@@ -206,26 +211,33 @@ export class Game {
 
   private readonly onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0) return;
-    this.isPointerDown = true;
+    this.held.add(e.pointerId);
   };
-  private readonly onPointerUp = () => {
-    this.isPointerDown = false;
+  private readonly onPointerUp = (e: PointerEvent) => {
+    this.held.delete(e.pointerId);
   };
   private readonly onKeyDown = (e: KeyboardEvent) => {
-    if (e.code !== "Space" && e.code !== "ArrowUp") return;
+    if (!WALK_KEYS.includes(e.code) || !this.isOnTop()) return;
     // 나가기·소리 단추나 시작 화면에 초점이 있으면 그 단추의 키다
     const { target } = e;
     if (target instanceof HTMLElement && target.closest("button, a, input")) return;
     e.preventDefault();
-    this.isKeyDown = true;
+    this.held.add(e.code);
   };
-  private readonly onKeyUp = () => {
-    this.isKeyDown = false;
+  private readonly onKeyUp = (e: KeyboardEvent) => {
+    this.held.delete(e.code);
   };
-  private readonly onBlur = () => {
-    this.isPointerDown = false;
-    this.isKeyDown = false;
-  };
+  private readonly onBlur = () => this.held.clear();
+  // 길게 눌러 뜨는 메뉴는 손을 뗀 것을 삼킨다
+  private readonly onMenu = (e: Event) => e.preventDefault();
+
+  // 시작 화면이나 랜덤박스가 게임을 덮고 있지 않나 — 그 뒤에서 키로 판이 시작되지 않게
+  private isOnTop(): boolean {
+    const { left, top, width, height } = this.canvas.getBoundingClientRect();
+    const x = left + width / 2,
+      y = top + height / 2;
+    return document.elementFromPoint(x, y) === this.canvas;
+  }
 
   private readonly tick = (now: number) => {
     if (this.stopped) return;
@@ -246,7 +258,7 @@ export class Game {
     const hero = this.hero;
     if (!hero) return;
     this.phaseTime += dt;
-    const isHeld = this.isPointerDown || this.isKeyDown;
+    const isHeld = this.held.size > 0;
     if (this.phase === "ready" && isHeld) this.begin();
     const before = this.round.s;
     // 첫 손길 전에도 사무실은 돌아간다(동료들이 두리번거린다) — 사람은 상자 속에서 기다린다

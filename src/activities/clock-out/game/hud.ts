@@ -9,8 +9,6 @@ interface HudHandlers {
   onMute(isMuted: boolean): void;
 }
 
-/** 판 위의 흰색 */
-const PLATE = "#ffffff";
 /** 문이 닫히고 열리는 시간·도장이 찍혀 있는 시간(ms) */
 const DOOR_MS = REDUCED_MOTION ? 0 : 300,
   STAMP_MS = 620;
@@ -60,7 +58,7 @@ export class Hud {
       alignItems: "center",
       gap: "10px",
       borderRadius: "999px",
-      background: PLATE,
+      background: LIME,
       whiteSpace: "nowrap",
     });
     this.slotRow = add(pill, "div", { display: "flex", gap: "4px" });
@@ -99,7 +97,9 @@ export class Hud {
       sound.setAttribute("aria-pressed", pressed);
     };
     showSound();
-    sound.addEventListener("click", () => {
+    sound.addEventListener("click", (e) => {
+      // 마우스로 누른 단추에 초점이 남으면 다음 스페이스가 걷기가 아니라 소리를 누른다
+      if (e.detail > 0) sound.blur();
       muted = !muted;
       showSound();
       on.onMute(muted);
@@ -130,7 +130,7 @@ export class Hud {
       padding: "9px 15px",
       borderRadius: "18px 18px 18px 4px",
       background: INK,
-      color: PLATE,
+      color: LIME,
       fontSize: "19px",
       fontWeight: "700",
       whiteSpace: "nowrap",
@@ -178,6 +178,7 @@ export class Hud {
       display: "none",
       flexDirection: "column",
       justifyContent: "center",
+      pointerEvents: "auto",
       padding: "0 24px 8vh",
       background: LIME,
     });
@@ -190,7 +191,8 @@ export class Hud {
       const isStamped = i < count;
       slot.textContent = isStamped ? "퇴근" : "";
       style(slot, {
-        background: isStamped ? LIME : "transparent",
+        background: isStamped ? INK : "transparent",
+        color: isStamped ? LIME : INK,
         borderStyle: isStamped ? "solid" : "dashed",
         transform: isStamped ? "rotate(-12deg)" : "none",
       });
@@ -361,7 +363,7 @@ export class Hud {
       placeItems: "center",
       border: "0",
       borderRadius: "50%",
-      background: PLATE,
+      background: LIME,
       color: INK,
       cursor: "pointer",
       pointerEvents: "auto",

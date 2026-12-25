@@ -25,7 +25,7 @@ import { INK, LIME } from "./palette";
 // 숨을 때는 어디선가 떨어진 종이 상자를 뒤집어쓴다(상자 밑으로 신발만 보인다)
 
 /** 몸짓: 서 있기 · 걷기 · 상자 쓰기 · 들켜서 굳기 · 신나서 뛰기 */
-export type HeroAct = "idle" | "walk" | "hide" | "caught" | "cheer";
+export type HeroAct = "walk" | "hide" | "caught" | "cheer";
 
 /** 이번 프레임 */
 export interface HeroFrame {
