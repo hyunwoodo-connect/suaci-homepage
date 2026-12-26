@@ -20,6 +20,8 @@ export interface DisherFrame {
   size: number;
   /** 자리를 비켜 위로 올라가 있나 */
   isAway: boolean;
+  /** 이어서 딱 맞힌 수 — 많을수록 프로펠러가 빨리 돈다 */
+  hurry: number;
   dt: number;
 }
 
@@ -69,7 +71,7 @@ export class Disher {
   }
 
   /** 한 프레임 */
-  update({ x, y, isHolding, size, isAway, dt }: DisherFrame) {
+  update({ x, y, isHolding, size, isAway, hurry, dt }: DisherFrame) {
     this.time += dt;
     const target = Number(isAway),
       rate = isAway ? 5.5 : 7;
@@ -88,7 +90,9 @@ export class Disher {
     this.root.position.set(x, height, 0);
     this.body.rotation.z = this.tiltAngle;
     this.trigger.rotation.z = -this.click * 0.5;
-    this.blades.rotation.y += dt * (REDUCED_MOTION ? 6 : 24);
+    const streak = Math.min(5, hurry),
+      spin = REDUCED_MOTION ? 6 : 24 + streak * 7;
+    this.blades.rotation.y += dt * spin;
     this.hand.visible = isHolding;
     this.body.scale.setScalar(size);
   }
