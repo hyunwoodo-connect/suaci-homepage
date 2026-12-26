@@ -5,7 +5,7 @@
 import { refreshApi } from "@/lib/api/refresh";
 import type { Locks } from "@/lib/avatar/outfit";
 import { readLook } from "@/lib/avatar/outfit";
-import { isBlankRecord, LocalAvatarStore } from "@/lib/avatar/record";
+import { emptyAvatarRecord, LocalAvatarStore } from "@/lib/avatar/record";
 import { tokenStore } from "@/lib/auth/token-store";
 import { readOwnedItems } from "@/lib/prize-box";
 import type { LockedItem, MeRefresh } from "@/types";
@@ -137,18 +137,19 @@ async function fetchAll(): Promise<void> {
   // 기다리는 사이에 사람이 바뀌었으면 이 답은 버린다(loadRefresh 가 이어서 다시 받는다)
   if (tokenStore.getAccessToken() !== who) return;
   // 화면에 알리기 전에 — 이 답을 기다리던 아바타와 게임이 곧바로 기기의 차림을 읽는다
-  if (me?.look) await adoptLook(me.look);
+  if (me) await adoptLook(me.look);
   publish({ isLoaded: true, locked: locked ?? readStoredLocks(), me, isMeLoading: false });
 }
 
-// 아직 아바타를 꾸민 적 없는 기기면 계정의 차림을 내려받는다 — 새 폰에서 로그인해도 같은 아바타가 선다.
-// 이 기기에서 이미 꾸민 차림은 덮지 않는다
-async function adoptLook(look: NonNullable<MeRefresh["look"]>): Promise<void> {
+// 이 기기의 아바타를 로그인한 사람의 것으로 맞춘다 — 새 폰에서도 같은 아바타가 서고, 앞서 로그인했던 사람의 차림이 남지 않는다.
+// 이 기기에서 직접 꾸미고 아직 계정에 올리지 않은 차림은 덮지 않는다(처음 온 사람에게 입힌 아무 차림은 꾸민 것이 아니다)
+async function adoptLook(look: MeRefresh["look"]): Promise<void> {
   const store = new LocalAvatarStore();
-  const record = await store.load();
-  if (!isBlankRecord(record)) return;
-  const adopted = readLook(look);
-  await store.save({ ...record, look: adopted, dressed: true });
+  const { dressed, synced } = await store.load();
+  if (dressed && !synced) return;
+  const blank = emptyAvatarRecord();
+  if (look) await store.save({ ...blank, look: readLook(look), dressed: true, synced: true });
+  else if (synced) await store.save(blank);
 }
 
 function publish(next: RefreshSnapshot): void {

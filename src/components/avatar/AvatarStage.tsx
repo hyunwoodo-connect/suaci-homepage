@@ -154,8 +154,14 @@ export default function AvatarStage() {
 async function pushLook(): Promise<void> {
   if (tokenStore.getAccessToken() === null) return;
   try {
-    const record = await new LocalAvatarStore().load();
-    if (record.look) await refreshApi.saveLook(record.look);
+    const store = new LocalAvatarStore();
+    const { look } = await store.load();
+    if (!look) return;
+    await refreshApi.saveLook(look);
+    // 올리는 사이에 또 갈아입었으면 표시하지 않는다(다음에 닫을 때 다시 올린다)
+    const now = await store.load();
+    const isSame = JSON.stringify(now.look) === JSON.stringify(look);
+    if (isSame) await store.save({ ...now, synced: true });
   } catch {
     // 다음에 옷장을 닫을 때 다시 보낸다
   }

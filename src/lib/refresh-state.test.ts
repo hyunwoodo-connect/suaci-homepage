@@ -62,21 +62,36 @@ describe("loadRefresh", () => {
     expect([refreshSnapshot().me?.points.balance, [...readOwnedItems()]]).toEqual([120, []]);
   });
 
-  it("아바타를 꾸민 적 없는 기기 + 계정의 차림 → 이 기기로 내려받는다", async () => {
+  const ACCOUNT = { ...DEFAULT_LOOK, hand: "bag" };
+  const SYNCED = { v: 1, look: ACCOUNT, dressed: true, synced: true };
+
+  it.each([
+    ["빈 기기", { v: 1, look: null, dressed: false }],
+    ["처음 와서 아무 차림이나 입혀진 기기", { v: 1, look: DEFAULT_LOOK, dressed: false }],
+    ["앞사람의 계정 차림이 남은 기기", { v: 1, look: DEFAULT_LOOK, dressed: true, synced: true }],
+  ] as const)("%s에서 로그인 → 계정의 차림을 내려받는다", async (_, before) => {
     token.value = "t";
-    refreshApi.me.mockResolvedValue({ ...ME, look: DEFAULT_LOOK });
+    await new LocalAvatarStore().save(before);
+    refreshApi.me.mockResolvedValue({ ...ME, look: ACCOUNT });
     await loadRefresh();
-    const record = await new LocalAvatarStore().load();
-    expect(record).toEqual({ v: 1, look: DEFAULT_LOOK, dressed: true });
+    expect(await new LocalAvatarStore().load()).toEqual(SYNCED);
   });
 
-  it("이미 꾸민 기기 → 계정의 차림으로 덮지 않는다", async () => {
+  it("직접 꾸미고 아직 올리지 않은 기기 → 계정의 차림으로 덮지 않는다", async () => {
     token.value = "t";
-    const mine = { v: 1, look: null, dressed: true } as const;
+    const mine = { v: 1, look: DEFAULT_LOOK, dressed: true } as const;
     await new LocalAvatarStore().save(mine);
-    refreshApi.me.mockResolvedValue({ ...ME, look: DEFAULT_LOOK });
+    refreshApi.me.mockResolvedValue({ ...ME, look: ACCOUNT });
     await loadRefresh();
     expect(await new LocalAvatarStore().load()).toEqual(mine);
+  });
+
+  it("앞사람의 계정 차림이 남은 기기 + 차림이 없는 계정 → 비운다", async () => {
+    token.value = "t";
+    await new LocalAvatarStore().save({ v: 1, look: ACCOUNT, dressed: true, synced: true });
+    await loadRefresh();
+    const { look, dressed } = await new LocalAvatarStore().load();
+    expect([look, dressed]).toEqual([null, false]);
   });
 
   it("받는 동안 → 내 것을 받는 중이라고 알린다", async () => {

@@ -17,6 +17,8 @@ export interface AvatarRecord {
   look: AvatarLook | null;
   /** 아바타를 한 번 꾸몄나(꾸미기 전에는 놀이보다 꾸미기가 먼저 뜬다) */
   dressed: boolean;
+  /** 계정에 있는 차림과 같다(내려받았거나 올렸다). 이 기기에서 차림을 바꾸면 지워진다 — 계정의 것이라 다른 사람이 로그인하면 그 사람 것으로 바뀐다 */
+  synced?: true;
 }
 
 /** 아바타 기록을 두는 곳 */
@@ -41,6 +43,7 @@ export function readAvatarRecord(raw: unknown): AvatarRecord {
   if (!isRecord(raw) || raw.v !== RECORD_VERSION) return out;
   if (isRecord(raw.look)) out.look = readLook(raw.look);
   out.dressed = raw.dressed === true;
+  if (raw.synced === true) out.synced = true;
   return out;
 }
 

@@ -208,7 +208,10 @@ export class Wardrobe {
   }
 
   private keep() {
-    this.profile.record.look = { ...this.look };
+    const { record } = this.profile;
+    record.look = { ...this.look };
+    // 이제 이 기기의 차림이다 — 계정에 다시 올릴 때까지
+    delete record.synced;
     this.profile.commit();
   }
 }

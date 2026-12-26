@@ -94,11 +94,11 @@ export class GameFrame {
     parent.append(this.root);
   }
 
-  /** 걸린 시간(초). null 이면 시계를 감춘다(목표 없이 계속 놀 때). 소수 한 자리까지 보인다(기록을 다투므로) — isPrecise 를 false 로 주면 초까지만 */
-  setClock(seconds: number | null, isPrecise = true) {
+  /** 걸린 시간(초). null 이면 시계를 감춘다(목표 없이 계속 놀 때). 소수 한 자리까지 보인다(기록을 다투므로) */
+  setClock(seconds: number | null) {
     this.clock.style.display = seconds === null ? "none" : "block";
     if (seconds === null) return;
-    const text = isPrecise ? preciseClockText(seconds) : clockText(seconds);
+    const text = preciseClockText(seconds);
     if (this.clock.textContent !== text) this.clock.textContent = text;
   }
 
