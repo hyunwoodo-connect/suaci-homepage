@@ -72,11 +72,6 @@ export class Road {
     return view?.top ?? 0;
   }
 
-  /** 떨어져 돌아온 주의 날짜를 도로 붙인다 */
-  mend(week: number) {
-    for (const block of this.weeks.get(week)?.blocks ?? []) block.restore();
-  }
-
   update({ time, dt, at, load, sunk }: RoadFrame) {
     for (const [week, view] of this.weeks) {
       const first = week * DAYS_IN_WEEK;
