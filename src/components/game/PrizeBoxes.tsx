@@ -122,7 +122,7 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
   }
   return (
     <div className="absolute inset-0 flex flex-col items-center bg-paper text-ink">
-      <div className="relative mt-[12dvh] flex size-[min(88vw,420px)] items-center justify-center">
+      <div className="relative mt-[12dvh] flex size-[min(88vw,420px,50dvh)] items-center justify-center">
         {/* 도는 것은 바깥 칸, 두 색으로 찍는 것은 그림 — 필터를 건 채 돌리면 프레임마다 다시 찍는다 */}
         <div className="absolute inset-0 animate-[game-spin_24s_linear_infinite] motion-reduce:animate-none">
           <Image
@@ -149,7 +149,7 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
               type="button"
               aria-label={openLabel}
               onClick={onOpen}
-              className="size-[min(28vw,112px)] animate-[game-drop_0.6s_cubic-bezier(.3,1.4,.5,1)_both] cursor-pointer border-0 bg-transparent p-0 motion-reduce:animate-none"
+              className="size-[min(28vw,112px,22dvh)] animate-[game-drop_0.6s_cubic-bezier(.3,1.4,.5,1)_both] cursor-pointer border-0 bg-transparent p-0 motion-reduce:animate-none"
               style={{ animationDelay: `${0.25 + i * 0.12}s` }}
             >
               <Image
@@ -198,7 +198,7 @@ function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenScene
   const opened = isPopped ? index + 1 : index;
   return (
     <div className="absolute inset-0 flex flex-col items-center bg-paper text-ink">
-      <div className="relative mt-[14dvh] flex size-[min(88vw,400px)] items-center justify-center">
+      <div className="relative mt-[14dvh] flex size-[min(88vw,400px,42dvh)] items-center justify-center">
         {isPopped ? (
           <>
             <div className="absolute inset-0 animate-[game-pop_0.45s_cubic-bezier(.3,1.6,.5,1)_both]">
@@ -297,14 +297,14 @@ interface EndSceneProps {
   onClose(): void;
 }
 
-/** 다 연 뒤: 오늘 받은 포인트와 옷(없으면 그 까닭 한 줄), 다시 하기 · 나가기. 왼쪽 위 닫기는 게임으로 돌아간다 */
+/** 다 연 뒤: 오늘 받은 포인트와 옷(없으면 그 까닭 한 줄), 다시 하기 · 나가기. 왼쪽 위 닫기는 게임으로 돌아간다. 눕힌 폰처럼 낮은 화면에서는 스크롤된다(단추가 잘리지 않게) */
 function EndScene({ titleId, outcome, record, onAgain, onLeave, onClose }: EndSceneProps) {
   const items = outcome.prizes.filter((prize) => prize.kind === "item");
   const earned = earnedPoints(outcome);
   const note = outcomeNote(outcome);
   const isGuestReward = outcome.status === "rewarded" && !outcome.isMember;
   return (
-    <div className="absolute inset-0 flex flex-col bg-paper text-ink">
+    <div className="absolute inset-0 flex flex-col overflow-y-auto bg-paper text-ink">
       <div className="flex h-[50px] shrink-0 items-center px-[4px] pt-[6px]">
         <button
           type="button"
@@ -326,7 +326,7 @@ function EndScene({ titleId, outcome, record, onAgain, onLeave, onClose }: EndSc
           </svg>
         </button>
       </div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-[24px] px-[16px]">
+      <div className="flex flex-1 flex-col items-center justify-center gap-[24px] px-[16px] py-[12px]">
         <h2 id={titleId} className="m-0 text-[56px] leading-none font-medium tracking-[-0.05em]">
           {GAME_LABELS.cleared}
         </h2>
@@ -372,7 +372,7 @@ function EndScene({ titleId, outcome, record, onAgain, onLeave, onClose }: EndSc
           </p>
         ) : null}
       </div>
-      <div className="flex flex-col gap-[4px] px-[16px] pb-[28px]">
+      <div className="flex shrink-0 flex-col gap-[4px] px-[16px] pb-[28px]">
         <button
           type="button"
           onClick={onAgain}
