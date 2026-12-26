@@ -20,6 +20,8 @@ const SPLIT = 0.95,
   HALF_GRAVITY = 4.2;
 /** 알림의 크기(배) */
 const ITEM_SIZE = 0.92;
+/** 반가운 것의 방울에 붙는 하트의 색 */
+const HEART_FILL = "#ff5f8f";
 /** 다 끈 뒤 남은 알림이 스러지는 시간(초) */
 const FADE_SECONDS = 0.28;
 
@@ -312,8 +314,34 @@ function paintShield(): THREE.CanvasTexture {
       to = Math.PI * 1.36;
     pen.arc(half, half, glint, from, to);
     pen.stroke();
+    const badge = { x: size * 0.8, y: size * 0.2, r: size * 0.11 };
+    paintHeart(pen, badge);
   }
   const map = new THREE.CanvasTexture(pad);
   map.colorSpace = THREE.SRGBColorSpace;
   return map;
+}
+
+// 방울 어깨의 작은 하트 — '터뜨려라'가 아니라 '아끼는 것'이라는 표시
+function paintHeart(
+  pen: CanvasRenderingContext2D,
+  { x, y, r }: { x: number; y: number; r: number },
+) {
+  const top = y - r * 0.35,
+    tip = y + r * 1.05,
+    side = r * 2.1,
+    lobe = r * 0.9,
+    waist = y - r * 0.2,
+    crown = top - r * 1.3;
+  pen.beginPath();
+  pen.moveTo(x, tip);
+  const [far, near, close, wide] = [x - side, x - lobe, x + lobe, x + side];
+  pen.bezierCurveTo(far, waist, near, crown, x, top);
+  pen.bezierCurveTo(close, crown, wide, waist, x, tip);
+  pen.closePath();
+  pen.fillStyle = HEART_FILL;
+  pen.fill();
+  pen.lineWidth = r * 0.28;
+  pen.strokeStyle = "#ffffff";
+  pen.stroke();
 }

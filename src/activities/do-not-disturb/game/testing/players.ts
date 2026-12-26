@@ -3,7 +3,7 @@ import { GRAVITY, beginStroke, slashRound, startRound, stepRound } from "../roun
 import { seeded } from "../seeded";
 
 // 판정에 붙여 한 판을 끝까지 노는 사람 모형(테스트만 쓴다). 보고 → 반응하고 → 길을 따라 긋고 → 쉰다.
-// 기록은 화면의 시계처럼 히트스톱까지 더한 시간이다
+// 기록은 판의 시간이다 — 껐을 때의 잠깐 멈춤은 기록에 들지 않는다
 
 /** 사람 하나: 알아보는 데 걸리는 시간·한 획의 시간·획 사이 쉼·손의 흔들림(m)·반가운 것을 알아보고 피할 확률 */
 export interface Player {
@@ -15,6 +15,8 @@ export interface Player {
   seeNice: number;
   /** 묶음이 다 나올 때까지 기다렸다 한 획에 긋는다 */
   isPatient?: boolean;
+  /** 하나씩 누르기만 한다 */
+  isTapper?: boolean;
   /** 보지 않고 아무 데나 긋는다 */
   isWild?: boolean;
 }
@@ -52,6 +54,25 @@ export const NEWBIE: Player = {
   avoid: 0.5,
   seeNice: 0.6,
 };
+/** 아주 느린 손 */
+export const SLOWEST: Player = {
+  react: 1,
+  stroke: 0.4,
+  rest: 0.9,
+  aim: 0.16,
+  avoid: 0.4,
+  seeNice: 0.5,
+};
+/** 긋지 않고 하나씩 콕콕 누르기만 하는 손 */
+export const TAPPER: Player = {
+  react: 0.4,
+  stroke: 0.05,
+  rest: 0.16,
+  aim: 0.04,
+  avoid: 1,
+  seeNice: 1,
+  isTapper: true,
+};
 export const WILD: Player = { ...MACHINE, stroke: 0.12, rest: 0.03, isWild: true };
 
 /** 한 판의 결과 */
@@ -71,27 +92,22 @@ const DT = 1 / 60;
 export function play(
   player: Player,
   seed: number,
-  goal = 70,
+  goal = 120,
   watch?: (round: Round) => void,
 ): Played {
   const round = startRound(goal, seeded(seed)),
     rand = seeded(seed * 7 + 3);
-  let seconds = 0,
-    busy = 0,
+  let busy = 0,
     path: Spot[] | null = null,
     progress = 0,
     last: Spot = { x: 0, y: 0 };
   while (!round.isCleared && round.time < 300) {
     stepRound(round, DT);
     watch?.(round);
-    seconds += DT;
     if (path) {
       progress += DT / player.stroke;
       const here = along(path, progress);
-      for (const event of slashRound(round, last.x, last.y, here.x, here.y)) {
-        if (event.type === "cut") seconds += 0.03 + 0.012 * (Math.min(event.hits, 6) - 1);
-        if (event.type === "oops") seconds += 0.09;
-      }
+      slashRound(round, last.x, last.y, here.x, here.y);
       last = here;
       if (progress >= 1) {
         path = null;
@@ -106,7 +122,7 @@ export function play(
       beginStroke(round);
     }
   }
-  return { seconds, round };
+  return { seconds: round.time, round };
 }
 
 /** 여러 판의 기록(초)을 작은 것부터 */
@@ -150,7 +166,9 @@ function planPath(player: Player, round: Round, rand: () => number): Spot[] | nu
     .filter((item) => !nice.some((other) => isNear(item, other)) || rand() > player.avoid)
     .sort((a, b) => a.x - b.x);
   if (targets.length === 0) return null;
-  const lead = player.stroke * 0.5;
+  if (player.isTapper) targets.length = 1;
+  const lead = player.stroke * 0.5,
+    reach = player.isTapper ? 0.01 : 0.22;
   const wobble = () => gauss(rand) * player.aim;
   const spots = targets.map((item) => ({
     x: item.x + item.vx * lead + wobble(),
@@ -158,7 +176,7 @@ function planPath(player: Player, round: Round, rand: () => number): Spot[] | nu
   }));
   const first = spots[0],
     final = spots[spots.length - 1];
-  return [{ x: first.x - 0.22, y: first.y }, ...spots, { x: final.x + 0.22, y: final.y }];
+  return [{ x: first.x - reach, y: first.y }, ...spots, { x: final.x + reach, y: final.y }];
 }
 
 function gauss(rand: () => number): number {

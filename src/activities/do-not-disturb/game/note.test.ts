@@ -14,10 +14,10 @@ describe("eveningNote", () => {
   });
 
   it("한 획에 여섯 넘게 끄면 → 그 수를 말한다", () => {
-    expect(eveningNote({ ...USUAL, bestCombo: 5 })).toBe("한 획에 5개, 손이 칼이네");
+    expect(eveningNote({ ...USUAL, bestCombo: 7 })).toBe("한 획에 7개, 손이 칼이네");
   });
 
-  it("48초 안에 깨면 → 답장은 내일", () => {
+  it("45초 안에 깨면 → 답장은 내일", () => {
     expect(eveningNote({ ...USUAL, seconds: 41 })).toBe("답장은 내일의 내가 할게요");
   });
 

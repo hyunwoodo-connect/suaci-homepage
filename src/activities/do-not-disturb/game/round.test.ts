@@ -13,10 +13,22 @@ import {
   waveAt,
 } from "./round";
 import { seeded } from "./seeded";
-import { GOOD, MACHINE, MASTER, NEWBIE, USUAL, WILD, median, play, times } from "./testing/players";
+import {
+  GOOD,
+  MACHINE,
+  MASTER,
+  NEWBIE,
+  SLOWEST,
+  TAPPER,
+  USUAL,
+  WILD,
+  median,
+  play,
+  times,
+} from "./testing/players";
 
 const DT = 1 / 60;
-const GOAL = 70;
+const GOAL = 120;
 
 function begin(seed = 1, goal: number | null = GOAL): Round {
   return startRound(goal, seeded(seed));
@@ -26,8 +38,8 @@ function poke(round: Round, item: Item): RoundEvent[] {
   return slashRound(round, item.x - 0.01, item.y, item.x + 0.01, item.y);
 }
 
-function flyUntil(round: Round, isDone: (round: Round) => boolean, limit = 60) {
-  while (!isDone(round) && round.time < limit) stepRound(round, DT);
+function flyUntil(round: Round, isDone: (round: Round) => boolean, events: RoundEvent[] = []) {
+  while (!isDone(round) && round.time < 60) events.push(...stepRound(round, DT));
 }
 
 /** 폰 바로 위에서 손가락을 좌우로 비비기만 한다(lift 초마다 뗐다 댄다). 걸린 시간을 돌려준다 */
@@ -92,7 +104,7 @@ describe("round", () => {
   it("반가운 알림은 처음에 혼자 나온다 — 그 전에는 긋는 것만 익힌다", () => {
     let seenAlone: boolean | null = null,
       cutsBefore = 0;
-    const { round } = play(MACHINE, 3, 70, (now) => {
+    const { round } = play(MACHINE, 3, GOAL, (now) => {
       const nice = now.items.find((item) => item.isNice);
       if (!nice || seenAlone !== null) return;
       seenAlone = now.items.length === 1 && now.queue.length === 0;
@@ -103,7 +115,7 @@ describe("round", () => {
     expect(cutsBefore).toBeGreaterThan(5);
   });
 
-  it("한 획에 넷을 끄면 덤 하나", () => {
+  it("한 획에 셋을 끄면 덤 하나, 다섯이면 하나 더", () => {
     const round = begin();
     round.items = [0, 1, 2, 3, 4].map((i) => ({
       ...round.items[0],
@@ -113,8 +125,8 @@ describe("round", () => {
     beginStroke(round);
     const events = slashRound(round, -1, 1.95, 1, 1.95);
     const bonuses = events.map((e) => (e.type === "cut" ? e.bonus : -1));
-    expect(bonuses).toEqual([0, 0, 0, 1, 0]);
-    expect(round.count).toBe(6);
+    expect(bonuses).toEqual([0, 0, 1, 0, 1]);
+    expect(round.count).toBe(7);
     expect(round.bestCombo).toBe(5);
   });
 
@@ -130,7 +142,7 @@ describe("round", () => {
     expect(events[0]).toMatchObject({ type: "cut", hits: 1, bonus: 0 });
   });
 
-  it("반가운 것을 그으면 셋이 되돌아가고 그 획은 끊긴다", () => {
+  it("반가운 것을 그으면 꺼 둔 수가 되돌아가고 그 획은 끊긴다", () => {
     const round = begin();
     const first = round.items[0];
     round.count = 10;
@@ -196,7 +208,7 @@ describe("round", () => {
       { ...first, id: 12, x: 0.4 },
       { ...first, id: 13, y: 1.2, kind: "parcel", isNice: true },
     ];
-    round.queue = [{ kind: "mail", land: 0, lift: 0.5, after: 0.1 }];
+    round.queue = [{ kind: "mail", land: 0, lift: 0.5, drop: 0, after: 0.1 }];
     slashRound(round, -1, 1.95, 0, 1.95);
     expect(round.isCleared).toBe(true);
     expect(round.items).toHaveLength(0);
@@ -207,7 +219,7 @@ describe("round", () => {
     const round = begin();
     const first = round.items[0];
     round.count = GOAL - 1;
-    round.strokeHits = 3;
+    round.strokeHits = 2;
     round.strokeAt = round.time;
     round.items = [first];
     poke(round, first);
@@ -226,8 +238,10 @@ describe("round", () => {
   });
 
   it("갈수록 빨리 나온다", () => {
-    expect(rateAt(40)).toBeGreaterThan(rateAt(0) * 1.6);
-    expect(rateAt(500)).toBe(rateAt(100));
+    expect(rateAt(40)).toBeGreaterThan(rateAt(0) * 1.4);
+    // 느린 손도 2분 안에 깨게, 뒤로 갈수록 더 가파르게 오른다
+    expect(rateAt(70) - rateAt(50)).toBeGreaterThan((rateAt(40) - rateAt(20)) * 3);
+    expect(rateAt(900)).toBe(rateAt(600));
   });
 
   it("묶음을 빨리 다 끄면 다음 묶음이 앞당겨 나온다", () => {
@@ -253,7 +267,7 @@ describe("round", () => {
     const order = (seed: number) => {
       const sizes: string[] = [];
       let waves = 0;
-      play(MACHINE, seed, 70, (now) => {
+      play(MACHINE, seed, GOAL, (now) => {
         if (now.waves === waves) return;
         waves = now.waves;
         // 묶음의 첫 알림은 그 프레임에 이미 튀어나와 있다
@@ -265,39 +279,49 @@ describe("round", () => {
       return sizes.slice(0, 20).join(" ");
     };
     expect(order(1)).toBe(order(2));
-    expect(waveAt(6)).toEqual([0, 1]);
+    expect(waveAt(4)).toEqual([0, 1]);
   });
 
-  it("처음 나오는 반가운 알림은 날고 있는 일 알림이 없을 때 혼자 나온다", () => {
+  it("처음 나오는 반가운 알림은 나는 내내 혼자다 — 무엇인지 볼 틈이 있다", () => {
     for (let seed = 1; seed <= 8; seed += 1) {
-      let around = -1;
-      play(USUAL, seed, 70, (now) => {
+      let first = -1,
+        around = 0;
+      play(USUAL, seed, GOAL, (now) => {
         const nice = now.items.find((item) => item.isNice);
-        if (around < 0 && nice) around = now.items.length - 1;
+        if (first < 0 && nice) first = nice.id;
+        if (nice && nice.id === first) around = Math.max(around, now.items.length - 1);
       });
+      expect(first).toBeGreaterThan(0);
       expect(around).toBe(0);
     }
   });
 
-  it("같은 씨앗이면 누가 어떻게 놀아도 같은 알림이 같은 자리로 난다", () => {
-    const flights = (player: typeof MACHINE) => {
+  it("같은 씨앗·같은 손이면 같은 판이 되풀이된다", () => {
+    const flights = () => {
       const seen = new Map<number, string>();
-      play(player, 11, 70, (now) => {
+      play(USUAL, 11, GOAL, (now) => {
         for (const item of now.items)
           if (!seen.has(item.id)) seen.set(item.id, `${item.kind}:${item.vx.toFixed(3)}`);
       });
-      return [...seen.entries()].filter(([id]) => id <= 40);
+      return [...seen.entries()];
     };
-    expect(flights(MACHINE)).toEqual(flights(USUAL));
+    expect(flights()).toEqual(flights());
   });
 
   it("30초 안에는 어떤 요령으로도 못 깬다 — 나온 수의 상한에 덤을 다 얹어도 목표에 못 미친다", () => {
-    // 덤은 넷에 하나가 가장 많다(그은 수의 0.25배)
-    const most = Math.floor(capAt(30)) * 1.25;
+    // 덤은 다섯에 둘이 가장 많다(그은 수의 0.4배)
+    const most = Math.floor(capAt(30)) * 1.4;
     expect(most).toBeLessThan(GOAL);
     const over: number[] = [];
+    let launched = 0;
+    const seen = new Set<number>();
     play(MACHINE, 5, 999, (now) => {
-      if (now.time < 60 && now.spawned > capAt(now.time) + 1) over.push(now.time);
+      for (const item of now.items) {
+        if (item.isNice || seen.has(item.id)) continue;
+        seen.add(item.id);
+        launched += 1;
+      }
+      if (now.time < 60 && launched > capAt(now.time) + 1) over.push(now.time);
     });
     expect(over).toHaveLength(0);
   });
@@ -310,24 +334,93 @@ describe("round", () => {
     const good = times(GOOD),
       usual = times(USUAL),
       newbie = times(NEWBIE);
-    expect(usual[0]).toBeGreaterThan(45);
-    expect(median(usual)).toBeLessThan(70);
+    expect(usual[0]).toBeGreaterThan(42);
+    expect(median(usual)).toBeLessThan(62);
     expect(median(good)).toBeLessThanOrEqual(median(usual) * 0.75);
     expect(median(newbie)).toBeGreaterThan(median(usual));
-    expect(median(newbie)).toBeLessThan(100);
+    expect(median(newbie)).toBeLessThan(85);
   });
 
-  it("마구 긋기도 폰 위 비비기도 보통 사람보다 오래 걸린다", () => {
+  it("아주 느린 손도 2분 안에 깬다", () => {
+    const slowest = times(SLOWEST);
+    expect(slowest[slowest.length - 1]).toBeLessThan(110);
+  });
+
+  it("콕콕 누르기만 해서는 긋는 손을 못 따라간다 — 한 획에 여럿을 꿰어야 덤이 붙는다", () => {
+    const taps = median(times(TAPPER)),
+      good = median(times(GOOD));
+    expect(taps).toBeGreaterThan(good + 3);
+  });
+
+  it("씨앗이 달라도 같은 손의 기록은 5초 넘게 벌어지지 않는다", () => {
+    const good = times(GOOD);
+    expect(good[good.length - 1] - good[0]).toBeLessThan(5);
+  });
+
+  it("마구 긋기는 보통 사람보다 훨씬 오래 걸리고, 폰 위 비비기도 보통 사람보다 빠르지 않다", () => {
     const usual = median(times(USUAL)),
       wild = times(WILD);
     expect(wild[0]).toBeGreaterThan(45);
     expect(median(wild)).toBeGreaterThan(usual * 1.15);
-    for (const lift of [0.4, 99]) {
-      const rubbed: number[] = [];
-      for (let seed = 1; seed <= 10; seed += 1) rubbed.push(rub(seed, lift));
-      rubbed.sort((a, b) => a - b);
-      expect(median(rubbed)).toBeGreaterThan(usual * 1.15);
+    const rubbed = (lift: number) => {
+      const list: number[] = [];
+      for (let seed = 1; seed <= 10; seed += 1) list.push(rub(seed, lift));
+      return median(list.sort((x, y) => x - y));
+    };
+    // 0.4초마다 떼며 비비면 보통 손만큼, 손을 떼지 않으면 첫 반가운 알림에 획이 끊겨 훨씬 오래
+    expect(rubbed(0.4)).toBeGreaterThan(usual);
+    expect(rubbed(99)).toBeGreaterThan(usual * 1.15);
+  });
+
+  it("끌 것 없는 화면이 길게 이어지지 않는다 — 누구 손이든 빈 틈은 2.5초 안", () => {
+    for (const player of [GOOD, USUAL, NEWBIE]) {
+      let gap = 0,
+        longest = 0;
+      play(player, 21, GOAL, (now) => {
+        // 처음 15초(하나씩 익히고 반가운 것을 혼자 보여 주는 동안)는 빼고 잰다
+        const isBusy = now.time < 15 || now.items.some((item) => !item.isNice);
+        gap = isBusy ? 0 : gap + DT;
+        longest = Math.max(longest, gap);
+      });
+      expect(longest).toBeLessThan(2.5);
     }
+  });
+
+  it("묶음이 정해지면 튀어나오기 전에 폰이 먼저 울린다", () => {
+    const round = begin();
+    const events: RoundEvent[] = [];
+    flyUntil(round, (now) => now.waves > 0, events);
+    expect(events.some((event) => event.type === "buzz")).toBe(true);
+    expect(round.queue.length).toBeGreaterThan(0);
+    expect(round.queue[0].after).toBeGreaterThan(0.3);
+  });
+
+  it("한 획에 넷 이상을 꿰는 일이 흔하다", () => {
+    const { round } = play(USUAL, 4);
+    expect(round.bestCombo).toBeGreaterThanOrEqual(4);
+  });
+
+  it("반가운 것은 나는 내내 일 알림과 떨어져 있다 — 0.4m 안에 드는 순간이 100에 3도 안 된다", () => {
+    let frames = 0,
+      near = 0;
+    for (let seed = 1; seed <= 6; seed += 1)
+      play(USUAL, seed * 17, GOAL, (now) => {
+        frames += 1;
+        const live = now.items.filter((item) => item.age >= 0.26 && item.y > 1),
+          nice = live.filter((item) => item.isNice),
+          work = live.filter((item) => !item.isNice);
+        const isNear = nice.some((a) => work.some((b) => Math.hypot(a.x - b.x, a.y - b.y) < 0.4));
+        if (isNear) near += 1;
+      });
+    expect(near / frames).toBeLessThan(0.03);
+  });
+
+  it("반가운 것은 폰 높이로 내려오면 도착한다 — 다음 묶음의 길목에 남지 않는다", () => {
+    const round = begin(5);
+    const events: RoundEvent[] = [];
+    flyUntil(round, () => events.some((event) => event.type === "safe"), events);
+    const safe = events.find((event) => event.type === "safe");
+    expect(safe && "item" in safe ? safe.item.y : 0).toBeGreaterThan(0.9);
   });
 
   it("꼭대기는 화면 위 단추 줄 밑으로 들어가지 않는다", () => {
@@ -344,8 +437,8 @@ describe("round", () => {
 
   it("튀어나온 알림들은 뭉치지 않는다 — 닿을 수 있게 될 때 서로 떨어져 있다", () => {
     let closest = Infinity;
-    play(MASTER, 9, 70, (now) => {
-      const fresh = now.items.filter((item) => item.age > 0.26 && item.age < 0.6);
+    play(USUAL, 9, GOAL, (now) => {
+      const fresh = now.items.filter((item) => item.age > 0.26 && item.y > 1);
       for (const a of fresh)
         for (const b of fresh)
           if (a.id < b.id) closest = Math.min(closest, Math.hypot(a.x - b.x, a.y - b.y));

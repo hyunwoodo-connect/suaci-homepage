@@ -22,8 +22,16 @@ import { BLADE_EDGE, HALO } from "./palette";
 import { Reactions } from "./react";
 import { Room } from "./room";
 import type { Round, RoundEvent } from "./round";
-import { HOVER_Y, beginStroke, idleRound, slashRound, startRound, stepRound } from "./round";
-import { seeded } from "./seeded";
+import {
+  HOVER_Y,
+  PHONE_Y,
+  beginStroke,
+  idleRound,
+  slashRound,
+  startRound,
+  stepRound,
+} from "./round";
+import { firstPlay, roundSeed, seeded } from "./seeded";
 import { Shapes } from "./shapes";
 import { PLANE_Z, Stage } from "./stage";
 
@@ -45,8 +53,6 @@ const AIM_LOW = 0.7,
 /** 시연하는 손이 긋는 높이: 떠 있는 첫 알림을 비스듬히 가로지른다 */
 const SWIPE_FROM_Y = HOVER_Y - 0.2,
   SWIPE_TO_Y = HOVER_Y + 0.2;
-/** 판마다 같은 차례를 내는 씨앗 */
-const ROUND_SEED = 20261226;
 /** 반가운 알림을 알려 주는 말이 떠 있는 시간(초) */
 const NICE_TIP_SECONDS = 4;
 
@@ -73,6 +79,8 @@ export class Game {
   private phaseTime = 0;
   private isGoalOn = true;
   private startedAt: number | null = null;
+  /** 판 번호 — 화면을 열 때마다 다른 데서 시작해, 다시 열어도 같은 판이 되풀이되지 않는다 */
+  private plays = firstPlay();
   /** 지금 긋는 획의 마지막 자리(판 위, m). 긋고 있지 않으면 null */
   private last: { x: number; y: number } | null = null;
   private readonly point = { x: 0, y: 0 };
@@ -205,8 +213,11 @@ export class Game {
   /* ─── 내부 ─────────────────────────── */
 
   private newRound(goal: number | null): Round {
-    // 판마다 같은 알림이 같은 차례로 난다 — 기록은 운이 아니라 손이 정한다
-    const rand = seeded(ROUND_SEED);
+    // 판마다 다른 알림이 다른 자리로 난다(묶음의 차례와 크기는 같다 — 기록은 운이 아니라 손이 정한다)
+    this.plays += 1;
+    const today = new Date(),
+      seed = roundSeed(today, this.plays),
+      rand = seeded(seed);
     const round = startRound(goal, rand, this.stage.reach);
     round.ceiling = this.stage.ceiling;
     return round;
@@ -299,6 +310,11 @@ export class Game {
       this.finish();
       return;
     }
+    if (event.type === "buzz") {
+      // 곧 튀어나온다: 폰에서 물결이 먼저 번진다
+      this.fx.ring(0, PHONE_Y, BLADE_EDGE, 0.5);
+      return;
+    }
     this.reactions?.handle(event);
     if (event.type === "oops") this.blade.setDull(true);
     if (event.type === "spawn" && event.item.isNice && this.niceTipUntil === null) {
@@ -359,13 +375,13 @@ export class Game {
     const { hero, reactions, round } = this;
     if (!hero || !reactions) return;
     this.phaseTime += dt;
-    // 껐을 때의 잠깐 멈춤: 판의 시간만 서고 손가락의 자국은 계속 따라온다
+    // 껐을 때의 잠깐 멈춤은 그림에만 건다(갈라진 조각이 그 자리에 붙들린다). 판과 시계는 서지 않는다 — 움직임을 줄인 화면과 같은 기록이 나오게
     const isFrozen = reactions.freeze > 0;
     reactions.freeze = isFrozen ? reactions.freeze - dt : 0;
     const worldDt = isFrozen ? 0 : dt;
     if (this.phase === "ready") idleRound(round, this.phaseTime);
     if (this.phase === "play") {
-      const events = stepRound(round, worldDt);
+      const events = stepRound(round, dt);
       for (const event of events) this.react(event);
     }
     if (this.phase === "ending") this.end();
