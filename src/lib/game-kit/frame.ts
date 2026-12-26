@@ -94,11 +94,11 @@ export class GameFrame {
     parent.append(this.root);
   }
 
-  /** 걸린 시간(초). null 이면 시계를 감춘다(목표 없이 계속 놀 때) */
-  setClock(seconds: number | null) {
+  /** 걸린 시간(초). null 이면 시계를 감춘다(목표 없이 계속 놀 때). isPrecise 면 소수 한 자리까지(기록을 다투는 판) */
+  setClock(seconds: number | null, isPrecise = false) {
     this.clock.style.display = seconds === null ? "none" : "block";
     if (seconds === null) return;
-    const text = clockText(seconds);
+    const text = isPrecise ? preciseClockText(seconds) : clockText(seconds);
     if (this.clock.textContent !== text) this.clock.textContent = text;
   }
 
@@ -107,8 +107,8 @@ export class GameFrame {
     this.tip.style.opacity = isShown ? "1" : "0";
   }
 
-  /** 끝 화면: 라임이 (화면 높이의 fromY% 에서) 번지고 note 한 줄과 큰 글 title */
-  showEnding(note: string, title: string, fromY = 42) {
+  /** 끝 화면: 라임이 (화면 높이의 fromY% 에서) 번지고 note 한 줄과 큰 글 title. extra 는 그 아래 한 줄(기록 비교 등) */
+  showEnding(note: string, title: string, fromY = 42, extra = "") {
     this.ending.replaceChildren();
     const small = add(this.ending, "div", { fontSize: "20px", fontWeight: "600" });
     small.textContent = note;
@@ -123,6 +123,15 @@ export class GameFrame {
       whiteSpace: "nowrap",
     });
     big.textContent = title;
+    if (extra) {
+      const under = add(this.ending, "div", {
+        marginTop: "14px",
+        fontSize: "17px",
+        fontWeight: "600",
+        fontVariantNumeric: "tabular-nums",
+      });
+      under.textContent = extra;
+    }
     this.ending.style.display = "flex";
     if (REDUCED_MOTION) return;
     const closed = `circle(0% at 50% ${fromY}%)`,
@@ -210,4 +219,11 @@ export function clockText(seconds: number): string {
     minutes = (whole - spare) / 60,
     rest = String(spare).padStart(2, "0");
   return `${minutes}:${rest}`;
+}
+
+/** 초 → 분:초.소수 한 자리(예: 73.46 → 1:13.4) — 버린다(시계가 기록보다 앞서 보이지 않게) */
+export function preciseClockText(seconds: number): string {
+  const scaled = seconds * 10,
+    tenths = Math.floor(scaled) % 10;
+  return `${clockText(seconds)}.${tenths}`;
 }
