@@ -1,20 +1,20 @@
-import { freeCells, kindDeck, startCells } from "./board";
-import type { Note, NoteKind } from "./board";
+import { countNotes, kindDeck, startCells } from "./board";
+import type { Note } from "./board";
 import { bounceOffNote, keepSteep, steerToward } from "./bounce";
 import type { Ball } from "./bounce";
+import { random } from "./state";
+import type { Round, RoundEvent, TornBy } from "./state";
+import { stick, stickDue } from "./supply";
 import {
   BALL_RADIUS,
-  BATCH,
   CEILING,
   CHAIN_GAP,
   COLS,
   EASY_SECONDS,
   EDGE_ANGLE,
   FIRST_BATCH_AT,
-  FREE_BATCH_EVERY,
   GOAL,
   HALF_WIDTH,
-  LAST_BATCH_AT,
   LOST_Y,
   MAX_BALLS,
   MERCY_AT,
@@ -26,73 +26,29 @@ import {
   ROWS,
   SERVE_SECONDS,
   SPEED_FROM,
-  SPEED_RAMP_SECONDS,
+  RALLY_FULL,
+  STEER_MOST,
+  STEER_MOST_LAST,
   SPEED_TO,
   STALE_AFTER,
   TIRED_AT,
   TIRED_EVERY,
   START_NOTES,
   WIDE_SECONDS,
+  IDLE_AFTER,
+  LAST_FEW,
+  STALE_AFTER_LAST,
+  STEER_PER_SECOND,
+  STEER_PER_SECOND_LAST,
+  TWIN_SECONDS,
   WIDE_WIDTH,
 } from "./rules";
 
 // 한 판의 판정. 그림을 모른다 — 공·쿠션·포스트잇의 자리와 일어난 일만 안다.
-// 30초 안에 깰 수 없는 까닭: 뗄 72장 가운데 36장은 놀고 있을 때 두 장씩 더 붙고, 마지막 두 장은 36초에 붙는다.
-// 그 전에는 벽을 다 비워도 뗄 것이 남아 있다
+// 뗄 것의 절반은 놀고 있을 때 두 장씩 더 붙는다: 때가 됐거나 벽이 비어 가면.
+// 벽을 아무리 빨리 비워도 묶음 사이의 틈과 공의 빠르기 때문에 30초 안에는 다 뗄 수 없다(round.test 가 지킨다)
 
-/** 떨어진 까닭: 공에 맞아서 · 옆의 것이 터져서 · 오래 붙어 있다 제풀에 */
-export type TornBy = "ball" | "burst" | "tired";
-
-/** 판에서 일어난 일 — 그리기와 소리가 듣는다 */
-export type RoundEvent =
-  | { type: "launch"; ball: Ball }
-  | { type: "bounce"; ball: Ball; on: "cushion" | "wall" | "ceiling" }
-  | { type: "dent"; note: Note }
-  | { type: "tear"; note: Note; vx: number; vy: number; chain: number; by: TornBy }
-  | { type: "stick"; note: Note; why: "batch" | "redo" }
-  | { type: "split"; ball: Ball }
-  | { type: "wide" }
-  | { type: "narrow" }
-  | { type: "drop"; ball: Ball; isLast: boolean }
-  | { type: "serve"; ball: Ball }
-  | { type: "clear" };
-
-/** 한 판 */
-export interface Round {
-  /** goal: 목표 장수를 떼면 깬다 · free: 깬 뒤 끝없이 */
-  mode: "goal" | "free";
-  /** 첫 공을 쏜 뒤로 흐른 시간 */
-  time: number;
-  isLive: boolean;
-  isCleared: boolean;
-  /** 칸마다 붙은 포스트잇(row * COLS + col) */
-  cells: (Note | null)[];
-  balls: Ball[];
-  paddleX: number;
-  /** 쿠션이 넓어져 있을 남은 시간 */
-  wideLeft: number;
-  /** 뗀 장수(놓치면 줄어든다)와 아직 벽에 붙지 않은 장수 */
-  torn: number;
-  pending: number;
-  nextBatchAt: number;
-  /** 제풀에 떨어질 다음 때 */
-  nextTiredAt: number;
-  /** 새 공을 쏘기까지(공이 없을 때만) */
-  serveLeft: number;
-  /** 마지막으로 맞힌 뒤 흐른 시간 */
-  stale: number;
-  /** 이어서 뗀 수와 그것이 끊기기까지 */
-  chain: number;
-  chainLeft: number;
-  bestChain: number;
-  misses: number;
-  /** 되돌아간 것과 상관없이 떼어 낸 모든 장수 */
-  everTorn: number;
-  deck: NoteKind[];
-  seed: number;
-  nextId: number;
-  events: RoundEvent[];
-}
+export type { Round, RoundEvent, TornBy } from "./state";
 
 /** 판정 한 걸음의 길이(초) — 공이 한 걸음에 제 반지름의 4분의 1을 넘게 가지 않는다 */
 const SUBSTEP = 1 / 240;
@@ -124,6 +80,8 @@ export function startRound(seed: number): Round {
     torn: 0,
     pending: GOAL - START_NOTES,
     nextBatchAt: FIRST_BATCH_AT,
+    lastBatchAt: 0,
+    idle: 0,
     nextTiredAt: TIRED_AT,
     serveLeft: 0,
     stale: 0,
@@ -131,6 +89,9 @@ export function startRound(seed: number): Round {
     chainLeft: 0,
     bestChain: 0,
     misses: 0,
+    rally: 0,
+    hasMoved: false,
+    servedTorn: 0,
     everTorn: 0,
     deck: [],
     seed: seed >>> 0 || 1,
@@ -150,10 +111,10 @@ export function paddleWidth(round: Round): number {
   return round.wideLeft > 0 ? WIDE_WIDTH : PADDLE_WIDTH;
 }
 
-/** 지금 공의 빠르기 — 천천히 오른다 */
-export function speedAt(time: number): number {
-  const passed = time / SPEED_RAMP_SECONDS,
-    t = Math.min(1, passed);
+/** 지금 공의 빠르기 — 안 놓치고 받을수록 오른다(놓치면 반쯤 내려간다) */
+export function ballSpeed(round: Round): number {
+  const kept = round.rally / RALLY_FULL,
+    t = Math.min(1, kept);
   return SPEED_FROM + (SPEED_TO - SPEED_FROM) * t;
 }
 
@@ -164,16 +125,20 @@ export function notesLeft(round: Round): number {
 
 /** 벽에 붙어 있는 장수 */
 export function notesOnWall(round: Round): number {
-  let count = 0;
-  for (const note of round.cells) if (note) count += 1;
-  return count;
+  return countNotes(round.cells);
 }
 
 /** 쿠션을 x 로 옮긴다(벽 안에서) */
 export function movePaddle(round: Round, x: number) {
   const reach = HALF_WIDTH - paddleWidth(round) / 2 + 0.08,
-    inside = Math.max(-reach, x);
-  round.paddleX = Math.min(reach, inside);
+    inside = Math.max(-reach, x),
+    to = Math.min(reach, inside);
+  const moved = to - round.paddleX;
+  if (Math.abs(moved) > 0.01) {
+    round.idle = 0;
+    round.hasMoved = true;
+  }
+  round.paddleX = to;
 }
 
 /** 쿠션 위의 공을 쏜다 — 첫 손길에, 그리고 놓친 뒤에는 저절로 */
@@ -181,7 +146,7 @@ export function launch(round: Round) {
   if (!round.isLive) round.wideLeft = EASY_SECONDS;
   round.isLive = true;
   round.serveLeft = 0;
-  const speed = speedAt(round.time);
+  const speed = ballSpeed(round);
   for (const ball of round.balls) {
     if (!ball.isHeld) continue;
     ball.isHeld = false;
@@ -227,6 +192,7 @@ export function stepRound(round: Round, dt: number): readonly RoundEvent[] {
 function tick(round: Round, h: number) {
   round.time += h;
   round.stale += h;
+  round.idle += h;
   round.chainLeft -= h;
   if (round.chainLeft <= 0) round.chain = 0;
   if (round.wideLeft > 0) {
@@ -238,8 +204,10 @@ function tick(round: Round, h: number) {
     round.wideLeft = 1;
   }
   stickDue(round);
-  if (round.mode === "goal" && !round.isCleared && round.time >= round.nextTiredAt) {
-    round.nextTiredAt += TIRED_EVERY;
+  const isTired = round.time >= round.nextTiredAt && round.idle < IDLE_AFTER;
+  if (round.mode === "goal" && !round.isCleared && isTired) {
+    // 쉬었다 돌아와도 밀린 만큼 한꺼번에 떨어지지 않는다
+    round.nextTiredAt = round.time + TIRED_EVERY;
     const tired = round.cells.find((note) => note !== null);
     if (tired) tear(round, tired, null, "tired");
     if (justCleared(round)) return;
@@ -253,61 +221,26 @@ function tick(round: Round, h: number) {
   const moving = round.balls.slice();
   for (const ball of moving) {
     if (ball.isHeld) continue;
+    if (fade(round, ball, h)) continue;
     moveBall(round, ball, h);
     if (justCleared(round)) return;
   }
 }
 
+// 갈라져 나온 공은 때가 되면 사라진다(마지막 공은 남는다)
+function fade(round: Round, ball: Ball, h: number): boolean {
+  if (ball.left === undefined) return false;
+  ball.left -= h;
+  if (ball.left > 0 || round.balls.length <= 1) return false;
+  const at = round.balls.indexOf(ball);
+  round.balls.splice(at, 1);
+  round.events.push({ type: "fade", ball });
+  return true;
+}
+
 function justCleared(round: Round): boolean {
   const last = round.events[round.events.length - 1];
   return last?.type === "clear";
-}
-
-// 때가 된 포스트잇을 붙인다. 목표가 있을 땐 정해진 장수만, 계속 놀 땐 끝없이
-function stickDue(round: Round) {
-  if (round.isCleared && round.mode === "goal") return;
-  if (round.time < round.nextBatchAt) return;
-  if (round.mode === "free") {
-    const isBare = notesOnWall(round) === 0,
-      count = isBare ? 8 : BATCH;
-    for (let i = 0; i < count; i += 1) {
-      const kind = pickKind(round);
-      stick(round, kind, "batch");
-    }
-    round.nextBatchAt = round.time + FREE_BATCH_EVERY;
-    return;
-  }
-  if (round.pending <= 0) return;
-  const batches = (GOAL - START_NOTES) / BATCH,
-    every = (LAST_BATCH_AT - FIRST_BATCH_AT) / (batches - 1);
-  for (let i = 0; i < BATCH && round.pending > 0; i += 1) {
-    const kind = round.deck[GOAL - round.pending];
-    // 벽이 꽉 찼으면 다음 걸음에 다시 본다
-    if (!stick(round, kind, "batch")) return;
-    round.pending -= 1;
-  }
-  round.nextBatchAt += every;
-}
-
-function pickKind(round: Round): NoteKind {
-  const roll = random(round) * round.deck.length;
-  return round.deck[Math.floor(roll)];
-}
-
-// 빈칸 하나에 붙인다. 빈칸이 없으면 false
-function stick(round: Round, kind: NoteKind, why: "batch" | "redo"): boolean {
-  const free = freeCells(round.cells, round.balls);
-  if (free.length === 0) return false;
-  const roll = random(round) * free.length,
-    at = Math.floor(roll),
-    cell = free[at],
-    col = cell % COLS,
-    row = (cell - col) / COLS;
-  const note: Note = { id: round.nextId, col, row, kind, hp: kind === "urgent" ? 2 : 1 };
-  round.nextId += 1;
-  round.cells[cell] = note;
-  round.events.push({ type: "stick", note, why });
-  return true;
 }
 
 function holdNewBall(round: Round): Ball {
@@ -329,6 +262,8 @@ function carryHeld(round: Round) {
 function serve(round: Round) {
   const ball = holdNewBall(round);
   round.serveLeft = SERVE_SECONDS;
+  round.hasMoved = false;
+  round.servedTorn = 0;
   round.events.push({ type: "serve", ball });
 }
 
@@ -351,18 +286,27 @@ function moveBall(round: Round, ball: Ball, h: number) {
   if (ball.vy < 0) catchBall(round, ball);
   const hit = bounceOffNote(round.cells, ball);
   if (hit) {
-    const speed = speedAt(round.time);
+    const speed = ballSpeed(round);
     keepSteep(ball, speed);
     damage(round, hit, ball, "ball");
   }
   if (ball.y < LOST_Y) lose(round, ball);
 }
 
+// 더 붙을 것 없이 몇 장만 남았다
+function isLastFew(round: Round): boolean {
+  return round.mode === "goal" && round.pending === 0 && notesLeft(round) <= LAST_FEW;
+}
+
 // 벽·천장·쿠션에 튄 뒤: 빠르기를 맞추고, 한참 못 맞혔으면 포스트잇 쪽으로 슬쩍 꺾는다
 function rebound(round: Round, ball: Ball, on: "cushion" | "wall" | "ceiling") {
-  const speed = speedAt(round.time);
-  const overdue = round.stale - STALE_AFTER;
-  if (overdue > 0) steerToward(round.cells, ball, overdue);
+  const speed = ballSpeed(round);
+  // 마지막 몇 장은 더 빨리, 더 많이
+  const isLast = isLastFew(round),
+    overdue = round.stale - (isLast ? STALE_AFTER_LAST : STALE_AFTER),
+    asked = overdue * (isLast ? STEER_PER_SECOND_LAST : STEER_PER_SECOND),
+    limit = isLast ? STEER_MOST_LAST : STEER_MOST;
+  if (overdue > 0) steerToward(round.cells, ball, asked, limit);
   keepSteep(ball, speed);
   round.events.push({ type: "bounce", ball, on });
 }
@@ -378,8 +322,9 @@ function catchBall(round: Round, ball: Ball) {
   const raw = off / half,
     low = Math.max(-1, raw),
     t = Math.min(1, low),
-    angle = t * EDGE_ANGLE,
-    speed = speedAt(round.time);
+    angle = t * EDGE_ANGLE;
+  round.rally += 1;
+  const speed = ballSpeed(round);
   ball.vx = Math.sin(angle) * speed;
   ball.vy = Math.cos(angle) * speed;
   ball.y = PADDLE_Y + BALL_RADIUS;
@@ -397,8 +342,12 @@ function lose(round: Round, ball: Ball) {
   round.misses += 1;
   round.chain = 0;
   round.chainLeft = 0;
-  const spared = MERCY_AT.filter((at) => round.time >= at).length,
-    fine = REDO - spared,
+  const kept = round.rally / 2;
+  round.rally = Math.floor(kept);
+  // 이 공이 나온 뒤로 쿠션을 한 번도 안 움직였으면 그 공이 뗀 것이 다 돌아온다 — 손을 놓고는 못 깬다
+  const isHandsOff = !round.hasMoved,
+    spared = MERCY_AT.filter((at) => round.time >= at).length,
+    fine = isHandsOff ? Math.max(REDO, round.servedTorn) : REDO - spared,
     owed = round.mode === "goal" ? Math.min(fine, round.torn) : REDO;
   for (let i = 0; i < owed; i += 1) {
     if (!stick(round, "plain", "redo")) break;
@@ -421,6 +370,7 @@ function tear(round: Round, note: Note, ball: Ball | null, by: TornBy) {
   round.cells[note.row * COLS + note.col] = null;
   round.torn += 1;
   round.everTorn += 1;
+  round.servedTorn += 1;
   round.chain = round.chainLeft > 0 ? round.chain + 1 : 1;
   round.chainLeft = CHAIN_GAP;
   round.bestChain = Math.max(round.bestChain, round.chain);
@@ -455,7 +405,7 @@ function burst(round: Round, note: Note) {
 
 // 공이 셋으로: 맞힌 공의 양옆으로 둘이 더 나간다
 function split(round: Round, ball: Ball) {
-  const speed = speedAt(round.time);
+  const speed = ballSpeed(round);
   for (const turn of [-SPLIT_ANGLE, SPLIT_ANGLE]) {
     if (round.balls.length >= MAX_BALLS) return;
     const cos = Math.cos(turn),
@@ -467,6 +417,7 @@ function split(round: Round, ball: Ball) {
       vx: ball.vx * cos - ball.vy * sin,
       vy: ball.vx * sin + ball.vy * cos,
       isHeld: false,
+      left: TWIN_SECONDS,
     };
     round.nextId += 1;
     keepSteep(twin, speed);
@@ -476,10 +427,3 @@ function split(round: Round, ball: Ball) {
 }
 
 // 판마다 같은 씨앗이면 같은 판이 되는 난수(mulberry32)
-function random(round: Round): number {
-  round.seed = (round.seed + 0x6d2b79f5) >>> 0;
-  let t = round.seed;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-}

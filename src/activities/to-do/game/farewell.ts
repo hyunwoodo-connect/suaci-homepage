@@ -10,7 +10,7 @@ export interface Recap {
 }
 
 /** 이만큼 이어 떼면 자랑할 만하다 */
-const LONG_CHAIN = 12;
+const LONG_CHAIN = 28;
 /** 이보다 많이 놓쳤으면 그 얘기를 한다 */
 const MANY_MISSES = 5;
 /** 이보다 빨리 깼으면 빠른 것이다(초) */
@@ -26,4 +26,15 @@ export function recapLine({ torn, misses, bestChain, seconds }: Recap): string {
   if (misses >= MANY_MISSES) return `${misses}번 놓쳤지만 어쨌든 다 뗐으니`;
   if (seconds < QUICK) return `${Math.round(seconds)}초 만에 다 뗐으니`;
   return `포스트잇 ${torn}장 다 뗐으니`;
+}
+
+/** 끝 화면의 셋째 줄: 걸린 시간과 내 최고(이 판 전의 것)와의 비교 */
+export function recordLine(seconds: number, best: number | null): string {
+  const mine = `${seconds.toFixed(1)}초`;
+  if (best === null) return `${mine} · 첫 기록`;
+  const gap = best - seconds,
+    ahead = gap.toFixed(1);
+  if (seconds < best) return `${mine} · 내 최고보다 ${ahead}초 빨랐다`;
+  if (seconds === best) return `${mine} · 내 최고와 같다`;
+  return `${mine} · 내 최고 ${best.toFixed(1)}초`;
 }

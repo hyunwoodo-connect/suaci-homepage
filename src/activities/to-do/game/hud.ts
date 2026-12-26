@@ -117,6 +117,10 @@ export class Hud {
     tip.style.bottom = isLow
       ? "calc(14px + env(safe-area-inset-bottom))"
       : "calc(44px + env(safe-area-inset-bottom))";
+    // 낮은 화면에서는 판이 가운데 좁게 선다 — 손짓과 안내 글이 공·쿠션·아바타를 가리지 않게 왼쪽 빈 벽으로
+    tip.style.left = isLow ? "21%" : "50%";
+    this.hint.style.left = isLow ? "21%" : "50%";
+    this.hint.style.top = isLow ? "44%" : "56%";
   }
 
   /** 글 한 조각을 그 자리(px)에 띄운다: 이어 뗀 수(×5)나 다시 붙은 수(+3) */

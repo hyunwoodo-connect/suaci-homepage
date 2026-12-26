@@ -13,8 +13,9 @@ import { cellX, cellY } from "./board";
 import type { Note } from "./board";
 import type { Ball } from "./bounce";
 import { Controls } from "./controls";
-import { PUNCHLINE, recapLine } from "./farewell";
-import { about, buzz, chainRate, lastSpot, paperOf, watchedX } from "./feel";
+import { keepBest, readBest } from "./best";
+import { PUNCHLINE, recapLine, recordLine } from "./farewell";
+import { about, buzz, chainRate, countDown, lastSpot, newRound, paperOf, watchedX } from "./feel";
 import type { HeroAct } from "./hero";
 import { Hero } from "./hero";
 import { Hud } from "./hud";
@@ -22,15 +23,7 @@ import { PAPER, TRIM } from "./palette";
 import { Props } from "./props";
 import { Room } from "./room";
 import type { Round, RoundEvent, TornBy } from "./round";
-import {
-  freeRound,
-  launch,
-  movePaddle,
-  notesLeft,
-  paddleWidth,
-  startRound,
-  stepRound,
-} from "./round";
+import { freeRound, launch, movePaddle, notesLeft, paddleWidth, stepRound } from "./round";
 import { GOAL, PADDLE_Y } from "./rules";
 import { Sheets } from "./sheets";
 import { Stage } from "./stage";
@@ -90,6 +83,7 @@ export class Game {
   private pace = 1;
   /** 카메라가 다가갈 자리(마지막 한 장) */
   private focus: { x: number; y: number } | null = null;
+  private recordText = "";
   private hasTossed = false;
   private isEndingShown = false;
   private isFinished = false;
@@ -276,7 +270,7 @@ export class Game {
     if (redone > 0) this.showRedo(redone);
     if (this.isGoalOn && this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.frame.setClock(seconds);
+      this.hud.frame.setClock(seconds, true);
     }
     if (this.phase === "ending") this.end();
     this.paint(hero, dt, slowed);
@@ -289,6 +283,7 @@ export class Game {
     if (event.type === "tear") this.tear(event.note, event);
     if (event.type === "stick") this.stick(event.note, event.why === "redo");
     if (event.type === "split") this.split(event.ball);
+    if (event.type === "fade") this.bits.puff(event.ball.x, event.ball.y, BALL_Z, 4, 0.07);
     if (event.type === "wide" || event.type === "narrow") this.resize(event.type === "wide", hero);
     if (event.type === "drop") this.drop(event.ball, event.isLast);
     if (event.type === "clear") this.finish();
@@ -410,17 +405,19 @@ export class Game {
     if (this.phase !== "play" || !this.isGoalOn) return;
     const started = this.startedAt ?? performance.now(),
       elapsed = performance.now() - started,
-      seconds = elapsed / 1000,
       tenths = elapsed / 100;
     this.startedAt = null;
-    this.hud.frame.setClock(seconds);
     this.hud.setLeft(0);
     this.slowLeft = SLOW_SECONDS;
     this.slumpLeft = 0;
     this.go("ending");
     this.sounds.play("win");
     buzz(80);
-    const record = Math.round(tenths) / 10;
+    const record = Math.round(tenths) / 10,
+      best = readBest();
+    this.hud.frame.setClock(record, true);
+    this.recordText = recordLine(record, best);
+    keepBest(record);
     this.host.onClear({ seconds: record });
   }
 
@@ -438,7 +435,7 @@ export class Game {
       const { misses, bestChain } = this.round,
         seconds = this.round.time,
         note = recapLine({ torn: GOAL, misses, bestChain, seconds });
-      this.hud.frame.showEnding(note, PUNCHLINE, 30);
+      this.hud.frame.showEnding(note, PUNCHLINE, 30, this.recordText);
     }
     if (this.isFinished || this.phaseTime < ENDING_AFTER + ENDING_SECONDS) return;
     this.isFinished = true;
@@ -482,14 +479,3 @@ export class Game {
 }
 
 /* ─── 내부 ─────────────────────────── */
-
-function newRound(): Round {
-  const any = Math.random() * 0x7fffffff,
-    seed = Math.floor(any);
-  return startRound(seed);
-}
-
-function countDown(left: number, dt: number): number {
-  const rest = left - dt;
-  return Math.max(0, rest);
-}

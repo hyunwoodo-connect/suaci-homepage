@@ -42,6 +42,13 @@ const HALF_DECK: readonly (readonly [NoteKind, number])[] = [
   ["burst", 2],
 ];
 
+/** 붙어 있는 장수 */
+export function countNotes(cells: readonly (Note | null)[]): number {
+  let count = 0;
+  for (const note of cells) if (note) count += 1;
+  return count;
+}
+
 /** 칸의 가운데(m) */
 export function cellX(col: number): number {
   return (col - (COLS - 1) / 2) * CELL_WIDTH;

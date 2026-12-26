@@ -11,7 +11,6 @@ import {
   ROW0_Y,
   ROWS,
   STEER_MOST,
-  STEER_PER_SECOND,
 } from "./rules";
 
 // 공이 튀는 셈: 포스트잇에 부딪히기, 너무 눕지 않게 세우기, 헛돌 때 포스트잇 쪽으로 꺾기
@@ -25,6 +24,8 @@ export interface Ball {
   vy: number;
   /** 쿠션 위에 얹혀 있다(쏘기 전) */
   isHeld: boolean;
+  /** 갈라져 나온 공이 사라지기까지(초). 없으면 사라지지 않는다 */
+  left?: number;
 }
 
 /** 공이 포스트잇에 닿았으면 튕기고 그 포스트잇을 돌려준다(한 걸음에 한 장) */
@@ -72,8 +73,13 @@ export function keepSteep(ball: Ball, speed: number) {
   ball.vx = Math.sqrt(across) * side;
 }
 
-/** 가장 가까운 포스트잇 쪽으로 꺾는다. overdue: 헛돈 시간(초) — 길수록 많이 꺾인다 */
-export function steerToward(cells: readonly (Note | null)[], ball: Ball, overdue: number) {
+/** 가장 가까운 포스트잇 쪽으로 꺾는다. asked: 꺾고 싶은 각(rad) — 헛돈 시간이 길수록 크다 */
+export function steerToward(
+  cells: readonly (Note | null)[],
+  ball: Ball,
+  asked: number,
+  limit = STEER_MOST,
+) {
   let target: Note | null = null,
     nearest = Infinity;
   for (const note of cells) {
@@ -90,8 +96,7 @@ export function steerToward(cells: readonly (Note | null)[], ball: Ball, overdue
     dy = cellY(target.row) - ball.y,
     wanted = Math.atan2(dy, dx),
     going = Math.atan2(ball.vy, ball.vx),
-    asked = overdue * STEER_PER_SECOND,
-    most = Math.min(STEER_MOST, asked);
+    most = Math.min(limit, asked);
   let turn = wanted - going;
   while (turn > Math.PI) turn -= Math.PI * 2;
   while (turn < -Math.PI) turn += Math.PI * 2;

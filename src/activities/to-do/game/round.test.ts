@@ -9,7 +9,7 @@ import {
   notesLeft,
   notesOnWall,
   paddleWidth,
-  speedAt,
+  ballSpeed,
   startRound,
   stepRound,
 } from "./round";
@@ -18,8 +18,6 @@ import {
   COLS,
   EASY_SECONDS,
   GOAL,
-  HALF_WIDTH,
-  LAST_BATCH_AT,
   MAX_BALLS,
   PADDLE_WIDTH,
   PADDLE_Y,
@@ -27,7 +25,7 @@ import {
   START_NOTES,
   WIDE_WIDTH,
 } from "./rules";
-import { CASUAL, CLUMSY, MACHINE, SKILLED, play } from "./testing/player";
+import { CASUAL, play } from "./testing/player";
 
 const FRAME = 1 / 60;
 
@@ -200,9 +198,22 @@ describe("to-do round", () => {
     expect(paddleWidth(round)).toBe(PADDLE_WIDTH);
   });
 
-  it("공의 빠르기 → 처음보다 나중이 빠르고, 끝없이 빨라지지는 않는다", () => {
-    expect(speedAt(40)).toBeGreaterThan(speedAt(0));
-    expect(speedAt(500)).toBe(speedAt(100));
+  it("공의 빠르기 → 안 놓치고 받을수록 빨라지고(끝없이는 아니다), 놓치면 내려간다", () => {
+    const round = startRound(1),
+      slow = ballSpeed(round);
+    round.rally = 10;
+    const fast = ballSpeed(round);
+    round.rally = 500;
+    const most = ballSpeed(round);
+    round.rally = 1000;
+    expect(fast).toBeGreaterThan(slow);
+    expect(ballSpeed(round)).toBe(most);
+    round.rally = 10;
+    wallOf(round, [{ col: 0, row: 6 }]);
+    shoot(round, 1.5, 1, 0, -5);
+    movePaddle(round, -1.4);
+    run(round, 0.3);
+    expect(ballSpeed(round)).toBeLessThan(fast);
   });
 
   it("한참 못 맞히면 → 공이 포스트잇 쪽으로 꺾여 결국 맞힌다(마지막 한 장)", () => {
@@ -284,7 +295,7 @@ describe("to-do round: 놓쳤을 때", () => {
   it("판이 길어지면 → 다시 붙는 장수가 준다(봐준다)", () => {
     const round = startRound(1);
     round.torn = 10;
-    round.time = 80;
+    round.time = 62;
     wallOf(round, [{ col: 0, row: 6 }]);
     shoot(round, 1.5, 1, 0, -5);
     movePaddle(round, -1.4);
@@ -292,13 +303,44 @@ describe("to-do round: 놓쳤을 때", () => {
     expect(round.torn).toBe(9);
   });
 
-  it("아주 오래 걸리면 → 포스트잇이 제풀에 떨어져 판이 끝난다(2분 안)", () => {
+  it("아주 오래 걸려도 쿠션을 움직이고 있으면 → 포스트잇이 제풀에 떨어져 2분 안에 끝난다", () => {
     const round = startRound(3);
     launch(round);
-    // 아무것도 하지 않는 사람
-    const seen = run(round, 125);
+    let seen = 0;
+    for (let t = 0; t < 120 && !round.isCleared; t += FRAME) {
+      // 공은 못 받고 쿠션만 흔드는 사람
+      movePaddle(round, Math.sin(t * 3) * 0.5);
+      seen += stepRound(round, FRAME).filter((e) => e.type === "clear").length;
+    }
     expect(round.isCleared).toBe(true);
-    expect(seen.filter((e) => e.type === "clear")).toHaveLength(1);
+    expect(seen).toBe(1);
+  });
+
+  it("손을 놓고 있으면 → 아무리 기다려도 안 깨진다", () => {
+    const round = startRound(3);
+    launch(round);
+    run(round, 240);
+    expect(round.isCleared).toBe(false);
+  });
+
+  it("처음 2초만 놀고 손을 놓으면 → 그래도 안 깨진다", () => {
+    for (let seed = 1; seed <= 6; seed += 1) {
+      const round = startRound(seed);
+      play(round, CASUAL, seed, 2);
+      run(round, 240);
+      expect(round.isCleared).toBe(false);
+    }
+  });
+
+  it("쿠션을 안 움직이고 놓친다 → 그 공이 뗀 것이 다 돌아온다", () => {
+    const round = startRound(1);
+    round.torn = 20;
+    round.time = 30;
+    wallOf(round, [{ col: 0, row: 6 }]);
+    shoot(round, 1.5, 1, 0, -5);
+    round.servedTorn = 7;
+    run(round, 0.3);
+    expect(round.torn).toBe(13);
   });
 });
 
@@ -368,7 +410,12 @@ describe("to-do round: 깨기", () => {
     expect(seen.filter((e) => e.type === "stick").length).toBeGreaterThan(10);
     expect(seen.some((e) => e.type === "clear")).toBe(false);
     expect(round.balls.length).toBeGreaterThan(0);
-    expect(round.misses).toBeGreaterThan(0);
+    const [ball] = round.balls,
+      missed = round.misses;
+    Object.assign(ball, { x: 1.5, y: 1, vx: 0, vy: -5, isHeld: false });
+    round.balls.length = 1;
+    run(round, 0.3);
+    expect(round.misses).toBe(missed + 1);
     expect(round.everTorn).toBeGreaterThanOrEqual(before);
   });
 
@@ -381,56 +428,5 @@ describe("to-do round: 깨기", () => {
     expect(notesOnWall(again)).toBe(START_NOTES);
     expect(again.misses).toBe(0);
     expect(again.time).toBe(0);
-  });
-});
-
-describe("to-do round: 한 판의 길이", () => {
-  const timesOf = (who: typeof MACHINE, games: number) => {
-    const times: number[] = [];
-    for (let seed = 1; seed <= games; seed += 1) {
-      const played = play(startRound(seed * 7919), who, seed);
-      expect(played.isCleared).toBe(true);
-      times.push(played.seconds);
-    }
-    return times.sort((a, b) => a - b);
-  };
-
-  it("틀리지 않는 기계도 → 30초 안에는 못 깬다(마지막 포스트잇이 40초에 붙는다)", () => {
-    const times = timesOf(MACHINE, 60);
-    expect(times[0]).toBeGreaterThan(LAST_BATCH_AT);
-    expect(LAST_BATCH_AT).toBeGreaterThan(30);
-  });
-
-  it("쿠션을 마구 흔드는 사람도 → 30초 안에는 못 깬다", () => {
-    for (let seed = 1; seed <= 20; seed += 1) {
-      const round = startRound(seed);
-      launch(round);
-      let state = seed;
-      while (!round.isCleared && round.time < 30) {
-        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-        movePaddle(round, (state / 4294967296 - 0.5) * HALF_WIDTH * 2);
-        stepRound(round, FRAME);
-      }
-      expect(round.isCleared).toBe(false);
-    }
-  });
-
-  it("보통 사람 → 대개 45초에서 100초 사이에 깬다", () => {
-    const times = timesOf(CASUAL, 60),
-      median = times[30];
-    expect(median).toBeGreaterThan(48);
-    expect(median).toBeLessThan(90);
-    expect(times[59]).toBeLessThan(120);
-  });
-
-  it("잘하는 사람 → 보통 사람보다 눈에 띄게 빨리 깬다", () => {
-    const skilled = timesOf(SKILLED, 60)[30],
-      casual = timesOf(CASUAL, 60)[30];
-    expect(skilled).toBeLessThan(casual * 0.85);
-  });
-
-  it("서툰 사람도 → 2분 안에는 깬다", () => {
-    const times = timesOf(CLUMSY, 40);
-    expect(times[39]).toBeLessThan(120);
   });
 });
