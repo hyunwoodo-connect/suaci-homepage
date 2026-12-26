@@ -16,6 +16,15 @@ export interface Spot {
 const MOON_ICON =
   '<svg viewBox="0 0 24 24" width="SIZE" height="SIZE" aria-hidden="true"><path d="M20.5 14.6A8.8 8.8 0 019.4 3.5a8.9 8.9 0 1011.1 11.1z" fill="currentColor"/></svg>';
 // 긋는 손: 검지를 편 손
+/** 이보다 낮은 화면은 가로로 든 폰이다(px) */
+const LOW_SCREEN = 480;
+/** 공용 틀이 안내를 두는 높이 */
+const TIP_BOTTOM = "calc(44px + env(safe-area-inset-bottom))";
+/** 켜진 스위치가 머무는 높이(px, 화면 위에서)와 올라가기 전에 가운데 머무는 시간(ms) */
+const SWITCH_REST = 82,
+  SWITCH_HOLD = 640;
+/** 낮은 화면에서 켜진 스위치가 머무는 자리(px): 수 표시의 왼쪽 옆, 같은 줄 */
+const SWITCH_BESIDE = { x: -128, y: 26 };
 const HAND_ICON =
   '<svg viewBox="0 0 48 60" width="46" height="58" aria-hidden="true"><path d="M17 31V9a5 5 0 0110 0v15l11.200 2.600A6 6 0 0143 32.500V42c0 8-6 14-14 14h-3c-5 0-8.500-2-11.500-6L6.500 38.500a4.200 4.200 0 016.800-4.900z" fill="LIME" stroke="INK" stroke-width="3.2" stroke-linejoin="round"/></svg>'
     .replace("LIME", LIME)
@@ -246,7 +255,18 @@ export class Hud {
         { duration: 520, easing: "cubic-bezier(.5,0,.2,1)" },
       );
     }
+    this.settle();
     this.frame.after(SWITCH_MS, onDone);
+  }
+
+  /** 화면 크기에 맞춘다: 낮은 화면(가로로 든 폰)에서는 아래 안내를 왼쪽 구석으로 — 가운데의 아바타와 폰을 덮지 않게 */
+  layout() {
+    const isLow = this.root.clientHeight < LOW_SCREEN;
+    style(this.frame.tip, {
+      left: isLow ? "16px" : "50%",
+      bottom: isLow ? "calc(14px + env(safe-area-inset-bottom))" : TIP_BOTTOM,
+      transform: isLow ? "none" : "translateX(-50%)",
+    });
   }
 
   /** 끝 화면·스위치·말풍선·손을 모두 거둔다(한 번 더, 계속 놀기) */
@@ -255,6 +275,8 @@ export class Hud {
     // 기다리던 일을 거두면 떠 있던 딱지를 지울 손이 없다
     for (const chip of this.chips) chip.remove();
     this.chips.clear();
+    for (const move of this.toggle.getAnimations()) move.cancel();
+    this.toggle.style.transform = "";
     this.toggle.style.display = "none";
     this.say("", null);
     this.showSwipe(null);
@@ -268,6 +290,28 @@ export class Hud {
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  // 켜진 스위치는 작아지며 위의 수 표시 아래로 올라간다 — 창밖의 달을 가리지 않게
+  private settle() {
+    const isLow = this.root.clientHeight < LOW_SCREEN,
+      from = this.root.clientHeight * 0.3,
+      // 가로로 든 폰은 창이 수 표시 바로 밑이라, 수 표시 옆으로 비킨다
+      top = isLow ? SWITCH_BESIDE.y : SWITCH_REST,
+      aside = isLow ? SWITCH_BESIDE.x : 0,
+      rise = top - from,
+      rest = `translate(${aside}px, ${rise}px) scale(.4)`;
+    if (REDUCED_MOTION) {
+      this.toggle.style.transform = rest;
+      return;
+    }
+    const frames = [{ transform: "none" }, { transform: rest }];
+    this.toggle.animate(frames, {
+      duration: 360,
+      delay: SWITCH_HOLD,
+      easing: "cubic-bezier(.5,0,.2,1)",
+      fill: "forwards",
+    });
+  }
 
   // 화면 밖으로 잘리지 않게(위의 단추 줄 아래, 양옆 12px 안)
   private keepInside(at: Spot, width: number, height: number): Spot {

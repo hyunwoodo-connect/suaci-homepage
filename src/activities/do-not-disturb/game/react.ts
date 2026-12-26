@@ -8,13 +8,16 @@ import type { Fx } from "./fx";
 import type { Hero } from "./hero";
 import type { Hud, Spot } from "./hud";
 import type { NiceKind } from "./kinds";
-import { BLADE_EDGE, HALO } from "./palette";
+import { BLADE_EDGE, HALO, MISSED } from "./palette";
 import type { Item, RoundEvent } from "./round";
+import { EXIT_Y } from "./round";
 import type { Stage } from "./stage";
 
 // 판에서 일어난 일을 눈과 귀로 돌려준다. 껐을 때는 갈라짐·조각·고리·빛줄기·소리·잠깐 멈춤·화면 밀림이 같이 오고,
 // 한 획에 이어 끌수록 소리가 한 음씩 오르고 더 세게 터진다. 반가운 것을 그으면 전혀 다른 반응이 온다
 
+/** 놓친 알림의 물결이 번지는 높이(m) */
+const MISS_Y = EXIT_Y + 0.12;
 /** 소리판의 열쇠 */
 type SoundKey = keyof (typeof SOUNDS)["volumes"];
 
@@ -164,5 +167,7 @@ export class Reactions {
     const rate = 0.9 + Math.random() * 0.25;
     sounds.play("buzz", rate);
     hero.startle(0.9);
+    // 떨어진 자리에 물결 한 번 — 놓친 것이 눈에도 보이게
+    this.parts.fx.ring(item.x, MISS_Y, MISSED, 0.55);
   }
 }

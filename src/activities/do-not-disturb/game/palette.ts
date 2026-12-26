@@ -45,8 +45,8 @@ export const CHAT = "#3fa9ff",
   DOT = "#ffffff",
   BADGE = "#ff3d55";
 /** 반가운 알림: 튀김옷·뼈·상자·테이프·하트, 둘레의 금빛 고리 */
-export const CRUST = "#f2a23a",
-  CRUST_DARK = "#d9822b",
+export const CRUST = "#ffc64d",
+  CRUST_DARK = "#e89a2e",
   BONE = "#fff4de",
   CARTON = "#e0a56b",
   TAPE = "#fff1cf",
@@ -61,3 +61,6 @@ export const BLADE = "#ffffff",
 export const BACKDROP = "#3a3192";
 /** 폰 뒷면의 카메라 구멍 */
 export const PHONE_LENS = "#2a2f6b";
+/** 놓친 알림이 떨어진 자리의 물결, 반가운 것을 감싼 방울 */
+export const MISSED = "#a59cf0",
+  SHIELD = "#fff6cf";

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 import type { Kind } from "./kinds";
-import { CUT_FACE, CUT_FACE_NICE, HALO } from "./palette";
+import { CUT_FACE, CUT_FACE_NICE, SHIELD } from "./palette";
 import type { Item } from "./round";
 import type { Shapes } from "./shapes";
 import { PLANE_Z } from "./stage";
@@ -10,7 +10,7 @@ import { PLANE_Z } from "./stage";
 // 안쪽 면을 밝은 한 색으로 칠해 속이 꽉 찬 단면처럼 보인다
 
 /** 튀어나오며 커지는 시간·조각이 사라지기까지(초) */
-const POP_SECONDS = 0.2,
+const POP_SECONDS = 0.26,
   HALF_SECONDS = 0.62;
 /** 한꺼번에 날 수 있는 조각의 수(알림 일곱 개 분) */
 const HALVES = 14;
@@ -27,7 +27,8 @@ const FADE_SECONDS = 0.28;
 interface View {
   holder: THREE.Group;
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  halo: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>;
+  /** 반가운 것을 감싼 방울 — '그어라'가 아니라 '지켜 주는 것'으로 읽히게 */
+  halo: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   /** 스러지는 중이면 남은 시간(초), 아니면 -1 */
   fade: number;
   wait: number;
@@ -53,8 +54,15 @@ export class Flock {
     vertexColors: true,
     roughness: 0.26,
   });
-  private readonly haloShape = new THREE.TorusGeometry(0.3, 0.02, 8, 40);
-  private readonly haloMaterial = new THREE.MeshBasicMaterial({ color: HALO });
+  private readonly haloShape = new THREE.CircleGeometry(0.4, 40);
+  private readonly haloMap = paintShield();
+  // 다른 알림에 가려지지 않게 늘 맨 위에 그린다
+  private readonly haloMaterial = new THREE.MeshBasicMaterial({
+    map: this.haloMap,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
   private readonly views = new Map<number, View>();
   private readonly spare: View[] = [];
   private readonly fading: View[] = [];
@@ -145,6 +153,7 @@ export class Flock {
   dispose() {
     this.material.dispose();
     this.haloShape.dispose();
+    this.haloMap.dispose();
     this.haloMaterial.dispose();
     for (const half of this.halves) {
       half.mesh.material.dispose();
@@ -169,6 +178,7 @@ export class Flock {
     const mesh = new THREE.Mesh(this.shapes.of("chat"), this.material);
     mesh.castShadow = true;
     const halo = new THREE.Mesh(this.haloShape, this.haloMaterial);
+    halo.renderOrder = 12;
     holder.add(mesh, halo);
     this.root.add(holder);
     return { holder, mesh, halo, fade: -1, wait: 0 };
@@ -271,3 +281,39 @@ export const SHARD_COLORS: Readonly<Record<Kind, readonly string[]>> = {
   parcel: ["#e0a56b", "#fff1cf", "#e0a56b"],
   heart: ["#ff6fa5", "#ffd0e2", "#ff6fa5"],
 };
+
+/* ─── 내부 ─────────────────────────── */
+
+// 비눗방울: 속은 옅고 테두리가 밝고, 왼쪽 위에 빛이 한 점 맺힌다
+function paintShield(): THREE.CanvasTexture {
+  const size = 256,
+    half = size / 2;
+  const pad = document.createElement("canvas");
+  pad.width = size;
+  pad.height = size;
+  const pen = pad.getContext("2d");
+  if (pen) {
+    const tint = new THREE.Color(SHIELD),
+      rgb = `${Math.round(tint.r * 255)},${Math.round(tint.g * 255)},${Math.round(tint.b * 255)}`;
+    const body = pen.createRadialGradient(half, half, 0, half, half, half);
+    body.addColorStop(0, `rgba(${rgb},0.06)`);
+    body.addColorStop(0.72, `rgba(${rgb},0.2)`);
+    body.addColorStop(0.9, `rgba(${rgb},0.95)`);
+    body.addColorStop(0.96, `rgba(${rgb},0.95)`);
+    body.addColorStop(1, `rgba(${rgb},0)`);
+    pen.fillStyle = body;
+    pen.fillRect(0, 0, size, size);
+    pen.strokeStyle = "rgba(255,255,255,0.95)";
+    pen.lineWidth = 9;
+    pen.lineCap = "round";
+    pen.beginPath();
+    const glint = half * 0.7,
+      from = Math.PI * 1.08,
+      to = Math.PI * 1.36;
+    pen.arc(half, half, glint, from, to);
+    pen.stroke();
+  }
+  const map = new THREE.CanvasTexture(pad);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}

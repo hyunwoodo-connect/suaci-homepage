@@ -1,7 +1,9 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
+import { recordLine, recordText } from "@/lib/game-labels";
 import { fetchCast } from "@/lib/game-kit/fetch";
+import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
@@ -21,6 +23,7 @@ import { Reactions } from "./react";
 import { Room } from "./room";
 import type { Round, RoundEvent } from "./round";
 import { HOVER_Y, beginStroke, idleRound, slashRound, startRound, stepRound } from "./round";
+import { seeded } from "./seeded";
 import { Shapes } from "./shapes";
 import { PLANE_Z, Stage } from "./stage";
 
@@ -42,6 +45,8 @@ const AIM_LOW = 0.7,
 /** 시연하는 손이 긋는 높이: 떠 있는 첫 알림을 비스듬히 가로지른다 */
 const SWIPE_FROM_Y = HOVER_Y - 0.2,
   SWIPE_TO_Y = HOVER_Y + 0.2;
+/** 판마다 같은 차례를 내는 씨앗 */
+const ROUND_SEED = 20261226;
 /** 반가운 알림을 알려 주는 말이 떠 있는 시간(초) */
 const NICE_TIP_SECONDS = 4;
 
@@ -121,6 +126,8 @@ export class Game {
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
       this.round.reach = this.stage.reach;
+      this.round.ceiling = this.stage.ceiling;
+      this.hud.layout();
       if (this.phase === "ready") this.showSwipe();
       if (this.hero) this.stage.render();
     });
@@ -198,7 +205,11 @@ export class Game {
   /* ─── 내부 ─────────────────────────── */
 
   private newRound(goal: number | null): Round {
-    return startRound(goal, Math.random, this.stage.reach);
+    // 판마다 같은 알림이 같은 차례로 난다 — 기록은 운이 아니라 손이 정한다
+    const rand = seeded(ROUND_SEED);
+    const round = startRound(goal, rand, this.stage.reach);
+    round.ceiling = this.stage.ceiling;
+    return round;
   }
 
   private restart(goal: number | null) {
@@ -213,6 +224,8 @@ export class Game {
     this.flock.clear();
     this.fx.clear();
     this.blade.cut();
+    this.blade.setDull(false);
+    this.room.reset();
     this.reactions?.reset();
     this.hero?.reset();
     this.hud.setTip("쓱 그어서 꺼요");
@@ -238,6 +251,7 @@ export class Game {
     this.stage.toField(x, y, this.point);
     this.last = { ...this.point };
     beginStroke(this.round);
+    this.blade.setDull(false);
     this.blade.touch(this.point.x, this.point.y, true);
     // 닿은 그 프레임에 손끝에서 작은 고리가 번진다(획은 움직여야 보이므로)
     this.fx.ring(this.point.x, this.point.y, BLADE_EDGE, 0.45);
@@ -249,7 +263,7 @@ export class Game {
     const { last } = this;
     if (!last || this.phase !== "play") return;
     this.stage.toField(x, y, this.point);
-    if (!this.round.isBladeBroken) this.blade.touch(this.point.x, this.point.y, false);
+    this.blade.touch(this.point.x, this.point.y, false);
     this.slash(last.x, last.y, this.point.x, this.point.y);
     last.x = this.point.x;
     last.y = this.point.y;
@@ -267,6 +281,7 @@ export class Game {
     const from = where === "right" ? 0 : -side,
       to = where === "left" ? 0 : side;
     beginStroke(this.round);
+    this.blade.setDull(false);
     for (let i = 0; i <= 8; i += 1) {
       const x = from + ((to - from) * i) / 8;
       this.blade.touch(x, this.aimY, i === 0);
@@ -285,7 +300,7 @@ export class Game {
       return;
     }
     this.reactions?.handle(event);
-    if (event.type === "oops") this.blade.cut();
+    if (event.type === "oops") this.blade.setDull(true);
     if (event.type === "spawn" && event.item.isNice && this.niceTipUntil === null) {
       this.niceTipUntil = this.round.time + NICE_TIP_SECONDS;
       this.hud.setTip("반가운 건 그냥 둬요");
@@ -297,11 +312,11 @@ export class Game {
     const started = this.startedAt ?? performance.now();
     const elapsed = performance.now() - started;
     this.startedAt = null;
-    const seconds = elapsed / 1000,
-      tenths = elapsed / 100;
+    const seconds = recordSeconds(elapsed);
     this.hud.frame.setClock(seconds);
-    const record = Math.round(tenths) / 10;
-    this.host.onClear({ seconds: record });
+    // 이번 기록을 적기 전의 내 최고와 견준다
+    const before = this.host.best();
+    this.host.onClear({ seconds });
     this.last = null;
     this.go("hush");
     this.flock.hush();
@@ -309,20 +324,21 @@ export class Game {
     this.sounds.play("win");
     this.hero?.toss();
     if (!REDUCED_MOTION) this.stage.zoom(1);
-    const { cuts, oops, missed, bestCombo } = this.round;
+    const { oops, missed, bestCombo } = this.round;
     const note = eveningNote({ seconds, oops, missed, bestCombo });
     this.hud.switchOn(() => {
       this.go("ending");
-      this.ending = { note, cuts };
+      this.ending = { note, title: recordText(seconds), extra: recordLine(seconds, before) ?? "" };
     });
   }
 
-  private ending: { note: string; cuts: number } | null = null;
+  private ending: { note: string; title: string; extra: string } | null = null;
 
   private end() {
     if (!this.isEndingShown && this.phaseTime > ENDING_AFTER && this.ending) {
       this.isEndingShown = true;
-      this.hud.frame.showEnding(this.ending.note, "방해 금지", 30);
+      const { note, title, extra } = this.ending;
+      this.hud.frame.showEnding(note, title, 30, extra);
     }
     if (this.isFinished || this.phaseTime < ENDING_AFTER + ENDING_SECONDS) return;
     this.isFinished = true;

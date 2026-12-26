@@ -7,6 +7,8 @@ import { PLANE_Z } from "./stage";
 // 점마다 가운데 둘(흰색)과 바깥 둘(투명한 하늘색)을 두어 가장자리가 번진다
 
 /** 자국에 남기는 점의 수와, 점 하나가 남아 있는 시간(초) */
+/** 끊긴 획의 색 */
+const DULL = "#6f6a9c";
 const POINTS = 28,
   LIFE = 0.26;
 /** 점마다 꼭짓점 넷: 자리(3칸)·색(4칸)의 길이, 면을 잇는 마지막 꼭짓점 */
@@ -116,6 +118,13 @@ export class Blade {
       lastY = y;
     }
     this.positions.needsUpdate = true;
+  }
+
+  /** 반가운 것을 그어 끊긴 획은 손을 뗄 때까지 흐린 자국만 남긴다 — 입력이 씹힌 것이 아니라 끊긴 것이다 */
+  setDull(isDull: boolean) {
+    const tint = isDull ? DULL : "#ffffff";
+    this.mesh.material.color.set(tint);
+    this.mesh.material.opacity = isDull ? 0.55 : 1;
   }
 
   /** 치운다 */

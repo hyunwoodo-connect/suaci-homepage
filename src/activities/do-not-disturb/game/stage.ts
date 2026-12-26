@@ -13,7 +13,12 @@ export const PLANE_Z = 0.55;
 /** 화각과, 어떤 화면에서도 들어와야 하는 판의 너비·높이(m) */
 const FOV = 26,
   MIN_WIDTH = 1.62,
-  MIN_HEIGHT = 3.02;
+  MIN_HEIGHT = 3.2;
+/** 화면 위 단추 줄의 아래 끝(px), 알림이 떨어질 자리와 화면 옆 가장자리 사이(px) — 가장자리 쓸기(뒤로 가기)와 겹치지 않게 */
+const HUD_PIXELS = 66,
+  EDGE_PIXELS = 48;
+/** 떨어질 자리에서 알림의 반너비만큼 더 안쪽으로(m) */
+const EDGE_ROOM = 0.06;
 /** 화면 아래 끝의 높이(m) — 발밑 바닥이 조금 보인다 */
 const BOTTOM = -0.2;
 /** 알림이 퍼지는 반너비의 범위(m) */
@@ -32,6 +37,8 @@ export class Stage {
   width = MIN_WIDTH;
   height = MIN_HEIGHT;
   reach = REACH_MIN;
+  /** 화면 위 단추 줄의 아래 끝이 판에서 얼마나 높은가(m) — 알림의 꼭대기가 그 밑으로 들어가지 않게 */
+  ceiling = MIN_HEIGHT;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly reflection: THREE.Texture;
   private readonly sky = new THREE.HemisphereLight(0xd9d2ff, 0xffb48a, 0.72);
@@ -93,8 +100,10 @@ export class Stage {
     const tall = MIN_WIDTH / aspect;
     this.height = Math.max(MIN_HEIGHT, tall);
     this.width = this.height * aspect;
-    const side = this.width / 2 - 0.16;
+    const perPixel = this.height / pixelsHigh,
+      side = this.width / 2 - EDGE_PIXELS * perPixel - EDGE_ROOM;
     this.reach = THREE.MathUtils.clamp(side, REACH_MIN, REACH_MAX);
+    this.ceiling = BOTTOM + this.height - HUD_PIXELS * perPixel;
     this.camera.aspect = aspect;
     this.place();
   }

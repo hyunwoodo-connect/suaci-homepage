@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import type { Item, Round, RoundEvent } from "./round";
-import { OOPS_LOSS, beginStroke, rateAt, slashRound, startRound, stepRound } from "./round";
+import { isNice } from "./kinds";
+import {
+  OOPS_LOSS,
+  beginStroke,
+  capAt,
+  rateAt,
+  slashRound,
+  startRound,
+  stepRound,
+  waveAt,
+} from "./round";
 import { seeded } from "./seeded";
+import { GOOD, MACHINE, MASTER, NEWBIE, USUAL, WILD, median, play, times } from "./testing/players";
 
 const DT = 1 / 60;
 const GOAL = 70;
@@ -19,52 +30,27 @@ function flyUntil(round: Round, isDone: (round: Round) => boolean, limit = 60) {
   while (!isDone(round) && round.time < limit) stepRound(round, DT);
 }
 
-/** 판을 끝까지 논다: 한 프레임마다 play 가 긋는다. 걸린 시간(초)을 돌려준다 */
-function playUntilClear(round: Round, play: (round: Round) => void, limit = 600): number {
-  while (!round.isCleared && round.time < limit) {
+/** 폰 바로 위에서 손가락을 좌우로 비비기만 한다(lift 초마다 뗐다 댄다). 걸린 시간을 돌려준다 */
+function rub(seed: number, lift: number): number {
+  const round = begin(seed);
+  beginStroke(round);
+  slashRound(round, -0.3, 1.9, 0.3, 2.0);
+  let phase = 0,
+    held = 0,
+    lastX = 0;
+  while (!round.isCleared && round.time < 240) {
     stepRound(round, DT);
-    play(round);
+    phase += DT * 4 * Math.PI * 2;
+    held += DT;
+    if (held > lift && round.time - round.strokeAt > 0.5) {
+      beginStroke(round);
+      held = 0;
+    }
+    const x = Math.sin(phase) * 0.3;
+    slashRound(round, lastX, 1.4, x, 1.4);
+    lastX = x;
   }
   return round.time;
-}
-
-/** 다 아는 손: 꺼야 할 것이 닿을 수 있게 되자마자 하나도 안 놓치고, 덤이 가장 많게 다섯씩 끊어 긋는다 */
-function allKnowing(round: Round) {
-  for (const item of [...round.items]) {
-    if (item.isNice || round.isCleared) continue;
-    const isRisky = round.items.some(
-      (other) => other.isNice && Math.hypot(other.x - item.x, other.y - item.y) < 0.2,
-    );
-    if (isRisky) continue;
-    if (round.strokeHits >= 5) beginStroke(round);
-    poke(round, item);
-  }
-}
-
-/**
- * 사람 모형: 떠 있는 것 하나가 꼭대기에 이르면 그때 보이는 것들을 한 획에 긋는다.
- * 일 알림은 skill 만큼만 맞히고, 반가운 것은 clumsy 만큼 같이 그어 버린다
- */
-function human(seed: number, skill: number, clumsy: number) {
-  const rand = seeded(seed + 99),
-    seen = new Set<number>();
-  return (round: Round) => {
-    const fresh = round.items.filter((item) => !seen.has(item.id) && item.age > 0.35);
-    if (!fresh.some((item) => item.vy < 0.6)) return;
-    beginStroke(round);
-    for (const item of fresh.sort((a, b) => a.x - b.x)) {
-      seen.add(item.id);
-      if (round.isCleared || round.isBladeBroken) continue;
-      const isHit = item.isNice ? rand() < clumsy : rand() < skill;
-      if (isHit) poke(round, item);
-    }
-  };
-}
-
-/** 마구 긋는 손: 쉬지 않고 판 전체를 가로세로로 긋는다 */
-function flail(round: Round) {
-  beginStroke(round);
-  for (let y = 0.2; y < 3; y += 0.2) slashRound(round, -2, y, 2, y);
 }
 
 describe("round", () => {
@@ -103,16 +89,21 @@ describe("round", () => {
     expect(round.count).toBe(0);
   });
 
-  it("첫 8초에는 반가운 알림이 나오지 않는다", () => {
-    const round = begin(3);
-    const kinds: boolean[] = [];
-    while (round.time < 7.9)
-      for (const e of stepRound(round, DT)) if (e.type === "spawn") kinds.push(e.item.isNice);
-    expect(kinds.length).toBeGreaterThan(4);
-    expect(kinds.every((isNice) => !isNice)).toBe(true);
+  it("반가운 알림은 처음에 혼자 나온다 — 그 전에는 긋는 것만 익힌다", () => {
+    let seenAlone: boolean | null = null,
+      cutsBefore = 0;
+    const { round } = play(MACHINE, 3, 70, (now) => {
+      const nice = now.items.find((item) => item.isNice);
+      if (!nice || seenAlone !== null) return;
+      seenAlone = now.items.length === 1 && now.queue.length === 0;
+      cutsBefore = now.cuts;
+    });
+    expect(round.isCleared).toBe(true);
+    expect(seenAlone).toBe(true);
+    expect(cutsBefore).toBeGreaterThan(5);
   });
 
-  it("한 획에 셋을 끄면 덤 하나, 다섯이면 하나 더", () => {
+  it("한 획에 넷을 끄면 덤 하나", () => {
     const round = begin();
     round.items = [0, 1, 2, 3, 4].map((i) => ({
       ...round.items[0],
@@ -122,8 +113,8 @@ describe("round", () => {
     beginStroke(round);
     const events = slashRound(round, -1, 1.95, 1, 1.95);
     const bonuses = events.map((e) => (e.type === "cut" ? e.bonus : -1));
-    expect(bonuses).toEqual([0, 0, 1, 0, 1]);
-    expect(round.count).toBe(7);
+    expect(bonuses).toEqual([0, 0, 0, 1, 0]);
+    expect(round.count).toBe(6);
     expect(round.bestCombo).toBe(5);
   });
 
@@ -192,16 +183,31 @@ describe("round", () => {
     const events = slashRound(round, -1, 1.95, 1, 1.95);
     expect(events.map((e) => e.type)).toEqual(["cut", "clear"]);
     expect(round.count).toBe(GOAL);
-    expect(round.items).toHaveLength(2);
     expect(slashRound(round, -1, 1.95, 1, 1.95)).toHaveLength(0);
     expect(stepRound(round, DT)).toHaveLength(0);
+  });
+
+  it("목표를 채우면 날던 알림도 나오려던 알림도 판에서 사라진다 — 방해 금지가 켜졌는데 다시 뜨지 않는다", () => {
+    const round = begin();
+    const first = round.items[0];
+    round.count = GOAL - 1;
+    round.items = [
+      { ...first, id: 11, x: -0.4 },
+      { ...first, id: 12, x: 0.4 },
+      { ...first, id: 13, y: 1.2, kind: "parcel", isNice: true },
+    ];
+    round.queue = [{ kind: "mail", land: 0, lift: 0.5, after: 0.1 }];
+    slashRound(round, -1, 1.95, 0, 1.95);
+    expect(round.isCleared).toBe(true);
+    expect(round.items).toHaveLength(0);
+    expect(round.queue).toHaveLength(0);
   });
 
   it("덤으로 목표를 넘어도 수는 목표에서 멈춘다", () => {
     const round = begin();
     const first = round.items[0];
     round.count = GOAL - 1;
-    round.strokeHits = 2;
+    round.strokeHits = 3;
     round.strokeAt = round.time;
     round.items = [first];
     poke(round, first);
@@ -210,7 +216,11 @@ describe("round", () => {
 
   it("끝없이 놀 때는 깨지 않는다", () => {
     const round = begin(2, null);
-    playUntilClear(round, allKnowing, 90);
+    while (round.time < 80) {
+      stepRound(round, DT);
+      beginStroke(round);
+      for (const item of [...round.items]) if (!item.isNice && item.age > 0.3) poke(round, item);
+    }
     expect(round.isCleared).toBe(false);
     expect(round.count).toBeGreaterThan(GOAL);
   });
@@ -220,53 +230,136 @@ describe("round", () => {
     expect(rateAt(500)).toBe(rateAt(100));
   });
 
-  it("30초 안에는 어떤 요령으로도 못 깬다 — 나온 수와 덤의 상한이 목표에 못 미친다", () => {
-    let spawned = 1;
-    for (let t = 0; t < 30; t += DT) spawned += rateAt(t) * DT;
-    // 덤은 다섯에 둘이 가장 많다
-    const most = Math.ceil(spawned) * 1.4;
+  it("묶음을 빨리 다 끄면 다음 묶음이 앞당겨 나온다", () => {
+    const untilNext = (isCut: boolean) => {
+      const round = begin();
+      if (isCut) poke(round, round.items[0]);
+      flyUntil(round, (now) => now.waves > 0);
+      return round.time;
+    };
+    expect(untilNext(true)).toBeLessThan(untilNext(false) * 0.5);
+  });
+
+  it("놓쳐서 빈 판은 재촉하지 않는다", () => {
+    const round = begin();
+    flyUntil(round, (now) => now.waves > 0);
+    const since = round.time;
+    flyUntil(round, (now) => now.waves > 1);
+    // 저절로 차는 빠르기로만: 알림 하나에 1초를 넘게 기다린다
+    expect(round.time - since).toBeGreaterThan(1);
+  });
+
+  it("묶음의 차례는 판마다 같다 — 기록이 운에 달리지 않는다", () => {
+    const order = (seed: number) => {
+      const sizes: string[] = [];
+      let waves = 0;
+      play(MACHINE, seed, 70, (now) => {
+        if (now.waves === waves) return;
+        waves = now.waves;
+        // 묶음의 첫 알림은 그 프레임에 이미 튀어나와 있다
+        const fresh = now.items.filter((item) => item.age < DT * 1.5).map((item) => item.kind),
+          kinds = [...fresh, ...now.queue.map((queued) => queued.kind)],
+          nice = kinds.filter((kind) => isNice(kind)).length;
+        sizes.push(`${kinds.length - nice}+${nice}`);
+      });
+      return sizes.slice(0, 20).join(" ");
+    };
+    expect(order(1)).toBe(order(2));
+    expect(waveAt(6)).toEqual([0, 1]);
+  });
+
+  it("처음 나오는 반가운 알림은 날고 있는 일 알림이 없을 때 혼자 나온다", () => {
+    for (let seed = 1; seed <= 8; seed += 1) {
+      let around = -1;
+      play(USUAL, seed, 70, (now) => {
+        const nice = now.items.find((item) => item.isNice);
+        if (around < 0 && nice) around = now.items.length - 1;
+      });
+      expect(around).toBe(0);
+    }
+  });
+
+  it("같은 씨앗이면 누가 어떻게 놀아도 같은 알림이 같은 자리로 난다", () => {
+    const flights = (player: typeof MACHINE) => {
+      const seen = new Map<number, string>();
+      play(player, 11, 70, (now) => {
+        for (const item of now.items)
+          if (!seen.has(item.id)) seen.set(item.id, `${item.kind}:${item.vx.toFixed(3)}`);
+      });
+      return [...seen.entries()].filter(([id]) => id <= 40);
+    };
+    expect(flights(MACHINE)).toEqual(flights(USUAL));
+  });
+
+  it("30초 안에는 어떤 요령으로도 못 깬다 — 나온 수의 상한에 덤을 다 얹어도 목표에 못 미친다", () => {
+    // 덤은 넷에 하나가 가장 많다(그은 수의 0.25배)
+    const most = Math.floor(capAt(30)) * 1.25;
     expect(most).toBeLessThan(GOAL);
+    const over: number[] = [];
+    play(MACHINE, 5, 999, (now) => {
+      if (now.time < 60 && now.spawned > capAt(now.time) + 1) over.push(now.time);
+    });
+    expect(over).toHaveLength(0);
   });
 
-  it("다 아는 손도 30초를 넘겨야 깬다", () => {
-    for (let seed = 1; seed <= 20; seed += 1) {
-      const seconds = playUntilClear(begin(seed), allKnowing);
-      expect(seconds).toBeGreaterThan(33);
-      expect(seconds).toBeLessThan(56);
+  it("기계처럼 완벽한 손도 31초를 넘겨야 깬다", () => {
+    for (const player of [MACHINE, MASTER]) expect(times(player)[0]).toBeGreaterThan(31);
+  });
+
+  it("실력이 기록에 실린다 — 잘하는 사람은 보통의 0.75배 안에 깬다", () => {
+    const good = times(GOOD),
+      usual = times(USUAL),
+      newbie = times(NEWBIE);
+    expect(usual[0]).toBeGreaterThan(45);
+    expect(median(usual)).toBeLessThan(70);
+    expect(median(good)).toBeLessThanOrEqual(median(usual) * 0.75);
+    expect(median(newbie)).toBeGreaterThan(median(usual));
+    expect(median(newbie)).toBeLessThan(100);
+  });
+
+  it("마구 긋기도 폰 위 비비기도 보통 사람보다 오래 걸린다", () => {
+    const usual = median(times(USUAL)),
+      wild = times(WILD);
+    expect(wild[0]).toBeGreaterThan(45);
+    expect(median(wild)).toBeGreaterThan(usual * 1.15);
+    for (const lift of [0.4, 99]) {
+      const rubbed: number[] = [];
+      for (let seed = 1; seed <= 10; seed += 1) rubbed.push(rub(seed, lift));
+      rubbed.sort((a, b) => a - b);
+      expect(median(rubbed)).toBeGreaterThan(usual * 1.15);
     }
   });
 
-  it("보통 사람은 한 판에 55~100초, 잘하는 사람은 40~60초", () => {
-    const usual: number[] = [],
-      good: number[] = [];
-    for (let seed = 1; seed <= 20; seed += 1) {
-      usual.push(playUntilClear(begin(seed), human(seed, 0.72, 0.22)));
-      good.push(playUntilClear(begin(seed), human(seed, 0.95, 0.03)));
+  it("꼭대기는 화면 위 단추 줄 밑으로 들어가지 않는다", () => {
+    const round = begin(4);
+    round.ceiling = 2.4;
+    let top = 0;
+    while (round.time < 40) {
+      stepRound(round, DT);
+      for (const item of round.items) top = Math.max(top, item.y);
     }
-    const mean = (list: number[]) => list.reduce((sum, value) => sum + value, 0) / list.length;
-    expect(Math.min(...usual)).toBeGreaterThan(45);
-    expect(mean(usual)).toBeGreaterThan(55);
-    expect(Math.max(...usual)).toBeLessThan(100);
-    expect(mean(good)).toBeGreaterThan(40);
-    expect(mean(good)).toBeLessThan(60);
-    expect(mean(good)).toBeLessThan(mean(usual) * 0.88);
+    expect(top).toBeLessThan(2.4 - 0.25);
+    expect(top).toBeGreaterThan(1.7);
   });
 
-  it("마구 긋기만 하면 보통 사람보다 오래 걸린다", () => {
-    for (let seed = 1; seed <= 10; seed += 1) {
-      const wild = playUntilClear(begin(seed), flail),
-        usual = playUntilClear(begin(seed), human(seed, 0.72, 0.22));
-      expect(wild).toBeGreaterThan(usual);
-      expect(wild).toBeGreaterThan(45);
-    }
+  it("튀어나온 알림들은 뭉치지 않는다 — 닿을 수 있게 될 때 서로 떨어져 있다", () => {
+    let closest = Infinity;
+    play(MASTER, 9, 70, (now) => {
+      const fresh = now.items.filter((item) => item.age > 0.26 && item.age < 0.6);
+      for (const a of fresh)
+        for (const b of fresh)
+          if (a.id < b.id) closest = Math.min(closest, Math.hypot(a.x - b.x, a.y - b.y));
+    });
+    expect(closest).toBeGreaterThan(0.15);
   });
 
   it("한 묶음의 떨어질 자리는 서로 겹치지 않는다 — 반가운 것만 피해 그을 길이 늘 있다", () => {
-    const round = begin(7);
+    const round = begin(7, null);
     let closest = Infinity,
       crowds = 0;
     while (round.time < 60) {
       stepRound(round, DT);
+      for (const item of [...round.items]) if (!item.isNice && item.age > 0.3) poke(round, item);
       const lands = round.queue.map((queued) => queued.land).sort((a, b) => a - b);
       if (lands.length >= 3) crowds += 1;
       for (let i = 1; i < lands.length; i += 1)

@@ -100,6 +100,12 @@ export class Room {
     return this.cozy;
   }
 
+  /** 다시 저녁으로(판을 새로 시작할 때) */
+  reset() {
+    this.night = 0;
+    this.cozy = 0;
+  }
+
   /** 치운다 */
   dispose() {
     this.solid.geometry.dispose();

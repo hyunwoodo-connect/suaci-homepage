@@ -12,8 +12,8 @@ export interface Evening {
 export function eveningNote({ seconds, oops, missed, bestCombo }: Evening): string {
   if (oops >= 6) return `치킨·택배를 ${oops}번이나 꺼 버림`;
   if (oops === 0 && missed <= 3) return "치킨도 택배도 무사, 완벽한 퇴근";
-  if (bestCombo >= 6) return `한 획에 ${bestCombo}개, 손이 칼이네`;
-  if (seconds < 45) return "답장은 내일의 내가 할게요";
+  if (bestCombo >= 5) return `한 획에 ${bestCombo}개, 손이 칼이네`;
+  if (seconds < 48) return "답장은 내일의 내가 할게요";
   if (oops === 0) return "반가운 건 하나도 안 건드렸어";
   if (missed >= 40) return "반은 그냥 흘려보냄, 그것도 방법";
   if (oops === 1) return "치킨 한 번 꺼 버린 건 비밀";
