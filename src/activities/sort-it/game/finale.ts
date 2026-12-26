@@ -14,6 +14,9 @@ const BEATS: readonly (readonly [Beat, number])[] = [
 /** 쿵 한 뒤 이만큼은 놀라 굳어 있다(초) */
 const SHOCK_SECONDS = 0.45;
 
+/** 깬 직후의 손짓은 넘기기가 아니다 — 이어서 밀던 손이다(초) */
+const SKIP_FROM = 0.6;
+
 /** 끝 장면의 시계 */
 export class Finale {
   private time = 0;
@@ -39,6 +42,7 @@ export class Finale {
 
   /** 넘긴다: 끝 화면이 아직이면 끝 화면으로, 떠 있으면 박스로(다음 step 이 알린다) */
   skip() {
+    if (this.time < SKIP_FROM) return;
     const isEndingShown = this.passed >= 3,
       next = isEndingShown ? BEATS[3] : BEATS[2];
     this.time = Math.max(this.time, next[1]);

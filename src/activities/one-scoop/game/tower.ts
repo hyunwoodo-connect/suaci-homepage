@@ -108,6 +108,7 @@ export interface Tower {
   bird: number;
   /** 바람(-1..1) */
   wind: number;
+  /** 첫 스쿱을 놓은 뒤 지난 시간(초) */
   time: number;
   isWarned: boolean;
 }
@@ -216,7 +217,8 @@ export function dangerOf(tower: Tower): number {
 /** dt 초만큼 나아간다. isDropping: 이번에 톡 눌렀나 */
 export function stepTower(tower: Tower, isDropping: boolean, dt: number): TowerEvent[] {
   const events: TowerEvent[] = [];
-  tower.time += dt;
+  // 첫 스쿱을 놓기 전에 기다린 시간은 세지 않는다 — 오래 기다렸다 시작하면 봐주기가 처음부터 커진다
+  if (tower.nextId > 1) tower.time += dt;
   tower.modeTime += dt;
   blow(tower, events);
   rock(tower, dt);

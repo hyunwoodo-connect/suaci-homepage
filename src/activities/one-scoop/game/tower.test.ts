@@ -47,6 +47,14 @@ function play(goal: number, choose: (tower: Tower) => boolean, limit: number) {
 }
 
 describe("tower", () => {
+  it("첫 스쿱 전에 오래 기다려도 판의 시간은 가지 않는다 — 기다렸다 시작하면 쉬워지지 않게", () => {
+    const tower = startTower(ONE_SCOOP_GOAL.count);
+    for (let i = 0; i < 60 * 90; i += 1) stepTower(tower, false, DT);
+    expect(tower.time).toBe(0);
+    dropAt(tower, 0);
+    expect(tower.time).toBeGreaterThan(0);
+  });
+
   it("가운데에 떨어뜨리면 딱 붙고, 이어질수록 '딱'이 넓어진다", () => {
     const tower = startTower(20);
     const events = [...dropAt(tower, 0), ...dropAt(tower, 0)];

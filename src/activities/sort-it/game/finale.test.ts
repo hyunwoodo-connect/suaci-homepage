@@ -32,11 +32,19 @@ describe("Finale", () => {
 
   it("넘기면 끝 화면으로 가고, 한 번 더 넘기면 박스로 간다 — 지나친 일도 빠짐없이 알린다", () => {
     const finale = new Finale();
+    run(finale, 1);
     finale.skip();
     expect(finale.step(0)).toEqual(["drop", "thud", "ending"]);
     finale.skip();
     expect(finale.step(0)).toEqual(["finished"]);
     expect(finale.step(5)).toEqual([]);
+  });
+
+  it("깬 직후에 이어 민 손짓으로는 넘어가지 않는다", () => {
+    const finale = new Finale();
+    run(finale, 0.3);
+    finale.skip();
+    expect(finale.step(0)).toEqual([]);
   });
 
   it("다시 시작하면 처음부터 센다", () => {

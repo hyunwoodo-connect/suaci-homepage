@@ -510,6 +510,7 @@ export class Game {
   step(elapsed: number) {
     const dt = Math.min(0.1, elapsed);
     this.frame.dt = dt;
+    this.frame.elapsed = elapsed;
     this.frame.time += dt;
     this.fitPixels(elapsed);
     this.runFrame();

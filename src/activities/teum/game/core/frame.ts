@@ -5,6 +5,8 @@
 export interface Frame {
   dt: number;
   time: number;
+  /** 자르지 않은 프레임 길이(초) — 화면을 떠났던 시간까지 재는 기록 시계만 쓴다. 없으면 dt 와 같다 */
+  elapsed?: number;
 }
 
 /** 세계 위에서 저마다 움직이는 것(놀이기구·생물·조형물·서명…) */
