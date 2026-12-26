@@ -141,6 +141,8 @@ export function docsFace(): THREE.CanvasTexture {
 /** 회의 초대: 붉은 머리띠의 달력 한 장 */
 export function inviteFace(): THREE.CanvasTexture {
   return paint(256, 256, (ctx) => {
+    ctx.fillStyle = C.WHITE;
+    ctx.fillRect(0, 0, 256, 256);
     ctx.fillStyle = C.ALERT;
     ctx.fillRect(0, 0, 256, 78);
     ctx.fillStyle = C.WHITE;

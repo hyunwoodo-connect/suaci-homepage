@@ -18,8 +18,9 @@ import type { Stage } from "./stage";
 
 /** 꼬리에 김을 남기는 간격(m) */
 const TRAIL_GAP = 0.55;
-/** 이만큼 이어 모으다 끊기면 알린다 — 한두 개 놓친 것까지 일일이 말하지 않는다 */
-const BROKEN_FROM = 5;
+/** 이만큼 이어 모으다 끊기면 딱지가 털리고, 더 길었으면 말로도 알린다 — 놓칠 때마다 말하면 잔소리다 */
+const BROKEN_FROM = 5,
+  SAY_BROKEN_FROM = 12;
 /** 이어 모은 수를 말해 주는 마디 */
 const STREAKS: readonly number[] = [20, 40, 70, 100];
 
@@ -152,10 +153,12 @@ export class Juice {
     hud.setChain(chain);
   }
 
-  // 이어 모으던 줄이 끊겼다: 낮은 소리와 작은 말, 이은 수의 딱지가 털린다 — 벌은 바람이 조금 빠지는 것뿐이다
+  // 이어 모으던 줄이 끊겼다: 이은 수의 딱지가 털린다(길게 이었으면 낮은 소리와 작은 말도) — 벌은 바람이 조금 빠지는 것뿐이다
   private breakChain(broke: number) {
-    this.parts.sounds.play("boing", 0.55);
-    this.say(`${broke}개에서 뚝`, "bad");
+    if (broke >= SAY_BROKEN_FROM) {
+      this.parts.sounds.play("boing", 0.55);
+      this.say(`${broke}개에서 뚝`, "bad");
+    }
     this.parts.hud.dropChain();
     this.parts.glider.shudder(0.35);
   }

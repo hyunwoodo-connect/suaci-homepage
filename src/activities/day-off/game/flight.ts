@@ -116,6 +116,10 @@ export function pickReach(x: number, wind: number): number {
   return R.lerp(R.EASY_PICK, calm, t);
 }
 
+/** 떠난 뒤 이만큼(초)은 첫 도장들이 놓인 높이로 끌린다(1초에 이 비율로) — 시연의 어느 순간에 눌렀든 같은 길에서 시작한다 */
+const LAUNCH_SECONDS = 0.6,
+  LAUNCH_PULL = 5;
+
 /** dt(초)만큼 난다. 일어난 일을 차례대로 돌려준다 */
 export function stepFlight(flight: Flight, dt: number): FlightEvent[] {
   const events: FlightEvent[] = [];
@@ -123,6 +127,7 @@ export function stepFlight(flight: Flight, dt: number): FlightEvent[] {
   flight.time += dt;
   const fromX = flight.x,
     fromY = flight.y;
+  if (flight.time < LAUNCH_SECONDS) flight.y += (MID - flight.y) * LAUNCH_PULL * dt;
   move(flight, dt, events);
   const ahead = flight.x + LAY_AHEAD;
   extendCourse(flight.course, ahead);

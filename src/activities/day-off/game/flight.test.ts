@@ -20,6 +20,14 @@ function fly(flight: Flight, seconds: number, hold: (flight: Flight) => boolean)
   return events;
 }
 
+/** 길을 보지 않고 0.5초 박자로 누르고 떼는 첫 손이 height 에서 떠나 10초 동안 모은 수 */
+function gatherBlind(height: number): number {
+  const flight = startFlight(GOAL);
+  flight.y = height;
+  fly(flight, 10, ({ time }) => time % 1 < 0.5);
+  return flight.count;
+}
+
 /** 다음 회사의 것으로 곧장 날아가 부딪힌다 */
 function crash(flight: Flight): FlightEvent[] {
   const before = flight.hits,
@@ -57,6 +65,15 @@ function times(skill: typeof GOOD, runs: number) {
 }
 
 describe("날기", () => {
+  it("시연의 어느 높이에서 눌러도 → 박자로만 누르는 첫 손이 10초에 여남은 개는 모은다", () => {
+    const heights = [3.7, 4.1, 4.5, 4.9, 5.3, 5.9];
+    const counts = heights.map((height) => {
+      const runs = Array.from({ length: 20 }, () => gatherBlind(height));
+      return Math.min(...runs);
+    });
+    expect(Math.min(...counts)).toBeGreaterThanOrEqual(10);
+  });
+
   it("누르면 오르고 떼면 내려간다 — 곧바로 꺾이지 않고 물결을 그린다", () => {
     const up = startFlight(GOAL);
     fly(up, 0.1, () => true);

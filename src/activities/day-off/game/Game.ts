@@ -81,6 +81,8 @@ export class Game {
   private slope = 0;
   private demoSpeed = 0;
   private isHolding = false;
+  /** 끝 장면에서 새로 누르고 있나 — 깨는 순간부터 누르고 있던 손은 치지 않는다 */
+  private isHurrying = false;
   private startedAt: number | null = null;
   private freeze = 0;
   private raf = 0;
@@ -227,6 +229,7 @@ export class Game {
     this.isHolding = isHolding;
     if (!this.hero) return;
     if (this.phase === "landing") {
+      this.isHurrying = isHolding;
       if (isHolding) this.skip();
       return;
     }
@@ -318,7 +321,7 @@ export class Game {
   private land(dt: number) {
     const isSlow = this.phaseTime < SLOW_SECONDS && !REDUCED_MOTION,
       // 누르고 있으면 끝 장면이 빨리 흐른다(처음 깬 사람도 기다리기만 하지 않게)
-      pace = this.isHolding && this.phaseTime > SKIP_FROM ? HURRY : 1,
+      pace = this.isHurrying && this.phaseTime > SKIP_FROM ? HURRY : 1,
       step = isSlow ? dt * SLOW_RATE : dt * pace,
       descent = this.finale.step(step);
     this.x = descent.x;
@@ -335,6 +338,7 @@ export class Game {
       // onClear 가 이번 기록을 적기 전에 읽어 둔다
       before = this.host.best();
     this.startedAt = null;
+    this.isHurrying = false;
     this.hud.frame.setClock(seconds);
     this.hud.frame.showTip(false);
     this.hud.setShield(0, 1);
