@@ -7,6 +7,7 @@ import type { Round, RoundEvent } from "./round";
 import {
   LEAVE_COMBO,
   SINK_SECONDS,
+  aimOf,
   cancel,
   goOn,
   press,
@@ -69,15 +70,46 @@ describe("한 판", () => {
     expect(round.combo).toBe(0);
   });
 
-  it("칸 밖 → 떨어져 그 주의 월요일로. 앞 주에 모은 주말은 그대로다", () => {
+  it("칸 밖 → 떨어져 떠나온 칸의 그 자리로. 모은 주말도 그대로다", () => {
     const round = startRound();
     while (round.weekends < 1) leap(round, 0.3);
     leap(round);
     leap(round);
+    const stood = { ...round.pos };
     const events = leap(round, 1.3);
-    expect(types(events)).toContain("fall");
-    expect(round.days[round.at]).toMatchObject({ week: 1, weekday: 0 });
+    expect(types(events)).toEqual(expect.arrayContaining(["fall", "back"]));
+    expect(round.days[round.at]).toMatchObject({ week: 1, weekday: 1 });
+    expect(round.pos).toEqual(stood);
     expect(round.weekends).toBe(1);
+  });
+
+  it("주말 섬에서 떨어진다 → 섬의 뛰어오른 자리로", () => {
+    const round = startRound();
+    while (round.weekends < 1) leap(round, 0.3);
+    const stood = { ...round.pos };
+    const events = leap(round, 1);
+    expect(types(events)).toContain("fall");
+    expect(round.days[round.at]).toMatchObject({ week: 0, weekday: WEEKEND });
+    expect(round.pos).toEqual(stood);
+  });
+
+  it("판의 첫 뜀은 한참 넘치게 눌러도 다음 칸에 닿는다", () => {
+    const round = startRound();
+    press(round);
+    pass(round, 1.5);
+    release(round);
+    settle(round);
+    expect(round.at).toBe(1);
+  });
+
+  it("판의 첫 뜀은 모자라게 눌러도 다음 칸에 닿는다. 둘째 뜀부터는 봐주지 않는다", () => {
+    const round = startRound();
+    press(round);
+    pass(round, 0.2);
+    release(round);
+    settle(round);
+    expect(round.at).toBe(1);
+    expect(aimOf(round, 0.35).landsOn).toBeNull();
   });
 
   it("떨어지는 몸은 칸과 겹치지 않는다", () => {
@@ -124,11 +156,22 @@ describe("한 판", () => {
     expect(round.mode).toBe("stand");
   });
 
-  it("월요일에 오래 서 있는다 → 가라앉아 떨어지고 다시 월요일", () => {
+  it("첫 주의 월요일은 오래 서 있어도 가라앉지 않는다", () => {
     const round = startRound();
+    const events = pass(round, SINK_SECONDS * 3);
+    expect(events).toEqual([]);
+    expect(round.sunk).toBe(0);
+  });
+
+  it("둘째 주부터 월요일에 오래 서 있는다 → 가라앉아 떨어지고 다시 그 월요일", () => {
+    const round = startRound();
+    while (round.weekends < 1) leap(round, 0.3);
+    leap(round, 0.2);
+    const stood = { ...round.pos };
     const events = pass(round, SINK_SECONDS + 2);
     expect(events).toContainEqual({ type: "fall", weekday: 0 });
-    expect(round.at).toBe(0);
+    expect(round.days[round.at]).toMatchObject({ week: 1, weekday: 0 });
+    expect(round.pos).toEqual(stood);
     expect(round.sunk).toBeLessThan(0.3);
   });
 
@@ -197,15 +240,5 @@ describe("30초 하한", () => {
       pass(round, rand() * 0.1);
     }
     expect(round.mode).not.toBe("done");
-  });
-
-  it("건너뛴 월요일로 떨어진다 → 건너뛴 것으로 치지 않는다", () => {
-    const round = startRound();
-    while (round.weekends < 1) leap(round, 0.3);
-    leap(round, 0, true);
-    expect(round.skipped).toBe(1);
-    leap(round, 1.3);
-    expect(round.days[round.at]).toMatchObject({ week: 1, weekday: 0 });
-    expect(round.skipped).toBe(0);
   });
 });

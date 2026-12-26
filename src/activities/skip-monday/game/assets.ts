@@ -27,10 +27,10 @@ export const SOUNDS: SoundSet<
   volumes: {
     tick: 0.34,
     jump: 0.5,
-    land: 0.6,
+    land: 0.85,
     perfect: 0.75,
     spring: 0.7,
-    fall: 0.5,
+    fall: 0.36,
     back: 0.6,
     weekend: 0.8,
     win: 0.7,

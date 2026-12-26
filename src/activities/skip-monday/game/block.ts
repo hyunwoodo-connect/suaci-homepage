@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+
 import type { Day, Spot } from "./course";
 import { centreOf, halfOf } from "./course";
 import type { Kit } from "./kit";
@@ -12,6 +14,9 @@ const PRESS_DEPTH = 0.36;
 /** 출렁임: 되돌리는 힘과 잦아드는 빠르기 */
 const STIFFNESS = 260,
   DAMPING = 13;
+/** 이만큼 가라앉으면 떨기 시작하고, 다 가라앉을 즈음엔 이만큼(m) 떤다 — 곧 잠긴다는 둘째 신호 */
+const SHIVER_FROM = 0.4,
+  SHIVER_REACH = 0.035;
 /** 동그라미를 다 치기까지(초) */
 const RING_SECONDS = 0.22;
 
@@ -102,7 +107,8 @@ export class BlockView {
     centreOf(day, time, this.spot);
     const down = sunk * (BLOCK_HEIGHT + 0.03),
       top = height - down;
-    root.position.set(this.spot.x, top, this.spot.z);
+    const shiver = shiverOf(time, sunk);
+    root.position.set(this.spot.x + shiver, top, this.spot.z - shiver);
     const half = halfOf(day, time),
       side = half * 2;
     // 눌리면 옆으로 조금 배가 나온다(윗장은 그대로 — 닿는 자리가 보이는 그대로여야 한다)
@@ -143,4 +149,14 @@ export class BlockView {
     ring.scale.set(size, 1, size);
     ring.position.set(0, 0.02, below);
   }
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 가라앉을수록 크게 떤다(화면에서 좌우로 보이는 쪽)
+function shiverOf(time: number, sunk: number): number {
+  if (REDUCED_MOTION || sunk <= SHIVER_FROM) return 0;
+  const grown = (sunk - SHIVER_FROM) / (1 - SHIVER_FROM),
+    phase = time * 46;
+  return Math.sin(phase) * SHIVER_REACH * grown;
 }
