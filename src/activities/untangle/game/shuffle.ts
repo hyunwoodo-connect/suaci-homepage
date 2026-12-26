@@ -171,8 +171,8 @@ function throwBead(spots: Point[], bead: number, from: Point, rand: Rand): boole
   return false;
 }
 
-// 구슬이 제 것이 아닌 줄 바로 옆에 놓였나
-function isMuddled(knot: Knot, spots: readonly Point[]): boolean {
+/** 구슬이 제 것이 아닌 줄 바로 옆에 놓였나 */
+export function isMuddled(knot: Knot, spots: readonly Point[]): boolean {
   return spots.some((spot, bead) =>
     knot.cords.some(
       ([a, b]) => a !== bead && b !== bead && distanceToCord(spot, spots[a], spots[b]) < MUDDLE,

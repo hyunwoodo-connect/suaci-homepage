@@ -93,7 +93,7 @@ export const KNOTS: readonly Knot[] = [
     ),
     cords: [...ring(4), [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]],
     pins: [2],
-    moves: 4,
+    moves: 3,
     hasCat: false,
   },
   {

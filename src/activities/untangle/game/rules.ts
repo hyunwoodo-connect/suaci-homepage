@@ -44,5 +44,8 @@ export const HINT_FIRST = 5.5,
 export const SPOT_FIRST = 2.5,
   SPOT_AGAIN = 1.2,
   SPOT_LOST = 0.4;
+/** 헤매는 손으로 치는 것: 이만큼(m) 넘게 옮긴 것만 세고, 그 줄을 받은 지 이만큼(초) 지나야 한다 — 제자리에서 흔들어 답을 얻지 못하게 */
+export const STRAY_MIN = 0.1,
+  LOST_FROM = 8;
 /** 반짝이는 자리에 이만큼 가까이 놓으면 제자리에 붙는다 */
 export const HINT_SNAP = 0.1;

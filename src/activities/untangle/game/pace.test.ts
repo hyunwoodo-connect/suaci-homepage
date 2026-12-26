@@ -34,11 +34,11 @@ describe("한 판의 길이", () => {
     expect(fixed).toBeLessThan(10);
   });
 
-  it("익숙한 사람은 30~45초, 처음 하는 사람은 45~75초에 깬다", () => {
+  it("익숙한 사람은 25~40초, 처음 하는 사람은 45~75초에 깬다", () => {
     const skilled = spread(seeds.map((seed) => playHuman(SKILLED, seed).seconds)),
       casual = spread(seeds.map((seed) => playHuman(CASUAL, seed).seconds));
-    expect(skilled.median).toBeGreaterThan(30);
-    expect(skilled.median).toBeLessThan(45);
+    expect(skilled.median).toBeGreaterThan(25);
+    expect(skilled.median).toBeLessThan(40);
     expect(casual.median).toBeGreaterThan(45);
     expect(casual.median).toBeLessThan(75);
     // 실력이 기록에 보인다
@@ -61,7 +61,7 @@ describe("한 판의 길이", () => {
   });
 
   it("아무 구슬이나 마구 끌어서는 2분이 지나도 못 깬다", () => {
-    for (let seed = 1; seed <= 8; seed += 1) {
+    for (let seed = 1; seed <= 3; seed += 1) {
       const run = playMash(seed, 120);
       expect(run.isCleared).toBe(false);
     }

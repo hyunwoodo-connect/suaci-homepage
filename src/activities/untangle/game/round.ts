@@ -23,6 +23,8 @@ import {
   SNAP_SECONDS,
   SPOT_AGAIN,
   SPOT_FIRST,
+  SPOT_LOST,
+  STRAY_MIN,
   WIND_INTRO,
   WIND_RATE,
   WIND_SLACK,
@@ -107,6 +109,8 @@ export interface Round {
   /** 옮긴 수: 판 전체 · 이 줄 · 이 줄을 군더더기 없이 푸는 수 */
   moves: number;
   stageMoves: number;
+  /** 이 줄에서 멀리 옮긴 수 — 헤매는지 본다 */
+  strays: number;
   par: number;
   /** 군더더기 없이 이어서 푼 줄 수 */
   streak: number;
@@ -150,6 +154,7 @@ export function startRound(seed: number, isEndless = false): Round {
     dropLeft: 0,
     moves: 0,
     stageMoves: 0,
+    strays: 0,
     par: 0,
     streak: 0,
     stall: 0,
@@ -241,13 +246,19 @@ export function release(round: Round) {
   if (moved >= MOVE_MIN) {
     round.moves += 1;
     round.stageMoves += 1;
-    // 구슬들이 달라졌으니 반짝임은 다시 고른다. 알려 준 대로 놓은 사람에게는 다음 것도 곧 알려 준다
+    if (moved >= STRAY_MIN) round.strays += 1;
+    // 구슬들이 달라졌으니 반짝임은 다시 고른다. 알려 준 대로 놓은 사람에게는 다음 것도 곧 알려 주고,
+    // 스스로 옮긴 사람은 자리(고리)까지 기다린 시간을 이어서 센다
+    const waited = hint ? hint.age : 0,
+      left = round.spotAfter - waited;
     round.hint = null;
     if (isOnHint) {
+      // 답을 받았으니 다시 스스로 헤맬 때까지는 헤매는 손이 아니다
+      round.strays = 0;
       round.stall = 0;
       round.hintAt = HINT_AGAIN;
       round.spotAfter = SPOT_AGAIN;
-    } else round.spotAfter = SPOT_FIRST;
+    } else round.spotAfter = Math.max(SPOT_LOST, left);
   }
   bead.isGliding = true;
   round.held = -1;
@@ -341,6 +352,7 @@ function deal(round: Round, at: number) {
   round.held = -1;
   round.dropLeft = 0;
   round.stageMoves = 0;
+  round.strays = 0;
   round.par = knot.moves;
   round.stall = 0;
   round.hintAt = HINT_FIRST;
