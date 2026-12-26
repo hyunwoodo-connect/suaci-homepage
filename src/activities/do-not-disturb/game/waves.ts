@@ -66,6 +66,9 @@ const STAGGER = 0.2,
   BURST = 0.08;
 /** 반가운 것은 같은 묶음의 일 알림보다 이만큼 먼저 난다(초) — 먼저 올라 내내 그 위에 떠 있다 */
 const NICE_AHEAD = 0.2;
+/** 반가운 것 하나가 낀 묶음은 이만큼에 한 번만 끝 칸, 나머지는 한가운데로. 가운데로 치는 너비(반너비의 몇 배) */
+const MID_CYCLE = 3,
+  MID_SPAN = 0.3;
 /** 반가운 것의 칸은 일 알림의 칸보다 이만큼 넓다(배) */
 const NICE_LANE = 1.3;
 
@@ -110,14 +113,30 @@ export function planWave(round: Round, lead: number) {
   round.hasMissed = false;
   round.spawned += work;
   round.waves += 1;
-  // 칸: 반가운 것은 왼쪽 끝·오른쪽 끝, 일 알림은 그 사이에. 아직 날고 있는 반가운 것의 칸도 비워 두고, 새 반가운 것은 그 반대쪽으로
+  if (nice === 1 && work > 1) round.singles += 1;
+  // 칸: 반가운 것은 왼쪽 끝·오른쪽 끝, 하나뿐이면 절반은 한가운데 — 가운데만 보지 않고 비비는 손이 걸리게.
+  // 일 알림은 남은 칸에. 아직 날고 있는 반가운 것의 칸도 비워 두고, 새 반가운 것은 그 반대쪽으로
   const isOldLeft = hasNiceOn(round, -1),
     isOldRight = hasNiceOn(round, 1),
+    isOldMid = hasNiceOn(round, 0),
+    // 하나면 세 번에 두 번은 가운데(차례로 돌린다 — 끝 칸만 이어지는 운 좋은 판이 없게), 둘이면 하나는 늘 가운데
+    turn = round.singles % MID_CYCLE,
+    isChosen = nice > 1 || (nice === 1 && turn !== 0),
+    isMid = isChosen && work > 1 && !isOldMid,
+    mids = isMid ? 1 : 0,
     isLeft = isOldLeft === isOldRight ? rand() < 0.5 : isOldRight,
-    left = nice > 1 || (nice === 1 && isLeft) ? 1 : 0,
-    keptLeft = left > 0 || isOldLeft ? 1 : 0,
-    keptRight = nice > left || isOldRight ? 1 : 0,
-    total = work + (keptLeft + keptRight) * NICE_LANE,
+    sides = nice - mids,
+    left = sides > 1 || (sides === 1 && isLeft) ? 1 : 0,
+    keptMid = isMid || isOldMid ? 1 : 0,
+    // 가운데를 비울 때는 좌우를 똑같이 짠다(끝 칸도 양쪽 다 비우거나 다 쓴다) — 가운데 칸이 정말 한가운데에 오게
+    isOldSide = isOldLeft || isOldRight || sides > 0,
+    isEven = keptMid > 0,
+    keptLeft = left > 0 || isOldLeft || (isEven && isOldSide) ? 1 : 0,
+    keptRight = sides > left || isOldRight || (isEven && isOldSide) ? 1 : 0,
+    // 가운데 칸의 왼쪽에 서는 일 알림의 수(홀수면 오른쪽에 한 칸이 남는다)
+    half = (work + (work % 2)) / 2,
+    lanes = isEven ? half * 2 : work,
+    total = lanes + (keptLeft + keptRight + keptMid) * NICE_LANE,
     cell = 2 / total,
     start = -1 + keptLeft * NICE_LANE * cell;
   const order = Array.from({ length: work }, (_, i) => i);
@@ -128,7 +147,8 @@ export function planWave(round: Round, lead: number) {
     top = nice > 0 ? 1 : 0.2 + rand() * 0.4;
   order.forEach((slot, i) => {
     const jitter = (rand() - 0.5) * 0.2,
-      land = start + cell * (slot + 0.5 + jitter),
+      skip = keptMid > 0 && slot >= half ? NICE_LANE : 0,
+      land = start + cell * (slot + skip + 0.5 + jitter),
       // 우르르: 이웃한 칸은 한 박자 늦게, 그만큼 느리게 — 처음 벌어진 높이 그대로 나란히 난다
       turn = isStream ? 0 : slot % 2,
       late = ahead + turn * BURST,
@@ -141,19 +161,31 @@ export function planWave(round: Round, lead: number) {
   // 혼자 나오는 반가운 것도 한쪽으로 — 뒤따르는 묶음이 그 칸을 비워 둘 수 있게
   const inset = cell * NICE_LANE * 0.5,
     edge = work > 0 ? 1 - inset : 0.5;
+  const middle = start + cell * (half + NICE_LANE * 0.5);
   for (let i = 0; i < nice; i += 1) {
-    const side = i < left ? -1 : 1,
+    const side = i - mids < left ? -1 : 1,
       kind = pick(NICE_KINDS, rand);
-    const land = side * edge;
+    const land = i < mids ? middle : side * edge;
     round.queue.push({ kind, land, lift: 1, drop: 0, after: lead });
   }
 }
 
-// 그쪽(-1 왼쪽, 1 오른쪽)에 반가운 것이 날고 있거나 곧 나오나
+// 그쪽(-1 왼쪽, 0 가운데, 1 오른쪽)에 반가운 것이 날고 있거나 곧 나오나
 function hasNiceOn(round: Round, side: number): boolean {
-  const isFlying = round.items.some((item) => item.isNice && item.x * side > 0),
-    isQueued = round.queue.some((queued) => isNice(queued.kind) && queued.land * side > 0);
-  return isFlying || isQueued;
+  const isQueued = round.queue.some(
+    (queued) => isNice(queued.kind) && sideOf(queued.land, MID_SPAN) === side,
+  );
+  return isQueued || hasFlyingNice(round, side);
+}
+
+function hasFlyingNice(round: Round, side: number): boolean {
+  const span = round.reach * MID_SPAN;
+  return round.items.some((item) => item.isNice && sideOf(item.x, span) === side);
+}
+
+function sideOf(x: number, span: number): number {
+  if (Math.abs(x) < span) return 0;
+  return x < 0 ? -1 : 1;
 }
 
 /** 때가 된 알림을 쏘아 올린다 */
@@ -163,8 +195,7 @@ export function launchQueued(round: Round, dt: number, events: RoundEvent[]) {
     isLanding = round.items.some((item) => item.isNice && item.vy < 0 && item.y < LANDING_Y),
     // 같은 쪽에 반가운 것이 아직 날고 있으면 새 반가운 것도 기다린다 — 둘이 겹쳐 보이지 않게
     isCrowded = round.queue.some(
-      (queued) =>
-        isNice(queued.kind) && round.items.some((item) => item.isNice && item.x * queued.land > 0),
+      (queued) => isNice(queued.kind) && hasFlyingNice(round, sideOf(queued.land, MID_SPAN)),
     ),
     isBlocked = isLanding || isCrowded;
   if (isDue && isBlocked) return;

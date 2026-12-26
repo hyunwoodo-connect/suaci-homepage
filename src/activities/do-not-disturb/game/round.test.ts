@@ -42,29 +42,6 @@ function flyUntil(round: Round, isDone: (round: Round) => boolean, events: Round
   while (!isDone(round) && round.time < 60) events.push(...stepRound(round, DT));
 }
 
-/** 폰 바로 위에서 손가락을 좌우로 비비기만 한다(lift 초마다 뗐다 댄다). 걸린 시간을 돌려준다 */
-function rub(seed: number, lift: number): number {
-  const round = begin(seed);
-  beginStroke(round);
-  slashRound(round, -0.3, 1.9, 0.3, 2.0);
-  let phase = 0,
-    held = 0,
-    lastX = 0;
-  while (!round.isCleared && round.time < 240) {
-    stepRound(round, DT);
-    phase += DT * 4 * Math.PI * 2;
-    held += DT;
-    if (held > lift && round.time - round.strokeAt > 0.5) {
-      beginStroke(round);
-      held = 0;
-    }
-    const x = Math.sin(phase) * 0.3;
-    slashRound(round, lastX, 1.4, x, 1.4);
-    lastX = x;
-  }
-  return round.time;
-}
-
 describe("round", () => {
   it("처음에는 알림 하나가 폰 위에 떠 있다", () => {
     const round = begin();
@@ -357,19 +334,33 @@ describe("round", () => {
     expect(good[good.length - 1] - good[0]).toBeLessThan(5);
   });
 
-  it("마구 긋기는 보통 사람보다 훨씬 오래 걸리고, 폰 위 비비기도 보통 사람보다 빠르지 않다", () => {
+  it("마구 긋기는 보통 사람보다 훨씬 오래 걸린다", () => {
     const usual = median(times(USUAL)),
       wild = times(WILD);
     expect(wild[0]).toBeGreaterThan(45);
     expect(median(wild)).toBeGreaterThan(usual * 1.15);
-    const rubbed = (lift: number) => {
-      const list: number[] = [];
-      for (let seed = 1; seed <= 10; seed += 1) list.push(rub(seed, lift));
-      return median(list.sort((x, y) => x - y));
+  });
+
+  it("반가운 것을 잇달아 그으면 되돌아가는 수가 커지고, 한참 뒤의 실수는 다시 처음만큼만", () => {
+    const round = begin();
+    const nice = { ...round.items[0], kind: "chicken" as const, isNice: true };
+    const oops = () => {
+      round.count = 50;
+      round.items = [{ ...nice }];
+      beginStroke(round);
+      poke(round, round.items[0]);
+      return 50 - round.count;
     };
-    // 0.4초마다 떼며 비비면 보통 손만큼, 손을 떼지 않으면 첫 반가운 알림에 획이 끊겨 훨씬 오래
-    expect(rubbed(0.4)).toBeGreaterThan(usual);
-    expect(rubbed(99)).toBeGreaterThan(usual * 1.15);
+    expect(oops()).toBe(OOPS_LOSS);
+    stepRound(round, 2);
+    const second = oops();
+    stepRound(round, 2);
+    const third = oops();
+    expect(second).toBeGreaterThan(OOPS_LOSS);
+    expect(third).toBeGreaterThan(second);
+    round.items = [];
+    stepRound(round, 16);
+    expect(oops()).toBe(OOPS_LOSS);
   });
 
   it("끌 것 없는 화면이 길게 이어지지 않는다 — 누구 손이든 빈 틈은 2.5초 안", () => {

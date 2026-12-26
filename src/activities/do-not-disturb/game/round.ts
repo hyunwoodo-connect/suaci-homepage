@@ -33,12 +33,15 @@ export const COMBO_GAP = 0.5;
 const BONUS_AT: readonly number[] = [3, 5];
 /** 반가운 것을 그으면 되돌아가는 수 */
 export const OOPS_LOSS = 5;
+/** 반가운 것을 잇달아(OOPS_SPAN 초 안에 또) 그으면 되돌아가는 수가 커진다 — 보지 않고 비비는 손은 손해만 본다. 어쩌다 한 번은 늘 OOPS_LOSS */
+const OOPS_AGAIN: readonly number[] = [OOPS_LOSS, 10, 15],
+  OOPS_SPAN = 15;
 /** 묶음을 다 껐을 때 다음 묶음이 더 빨리 차는 만큼(초당) — 묶음이 다 나온 지 QUICK 초 안에 껐으면 다, SLOW 초를 넘겼으면 0 */
 const RUSH = 14,
   QUICK = 0.5,
   SLOW = 0.65;
 /** 끌 것 없는 화면이 이만큼 이어지면 기다리지 않고 다음 묶음을 낸다(초) */
-const LULL = 1.4;
+const LULL = 1.0;
 /** 날아가는 알림 하나 */
 export interface Item {
   id: number;
@@ -87,6 +90,9 @@ export interface Round {
   cuts: number;
   missed: number;
   oops: number;
+  /** 마지막으로 반가운 것을 그은 때와, 잇달아 그은 수 */
+  oopsAt: number;
+  oopsRun: number;
   bestCombo: number;
   /** 나온 일 알림의 수 */
   spawned: number;
@@ -95,6 +101,8 @@ export interface Round {
   lull: number;
   /** 지금까지 나온 묶음의 수 */
   waves: number;
+  /** 반가운 것 하나가 낀 묶음이 나온 수 — 가운데·끝 칸을 차례로 돌린다(판마다 다른 데서 시작) */
+  singles: number;
   /** 이번 묶음에서 놓친 것이 있나 */
   hasMissed: boolean;
   /** 이번 묶음의 마지막 알림이 튀어나온 때, 이번 묶음을 다 꺼서 얻은 재촉(초당). 아직 날고 있으면 null */
@@ -123,6 +131,9 @@ export type RoundEvent =
 /** 새 판. 첫 알림 하나가 폰 위에 떠서 첫 손길을 기다린다 */
 export function startRound(goal: number | null, rand: Rand, reach = 0.68): Round {
   const ceiling = CEILING;
+  // 가운데·끝 칸의 차례를 판마다 다른 데서 시작한다
+  const roll = rand() * 3,
+    singles = Math.floor(roll);
   const round: Round = {
     goal,
     count: 0,
@@ -137,11 +148,14 @@ export function startRound(goal: number | null, rand: Rand, reach = 0.68): Round
     cuts: 0,
     missed: 0,
     oops: 0,
+    oopsAt: -99,
+    oopsRun: 0,
     bestCombo: 0,
     spawned: 1,
     budget: 0,
     lull: 0,
     waves: 0,
+    singles,
     launchedAt: 0,
     hasMissed: false,
     rush: null,
@@ -256,7 +270,13 @@ export function slashRound(
   for (const item of touched) {
     round.items = round.items.filter((other) => other !== item);
     if (item.isNice) {
-      const lost = Math.min(OOPS_LOSS, round.count);
+      const isAgain = round.time - round.oopsAt < OOPS_SPAN,
+        run = isAgain ? round.oopsRun + 1 : 0,
+        last = OOPS_AGAIN.length - 1,
+        penalty = OOPS_AGAIN[run < last ? run : last],
+        lost = Math.min(penalty, round.count);
+      round.oopsRun = run;
+      round.oopsAt = round.time;
       round.count -= lost;
       round.oops += 1;
       round.strokeHits = 0;
