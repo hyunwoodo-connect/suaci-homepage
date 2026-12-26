@@ -11,15 +11,16 @@ vi.mock("@/lib/avatar/bundle", () => ({
 }));
 
 import PrizeBoxes, { SHAKE_MS } from "./PrizeBoxes";
+import type { PlayRecord } from "./PrizeBoxes";
 
 const ITEM: BoxPrize = { kind: "item", item: "board" };
 const BONUS: BoxPrize = { kind: "points", points: 5 };
 
 /** 하루 첫 판(10포인트)에 그 박스들을 받은 결과. 덮어써서 다른 결과를 만든다 */
-function mount(prizes: BoxPrize[], over: Partial<PlayOutcome> = {}) {
+function mount(prizes: BoxPrize[], over: Partial<PlayOutcome> = {}, record?: PlayRecord) {
   const on = { onAgain: vi.fn(), onLeave: vi.fn(), onClose: vi.fn() };
   const outcome: PlayOutcome = { status: "rewarded", points: 10, prizes, isMember: true, ...over };
-  render(<PrizeBoxes outcome={outcome} {...on} />);
+  render(<PrizeBoxes outcome={outcome} record={record} {...on} />);
   return on;
 }
 
@@ -112,5 +113,23 @@ describe("PrizeBoxes", () => {
     fireEvent.click(screen.getByRole("button", { name: "나가기" }));
     fireEvent.click(screen.getByRole("button", { name: "닫기" }));
     expect([on.onAgain, on.onLeave, on.onClose].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
+  });
+
+  it("처음 깬 판 → 걸린 시간만 크게, 견줄 최고는 없다", () => {
+    mount([], {}, { seconds: 49.4 });
+    expect(screen.getByText("49.4초")).toBeTruthy();
+    expect(screen.queryByText(/내 최고/)).toBeNull();
+  });
+
+  it("전보다 빨리 깼다 → 내 최고 기록!", () => {
+    mount([], {}, { seconds: 72.3, before: 80 });
+    expect(screen.getByText("1분 12.3초")).toBeTruthy();
+    expect(screen.getByText("내 최고 기록!")).toBeTruthy();
+  });
+
+  it("전보다 느리다 → 내 최고를 같이 보인다", () => {
+    mount([], {}, { seconds: 61, before: 49.4 });
+    expect(screen.getByText("1분 1.0초")).toBeTruthy();
+    expect(screen.getByText("내 최고 49.4초")).toBeTruthy();
   });
 });
