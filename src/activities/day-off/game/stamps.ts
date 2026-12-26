@@ -52,9 +52,9 @@ export class Stamps {
         height = stamp.y + bob;
       spot.position.set(at, height, 0);
       if (stamp.isGold && gold < GOLD_ROOM) {
-        // 금빛은 팽이처럼 돈다
+        // 금빛은 좌우로 까딱인다 — 한 바퀴 돌리면 옆면만 보이는 순간에 선 하나가 된다
         const pulse = 1 + wave(time, 6) * 0.08,
-          spin = FACING + time * 2.2,
+          spin = FACING + wave(time, 3.2) * 0.6,
           size = grown * pulse;
         spot.rotation.set(0, spin, 0);
         spot.scale.setScalar(size);

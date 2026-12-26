@@ -32,6 +32,24 @@ function crash(flight: Flight): FlightEvent[] {
   return events;
 }
 
+/** 보통과 서툰 사이의 손(디렉터가 잰 보통 손에 가깝다)으로 깰 때까지 난다. 일어난 일을 돌려준다 */
+function flyWatched(flight: Flight, seed: number): FlightEvent[] {
+  const rand = seeded(seed),
+    events: FlightEvent[] = [];
+  let decideIn = 0,
+    error = 0;
+  while (flight.time < 200 && !flight.isCleared) {
+    decideIn -= DT;
+    if (decideIn <= 0) {
+      decideIn = 0.25 * (0.7 + rand() * 0.6);
+      error = error * 0.6 + (rand() + rand() + rand() - 1.5) * 1.3;
+      flight.isHolding = shouldHold(flight, error);
+    }
+    events.push(...stepFlight(flight, DT));
+  }
+  return events;
+}
+
 function times(skill: typeof GOOD, runs: number) {
   const flights = Array.from({ length: runs }, (_, i) => flyHuman(skill, i * 7919 + 3, GOAL));
   for (const flight of flights) expect(flight.isCleared).toBe(true);
@@ -94,10 +112,35 @@ describe("날기", () => {
     expect(flight.speed).toBeGreaterThanOrEqual(BASE_SPEED * 0.8);
   });
 
-  it("바람이 가득 차는 순간을 한 번 알린다", () => {
-    const events = fly(startFlight(GOAL), 14, shouldHold),
-      gusts = events.filter((event) => event.type === "gust");
-    expect(gusts).toHaveLength(1);
+  it("바람을 탄 순간을 알린다 — 잦아들었다 다시 탈 때만 또 알린다", () => {
+    const flight = startFlight(GOAL),
+      first = fly(flight, 14, shouldHold),
+      count = (events: FlightEvent[]) => events.filter((event) => event.type === "gust").length;
+    expect(count(first)).toBe(1);
+    // 길을 벗어나 바람이 다 빠진 뒤 다시 이어 모으면 또 한 번
+    const lost = fly(flight, 4, () => true);
+    expect(flight.wind).toBeLessThan(0.25);
+    expect(count(lost)).toBe(0);
+    expect(count(fly(flight, 8, shouldHold))).toBe(1);
+  });
+
+  it("놓치면 몇 개를 잇다 끊겼는지 알린다", () => {
+    const flight = startFlight(GOAL);
+    fly(flight, 8, shouldHold);
+    const chain = flight.chain,
+      miss = fly(flight, 3, () => true).find((event) => event.type === "miss");
+    expect(chain).toBeGreaterThan(10);
+    expect(miss).toMatchObject({ type: "miss" });
+    expect(miss && "broke" in miss ? miss.broke : 0).toBeGreaterThanOrEqual(chain);
+  });
+
+  it("보통 손도 한 판에 두어 번은 바람을 탄다", () => {
+    const gusts = Array.from({ length: 12 }, (_, i) => {
+      const flight = startFlight(GOAL),
+        events = flyWatched(flight, i * 7919 + 3);
+      return events.filter((event) => event.type === "gust").length;
+    }).sort((a, b) => a - b);
+    expect(gusts[6]).toBeGreaterThanOrEqual(2);
   });
 });
 

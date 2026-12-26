@@ -77,7 +77,9 @@ export class Glider {
   update(frame: GliderFrame) {
     const { dt, x, y, slope, rush, isLanded } = frame;
     this.time += dt;
-    const wanted = isLanded ? 0.06 : Math.atan(slope) * 0.7;
+    // 내려갈 때는 덜 숙인다 — 꼬리가 들려 그 위의 사람을 가리지 않게
+    const share = slope < 0 ? 0.4 : 0.7,
+      wanted = isLanded ? 0.06 : Math.atan(slope) * share;
     this.pitch += (wanted - this.pitch) * ease(18, dt);
     this.flick *= 1 - ease(9, dt);
     this.rattle *= 1 - ease(4.5, dt);

@@ -16,10 +16,11 @@ import type { Stage } from "./stage";
 
 /** 내려선 뒤의 차례(초, 다 선 때부터): 내려서기 · 말풍선 도착 · 대답 · 퐁당 · 끝 화면 · 랜덤박스 */
 const HOP_AT = 0.15,
-  VISIT_AT = 0.8,
-  REPLY_AT = 1.75,
-  DROP_AT = 2.6,
-  ENDING_AT = 3.35,
+  VISIT_AT = 0.7,
+  ASK_AT = 1.2,
+  REPLY_AT = 2,
+  DROP_AT = 3.9,
+  ENDING_AT = 4.6,
   ENDING_SECONDS = 2.6;
 /** 끝 화면을 눌러 닫을 수 있게 되는 때(초, 뜬 뒤) */
 const CLOSE_FROM = 0.5;
@@ -54,9 +55,10 @@ export interface FinaleParts {
 
 /** 끝 장면 */
 export class Finale {
-  /** 모래에 닿았다 · 비행기에서 내려섰다 */
+  /** 모래에 닿았다 · 비행기에서 내려섰다 · 대답하는 중이다 */
   isDown = false;
   isOff = false;
+  isReplying = false;
   private approach: Approach | null = null;
   private ending: Ending | null = null;
   private canSkip = false;
@@ -64,6 +66,7 @@ export class Finale {
   /** 끝 화면이 뜬 때(초, 아직이면 -1) */
   private shownAt = -1;
   private isFinished = false;
+  private isAsked = false;
   private isReplied = false;
   private isDropped = false;
   /** 뒤늦게 따라온 말풍선 */
@@ -79,6 +82,7 @@ export class Finale {
     this.ending = null;
     this.isDown = false;
     this.isOff = false;
+    this.isReplying = false;
     this.visitors.length = 0;
   }
 
@@ -90,6 +94,7 @@ export class Finale {
     this.time = 0;
     this.shownAt = -1;
     this.isFinished = false;
+    this.isAsked = false;
     this.isReplied = false;
     this.isDropped = false;
     this.isDown = false;
@@ -109,6 +114,7 @@ export class Finale {
     const since = this.time - GLIDE_SECONDS - SKID_SECONDS;
     this.isOff = since > HOP_AT;
     this.visit(since, descent);
+    this.isReplying = this.isReplied && !this.isDropped && this.shownAt < 0;
     if (this.shownAt < 0 && since > ENDING_AT) this.showEnding();
     if (this.shownAt >= 0 && this.time - this.shownAt > ENDING_SECONDS) this.finish();
     return descent;
@@ -155,17 +161,28 @@ export class Finale {
       arrived = smooth(flown);
     visitor.x = descent.x + 6.5 - arrived * 6.1;
     visitor.y = 5.4 - arrived * 2.2;
+    const above = visitor.y + 0.75,
+      askAt = stage.project(visitor.x, above);
+    if (since > ASK_AT && !this.isAsked) {
+      this.isAsked = true;
+      // 3D 글씨는 넓은 화면에서 작다 — 묻는 말도 화면 글씨로 같이 띄운다
+      hud.talk("ask", "잠깐 통화 돼요?", askAt.x, askAt.y);
+    }
     if (since > REPLY_AT && !this.isReplied) {
       this.isReplied = true;
       const headX = descent.x - 0.2,
-        headY = LAND_Y + 1.4,
+        headY = LAND_Y + 1.55,
         at = stage.project(headX, headY, 1.15);
-      hud.say("비행기 모드라서요", at.x, at.y, "good");
+      hud.talk("reply", "비행기 모드라서요", at.x, at.y);
+      hud.wilt();
       sounds.play("boing", 1.2);
     }
+    // 대답을 들은 말풍선은 풀이 죽어 천천히 가라앉는다
+    if (this.isReplied) visitor.y -= (since - REPLY_AT) * 0.35;
     if (since < DROP_AT) return;
     this.isDropped = true;
     this.visitors.length = 0;
+    hud.hush();
     pests.fling(visitor, 0, 2.2, 1.5);
     sounds.play("plop");
     const splashAt = visitor.x + 1.6;
@@ -176,6 +193,7 @@ export class Finale {
     if (!this.ending) return;
     this.shownAt = this.time;
     this.visitors.length = 0;
+    this.parts.hud.hush();
     const { note, title, extra } = this.ending;
     this.parts.hud.frame.showEnding(note, title, 46, extra);
   }

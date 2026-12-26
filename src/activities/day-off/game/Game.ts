@@ -7,12 +7,9 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { DAY_OFF_GOAL } from "../goal";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
-import type { Burst } from "./bits";
 import { Bits } from "./bits";
 import { Controls } from "./controls";
-import type { Pest, Stamp } from "./course";
 import { MID } from "./course";
-import * as FX from "./effects";
 import { Finale } from "./finale";
 import type { Flight, FlightEvent } from "./flight";
 import { SHIELD_SECONDS, flyOn, startFlight, stepFlight } from "./flight";
@@ -21,13 +18,12 @@ import type { Phase } from "./hero";
 import { Hero, actOf } from "./hero";
 import { Hud } from "./hud";
 import { Island } from "./island";
+import { Juice } from "./juice";
 import { advanceJourney, moodAt, startJourney } from "./journey";
 import { ease } from "./motion";
 import { flightNote } from "./note";
 import { Pests } from "./pests";
-import { chainPitch, vary } from "./pitch";
-import { quipOf } from "./quips";
-import { BASE_SPEED, CEIL, FLOOR, TOP_SPEED } from "./rules";
+import { BASE_SPEED, TOP_SPEED } from "./rules";
 import { Scenery } from "./scenery";
 import { Sky } from "./sky";
 import { Stage } from "./stage";
@@ -40,21 +36,20 @@ import { Stamps } from "./stamps";
 const MAX_STEP = 0.05;
 /** 기다리는 동안 손 그림이 누르고 떼는 박자(초)와 비행기가 오르내리는 빠르기(m/초) */
 const DEMO_BEAT = 0.8,
-  DEMO_SPEED = 0.8;
+  DEMO_SPEED = 2.6;
 /** 기다리는 동안 풍경 속을 나아가는 빠르기(m/초) */
 const IDLE_SPEED = 3.2;
-/** 꼬리에 김을 남기는 간격(m) */
-const TRAIL_GAP = 0.55;
+/** 부딪힌 순간 멈추는 시간(초) */
+const HIT_STOP = 0.07;
 /** 첫 안내가 떠 있는 길이(m) */
 const TIP_UNTIL = 55;
 /** 끝 장면을 눌러서 넘길 수 있게 되는 때(초, 깬 뒤) — 깬 순간 누르고 있던 손이 바로 넘기지 않게 */
 const SKIP_FROM = 0.7;
+/** 끝 장면에서 누르고 있을 때 흐르는 빠르기(배) */
+const HURRY = 2.4;
 /** 마지막 도장을 낚은 뒤 느리게 흐르는 시간(초)과 그 빠르기 */
 const SLOW_SECONDS = 0.45,
   SLOW_RATE = 0.3;
-
-/** 높이를 흩어 내는 소리 */
-type SoundKey = "whoosh" | "land" | "gold" | "hit" | "boing";
 
 /** 연차 냈어요 */
 export class Game {
@@ -71,6 +66,7 @@ export class Game {
   private readonly controls: Controls;
   private readonly sizer: ResizeObserver;
   private readonly finale: Finale;
+  private readonly juice: Juice;
   private hero: Hero | null = null;
   private flight: Flight = startFlight(DAY_OFF_GOAL.count);
   private borders = startJourney();
@@ -86,8 +82,7 @@ export class Game {
   private demoSpeed = 0;
   private isHolding = false;
   private startedAt: number | null = null;
-  private trail = 0;
-  private quipTurn = 0;
+  private freeze = 0;
   private raf = 0;
   private last = 0;
   private stopped = false;
@@ -114,6 +109,8 @@ export class Game {
       sounds: this.sounds,
       onFinished: () => host.onFinished(),
     });
+    const { stage, hud, sounds } = this;
+    this.juice = new Juice({ stage, bits, sounds, hud, glider, pests });
     this.controls = new Controls(canvas, (isHolding) => this.hold(isHolding));
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
@@ -137,6 +134,7 @@ export class Game {
       if (!actor) return;
       const hero = new Hero(actor);
       this.hero = hero;
+      this.juice.hero = hero;
       this.glider.body.add(hero.root);
       this.setOut();
       this.update(0.016);
@@ -209,7 +207,7 @@ export class Game {
     this.slope = 0;
     this.demoSpeed = 0;
     this.startedAt = null;
-    this.trail = 0;
+    this.juice.reset();
     this.scenery.reset();
     this.pests.reset();
     this.bits.reset();
@@ -233,11 +231,7 @@ export class Game {
       return;
     }
     if (isHolding && this.phase === "ready") this.begin();
-    // 누르는 순간 바로 보이고 들린다: 코가 톡 들리고 꼬리에서 김이 난다
-    this.glider.flickNose(isHolding);
-    if (!isHolding) return;
-    this.ring("whoosh", 1.05, 0.15);
-    this.puff(FX.FLICK, -1.2, -0.1, -2);
+    this.juice.press(isHolding);
   }
 
   // 끝 장면을 눌렀다(캔버스든 끝 화면이든)
@@ -260,6 +254,9 @@ export class Game {
   private update(dt: number) {
     const { hero, flight } = this;
     if (!hero) return;
+    // 멈춘 동안에는 그림만 그대로 둔다(시계는 벽시계라 흐른다)
+    this.freeze -= dt;
+    if (this.freeze > 0) return;
     this.phaseTime += dt;
     this.time += dt;
     if (this.phase === "ready") this.idle(dt);
@@ -275,12 +272,14 @@ export class Game {
   // 기다리는 동안: 손 그림이 누르면 오르고 떼면 내려간다 — 무엇을 하면 되는지 그대로 보여 준다
   private idle(dt: number) {
     const beat = this.phaseTime % (DEMO_BEAT * 2),
-      isPressed = beat < DEMO_BEAT && !REDUCED_MOTION,
-      wanted = REDUCED_MOTION ? 0 : isPressed ? DEMO_SPEED : -DEMO_SPEED;
+      isPressed = beat < DEMO_BEAT,
+      swing = isPressed ? DEMO_SPEED : -DEMO_SPEED,
+      // 움직임을 줄인 기기에서는 비행기는 가만히 두고 손 그림만 누르고 뗀다
+      wanted = REDUCED_MOTION ? 0 : swing;
     this.hud.pressGuide(isPressed);
     this.demoSpeed += (wanted - this.demoSpeed) * ease(7, dt);
     // 가운데로 살짝 당겨 두어 한쪽으로 흘러가지 않는다
-    const pull = (MID - 0.2 - this.y) * 1.2;
+    const pull = (MID - this.y) * 0.6;
     this.y += (this.demoSpeed + pull) * dt;
     this.slope = this.demoSpeed / BASE_SPEED;
     this.shift += IDLE_SPEED * dt;
@@ -288,13 +287,14 @@ export class Game {
   }
 
   private fly(dt: number) {
-    const { flight } = this;
+    const { flight, juice } = this;
     flight.isHolding = this.isHolding;
     const before = flight.x,
       events = stepFlight(flight, dt);
     this.x = flight.x + this.shift;
     this.y = flight.y;
     this.slope = flight.slope;
+    Object.assign(juice, { x: this.x, y: this.y, slope: this.slope, shift: this.shift });
     for (const event of events) this.react(event);
     if (flight.goal !== null) {
       const progress = flight.count / flight.goal;
@@ -302,142 +302,28 @@ export class Game {
       this.hud.frame.showTip(flight.x < TIP_UNTIL);
     }
     const moved = flight.x - before;
-    this.leaveTrail(moved);
-    if (flight.scrape !== 0 && Math.random() < dt * 14) this.scrapeBits(flight.scrape);
+    juice.leaveTrail(moved, flight.wind);
+    if (flight.scrape !== 0 && Math.random() < dt * 14) juice.scrapeBits(flight.scrape);
+  }
+
+  // 판정이 알린 일 하나: 깬 것은 여기서, 나머지는 손맛이 답한다
+  private react(event: FlightEvent) {
+    if (event.type === "clear") this.finish();
+    else this.juice.react(event, this.flight);
+    // 부딪힌 순간 아주 잠깐 멈춘다 — 덜컹이 손에 닿게
+    if (event.type === "hit" && !REDUCED_MOTION) this.freeze = HIT_STOP;
   }
 
   // 다 모은 뒤: 손을 떼고 섬에 내린다(마지막 도장 뒤 잠깐은 느리게 흐른다)
   private land(dt: number) {
     const isSlow = this.phaseTime < SLOW_SECONDS && !REDUCED_MOTION,
-      step = isSlow ? dt * SLOW_RATE : dt,
+      // 누르고 있으면 끝 장면이 빨리 흐른다(처음 깬 사람도 기다리기만 하지 않게)
+      pace = this.isHolding && this.phaseTime > SKIP_FROM ? HURRY : 1,
+      step = isSlow ? dt * SLOW_RATE : dt * pace,
       descent = this.finale.step(step);
     this.x = descent.x;
     this.y = descent.y;
     this.slope = descent.slope;
-  }
-
-  private react(event: FlightEvent) {
-    const { sounds, stage } = this;
-    switch (event.type) {
-      case "stamp":
-        this.gain(event.stamp, event.chain);
-        break;
-      case "hit":
-        this.crash(event.pest, event.lost);
-        break;
-      case "deflect":
-        this.deflect(event.pest);
-        break;
-      case "shield":
-        sounds.play("beep");
-        break;
-      case "scrape":
-        this.ring("land", 1.65, 0.15);
-        this.scrapeBits(event.side);
-        stage.bump(0.25);
-        break;
-      case "gust":
-        sounds.play("gust");
-        this.puff(FX.GUST, -1, 0, -4);
-        this.say("바람 탔다", "good");
-        stage.nudge(1);
-        break;
-      case "clear":
-        this.finish();
-        break;
-      default:
-        break;
-    }
-  }
-
-  private gain(stamp: Stamp, chain: number) {
-    const { flight, hud } = this,
-      at = stamp.x + this.shift;
-    if (stamp.isGold) {
-      this.ring("gold", 1, 0.05);
-      this.bits.burst(at, stamp.y, 0, FX.GLITTER);
-      this.say("+4", "good");
-      this.stage.nudge(0.8);
-      this.glider.swell(1);
-      navigator.vibrate?.(18);
-    } else {
-      const pitch = chainPitch(chain);
-      this.sounds.play("stamp", pitch);
-      this.bits.burst(at, stamp.y, 0, FX.POP);
-      this.glider.swell(0.45);
-    }
-    this.hero?.bounce(0.5);
-    hud.setCount(flight.count, flight.goal, "up");
-  }
-
-  private crash(pest: Pest, lost: number) {
-    const { flight, sounds, stage } = this,
-      at = pest.x + this.shift,
-      away = pest.y > flight.y ? 6 : -4;
-    this.pests.fling(pest, this.shift, 5, away);
-    this.ring("hit", 1, 0.08);
-    sounds.play("ping", 1.1);
-    stage.bump(1);
-    this.glider.shudder(1);
-    this.bits.burst(at, pest.y, 0, FX.PAPERS);
-    if (lost > 0) this.puff({ ...FX.DROPPED, count: lost }, -0.6, 0.3, -3);
-    const quip = quipOf(pest.kind, this.quipTurn),
-      cost = lost > 0 ? ` -${lost}` : "";
-    this.quipTurn += 1;
-    this.say(`${quip}${cost}`, "bad");
-    this.hud.setCount(flight.count, flight.goal, "down");
-    navigator.vibrate?.(60);
-  }
-
-  // 자동응답이 튕겨 냈다
-  private deflect(pest: Pest) {
-    const away = pest.y > this.flight.y ? 7 : -5,
-      at = pest.x + this.shift;
-    this.pests.fling(pest, this.shift, 9, away);
-    this.ring("boing", 1, 0.12);
-    this.bits.burst(at, pest.y, 0, FX.BOUNCE);
-    this.say("부재중", "good");
-    this.stage.nudge(0.6);
-  }
-
-  // 비행기에서 (dx, dy)만큼 떨어진 자리에 흩뿌린다. along: 앞뒤로 쏠리는 빠르기(m/초)
-  private puff(burst: Burst, dx: number, dy: number, along: number) {
-    const x = this.x + dx,
-      y = this.y + dy;
-    this.bits.burst(x, y, 0, { ...burst, along });
-  }
-
-  // 소리를 낸다: centre 둘레로 조금씩 다른 높이로
-  private ring(key: SoundKey, centre: number, spread: number) {
-    const rate = vary(centre, spread);
-    this.sounds.play(key, rate);
-  }
-
-  // 비행기 위에 짧은 말을 띄운다
-  private say(text: string, tone: "good" | "bad") {
-    const headX = this.x + 0.4,
-      headY = this.y + 1.15,
-      at = this.stage.project(headX, headY);
-    this.hud.say(text, at.x, at.y, tone);
-  }
-
-  private scrapeBits(side: number) {
-    const edge = side < 0 ? FLOOR + 0.1 : CEIL - 0.1,
-      rise = side < 0 ? 1.6 : -1.2;
-    const sparks = { ...FX.SCRAPE, rise, along: -2 },
-      behind = this.x - 0.4;
-    this.bits.burst(behind, edge, 0, sparks);
-  }
-
-  // 지나온 길에 김을 남긴다. 바람이 가득하면 반짝이도 섞인다
-  private leaveTrail(moved: number) {
-    this.trail += moved;
-    if (this.trail < TRAIL_GAP) return;
-    this.trail = 0;
-    const tailX = this.x - 1.35,
-      tailY = this.y - this.slope * 1.3;
-    this.bits.burst(tailX, tailY, 0, FX.VAPOR);
-    if (this.flight.wind > 0.98) this.bits.burst(tailX, tailY, 0, FX.SPARK);
   }
 
   // 깬 순간: 걸린 시간을 알리고, 떠 있던 것을 날려 보내고, 섬으로 내려간다
@@ -452,15 +338,12 @@ export class Game {
     this.hud.frame.setClock(seconds);
     this.hud.frame.showTip(false);
     this.hud.setShield(0, 1);
+    this.hud.setChain(0);
     this.host.onClear({ seconds });
     this.pests.scatter(flight.course.pests, flight.x, this.shift);
     flight.course.pests.length = 0;
     flight.course.stamps.length = 0;
-    this.sounds.play("win");
-    const carried = flight.speed * 0.8;
-    this.puff(FX.CONFETTI, 1, 0.5, carried);
-    this.stage.nudge(1);
-    navigator.vibrate?.([30, 40, 30]);
+    this.juice.win(flight.speed);
     const note = flightNote(flight),
       extra = recordLine(seconds, before) ?? "";
     this.finale.start({
@@ -481,9 +364,11 @@ export class Game {
       rush = phase === "play" ? Math.max(0, pace) : 0,
       mood = moodAt(this.borders, x);
     this.glider.update({ dt, x, y, slope, rush, isLanded });
-    const act = actOf(flight, phase, this.finale.isOff);
+    const act = actOf(flight, phase, this.finale);
     hero.update({ dt, act, rush });
-    this.stage.follow(x, y, isLanded, rush, dt);
+    // 기다리는 동안은 카메라가 높이를 따라가지 않는다 — 비행기의 오르내림이 화면에 그대로 보이게
+    const watched = phase === "ready" ? MID : y;
+    this.stage.follow(x, watched, isLanded, rush, dt);
     const eye = this.stage.camera.position.x;
     this.sky.paint(mood, this.stage);
     this.scenery.tintSea(this.sky.haze, this.sky.glow);

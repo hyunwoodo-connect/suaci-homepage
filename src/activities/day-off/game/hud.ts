@@ -11,6 +11,8 @@ import { DAY_OFF_GOAL } from "../goal";
 /** 튀어 오른 말이 떠 있는 시간(ms)과 동시에 떠 있는 수 */
 const SAY_MS = 950,
   SAY_ROOM = 4;
+/** 이어 모은 수를 보여 주기 시작하는 수 */
+const CHAIN_FROM = 5;
 /** 이보다 낮은 화면(눕힌 전화)은 아래 표시를 구석으로 옮긴다(px) */
 const LOW_SCREEN = 480;
 /** 도장 그림: 톱니 테두리 안의 종이비행기 */
@@ -33,6 +35,10 @@ export class Hud {
   private saidAt = 0;
   private saidTop = 0;
   private readonly banner: HTMLElement;
+  private readonly chain: HTMLElement;
+  private readonly ask: HTMLElement;
+  private readonly reply: HTMLElement;
+  private chainShown = 0;
   private readonly bannerBar: HTMLElement;
   private readonly guide: HTMLElement;
   private readonly hand: HTMLElement;
@@ -68,9 +74,9 @@ export class Hud {
       position: "absolute",
       left: "16px",
       right: "16px",
-      bottom: "4px",
-      height: "4px",
-      borderRadius: "4px",
+      bottom: "3px",
+      height: "7px",
+      borderRadius: "7px",
       overflow: "hidden",
       boxShadow: `inset 0 0 0 1px ${INK}`,
     });
@@ -87,7 +93,7 @@ export class Hud {
     this.banner = add(root, "div", {
       position: "absolute",
       left: "50%",
-      top: "calc(66px + env(safe-area-inset-top))",
+      top: "calc(96px + env(safe-area-inset-top))",
       transform: "translateX(-50%)",
       display: "none",
       overflow: "hidden",
@@ -100,6 +106,24 @@ export class Hud {
       whiteSpace: "nowrap",
     });
     this.banner.textContent = "자동응답 켜짐";
+    // 이어 모은 수: 다섯부터 알약 아래에 뜨고, 끊기면 털려 사라진다
+    this.chain = add(root, "div", {
+      position: "absolute",
+      left: "50%",
+      top: "calc(62px + env(safe-area-inset-top))",
+      transform: "translateX(-50%)",
+      display: "none",
+      padding: "3px 12px",
+      borderRadius: "999px",
+      background: INK,
+      color: LIME,
+      fontSize: "15px",
+      fontWeight: "800",
+      fontVariantNumeric: "tabular-nums",
+      whiteSpace: "nowrap",
+    });
+    this.ask = addTalk(root, INK, LIME, 21);
+    this.reply = addTalk(root, LIME, INK, 30);
     this.bannerBar = add(this.banner, "i", {
       position: "absolute",
       left: "0",
@@ -172,6 +196,92 @@ export class Hud {
   /** 바람(0..1) */
   setWind(wind: number) {
     this.wind.style.transform = `scaleX(${wind.toFixed(3)})`;
+  }
+
+  /** 바람이 찼다: 줄이 한 번 번쩍 부푼다 */
+  cheerWind() {
+    if (REDUCED_MOTION) return;
+    const swell = [
+      { transform: "scaleY(1)" },
+      { transform: "scaleY(2.6)" },
+      { transform: "scaleY(1)" },
+    ];
+    this.wind.parentElement?.animate(swell, { duration: 420, easing: "ease-out" });
+  }
+
+  /** 이어 모은 수(다섯부터 보인다). 0 이면 조용히 거둔다 */
+  setChain(chain: number) {
+    if (chain === 0) {
+      this.chainShown = 0;
+      this.chain.style.display = "none";
+    }
+    if (chain < CHAIN_FROM) return;
+    this.chainShown = chain;
+    for (const run of this.chain.getAnimations()) run.cancel();
+    this.chain.textContent = `${chain}개 연속`;
+    style(this.chain, { display: "block", opacity: "1" });
+  }
+
+  /** 줄이 끊겼다: 이은 수의 딱지가 흔들리며 떨어진다 */
+  dropChain() {
+    if (this.chainShown === 0) return;
+    this.chainShown = 0;
+    const fall = REDUCED_MOTION ? "0px" : "22px",
+      tip = REDUCED_MOTION ? "0deg" : "14deg";
+    const run = this.chain.animate(
+      [
+        { transform: "translateX(-50%)", opacity: 1 },
+        { transform: `translate(-50%, ${fall}) rotate(${tip})`, opacity: 0 },
+      ],
+      { duration: 420, easing: "ease-in" },
+    );
+    run.onfinish = () => {
+      this.chain.style.display = "none";
+    };
+    this.wind.parentElement?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 300 });
+  }
+
+  /** 끝 장면의 말: 묻는 말(who "ask")·대답("reply")을 (x, y)px 에 띄운다 — hush 할 때까지 떠 있다 */
+  talk(who: "ask" | "reply", text: string, x: number, y: number) {
+    const box = this[who];
+    box.textContent = text;
+    box.style.display = "block";
+    const half = box.offsetWidth / 2 + 10,
+      { clientWidth, clientHeight } = this.frame.root,
+      isLow = clientHeight < LOW_SCREEN,
+      // 낮은 화면에서는 대답을 머리 옆으로 뺀다 — 위에 두면 묻는 말을 덮는다
+      aside = isLow && who === "reply",
+      wantedX = aside ? x + half + 60 : x,
+      wantedY = aside ? y + 70 : y,
+      rightMost = clientWidth - half,
+      inRight = Math.min(rightMost, wantedX),
+      left = Math.max(half, inRight),
+      floor = isLow ? 100 : 150,
+      top = Math.max(floor, wantedY);
+    style(box, { left: `${left}px`, top: `${top}px` });
+    if (REDUCED_MOTION) return;
+    const pop = [
+      { transform: "translate(-50%, -100%) scale(.3)" },
+      { transform: "translate(-50%, -100%) scale(1.14)", offset: 0.6 },
+      { transform: "translate(-50%, -100%) scale(1)" },
+    ];
+    box.animate(pop, { duration: 300, easing: "ease-out" });
+  }
+
+  /** 묻는 말이 풀이 죽는다: 기울고 흐려진다 */
+  wilt() {
+    style(this.ask, {
+      opacity: "0.55",
+      transform: "translate(-50%, -88%) rotate(9deg) scale(.86)",
+    });
+  }
+
+  /** 끝 장면의 말을 거둔다 */
+  hush() {
+    for (const box of [this.ask, this.reply]) {
+      box.style.display = "none";
+      style(box, { opacity: "1", transform: "translate(-50%, -100%)" });
+    }
   }
 
   /** (x, y)px 에서 짧은 말이 튀어 올라 사라진다 */
@@ -261,6 +371,9 @@ export class Hud {
   clear() {
     this.frame.clear();
     this.setShield(0, 1);
+    this.hush();
+    this.chainShown = 0;
+    this.chain.style.display = "none";
     for (const box of this.says) {
       for (const run of box.getAnimations()) run.cancel();
       box.style.display = "none";
@@ -276,6 +389,26 @@ export class Hud {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 끝 장면의 말풍선: 판 도중의 짧은 말보다 크고, 거둘 때까지 떠 있다
+function addTalk(root: HTMLElement, background: string, color: string, size: number): HTMLElement {
+  return add(root, "div", {
+    position: "absolute",
+    left: "0",
+    top: "0",
+    display: "none",
+    padding: "10px 20px",
+    borderRadius: "22px",
+    background,
+    color,
+    fontSize: `${size}px`,
+    fontWeight: "800",
+    letterSpacing: "-0.04em",
+    whiteSpace: "nowrap",
+    transform: "translate(-50%, -100%)",
+    transition: "transform .35s, opacity .35s",
+  });
+}
 
 function addSay(root: HTMLElement): HTMLElement {
   return add(root, "div", {

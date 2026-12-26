@@ -25,8 +25,8 @@ interface Shot {
 
 /** 세로 화면에서 날 때 · 가로 화면에서 날 때 · 섬에 내려 가까이 볼 때 */
 const SHOTS = {
-  tall: { fov: 52, back: 8.1, up: 0.22, depth: 5.9, ahead: 1.64, aim: 1.4, follow: 0.9 },
-  wide: { fov: 36, back: 5.2, up: 0.3, depth: 10.5, ahead: 4.4, aim: 0.9, follow: 0.9 },
+  tall: { fov: 54, back: 8.6, up: 0.22, depth: 6.6, ahead: 3.4, aim: 0.35, follow: 0.9 },
+  wide: { fov: 36, back: 4.6, up: 0.3, depth: 8.6, ahead: 4.2, aim: 0.9, follow: 0.9 },
   beach: { fov: 48, back: 2, up: 0.9, depth: 9.5, ahead: 0.8, aim: 1.35, follow: 1 },
 } as const satisfies Record<string, Shot>;
 const PARTS = ["fov", "back", "up", "depth", "ahead", "aim", "follow"] as const;

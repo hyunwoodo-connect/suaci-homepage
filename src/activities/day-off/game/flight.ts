@@ -38,12 +38,14 @@ export interface Flight {
   scrape: number;
   time: number;
   isCleared: boolean;
+  /** 바람이 한 번 잦아들었다 — 다시 가득 차면 돌풍을 알린다 */
+  isLulled: boolean;
 }
 
 /** 판정이 알리는 일 */
 export type FlightEvent =
   | { type: "stamp"; stamp: Stamp; chain: number }
-  | { type: "miss"; stamp: Stamp }
+  | { type: "miss"; stamp: Stamp; broke: number }
   | { type: "hit"; pest: Pest; lost: number }
   | { type: "deflect"; pest: Pest }
   | { type: "shield" }
@@ -54,6 +56,9 @@ export type FlightEvent =
 
 /** 도장 하나가 채우는 바람 — 스물네 개쯤 이으면 가득 찬다 */
 const GAIN = 1 / 24;
+/** 바람이 이만큼 차면 '바람 탔다' — 가득(1)까지 기다리면 잘하는 손만 본다. 이 아래로 내려가면 잦아든 것이다 */
+const GUST_AT = 0.6,
+  LULL = 0.25;
 /** 도장 하나를 놓치면 빠지는 바람 */
 const MISS_COST = 0.14;
 /** 스치는 동안 초당 빠지는 바람과 느려지는 비율 */
@@ -99,6 +104,7 @@ export function startFlight(goal: number | null): Flight {
     scrape: 0,
     time: 0,
     isCleared: false,
+    isLulled: true,
   };
 }
 
@@ -146,6 +152,7 @@ export function flyOn(flight: Flight) {
   flight.slope = R.CLIMB;
   flight.speed = R.BASE_SPEED;
   flight.wind = 0;
+  flight.isLulled = true;
   flight.chain = 0;
   flight.goal = null;
   flight.isCleared = false;
@@ -207,7 +214,7 @@ function collect(flight: Flight, fromX: number, fromY: number, events: FlightEve
 
 function take(flight: Flight, stamp: Stamp, events: FlightEvent[]) {
   const worth = stamp.isGold ? R.GOLD_WORTH : 1,
-    wasFull = flight.wind >= 1;
+    wasRiding = flight.wind >= GUST_AT;
   flight.count += worth;
   flight.chain += 1;
   flight.bestChain = Math.max(flight.bestChain, flight.chain);
@@ -215,17 +222,23 @@ function take(flight: Flight, stamp: Stamp, events: FlightEvent[]) {
   const filled = flight.wind + GAIN * worth;
   flight.wind = Math.min(1, filled);
   events.push({ type: "stamp", stamp, chain: flight.chain });
-  if (!wasFull && flight.wind >= 1) events.push({ type: "gust" });
+  // 한두 개 놓쳤다 되찾을 때마다 알리지는 않는다 — 잦아들었다 다시 탔을 때만
+  if (!wasRiding && flight.wind >= GUST_AT && flight.isLulled) {
+    flight.isLulled = false;
+    events.push({ type: "gust" });
+  }
   if (flight.goal === null || flight.count < flight.goal) return;
   flight.isCleared = true;
   events.push({ type: "clear" });
 }
 
 function lose(flight: Flight, stamp: Stamp, events: FlightEvent[]) {
+  const broke = flight.chain;
   flight.chain = 0;
   // 첫머리에서 놓친 것은 값을 치르지 않는다
   if (stamp.x > R.EASY_UNTIL) flight.wind = drained(flight.wind, MISS_COST);
-  events.push({ type: "miss", stamp });
+  if (flight.wind < LULL) flight.isLulled = true;
+  events.push({ type: "miss", stamp, broke });
 }
 
 function bump(flight: Flight, fromX: number, fromY: number, events: FlightEvent[]) {
@@ -251,6 +264,7 @@ function crash(flight: Flight, pest: Pest, events: FlightEvent[]) {
   flight.hits += 1;
   flight.chain = 0;
   flight.wind = 0;
+  flight.isLulled = true;
   flight.speed *= DAZE_DRAG;
   flight.daze = DAZE_SECONDS;
   flight.safe = SAFE_SECONDS;

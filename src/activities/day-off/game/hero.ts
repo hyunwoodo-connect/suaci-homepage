@@ -11,8 +11,8 @@ import { ease, wave } from "./motion";
 
 // 종이비행기에 엎드려 탄 사람: 사이트의 내 아바타. 몸짓은 '자세' 몇 개(표)를 정해 두고 그 사이를 따라가며, 그 위에 발차기와 들썩임을 얹는다
 
-/** 몸짓: 기다리기 · 날기 · 오르기 · 내려가기 · 바람 가득 · 부딪힘 · 섬에 내려 만세 */
-export type HeroAct = "ready" | "cruise" | "climb" | "dive" | "zoom" | "ouch" | "cheer";
+/** 몸짓: 기다리기 · 날기 · 오르기 · 내려가기 · 바람 가득 · 부딪힘 · 섬에 내려 만세 · 손사래 치며 대답 */
+export type HeroAct = "ready" | "cruise" | "climb" | "dive" | "zoom" | "ouch" | "cheer" | "reply";
 
 /** 자세 하나(라디안). lean + 는 앞으로 엎드리기, 팔다리의 + 는 앞으로 뻗기 */
 interface Pose {
@@ -34,10 +34,11 @@ const POSES: Readonly<Record<HeroAct, Pose>> = {
   ready: { lean: 1.3, lift: 0, thigh: -0.05, knee: -0.5, kick: 0.12, reach: 2.5, drop: 1.25, elbow: 0.25, head: 0.7 }, // prettier-ignore
   cruise: { lean: 1.36, lift: 0, thigh: -0.08, knee: -0.3, kick: 0.25, reach: 2.6, drop: 1.25, elbow: 0.15, head: 0.8 }, // prettier-ignore
   climb: { lean: 1.12, lift: 0.05, thigh: 0.12, knee: -0.55, kick: 0.1, reach: 2.35, drop: 1.2, elbow: 0.4, head: 0.5 }, // prettier-ignore
-  dive: { lean: 1.5, lift: -0.02, thigh: -0.3, knee: -0.1, kick: 0.4, reach: 2.85, drop: 1.32, elbow: 0, head: 0.95 }, // prettier-ignore
+  dive: { lean: 1.2, lift: 0.1, thigh: -0.2, knee: -0.2, kick: 0.4, reach: 2.7, drop: 1.3, elbow: 0.1, head: 0.75 }, // prettier-ignore
   zoom: { lean: 1.4, lift: 0.02, thigh: -0.15, knee: -0.2, kick: 0.5, reach: 1.9, drop: 0.25, elbow: 0.05, head: 0.85 }, // prettier-ignore
   ouch: { lean: 0.85, lift: 0.3, thigh: 0.7, knee: -0.9, kick: 0.9, reach: 0.9, drop: 0.2, elbow: 0.7, head: 0.1 }, // prettier-ignore
   cheer: { lean: 0, lift: 0, thigh: 0.1, knee: -0.2, kick: 0.25, reach: 0.1, drop: -1.1, elbow: 0.2, head: 0.15 }, // prettier-ignore
+  reply: { lean: -0.08, lift: 0, thigh: 0.05, knee: -0.1, kick: 0, reach: 0.9, drop: -0.35, elbow: 1.1, head: -0.1 }, // prettier-ignore
 };
 const PARTS = Object.keys(POSES.cruise) as (keyof Pose)[];
 /** 엎드린 몸의 가운데가 놓이는 자리: 날개 위로·꼬리 쪽으로(m) */
@@ -57,10 +58,17 @@ export interface HeroFrame {
 /** 판이 하는 중: 첫 손길 기다리기 · 날기 · 다 모아 섬에 내리기 */
 export type Phase = "ready" | "play" | "landing";
 
-/** 지금 지을 몸짓. isOff: 섬에 내려 비행기에서 내려섰다 */
-export function actOf(flight: Flight, phase: Phase, isOff: boolean): HeroAct {
+/** 섬에서의 일: 비행기에서 내려섰다 · 대답하는 중이다 */
+export interface Ashore {
+  isOff: boolean;
+  isReplying: boolean;
+}
+
+/** 지금 지을 몸짓 */
+export function actOf(flight: Flight, phase: Phase, ashore: Ashore): HeroAct {
   if (phase === "ready") return "ready";
-  if (phase === "landing") return isOff ? "cheer" : "cruise";
+  if (phase === "landing" && ashore.isReplying) return "reply";
+  if (phase === "landing") return ashore.isOff ? "cheer" : "cruise";
   if (flight.daze > 0) return "ouch";
   if (flight.wind > 0.98) return "zoom";
   if (flight.isHolding) return "climb";
@@ -102,14 +110,14 @@ export class Hero {
       mix = ease(quick, dt);
     for (const part of PARTS) now[part] += (target[part] - now[part]) * mix;
     this.squash *= 1 - ease(9, dt);
-    const isOff = act === "cheer";
+    const isOff = act === "cheer" || act === "reply";
     this.off += (Number(isOff) - this.off) * ease(5, dt);
 
     // 비행기에서 내려 카메라를 보고 선다: 훌쩍 뛰어 옆에 내려앉는다
     const arc = this.off * Math.PI,
       hop = Math.sin(arc) * 0.7,
       jump = wave(this.time, 8),
-      cheer = isOff ? Math.abs(jump) * 0.2 * this.off : 0;
+      cheer = act === "cheer" ? Math.abs(jump) * 0.2 * this.off : 0;
     this.root.rotation.y = (Math.PI / 2) * (1 - this.off) - 0.5 * this.off;
     const height = hop + cheer - 0.42 * this.off;
     this.root.position.set(-0.2, 0, STAND_ASIDE).multiplyScalar(this.off);
@@ -153,8 +161,11 @@ export class Hero {
     poseBone(rig, "Spine01", spine, 0);
     poseBone(rig, "neck", neck, 0);
     // 부딪히면 별이 돌듯 고개를 흔든다
-    const dizzy = act === "ouch" ? wave(time, 13) * 0.3 : wave(time, 1.3) * 0.06;
-    poseBone(rig, "Head", head, dizzy);
+    const dizzy = act === "ouch" ? wave(time, 13) * 0.3 : wave(time, 1.3) * 0.06,
+      // 대답할 때는 고개를 젓고 손사래를 친다
+      shake = act === "reply" ? wave(time, 8) * 0.32 : dizzy,
+      brush = act === "reply" ? wave(time, 11) * 0.45 : 0;
+    poseBone(rig, "Head", head, shake);
     const apart = 0.12,
       leftOut = -apart * rig.leftDir,
       rightOut = apart * rig.leftDir,
@@ -169,7 +180,7 @@ export class Hero {
     poseBone(rig, "RightLeg", rightKnee, 0);
     poseBone(rig, "LeftFoot", -0.5, 0);
     poseBone(rig, "RightFoot", -0.5, 0);
-    const flap = act === "cheer" || act === "zoom" ? wave(time, 14) * 0.18 : 0,
+    const flap = act === "cheer" || act === "zoom" ? wave(time, 14) * 0.18 : brush,
       leftSide = (now.drop + flap) * rig.leftDir,
       rightSide = -(now.drop - flap) * rig.leftDir;
     poseBone(rig, "LeftArm", now.reach, leftSide);

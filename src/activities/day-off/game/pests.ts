@@ -58,18 +58,19 @@ export class Pests {
       red = new THREE.MeshLambertMaterial({ color: C.ALERT, emissive: C.ALERT, emissiveIntensity: 0.5 }), // prettier-ignore
       shell = new THREE.MeshLambertMaterial({ color: "#f4f6ff", emissive: "#8f9cc8", emissiveIntensity: 0.25 }), // prettier-ignore
       paper = new THREE.MeshLambertMaterial({ color: C.PAPER, emissive: "#9a9484", emissiveIntensity: 0.2 }), // prettier-ignore
+      rim = new THREE.MeshBasicMaterial({ color: "#2b3350", side: THREE.BackSide }),
       face = new THREE.PlaneGeometry(1, 1),
       docsFront = new THREE.MeshBasicMaterial({ map: docs, transparent: true }),
       inviteFront = new THREE.MeshBasicMaterial({ map: invite });
-    this.disposables.push(badgeShape, red, shell, paper, face, docsFront, inviteFront);
+    this.disposables.push(badgeShape, red, shell, paper, rim, face, docsFront, inviteFront);
     this.disposables.push(shapes.chat, shapes.docs, shapes.invite);
     for (let i = 0; i < ROOM; i += 1) {
       const chatFront = new THREE.MeshBasicMaterial({ map: this.lines[0], transparent: true });
       this.disposables.push(chatFront);
       const bodies: Record<PestKind, THREE.Group> = {
-        chat: body(shapes.chat, shell, face, chatFront, 1.5, 0.88, 0.2, 0.06),
-        docs: body(shapes.docs, paper, face, docsFront, 0.92, 1.15, 0.2, 0),
-        invite: body(shapes.invite, shell, face, inviteFront, 1.06, 1.06, 0.155, 0),
+        chat: body(shapes.chat, shell, rim, face, chatFront, 1.5, 0.88, 0.2, 0.06),
+        docs: body(shapes.docs, paper, rim, face, docsFront, 0.92, 1.15, 0.2, 0),
+        invite: body(shapes.invite, shell, rim, face, inviteFront, 1.06, 1.06, 0.155, 0),
       };
       const group = new THREE.Group(),
         badge = new THREE.Mesh(badgeShape, red);
@@ -194,6 +195,7 @@ export class Pests {
 function body(
   shape: THREE.BufferGeometry,
   skin: THREE.Material,
+  rim: THREE.Material,
   plane: THREE.BufferGeometry,
   front: THREE.Material,
   width: number,
@@ -203,13 +205,16 @@ function body(
 ): THREE.Group {
   const group = new THREE.Group(),
     solid = new THREE.Mesh(shape, skin),
+    // 짙은 테두리: 뒤집은 면을 조금 키워 겹친다 — 흰 구름 위에서도 윤곽이 선다
+    outline = new THREE.Mesh(shape, rim),
     picture = new THREE.Mesh(plane, front);
   const ahead = depth + 0.012,
     inset = 0.9;
   picture.scale.set(width, height, 1).multiplyScalar(inset);
   picture.scale.z = 1;
   picture.position.set(0, lift, ahead);
-  group.add(solid, picture);
+  outline.scale.setScalar(1.07);
+  group.add(outline, solid, picture);
   return group;
 }
 
