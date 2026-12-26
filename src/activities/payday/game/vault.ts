@@ -71,11 +71,13 @@ export class Vault {
 
   /** 보너스 타임에는 문의 테가 금빛으로 달아오르고 손잡이가 빨리 돈다 */
   update(isBonus: boolean, dt: number) {
-    this.glow += (Number(isBonus) - this.glow) * ease(5, dt);
+    // 켜질 때는 단숨에(파랑과 금색의 중간은 연보라로 보인다), 꺼질 때는 천천히
+    const pace = isBonus ? 16 : 5;
+    this.glow += (Number(isBonus) - this.glow) * ease(pace, dt);
     this.spin += dt * (0.12 + this.glow * 2.6);
     this.wheel.rotation.z = -this.spin;
     this.rim.color.copy(this.restColor).lerp(this.glowColor, this.glow);
-    const heat = this.glow * 0.5;
+    const heat = this.glow * 0.8;
     this.rim.emissive.copy(this.glowColor).multiplyScalar(heat);
   }
 

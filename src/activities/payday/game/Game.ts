@@ -2,8 +2,11 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import { fetchCast } from "@/lib/game-kit/fetch";
+import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+
+import { recordLine, recordText } from "@/lib/game-labels";
 
 import { PAYDAY_GOAL } from "../goal";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
@@ -18,7 +21,7 @@ import { ItemsView } from "./items";
 import { GOLD, MAGNET, NOTE } from "./palette";
 import { quipFor } from "./quips";
 import type { Round, RoundEvent } from "./round";
-import { MAGNET_SECONDS, beginRound, keepGoing, startRound, stepRound } from "./round";
+import { MAGNET_SECONDS, beginRound, keepGoing, startRound, stepRound, sweepBad } from "./round";
 import type { Kind } from "./rules";
 import { BONUS_SECONDS, CATCH_Y, HERO_LIMIT } from "./rules";
 import { Stage } from "./stage";
@@ -66,6 +69,8 @@ export class Game {
   private startedAt: number | null = null;
   private freeze = 0;
   private time = 0;
+  /** 이 판을 깨기 전에도 깬 적이 있나 — 그런 사람은 끝 장면을 눌러 넘길 수 있다 */
+  private hasSeenEnding = false;
   private raf = 0;
   private last = 0;
   private stopped = false;
@@ -101,6 +106,7 @@ export class Game {
     });
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
+      this.hud.layout(canvas.clientWidth > canvas.clientHeight);
       if (this.hero) this.draw(0);
     });
     this.sizer.observe(canvas);
@@ -200,7 +206,11 @@ export class Game {
   // 닿은 순간: 저금통이 움찔하고(닿자마자 화면이 답한다), 첫 손길이면 시계가 돈다
   private touch() {
     const { round } = this;
-    if (this.finale.isOn) return;
+    if (this.finale.isOn) {
+      // 처음 보는 사람은 끝까지 본다(이 게임의 농담이 거기 있다)
+      if (this.hasSeenEnding) this.finale.skip();
+      return;
+    }
     this.hero?.piggy.gulp(0.45);
     if (round.mode !== "wait") return;
     this.wanted = round.heroX;
@@ -248,7 +258,9 @@ export class Game {
       x: round.heroX,
       isDazed: round.daze > 0,
       isCheering: this.finale.isCheering,
-      slump: this.finale.slump,
+      flip: this.finale.flip,
+      shake: this.finale.shake,
+      laugh: this.finale.laugh,
     });
     const filled = round.goal === null ? 0 : round.count / round.goal;
     if (round.mode !== "done" && round.goal !== null) hero.piggy.setFill(filled);
@@ -343,17 +355,35 @@ export class Game {
     const now = performance.now(),
       elapsed = now - (this.startedAt ?? now);
     this.startedAt = null;
-    const exact = elapsed / 100,
-      seconds = Math.round(exact) / 10;
+    const seconds = recordSeconds(elapsed);
     hud.frame.setClock(seconds);
     hud.hideBanner();
+    // 이번 기록을 적기(onClear) 전에 읽어야 '전의 최고'다
+    const before = this.host.best();
+    this.hasSeenEnding = before !== undefined;
     this.host.onClear({ seconds });
+    this.sweep();
     sounds.play("win");
     sparks.burst(round.heroX, MOUTH_Y, 40, this.gold, 2.4);
     if (!REDUCED_MOTION) this.stage.zoom(1);
     buzz(60);
-    const note = farewell({ seconds, hits: round.hits, best: round.best });
-    this.finale.start(round.count, note);
+    const note = farewell({ hits: round.hits, best: round.best }),
+      title = recordText(seconds),
+      extra = recordLine(seconds, before) ?? "";
+    this.finale.start(round.count, { note, title, extra });
+  }
+
+  // 깬 순간 공중에 남은 고지서·카드·봉투는 바람에 쓸리듯 옆으로 날아가 사라진다(잔치 위에 멈춰 떠 있지 않게)
+  private sweep() {
+    for (const item of sweepBad(this.round)) {
+      const side = item.x >= this.round.heroX ? 1 : -1,
+        speed = { x: side * (3 + Math.random() * 2), y: 3.5 };
+      this.items.toss(item.kind, { x: item.x, y: item.y }, speed, {
+        life: 0.7,
+        size: 1,
+        spin: side * 7,
+      });
+    }
   }
 
   // 받는 사람의 머리 위에 짧은 말을 띄운다

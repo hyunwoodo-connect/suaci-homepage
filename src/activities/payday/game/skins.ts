@@ -123,8 +123,14 @@ export function giftFace(): THREE.CanvasTexture {
     ctx.lineTo(92, 67);
     ctx.lineTo(181, 3);
     ctx.stroke();
-    ctx.strokeRect(3, 3, 178, 114);
-    heart(ctx);
+    // 받으면 안 되는 것은 모두 같은 신호를 단다: 빨간 테와 빨간 느낌표(고지서와 같다)
+    ctx.strokeStyle = ALERT;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(0, 0, 184, 120);
+    disc(ctx, { x: 92, y: 66 }, 26, ALERT);
+    ctx.fillStyle = PAPER;
+    ctx.fillRect(88, 48, 8, 22);
+    ctx.fillRect(88, 76, 8, 8);
   });
 }
 
@@ -176,6 +182,25 @@ export function blobSkin(): THREE.CanvasTexture {
     fade.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = fade;
     ctx.fillRect(0, 0, 64, 64);
+  });
+}
+
+/** 피할 것의 바닥 표시(64px): 굵은 테와 가위표 — 둥근 그림자와 빛깔뿐 아니라 모양으로도 갈린다 */
+export function crossSkin(): THREE.CanvasTexture {
+  return paint(64, 64, (ctx) => {
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(32, 32, 26, 0, TURN);
+    ctx.stroke();
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(22, 22);
+    ctx.lineTo(42, 42);
+    ctx.moveTo(42, 22);
+    ctx.lineTo(22, 42);
+    ctx.stroke();
   });
 }
 
@@ -242,15 +267,5 @@ function star(ctx: CanvasRenderingContext2D, at: Spot, radius: number, color: st
     ctx.lineTo(x, y);
   }
   ctx.closePath();
-  ctx.fill();
-}
-
-// 봉투 한가운데의 하트 봉인(184×120px 봉투의 (92, 60)에)
-function heart(ctx: CanvasRenderingContext2D) {
-  ctx.fillStyle = ALERT;
-  ctx.beginPath();
-  ctx.moveTo(92, 81);
-  ctx.bezierCurveTo(57, 55, 78, 35, 92, 52);
-  ctx.bezierCurveTo(106, 35, 127, 55, 92, 81);
   ctx.fill();
 }

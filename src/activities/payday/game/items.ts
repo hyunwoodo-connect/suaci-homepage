@@ -5,7 +5,7 @@ import type { Item, Round } from "./round";
 import type { Kind } from "./rules";
 import { CATCH_Y, HAZARD_LANE, KINDS, SPAWN_Y } from "./rules";
 import { COIN_RADIUS, billShape, cardShape, coinShape, magnetShape, sheetShape } from "./shapes";
-import { billFace, blobSkin, coinFace, giftFace, noteFace, subFace } from "./skins";
+import { billFace, blobSkin, coinFace, crossSkin, giftFace, noteFace, subFace } from "./skins";
 
 // 떨어지는 것을 그린다. 종류마다 한 번에(인스턴스) 그리고, 바닥에는 떨어질 자리를 알리는 그림자를 깐다.
 // 판정에서 사라진 뒤의 뒷이야기(바닥에서 튀어 굴러가는 동전, 저금통에 철썩 붙은 고지서)도 여기서 굴린다
@@ -29,14 +29,16 @@ const NOTE_SIZE = [0.54, 0.27] as const,
   GIFT_SIZE = [0.5, 0.33] as const;
 /** 그림자의 반지름(m) — 종류마다 */
 const SHADE: Readonly<Record<Kind, number>> = {
-  coin: 0.17,
-  gold: 0.3,
-  note: 0.26,
-  magnet: 0.24,
-  bill: 0.26,
-  sub: 0.27,
-  gift: 0.29,
+  coin: 0.25,
+  gold: 0.45,
+  note: 0.39,
+  magnet: 0.36,
+  bill: 0.4,
+  sub: 0.41,
+  gift: 0.43,
 };
+/** 그림자의 앞뒤 깊이(반지름의 몇 배) — 비스듬히 내려다보아 납작해지는 만큼 늘린다 */
+const SHADE_DEEP = 2;
 const GRAVITY = 13;
 /** 맞은 고지서가 저금통에 붙어 있는 시간(초) */
 const STUCK_SECONDS = 0.42;
@@ -87,9 +89,20 @@ interface Stray {
   age: number;
   life: number;
   size: number;
-  /** 붙어 있는 시간(초) — stuck 만 쓴다 */
+  /** 붙어 있는 시간(초)·붙는 자리(저금통 가운데에서 옆으로, m)·기운 각 — stuck 만 쓴다 */
   hold: number;
+  aside: number;
+  slant: number;
 }
+
+/** 붙는 모양: 크기의 배수·붙어 있는 시간(초)·저금통 가운데에서 옆으로 비킨 거리(m)·기운 각 */
+export interface Stick {
+  size: number;
+  hold: number;
+  aside: number;
+  slant: number;
+}
+const STICK: Stick = { size: 1, hold: STUCK_SECONDS, aside: 0, slant: 0 };
 
 /** 떨어지는 것들 */
 export class ItemsView {
@@ -106,6 +119,9 @@ export class ItemsView {
   };
   private readonly shadows: THREE.InstancedMesh;
   private readonly glows: THREE.InstancedMesh;
+  /** 피할 것이 떨어질 자리의 가위표 */
+  private readonly marks: THREE.InstancedMesh;
+  private markCount = 0;
   private shadowCount = 0;
   private glowCount = 0;
   private readonly strays: Stray[] = [];
@@ -178,6 +194,23 @@ export class ItemsView {
       ),
       40,
     );
+    const cross = crossSkin();
+    this.owned.push(cross);
+    this.marks = new THREE.InstancedMesh(
+      disc,
+      this.own(
+        new THREE.MeshBasicMaterial({
+          map: cross,
+          color: SHADOW_BAD,
+          transparent: true,
+          depthWrite: false,
+        }),
+      ),
+      60,
+    );
+    this.marks.renderOrder = 2;
+    this.marks.frustumCulled = false;
+    this.root.add(this.marks);
     for (const mesh of [this.shadows, this.glows]) {
       mesh.frustumCulled = false;
       // 색 칸을 먼저 만들어 둬야 그릴 때마다 색을 바꿀 수 있다
@@ -209,9 +242,10 @@ export class ItemsView {
     });
   }
 
-  /** 맞았다: 저금통 얼굴에 철썩 붙었다가 떨어져 나간다. size: 크기의 배수, hold: 붙어 있는 시간(초) */
-  slap(kind: Kind, x: number, size = 1, hold = STUCK_SECONDS) {
-    const side = Math.random() < 0.5 ? -1 : 1;
+  /** 맞았다: 저금통에 철썩 붙었다가 떨어져 나간다 */
+  slap(kind: Kind, x: number, stick: Stick = STICK) {
+    const { size, hold, aside, slant } = stick;
+    const side = aside > 0 || (aside === 0 && Math.random() < 0.5) ? 1 : -1;
     this.add({
       kind,
       mode: "stuck",
@@ -223,7 +257,14 @@ export class ItemsView {
       life: hold + 0.9,
       size,
       hold,
+      aside,
+      slant,
     });
+  }
+
+  /** 그 자리에서 떨어뜨린다: 바닥에 톡 튀고 또르르 굴러 나간다(끝 장면의 마지막 동전, 깬 뒤에 남은 것) */
+  roll(kind: Kind, from: { x: number; y: number }, speed: { x: number; y: number }) {
+    this.add({ kind, mode: "bounce", ...from, z: 0.3, vx: speed.x, vy: speed.y, life: 2.2 });
   }
 
   /** 그 자리에서 던진다(끝 장면: 커다란 고지서가 내리꽂히고 저금통의 동전이 빠져나간다) */
@@ -237,6 +278,7 @@ export class ItemsView {
     this.time += dt;
     for (const kind of Object.keys(this.used) as Kind[]) this.used[kind] = 0;
     this.shadowCount = 0;
+    this.markCount = 0;
     this.glowCount = 0;
     const isWaiting = round.mode === "wait";
     for (const item of round.items) this.drawItem(item, isWaiting);
@@ -252,6 +294,7 @@ export class ItemsView {
       layer.instanceMatrix.needsUpdate = true;
     }
     this.flush(this.shadows, this.shadowCount);
+    this.flush(this.marks, this.markCount);
     this.flush(this.glows, this.glowCount);
   }
 
@@ -318,6 +361,8 @@ export class ItemsView {
       age: 0,
       size: 1,
       hold: STUCK_SECONDS,
+      aside: 0,
+      slant: 0,
       ...seed,
     });
   }
@@ -368,7 +413,7 @@ export class ItemsView {
     const height = item.y / SPAWN_Y,
       near = 1 - Math.min(1, height),
       size = SHADE[item.kind] * (0.5 + near * 0.75),
-      deep = size * 0.8;
+      deep = size * SHADE_DEEP;
     const rightMost = Math.min(HAZARD_LANE, item.x),
       inView = Math.max(-HAZARD_LANE, rightMost);
     pen.position.set(inView, 0.012, 0);
@@ -376,9 +421,15 @@ export class ItemsView {
     pen.scale.set(size, deep, 1);
     pen.updateMatrix();
     this.shadows.setMatrixAt(index, pen.matrix);
-    const color = KINDS[item.kind].isBad ? this.bad : this.good;
+    const isBad = KINDS[item.kind].isBad,
+      color = isBad ? this.bad : this.good;
     this.shadows.setColorAt(index, color);
     this.shadowCount = index + 1;
+    if (!isBad || this.markCount >= this.marks.instanceMatrix.count) return;
+    pen.position.y = 0.016;
+    pen.updateMatrix();
+    this.marks.setMatrixAt(this.markCount, pen.matrix);
+    this.markCount += 1;
   }
 
   private halo(item: Item, phase: number) {
@@ -408,7 +459,7 @@ export class ItemsView {
     stray.age += dt;
     if (stray.mode === "flop") return;
     if (stray.mode === "stuck" && stray.age < stray.hold) {
-      stray.x = heroX;
+      stray.x = heroX + stray.aside;
       return;
     }
     stray.vy -= GRAVITY * dt;
@@ -432,9 +483,10 @@ export class ItemsView {
     pen.scale.setScalar(scale);
     // 누운 종이는 바닥에 붙고, 붙은 고지서는 까딱이고, 구르는 동전은 굴러가고, 나머지는 빙글 돈다
     const wag = Math.sin(stray.turn) * 0.3,
+      stuckAt = stray.slant + wag,
       tumble = stray.turn * 0.4;
     if (stray.mode === "flop") pen.rotation.set(FLOPPED, 0, stray.turn);
-    else if (isStuck) pen.rotation.set(0, 0, wag);
+    else if (isStuck) pen.rotation.set(0, 0, stuckAt);
     else if (stray.mode === "bounce") pen.rotation.set(0, 0, -stray.turn);
     else pen.rotation.set(0, tumble, stray.turn);
     this.put(stray.kind);

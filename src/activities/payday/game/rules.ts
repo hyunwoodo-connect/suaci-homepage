@@ -43,7 +43,7 @@ export const FALL_SLOW = 3,
 export const RAMP_FROM = 6,
   RAMP_TO = 52;
 /** 보너스 타임: 첫 시작·길이·되풀이 간격(초) */
-export const BONUS_FIRST = 38,
+export const BONUS_FIRST = 26,
   BONUS_SECONDS = 4.2,
   BONUS_EVERY = 30;
 

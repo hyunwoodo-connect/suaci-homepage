@@ -4,8 +4,8 @@
 export const WALL_TOP = "#2227a8",
   WALL_LOW = "#3d49e2",
   WALL_MARK = "#4a57ee",
-  FLOOR = "#c9cfff",
-  FLOOR_TILE = "#b9c0fb",
+  FLOOR = "#a3acf3",
+  FLOOR_TILE = "#8f99ea",
   BACKDROP = "#2a30b8";
 /** 금고 문: 판·테·손잡이 */
 export const DOOR = "#313bd0",
@@ -29,5 +29,5 @@ export const PAPER = "#ffffff",
   ENVELOPE = "#fff3ea",
   SEAL = "#ff6f9e";
 /** 바닥 그림자: 받을 것·피할 것 */
-export const SHADOW = "#3038a8",
-  SHADOW_BAD = "#e02a4a";
+export const SHADOW = "#232a8f",
+  SHADOW_BAD = "#e01238";

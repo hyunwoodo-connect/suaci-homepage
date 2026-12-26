@@ -38,11 +38,12 @@ export function play(
 }
 
 /** 가장 먼저 닿을 받을 것의 자리(없으면 지금 자리) */
-export function nextGoodX(round: Round): number {
+export function nextGoodX(round: Round, takesBait = false): number {
   let best = round.heroX,
     soonest = Infinity;
   for (const item of round.items) {
     if (KINDS[item.kind].isBad || item.y < CATCH_Y - LATE_CATCH * 0.5) continue;
+    if (item.isBait && !takesBait) continue;
     if (item.isSpill && item.vy > 0) continue;
     const speed = item.isSpill ? -item.vy : item.speed,
       left = (item.y - CATCH_Y) / Math.max(0.1, speed);
@@ -53,8 +54,11 @@ export function nextGoodX(round: Round): number {
   return best;
 }
 
-/** 다 받는 손: 늘 다음 받을 것 밑에 가 있다 */
-export const perfect: Bot = nextGoodX;
+/** 길만 따라가는 손: 늘 길 위의 다음 받을 것 밑에 가 있다(덤은 보내 준다) */
+export const perfect: Bot = (round) => nextGoodX(round);
+
+/** 욕심내는 빈틈없는 손: 길 밖의 덤까지 다 다녀온다 — 가장 빠른 길 */
+export const greedy: Bot = (round) => nextGoodX(round, true);
 
 /** 가만히 서 있는 손 */
 export const still: Bot = () => 0;
@@ -82,5 +86,22 @@ export function human(seed: number, skill = 0.5): Bot {
       gap = aim - hand;
     hand += Math.max(-step, Math.min(step, gap));
     return hand;
+  };
+}
+
+/** 길을 잘 따라가다가 정해진 때마다 한 번씩 고지서를 맞는 손(실수의 값을 재는 데 쓴다) */
+export function fumbling(times: readonly number[]): Bot {
+  let done = 0;
+  return (round) => {
+    if (round.hits > done) done = round.hits;
+    if (done >= times.length || round.time < times[done]) return nextGoodX(round);
+    let nearest = round.heroX,
+      lowest = Infinity;
+    for (const item of round.items) {
+      if (!KINDS[item.kind].isBad || item.y < CATCH_Y || item.y >= lowest) continue;
+      lowest = item.y;
+      nearest = item.landX;
+    }
+    return nearest;
   };
 }

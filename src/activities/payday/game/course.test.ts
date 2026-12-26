@@ -73,9 +73,10 @@ describe("course", () => {
 
   it("보너스 타임에는 동전만 쏟아지고 금화로 끝난다", () => {
     const course = startCourse(3);
-    extendCourse(course, 60);
+    extendCourse(course, 30);
     const { bonusFrom, bonusTo } = course;
     expect(bonusFrom).toBeGreaterThanOrEqual(BONUS_FIRST - 3);
+    expect(bonusFrom).toBeLessThan(BONUS_FIRST + 6);
     const inside = course.drops.filter((drop) => drop.at > bonusFrom + 0.7 && drop.at <= bonusTo);
     expect(inside.some((drop) => KINDS[drop.kind].isBad)).toBe(false);
     expect(inside.length).toBeGreaterThan(BONUS_SECONDS * 4);
@@ -83,7 +84,53 @@ describe("course", () => {
   });
 
   it("한 판에 금화·지폐·자석·구독료·봉투가 모두 나온다", () => {
-    const kinds = new Set(dropsOf(5, 80).map((drop) => drop.kind));
+    const kinds = new Set(dropsOf(6, 80).map((drop) => drop.kind));
     expect([...kinds].sort()).toEqual(["bill", "coin", "gift", "gold", "magnet", "note", "sub"]);
+  });
+
+  it("덤은 길에서 1m 넘게 벗어난 자리에 놓이고, 그 바깥에 고지서가 바짝 붙는다", () => {
+    let seen = 0;
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const course = startCourse(seed);
+      let checked = 0;
+      for (let until = 5; until <= 60; until += 0.5) {
+        extendCourse(course, until);
+        const fresh = course.drops.slice(checked);
+        checked = course.drops.length;
+        for (const bait of fresh) {
+          if (!bait.isBait) continue;
+          seen += 1;
+          const path = pathAt(course, bait.at),
+            side = Math.sign(bait.x - path);
+          expect(Math.abs(bait.x - path)).toBeGreaterThan(1);
+          const edge = fresh.find((drop) => drop.kind === "bill" && drop.at === bait.at);
+          expect(edge?.x).toBeCloseTo(bait.x + side * 0.75, 5);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(40);
+  });
+
+  it("빠르기(tempo)가 낮으면 같은 시간에 더 많이 놓인다", () => {
+    const slow = startCourse(4),
+      fast = startCourse(4);
+    fast.tempo = 0.5;
+    extendCourse(slow, 30);
+    extendCourse(fast, 30);
+    expect(fast.laid).toBeGreaterThan(slow.laid * 1.4);
+  });
+
+  it("기둥은 잇달아 오지 않는다 — 길은 한자리에 7초 넘게 머물지 않는다", () => {
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const course = startCourse(seed);
+      extendCourse(course, 45);
+      const goods = course.drops.filter((drop) => !KINDS[drop.kind].isBad && !drop.isBait);
+      goods.sort((a, b) => a.at - b.at);
+      let since = goods[0];
+      for (const drop of goods) {
+        if (Math.abs(drop.x - since.x) > 0.4) since = drop;
+        expect(drop.at - since.at).toBeLessThan(7);
+      }
+    }
   });
 });

@@ -16,13 +16,17 @@ import {
 // 보이기(그리기·소리)는 모른다 — 무슨 일이 일어났는지는 일(RoundEvent)로 돌려준다
 
 /** 받는 사람의 빠르기(m/초) — 손가락을 놓치지 않을 만큼 빠르게. 맞은 직후에는 휘청여서 느리다 */
-const HERO_SPEED = 9,
+const HERO_SPEED = 12,
   DAZED_SPEED = 4.5;
 /** 맞은 뒤 휘청이는 시간·또 맞지 않는 시간(초) */
 const DAZE_SECONDS = 0.45,
   SHIELD_SECONDS = 0.55;
 /** 한 번 맞으면 튀어 나가는 동전 수 */
-const SPILL_COUNT = 5;
+const SPILL_COUNT = 8;
+/** 이어 받을수록 동전이 촘촘히 온다: 이만큼 이어 받을 때마다 사이가 이 배수로 줄고, 이 아래로는 줄지 않는다 */
+const TEMPO_EVERY = 6,
+  TEMPO_STEP = 0.9,
+  TEMPO_MIN = 0.5;
 /** 튀어 나간 동전: 솟는 빠르기(m/초)·퍼지는 빠르기(m/초)·떨어지는 가속(m/초²) */
 const SPILL_UP = 6.4,
   SPILL_SPREAD = 0.5,
@@ -36,10 +40,15 @@ export const MAGNET_SECONDS = 6;
 const MAGNET_PULL = 1.8,
   MAGNET_REACH = 1.5,
   MAGNET_BELOW = 1.7;
+/** 자석이 피할 것을 밀어내는 여유(m)와, 자석이 꺼진 뒤 맞지 않는 시간(초) */
+const MAGNET_PUSH = 0.3,
+  MAGNET_GRACE = 0.8;
 /** 이만큼(초) 한자리(±m)에 서 있으면 다음 피할 것이 머리 위로 온다 — 길에서 떨어져 서 있을 때만 */
 const CAMP_SECONDS = 3,
   CAMP_ROOM = 0.4,
-  CAMP_OFF_PATH = 1;
+  CAMP_OFF_PATH = 1,
+  CAMP_AROUND = 0.5,
+  CAMP_LONG = 7;
 /** 흔들리며 떨어지는 것의 흔들림 빠르기(라디안/초) */
 const SWAY_RATE = 2.3;
 /** 시작 전에 저금통 위에 떠 있는 동전: 입구에서의 높이(m)와, 첫 손길 뒤 들어가기까지(초) */
@@ -76,6 +85,8 @@ export interface Item {
   vy: number;
   /** 저금통 높이를 지났다(피할 것은 더 맞지 않는다) */
   isPast: boolean;
+  /** 길 밖에 놓인 덤인가 */
+  isBait: boolean;
 }
 
 /** 한 판의 지금 */
@@ -120,6 +131,7 @@ export function startRound(goal: number | null, seed: number): Round {
     vx: 0,
     vy: 0,
     isPast: false,
+    isBait: false,
   };
   return {
     goal,
@@ -175,23 +187,48 @@ export function stepRound(round: Round, wantedX: number, dt: number): readonly R
   round.daze = countDown(round.daze, dt);
   round.shield = countDown(round.shield, dt);
   if (round.combo > 0 && round.time - round.comboAt > COMBO_KEPT) round.combo = 0;
-  if (round.mode === "play") release(round);
+  round.course.tempo = tempoOf(round.combo);
+  const wasPlaying = round.mode === "play";
+  if (wasPlaying) release(round);
   for (let i = round.items.length - 1; i >= 0; i -= 1) {
     const item = round.items[i];
     const before = item.y;
     advance(round, item, dt);
     const isGone = round.mode === "play" ? judge(round, item, before) : false;
     if (isGone || item.y <= 0) {
-      if (!isGone) events.push({ type: "floor", id: item.id, kind: item.kind, x: item.x });
+      if (!isGone) land(round, item);
       round.items.splice(i, 1);
     }
-    // 깬 그 자리에서 멈춘다 — 같은 걸음에 고지서까지 맞지 않게
-    if (round.mode === "done") break;
+    // 깬 그 걸음에서는 멈춘다 — 같은 걸음에 고지서까지 맞지 않게(그 뒤로는 남은 것이 그냥 떨어진다)
+    if (wasPlaying && round.mode === "done") break;
   }
   return events;
 }
 
+/** 깬 뒤: 공중에 남은 피할 것을 판에서 걷어 돌려준다(잔치 위에 고지서가 떠 있지 않게 — 그리는 쪽이 날려 보낸다) */
+export function sweepBad(round: Round): Item[] {
+  const swept = round.items.filter((item) => KINDS[item.kind].isBad);
+  round.items = round.items.filter((item) => !KINDS[item.kind].isBad);
+  return swept;
+}
+
 /* ─── 내부 ─────────────────────────── */
+
+// 이어 받은 수에 따른 동전 사이의 배수
+function tempoOf(combo: number): number {
+  const ratio = combo / TEMPO_EVERY,
+    steps = Math.floor(ratio),
+    tempo = TEMPO_STEP ** steps;
+  return Math.max(TEMPO_MIN, tempo);
+}
+
+// 바닥에 닿았다. 길 위의 받을 것을 놓쳤으면 이어 받기가 끊긴다(덤과 튀어 나간 동전은 놓쳐도 그만이다)
+function land(round: Round, item: Item) {
+  round.events.push({ type: "floor", id: item.id, kind: item.kind, x: item.x });
+  const isMissed =
+    round.mode === "play" && !KINDS[item.kind].isBad && !item.isSpill && !item.isBait;
+  if (isMissed) round.combo = 0;
+}
 
 function moveHero(round: Round, wantedX: number, dt: number) {
   const speed = round.daze > 0 ? DAZED_SPEED : HERO_SPEED,
@@ -207,12 +244,19 @@ function moveHero(round: Round, wantedX: number, dt: number) {
   round.campAt = round.time;
 }
 
-// 피할 것이 나타날 자리: 한자리에 눌러앉은 사람(길에서 떨어져 있을 때)에게는 머리 위로 온다
+// 피할 것이 나타날 자리: 한자리에 눌러앉은 사람에게는 머리 위로 온다.
+// 눌러앉았다 = 지금의 길에서도, 그것이 닿을 무렵의 길에서도 떨어져 있다 — 기둥을 받느라 서 있는 사람이나 곧 돌아올 자리는 건드리지 않는다
 function aimOf(round: Round, kind: Kind, x: number, at: number): number {
-  if (!KINDS[kind].isBad || round.time - round.campAt < CAMP_SECONDS) return x;
-  const path = pathAt(round.course, at);
-  const offPath = round.heroX - path;
-  return Math.abs(offPath) < CAMP_OFF_PATH ? x : round.heroX;
+  const stayed = round.time - round.campAt;
+  if (!KINDS[kind].isBad || stayed < CAMP_SECONDS) return x;
+  const { course, heroX, time } = round;
+  // 길이 한자리에 이렇게 오래 머무는 일은 없다 — 길 위든 아니든 서 있기만 하는 사람이다
+  if (stayed >= CAMP_LONG) return heroX;
+  for (const when of [time, at - CAMP_AROUND, at, at + CAMP_AROUND]) {
+    const offPath = heroX - pathAt(course, when);
+    if (Math.abs(offPath) < CAMP_OFF_PATH) return x;
+  }
+  return heroX;
 }
 
 function tickDown(round: Round, left: number, dt: number, ended: "magnetOff"): number {
@@ -220,7 +264,20 @@ function tickDown(round: Round, left: number, dt: number, ended: "magnetOff"): n
   const next = left - dt;
   if (next > 0) return next;
   round.events.push({ type: ended });
+  // 자석이 끌어다 놓은 동전이 아직 떨어지는 중이다 — 그 자리에 서 있다고 맞지 않게 잠깐 봐준다
+  round.shield = Math.max(round.shield, MAGNET_GRACE);
   return 0;
+}
+
+// 자석은 종이를 밀어낸다: 도는 동안에는 피할 것이 저금통을 비켜 떨어진다
+// (동전이 끌려오면 사람은 길을 벗어나 서 있게 된다 — 길 밖의 고지서에 맞으면 억울하다)
+function repel(round: Round, item: Item, dt: number) {
+  if (item.y > CATCH_Y + MAGNET_BELOW) return;
+  const aside = item.landX - round.heroX,
+    side = aside < 0 ? -1 : 1,
+    clear = KINDS[item.kind].reach + KINDS[item.kind].sway + MAGNET_PUSH,
+    short = clear - Math.abs(aside);
+  if (short > 0) item.landX += side * short * ease(14, dt);
 }
 
 // 때가 된 것을 내보내고, 보너스 타임이 시작하고 끝나는 것을 알린다
@@ -247,6 +304,7 @@ function release(round: Round) {
       vx: 0,
       vy: 0,
       isPast: false,
+      isBait: drop.isBait === true,
     });
     round.nextId += 1;
   }
@@ -277,6 +335,7 @@ function advance(round: Round, item: Item, dt: number) {
     gap < MAGNET_PULL &&
     gap > -MAGNET_PULL;
   if (isPulled) item.landX += gap * ease(7, dt);
+  if (round.magnet > 0 && rule.isBad) repel(round, item, dt);
   const left = item.landAt - round.time;
   item.y = CATCH_Y + item.speed * left;
   const phase = left * SWAY_RATE,
@@ -292,7 +351,7 @@ function judge(round: Round, item: Item, before: number): boolean {
     off = Math.abs(aside);
   if (rule.isBad) {
     if (item.isPast) return false;
-    if (off <= rule.reach && round.shield <= 0) return takeHit(round, item);
+    if (off <= rule.reach && round.shield <= 0 && round.magnet <= 0) return takeHit(round, item);
     if (item.y < CATCH_Y - SIDE_HIT) item.isPast = true;
     if (before > CATCH_Y && off <= rule.reach + GRAZE_MARGIN) {
       const side = item.x < round.heroX ? -1 : 1;
@@ -349,6 +408,7 @@ function takeHit(round: Round, item: Item): boolean {
       vx: fan * SPILL_SPREAD + (rand() - 0.5) * 0.5,
       vy: SPILL_UP + rand() * 1.4,
       isPast: false,
+      isBait: false,
     });
     round.nextId += 1;
   }

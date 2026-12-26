@@ -22,8 +22,11 @@ export interface HeroFrame {
   isDazed: boolean;
   /** 깨고 나서 폴짝거린다 */
   isCheering: boolean;
-  /** 끝 장면: 빈 저금통을 뒤집어 턴다(0..1) */
-  slump: number;
+  /** 끝 장면: 빈 저금통을 거꾸로 뒤집은 정도(0..1)와 터는 손짓(-1..1) */
+  flip: number;
+  shake: number;
+  /** 끝 장면: 어이없어 웃는 정도(0..1) */
+  laugh: number;
 }
 
 /** 머리 꼭대기의 높이(m) — 아바타의 키 */
@@ -72,7 +75,7 @@ export class Hero {
     this.cheer = 0;
   }
 
-  update({ dt, x, isDazed, isCheering, slump }: HeroFrame) {
+  update({ dt, x, isDazed, isCheering, flip, shake, laugh }: HeroFrame) {
     this.time += dt;
     const moved = x - this.lastX,
       speed = dt > 0 ? moved / dt : 0;
@@ -96,7 +99,11 @@ export class Hero {
     const hop = Math.abs(hopWave) * 0.16 * this.cheer,
       bounce = Math.abs(stepWave) * 0.035 * this.busy,
       reel = Math.sin(reelBeat) * this.daze;
-    const lift = hop + bounce - this.dip * 0.45;
+    // 웃음: 어깨가 들썩인다
+    const gigglePhase = this.time * 17,
+      giggleWave = Math.sin(gigglePhase),
+      giggle = Math.abs(giggleWave) * 0.035 * laugh;
+    const lift = hop + bounce + giggle - this.dip * 0.45;
     this.root.position.set(x, 0, 0);
     this.root.rotation.y = this.lean * 0.85 + reel * 0.25;
     this.tilt.position.y = BODY_CENTER + lift;
@@ -104,14 +111,14 @@ export class Hero {
     this.tilt.rotation.z = -this.lean * 0.17 + reel * 0.1;
     this.tilt.rotation.x = -this.daze * 0.16;
     // 저금통은 머리 위에 얹혀 있다 — 입구가 판정의 높이(CATCH_Y)에 온다
-    const seat = CATCH_Y - this.piggy.tall + lift * 0.9 + slump * 0.16;
+    const seat = CATCH_Y - this.piggy.tall + lift * 0.9 + flip * 0.16;
     const seatX = x + this.lean * 0.05 + reel * 0.05;
     this.piggy.root.position.set(seatX, seat, 0.03);
-    this.piggy.update(dt, this.lean, slump);
+    this.piggy.update(dt, this.lean, flip, shake);
     const { rig } = this.actor;
     if (!rig) return;
     this.actor.hideBoard();
-    this.pose(rig, slump);
+    this.pose(rig, { flip, shake, laugh });
   }
 
   dispose() {
@@ -126,7 +133,7 @@ export class Hero {
 
   /* ─── 내부 ─────────────────────────── */
 
-  private pose(rig: Rig, slump: number) {
+  private pose(rig: Rig, { flip, shake, laugh }: Pick<HeroFrame, "flip" | "shake" | "laugh">) {
     const { leftDir } = rig;
     const { busy, daze, time } = this;
     const breathBeat = time * 2.2,
@@ -138,19 +145,20 @@ export class Hero {
     poseBone(rig, "Hips", sway, 0);
     poseBone(rig, "Spine01", spine, 0);
     poseBone(rig, "neck", 0.08, 0);
-    // 위를 올려다보며 받는다. 다 털리면 고개를 떨군다
-    const gaze = 0.2 + breath + daze * 0.25 - slump * 0.1;
+    // 위를 올려다보며 받는다. 털 때는 저금통 속을 들여다보고, 웃을 때는 고개를 젖히고 절레절레 흔든다
+    const gaze = 0.2 + breath + daze * 0.25 + flip * 0.12 + laugh * 0.3;
     const bobBeat = time * 9,
-      bob = Math.sin(bobBeat) * 0.05 * busy,
+      noBeat = time * 7,
+      no = Math.sin(noBeat) * 0.3 * laugh,
+      bob = Math.sin(bobBeat) * 0.05 * busy + no,
       pace = step * 0.7,
       spread = 0.09 + busy * 0.07 + daze * 0.12;
     poseBone(rig, "Head", gaze, bob);
     this.poseLegs(rig, squat, pace, spread);
     // 두 팔을 머리 위로 올려 저금통의 옆구리를 붙든다
     const dazeBeat = time * 23,
-      slumpBeat = time * 31,
-      shake = Math.sin(dazeBeat) * 0.06 * daze + Math.sin(slumpBeat) * 0.1 * slump;
-    const raise = (-1.5 + shake) * leftDir,
+      wobble = Math.sin(dazeBeat) * 0.06 * daze + shake * 0.12;
+    const raise = (-1.5 + wobble) * leftDir,
       lower = -raise,
       bend = 0.42 * leftDir,
       unbend = -bend;

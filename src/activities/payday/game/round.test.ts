@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { Item, Round, RoundEvent } from "./round";
-import { beginRound, keepGoing, startRound, stepRound } from "./round";
+import { beginRound, keepGoing, startRound, stepRound, sweepBad } from "./round";
 import type { Kind } from "./rules";
 import { CATCH_Y, KINDS } from "./rules";
-import { FRAME, human, perfect, play, shaker, still } from "./testing/bots";
+import { FRAME, fumbling, greedy, human, perfect, play, shaker, still } from "./testing/bots";
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i * 7919 + 3);
 
@@ -28,6 +28,7 @@ function roundWith(kind: Kind, x: number, count = 0): Round {
     vx: 0,
     vy: 0,
     isPast: false,
+    isBait: false,
   };
   round.items.push(item);
   return round;
@@ -74,20 +75,27 @@ describe("round", () => {
     expect(seen.some((event) => event.type === "floor")).toBe(true);
   });
 
-  it("고지서를 맞으면 동전 다섯 개가 튀어 나가고, 그 동전은 다시 떨어진다", () => {
+  it("고지서를 맞으면 동전 여덟 개가 튀어 나가고, 그 동전은 다시 떨어진다", () => {
     const round = roundWith("bill", 0, 30);
     const seen = run(round, 0.3);
     const hit = seen.find((event) => event.type === "hit");
-    expect(hit).toMatchObject({ kind: "bill", lost: 5 });
-    expect(round.count).toBe(25);
+    expect(hit).toMatchObject({ kind: "bill", lost: 8 });
+    expect(round.count).toBe(22);
     expect(round.hits).toBe(1);
-    expect(round.items.filter((item) => item.isSpill)).toHaveLength(5);
+    expect(round.items.filter((item) => item.isSpill)).toHaveLength(8);
+  });
+
+  it("가진 것이 여덟 개보다 적으면 가진 만큼만 잃는다", () => {
+    const round = roundWith("bill", 0, 3);
+    const seen = run(round, 0.3);
+    expect(seen.find((event) => event.type === "hit")).toMatchObject({ lost: 3 });
+    expect(round.count).toBe(0);
   });
 
   it("튀어 나간 동전은 쫓아가면 도로 받는다", () => {
     const round = roundWith("bill", 0, 30);
     for (let t = 0; t < 4; t += FRAME) stepRound(round, perfect(round), FRAME);
-    expect(round.count).toBeGreaterThan(25);
+    expect(round.count).toBeGreaterThan(22);
   });
 
   it("빈 저금통으로 맞으면 잃는 것이 없다(0 아래로 내려가지 않는다)", () => {
@@ -166,41 +174,155 @@ describe("round", () => {
   });
 });
 
-describe("한 판의 길이", () => {
-  it("빈틈없이 받아도 30초 안에는 못 깬다(가장 빠른 길도 40초 안팎)", () => {
-    const times = SEEDS.map((seed) => play(seed, perfect, 200).clearedAt ?? Infinity);
-    expect(Math.min(...times)).toBeGreaterThan(38);
-    expect(Math.max(...times)).toBeLessThan(55);
-    const at30 = SEEDS.map((seed) => play(seed, perfect, 30).round.count);
-    expect(Math.max(...at30)).toBeLessThan(100);
+describe("이어 받기와 빠르기", () => {
+  it("이어 받을수록 다음 동전들이 촘촘히 온다", () => {
+    const round = startRound(null, 5);
+    beginRound(round);
+    round.combo = 30;
+    round.comboAt = 1e6;
+    run(round, 0.1);
+    expect(round.course.tempo).toBeLessThan(0.7);
+    expect(round.course.tempo).toBeGreaterThanOrEqual(0.5);
   });
 
-  it("길을 따라가는 손은 고지서를 맞지 않는다 — 피할 수 없는 배치가 없다", () => {
-    const hits = SEEDS.map((seed) => play(seed, perfect, 90, null).round.hits);
+  it("길 위의 동전을 놓치면 이어 받기가 끊기고 빠르기가 처음으로 돌아간다", () => {
+    const round = roundWith("coin", 1.4);
+    round.combo = 30;
+    round.comboAt = round.time;
+    run(round, 1);
+    expect(round.combo).toBe(0);
+    expect(round.course.tempo).toBe(1);
+  });
+
+  it("길 밖의 덤은 놓쳐도 이어 받기가 끊기지 않는다", () => {
+    const round = roundWith("gold", 1.4);
+    round.items[0].isBait = true;
+    round.combo = 30;
+    round.comboAt = round.time + 5;
+    run(round, 1);
+    expect(round.combo).toBe(30);
+  });
+
+  it("맞으면 이어 받기가 끊긴다", () => {
+    const round = roundWith("bill", 0, 30);
+    round.combo = 30;
+    round.comboAt = round.time;
+    run(round, 0.3);
+    expect(round.combo).toBe(0);
+  });
+});
+
+describe("자석", () => {
+  it("자석이 도는 동안에는 고지서가 저금통을 비켜 떨어진다", () => {
+    const round = roundWith("bill", 0.05, 30);
+    round.magnet = 3;
+    round.items[0].y = CATCH_Y + 1.2;
+    round.items[0].landAt = round.time + 0.3;
+    const seen = run(round, 1);
+    expect(seen.some((event) => event.type === "hit")).toBe(false);
+    expect(round.count).toBe(30);
+  });
+});
+
+describe("깬 뒤", () => {
+  it("공중에 남은 피할 것은 걷어 가고, 남은 동전은 계속 떨어져 바닥에 닿는다", () => {
+    const round = roundWith("coin", 0, 119);
+    const bill = roundWith("bill", 1).items[0];
+    const late = roundWith("coin", -1.2).items[0];
+    bill.landAt = round.time + 1;
+    late.landAt = round.time + 0.6;
+    late.id = 7;
+    round.items.unshift(bill, late);
+    run(round, 0.2);
+    expect(round.mode).toBe("done");
+    const swept = sweepBad(round);
+    expect(swept.map((item) => item.kind)).toEqual(["bill"]);
+    const seen = run(round, 2);
+    expect(seen.filter((event) => event.type === "floor")).toHaveLength(1);
+    expect(round.items).toHaveLength(0);
+    expect(round.count).toBe(120);
+  });
+});
+
+// 수백 판을 끝까지 돌린다 — 다른 테스트와 함께 돌 때도 시간에 쫓기지 않게 넉넉히 준다
+describe("한 판의 길이", { timeout: 60_000 }, () => {
+  const median = (values: number[]): number =>
+    [...values].sort((a, b) => a - b)[values.length >> 1];
+  const timesOf = (bot: (seed: number) => ReturnType<typeof human>): number[] =>
+    SEEDS.map((seed) => play(seed, bot(seed), 240).clearedAt ?? Infinity);
+
+  it("가장 빠른 길(덤까지 다 받는 빈틈없는 손)도 31초를 넘긴다 — 서버가 30초 아래를 받지 않는다", () => {
+    const seeds = Array.from({ length: 300 }, (_, i) => i * 7919 + 3);
+    const times = seeds.map((seed) => play(seed, greedy, 200).clearedAt ?? Infinity);
+    expect(Math.min(...times)).toBeGreaterThan(31);
+    expect(Math.max(...times)).toBeLessThan(40);
+  });
+
+  it("같은 솜씨면 어느 판이든 비슷한 때에 끝난다(길만 따라가는 빈틈없는 손의 폭 3초 안)", () => {
+    const times = timesOf(() => perfect);
+    expect(Math.max(...times) - Math.min(...times)).toBeLessThan(3);
+  });
+
+  it("솜씨가 기록을 가른다: 빈틈없는 손 < 익숙한 손 < 보통 손 < 서툰 손", () => {
+    const best = median(timesOf(() => greedy)),
+      clean = median(timesOf(() => perfect)),
+      skilled = median(timesOf((seed) => human(seed, 0.8))),
+      normal = median(timesOf((seed) => human(seed, 0.5))),
+      clumsy = median(timesOf((seed) => human(seed, 0.2)));
+    expect(best / normal).toBeLessThanOrEqual(0.75);
+    expect(clean / clumsy).toBeLessThanOrEqual(0.7);
+    expect(skilled - clean).toBeGreaterThan(2);
+    expect(normal - skilled).toBeGreaterThan(2);
+  });
+
+  it("욕심내면 빨라진다: 덤까지 받는 손이 길만 따라가는 손보다 빠르다", () => {
+    expect(median(timesOf(() => perfect)) - median(timesOf(() => greedy))).toBeGreaterThan(1);
+  });
+
+  it("실수는 기록에 남는다: 두 번 맞으면 3초 넘게 늦는다", () => {
+    const clean = median(timesOf(() => perfect)),
+      twice = median(timesOf(() => fumbling([12, 22])));
+    expect(twice - clean).toBeGreaterThan(3);
+  });
+
+  it.each([2011429, 2130214])(
+    "기둥을 받느라 서 있던 자리로 고지서가 따라오지 않는다(씨앗 %i)",
+    (seed) => {
+      expect(play(seed, perfect, 100, null).round.hits).toBe(0);
+    },
+  );
+
+  it("길을 따라가는 손은 300판 내내 한 번도 맞지 않는다 — 피할 수 없는 배치가 없다", () => {
+    const seeds = Array.from({ length: 300 }, (_, i) => i * 7919 + 3);
+    const hits = seeds.map((seed) => play(seed, perfect, 100, null).round.hits);
     const total = hits.reduce((sum, count) => sum + count, 0);
-    // 자석이 동전을 끌어오다 고지서 밑으로 데려가는 드문 일만 남는다
-    expect(total).toBeLessThanOrEqual(2);
+    expect(total).toBe(0);
+  });
+
+  it("덤을 다 받으러 다녀도 정확하면 맞지 않는다", () => {
+    const seeds = Array.from({ length: 100 }, (_, i) => i * 7919 + 3);
+    const hits = seeds.map((seed) => play(seed, greedy, 100, null).round.hits);
+    expect(hits.reduce((sum, count) => sum + count, 0)).toBe(0);
   });
 
   it("가만히 서 있으면 2분이 지나도 못 깬다", () => {
-    const cleared = SEEDS.filter((seed) => play(seed, still, 120).clearedAt !== null);
+    const seeds = Array.from({ length: 80 }, (_, i) => i * 104729 + 17);
+    const cleared = [...SEEDS, ...seeds].filter(
+      (seed) => play(seed, still, 120).clearedAt !== null,
+    );
     expect(cleared).toHaveLength(0);
   });
 
-  it("마구 흔들면 30초에 목표의 반도 못 모으고, 깨더라도 70초를 넘긴다", () => {
+  it("마구 흔들면 30초에 목표의 반도 못 모으고, 깨더라도 90초를 넘긴다", () => {
     const at30 = SEEDS.map((seed) => play(seed, shaker, 30).round.count);
     expect(Math.max(...at30)).toBeLessThan(60);
-    const times = SEEDS.map((seed) => play(seed, shaker, 120).clearedAt ?? Infinity);
-    expect(Math.min(...times)).toBeGreaterThan(70);
+    const times = SEEDS.map((seed) => play(seed, shaker, 150).clearedAt ?? Infinity);
+    expect(Math.min(...times)).toBeGreaterThan(90);
   });
 
-  it("서툰 손은 45초~110초, 익숙한 손은 40초~60초에 깬다", () => {
-    const clumsy = SEEDS.map((seed) => play(seed, human(seed, 0.2), 240).clearedAt ?? Infinity);
-    const sorted = [...clumsy].sort((a, b) => a - b);
-    expect(sorted[0]).toBeGreaterThan(45);
-    expect(sorted[sorted.length - 1]).toBeLessThan(110);
-    const skilled = SEEDS.map((seed) => play(seed, human(seed, 0.8), 240).clearedAt ?? Infinity);
-    expect(Math.min(...skilled)).toBeGreaterThan(40);
-    expect(Math.max(...skilled)).toBeLessThan(60);
+  it("아주 서툰 손도 2분 안에는 깬다", () => {
+    const times = timesOf((seed) => human(seed, 0));
+    expect(Math.max(...times)).toBeLessThan(120);
+    expect(Math.min(...times)).toBeGreaterThan(40);
   });
 });

@@ -14,8 +14,8 @@ const FRAME_WIDTH = 4.4,
   FRAME_HEIGHT = 8.9,
   CENTER_Y = 3.05;
 /** 누운 화면은 높이가 모자라 사람이 콩알만 해진다 — 꼭대기를 조금 잘라 크게 본다(바닥의 그림자가 먼저 알려 준다) */
-const WIDE_HEIGHT = 7.9,
-  WIDE_CENTER_Y = 2.85;
+const WIDE_HEIGHT = 6.2,
+  WIDE_CENTER_Y = 2.55;
 /** 카메라가 가운데보다 높이 있는 만큼(m) — 살짝 내려다봐야 바닥의 그림자가 보인다 */
 const EYE_ABOVE = 1.25;
 /** 그림자가 드는 네모의 반 크기(m) */

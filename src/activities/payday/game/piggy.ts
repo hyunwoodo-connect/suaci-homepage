@@ -9,6 +9,8 @@ import { ALERT } from "./palette";
 
 /** 저금통의 폭(m) — 받는 폭(rules 의 reach)과 눈에 맞춘다 */
 const WIDE = 0.62;
+/** 거꾸로 들고 털 때 오르내리는 폭(m) */
+const SHAKE_DROP = 0.11;
 /** 다 모았을 때 얼마나 더 통통한가 */
 const FULL_SCALE = 0.12;
 
@@ -77,8 +79,8 @@ export class Piggy {
     this.wanted = ratio;
   }
 
-  /** flip: 거꾸로 뒤집힌 정도(0..1 — 끝 장면에서 탈탈 턴다) */
-  update(dt: number, lean: number, flip: number) {
+  /** flip: 거꾸로 뒤집힌 정도(0..1), shake: 거꾸로 들고 터는 손짓(-1..1) — 끝 장면에서 탈탈 턴다 */
+  update(dt: number, lean: number, flip: number, shake: number) {
     this.time += dt;
     this.dipSpeed += (-this.dip * 260 - this.dipSpeed * 13) * dt;
     this.dip += this.dipSpeed * dt;
@@ -92,11 +94,11 @@ export class Piggy {
       high = fat * (1 - squash);
     this.body.scale.set(wide, high, wide);
     const fast = this.time * 58,
-      slow = this.time * 31,
-      shake = Math.sin(fast) * 0.09 * this.shiver,
-      rattle = Math.sin(slow) * 0.16 * flip;
-    this.body.rotation.z = -lean * 0.22 + shake + rattle + flip * Math.PI;
-    this.body.position.y = flip * this.tall;
+      shudder = Math.sin(fast) * 0.09 * this.shiver,
+      rattle = shake * 0.2;
+    // 가운데를 축으로 반 바퀴 돌린다(발이 원점이라 돌린 만큼 들어 올려야 제자리다). 털 때는 아래로 탁탁 내리친다
+    this.body.rotation.z = -lean * 0.22 + shudder + rattle + flip * Math.PI;
+    this.body.position.y = flip * this.tall + shake * SHAKE_DROP;
     for (const paint of this.paints) {
       paint.emissive.copy(this.flash);
       paint.emissiveIntensity = this.red * 0.75;
