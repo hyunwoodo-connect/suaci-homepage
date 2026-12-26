@@ -25,6 +25,8 @@ import { Stage } from "./stage";
 /** 끝 화면이 뜨기까지와 떠 있는 시간(초) */
 const ENDING_AFTER = 2.9,
   ENDING_SECONDS = 2.3;
+/** 끝 화면의 라임이 번지기 시작하는 높이(화면 높이의 %) */
+const ENDING_FROM = 42;
 /** 한 프레임은 길어도 이만큼(초) — 다른 탭에 다녀와도 판정이 건너뛰지 않게 */
 const MAX_STEP = 0.05;
 /** 뛰는 키 */
@@ -95,7 +97,7 @@ export class Game {
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
     this.hud.setWeekends(0);
-    this.hud.frame.setClock(0);
+    this.hud.frame.setClock(0, true);
     canvas.style.touchAction = "none";
     canvas.addEventListener("pointerdown", this.onPointerDown);
     canvas.addEventListener("contextmenu", this.onMenu);
@@ -156,7 +158,7 @@ export class Game {
     this.holder = null;
     this.hud.setWeek(null);
     this.hud.setWeekends(0);
-    this.hud.frame.setClock(0);
+    this.hud.frame.setClock(0, true);
     this.hud.frame.showTip(true);
     this.round = startRound(SKIP_MONDAY_GOAL.count);
     this.show?.lay(this.round);
@@ -263,7 +265,7 @@ export class Game {
     if (this.phase === "ending") this.end(dt);
     if (this.isGoalOn && this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.frame.setClock(seconds);
+      this.hud.frame.setClock(seconds, true);
     }
     const isFirstWeek = this.isGoalOn && currentWeek(round) === 0;
     const isEnding = this.phase === "ending";
@@ -388,7 +390,8 @@ export class Game {
     this.lands += 1;
     if (this.lands === LEARNED_LANDS) this.hud.frame.showTip(false);
     this.countWeek();
-    buzz(combo === 0 ? BUZZ.land : BUZZ.perfect);
+    const pattern = combo === 0 ? BUZZ.land : BUZZ.perfect;
+    buzz(pattern);
     if (combo === 0) return;
     const pitch = COMBO_RATES[combo - 1];
     sounds.play("perfect", pitch);
@@ -413,14 +416,15 @@ export class Game {
     this.startedAt = null;
     const seconds = elapsed / 1000,
       tenths = elapsed / 100;
-    this.hud.frame.setClock(seconds);
+    this.hud.frame.setClock(seconds, true);
     this.hud.frame.showTip(false);
     this.phase = "ending";
     this.endingTime = 0;
     this.isEndingShown = false;
     this.isFinished = false;
     this.holder = null;
-    this.record = Math.round(tenths) / 10;
+    // 시계와 같은 쪽으로 버린다 — 위의 시계와 끝 화면의 기록이 0.1초 어긋나 보이지 않게
+    this.record = Math.floor(tenths) / 10;
     this.host.onClear({ seconds: this.record });
   }
 
@@ -435,7 +439,7 @@ export class Game {
         line = recordLine(this.record, before);
       keepBest(this.record, before);
       if (line.isNewBest) this.sounds.play("perfect", COMBO_RATES[2]);
-      this.hud.showEnding(line, note, "주말이다");
+      this.hud.frame.showEnding(note, "주말이다", ENDING_FROM, line.text);
     }
     if (this.isFinished || this.endingTime < ENDING_AFTER + ENDING_SECONDS) return;
     this.isFinished = true;

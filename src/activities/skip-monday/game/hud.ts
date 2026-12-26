@@ -4,9 +4,8 @@ import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { Demo } from "./demo";
-import type { RecordLine } from "./record";
 
-// 월요일 건너뛰기의 화면 표시: 공용 틀(GameFrame)에 주말 네 칸과, 그 순간의 한마디, 조작을 보여 주는 손, 끝 화면의 기록을 더한다.
+// 월요일 건너뛰기의 화면 표시: 공용 틀(GameFrame)에 주말 네 칸과, 그 순간의 한마디, 조작을 보여 주는 손을 더한다.
 // 판정은 모르고 시키는 대로 보여 주기만 한다
 
 /** 한마디가 떠 있는 시간(ms) */
@@ -38,15 +37,12 @@ export class Hud {
   private readonly hand: HTMLElement;
   private readonly finger: SVGElement | null;
   private readonly ring: SVGElement | null;
-  /** 공용 끝 화면의 판 — 기록 한 줄을 그 안에 더한다 */
-  private readonly ending: Element | null;
   private readonly lowScreen = typeof matchMedia === "function" ? matchMedia(LOW_SCREEN) : null;
   private wordTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** count: 모을 주말의 수 */
   constructor(parent: HTMLElement, count: number, isMuted: boolean, on: FrameHandlers) {
     this.frame = new GameFrame(parent, "꾹 누르고, 떼면 뛰어요", isMuted, on);
-    this.ending = this.frame.root.lastElementChild;
     this.slotRow = document.createElement("div");
     style(this.slotRow, { display: "flex", gap: "4px" });
     this.slotRow.setAttribute("role", "status");
@@ -105,39 +101,6 @@ export class Hud {
     this.ring.style.strokeDashoffset = `${left}`;
     this.finger.style.transform = demo.isDown ? "translate(0, 0)" : "translate(9px, 20px)";
     this.finger.style.transition = "transform .1s";
-  }
-
-  /** 끝 화면: 이번 기록을 크게, 그 아래 한 줄과 큰 글 */
-  showEnding(record: RecordLine, note: string, title: string) {
-    this.frame.showEnding(note, title);
-    if (!this.ending) return;
-    const row = document.createElement("div");
-    style(row, { display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" });
-    const time = add(row, "span", {
-      fontSize: "44px",
-      fontWeight: "800",
-      letterSpacing: "-0.04em",
-      lineHeight: "1",
-      fontVariantNumeric: "tabular-nums",
-    });
-    time.textContent = record.time;
-    const remark = add(row, "span", {
-      padding: "7px 12px",
-      borderRadius: "999px",
-      border: `1.5px solid ${INK}`,
-      background: record.isNewBest ? INK : "transparent",
-      color: record.isNewBest ? LIME : INK,
-      fontSize: "15px",
-      fontWeight: "700",
-      whiteSpace: "nowrap",
-    });
-    remark.textContent = record.remark;
-    this.ending.prepend(row);
-    if (!record.isNewBest || REDUCED_MOTION) return;
-    remark.animate(
-      [{ transform: "scale(.4) rotate(-10deg)" }, { transform: "scale(1) rotate(0)" }],
-      { duration: 460, delay: 380, fill: "backwards", easing: "cubic-bezier(.2,1.6,.4,1)" },
-    );
   }
 
   /** 닿은 주말의 수. 막 닿은 칸은 통 튄다 */

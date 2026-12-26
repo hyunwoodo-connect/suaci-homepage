@@ -229,6 +229,16 @@ describe("30초 하한", () => {
       expect(round.time).toBeGreaterThan(31);
     });
 
+  it("실수 없는 손이 칸마다 0.3초만 고른다 → 그래도 45초가 넘는다", () => {
+    const round = startRound();
+    while (round.mode !== "done") {
+      pass(round, 0.3);
+      leap(round, 0.1);
+    }
+    expect(round.time).toBeGreaterThan(45);
+    expect(round.time).toBeLessThan(60);
+  });
+
   it("마구 두드린다 → 1분이 지나도 못 깬다", () => {
     let seed = 7;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

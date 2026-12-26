@@ -7,7 +7,7 @@ describe("내 최고 기록", () => {
     const before = readBest();
     keepBest(47.2, before);
     expect(before).toBeNull();
-    expect(recordLine(47.2, before)).toMatchObject({ time: "47.2초", isNewBest: false });
+    expect(recordLine(47.2, before)).toEqual({ text: "47.2초 · 첫 기록", isNewBest: false });
     expect(readBest()).toBe(47.2);
   });
 
@@ -16,14 +16,14 @@ describe("내 최고 기록", () => {
     const line = recordLine(45, 47.2);
     keepBest(45, 47.2);
     expect(line.isNewBest).toBe(true);
-    expect(line.remark).toContain("2.2초");
+    expect(line.text).toBe("45.0초 · 신기록! 2.2초 당겼다");
     expect(readBest()).toBe(45);
   });
 
   it("더 늦게 깼다 → 내 최고를 곁에 적고, 남은 기록은 그대로다", () => {
     keepBest(45, null);
     keepBest(52.3, 45);
-    expect(recordLine(52.3, 45)).toMatchObject({ remark: "내 최고 45.0초", isNewBest: false });
+    expect(recordLine(52.3, 45)).toEqual({ text: "52.3초 · 내 최고 45.0초", isNewBest: false });
     expect(readBest()).toBe(45);
   });
 

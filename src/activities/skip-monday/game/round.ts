@@ -106,8 +106,10 @@ export function aimOf(round: Round, charge: number): Jump {
   const dx = next.x - round.pos.x,
     dz = next.z - round.pos.z,
     away = Math.hypot(dx, dz);
-  const least = holdFor(away - next.half),
-    most = holdFor(away + next.half);
+  const near = away - next.half,
+    far = away + next.half;
+  const least = holdFor(near),
+    most = holdFor(far);
   const longEnough = Math.max(least, charge),
     hold = Math.min(most, longEnough);
   return aimJump(round, hold);

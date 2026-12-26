@@ -108,7 +108,9 @@ export class BlockView {
     const down = sunk * (BLOCK_HEIGHT + 0.03),
       top = height - down;
     const shiver = shiverOf(time, sunk);
-    root.position.set(this.spot.x + shiver, top, this.spot.z - shiver);
+    const x = this.spot.x + shiver,
+      z = this.spot.z - shiver;
+    root.position.set(x, top, z);
     const half = halfOf(day, time),
       side = half * 2;
     // 눌리면 옆으로 조금 배가 나온다(윗장은 그대로 — 닿는 자리가 보이는 그대로여야 한다)

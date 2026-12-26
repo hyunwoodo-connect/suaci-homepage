@@ -174,7 +174,8 @@ export class Show {
     const isAiming = demo !== null && demo.after === null;
     this.hero.update({ dt, act, load, flight, turns, heading });
     const held = demo ? demo.hold : round.charge;
-    this.showAim(round, held, demo ? isAiming : isAimShown);
+    const isAimOn = demo ? isAiming : isAimShown;
+    this.showAim(round, held, isAimOn);
     this.bits.update(dt);
     this.pages.update(dt);
     this.rip.update(dt);
@@ -272,7 +273,8 @@ export class Show {
     if (before === null) this.hero.kick(3.4);
     if (u < 1 || before === null || before >= 1) return;
     this.hero.kick(-5.2);
-    this.road.block(round.at + 1)?.kick(-3.4);
+    const next = round.at + 1;
+    this.road.block(next)?.kick(-3.4);
   }
 
   private showAim(round: Round, charge: number | null, isShown: boolean) {

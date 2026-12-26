@@ -3,10 +3,9 @@
 /** 기기에 두는 자리 */
 const BEST_KEY = "suaci.skip-monday.best";
 
-/** 끝 화면의 기록: 이번 시간과 곁들이는 말 */
+/** 끝 화면의 기록 한 줄 */
 export interface RecordLine {
-  time: string;
-  remark: string;
+  text: string;
   /** 지난 최고를 깼나 */
   isNewBest: boolean;
 }
@@ -33,13 +32,13 @@ export function keepBest(seconds: number, before: number | null) {
   }
 }
 
-/** 끝 화면에 적을 기록. before: 이 판 전의 최고(없으면 null) */
+/** 끝 화면에 적을 기록: 이번 시간과 견준 말. before: 이 판 전의 최고(없으면 null) */
 export function recordLine(seconds: number, before: number | null): RecordLine {
   const time = `${seconds.toFixed(1)}초`;
-  if (before === null) return { time, remark: "첫 기록", isNewBest: false };
+  if (before === null) return { text: `${time} · 첫 기록`, isNewBest: false };
   if (seconds < before) {
     const gained = (before - seconds).toFixed(1);
-    return { time, remark: `신기록! ${gained}초 당겼다`, isNewBest: true };
+    return { text: `${time} · 신기록! ${gained}초 당겼다`, isNewBest: true };
   }
-  return { time, remark: `내 최고 ${before.toFixed(1)}초`, isNewBest: false };
+  return { text: `${time} · 내 최고 ${before.toFixed(1)}초`, isNewBest: false };
 }
