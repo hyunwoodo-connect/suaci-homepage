@@ -152,7 +152,9 @@ function placeInHand(
   const height = bs.y * k,
     lift = d.hang ? HANG_GRIP - height / 2 : height * 0.22,
     forward = d.hang ? 0 : faceDir * 0.03;
-  G.position.set(hand.x + forward, hand.y + lift, hand.z);
+  G.position.copy(hand);
+  G.position.x += forward;
+  G.position.y += lift;
   const { main, share } = mainBoneOf(points);
   if (main && share >= RIGID_SHARE) {
     attachTo(av, main, G);

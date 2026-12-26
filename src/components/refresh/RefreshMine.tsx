@@ -129,17 +129,20 @@ function NameForm({ me, onDone }: NameFormProps) {
   async function save() {
     const nickname = value.trim();
     if (nickname !== "" && !NICKNAME_PATTERN.test(nickname)) {
-      setError(t("nameInvalid"));
+      const message = t("nameInvalid");
+      setError(message);
       return;
     }
     setIsSaving(true);
     setError(null);
     try {
-      const saved = await refreshApi.setNickname(nickname === "" ? null : nickname);
+      const saved = await refreshApi.setNickname(nickname || null);
       patchMe({ nickname: saved.nickname, name: saved.name });
       onDone();
     } catch (err) {
-      setError(t(nameErrorKey(err)));
+      const key = nameErrorKey(err),
+        message = t(key);
+      setError(message);
       setIsSaving(false);
     }
   }

@@ -77,7 +77,8 @@ export function reloadRefresh(): Promise<void> {
 /** loadRefresh 를 기다리되 오래 걸리면 놓아준다 — 게임과 아바타가 느린 서버에 붙잡히지 않게 */
 export function loadRefreshSoon(): Promise<void> {
   const timeout = new Promise<void>((resolve) => setTimeout(resolve, WAIT_MS));
-  return Promise.race([loadRefresh(), timeout]);
+  const loaded = loadRefresh();
+  return Promise.race([loaded, timeout]);
 }
 
 /** 지금 잠긴 칸(옷 id → 받는 곳 이름): 잠긴 옷 가운데 이 기기에서도 계정에서도 받지 못한 것 */
@@ -138,7 +139,8 @@ async function fetchAll(): Promise<void> {
   if (tokenStore.getAccessToken() !== who) return;
   // 화면에 알리기 전에 — 이 답을 기다리던 아바타와 게임이 곧바로 기기의 차림을 읽는다
   if (me) await adoptLook(me.look);
-  publish({ isLoaded: true, locked: locked ?? readStoredLocks(), me, isMeLoading: false });
+  const known = locked ?? readStoredLocks();
+  publish({ isLoaded: true, locked: known, me, isMeLoading: false });
 }
 
 // 이 기기의 아바타를 로그인한 사람의 것으로 맞춘다 — 새 폰에서도 같은 아바타가 서고, 앞서 로그인했던 사람의 차림이 남지 않는다.
@@ -148,8 +150,10 @@ async function adoptLook(look: MeRefresh["look"]): Promise<void> {
   const { dressed, synced } = await store.load();
   if (dressed && !synced) return;
   const blank = emptyAvatarRecord();
-  if (look) await store.save({ ...blank, look: readLook(look), dressed: true, synced: true });
-  else if (synced) await store.save(blank);
+  if (look) {
+    const theirs = readLook(look);
+    await store.save({ ...blank, look: theirs, dressed: true, synced: true });
+  } else if (synced) await store.save(blank);
 }
 
 function publish(next: RefreshSnapshot): void {

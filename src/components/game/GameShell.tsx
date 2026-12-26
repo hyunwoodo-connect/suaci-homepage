@@ -85,7 +85,9 @@ export default function GameShell({
     let running: RunningGame | null = null;
     let cancelled = false;
     // 잠긴 옷을 먼저 알아야 게임 안의 옷장이 맞게 잠긴다(못 받으면 이 기기에 적어 둔 지난 목록으로 간다)
-    Promise.all([game.load(), loadRefreshSoon()])
+    const gameJob = game.load(),
+      refreshJob = loadRefreshSoon();
+    Promise.all([gameJob, refreshJob])
       .then(([loaded]) => {
         if (cancelled) return;
         running = loaded.start(canvas, {
@@ -99,7 +101,8 @@ export default function GameShell({
             // 적기 전의 최고와 견준다 — 적고 나면 이번 기록이 곧 최고다
             const before = readClear(eventId)?.bestSeconds;
             setRecord({ seconds, before });
-            recordClear({ eventId, activityId, at: Date.now(), seconds });
+            const at = Date.now();
+            recordClear({ eventId, activityId, at, seconds });
             pendingRef.current = session.clear(seconds).then(keepOutcome);
             // 끝 화면에 권할 다음 게임. 못 받으면 그 줄만 없다
             eventsApi
@@ -179,7 +182,8 @@ function keepOutcome(outcome: PlayOutcome): PlayOutcome {
   if (outcome.status !== "rewarded") return outcome;
   if (outcome.isMember) {
     // 회원의 것은 계정에만 둔다 — 이 기기에 적으면 다음에 로그인하는 다른 사람에게 풀려 보인다
-    addOwned(wonItems(outcome.prizes));
+    const won = wonItems(outcome.prizes);
+    addOwned(won);
     if (outcome.balance !== undefined) patchBalance(outcome.balance);
   } else {
     keepPrizes(outcome.prizes);

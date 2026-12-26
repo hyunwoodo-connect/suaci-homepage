@@ -51,7 +51,8 @@ export default function ConfirmCodeStep({
     setHasResent(false);
     try {
       // 메일에서 붙여 넣으면 앞뒤에 공백이 따라온다
-      await api.confirm({ email, code: code.trim(), password });
+      const typed = code.trim();
+      await api.confirm({ email, code: typed, password });
       await login(email, password);
       onDone?.();
     } catch (err) {

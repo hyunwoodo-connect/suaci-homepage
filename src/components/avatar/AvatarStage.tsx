@@ -41,7 +41,8 @@ export default function AvatarStage() {
     const manifestJob = loadAvatarManifest();
     const roomJob = import("@/lib/avatar/room");
     // 잠긴 옷을 알고 나서 방을 연다 — 처음 꾸미는 사람에게 잠긴 옷이 입혀지지 않게(못 받으면 지난 목록으로 간다)
-    Promise.all([manifestJob, roomJob, loadRefreshSoon()])
+    const refreshJob = loadRefreshSoon();
+    Promise.all([manifestJob, roomJob, refreshJob])
       .then(([manifest, room]) => {
         if (cancelled) return;
         const options = { locale, locks: currentLocks };

@@ -45,7 +45,8 @@ export function handSkinPoints(rig: Rig, side: number): SkinPoint[] {
     const position = mesh.geometry.attributes.position;
     for (let i = 0; i < position.count; i++) {
       const at = new THREE.Vector3().fromBufferAttribute(position, i);
-      if (Math.abs(edge - at.z) > HAND_DEPTH) continue;
+      const depth = edge - at.z;
+      if (Math.abs(depth) > HAND_DEPTH) continue;
       hand.push({ p: { mesh, i }, at });
       middle.add(at);
     }

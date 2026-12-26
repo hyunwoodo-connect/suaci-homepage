@@ -15,7 +15,10 @@ export function pickNextGame(events: readonly EventSummary[], slug: string): Nex
   const live = events.filter((e) => e.phase === "live" && e.play);
   live.sort((a, b) => a.card.order - b.card.order);
   const at = live.findIndex((e) => e.slug === slug);
-  const after = [...live.slice(at + 1), ...live.slice(0, Math.max(at, 0))];
+  const from = at + 1,
+    later = live.slice(from),
+    earlier = at > 0 ? live.slice(0, at) : [];
+  const after = [...later, ...earlier];
   const next = after.find((e) => readClear(e.eventId) === null) ?? after[0];
   return next ? { slug: next.slug, title: next.card.title } : null;
 }
