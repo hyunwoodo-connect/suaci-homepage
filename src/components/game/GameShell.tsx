@@ -6,8 +6,11 @@ import { useRouter } from "next/navigation";
 import type { RunningGame } from "@/activities/game";
 import { getGame } from "@/activities/games";
 import { REFRESH_PATH } from "@/constants/site";
+import { eventsApi } from "@/lib/api/events";
 import { refreshApi } from "@/lib/api/refresh";
 import { tokenStore } from "@/lib/auth/token-store";
+import { pickNextGame } from "@/lib/next-game";
+import type { NextGame } from "@/lib/next-game";
 import { readClear, recordClear } from "@/lib/play-record";
 import { createPlaySession } from "@/lib/play-session";
 import type { PlayOutcome } from "@/lib/play-session";
@@ -73,6 +76,7 @@ export default function GameShell({
   const [hasStarted, setHasStarted] = useState(false);
   const [outcome, setOutcome] = useState<PlayOutcome | null>(null);
   const [record, setRecord] = useState<PlayRecord | undefined>(undefined);
+  const [next, setNext] = useState<NextGame | null>(null);
   const game = getGame(activityId);
 
   useEffect(() => {
@@ -97,6 +101,14 @@ export default function GameShell({
             setRecord({ seconds, before });
             recordClear({ eventId, activityId, at: Date.now(), seconds });
             pendingRef.current = session.clear(seconds).then(keepOutcome);
+            // 끝 화면에 권할 다음 게임. 못 받으면 그 줄만 없다
+            eventsApi
+              .list()
+              .then((events) => {
+                const picked = pickNextGame(events, slug);
+                if (!cancelled) setNext(picked);
+              })
+              .catch(() => {});
           },
           onFinished() {
             void pendingRef.current?.then((result) => {
@@ -115,7 +127,7 @@ export default function GameShell({
       gameRef.current = null;
       running?.stop();
     };
-  }, [game, eventId, activityId, router, session]);
+  }, [game, eventId, slug, activityId, router, session]);
 
   return (
     <main className="fixed inset-0 overflow-hidden bg-paper select-none">
@@ -144,6 +156,7 @@ export default function GameShell({
         <PrizeBoxes
           outcome={outcome}
           record={record}
+          next={next}
           onAgain={() => {
             setOutcome(null);
             gameRef.current?.playAgain();

@@ -172,7 +172,7 @@ describe("EventPage", () => {
     const html = await render("live");
     expect(html).toContain("take four");
     expect(html).toContain("지금 찍어요");
-    expect(html).toContain("곧 이 자리에서 찍을 수 있어요");
+    expect(html).toContain("곧 열려요");
   });
 
   it("ended → copy.ended", async () => {

@@ -733,13 +733,10 @@
       "loading": "loading your avatar",
       "failed": "couldn't load your avatar."
     },
-    "boxes": "{count} random boxes",
-    "always": "always open",
     "from": "from {date}",
     "games": "games",
-    "reward": "{points} points and {count} random boxes on your first clear of the day",
-    "rewardPoints": "{points} points on your first clear of the day",
-    "rewardTaken": "got today’s reward · more tomorrow",
+    "gamesNote": "your first clear of each game every day earns points and random boxes.",
+    "rewardTaken": "got it today",
     "myBest": "my best {value}",
     "mine": {
       "label": "my points and name",
@@ -758,7 +755,8 @@
       "moved": "moved {points} points and {items} items from this device to your account."
     },
     "ranking": {
-      "title": "{game} this week",
+      "title": "this week’s ranking",
+      "pick": "choose a game",
       "resets": "starts over every monday",
       "empty": "no records yet. be the first.",
       "mine": "my record {value} · no. {rank}",

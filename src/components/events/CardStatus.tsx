@@ -9,15 +9,13 @@ import { readClear } from "@/lib/play-record";
 
 interface CardStatusProps {
   eventId: string;
-  /** 하루 첫 판에 받는 것 한 줄. 주는 것이 없으면 null */
-  reward: string | null;
 }
 
 /**
- * 게임 한 칸 아래의 내 상태 한 줄: 오늘 보상을 이미 받았으면 그 말(회원 — 서버가 안다), 아니면 받을 것. 이 기기에서 깬 적이 있으면 내 기록도 붙인다.
- * 서버가 그릴 때는 받을 것만 보이고, 화면이 뜬 뒤에 내 것으로 바뀐다
+ * 게임 한 칸 아래의 내 상태 한 줄: 이 기기의 내 기록, 오늘 보상을 이미 받았으면 그 말(회원 — 서버가 안다). 둘 다 없으면 그리지 않는다.
+ * 서버가 그릴 때는 비어 있고, 화면이 뜬 뒤에 내 것이 붙는다
  */
-export default function CardStatus({ eventId, reward }: CardStatusProps) {
+export default function CardStatus({ eventId }: CardStatusProps) {
   const t = useTranslations("refresh");
   const { me } = useRefresh();
   const best = useSyncExternalStore(
@@ -26,12 +24,12 @@ export default function CardStatus({ eventId, reward }: CardStatusProps) {
     () => undefined,
   );
   const isTakenToday = me?.clearedToday.includes(eventId) ?? false;
-  const rewardText = isTakenToday ? t("rewardTaken") : reward;
+  const rewardText = isTakenToday ? t("rewardTaken") : null;
   const value = best === undefined ? null : recordText(best);
   const bestText = value === null ? null : t("myBest", { value });
-  const parts = [rewardText, bestText].filter((part) => part !== null);
+  const parts = [bestText, rewardText].filter((part) => part !== null);
   if (parts.length === 0) return null;
-  return <p className="num m-0 mt-[10px] text-[14px] text-grey">{parts.join(" · ")}</p>;
+  return <p className="num m-0 text-[13px] text-grey">{parts.join(" · ")}</p>;
 }
 
 /* ─── 내부 ─────────────────────────── */

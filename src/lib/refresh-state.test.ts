@@ -7,6 +7,8 @@ const { refreshApi, token } = vi.hoisted(() => ({
 vi.mock("@/lib/api/refresh", () => ({ refreshApi }));
 vi.mock("@/lib/auth/token-store", () => ({ tokenStore: { getAccessToken: () => token.value } }));
 
+import { DEFAULT_LOOK } from "./avatar/outfit";
+import { LocalAvatarStore } from "./avatar/record";
 import { keepItems, readOwnedItems } from "./prize-box";
 import {
   addOwned,
@@ -58,6 +60,23 @@ describe("loadRefresh", () => {
     token.value = "t";
     await loadRefresh();
     expect([refreshSnapshot().me?.points.balance, [...readOwnedItems()]]).toEqual([120, []]);
+  });
+
+  it("아바타를 꾸민 적 없는 기기 + 계정의 차림 → 이 기기로 내려받는다", async () => {
+    token.value = "t";
+    refreshApi.me.mockResolvedValue({ ...ME, look: DEFAULT_LOOK });
+    await loadRefresh();
+    const record = await new LocalAvatarStore().load();
+    expect(record).toEqual({ v: 1, look: DEFAULT_LOOK, dressed: true });
+  });
+
+  it("이미 꾸민 기기 → 계정의 차림으로 덮지 않는다", async () => {
+    token.value = "t";
+    const mine = { v: 1, look: null, dressed: true } as const;
+    await new LocalAvatarStore().save(mine);
+    refreshApi.me.mockResolvedValue({ ...ME, look: DEFAULT_LOOK });
+    await loadRefresh();
+    expect(await new LocalAvatarStore().load()).toEqual(mine);
   });
 
   it("받는 동안 → 내 것을 받는 중이라고 알린다", async () => {

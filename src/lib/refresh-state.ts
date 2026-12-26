@@ -4,6 +4,8 @@
 
 import { refreshApi } from "@/lib/api/refresh";
 import type { Locks } from "@/lib/avatar/outfit";
+import { readLook } from "@/lib/avatar/outfit";
+import { isBlankRecord, LocalAvatarStore } from "@/lib/avatar/record";
 import { tokenStore } from "@/lib/auth/token-store";
 import { readOwnedItems } from "@/lib/prize-box";
 import type { LockedItem, MeRefresh } from "@/types";
@@ -134,7 +136,19 @@ async function fetchAll(): Promise<void> {
   if (locked) storeLocks(locked);
   // 기다리는 사이에 사람이 바뀌었으면 이 답은 버린다(loadRefresh 가 이어서 다시 받는다)
   if (tokenStore.getAccessToken() !== who) return;
+  // 화면에 알리기 전에 — 이 답을 기다리던 아바타와 게임이 곧바로 기기의 차림을 읽는다
+  if (me?.look) await adoptLook(me.look);
   publish({ isLoaded: true, locked: locked ?? readStoredLocks(), me, isMeLoading: false });
+}
+
+// 아직 아바타를 꾸민 적 없는 기기면 계정의 차림을 내려받는다 — 새 폰에서 로그인해도 같은 아바타가 선다.
+// 이 기기에서 이미 꾸민 차림은 덮지 않는다
+async function adoptLook(look: NonNullable<MeRefresh["look"]>): Promise<void> {
+  const store = new LocalAvatarStore();
+  const record = await store.load();
+  if (!isBlankRecord(record)) return;
+  const adopted = readLook(look);
+  await store.save({ ...record, look: adopted, dressed: true });
 }
 
 function publish(next: RefreshSnapshot): void {

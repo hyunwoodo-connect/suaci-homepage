@@ -12,6 +12,8 @@ export const GAME_LABELS = {
   next: "다음",
   again: "다시 하기",
   leave: "나가기",
+  /** 한 판 뒤에 권하는 다른 게임 */
+  nextGame: "다음 게임 · {title}",
   close: "닫기",
   /** 읽는 이름(그림만 보이는 칸) */
   box: "랜덤박스",

@@ -62,45 +62,8 @@ describe("EventCard", () => {
     expect(render("live")).not.toContain(">live<");
   });
 
-  it.each([
-    [{ points: 10, boxCount: 3 }, "10 points and 3 random boxes on your first clear of the day"],
-    [{ points: 10, boxCount: 0 }, "10 points on your first clear of the day"],
-    [{ points: 0, boxCount: 3 }, "3 random boxes"],
-  ])("보상 규칙 %o → 하루 첫 판에 받는 것 한 줄", (reward, line) => {
-    const play = { minSeconds: 20, rank: "seconds" as const, ...reward };
-    const html = renderToStaticMarkup(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <EventCard event={{ ...summary("live"), play }} />
-      </NextIntlClientProvider>,
-    );
-    expect(html).toContain(`>${line}<`);
-  });
-
-  it("규칙이 없는 놀거리 → 받는 것을 적지 않는다", () => {
-    const html = renderToStaticMarkup(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <EventCard event={summary("live")} />
-      </NextIntlClientProvider>,
-    );
-    expect(html).not.toContain("random boxes");
-  });
-
-  it("끝난 이벤트 → 박스를 적지 않는다(더는 받을 수 없다)", () => {
-    const html = renderToStaticMarkup(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <EventCard
-          event={{
-            ...summary("ended"),
-            play: { minSeconds: 20, rank: "seconds", points: 10, boxCount: 3 },
-          }}
-        />
-      </NextIntlClientProvider>,
-    );
-    expect(html).not.toContain("random boxes");
-  });
-
-  it("기간이 있으면 → 시작과 끝 날짜, 끝이 없으면 → 늘 열려 있다고 적는다", () => {
-    expect(render("live")).not.toContain("always open");
+  it("기간이 있으면 → 시작과 끝 날짜, 끝이 없으면 → 날짜를 적지 않는다", () => {
+    expect(render("live")).toMatch(/\d{4}\.\d{2}\.\d{2} – /);
     const openEnded = summary("live");
     delete openEnded.endAt;
     delete openEnded.endDtm;
@@ -109,7 +72,7 @@ describe("EventCard", () => {
         <EventCard event={openEnded} />
       </NextIntlClientProvider>,
     );
-    expect(html).toContain(">always open<");
+    expect(html).not.toMatch(/\d{4}\.\d{2}\.\d{2}/);
   });
 
   it("끝나는 날이 없고 아직 열리지 않았으면 → 언제 여는지를 적는다", () => {
@@ -121,12 +84,7 @@ describe("EventCard", () => {
         <EventCard event={upcoming} />
       </NextIntlClientProvider>,
     );
-    expect(html).not.toContain("always open");
     expect(html).toMatch(/>from \d{4}\.\d{2}\.\d{2}</);
-  });
-
-  it("박스가 없는 이벤트 → 박스 줄이 없다", () => {
-    expect(render("live")).not.toContain("random boxes");
   });
 
   it("모듈에 섬네일이 있는 게임 → 섬네일 그림", () => {

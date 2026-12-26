@@ -8,6 +8,9 @@ const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 /** 대역 이벤트마다 다른 것. 기간은 늘 '어제 열어 30일 뒤 닫는' live 다 */
 type MockEvent = Pick<EventDetail, "eventId" | "slug" | "activityId" | "card" | "copy">;
 
+/** 게임들의 보상 규칙(take four 는 게임이 아니라 규칙이 없다) */
+const GAME_PLAY = { minSeconds: 30, rank: "seconds", points: 10, boxCount: 3 } as const;
+
 const MOCK_EVENTS: MockEvent[] = [
   {
     eventId: "no01",
@@ -213,6 +216,7 @@ function buildMockDetail(base: MockEvent): EventDetail {
     endDtm: new Date(endKstMs).toISOString().replace("Z", "+09:00"),
     switches: {},
     locales: ["ko"],
+    play: base.activityId === "take-four" ? undefined : GAME_PLAY,
   };
 }
 
@@ -221,9 +225,13 @@ export function createMockEventsApi(): EventsApi {
   return {
     async list() {
       return MOCK_EVENTS.map((base) => {
-        const { eventId, slug, activityId, phase, startAt, startDtm, endAt, endDtm, card } =
-          buildMockDetail(base);
-        return { eventId, slug, activityId, phase, startAt, startDtm, endAt, endDtm, card };
+        const {
+          copy: _copy,
+          switches: _switches,
+          locales: _locales,
+          ...summary
+        } = buildMockDetail(base);
+        return summary;
       });
     },
     async get(slug) {

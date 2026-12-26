@@ -13,16 +13,15 @@ import { formatRankValue } from "./rank-format";
 const TOP = 5;
 
 interface RankingBoardProps {
-  /** 놀거리 주소와 이름 */
+  /** 놀거리 주소 */
   slug: string;
-  title: string;
 }
 
 /**
- * 한 놀거리의 이번 주 랭킹: 위에서 다섯 줄과 내 기록 한 줄. 월요일마다 새로 시작한다.
- * 랭킹에는 로그인한 사람만 오른다 — 손님에게는 그 한 줄을 대신 보인다. 받지 못하면 칸을 그리지 않는다(게임 목록을 가리지 않는다)
+ * 한 놀거리의 이번 주 랭킹 줄(제목과 게임 고르기는 Rankings 가 그린다): 위에서 다섯 줄과 내 기록 한 줄. 월요일마다 새로 시작한다.
+ * 랭킹에는 로그인한 사람만 오른다 — 손님에게는 그 한 줄을 대신 보인다. 받지 못하면 아무것도 그리지 않는다
  */
-export default function RankingBoard({ slug, title }: RankingBoardProps) {
+export default function RankingBoard({ slug }: RankingBoardProps) {
   const t = useTranslations("refresh.ranking");
   const { status } = useAuth();
   const [ranking, setRanking] = useState<Ranking | null>(null);
@@ -62,13 +61,7 @@ export default function RankingBoard({ slug, title }: RankingBoardProps) {
   const rows = ranking.rows.slice(0, TOP);
   const isMember = status === "authenticated";
   return (
-    <section className="flex flex-col gap-[16px] border-b border-line px-[20px] py-[24px] last:border-b-0 md:px-[32px] md:py-[28px]">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-[16px] gap-y-[4px]">
-        <h2 className="m-0 text-[22px] leading-[1.1] font-medium tracking-[-0.03em]">
-          {t("title", { game: title })}
-        </h2>
-        <p className="m-0 text-[13px] text-grey">{t("resets")}</p>
-      </div>
+    <>
       {rows.length === 0 ? (
         <p className="m-0 text-[15px] leading-[1.4] text-grey">{t("empty")}</p>
       ) : (
@@ -90,7 +83,7 @@ export default function RankingBoard({ slug, title }: RankingBoardProps) {
       <p className="num m-0 min-h-[20px] text-[14px] leading-[1.4] text-grey">
         {isMember ? myLine(mine, ranking.kind, t) : t("guest")}
       </p>
-    </section>
+    </>
   );
 }
 

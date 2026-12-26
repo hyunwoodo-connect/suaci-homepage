@@ -733,13 +733,10 @@
       "loading": "アバターを読み込み中",
       "failed": "アバターを読み込めませんでした。"
     },
-    "boxes": "ランダムボックス{count}個",
-    "always": "いつでもオープン",
     "from": "{date}から",
     "games": "ゲーム",
-    "reward": "1日最初のクリアで{points}ポイント · ランダムボックス{count}個",
-    "rewardPoints": "1日最初のクリアで{points}ポイント",
-    "rewardTaken": "今日のぶんは受け取り済み · また明日",
+    "gamesNote": "ゲームごとに1日最初のクリアで、ポイントとランダムボックスがもらえます。",
+    "rewardTaken": "今日は受け取り済み",
     "myBest": "マイ記録 {value}",
     "mine": {
       "label": "マイポイントと名前",
@@ -758,7 +755,8 @@
       "moved": "この端末に預けていた{points}ポイントと服{items}着をアカウントに移しました。"
     },
     "ranking": {
-      "title": "今週の{game}",
+      "title": "今週のランキング",
+      "pick": "ゲームを選ぶ",
       "resets": "毎週月曜日にリセットされます",
       "empty": "まだ記録がありません。最初の記録を残してみてください。",
       "mine": "マイ記録 {value} · {rank}位",

@@ -38,7 +38,7 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 import ItemShop from "./ItemShop";
-import RankingBoard from "./RankingBoard";
+import Rankings from "./Rankings";
 import RefreshMine from "./RefreshMine";
 import { formatRankValue } from "./rank-format";
 
@@ -155,7 +155,11 @@ describe("RefreshMine", () => {
   });
 });
 
-describe("RankingBoard", () => {
+describe("Rankings", () => {
+  const GAMES = [
+    { slug: "teum", title: "틈" },
+    { slug: "walkies", title: "산책 갈 사람?" },
+  ];
   const rows = [1, 2, 3, 4, 5, 6].map((rank) => ({
     rank,
     name: `사람${rank}`,
@@ -166,9 +170,9 @@ describe("RankingBoard", () => {
 
   it("위에서 다섯 줄만, 값은 분:초로. 손님에게는 로그인하면 오른다고", async () => {
     refreshApi.ranking.mockResolvedValue(ranking);
-    await mount(<RankingBoard slug="teum" title="틈" />);
+    await mount(<Rankings games={GAMES} />);
     expect([
-      !!screen.getByRole("heading", { name: "이번 주 틈" }),
+      !!screen.getByRole("heading", { name: "이번 주 랭킹" }),
       screen.getAllByRole("listitem").length,
       !!screen.getByText("1:01.0"),
       !!screen.getByText("로그인하고 깨면 랭킹에 올라요."),
@@ -190,17 +194,26 @@ describe("RankingBoard", () => {
       kind: "seconds",
       ...mine,
     });
-    await mount(<RankingBoard slug="teum" title="틈" />);
+    await mount(<Rankings games={GAMES} />);
     expect([
       !!screen.getByText(line),
       !!screen.getByText("아직 기록이 없어요. 첫 기록을 남겨 보세요."),
     ]).toEqual([true, true]);
   });
 
-  it("랭킹을 받지 못하거나 랭킹이 없는 놀거리 → 칸을 그리지 않는다", async () => {
+  it("랭킹을 받지 못하거나 랭킹이 없는 놀거리 → 줄 없이 고르는 칸만 남는다", async () => {
     refreshApi.ranking.mockRejectedValue(new Error("offline"));
-    await mount(<RankingBoard slug="teum" title="틈" />);
-    expect(screen.queryByRole("heading")).toBeNull();
+    await mount(<Rankings games={GAMES} />);
+    expect([screen.queryByRole("list"), !!screen.getByRole("combobox")]).toEqual([null, true]);
+  });
+
+  it("게임을 고르면 → 그 게임의 랭킹만 새로 받는다(다른 게임은 묻지 않는다)", async () => {
+    refreshApi.ranking.mockResolvedValue(ranking);
+    await mount(<Rankings games={GAMES} />);
+    await act(async () => {
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: "walkies" } });
+    });
+    expect(refreshApi.ranking.mock.calls).toEqual([[{ slug: "teum" }], [{ slug: "walkies" }]]);
   });
 });
 
@@ -250,7 +263,7 @@ describe("ItemShop", () => {
     expect(screen.getByRole("button", { name: "받기" })).toHaveProperty("disabled", false);
   });
 
-  it("살 옷이 없으면 → 칸을 그리지 않는다", async () => {
+  it("살 옷이 없으면 → 줄 없이 고르는 칸만 남는다", async () => {
     refreshApi.locks.mockResolvedValue([{ item: "bouquet", source: "틈" }]);
     await mount(<ItemShop />);
     expect(screen.queryByRole("heading")).toBeNull();

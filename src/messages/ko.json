@@ -733,13 +733,10 @@
       "loading": "아바타를 불러오는 중",
       "failed": "아바타를 불러오지 못했어요."
     },
-    "boxes": "랜덤박스 {count}개",
-    "always": "늘 열려 있어요",
     "from": "{date}부터",
     "games": "게임",
-    "reward": "하루 첫 판 {points}포인트 · 랜덤박스 {count}개",
-    "rewardPoints": "하루 첫 판 {points}포인트",
-    "rewardTaken": "오늘 받았어요 · 내일 또 받아요",
+    "gamesNote": "게임마다 하루 첫 판에 포인트와 랜덤박스를 받아요.",
+    "rewardTaken": "오늘 받음",
     "myBest": "내 기록 {value}",
     "mine": {
       "label": "내 포인트와 이름",
@@ -758,7 +755,8 @@
       "moved": "이 기기에 맡아 둔 {points}포인트와 옷 {items}벌을 계정으로 옮겼어요."
     },
     "ranking": {
-      "title": "이번 주 {game}",
+      "title": "이번 주 랭킹",
+      "pick": "게임 고르기",
       "resets": "월요일마다 새로 시작해요",
       "empty": "아직 기록이 없어요. 첫 기록을 남겨 보세요.",
       "mine": "내 기록 {value} · {rank}위",

@@ -6,6 +6,7 @@ import Image from "next/image";
 import { closetLabels } from "@/lib/avatar/closet-labels";
 import { LOGIN_PATH, REFRESH_PATH } from "@/constants/site";
 import { GAME_LABELS, fillLabel, recordLine, recordText } from "@/lib/game-labels";
+import type { NextGame } from "@/lib/next-game";
 import type { PlayOutcome } from "@/lib/play-session";
 import type { BoxPrize } from "@/types";
 
@@ -22,6 +23,8 @@ interface PrizeBoxesProps {
   record?: PlayRecord;
   /** 다시 하기 */
   onAgain(): void;
+  /** 이어서 권할 게임(없으면 그 줄을 그리지 않는다) */
+  next?: NextGame | null;
   /** 나가기(refresh 로) */
   onLeave(): void;
   /** 닫기 — 게임으로 돌아가 계속 논다 */
@@ -45,6 +48,7 @@ type Step = { at: "clear" } | { at: "open"; index: number; isPopped: boolean } |
 export default function PrizeBoxes({
   outcome,
   record,
+  next = null,
   onAgain,
   onLeave,
   onClose,
@@ -95,6 +99,7 @@ export default function PrizeBoxes({
           titleId={titleId}
           outcome={outcome}
           record={record}
+          next={next}
           onAgain={onAgain}
           onLeave={onLeave}
           onClose={onClose}
@@ -292,13 +297,14 @@ interface EndSceneProps {
   titleId: string;
   outcome: PlayOutcome;
   record?: PlayRecord;
+  next: NextGame | null;
   onAgain(): void;
   onLeave(): void;
   onClose(): void;
 }
 
-/** 다 연 뒤: 오늘 받은 포인트와 옷(없으면 그 까닭 한 줄), 다시 하기 · 나가기. 왼쪽 위 닫기는 게임으로 돌아간다. 눕힌 폰처럼 낮은 화면에서는 스크롤된다(단추가 잘리지 않게) */
-function EndScene({ titleId, outcome, record, onAgain, onLeave, onClose }: EndSceneProps) {
+/** 다 연 뒤: 오늘 받은 포인트와 옷(없으면 그 까닭 한 줄), 다시 하기 · 다음 게임 · 나가기. 왼쪽 위 닫기는 게임으로 돌아간다. 눕힌 폰처럼 낮은 화면에서는 스크롤된다(단추가 잘리지 않게) */
+function EndScene({ titleId, outcome, record, next, onAgain, onLeave, onClose }: EndSceneProps) {
   const items = outcome.prizes.filter((prize) => prize.kind === "item");
   const earned = earnedPoints(outcome);
   const note = outcomeNote(outcome);
@@ -373,7 +379,7 @@ function EndScene({ titleId, outcome, record, onAgain, onLeave, onClose }: EndSc
         ) : null}
       </div>
       {/* 낮은 화면(눕힌 폰)에서도 다시 하기가 첫 화면에 있게 바닥에 붙인다 — 내용은 그 위에서 스크롤된다 */}
-      <div className="sticky bottom-0 flex shrink-0 flex-col gap-[4px] bg-paper px-[16px] pt-[8px] pb-[28px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:pb-[10px]">
+      <div className="sticky bottom-0 flex shrink-0 flex-col gap-[8px] bg-paper px-[16px] pt-[8px] pb-[28px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:pb-[10px]">
         <button
           type="button"
           onClick={onAgain}
@@ -381,6 +387,17 @@ function EndScene({ titleId, outcome, record, onAgain, onLeave, onClose }: EndSc
         >
           {GAME_LABELS.again}
         </button>
+        {next ? (
+          // 게임 틀은 게임마다 새로 선다 — 앞 게임의 3D 를 확실히 내려놓게 새 문서로 연다
+          <a
+            href={`${REFRESH_PATH}/${next.slug}`}
+            className="mx-auto flex h-[52px] w-full max-w-[420px] items-center justify-center rounded-[2px] border border-edge px-[12px] text-[16px] font-medium text-ink no-underline [@media(max-height:480px)]:h-[48px]"
+          >
+            <span className="truncate">
+              {fillLabel(GAME_LABELS.nextGame, { title: next.title })}
+            </span>
+          </a>
+        ) : null}
         <button
           type="button"
           onClick={onLeave}
