@@ -153,6 +153,8 @@ export interface WaterBalloonSpot {
   dist: number;
   bear: number;
   alt: number;
+  /** 상승 기류 기둥 속에 뜬 것이면 그 기둥의 반경(m): 기둥 안에서 이보다 높이 떠 있어도 먹는다(위에서 들어서면 내려갈 길이 없다) */
+  column?: number;
 }
 
 /** 지도 하나 */
@@ -189,6 +191,11 @@ export interface GameMap {
   waterBalloons?: readonly WaterBalloonSpot[];
   /** 그 가운데 먹으면 성공인 수(어느 것이든). 없으면 다 먹어야 성공 */
   waterBalloonGoal?: number;
+  /**
+   * 출발 자리가 마을 중심에서 떨어진 거리(m): 마을 차례 → 거리. 적지 않은 마을은 20m.
+   * 한가운데에 큰 것이 선 마을은 늘려서 그 밖에 선다(코앞의 큰 것이 첫 화면을 가리지 않게)
+   */
+  startAway?: Readonly<Record<number, number>>;
 }
 
 /** span 안에서 roll(0..1) 만큼의 값 */

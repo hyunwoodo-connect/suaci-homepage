@@ -12,9 +12,10 @@ import type { Holder } from "../player/player";
 import { Player } from "../player/player";
 import type { Services } from "../services";
 import { S } from "../settings";
+import { from } from "../world/sphere";
 import { Terrain } from "../world/terrain";
 import type { WaterBalloons } from "./waterBalloons";
-import { createWaterBalloons } from "./waterBalloons";
+import { createWaterBalloons, firstBalloonFrom } from "./waterBalloons";
 
 // 그리지 않는 작은 세계(평평한 땅 · 진짜 몸과 알림판 · 가짜 빛 방울) 위에 물풍선 놀이를 얹는다.
 // 장면에 올린 것과 화면(DOM)에 붙인 것을 그대로 본다 — WebGL 은 쓰지 않는다
@@ -398,7 +399,7 @@ describe("물풍선 화면 숨기기·치우기", () => {
     for (let i = 0; i < 60; i++) w.frame();
     expect([during, w.hud.hint.textContent]).toEqual([
       "정처 없이 떠다니세요",
-      "물풍선 3개를 먹으면 성공이에요",
+      "끌어서 날아가 물풍선 3개를 먹어요",
     ]);
   });
 
@@ -479,5 +480,27 @@ describe("목표 수가 물풍선 수보다 적은 지도", () => {
       [false, false, false],
       "0 / 2",
     ]);
+  });
+});
+
+describe("firstBalloonFrom — 출발 자리에서 바라볼 첫 물풍선", () => {
+  const home = from(0, 0);
+
+  it("가까운 것이 둘 → 땅 위 거리로 더 가까운 것의 자리", () => {
+    const sight = firstBalloonFrom(home, [
+      { dist: 12, bear: 90, alt: 4 },
+      { dist: 6, bear: 200, alt: 40 },
+    ]);
+    const nearer = from(6, 200);
+    expect(sight?.distanceTo(nearer)).toBeCloseTo(0, 6);
+  });
+
+  it("40m 안에 없으면 → null(마을 중심을 본다)", () => {
+    const sight = firstBalloonFrom(home, [{ dist: 30, bear: 0, alt: 4 }]);
+    expect(sight).toBeNull();
+  });
+
+  it("물풍선이 없는 지도 → null", () => {
+    expect(firstBalloonFrom(home, [])).toBeNull();
   });
 });

@@ -57,6 +57,15 @@ interface Release {
 const ROSE_VY = 6,
   LANDED_FROM = 1.2;
 
+/** 출발 자리: 마을 중심에서 이만큼(m) 떨어진 곁, 이 방향(도) — 지도가 마을마다 거리를 따로 줄 수 있다 */
+const HOME_AWAY = 20,
+  HOME_BEAR = 200;
+
+/** 마을 중심(center) 곁의 출발 자리 — 중심에서 away(m) 떨어진 곳 */
+export function homeBeside(center: THREE.Vector3, away = HOME_AWAY): THREE.Vector3 {
+  return offset(center, away, HOME_BEAR);
+}
+
 const d = new THREE.Vector3(),
   right = new THREE.Vector3(),
   axis = new THREE.Vector3(),
@@ -246,11 +255,14 @@ export class Player {
   }
 
   // ---- 프레임 ----
-  /** 출발점으로: 그 마을 중심(center, 없으면 광장) 곁에서 중심을 보고 선다 */
-  goHome(center: THREE.Vector3 = START) {
-    const home = offset(center, 20, 200);
+  /**
+   * 출발점으로: 그 마을 중심(center, 없으면 광장)에서 away(m) 떨어진 곁에 서서 toward(없으면 중심)를 본다.
+   * 한가운데에 큰 것이 선 마을은 away 를 늘려 그 밖에 서고, 첫 물풍선이 있으면 그쪽을 보고 선다
+   */
+  goHome(center: THREE.Vector3 = START, away = HOME_AWAY, toward: THREE.Vector3 = center) {
+    const home = homeBeside(center, away);
     this._p.copy(home);
-    this._h.copy(center).sub(this._p);
+    this._h.copy(toward).sub(this._p);
     const hRadial = this._h.dot(this._p);
     this._h.addScaledVector(this._p, -hRadial).normalize();
     this._vel.copy(this._h);

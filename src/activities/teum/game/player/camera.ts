@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import type { Frame } from "../core/frame";
 import { ease } from "../core/frame";
+import { REDUCED_MOTION } from "../core/motion";
 import { S } from "../settings";
 import { clamp } from "../world/sphere";
 import type { Terrain } from "../world/terrain";
@@ -19,6 +20,15 @@ const COMPANY_RISE = 6,
   COMPANY_BACK = 4.5,
   COMPANY_LOOK_DOWN = 1.5;
 
+/** 물풍선을 먹는 순간 시야가 툭 넓어졌다 돌아온다: 넓어지는 각(도) · 돌아오는 빠르기 */
+const KICK_FOV = 5,
+  KICK_FADE = 7;
+/**
+ * 움직임 줄이기를 켠 기기에서는 높이 뜰 때(로켓·대포)의 물러남과 빠를 때의 시야 넓힘을 이 몫만 한다 —
+ * 화면이 한꺼번에 크게 멀어지고 넓어지는 것을 줄인다(나는 여전히 화면 안에 있다)
+ */
+const CALM_SHARE = REDUCED_MOTION ? 0.45 : 1;
+
 const cdir = new THREE.Vector3(),
   tmp = new THREE.Vector3(),
   want = new THREE.Vector3(),
@@ -33,6 +43,8 @@ export class CameraRig {
   /** 데리고 다니는 손님 수(셋까지)만큼 높이·멀리(0..1, 천천히 따라간다) */
   private company = 0;
   private companyWant = 0;
+  /** 툭 치는 반응이 남은 정도(1 → 0) */
+  private punch = 0;
   /** 회오리·깔때기에 들어올 때의 보는 쪽(안에서 화면이 같이 돌지 않게) */
   private readonly h0 = new THREE.Vector3();
 
@@ -63,6 +75,10 @@ export class CameraRig {
     const more = (count - 1) / (COMPANY_FULL - 1),
       share = COMPANY_FIRST + (1 - COMPANY_FIRST) * more;
     this.companyWant = Math.min(1, share);
+  }
+  /** 시야를 툭 넓힌다(물풍선을 먹은 순간). 움직임 줄이기면 하지 않는다 */
+  kick() {
+    if (!REDUCED_MOTION) this.punch = 1;
   }
   /** 지금 보는 쪽을 붙잡아 둔다(회오리·깔때기에 들어서는 순간) */
   lockHeading(h: THREE.Vector3) {
@@ -97,11 +113,12 @@ export class CameraRig {
     const sp = clamp(pl.tot, 0, 2.2);
     // 빠를수록·높이 뜰수록·회오리(wB)·놀이기구(rB)에 탈수록 위로 올라가고 뒤로 물러난다
     // 손님을 데리고 다니면 높이 올라 내려다본다 — 내 발자취 위에 한 줄로 선 손님들이 나를 가리지 않고 내 아래쪽 화면에 든다
-    const rise = S.camH + 24 * over + pl.air * 0.22 + 5 * wB + 4 * rB + COMPANY_RISE * folK;
+    const lifted = pl.air * CALM_SHARE;
+    const rise = S.camH + 24 * over + lifted * 0.22 + 5 * wB + 4 * rB + COMPANY_RISE * folK;
     const back =
       -S.camD * (1 + 0.22 * sp) -
       20 * over -
-      pl.air * 0.35 -
+      lifted * 0.35 -
       9 * wB -
       10 * rB -
       COMPANY_BACK * folK;
@@ -119,7 +136,9 @@ export class CameraRig {
     const lookAhead = 5 + 45 * over;
     look.copy(P).addScaledVector(p, lookRise).addScaledVector(cdir, lookAhead);
     camera.lookAt(look);
-    const fov = S.fov + 9 * Math.min(1.6, sp);
+    const kickFade = -KICK_FADE * f.dt;
+    this.punch *= Math.exp(kickFade);
+    const fov = S.fov + 9 * Math.min(1.6, sp) * CALM_SHARE + KICK_FOV * this.punch;
     // 조금씩 바뀔 때마다 투영 행렬을 다시 만들지 않는다
     const fovDelta = camera.fov - fov;
     if (Math.abs(fovDelta) > 0.05) {

@@ -58,6 +58,28 @@ describe("WaterBalloonHud 개수 알약", () => {
   });
 });
 
+describe("WaterBalloonHud 걸린 시간", () => {
+  it("깬 순간(showTime) → 알약에 걸린 시간이 소수 한 자리로 붙는다", () => {
+    const { parent, hud } = mount();
+    hud.setCount(6, 6);
+    hud.showTime(56.94);
+    const pill = parent.querySelector('[role="status"]')!;
+    expect([pill.textContent, pill.getAttribute("aria-label")]).toEqual([
+      "6 / 656.9초",
+      "물풍선 6개 가운데 6개, 56.9초",
+    ]);
+  });
+
+  it("한 번 더(수가 0 으로) → 걸린 시간이 지워진다", () => {
+    const { parent, hud } = mount();
+    hud.setCount(6, 6);
+    hud.showTime(56.94);
+    hud.setCount(0, 6);
+    const pill = parent.querySelector('[role="status"]')!;
+    expect(pill.textContent).toBe("0 / 6");
+  });
+});
+
 describe("WaterBalloonHud 화살표", () => {
   it("자리를 주면 → 그 자리에 보이고, 뾰족한 끝이 그 각을 가리키게 돈다", () => {
     const { parent, hud } = mount();
@@ -75,6 +97,31 @@ describe("WaterBalloonHud 화살표", () => {
     hud.pointTo({ x: 370, y: 400, angle: 0 });
     hud.pointTo(null);
     expect(arrow.style.display).toBe("none");
+  });
+});
+
+describe("WaterBalloonHud 위·아래 표시", () => {
+  const badge = (parent: HTMLElement) =>
+    parent.querySelectorAll<HTMLElement>('[aria-hidden="true"]')[2];
+
+  it("처음 → 숨어 있다", () => {
+    const { parent } = mount();
+    expect(badge(parent).style.display).toBe("none");
+  });
+
+  it("up → 보이고 꺾쇠가 위를 가리킨다, down → 뒤집힌다, null → 숨는다", () => {
+    const { parent, hud } = mount();
+    hud.showClimb("up");
+    const up = [badge(parent).style.display, badge(parent).style.transform];
+    hud.showClimb("down");
+    const down = badge(parent).style.transform;
+    hud.showClimb(null);
+    expect([up[0], /rotate\(0deg\)/.test(up[1]), /rotate\(180deg\)/.test(down)]).toEqual([
+      "flex",
+      true,
+      true,
+    ]);
+    expect(badge(parent).style.display).toBe("none");
   });
 });
 

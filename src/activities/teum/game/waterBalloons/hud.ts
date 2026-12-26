@@ -1,7 +1,7 @@
 import type { Frame } from "../core/frame";
 import { HUD_FONT } from "../hud";
 import { INK, LIME, PAPER, REDUCED_MOTION } from "./hudStyle";
-import type { EdgeHint, HintBox } from "./rules";
+import type { Climb, EdgeHint, HintBox } from "./rules";
 
 // 물풍선 놀이의 화면(DOM, 폰 세로 기준): 위 가운데 개수 알약, 화면에 보이는 물풍선 위의 물방울 핀, 화면 밖 물풍선을 가리키는
 // 물방울 화살표. 핀·화살표·알약의 물방울이 모두 같은 모양이라 "이 표시가 붙은 것이 먹을 것"임을 안다.
@@ -27,6 +27,13 @@ const PIN_SIZE = 22,
 /** 개수가 오를 때 알약이 커져 있는 시간(초)과 그때의 크기 */
 const BUMP_SECONDS = 0.14,
   BUMP_SCALE = 1.24;
+/** 위·아래 표시: 크기(px) · 화면 위에서부터의 자리(높이의 몫 — 내 머리 위쪽) · 그쪽으로 까딱이는 폭(px)과 빠르기 */
+const CLIMB_SIZE = 46,
+  CLIMB_TOP = 0.4,
+  CLIMB_BOB = 7,
+  CLIMB_BOB_RATE = 7;
+/** 위·아래 표시의 그림: 위를 가리키는 꺾쇠 둘(아래는 뒤집어 쓴다) */
+const CHEVRONS = `<svg width="26" height="26" viewBox="0 0 26 26"><path d="M5 13l8-8 8 8M5 21l8-8 8 8" fill="none" stroke="${INK}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 /** 화살표 물방울의 뾰족한 끝이 처음 가리키는 쪽(오른쪽 위)을 오른쪽(0)으로 돌려 놓는 각 */
 const TIP_OFFSET = Math.PI / 4;
 /** 물풍선 놀이의 화면 */
@@ -34,8 +41,11 @@ export class WaterBalloonHud {
   private readonly root: HTMLDivElement;
   private readonly pill: HTMLDivElement;
   private readonly countText: HTMLSpanElement;
+  private readonly timeText: HTMLSpanElement;
   private readonly arrow: HTMLDivElement;
   private readonly arrowDrop: HTMLDivElement;
+  private readonly climb: HTMLDivElement;
+  private climbing: Climb | null = null;
   private readonly pinLayer: HTMLDivElement;
   private readonly pins: HTMLDivElement[] = [];
   private time = 0;
@@ -82,7 +92,14 @@ export class WaterBalloonHud {
     drop.style.transform = "rotate(-45deg)";
     drop.style.marginTop = "3px";
     this.countText = document.createElement("span");
-    this.pill.append(drop, this.countText);
+    // 걸린 시간: 깬 순간에만 수 옆에 붙는다(먹색 가는 금 뒤에)
+    this.timeText = document.createElement("span");
+    Object.assign(this.timeText.style, {
+      display: "none",
+      paddingLeft: "9px",
+      borderLeft: `1.5px solid ${INK}`,
+    });
+    this.pill.append(drop, this.countText, this.timeText);
 
     // 화살표: 물방울의 뾰족한 끝이 물풍선 쪽을 가리킨다
     this.arrow = document.createElement("div");
@@ -101,13 +118,34 @@ export class WaterBalloonHud {
     this.arrowDrop.style.border = `3px solid ${INK}`;
     this.arrow.append(this.arrowDrop);
 
+    // 위·아래 표시: 물풍선이 바로 위(아래)에 있을 때 화살표 대신 뜬다 — 라임 동그라미 안의 꺾쇠 둘이 그쪽으로 까딱인다
+    this.climb = document.createElement("div");
+    this.climb.setAttribute("aria-hidden", "true");
+    this.climb.innerHTML = CHEVRONS;
+    Object.assign(this.climb.style, {
+      position: "absolute",
+      left: "50%",
+      top: `${CLIMB_TOP * 100}%`,
+      width: `${CLIMB_SIZE}px`,
+      height: `${CLIMB_SIZE}px`,
+      margin: `${-CLIMB_SIZE / 2}px 0 0 ${-CLIMB_SIZE / 2}px`,
+      display: "none",
+      alignItems: "center",
+      justifyContent: "center",
+      boxSizing: "border-box",
+      borderRadius: "50%",
+      border: `3px solid ${INK}`,
+      background: LIME,
+      filter: "drop-shadow(0 2px 5px rgba(0,0,0,.3))",
+    });
+
     // 핀: 화면에 보이는 물풍선마다 하나(필요한 만큼 만들어 돌려 쓴다)
     this.pinLayer = document.createElement("div");
     this.pinLayer.setAttribute("aria-hidden", "true");
     Object.assign(this.pinLayer.style, { position: "absolute", inset: "0" });
 
-    // 겹치는 차례: 화살표·핀은 알약 아래로
-    this.root.append(this.arrow, this.pinLayer, this.pill);
+    // 겹치는 차례: 화살표·핀·위아래 표시는 알약 아래로
+    this.root.append(this.arrow, this.pinLayer, this.climb, this.pill);
     parent.append(this.root);
   }
 
@@ -119,11 +157,25 @@ export class WaterBalloonHud {
     this.pill.style.background = `linear-gradient(90deg, ${LIME} ${filled}%, ${PAPER} ${filled}%)`;
     const spoken = `물풍선 ${goal}개 가운데 ${count}개`;
     this.pill.setAttribute("aria-label", spoken);
+    // 새 판이면(수가 줄었다) 지난 판의 걸린 시간을 지운다
+    if (count < this.count) {
+      this.timeText.textContent = "";
+      this.timeText.style.display = "none";
+    }
     if (count > this.count) {
       this.bump = BUMP_SECONDS;
       this.pill.style.transform = `translateX(-50%) scale(${BUMP_SCALE})`;
     }
     this.count = count;
+  }
+
+  /** 깬 순간: 걸린 시간(초, 소수 한 자리)을 수 옆에 붙인다 — 다음 화면(랜덤박스)이 뜨기 전에도 기록이 보인다 */
+  showTime(seconds: number) {
+    const text = `${seconds.toFixed(1)}초`,
+      spoken = this.pill.getAttribute("aria-label") ?? "";
+    this.timeText.textContent = text;
+    this.timeText.style.display = "";
+    this.pill.setAttribute("aria-label", `${spoken}, ${text}`);
   }
 
   /** 화살표가 다닐 수 있는 칸(지금 창 크기에서) */
@@ -146,6 +198,14 @@ export class WaterBalloonHud {
     this.arrow.style.display = "block";
     this.arrow.style.transform = `translate(${hint.x}px, ${hint.y}px) rotate(${turn}rad)`;
     this.arrowDrop.style.background = tint;
+  }
+
+  /** 물풍선이 바로 위(up)·아래(down)에 있다고 알린다. null 이면 숨긴다 */
+  showClimb(climb: Climb | null) {
+    if (climb === this.climbing) return;
+    this.climbing = climb;
+    this.climb.style.display = climb ? "flex" : "none";
+    this.placeClimb();
   }
 
   /** 화면에 보이는 물풍선 위에 핀을 둔다(뾰족한 끝이 물풍선을 가리키고 살짝 까딱인다). 준 것만 보인다 */
@@ -185,6 +245,7 @@ export class WaterBalloonHud {
   /** 커진 알약을 제 크기로 돌려놓는다(핀이 까딱이는 박자도 여기서 센다) */
   update(f: Frame) {
     this.time += f.dt;
+    if (this.climbing && !REDUCED_MOTION) this.placeClimb();
     if (this.bump <= 0) return;
     this.bump -= f.dt;
     if (this.bump <= 0) this.pill.style.transform = "translateX(-50%) scale(1)";
@@ -196,6 +257,17 @@ export class WaterBalloonHud {
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  // 위·아래 표시를 그쪽으로 돌리고 까딱인다(움직임 줄이기면 제자리)
+  private placeClimb() {
+    const climb = this.climbing;
+    if (!climb) return;
+    const phase = this.time * CLIMB_BOB_RATE,
+      swing = REDUCED_MOTION ? 0 : (0.5 + 0.5 * Math.sin(phase)) * CLIMB_BOB,
+      shift = climb === "up" ? -swing : swing,
+      turn = climb === "up" ? 0 : 180;
+    this.climb.style.transform = `translateY(${shift.toFixed(1)}px) rotate(${turn}deg)`;
+  }
 
   // 핀 하나: 물방울의 뾰족한 끝을 아래로 돌려, 그 끝이 준 자리에 오게 위로 올려 둔다
   private addPin(): HTMLDivElement {

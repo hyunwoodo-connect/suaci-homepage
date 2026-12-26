@@ -228,3 +228,33 @@ describe("Player 알림", () => {
     expect(log).toEqual(['bounced {"vy":9}', 'bounced {"vy":3.5}']);
   });
 });
+
+describe("Player.goHome — 출발 자리와 보는 쪽", () => {
+  const town = offset(new THREE.Vector3(0, 1, 0), 400, 90);
+
+  it("거리를 주지 않으면 → 마을 중심에서 20m 곁에 서서 중심을 본다", () => {
+    const pl = flatPlayer();
+    pl.goHome(town);
+    const away = pl.p.angleTo(town) * S.R,
+      toTown = town.clone().sub(pl.p).normalize();
+    expect(away).toBeCloseTo(20, 3);
+    expect(pl.h.dot(toTown)).toBeGreaterThan(0.99);
+  });
+
+  it("거리 36m → 중심에서 36m 곁에 선다(한가운데 큰 것 밖)", () => {
+    const pl = flatPlayer();
+    pl.goHome(town, 36);
+    const away = pl.p.angleTo(town) * S.R;
+    expect(away).toBeCloseTo(36, 3);
+  });
+
+  it("볼 곳을 주면 → 중심이 아니라 그쪽을 보고 선다(땅에 나란히)", () => {
+    const pl = flatPlayer();
+    pl.goHome(town, 20);
+    const sight = offset(pl.p as THREE.Vector3, 15, 77);
+    pl.goHome(town, 20, sight);
+    const toSight = sight.clone().sub(pl.p).normalize();
+    expect(pl.h.dot(toSight)).toBeGreaterThan(0.99);
+    expect(Math.abs(pl.h.dot(pl.p))).toBeLessThan(1e-9);
+  });
+});

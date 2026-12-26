@@ -39,7 +39,7 @@ import { Progress } from "./progress/progress";
 import { LocalSaveStore } from "./progress/store";
 import { CameraRig } from "./player/camera";
 import { Input } from "./player/input";
-import { Player } from "./player/player";
+import { homeBeside, Player } from "./player/player";
 import { Arches } from "./rides/arches";
 import { Balloons } from "./rides/balloons";
 import { Balls } from "./rides/balls";
@@ -77,7 +77,7 @@ import type { Services } from "./services";
 import { S } from "./settings";
 import { SoundManager } from "./sound";
 import type { WaterBalloons } from "./waterBalloons/waterBalloons";
-import { createWaterBalloons } from "./waterBalloons/waterBalloons";
+import { createWaterBalloons, firstBalloonFrom } from "./waterBalloons/waterBalloons";
 import { Clouds } from "./world/clouds";
 import { Culler } from "./world/culler";
 import { Flowers } from "./world/flowers";
@@ -318,12 +318,18 @@ export class Game {
     const sound = this.sound;
     if (sound.hasSounds) hud.showMuteToggle(sound.isMuted, (muted) => sound.setMuted(muted));
     hud.showLeave(() => events.emit("leavePressed", {}));
+    // 물풍선을 먹는 순간 시야가 툭 넓어졌다 돌아온다
+    events.on("waterBalloonPopped", () => s.camera.kick());
     s.camera.resize(stage.renderer);
     // ---- 놓기: 자리표 → 행성 위 자리 ----
     this.layoutWorld();
     // 출발은 오늘의 축제 지역 마을에서
-    const startHub = s.occ.hubs[s.today.festival];
-    player.goHome(startHub);
+    // 첫 물풍선이 가까이 있으면 그쪽을 보고 선다 — 앞으로 끌기만 해도 첫 물풍선이 터진다
+    const startHub = s.occ.hubs[s.today.festival],
+      startAway = map.startAway?.[s.today.festival],
+      home = homeBeside(startHub, startAway),
+      firstBalloon = firstBalloonFrom(home, map.waterBalloons ?? []);
+    player.goHome(startHub, startAway, firstBalloon ?? startHub);
     this.thermals.usePetals(this.petals);
     this.streams.usePetals(this.petals);
     // ---- 모델 자리와 풍경(모델을 받기 전에 배치를 끝낸다) ----
@@ -410,6 +416,8 @@ export class Game {
       () => fx.begin(),
       this.lakes.clock,
       () => player.begin(this.frame.dt, this.input.read()),
+      // 놀이기구에 붙잡혀 끌기가 먹지 않는 동안은 끌기 동그라미가 흐리다
+      () => hud.dimStick(player.held),
       this.whale.mover,
       () => player.move(),
       // 놀이기구: 이 순서로 나를 건드린다

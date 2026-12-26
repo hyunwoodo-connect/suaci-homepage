@@ -7,6 +7,7 @@ import type { PoseFn, PoseInput } from "@/lib/avatar/rig-pose";
 
 import type { Frame, Thing } from "../core/frame";
 import { ease } from "../core/frame";
+import { REDUCED_MOTION } from "../core/motion";
 import type { Hold } from "../models/library";
 import type { Services } from "../services";
 import { LIME, S } from "../settings";
@@ -19,6 +20,11 @@ import { clamp, FWD } from "../world/sphere";
 interface BackWings {
   mine: THREE.Group;
 }
+
+/** 환호(물풍선을 먹은 순간): 걸리는 시간(초) · 납작해졌다 늘어나는 정도 · 제자리에서 도는 바퀴 수 */
+const CHEER_SECONDS = 0.45,
+  CHEER_SQUASH = 0.22,
+  CHEER_TURNS = 1;
 
 const bx = new THREE.Vector3(),
   m4 = new THREE.Matrix4(),
@@ -37,6 +43,8 @@ export class Avatar implements Thing {
   readonly cat: Thing;
   private catModel: Hold | null = null;
   private tilt = 0;
+  /** 환호가 남은 시간(초) */
+  private cheerLeft = 0;
   private pose: PoseFn | null = null;
   /** 뼈대 있는 몸(오기 전에는 null) */
   private rig: RigHandle | null = null;
@@ -76,6 +84,13 @@ export class Avatar implements Thing {
       update: () => this.catFrame(),
       dispose: () => {},
     };
+    // 물풍선을 먹으면 몸이 통 하고 눌렸다 펴지며 한 바퀴 돈다
+    s.events.on("waterBalloonPopped", () => this.cheer());
+  }
+
+  /** 환호한다: 몸이 납작해졌다 늘어나며 제자리에서 한 바퀴. 움직임 줄이기면 하지 않는다 */
+  cheer() {
+    if (!REDUCED_MOTION) this.cheerLeft = CHEER_SECONDS;
   }
 
   /** 뼈대 있는 몸과 고양이 모델 자리(받기 전에 끼울 틀을 둔다) */
@@ -118,6 +133,7 @@ export class Avatar implements Thing {
       tiltTarget = speed * 0.42 - pl.vy * 0.05;
     this.tilt += (tiltTarget - this.tilt) * ease(5, dt);
     this.tiltG.rotation.x = this.tilt;
+    this.cheerFrame(dt);
     if (this.pose) {
       const i = this.poseIn;
       i.dt = dt;
@@ -151,6 +167,25 @@ export class Avatar implements Thing {
       m.geometry.dispose();
       m.material.dispose();
     }
+  }
+
+  // 환호의 한 프레임: 앞 절반은 납작(옆으로 퍼짐), 뒤 절반은 길쭉했다가 제 모양으로. 도는 것은 처음에 빠르고 끝에서 느리다
+  private cheerFrame(dt: number) {
+    const g = this.tiltG;
+    if (this.cheerLeft <= 0) return;
+    const left = this.cheerLeft - dt;
+    this.cheerLeft = Math.max(0, left);
+    const done = 1 - this.cheerLeft / CHEER_SECONDS,
+      phase = done * Math.PI * 2,
+      wave = Math.sin(phase),
+      tall = 1 - CHEER_SQUASH * wave,
+      wide = 1 + CHEER_SQUASH * 0.6 * wave,
+      spun = 1 - (1 - done) * (1 - done);
+    g.scale.set(wide, tall, wide);
+    g.rotation.y = spun * CHEER_TURNS * Math.PI * 2;
+    if (this.cheerLeft > 0) return;
+    g.scale.setScalar(1);
+    g.rotation.y = 0;
   }
 
   // 고양이 모델이 라임 공 고양이를 따라 둥실, 곁의 작은 라임 빛

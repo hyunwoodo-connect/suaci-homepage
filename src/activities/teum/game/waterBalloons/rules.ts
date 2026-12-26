@@ -43,6 +43,7 @@ export function floodCos(seconds: number, planet: number): number | null {
 
 /**
  * 몸이 before 에서 now 로 간 사이에 닿은 물풍선의 차례들: 가운데에서 그 길까지가 reach(m) 안인 남은 물풍선.
+ * reach 는 모두 같은 값 하나, 또는 물풍선마다의 값(놀이기구 위의 것은 더 넉넉하다).
  * 점이 아니라 지나온 길로 재는 까닭 — 로켓처럼 빠르면 한 프레임에 몇 m 씩 가서, 점만 보면 뚫고 지나간다
  */
 export function touchedBalloons(
@@ -50,15 +51,28 @@ export function touchedBalloons(
   now: Point,
   centres: readonly Point[],
   eaten: readonly boolean[],
-  reach: number,
+  reach: number | readonly number[],
 ): number[] {
-  const reachSq = reach * reach;
   const touched: number[] = [];
   for (let i = 0; i < centres.length; i++) {
     if (eaten[i]) continue;
-    if (pathDistanceSq(centres[i], before, now) <= reachSq) touched.push(i);
+    const own = typeof reach === "number" ? reach : reach[i];
+    if (pathDistanceSq(centres[i], before, now) <= own * own) touched.push(i);
   }
   return touched;
+}
+
+/**
+ * 몸이 기류 기둥 속 물풍선의 위에 떠 있나: 물풍선을 지나는 수직선에서 column(m) 안이고, 물풍선보다 높다.
+ * 기둥에 위에서 들어서면 꼭대기까지 실려 올라가 그 아래 물풍선으로는 내려갈 길이 없다 — 그때도 먹은 것으로 친다
+ */
+export function isAboveInColumn(body: Point, balloon: Point, column: number): boolean {
+  const high = Math.hypot(balloon.x, balloon.y, balloon.z),
+    dot = body.x * balloon.x + body.y * balloon.y + body.z * balloon.z,
+    along = dot / high,
+    bodySq = body.x * body.x + body.y * body.y + body.z * body.z,
+    sideSq = bodySq - along * along;
+  return along > high && sideSq <= column * column;
 }
 
 /** from 에서 가장 가까운 남은 물풍선의 차례(다 먹었으면 -1) */
@@ -97,6 +111,33 @@ export function screenPin(
     acrossY = view.y / (depth * tanY);
   if (Math.abs(acrossX) > 1 || Math.abs(acrossY) > 1) return null;
   return { x: (acrossX * 0.5 + 0.5) * width, y: (0.5 - acrossY * 0.5) * height };
+}
+
+/** 물풍선이 바로 위에 있나 아래에 있나 */
+export type Climb = "up" | "down";
+
+/** 땅 위 거리가 이만큼(m) 안이면 '곁' · 높이가 이만큼(m) 넘게 벌어지면 위·아래를 알린다(닿는 거리 5m 보다 조금 크게) */
+const CLIMB_NEAR = 18,
+  CLIMB_GAP = 6;
+
+/**
+ * 가장 가까운 물풍선이 곁에 있는데 높이가 벌어졌으면 그쪽(위·아래). 아니면 null.
+ * ground: 땅 위 거리(m), height: 물풍선이 나보다 높은 만큼(m, 낮으면 −).
+ * 가장자리 화살표는 방향만 가리켜서, 다 와서도 안 먹히는 까닭(놀이기구를 타고 올라야 한다 · 기류가 띄워 놓았다)을 이것이 알린다
+ */
+export function climbHint(ground: number, height: number): Climb | null {
+  if (ground > CLIMB_NEAR || Math.abs(height) <= CLIMB_GAP) return null;
+  return height > 0 ? "up" : "down";
+}
+
+/**
+ * 눈(eye)에서 target 을 볼 때 행성(반지름 planet m, 가운데가 원점)에 가려지나 — 지평선 아래나 행성 반대편.
+ * 눈과 target 을 잇는 선분이 행성 공을 지나면 가려진 것이다
+ */
+export function isOverHorizon(eye: Point, target: Point, planet: number): boolean {
+  // pathDistanceSq(원점, eye, target): 행성 가운데에서 그 선분까지
+  const fromCentreSq = pathDistanceSq(ORIGIN, eye, target);
+  return fromCentreSq < planet * planet;
 }
 
 /** 핀의 진하기(0..1): near(m) 안에서는 안 보이고(물풍선이 바로 보인다) far(m)부터 다 보인다 */
@@ -147,6 +188,8 @@ export function edgeHint(view: Point, tanX: number, tanY: number, box: HintBox):
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+const ORIGIN: Point = { x: 0, y: 0, z: 0 };
 
 // 점 c 에서 선분 a→b 까지 거리의 제곱(a 와 b 가 같으면 점까지)
 function pathDistanceSq(c: Point, a: Point, b: Point): number {

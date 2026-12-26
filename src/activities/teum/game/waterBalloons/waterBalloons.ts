@@ -9,8 +9,18 @@ import { BALLOON_TINT, createBalloonGeometry, createBalloonMaterial } from "./ba
 import { BalloonFinale } from "./finale";
 import type { BalloonPin } from "./hud";
 import { WaterBalloonHud } from "./hud";
+import { REDUCED_MOTION } from "./hudStyle";
 import { BalloonRound } from "./round";
-import { edgeHint, nearestRemaining, pinFade, screenPin, touchedBalloons } from "./rules";
+import {
+  climbHint,
+  edgeHint,
+  isAboveInColumn,
+  isOverHorizon,
+  nearestRemaining,
+  pinFade,
+  screenPin,
+  touchedBalloons,
+} from "./rules";
 import { Splash } from "./splash";
 
 // 물풍선 놀이: 지도에 놓인 물풍선(GameMap.waterBalloons)을 다 먹으면 성공. 숨기지 않는다 — 놀이기구를 타다 보면 지나는 자리에
@@ -43,6 +53,12 @@ const BALLOON_RADIUS = 2.2;
  * 땅 위 거리가 아니라 세 방향 거리다
  */
 const EAT_REACH = 5;
+/**
+ * 놀이기구 위에 뜬 물풍선(땅 위 RIDE_FROM m 보다 높은 것)은 이 거리(m) 안이면 먹는다 — 방석에 튕기고 기류에 떠오르는 몸은
+ * 끌기를 쥔 채라 방향마다 몇 m 씩 흘러간다. 자리는 5m 로도 닿게 잡았고(maps/isle.ts), 이 값은 흔들리는 손을 위한 여유다
+ */
+const RIDE_REACH = 7,
+  RIDE_FROM = 6;
 /** 다시 놓일 물풍선은 내가 이만큼(m) 벗어난 뒤에 나온다 — '한 번 더'를 누른 자리에서 나오자마자 먹히지 않게 */
 const REAPPEAR_CLEAR = EAT_REACH + 3;
 
@@ -54,21 +70,28 @@ const BOB = 0.4,
   TILT = 0.07,
   TILT_RATE = 0.9;
 /** 터질 때: 이 시간(초) 동안 이만큼 더 부풀었다 사라진다 · 튀는 물방울 수와 빠르기(m/s) */
-const POP_SECONDS = 0.14,
+const POP_SECONDS = 0.2,
   POP_SWELL = 0.5,
   POP_DROPS = 32,
   POP_SPEED = 11;
+/** 터지는 순간 손에 주는 떨림(ms) */
+const POP_BUZZ_MS = 15;
 /** 목표를 채울 때 함께 터지는 남은 물풍선 하나의 물방울 수 — 멀리 있어 조금만(물방울 묶음이 방금 먹은 것의 물방울을 덮어쓰지 않게) */
 const REST_DROPS = 8;
+/** 남은 물풍선 가운데 이 거리(m) 안의 것만 물방울을 튀긴다(터져 사라지는 것은 모두 같다) */
+const REST_SPLASH_NEAR = 250;
 /** 다시 놓일 때: 차례마다 이만큼(초) 늦게, 이 시간(초) 동안 통 하고 자란다 */
 const RETURN_STAGGER = 0.07,
   GROW_SECONDS = 0.45;
 /** 핀: 물풍선 가운데에서 이만큼(m) 위를 가리킨다 · 내가 이 거리(m) 안이면 안 보이고 → 이 거리부터 다 보인다 */
 const PIN_ABOVE = BALLOON_RADIUS * 1.5,
   PIN_NEAR: readonly [number, number] = [30, 70];
-/** 세상이 보이고 이만큼(초) 뒤에 놀이를 알린다 · 그 안내가 떠 있는 시간(초) */
-const GREET_DELAY = 0.6,
-  GREET_SECONDS = 6;
+/** 놀이를 알리는 첫 안내(세상이 보이자마자 — 첫 글이 목표다): 떠 있는 시간(초) · 그 가운데 다른 안내가 덮지 못하는 시간(초) */
+const GREET_SECONDS = 6,
+  GREET_FIRST = 3.5;
+
+/** 출발 자리에서 이 거리(m) 안에 물풍선이 있으면 그쪽을 보고 선다 */
+const START_SIGHT = 40;
 
 const size = new THREE.Vector3(),
   stand = new THREE.Quaternion(),
@@ -93,6 +116,25 @@ export function createWaterBalloons(
   return new WaterBalloons(s, spots, parent, wordmark);
 }
 
+/**
+ * 출발 자리(home)에서 바라볼 첫 물풍선의 자리: 땅 위 거리로 가장 가까운 것. START_SIGHT 안에 없으면 null(마을 중심을 본다)
+ */
+export function firstBalloonFrom(
+  home: THREE.Vector3,
+  spots: readonly WaterBalloonSpot[],
+): THREE.Vector3 | null {
+  let best: THREE.Vector3 | null = null,
+    bestAway = START_SIGHT;
+  for (const spot of spots) {
+    const v = from(spot.dist, spot.bear),
+      away = home.angleTo(v) * S.R;
+    if (away >= bestAway) continue;
+    best = v;
+    bestAway = away;
+  }
+  return best;
+}
+
 /** 물풍선 놀이 */
 export class WaterBalloons implements Thing {
   readonly list: WaterBalloon[];
@@ -104,12 +146,16 @@ export class WaterBalloons implements Thing {
   private readonly splash: Splash;
   private readonly finale: BalloonFinale;
   private readonly centres: THREE.Vector3[];
+  /** 물풍선마다 닿는 거리(m) */
+  private readonly reaches: number[];
+  /** 물풍선마다 그것이 뜬 기류 기둥의 반경(m). 기둥 속이 아니면 0 */
+  private readonly columns: number[];
   /** 지금 먹을 수 없는 것(먹었거나 아직 나오지 않았다) */
   private readonly away: boolean[];
   /** 지난 프레임의 몸 자리와 그때까지 순간 이동한 횟수(순간 이동한 길은 지나온 길로 치지 않는다) */
   private readonly before = new THREE.Vector3();
   private jumps = -1;
-  private greetIn = GREET_DELAY;
+  private hasGreeted = false;
 
   /** spots: 지도의 물풍선 자리(하나 이상), parent: 화면을 얹을 곳(캔버스의 부모), wordmark: 물풍선에 두를 워드마크 그림 */
   constructor(
@@ -141,11 +187,13 @@ export class WaterBalloons implements Thing {
       goal = isUsable ? asked : total;
     this.round = new BalloonRound(total, goal);
     this.centres = this.list.map((b) => b.centre);
+    this.reaches = this.list.map((b) => (b.alt > RIDE_FROM ? RIDE_REACH : EAT_REACH));
+    this.columns = spots.map((spot) => spot.column ?? 0);
     this.away = this.list.map(() => false);
     const bodyGeo = createBalloonGeometry(),
       bodyMat = createBalloonMaterial(wordmark);
     this.bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, total);
-    // 온 행성에 흩어져 있어 한 덩어리의 시야 검사가 맞지 않는다(열 개 남짓이라 그냥 그린다)
+    // 온 행성에 흩어져 있어 한 덩어리의 시야 검사가 맞지 않는다(스물 남짓이라 그냥 그린다)
     this.bodies.frustumCulled = false;
     this.list.forEach((_, i) => this.bodies.setColorAt(i, TINT));
     s.scene.add(this.bodies);
@@ -187,7 +235,7 @@ export class WaterBalloons implements Thing {
     this.finale.spread(f);
     const round = this.round;
     if (round.stage === "over") return;
-    this.greet(f);
+    this.greet();
     // 시계는 내가 처음 움직일 때부터(꾸미기 씬 동안은 입력이 막혀 있어 켜지지 않는다)
     const hasStartedNow = round.stage === "waiting" && player.m0 > 0;
     if (hasStartedNow) this.startRound();
@@ -213,12 +261,11 @@ export class WaterBalloons implements Thing {
   /* ─── 내부 ─────────────────────────── */
 
   // 놀이를 알리는 한 줄을 한 번 띄운다. 꾸미기 씬 동안은 안내 줄이 숨어 있어 세지 않는다 — 처음 온 사람은 씬을 닫은 뒤에 본다
-  private greet(f: Frame) {
+  private greet() {
     const hud = this.s.hud;
-    if (this.greetIn <= 0 || hud.isInStudio) return;
-    this.greetIn -= f.dt;
-    if (this.greetIn > 0) return;
-    hud.say(`물풍선 ${this.round.goal}개를 먹으면 성공이에요`, GREET_SECONDS);
+    if (this.hasGreeted || hud.isInStudio) return;
+    this.hasGreeted = true;
+    hud.sayFirst(`끌어서 날아가 물풍선 ${this.round.goal}개를 먹어요`, GREET_SECONDS, GREET_FIRST);
   }
 
   // 물풍선마다 이번 프레임의 자리·크기를 정해 묶음의 앞 칸부터 채운다(먹힌 것·아직 안 나온 것은 칸을 쓰지 않는다).
@@ -271,14 +318,19 @@ export class WaterBalloons implements Thing {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
-  // 지난 프레임 자리에서 지금 자리까지 지나온 길에 닿은 물풍선을 먹는다. 놀이기구에 붙잡혀 있어도 먹는다
+  // 지난 프레임 자리에서 지금 자리까지 지나온 길에 닿은 물풍선을 먹는다. 놀이기구에 붙잡혀 있어도 먹는다.
+  // 기류 기둥 속 물풍선은 그 기둥 안에서 더 높이 떠 있어도 먹는다
   private eatTouched() {
     const player = this.s.player,
       P = player.P;
     if (player.jumps !== this.jumps) this.before.copy(P);
     this.jumps = player.jumps;
-    const touched = touchedBalloons(this.before, P, this.centres, this.away, EAT_REACH);
+    const touched = touchedBalloons(this.before, P, this.centres, this.away, this.reaches);
     for (const i of touched) this.pop(i);
+    this.columns.forEach((column, i) => {
+      if (column <= 0 || this.away[i]) return;
+      if (isAboveInColumn(P, this.centres[i], column)) this.pop(i);
+    });
     this.before.copy(P);
   }
 
@@ -302,30 +354,37 @@ export class WaterBalloons implements Thing {
     this.away[i] = true;
     // 물풍선 소리를 빛 방울보다 먼저 알린다 — 빛 방울의 울림이 같은 소리를 먼저 잡으면 먹은 수만큼 높인 음이 묻힌다
     events.emit("waterBalloonPopped", { count, goal });
+    buzz();
     this.splash.burst(b.centre, b.v, BALLOON_TINT, POP_DROPS, POP_SPEED);
     fx.burst(b.centre, 10, 9);
     this.hud.setCount(count, goal);
     if (round.stage !== "cleared") return;
     this.popRest();
+    this.hud.showTime(round.seconds);
     events.emit("waterBalloonsCleared", { seconds: round.seconds });
     this.finale.start(b.v);
   }
 
   // 목표 수를 채운 순간 남은 물풍선도 물방울을 튀기며 터진다(수는 오르지 않는다) — 판이 끝났는데 떠 있으면 더 먹어야 하는 줄 안다
   private popRest() {
-    const eaten = this.round.eaten;
+    const eaten = this.round.eaten,
+      P = this.s.player.P;
     this.list.forEach((b, i) => {
       if (eaten[i]) return;
       b.pop = POP_SECONDS;
       this.away[i] = true;
+      // 물방울은 보이는 거리의 것만 — 먼 것까지 튀기면 물방울 칸이 모자라 방금 먹은 것의 물방울이 지워진다
+      if (P.distanceTo(b.centre) > REST_SPLASH_NEAR) return;
       this.splash.burst(b.centre, b.v, BALLOON_TINT, REST_DROPS, POP_SPEED);
     });
   }
 
-  // 화면에 보이는 남은 물풍선마다 그 위에 핀을 얹고, 가장 가까운 것이 화면 밖이면 그쪽 가장자리에 화살표를 둔다
+  // 화면에 보이는 남은 물풍선마다 그 위에 핀을 얹고(행성 너머에 가려진 것은 빼고), 가장 가까운 것이 화면 밖이면 그쪽 가장자리에
+  // 화살표를 둔다. 가장 가까운 것이 곁에 있는데 높이가 벌어졌으면 화살표 대신 위·아래 표시를 띄운다
   private point() {
     const P = this.s.player.P,
       camera = this.s.camera.camera,
+      eye = camera.position,
       halfFov = rad(camera.fov) / 2,
       tanY = Math.tan(halfFov),
       tanX = tanY * camera.aspect;
@@ -334,7 +393,7 @@ export class WaterBalloons implements Thing {
       if (this.away[i]) return;
       const distance = P.distanceTo(b.centre),
         alpha = pinFade(distance, PIN_NEAR[0], PIN_NEAR[1]);
-      if (alpha <= 0) return;
+      if (alpha <= 0 || isOverHorizon(eye, b.centre, S.R)) return;
       view.copy(b.centre).addScaledVector(b.v, PIN_ABOVE).applyMatrix4(camera.matrixWorldInverse);
       const spot = screenPin(view, tanX, tanY, innerWidth, innerHeight);
       if (!spot) return;
@@ -350,16 +409,32 @@ export class WaterBalloons implements Thing {
     const nearest = nearestRemaining(P, this.centres, this.away);
     if (nearest < 0) {
       this.hud.pointTo(null);
+      this.hud.showClimb(null);
+      return;
+    }
+    const target = this.list[nearest].centre,
+      ground = P.angleTo(target) * S.R,
+      height = target.length() - P.length(),
+      climb = climbHint(ground, height);
+    this.hud.showClimb(climb);
+    if (climb) {
+      this.hud.pointTo(null);
       return;
     }
     const box = this.hud.hintBox();
-    view.copy(this.list[nearest].centre).applyMatrix4(camera.matrixWorldInverse);
+    view.copy(target).applyMatrix4(camera.matrixWorldInverse);
     const hint = edgeHint(view, tanX, tanY, box);
     this.hud.pointTo(hint, TINT_CSS);
   }
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 터지는 순간 손에 짧게 떨림을 준다(되는 기기에서만 — 아이폰 사파리에는 없다). 움직임 줄이기면 하지 않는다
+function buzz() {
+  if (REDUCED_MOTION || typeof navigator === "undefined") return;
+  if (typeof navigator.vibrate === "function") navigator.vibrate(POP_BUZZ_MS);
+}
 
 // 몸 크기(0 없음 … 1 제 크기): 먹히면 잠깐 더 부풀었다 사라지고, 다시 놓이면 조금 넘쳤다가 제 크기로 자란다
 function bodyScale(b: WaterBalloon, isEaten: boolean): number {
