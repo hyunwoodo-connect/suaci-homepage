@@ -317,8 +317,9 @@ function settle(tower: Tower, events: TowerEvent[]) {
     tower.bird = topX(tower) > 0 ? -1 : 1;
     events.push({ type: "bird", side: tower.bird });
   }
-  const late = tower.combo > 0 ? 0 : LATE;
-  const rest = tower.refill + late;
+  // 배우는 동안에는 비껴 얹어도 늦지 않는다
+  const isPrompt = tower.combo > 0 || count <= LEARNING;
+  const rest = tower.refill + (isPrompt ? 0 : LATE);
   nextScoop(tower, rest);
 }
 

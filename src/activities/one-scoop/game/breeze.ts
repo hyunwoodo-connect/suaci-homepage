@@ -16,6 +16,8 @@ const SPEED = 5.2,
 /** 바람 줄 */
 export class Breeze {
   readonly mesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** 흰 구름 앞에서도 보이게 줄 뒤에 까는 푸른 그늘 */
+  private readonly shade: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly dummy = new THREE.Object3D();
   /** 줄마다의 가로 자리(m) */
   private readonly drift: number[] = [];
@@ -32,6 +34,15 @@ export class Breeze {
     this.mesh = new THREE.InstancedMesh(streak, material, COUNT);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
+    const dark = new THREE.MeshBasicMaterial({ color: "#6f7fd0", transparent: true, opacity: 0.5 });
+    const thick = new THREE.CapsuleGeometry(0.034, 1, 2, 6);
+    thick.rotateZ(lying);
+    this.shade = new THREE.InstancedMesh(thick, dark, COUNT);
+    this.shade.frustumCulled = false;
+    // 같은 자리 표를 같이 쓴다 — 살짝 아래·뒤에
+    this.shade.instanceMatrix = this.mesh.instanceMatrix;
+    this.shade.position.set(0, -0.02, -0.02);
+    this.mesh.add(this.shade);
     for (let i = 0; i < COUNT; i += 1) {
       const start = (((i * 0.618) % 1) * 2 - 1) * HALF;
       this.drift.push(start);
@@ -71,5 +82,7 @@ export class Breeze {
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
     this.mesh.dispose();
+    this.shade.geometry.dispose();
+    this.shade.material.dispose();
   }
 }

@@ -176,6 +176,16 @@ export class Hud {
     });
   }
 
+  /** 낮은 화면(가로로 든 폰)에서는 안내 글이 아바타의 다리를 덮지 않게 바닥에 붙인다 */
+  setShort(isShort: boolean) {
+    const gap = isShort ? "6px" : "44px";
+    style(this.frame.tip, {
+      bottom: `calc(${gap} + env(safe-area-inset-bottom))`,
+      padding: isShort ? "8px 16px" : "13px 20px",
+      fontSize: isShort ? "15px" : "17px",
+    });
+  }
+
   /** 끝 화면: note 한 줄, 가장 크게 걸린 시간, 그 아래 내 최고와 견준 한 줄 */
   showEnding(note: string, seconds: number, line: string) {
     const time = recordText(seconds);

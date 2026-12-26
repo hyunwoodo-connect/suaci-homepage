@@ -18,6 +18,8 @@ export const RIM = 2.42;
 const SEAT = 0.2;
 /** 스쿠퍼에 들린 스쿱이 얹힐 자리보다 높은 만큼(m) */
 export const HOVER = 1.4;
+/** 꼭대기에서 이만큼까지만 고운 모양을 쓴다 — 그 아래는 가까이 볼 때 화면 밖이다 */
+const NEAR_LAYERS = 7;
 /** 이보다 멀리서 보면 가벼운 모양을 쓴다(보이는 높이, m) */
 const FAR_VIEW = 8;
 
@@ -50,8 +52,8 @@ export class TowerView {
     this.root.add(this.cherry);
   }
 
-  /** 다음에 떨어질 스쿱을 스쿠퍼의 손에 만든다 */
-  prepare(tower: Tower, hand: THREE.Group) {
+  /** 다음에 떨어질 스쿱을 스쿠퍼의 손에 만든다. filled: 얼마나 떠 담았나(0..1) */
+  prepare(tower: Tower, hand: THREE.Group, filled: number) {
     const id = tower.nextId;
     let body = this.bodies.get(id);
     if (!body) {
@@ -68,8 +70,9 @@ export class TowerView {
     }
     body.mesh.position.set(0, 0, 0);
     body.mesh.rotation.set(0, body.turn, 0);
-    // 크기는 스쿠퍼가 통째로 커져서 낸다
-    body.mesh.scale.setScalar(1);
+    // 크기는 스쿠퍼가 통째로 커져서 낸다 — 여기서는 떠 담은 만큼만
+    const scale = 0.12 + filled * 0.88;
+    body.mesh.scale.setScalar(scale);
   }
 
   /** 떨어뜨렸다: 손에서 탑의 세계로 */
@@ -130,8 +133,7 @@ export class TowerView {
     const isFar = height > FAR_VIEW;
     if (isFar === this.isFar) return;
     this.isFar = isFar;
-    for (const { mesh, shape } of this.bodies.values())
-      mesh.geometry = isFar ? shape.far : shape.near;
+    for (const body of this.bodies.values()) this.mold(body, isFar);
   }
 
   /** 한 프레임 */
@@ -139,9 +141,12 @@ export class TowerView {
     let y = RIM + SEAT - SCOOP_STEP,
       below = 0,
       sunk = 0;
+    const deep = tower.layers.length - NEAR_LAYERS;
     tower.layers.forEach((layer, i) => {
       const body = this.bodies.get(layer.id);
       const x = layerX(tower, i);
+      // 화면 아래로 내려간 스쿱은 가벼운 모양으로(그림자만 드리운다)
+      if (body) this.mold(body, this.isFar || i < deep);
       y += SCOOP_STEP * layer.size;
       if (!body) return;
       wobble(body, dt);
@@ -180,6 +185,11 @@ export class TowerView {
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  private mold(body: ScoopBody, isRough: boolean) {
+    const shape = isRough ? body.shape.far : body.shape.near;
+    if (body.mesh.geometry !== shape) body.mesh.geometry = shape;
+  }
 
   private placeDrop(tower: Tower) {
     const { drop } = tower;

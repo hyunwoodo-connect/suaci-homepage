@@ -18,8 +18,11 @@ import { TowerView } from "./towerView";
 
 /** 스쿠퍼의 꼭대기가 원점보다 높은 만큼(m) — 천장에 부딪히는 자리 */
 const DISHER_TALL = 1.25;
-/** 스쿱이 준비되기 이만큼 전에 스쿠퍼가 돌아온다(초) */
-const RETURN_BEFORE = 0.72;
+/** 스쿱이 준비되기 이만큼 전에 스쿠퍼가 돌아온다(초). 비껴 얹어 오래 기다릴 때는 더 일찍 와서 스쿱 뜨는 모습을 보여 준다 */
+const RETURN_BEFORE = 0.72,
+  RETURN_SLOW = 1.8;
+/** 돌아온 스쿠퍼의 스쿱은 준비되기 이만큼 전(초)에 다 찬다 */
+const FULL_BEFORE = 0.12;
 /** 깬 순간의 스프링클 */
 const CONFETTI = ["#f79ab4", "#ffc35c", "#a8e4cc", "#9c92e2", "#fff3e0", "#f7728a"];
 
@@ -182,17 +185,30 @@ export class World {
 
   // 떨어뜨리면 위로 물러나 새 스쿱을 떠 오고, 준비될 즈음 다음 자리로 내려온다
   private moveDisher(tower: Tower, dt: number) {
-    const isAway = tower.mode !== "play" || tower.drop !== null || tower.refill > RETURN_BEFORE;
+    const back = tower.combo > 0 ? RETURN_BEFORE : RETURN_SLOW;
+    const isAway = tower.mode !== "play" || tower.drop !== null || tower.refill > back;
     const { disher } = this;
     if (disher.lift > 0.9 || !isAway) {
       this.disherX = scooperX(tower);
       this.hoverY = this.tower.hoverY(tower);
     }
     const isHolding = tower.drop === null && (!isAway || disher.lift > 0.9);
-    if (isHolding && tower.mode === "play") this.tower.prepare(tower, disher.hand);
+    // 기다리는 동안 스쿱이 차오른다
+    const empty = (tower.refill - FULL_BEFORE) / (back - FULL_BEFORE),
+      left = THREE.MathUtils.clamp(empty, 0, 1),
+      filled = 1 - left * left;
+    if (isHolding && tower.mode === "play") this.tower.prepare(tower, disher.hand, filled);
     const thick = tower.combo * 0.04;
     const size = 1 + Math.min(0.2, thick);
-    disher.update({ x: this.disherX, y: this.hoverY, isHolding, size, isAway, dt });
+    disher.update({
+      x: this.disherX,
+      y: this.hoverY,
+      isHolding,
+      size,
+      isAway,
+      hurry: tower.combo,
+      dt,
+    });
   }
 
   private crash() {

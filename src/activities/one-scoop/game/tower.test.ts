@@ -206,6 +206,22 @@ describe("tower", () => {
     expect(slow).toBeGreaterThan(plain + 0.5);
   });
 
+  it("배우는 동안(셋째 스쿱까지)에는 비껴 얹어도 다음 스쿱이 늦지 않는다", () => {
+    const wait = (tower: Tower) => {
+      const before = tower.time;
+      until(tower, () => isReady(tower));
+      return tower.time - before;
+    };
+    const learning = startTower(20);
+    dropAt(learning, 0);
+    dropAt(learning, 0.25);
+    const early = wait(learning);
+    const later = startTower(20);
+    for (let i = 0; i < 5; i += 1) dropAt(later, 0);
+    dropAt(later, 0.25);
+    expect(wait(later)).toBeGreaterThan(early + 0.7);
+  });
+
   it("휜 탑에 딱을 놓으면 기울기가 줄어든다", () => {
     const tower = startTower(20);
     dropAt(tower, 0);

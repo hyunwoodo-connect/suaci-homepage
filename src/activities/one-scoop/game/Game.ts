@@ -1,12 +1,13 @@
 import type { GameHost } from "@/activities/game";
 import { fetchCast } from "@/lib/game-kit/fetch";
+import { recordSeconds } from "@/lib/game-kit/frame";
 import { isForButton, isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { recordLine } from "@/lib/game-labels";
 
 import { ONE_SCOOP_GOAL } from "../goal";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
-import { readBest, recordLine, saveBest } from "./best";
 import { farewell } from "./farewell";
 import { Hero } from "./hero";
 import { Hud } from "./hud";
@@ -50,6 +51,8 @@ const BUZZ_SNAP = 12,
 const PEEK_SPILL = 0.95,
   PEEK_HALF = 0.8;
 /** '어, 어어?'가 떠 있는 시간(ms) */
+/** 이어 맞힌 수가 이만큼이면 '더 빨리'를 붙인다 */
+const QUICK_SHOUT = 3;
 const TEETER_SHOUT = 1300,
   RECORD_SHOUT = 2600;
 /** 절반 */
@@ -69,9 +72,9 @@ export class Game {
   private startedAt: number | null = null;
   private feast = { seconds: 0, spilled: 0, best: 0 };
   /** 이번 판 전의 내 최고 기록(초) */
-  private record: number | null = readBest();
+  private record: number | undefined;
   /** 조작을 아는 사람인가(깬 적이 있다) — 그림 안내를 띄우지 않는다 */
-  private isSchooled = this.record !== null;
+  private isSchooled = false;
   private hasFeltWind = false;
   /** 깬 뒤 지난 시간(깨기 전에는 null) */
   private wonFor: number | null = null;
@@ -113,6 +116,7 @@ export class Game {
     this.hud.frame.setClock(0);
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
+      this.hud.setShort(this.stage.isShort);
       if (this.hero) this.draw(0);
     });
     this.sizer.observe(canvas);
@@ -227,6 +231,7 @@ export class Game {
     this.peek = 0;
     this.wantsDrop = false;
     this.hasFeltWind = false;
+    this.isSchooled = this.host.best() !== undefined;
     this.world.reset(this.tower);
     this.hud.setCount(0, false);
     const shot = this.shot();
@@ -360,7 +365,9 @@ export class Game {
     sounds.play("snap", note);
     this.shake(0.16);
     buzz(BUZZ_SNAP);
-    if (combo >= 2) this.shout(`딱 ×${combo}`);
+    // 딱을 이으면 다음 스쿱이 빨리 온다는 것을 말로도 알린다
+    if (combo >= QUICK_SHOUT) this.shout(`딱 ×${combo} · 더 빨리`);
+    else if (combo >= 2) this.shout(`딱 ×${combo}`);
     else this.shout("딱!");
   }
 
@@ -411,13 +418,13 @@ export class Game {
     const now = performance.now(),
       elapsed = now - (this.startedAt ?? now);
     this.startedAt = null;
-    const tenths = elapsed / 100;
-    this.feast.seconds = Math.round(tenths) / 10;
+    this.feast.seconds = recordSeconds(elapsed);
     this.feast.spilled = this.tower.spilled;
-    this.isSchooled = true;
+    // 틀이 이번 기록을 적기(onClear) 전의 최고와 견준다
+    this.record = this.host.best();
     buzz(BUZZ_CLEAR);
     // 내 최고를 깼으면 탑이 다 보이는 동안 먼저 알린다(끝 화면의 한 줄은 그 뒤)
-    if (this.record !== null && this.feast.seconds < this.record)
+    if (this.record !== undefined && this.feast.seconds < this.record)
       this.shout("내 최고 기록!", RECORD_SHOUT);
     this.hud.frame.setClock(this.feast.seconds);
     this.host.onClear({ seconds: this.feast.seconds });
@@ -430,10 +437,8 @@ export class Game {
     if (!this.isEndingShown && seconds > ENDING_AFTER) {
       this.isEndingShown = true;
       const note = farewell(this.feast),
-        line = recordLine(this.feast.seconds, this.record);
+        line = recordLine(this.feast.seconds, this.record) ?? "";
       this.hud.showEnding(note, this.feast.seconds, line);
-      saveBest(this.feast.seconds, this.record);
-      this.record = readBest();
     }
     if (this.isFinished || seconds < ENDING_AFTER + ENDING_SECONDS) return;
     this.isFinished = true;
