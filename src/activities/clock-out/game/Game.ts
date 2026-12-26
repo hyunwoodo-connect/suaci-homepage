@@ -2,7 +2,8 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
-import { recordText } from "@/lib/game-labels";
+import { recordLine, recordText } from "@/lib/game-labels";
+import { recordSeconds } from "@/lib/game-kit/frame";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -22,7 +23,6 @@ import { Hud } from "./hud";
 import type { Office } from "./office";
 import { LIFT_STAND, OfficeKit, buildOffice } from "./office";
 import { CONFETTI, LIME_ONLY, Papers, WHITE } from "./papers";
-import { keepBest, readBest, recordLine } from "./record";
 import type { Round, RoundEvent } from "./round";
 import { startRound, stepRound } from "./round";
 import { Stage } from "./stage";
@@ -87,7 +87,7 @@ export class Game {
   private startedAt: number | null = null;
   /** 이번 판의 기록(초)과, 그 전까지의 내 최고 */
   private record = 0;
-  private best: number | null = readBest();
+  private best: number | undefined;
   /** 이번 판에 스스로 손을 떼어 숨은 횟수 */
   private ownHides = 0;
   /** 남은 멎음·느려짐(초) */
@@ -109,6 +109,7 @@ export class Game {
     private readonly host: GameHost,
   ) {
     this.stage = new Stage(canvas);
+    this.best = host.best();
     this.stage.scene.add(this.papers.mesh);
     const parent = canvas.parentElement ?? document.body;
     this.hud = new Hud(parent, CLOCK_OUT_GOAL.count, this.sounds.isMuted, {
@@ -116,7 +117,7 @@ export class Game {
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
     this.hud.setStamps(0);
-    this.hud.frame.setClock(0, true);
+    this.hud.frame.setClock(0);
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
       this.hud.layout();
@@ -160,7 +161,7 @@ export class Game {
     this.startedAt = null;
     this.hud.setDepth(null);
     this.hud.setStamps(0);
-    this.hud.frame.setClock(0, true);
+    this.hud.frame.setClock(0);
     this.enter(0);
     this.go("ready");
     this.hud.frame.showTip(true);
@@ -217,7 +218,7 @@ export class Game {
     this.phaseTime += elapsed;
     if (this.isGoalOn && this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.frame.setClock(seconds, true);
+      this.hud.frame.setClock(seconds);
     }
     // 들킨 순간: 잠깐 그대로 멎는다(시계는 간다)
     if (this.freeze > 0) {
@@ -251,7 +252,7 @@ export class Game {
     if (phase === "ready") this.hud.showHand("press", true, feet);
     if (phase === "ready" || (phase !== "play" && phase !== "board")) return;
     // 5층을 누르고만 지나온 사람에게는 스스로 숨어 볼 때까지 손 그림이 따라간다
-    const isNew = this.isGoalOn && this.best === null,
+    const isNew = this.isGoalOn && this.best === undefined,
       isLearning = isNew && (isFirstFloor || this.ownHides < OWN_HIDES);
     const cue = phase === "play" ? cueOf(round, isHeld, isLearning) : null;
     this.hud.showHand(cue?.advice ?? null, cue?.isLoud ?? false, feet);
@@ -363,14 +364,12 @@ export class Game {
     const started = this.startedAt ?? performance.now();
     const elapsed = performance.now() - started;
     this.startedAt = null;
-    const seconds = elapsed / 1000,
-      tenths = elapsed / 100;
-    this.hud.frame.setClock(seconds, true);
-    const record = Math.round(tenths) / 10;
-    this.record = record;
-    this.best = readBest();
-    keepBest(record);
-    this.host.onClear({ seconds: record });
+    const seconds = elapsed / 1000;
+    this.hud.frame.setClock(seconds);
+    this.record = recordSeconds(elapsed);
+    // 알리기 전에 읽는다 — 알리고 나면 이번 기록이 곧 최고다
+    this.best = this.host.best();
+    this.host.onClear({ seconds: this.record });
   }
 
   private isEndingShown = false;
@@ -380,12 +379,12 @@ export class Game {
     if (!this.isEndingShown && this.phaseTime > ENDING_AFTER) {
       this.isEndingShown = true;
       this.sounds.play("win");
-      // 큰 글자는 걸린 시간 — 순위가 이것으로 갈린다. 그 아래에 내 최고와 견준 한 줄
+      // 큰 글자는 걸린 시간 — 순위가 이것으로 갈린다
       const now = new Date(),
         note = farewell(now),
         title = recordText(this.record),
-        line = recordLine(this.record, this.best);
-      const isNew = this.best !== null && this.record < this.best;
+        line = recordLine(this.record, this.best) ?? "";
+      const isNew = this.best !== undefined && this.record < this.best;
       this.hud.frame.showEnding(note, title, ENDING_FROM, line);
       if (isNew) buzz([30, 40, 30]);
     }

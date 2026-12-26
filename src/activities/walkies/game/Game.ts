@@ -3,7 +3,9 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import { fetchCast } from "@/lib/game-kit/fetch";
+import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
+import { recordLine, recordText } from "@/lib/game-labels";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { WALKIES_GOAL } from "../goal";
@@ -15,10 +17,10 @@ import { Bits } from "./bits";
 import { Controls } from "./controls";
 import type { Thing } from "./course";
 import { LESSON_END } from "./course";
-import { buzz, keepBest, readBest } from "./device";
+import { buzz } from "./device";
 import { Dog } from "./dog";
 import * as FX from "./effects";
-import { bestNote, waitingLine, walkNote } from "./farewell";
+import { waitingLine, walkNote } from "./farewell";
 import { Ground } from "./ground";
 import { planDog } from "./guide";
 import { Hero } from "./hero";
@@ -83,7 +85,7 @@ export class Game {
   private puffAt = 0;
   private line = "";
   /** 이번 판 전의 내 최고 기록(초) */
-  private best: number | null = null;
+  private best: number | undefined;
   private hold = 0;
   private raf = 0;
   private last = 0;
@@ -198,7 +200,7 @@ export class Game {
 
   // 새 길을 깔고 출발선에 선다
   private setOut(goal: number) {
-    const isNew = readBest() === null;
+    const isNew = this.host.best() === undefined;
     this.run = startRun(Math.random, goal, isNew);
     this.startedAt = null;
     this.hud.coach.reset(isNew);
@@ -212,7 +214,7 @@ export class Game {
     for (const event of laid) this.react(event);
     this.hud.setBalls(0, goal);
     this.hud.pop(false, 0);
-    this.hud.frame.setClock(0, true);
+    this.hud.frame.setClock(0);
     this.hud.frame.showTip(true);
     this.go("ready");
   }
@@ -257,7 +259,7 @@ export class Game {
     } else if (this.phase === "ending") coastRun(run, dt);
     if (this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.frame.setClock(seconds, true);
+      this.hud.frame.setClock(seconds);
     }
     if (this.phase === "ending") this.end();
     const moved = run.s - before;
@@ -379,13 +381,12 @@ export class Game {
 
   private finish(run: Run) {
     const started = this.startedAt ?? performance.now();
-    const elapsed = performance.now() - started,
-      tenths = elapsed / 100;
+    const elapsed = performance.now() - started;
     this.startedAt = null;
-    this.clearSeconds = Math.round(tenths) / 10;
-    this.best = readBest();
-    keepBest(this.clearSeconds);
-    this.hud.frame.setClock(this.clearSeconds, true);
+    this.clearSeconds = recordSeconds(elapsed);
+    // 알리기 전에 읽는다 — 알리고 나면 이번 기록이 곧 최고다
+    this.best = this.host.best();
+    this.hud.frame.setClock(this.clearSeconds);
     this.hud.frame.showTip(false);
     this.host.onClear({ seconds: this.clearSeconds });
     this.go("ending");
@@ -411,8 +412,9 @@ export class Game {
       this.isEndingShown = true;
       const { s: meters, hits } = this.run;
       const note = walkNote({ seconds: this.clearSeconds, meters, hits }),
-        record = bestNote(this.clearSeconds, this.best);
-      this.hud.frame.showEnding(note, `${this.clearSeconds.toFixed(1)}초`, undefined, record);
+        title = recordText(this.clearSeconds),
+        line = recordLine(this.clearSeconds, this.best) ?? "";
+      this.hud.frame.showEnding(note, title, undefined, line);
       this.sounds.play("bark", 0.95);
     }
     if (this.isFinished || this.phaseTime < ENDING_AFTER + ENDING_SECONDS) return;

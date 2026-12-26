@@ -1,7 +1,9 @@
 import type { GameHost } from "@/activities/game";
 import { fetchCast } from "@/lib/game-kit/fetch";
+import { recordSeconds } from "@/lib/game-kit/frame";
 import { isForButton, isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
+import { recordLine, recordText } from "@/lib/game-labels";
 
 import { SKIP_MONDAY_GOAL } from "../goal";
 import type { ModelKey } from "./assets";
@@ -13,7 +15,6 @@ import { Hud } from "./hud";
 import { FULL_HOLD, holdFor } from "./jump";
 import { loadType } from "./print";
 import { endingNote, fallLine, perfectLine, weekendLine } from "./quips";
-import { keepBest, readBest, recordLine } from "./record";
 import type { Round, RoundEvent } from "./round";
 import { cancel, currentWeek, goOn, press, release, startRound, stepRound } from "./round";
 import { Show, loadOf } from "./show";
@@ -68,6 +69,8 @@ export class Game {
   /** 깬 뒤로 지난 시간(초)과, 이번 판의 기록(초) */
   private endingTime = 0;
   private record = 0;
+  /** 이번 판 전의 내 최고(초) */
+  private before: number | undefined;
   private isEndingShown = false;
   private isFinished = false;
   /** 떨어진 뒤 다시 설 때까지 점선으로 돕는다 */
@@ -99,7 +102,7 @@ export class Game {
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
     this.hud.setWeekends(0);
-    this.hud.frame.setClock(0, true);
+    this.hud.frame.setClock(0);
     canvas.style.touchAction = "none";
     canvas.addEventListener("pointerdown", this.onPointerDown);
     canvas.addEventListener("contextmenu", this.onMenu);
@@ -160,7 +163,7 @@ export class Game {
     this.holder = null;
     this.hud.setWeek(null);
     this.hud.setWeekends(0);
-    this.hud.frame.setClock(0, true);
+    this.hud.frame.setClock(0);
     this.hud.frame.showTip(true);
     this.round = startRound(SKIP_MONDAY_GOAL.count);
     this.show?.lay(this.round);
@@ -270,7 +273,7 @@ export class Game {
     if (this.phase === "ending") this.end(dt);
     if (this.isGoalOn && this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.frame.setClock(seconds, true);
+      this.hud.frame.setClock(seconds);
     }
     const isFirstWeek = this.isGoalOn && currentWeek(round) === 0;
     const isEnding = this.phase === "ending";
@@ -419,17 +422,17 @@ export class Game {
     const started = this.startedAt ?? performance.now();
     const elapsed = performance.now() - started;
     this.startedAt = null;
-    const seconds = elapsed / 1000,
-      tenths = elapsed / 100;
-    this.hud.frame.setClock(seconds, true);
+    const seconds = elapsed / 1000;
+    this.hud.frame.setClock(seconds);
     this.hud.frame.showTip(false);
     this.phase = "ending";
     this.endingTime = 0;
     this.isEndingShown = false;
     this.isFinished = false;
     this.holder = null;
-    // 시계와 같은 쪽으로 버린다 — 위의 시계와 끝 화면의 기록이 0.1초 어긋나 보이지 않게
-    this.record = Math.floor(tenths) / 10;
+    this.record = recordSeconds(elapsed);
+    // 알리기 전에 읽는다 — 알리고 나면 이번 기록이 곧 최고다
+    this.before = this.host.best();
     this.host.onClear({ seconds: this.record });
   }
 
@@ -439,12 +442,15 @@ export class Game {
       this.isEndingShown = true;
       this.sounds.play("win");
       const now = new Date(),
-        note = endingNote(now, this.round);
-      const before = readBest(),
-        line = recordLine(this.record, before);
-      keepBest(this.record, before);
-      if (line.isNewBest) this.sounds.play("perfect", COMBO_RATES[2]);
-      this.hud.frame.showEnding(note, "주말이다", ENDING_FROM, line.text);
+        quip = endingNote(now, this.round),
+        // 요일 농담은 "주말이다"를 받아서 웃긴다 — 큰 글 자리를 시간에 내주고 한 줄로 잇는다
+        note = `주말이다 · ${quip}`;
+      const { record, before } = this,
+        title = recordText(record),
+        line = recordLine(record, before) ?? "";
+      const isNewBest = before !== undefined && record < before;
+      if (isNewBest) this.sounds.play("perfect", COMBO_RATES[2]);
+      this.hud.frame.showEnding(note, title, ENDING_FROM, line);
     }
     if (this.isFinished || this.endingTime < ENDING_AFTER + ENDING_SECONDS) return;
     this.isFinished = true;
