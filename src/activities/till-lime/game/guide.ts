@@ -1,17 +1,25 @@
 import * as THREE from "three";
 
-import { AWNING_CREAM } from "./palette";
+import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-// 떨어질 자리: 손의 과일에서 닿을 곳까지 점선을 내리고, 닿을 곳에 과일만 한 고리를 놓는다
+import { AWNING_CREAM, SUN } from "./palette";
+import type { Body } from "./physics";
+
+// 떨어질 자리: 손의 과일에서 닿을 곳까지 점선을 내리고, 닿을 곳에 과일만 한 고리를 놓는다.
+// 손에 든 과일의 짝에는 고리를 둘러 "여기"를 알리고, 겨눈 자리가 짝에 닿으면 닿을 곳의 고리가 찬다
 
 const DOTS = 24,
   GAP = 0.16;
+/** 한 번에 고리를 두르는 짝의 수 */
+const HALOS = 4;
 
 /** 떨어질 자리의 표시 */
 export class Guide {
   readonly root = new THREE.Group();
   private readonly dots: THREE.InstancedMesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   private readonly ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+  private readonly fill: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
+  private readonly halos: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly matrix = new THREE.Matrix4();
   private time = 0;
 
@@ -27,13 +35,38 @@ export class Guide {
     this.dots = new THREE.InstancedMesh(dot, material, DOTS);
     this.dots.frustumCulled = false;
     this.ring = new THREE.Mesh(hoop, material);
-    this.root.add(this.dots, this.ring);
+    const glow = new THREE.MeshBasicMaterial({
+      color: SUN,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    const disc = new THREE.CircleGeometry(0.9, 40);
+    this.fill = new THREE.Mesh(disc, glow);
+    this.root.add(this.dots, this.ring, this.fill);
+    const band = new THREE.RingGeometry(1.1, 1.24, 40),
+      bright = new THREE.MeshBasicMaterial({
+        color: SUN,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      });
+    for (let i = 0; i < HALOS; i += 1) {
+      const halo = new THREE.Mesh(band, bright);
+      halo.renderOrder = 3;
+      this.halos.push(halo);
+      this.root.add(halo);
+    }
   }
 
-  /** 반지름 r 인 과일이 x 의 from 높이에서 to 높이로 떨어진다. isShown 이 아니면 감춘다 */
-  update(dt: number, isShown: boolean, x: number, from: number, to: number, r: number) {
+  /**
+   * 반지름 r 인 과일이 x 의 from 높이에서 to 높이로 떨어진다. isShown 이 아니면 감춘다.
+   * twins 는 그 과일의 짝(고리를 두른다), isLocked 는 겨눈 자리가 짝에 닿는가
+   */
+  update(dt: number, isShown: boolean, drop: Drop, twins: readonly Body[], isLocked: boolean) {
     this.root.visible = isShown;
     if (!isShown) return;
+    const { x, from, to, r } = drop;
     this.time += dt;
     const start = from - r - 0.06,
       end = to + r * 0.4;
@@ -51,6 +84,10 @@ export class Guide {
       pulse = r * (0.97 + Math.sin(phase) * 0.03);
     this.ring.position.set(x, to, 0);
     this.ring.scale.set(pulse, pulse, 1);
+    this.fill.visible = isLocked;
+    this.fill.position.set(x, to, 0.01);
+    this.fill.scale.set(pulse, pulse, 1);
+    this.circle(twins);
   }
 
   dispose() {
@@ -58,5 +95,35 @@ export class Guide {
     this.dots.material.dispose();
     this.dots.dispose();
     this.ring.geometry.dispose();
+    this.fill.geometry.dispose();
+    this.fill.material.dispose();
+    this.halos[0].geometry.dispose();
+    this.halos[0].material.dispose();
   }
+
+  /* ─── 내부 ─────────────────────────── */
+
+  // 짝마다 고리를 두른다. 고리는 과일 앞에 떠서 숨 쉬듯 커졌다 줄어든다
+  private circle(twins: readonly Body[]) {
+    const phase = this.time * 7,
+      beat = REDUCED_MOTION ? 0.5 : Math.sin(phase) * 0.5 + 0.5;
+    this.halos[0].material.opacity = 0.55 + beat * 0.4;
+    this.halos.forEach((halo, i) => {
+      const twin = twins.at(i);
+      halo.visible = twin !== undefined;
+      if (!twin) return;
+      const size = twin.r * (1 + beat * 0.1),
+        front = twin.r + 0.05;
+      halo.position.set(twin.x, twin.y, front);
+      halo.scale.set(size, size, 1);
+    });
+  }
+}
+
+/** 떨어질 자리: 가로 x, 손의 높이 from, 닿을 높이 to, 과일의 반지름 r */
+export interface Drop {
+  x: number;
+  from: number;
+  to: number;
+  r: number;
 }

@@ -1,13 +1,15 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { radiusOf } from "./fruits";
 import type { FruitView } from "./fruitView";
 import { GROUND_Y } from "./crateView";
 import type { Body } from "./physics";
 
-// 상자 속 과일의 겉모습: 판정의 원에 쫀득한 눌림(용수철)·합쳐질 때 빨려 드는 두 알·쏟아져 구르는 과일을 더해 그린다
+// 상자 속 과일의 겉모습: 판정의 원에 쫀득한 눌림(용수철)·합쳐질 때 빨려 드는 두 알·쏟아져 구르는 과일·
+// 빗맞아 튕겨 나가는 과일·손에 든 것의 짝이 두근거리는 것을 더해 그린다
 
 const SPRING = 420,
   DAMPING = 13;
@@ -17,6 +19,10 @@ const SUCK_SECONDS = 0.1;
 const RELEASE_SECONDS = 0.14;
 /** 쏟아진 과일이 굴러 나가는 시간(초) */
 const SPILL_SECONDS = 1.9;
+/** 짝이 두근거리는 빠르기(초당 라디안)·부푸는 정도·밝아지는 정도 */
+const BEAT_RATE = 7,
+  BEAT_SWELL = 0.07,
+  BEAT_GLOW = 0.55;
 
 interface Feel {
   squash: number;
@@ -46,6 +52,8 @@ interface Loose {
   id: number;
   age: number;
   wait: number;
+  /** 빗맞아 상자 앞으로 튕겨 나가는 중인가(아니면 밑판으로 쏟아진다) */
+  isFlung: boolean;
 }
 
 /** 상자 속 과일의 겉모습 */
@@ -53,6 +61,7 @@ export class Bodies {
   private readonly feels = new Map<number, Feel>();
   private ghosts: Ghost[] = [];
   private loose: Loose[] = [];
+  private time = 0;
 
   constructor(private readonly fruits: FruitView) {}
 
@@ -97,9 +106,26 @@ export class Bodies {
         id: body.id,
         age: 0,
         wait: Math.min(0.35, later),
+        isFlung: false,
       });
       this.feels.delete(body.id);
     });
+  }
+
+  /** 빗맞았다: 통 튀어 상자 앞으로 넘어가 굴러 나간다 */
+  fling(body: Body) {
+    const side = body.x < 0 ? -1.3 : 1.3;
+    this.loose.push({
+      tier: body.tier,
+      at: new THREE.Vector3(body.x, body.y, 0.1),
+      speed: new THREE.Vector3(side, 6.2, 2.6),
+      angle: body.angle,
+      id: body.id,
+      age: 0,
+      wait: 0,
+      isFlung: true,
+    });
+    this.feels.delete(body.id);
   }
 
   /** 모두 잊는다(새 판) */
@@ -109,9 +135,13 @@ export class Bodies {
     this.loose = [];
   }
 
-  /** 한 프레임(FruitView 의 begin 과 end 사이에 부른다) */
-  update(bodies: readonly Body[], dt: number) {
-    for (const body of bodies) this.show(body, dt);
+  /** 한 프레임(FruitView 의 begin 과 end 사이에 부른다). twins 는 손에 든 과일의 짝 — 두근거린다 */
+  update(bodies: readonly Body[], dt: number, twins: readonly Body[]) {
+    this.time += dt;
+    for (const body of bodies) {
+      const isTwin = twins.includes(body);
+      this.show(body, dt, isTwin);
+    }
     this.showGhosts(dt);
     this.showLoose(dt);
   }
@@ -126,7 +156,7 @@ export class Bodies {
     return feel;
   }
 
-  private show(body: Body, dt: number) {
+  private show(body: Body, dt: number, isTwin: boolean) {
     const feel = this.feelOf(body);
     feel.speed += (-SPRING * feel.squash - DAMPING * feel.speed) * dt;
     feel.squash += feel.speed * dt;
@@ -140,8 +170,16 @@ export class Bodies {
     const x = body.x + feel.offX * feel.held,
       y = body.y + feel.offY * feel.held;
     const squash = feel.squash * soft;
-    const { tier, r, angle, id } = body;
-    this.fruits.put({ tier, x, y, z: 0, r, angle, id, squash, glow: feel.glow });
+    const { tier, angle, id } = body;
+    // 짝은 숨 쉬듯 커졌다 줄며 밝아진다 — 여기에 놓으라는 뜻이다
+    const phase = this.time * BEAT_RATE,
+      beat = Math.sin(phase) * 0.5 + 0.5,
+      throb = isTwin ? beat : 0;
+    const swell = REDUCED_MOTION ? 0 : throb * BEAT_SWELL;
+    const r = body.r * (1 + swell),
+      lit = throb * BEAT_GLOW,
+      glow = Math.max(feel.glow, lit);
+    this.fruits.put({ tier, x, y, z: 0, r, angle, id, squash, glow });
   }
 
   private showGhosts(dt: number) {
@@ -161,7 +199,8 @@ export class Bodies {
   private showLoose(dt: number) {
     for (const piece of this.loose) {
       piece.age += dt;
-      if (piece.age > piece.wait) this.tumble(piece, dt);
+      if (piece.isFlung) this.arc(piece, dt);
+      else if (piece.age > piece.wait) this.tumble(piece, dt);
       const { tier, angle, id, at } = piece;
       const left = (SPILL_SECONDS - piece.age) / 0.25,
         fading = THREE.MathUtils.clamp(left, 0.01, 1),
@@ -169,6 +208,20 @@ export class Bodies {
       this.fruits.put({ tier, x: at.x, y: at.y, z: at.z, r, angle, id });
     }
     this.loose = this.loose.filter((piece) => piece.age < SPILL_SECONDS);
+  }
+
+  // 상자 앞판을 넘어 바닥에서 한 번 튀고 구른다
+  private arc(piece: Loose, dt: number) {
+    const { at, speed } = piece;
+    const r = radiusOf(piece.tier),
+      floor = GROUND_Y + r;
+    speed.y -= 17 * dt;
+    at.addScaledVector(speed, dt);
+    if (at.y < floor && speed.y < 0) {
+      at.y = floor;
+      speed.y = -speed.y * 0.4;
+    }
+    piece.angle -= (speed.x / r) * dt * 2;
   }
 
   private tumble(piece: Loose, dt: number) {
