@@ -8,7 +8,7 @@ import { getGame } from "@/activities/games";
 import { REFRESH_PATH } from "@/constants/site";
 import { refreshApi } from "@/lib/api/refresh";
 import { tokenStore } from "@/lib/auth/token-store";
-import { recordClear } from "@/lib/play-record";
+import { readClear, recordClear } from "@/lib/play-record";
 import { createPlaySession } from "@/lib/play-session";
 import type { PlayOutcome } from "@/lib/play-session";
 import { keepPrizes } from "@/lib/prize-box";
@@ -24,6 +24,7 @@ import {
 import DuoFilter from "./DuoFilter";
 import GameIntro from "./GameIntro";
 import PrizeBoxes from "./PrizeBoxes";
+import type { PlayRecord } from "./PrizeBoxes";
 
 interface GameShellProps {
   title: string;
@@ -70,6 +71,7 @@ export default function GameShell({
   const [isFailed, setIsFailed] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [outcome, setOutcome] = useState<PlayOutcome | null>(null);
+  const [record, setRecord] = useState<PlayRecord | undefined>(undefined);
   const game = getGame(activityId);
 
   useEffect(() => {
@@ -88,6 +90,9 @@ export default function GameShell({
           // 판은 게임의 시계가 도는 순간에 연다 — 시작 단추에서 열면 꾸미는 시간이 서버 시계에 들어가 기록이 랭킹에서 빠진다
           onRound: () => session.begin(),
           onClear({ seconds }) {
+            // 적기 전의 최고와 견준다 — 적고 나면 이번 기록이 곧 최고다
+            const before = readClear(eventId)?.bestSeconds;
+            setRecord({ seconds, before });
             recordClear({ eventId, activityId, at: Date.now(), seconds });
             pendingRef.current = session.clear(seconds).then(keepOutcome);
           },
@@ -136,6 +141,7 @@ export default function GameShell({
       {outcome ? (
         <PrizeBoxes
           outcome={outcome}
+          record={record}
           onAgain={() => {
             setOutcome(null);
             gameRef.current?.playAgain();
