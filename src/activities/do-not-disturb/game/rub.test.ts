@@ -42,7 +42,55 @@ function rub(seed: number, lift: number, height = 1.4): number {
   return round.time;
 }
 
+/** 알림을 보지 않고 가운데를 비켜 좌우를 번갈아 짧게 내리긋는다(양손 엄지). drop 이 0 이면 제자리를 콕콕 누른다 */
+function alternate(seed: number, perSecond: number, side: number, drop: number): number {
+  const round = begin(seed),
+    shake = seeded(seed * 13 + 5),
+    stroke = 0.09,
+    every = 1 / perSecond,
+    top = 1.83 + (drop > 0 ? 0 : -0.03);
+  beginStroke(round);
+  slashRound(round, -0.3, 1.9, 0.3, 2.0);
+  let at = 0,
+    hand = 1,
+    x = 0,
+    y = 0;
+  while (!round.isCleared && round.time < 240) {
+    stepRound(round, DT);
+    at -= DT;
+    if (at <= 0) {
+      at += every;
+      hand = -hand;
+      x = hand * side + (shake() - 0.5) * 0.08;
+      y = top + (shake() - 0.5) * 0.08;
+      beginStroke(round);
+    }
+    const passed = every - at;
+    if (passed > stroke) continue;
+    const lower = y - (drop * DT) / stroke;
+    slashRound(round, x, y, x, lower);
+    y = lower;
+  }
+  return round.time;
+}
+
 describe("비비기", () => {
+  it("보지 않고 좌우를 번갈아 긋거나 콕콕 눌러도 보통 사람보다 오래 걸린다 — 헛손질은 다음 묶음을 앞당기지 못한다", () => {
+    const usual = median(times(USUAL));
+    const hands = [0.17, 0.24, 0.32].flatMap((side) => [
+      [4, side, 0.43],
+      [6, side, 0.43],
+      [7, side, 0],
+    ]);
+    for (const [perSecond, side, drop] of hands) {
+      const list: number[] = [];
+      for (let seed = 1; seed <= 20; seed += 1)
+        list.push(alternate(seed * 31, perSecond, side, drop));
+      list.sort((x, y) => x - y);
+      expect(median(list)).toBeGreaterThan(usual * 1.05);
+    }
+  });
+
   it("보지 않고 비비기는 어느 높이에서도 보통 사람보다 오래 걸린다 — 가운데로 나오는 반가운 것에 걸린다", () => {
     const usual = median(times(USUAL));
     for (const height of [1.3, 1.5, 1.7, 1.9]) {

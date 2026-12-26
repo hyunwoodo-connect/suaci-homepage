@@ -111,6 +111,7 @@ export function planWave(round: Round, lead: number) {
   round.budget = work > 0 ? 0 : -ALONE;
   round.rush = work > 0 ? null : 0;
   round.hasMissed = false;
+  round.whiffs = 0;
   round.spawned += work;
   round.waves += 1;
   if (nice === 1 && work > 1) round.singles += 1;

@@ -42,6 +42,11 @@ const RUSH = 14,
   SLOW = 0.65;
 /** 끌 것 없는 화면이 이만큼 이어지면 기다리지 않고 다음 묶음을 낸다(초) */
 const LULL = 1.0;
+/** 아무것도 못 끈 획(헛손질)을 한 묶음에 이만큼 하면 다음 묶음이 앞당겨지지 않는다 — 어쩌다 한 번은 봐준다 */
+const WHIFFS_FREE = 2;
+/** 헛칠 때마다 빈 화면이 길어지는 만큼과 그 끝(초) */
+const WHIFF_LULL = 0.25,
+  WHIFF_LULL_TOP = 1;
 /** 날아가는 알림 하나 */
 export interface Item {
   id: number;
@@ -86,6 +91,9 @@ export interface Round {
   strokeHits: number;
   strokeAt: number;
   isBladeBroken: boolean;
+  /** 그은 획이 있나(첫 획 앞은 헛손질이 아니다), 이번 묶음에서 헛친 수 */
+  hasStroke: boolean;
+  whiffs: number;
   /** 기록: 끈 수·놓친 수·그어 버린 반가운 것·한 획에 가장 많이 끈 수 */
   cuts: number;
   missed: number;
@@ -145,6 +153,8 @@ export function startRound(goal: number | null, rand: Rand, reach = 0.68): Round
     strokeHits: 0,
     strokeAt: -9,
     isBladeBroken: false,
+    hasStroke: false,
+    whiffs: 0,
     cuts: 0,
     missed: 0,
     oops: 0,
@@ -204,10 +214,10 @@ export function stepRound(round: Round, dt: number): RoundEvent[] {
     [lastWork] = waveAt(before),
     pending = round.items.length + round.queue.length,
     isShowing = round.waves > 0 && lastWork === 0 && pending > 0;
-  const idle = isShowing ? LULL : round.lull + dt;
+  const idle = isShowing ? lullOf(round) : round.lull + dt;
   round.lull = hasWork(round) ? 0 : idle;
   // 화면이 오래 비면 손이 느려도 다음 묶음이 온다
-  const isFull = filled >= cost || round.lull >= LULL;
+  const isFull = filled >= cost || round.lull >= lullOf(round);
   round.budget = isFull ? cost : filled;
   // 반가운 것만 나오는 묶음은 일 알림이 다 지나간 뒤에 — 처음 보는 순간에 정말 혼자 떠 있게
   const isHeld = isShowing || (work === 0 && hasWork(round));
@@ -243,6 +253,10 @@ export function stepRound(round: Round, dt: number): RoundEvent[] {
 
 /** 새 획을 시작한다(손가락이 닿았다) */
 export function beginStroke(round: Round) {
+  // 앞 획이 아무것도 못 껐으면 헛손질이다. 반가운 것을 그은 획은 이미 값을 치렀다
+  const isWhiff = round.hasStroke && round.strokeHits === 0 && !round.isBladeBroken;
+  if (isWhiff) round.whiffs += 1;
+  round.hasStroke = true;
   round.strokeHits = 0;
   round.isBladeBroken = false;
 }
@@ -339,7 +353,7 @@ function distanceToSegment(
 
 // 이번 묶음을 다 껐으면 다음 묶음을 재촉한다 — 빨리 껐을수록 세게. 놓쳐서 빈 판은 재촉하지 않는다
 function rushOf(round: Round): number {
-  if (hasWork(round)) return 0;
+  if (hasWork(round) || round.whiffs >= WHIFFS_FREE) return 0;
   if (round.rush === null) {
     const took = round.time - round.launchedAt,
       quick = (SLOW - took) / (SLOW - QUICK),
@@ -347,6 +361,12 @@ function rushOf(round: Round): number {
     round.rush = round.hasMissed || capped < 0 ? 0 : RUSH * capped;
   }
   return round.rush;
+}
+
+// 빈 화면을 기다려 주는 시간 — 보지 않고 연타하면 길어진다
+function lullOf(round: Round): number {
+  const added = round.whiffs * WHIFF_LULL;
+  return LULL + Math.min(WHIFF_LULL_TOP, added);
 }
 
 function hasWork(round: Round): boolean {
