@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { ease } from "@/lib/avatar/motion";
 
 import { creamMaterial } from "./cream";
+import { flavorAt } from "./flavors";
 import { wave } from "./noise";
 import type { ScoopShape } from "./scoops";
 import { cherryShape, createScoopShapes } from "./scoops";
@@ -54,7 +55,7 @@ export class TowerView {
     const id = tower.nextId;
     let body = this.bodies.get(id);
     if (!body) {
-      const shape = this.shapes[(id - 1) % this.shapes.length];
+      const shape = this.shapes[flavorAt(id)];
       const mesh = new THREE.Mesh(shape.near, this.material);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -85,6 +86,13 @@ export class TowerView {
       const below = count - 1 - i;
       if (body) body.squashSpeed += power * 7.5 * Math.pow(0.62, below);
     });
+  }
+
+  /** 아직 스쿱이 없는데 눌렀다: 꼭대기 스쿱이 살짝 움찔한다 */
+  nudge(tower: Tower) {
+    const top = tower.layers.at(-1);
+    const body = top ? this.bodies.get(top.id) : null;
+    if (body) body.squashSpeed += 4.6;
   }
 
   /** 탑에서 떨어져 나간 스쿱을 넘긴다(쏟아지는 것은 spills 가 그린다) */
@@ -185,7 +193,10 @@ export class TowerView {
     // 떨어지는 동안 길쭉해진다
     const longer = t * 2;
     const stretch = Math.min(1, longer) * 0.14;
-    body.mesh.position.set(drop.x, y, 0);
+    // 빈 콘에 떨어질 때는 콘이 가운데로 받아 준다
+    const pull = t * t * (3 - 2 * t),
+      x = drop.from + (drop.x - drop.from) * pull;
+    body.mesh.position.set(x, y, 0);
     body.mesh.rotation.set(0, body.turn, 0);
     const wide = drop.size * (1 - stretch * 0.5),
       tall = drop.size * (1 + stretch);

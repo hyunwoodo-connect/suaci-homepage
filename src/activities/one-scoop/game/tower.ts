@@ -7,16 +7,21 @@ import { swingAt, swingX } from "./swing";
 /** 스쿱의 반지름과 한 스쿱이 높이는 만큼(m) */
 export const SCOOP_RADIUS = 0.42,
   SCOOP_STEP = 0.52;
-/** 떨어뜨린 뒤 다음 스쿱이 준비되기까지. 스무 개 × 이 시간이 '아무리 빨라도 30초'를 지킨다 */
-export const REFILL = 1.62;
+/** 떨어뜨린 뒤 다음 스쿱이 준비되기까지. 여기에 스쿠퍼가 끝에서 꼭대기 위까지 오는 시간이 더해져
+ * '아무리 빨라도 30초'를 지킨다(가장 서두르는 봇으로 잰다 — tower.test) */
+export const REFILL = 1.3;
 /** 딱 맞지 않으면 다음 스쿱이 이만큼 늦는다 — 연속으로 맞히는 사람이 빠르다 */
-const LATE = 0.55;
+const LATE = 0.3;
 /** 이만큼 벗어나도 얹힌다. 더 벗어나면 미끄러지고, GRAZE 안이면 꼭대기를 건드려 같이 떨어진다 */
 const HOLD = 0.43,
   GRAZE = 0.8;
+/** 오래 걸리는 판은 봐준다: 이때(초)부터 차츰 더 벗어나도 얹히고, 다 차면 이만큼(m) 더 — 서툰 사람도 2분 안에 끝나게 */
+const MERCY_FROM = 55,
+  MERCY_OVER = 35,
+  MERCY_HOLD = 0.16;
 /** 건드렸을 때·기울어 쏟아질 때 같이 떨어지는 수 */
-const GRAZE_LOSS = 2,
-  TOPPLE_LOSS = 3;
+const GRAZE_LOSS = 1,
+  TOPPLE_LOSS = 2;
 /** '딱'의 너비(m): 처음과, 이어서 맞힐 때마다 넓어지는 만큼·그 끝 */
 const SNAP = 0.085,
   SNAP_GROWTH = 0.012,
@@ -27,10 +32,16 @@ const SIZE_GROWTH = 0.04,
 /** 탑 무게의 가운데가 콘에서 이만큼 벗어나면 휘청, 더 벗어나면 쏟아진다(m) */
 const LEAN_WARN = 0.16,
   LEAN_LIMIT = 0.25;
+/** 딱 붙으면 탑이 펴진다: 벗어난 만큼에 곱하는 몫과, 아무리 휘었어도 이 기울기 아래로(쏟아지는 선의 몫) */
+const SNAP_STRAIGHTEN = 0.8,
+  SNAP_LEAN = 0.85;
+/** 빈 콘은 깔때기다: 첫 스쿱은 벗어난 만큼의 이 몫만, 많아도 이만큼만(m) 비껴 앉는다 */
+const SEAT_SHARE = 0.25,
+  SEAT_MOST = 0.1;
 /** 휘청하고 나서 쏟아지기까지(초) — 놀랄 틈 */
 const TEETER = 0.55;
 /** 쏟아진 것을 보여 주는 시간(초) */
-const SPILL_PAUSE = 1.5,
+const SPILL_PAUSE = 1,
   MISS_PAUSE = 0.35;
 /** 탑이 흔들리는 용수철: 빳빳함과 잦아듦 */
 const STIFF = 34,
@@ -56,6 +67,8 @@ export interface Layer {
 /** 떨어지는 스쿱 */
 export interface Drop {
   id: number;
+  /** 스쿠퍼를 떠난 자리와 닿을 자리(m) — 빈 콘에 떨어질 때만 다르다(콘이 가운데로 받아 준다) */
+  from: number;
   x: number;
   size: number;
   /** 떨어지기 시작한 지(초)·다 떨어지기까지(초) */
@@ -234,9 +247,10 @@ function release(tower: Tower, events: TowerEvent[]) {
     if (tower.refill > 0 && !tower.drop) events.push({ type: "early" });
     return;
   }
-  const x = scooperX(tower),
-    size = nextSize(tower);
-  tower.drop = { id: tower.nextId, x, size, time: 0, fall: tower.swing.fall };
+  const from = scooperX(tower),
+    size = nextSize(tower),
+    x = tower.layers.length === 0 ? seatOf(from) : from;
+  tower.drop = { id: tower.nextId, from, x, size, time: 0, fall: tower.swing.fall };
   tower.nextId += 1;
   tower.refill = REFILL;
   events.push({ type: "drop" });
@@ -252,17 +266,18 @@ function land(tower: Tower, drop: Drop, events: TowerEvent[]) {
     tower.bird = 0;
     events.push({ type: "shoo" });
   }
-  if (away > HOLD * drop.size) {
+  if (away > holdOf(tower) * drop.size) {
     slip(tower, drop, away, side, events);
     return;
   }
-  const isSnap = away <= snapWidth(tower.combo);
+  // 첫 스쿱의 '딱'은 스쿠퍼가 있던 자리로 본다(콘이 끌어다 준 것은 치지 않는다)
+  const aimed = tower.layers.length === 0 ? Math.abs(drop.from) : away;
+  const isSnap = aimed <= snapWidth(tower.combo);
   tower.combo = isSnap ? tower.combo + 1 : 0;
-  // 딱 붙으면 탑이 곧게 펴지고 흔들림이 잦아든다
-  const straighten = isSnap ? 0.84 : 0.97;
-  for (const layer of tower.layers) layer.offset *= straighten;
+  if (!isSnap) for (const layer of tower.layers) layer.offset *= 0.97;
   const offset = isSnap ? 0 : off;
   tower.layers.push({ id: drop.id, offset, size: drop.size });
+  if (isSnap) straighten(tower.layers);
   if (isSnap) {
     tower.sway *= 0.35;
     tower.swaySpeed *= 0.25;
@@ -299,6 +314,30 @@ function settle(tower: Tower, events: TowerEvent[]) {
   const late = tower.combo > 0 ? 0 : LATE;
   const rest = tower.refill + late;
   nextScoop(tower, rest);
+}
+
+// 얹히는 너비(m): 오래 걸린 판일수록 넓다
+function holdOf(tower: Tower): number {
+  const late = (tower.time - MERCY_FROM) / MERCY_OVER,
+    begun = Math.max(0, late),
+    mercy = Math.min(1, begun);
+  return HOLD + MERCY_HOLD * mercy;
+}
+
+// 빈 콘에 떨어진 스쿱이 앉는 자리: 가운데 가까이로 끌려온다
+function seatOf(from: number): number {
+  const pulled = from * SEAT_SHARE,
+    held = Math.min(SEAT_MOST, pulled);
+  return Math.max(-SEAT_MOST, held);
+}
+
+// 딱 붙으면 탑이 곧게 펴진다 — 딱 맞히고도 쏟아지는 일이 없게, 많이 휜 탑은 쏟아지는 선 아래까지 편다
+function straighten(layers: Layer[]) {
+  const tilt = leanOf(layers),
+    lean = Math.abs(tilt),
+    safe = lean === 0 ? 1 : (LEAN_LIMIT * SNAP_LEAN) / lean,
+    share = Math.min(SNAP_STRAIGHTEN, safe);
+  for (const layer of layers) layer.offset *= share;
 }
 
 function nextScoop(tower: Tower, refill: number) {

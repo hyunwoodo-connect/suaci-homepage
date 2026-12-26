@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { ONE_SCOOP_GOAL } from "../goal";
 import type { Tower, TowerEvent } from "./tower";
 import {
-  REFILL,
   dangerOf,
   isReady,
   keepStacking,
+  leanOf,
   scooperX,
   snapWidth,
   startTower,
@@ -74,15 +74,18 @@ describe("tower", () => {
     expect(tower.spilled).toBe(1);
   });
 
-  it("꼭대기를 스치면 위의 두 개를 데려가되 맨 아래는 남는다", () => {
+  it("꼭대기를 스치면 위의 하나를 데려가되 맨 아래는 남는다", () => {
     const tower = startTower(20);
-    for (let i = 0; i < 2; i += 1) dropAt(tower, 0);
+    for (let i = 0; i < 3; i += 1) dropAt(tower, 0);
+    dropAt(tower, 0.65);
+    expect(tower.layers).toHaveLength(2);
+    expect(tower.spilled).toBe(2);
+    dropAt(tower, 0.65);
     dropAt(tower, 0.65);
     expect(tower.layers).toHaveLength(1);
-    expect(tower.spilled).toBe(2);
   });
 
-  it("한쪽으로 계속 얹으면 휘청하고 위의 셋만 쏟은 뒤 이어 간다", () => {
+  it("한쪽으로 계속 얹으면 휘청하고 위의 둘만 쏟은 뒤 이어 간다", () => {
     const tower = startTower(20);
     dropAt(tower, 0);
     const seen: TowerEvent[] = [];
@@ -91,7 +94,7 @@ describe("tower", () => {
     expect(tower.mode).toBe("teeter");
     expect(seen.some(({ type }) => type === "warn")).toBe(true);
     until(tower, () => tower.mode === "play");
-    expect(tower.layers).toHaveLength(Math.max(1, before - 3));
+    expect(tower.layers).toHaveLength(Math.max(1, before - 2));
     expect(dangerOf(tower)).toBeLessThan(0.6);
   });
 
@@ -114,29 +117,80 @@ describe("tower", () => {
     expect(tower.mode).toBe("play");
   });
 
-  it("아무리 빨라도 30초 안에는 못 깬다", () => {
-    expect(REFILL * (ONE_SCOOP_GOAL.count - 1)).toBeGreaterThan(30);
-  });
+  // 가장 서두르는 사람: 꼭대기에서 width 안에 들어오자마자 놓는다(좁으면 딱만, 넓으면 얹히기만 하면)
+  it.each([0.03, 0.085, 0.14, 0.2, 0.3, 0.42, 0.5])(
+    "얹히자마자(%f m 안) 놓아도 30초 안에는 못 깬다",
+    (width) => {
+      const rush = (tower: Tower) => {
+        const away = scooperX(tower) - topX(tower);
+        return isReady(tower) && Math.abs(away) <= width;
+      };
+      const { seconds } = play(ONE_SCOOP_GOAL.count, rush, 100);
+      expect(seconds).toBeGreaterThan(33);
+    },
+  );
 
   it("연타로는 100초 안에 못 깬다", () => {
     const { seconds } = play(ONE_SCOOP_GOAL.count, () => true, 100);
     expect(seconds).toBe(Infinity);
   });
 
-  it("잘하는 사람은 40~65초에 깬다", () => {
+  it("잘하는 사람은 35~60초에 깬다", () => {
     const aim = (tower: Tower) => {
       const away = scooperX(tower) - topX(tower);
       return isReady(tower) && Math.abs(away) < 0.06;
     };
     const { seconds } = play(ONE_SCOOP_GOAL.count, aim, 100);
-    expect(seconds).toBeGreaterThan(38);
-    expect(seconds).toBeLessThan(65);
+    expect(seconds).toBeGreaterThan(35);
+    expect(seconds).toBeLessThan(60);
   });
 
-  it("첫 스쿱이 비껴 얹혀도 쏟을 것이 없으니 멈추지 않는다", () => {
+  it("첫 스쿱은 아무 때나 놓아도 콘 가운데 가까이에 얹힌다", () => {
+    for (const wait of [0, 0.4, 0.75, 1.1, 1.9, 2.6]) {
+      const tower = startTower(20);
+      until(tower, () => tower.time >= wait);
+      const seen = [...stepTower(tower, true, DT), ...until(tower, () => tower.layers.length > 0)];
+      expect(seen.some(({ type }) => type === "miss")).toBe(false);
+      expect(tower.layers).toHaveLength(1);
+      expect(Math.abs(tower.layers[0].offset)).toBeLessThanOrEqual(0.1);
+      expect(tower.mode).toBe("play");
+    }
+  });
+
+  it("첫 스쿱의 '딱'은 스쿠퍼가 가운데 있을 때만이다", () => {
+    const far = startTower(20);
+    const seen = [...stepTower(far, true, DT), ...until(far, () => far.layers.length > 0)];
+    const land = seen.find((e) => e.type === "land");
+    expect(land?.isSnap).toBe(false);
+    const near = startTower(20);
+    const lands = dropAt(near, 0).filter((e) => e.type === "land");
+    expect(lands[0].isSnap).toBe(true);
+  });
+
+  it("딱 맞히면 많이 휜 탑도 펴져서 쏟아지지 않는다", () => {
     const tower = startTower(20);
-    dropAt(tower, 0.35);
-    expect(tower.layers).toHaveLength(1);
+    dropAt(tower, 0);
+    // 쏟아지기 직전까지 한쪽으로 휜 탑
+    tower.layers.push({ id: 90, offset: 0.3, size: 1 }, { id: 91, offset: 0.14, size: 1 });
+    expect(Math.abs(leanOf(tower.layers))).toBeGreaterThan(0.24);
+    const seen = dropAt(tower, 0);
+    const land = seen.find((e) => e.type === "land");
+    expect(land?.isSnap).toBe(true);
     expect(tower.mode).toBe("play");
+    expect(Math.abs(leanOf(tower.layers))).toBeLessThan(0.22);
+    until(tower, () => tower.time > 20);
+    expect(tower.layers).toHaveLength(4);
+  });
+
+  it("오래 걸리는 판은 더 벗어나도 얹힌다", () => {
+    const early = startTower(20);
+    for (let i = 0; i < 3; i += 1) dropAt(early, 0);
+    dropAt(early, 0.52);
+    expect(early.layers).toHaveLength(2);
+    const late = startTower(20);
+    for (let i = 0; i < 3; i += 1) dropAt(late, 0);
+    while (late.time < 95) stepTower(late, false, DT);
+    dropAt(late, 0.52);
+    expect(late.layers).toHaveLength(4);
   });
 });

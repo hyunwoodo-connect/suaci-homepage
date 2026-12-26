@@ -52,6 +52,14 @@ export const FLAVORS: readonly Flavor[] = [
   { base: "#ffd9e2", deep: "#ee8fab", topping: "none", bits: [], syrup: "#d92f59" },
 ];
 
+/** 첫 스쿱의 맛 — 분홍 벽 앞에서도 또렷한 민트 */
+const FIRST_FLAVOR = 1;
+
+/** id 번째로 뜬 스쿱(1부터)의 맛이 FLAVORS 의 몇 번째인가 */
+export function flavorAt(id: number): number {
+  return (id - 1 + FIRST_FLAVOR) % FLAVORS.length;
+}
+
 /** 콘에 두른 색·비둘기 부리 같은 작은 강조 */
 export const CORAL = "#ff7a6b";
 /** 체리 */

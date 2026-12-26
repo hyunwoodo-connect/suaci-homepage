@@ -34,7 +34,7 @@ interface Mold {
   skirtRows: number;
   isRough: boolean;
 }
-const NEAR: Mold = { columns: 64, domeRows: 16, skirtRows: 2, isRough: false },
+const NEAR: Mold = { columns: 48, domeRows: 12, skirtRows: 2, isRough: false },
   FAR: Mold = { columns: 26, domeRows: 9, skirtRows: 1, isRough: true };
 /** 한 바퀴·눕힌 각(라디안) */
 const TURN = Math.PI * 2,

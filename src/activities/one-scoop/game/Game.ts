@@ -6,13 +6,23 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { ONE_SCOOP_GOAL } from "../goal";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
+import { readBest, recordLine, saveBest } from "./best";
 import { farewell } from "./farewell";
 import { Hero } from "./hero";
 import { Hud } from "./hud";
 import type { Shot } from "./stage";
 import { Stage } from "./stage";
 import type { Tower, TowerEvent } from "./tower";
-import { dangerOf, keepStacking, startTower, stepTower, topX } from "./tower";
+import {
+  SCOOP_RADIUS,
+  dangerOf,
+  isReady,
+  keepStacking,
+  scooperX,
+  startTower,
+  stepTower,
+  topX,
+} from "./tower";
 import { World } from "./world";
 
 // 게임의 진행: 받기 → 첫 톡(시계 시작) → 한 스쿱씩 쌓기 → 스무 개면 탑 전체를 보여 주고 끝 화면.
@@ -27,8 +37,15 @@ const ENDING_AFTER = 2.9,
 const DROP_KEYS: readonly string[] = ["Space", "Enter", "ArrowDown"];
 /** 이어서 맞힐 때마다 오르는 음(반음) — 끝까지 오르면 그 음에 머문다 */
 const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
-/** 이만큼 쌓으면 조작은 익힌 것이다 */
-const LEARNED = 1;
+/** 이만큼 쌓으면 조작은 익힌 것이다: 안내 글은 첫 스쿱까지, 그림 안내(점선·고리·손가락)는 셋째까지 */
+const LEARNED = 1,
+  GUIDED = 3;
+/** 그림 안내가 '지금'이라고 알리는 너비(m) — 이 안에서 놓으면 넉넉히 얹힌다 */
+const GUIDE_NOW = 0.2;
+/** 손에 오는 떨림(ms): 딱 · 쏟아짐 · 깸 */
+const BUZZ_SNAP = 12,
+  BUZZ_SPILL = 35,
+  BUZZ_CLEAR = [18, 50, 30];
 /** 스치고 떨어졌을 때·절반을 쌓았을 때 탑 전체를 힐끗 보여 주는 시간(초) */
 const PEEK_SPILL = 0.95,
   PEEK_HALF = 0.8;
@@ -50,6 +67,11 @@ export class Game {
   /** 시계를 켠 때 */
   private startedAt: number | null = null;
   private feast = { seconds: 0, spilled: 0, best: 0 };
+  /** 이번 판 전의 내 최고 기록(초) */
+  private record: number | null = readBest();
+  /** 조작을 아는 사람인가(깬 적이 있다) — 그림 안내를 띄우지 않는다 */
+  private isSchooled = this.record !== null;
+  private hasFeltWind = false;
   /** 깬 뒤 지난 시간(깨기 전에는 null) */
   private wonFor: number | null = null;
   private isEndingShown = false;
@@ -203,6 +225,7 @@ export class Game {
     this.isFinished = false;
     this.peek = 0;
     this.wantsDrop = false;
+    this.hasFeltWind = false;
     this.world.reset(this.tower);
     this.hud.setCount(0, false);
     const shot = this.shot();
@@ -223,7 +246,7 @@ export class Game {
       this.end(this.wonFor);
     }
     const isLearning = this.tower.goal !== null && this.tower.layers.length < LEARNED;
-    this.hud.frame.showTip(isLearning && this.tower.spilled === 0);
+    this.hud.frame.showTip(isLearning);
   }
 
   private draw(dt: number) {
@@ -241,6 +264,7 @@ export class Game {
     const shot = this.shot();
     stage.follow(shot, dt);
     world.update(tower, { camera: stage.camera, headX: hero.headX, view: stage.viewHeight }, dt);
+    this.pointOut();
     // 말은 꼭대기 스쿱의 오른쪽 위에 붙는다(멀리 빠지면 그만큼 다가붙는다)
     const top = world.topOf(tower);
     top.x += 0.3;
@@ -254,7 +278,9 @@ export class Game {
   // 쏟아지는 순간과 깬 순간에는 아래의 아바타까지 쭉 빠진다
   private shot(): Shot {
     const { tower } = this;
-    const isWide = tower.mode !== "play" || this.peek > 0;
+    // 움직임 줄이기에서는 쏟아질 때 빠지지 않는다(구석의 창이 아래를 비춘다)
+    const isShown = tower.mode !== "play" || this.peek > 0,
+      isWide = tower.mode === "done" || (isShown && !REDUCED_MOTION);
     const rate = tower.mode === "done" ? 2.1 : isWide ? 5 : 3.6;
     return { topX: topX(tower), topY: this.world.tower.topY(tower), isWide, rate };
   }
@@ -272,14 +298,21 @@ export class Game {
       world.disher.snick();
       sounds.play("drop", pitch);
     }
-    if (event.type === "early") world.disher.snick();
+    if (event.type === "early") {
+      world.disher.snick();
+      world.poke(tower);
+      this.hud.nudge();
+    }
     if (event.type === "land") this.landed(event.isSnap, event.combo);
     if (event.type === "miss") {
       sounds.play("slip", pitch);
       this.pour([event.id, ...event.lost], event.side);
       this.hud.setCount(tower.layers.length, false);
       this.shake(0.4);
-      if (event.lost.length > 0) this.peek = PEEK_SPILL;
+      if (event.lost.length > 0) {
+        this.peek = PEEK_SPILL;
+        buzz(BUZZ_SPILL);
+      }
     }
     if (event.type === "warn") {
       const urgency = tower.mode === "teeter" ? 1.15 : 0.95;
@@ -291,6 +324,7 @@ export class Game {
       this.pour(event.lost, event.side);
       this.hud.setCount(tower.layers.length, false);
       this.shake(0.6);
+      buzz(BUZZ_SPILL);
     }
     if (event.type === "bird") {
       world.flock.land(event.side);
@@ -300,7 +334,12 @@ export class Game {
       world.flock.shoo();
       sounds.play("coo", 1.35);
     }
-    if (event.type === "gust") sounds.play("wind", pitch);
+    if (event.type === "gust") {
+      sounds.play("wind", pitch);
+      // 소리를 꺼도 알게: 처음 부는 바람은 말로도 알린다(그 뒤로는 흰 줄이 보인다)
+      if (!this.hasFeltWind) this.shout("휘이잉", TEETER_SHOUT);
+      this.hasFeltWind = true;
+    }
     if (event.type === "clear") this.clear();
   }
 
@@ -319,6 +358,7 @@ export class Game {
     const note = 2 ** (step / 12) * 0.75;
     sounds.play("snap", note);
     this.shake(0.16);
+    buzz(BUZZ_SNAP);
     if (combo >= 2) this.shout(`딱 ×${combo}`);
     else this.shout("딱!");
   }
@@ -331,6 +371,31 @@ export class Game {
       const body = world.tower.take(id);
       if (body) world.spills.pour(body, side, i, canHat && i === 0);
     });
+  }
+
+  // 처음 온 사람에게 그림으로: 스쿠퍼 아래 점선, 떨어질 자리의 고리, 놓을 때 톡 누르는 손가락
+  private pointOut() {
+    const { stage, tower, world } = this;
+    const isGuided =
+      !this.isSchooled &&
+      tower.goal !== null &&
+      tower.mode === "play" &&
+      tower.layers.length < GUIDED;
+    if (!isGuided) {
+      this.hud.guide(null);
+      return;
+    }
+    const top = world.topOf(tower),
+      to = stage.project(top);
+    top.x += SCOOP_RADIUS;
+    const edge = stage.project(top),
+      held = world.heldAt(tower),
+      from = stage.project(held);
+    const away = scooperX(tower) - topX(tower),
+      isHeld = isReady(tower),
+      isNow = isHeld && Math.abs(away) <= GUIDE_NOW,
+      radius = edge.x - to.x;
+    this.hud.guide({ from, to, radius, isHeld, isNow });
   }
 
   private shout(text: string, ms?: number) {
@@ -348,6 +413,8 @@ export class Game {
     const tenths = elapsed / 100;
     this.feast.seconds = Math.round(tenths) / 10;
     this.feast.spilled = this.tower.spilled;
+    this.isSchooled = true;
+    buzz(BUZZ_CLEAR);
     this.hud.frame.setClock(this.feast.seconds);
     this.host.onClear({ seconds: this.feast.seconds });
     this.sounds.play("win");
@@ -358,13 +425,21 @@ export class Game {
   private end(seconds: number) {
     if (!this.isEndingShown && seconds > ENDING_AFTER) {
       this.isEndingShown = true;
-      const note = farewell(this.feast);
-      this.hud.frame.showEnding(note, "한 입만?", 22);
+      const note = farewell(this.feast),
+        line = recordLine(this.feast.seconds, this.record);
+      this.hud.showEnding(note, this.feast.seconds, line);
+      saveBest(this.feast.seconds, this.record);
+      this.record = readBest();
     }
     if (this.isFinished || seconds < ENDING_AFTER + ENDING_SECONDS) return;
     this.isFinished = true;
     this.host.onFinished();
   }
+}
+
+// 손에 오는 짧은 떨림(되는 기기에서만)
+function buzz(pattern: number | number[]) {
+  if (typeof navigator.vibrate === "function") navigator.vibrate(pattern);
 }
 
 // 같은 소리가 되풀이되지 않게 높이를 조금씩 흔든다

@@ -1,8 +1,9 @@
 import * as THREE from "three";
 
+import { Breeze } from "./breeze";
 import { Crumbs } from "./crumbs";
 import { Disher } from "./disher";
-import { FLAVORS } from "./flavors";
+import { FLAVORS, flavorAt } from "./flavors";
 import { Flock } from "./flock";
 import { Roof } from "./roof";
 import { CEILING, Shop } from "./shop";
@@ -33,6 +34,7 @@ export class World {
   private readonly sky: Sky;
   private readonly shop: Shop;
   private readonly roof = new Roof();
+  private readonly breeze = new Breeze();
   private hoverY = 0;
   private disherX = 0;
   private readonly spot = new THREE.Vector3();
@@ -51,6 +53,7 @@ export class World {
     });
     this.root.add(this.sky.root, this.shop.root, this.roof.root, this.flock.root);
     this.root.add(this.tower.root, this.disher.root, this.spills.root, this.crumbs.mesh);
+    this.root.add(this.breeze.mesh);
   }
 
   /** 꼭대기 스쿱의 맨 위 */
@@ -58,6 +61,13 @@ export class World {
     const size = tower.layers.at(-1)?.size ?? 1;
     const y = this.tower.topY(tower) + SCOOP_RADIUS * 0.96 * size,
       x = topX(tower);
+    return this.spot.set(x, y, 0);
+  }
+
+  /** 스쿠퍼에 들린 스쿱의 가운데 */
+  heldAt(tower: Tower): THREE.Vector3 {
+    const x = scooperX(tower),
+      y = this.tower.hoverY(tower);
     return this.spot.set(x, y, 0);
   }
 
@@ -81,7 +91,7 @@ export class World {
     seam.y -= SCOOP_RADIUS * 1.35;
     seam.z = 0.12;
     const last = tower.layers.at(-1);
-    const flavor = FLAVORS[((last?.id ?? 1) - 1) % FLAVORS.length];
+    const flavor = FLAVORS[flavorAt(last?.id ?? 1)];
     this.crumbs.burst(seam, {
       count: 9,
       colors: [flavor.base],
@@ -102,6 +112,23 @@ export class World {
       seconds: 0.45,
       long: 3.2,
       weight: 0.1,
+    });
+  }
+
+  /** 아직 스쿱이 없는데 눌렀다: 꼭대기 스쿱이 움찔하며 부스러기를 조금 흘린다 */
+  poke(tower: Tower) {
+    const top = tower.layers.at(-1);
+    if (!top) return;
+    this.tower.nudge(tower);
+    const seam = this.topOf(tower);
+    seam.z = 0.3;
+    this.crumbs.burst(seam, {
+      count: 5,
+      colors: [FLAVORS[flavorAt(top.id)].base],
+      size: 0.03,
+      out: 1.1,
+      up: 1.6,
+      seconds: 0.4,
     });
   }
 
@@ -135,6 +162,7 @@ export class World {
     this.shop.update(dt);
     this.roof.update(tower.wind, dt);
     const top = this.topOf(tower);
+    this.breeze.update(tower.wind, top.y, dt);
     this.flock.update(top, dt);
     this.sky.update(look.camera, isWon, dt);
   }
@@ -147,6 +175,7 @@ export class World {
     this.sky.dispose();
     this.shop.dispose();
     this.roof.dispose();
+    this.breeze.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */
