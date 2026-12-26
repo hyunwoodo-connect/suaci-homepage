@@ -70,6 +70,11 @@ describe("eventsApi (mock)", () => {
       "walkies",
       "one-scoop",
       "till-lime",
+      "pop-pop",
+      "do-not-disturb",
+      "to-do",
+      "toss-it",
+      "payday",
     ]);
     expect(list.every((e) => e.phase === "live")).toBe(true);
   });
