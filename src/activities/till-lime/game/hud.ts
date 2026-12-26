@@ -3,7 +3,11 @@ import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-// 이 게임의 화면 표시: 공용 틀(GameFrame)에 라임 칸, 상자 흔들기 단추, 이어 합칠 때의 숫자를 더한다
+import { FRUITS } from "./fruits";
+import { AWNING_CREAM, JUICE } from "./palette";
+
+// 이 게임의 화면 표시: 공용 틀(GameFrame)에 라임 칸, 상자 흔들기 단추, 이어 합칠 때의 숫자,
+// 글 없이 배우게 하는 세 가지(끌다 떼는 손·과일이 자라는 차례·손이 비는 동안의 고리)를 더한다
 
 /** 화면 표시가 알리는 것 */
 export interface HudHandlers extends FrameHandlers {
@@ -22,6 +26,21 @@ const FULL =
 const SHAKE_ICON =
   '<svg viewBox="3 4 26 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(-9 16 16)"><path d="M9 9v14h14V9"/><circle cx="13.4" cy="19" r="2.4" fill="currentColor" stroke="none"/><circle cx="19" cy="18.4" r="3" fill="currentColor" stroke="none"/></g><path d="M4.6 12.5v7M27.6 11.5v7"/></svg>';
 
+// 끌다 떼는 손(검지를 편 손)
+const HAND =
+  '<svg viewBox="0 0 40 48" width="44" height="53" aria-hidden="true"><path d="M15 3.5a3.6 3.6 0 0 1 7.2 0V20l9.3 2.2a5.4 5.4 0 0 1 4.1 6.1l-1.7 10.2a8 8 0 0 1-7.9 6.7h-7.3a8 8 0 0 1-6.3-3.1L4.2 31.5a3.3 3.3 0 0 1 5.1-4.2l5.7 5.2Z" fill="INK" stroke="CREAM" stroke-width="2.4" stroke-linejoin="round"/></svg>'
+    .replace("INK", INK)
+    .replace("CREAM", AWNING_CREAM);
+/** 손이 비는 동안의 고리: 둘레(px)와 그림. 색을 칠한 호가 줄어든다 */
+const WAIT_ROUND = 94.2;
+const WAIT_RING =
+  '<svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke-width="6" aria-hidden="true"><circle cx="20" cy="20" r="15" stroke="INK" opacity=".35"/><circle data-arc cx="20" cy="20" r="15" stroke="CREAM" stroke-linecap="round" stroke-dasharray="94.2" transform="rotate(-90 20 20)"/></svg>'
+    .replace("INK", INK)
+    .replace("CREAM", AWNING_CREAM);
+/** 차례의 점 크기(px): 가장 작은 과일과 라임 */
+const STEP_SMALL = 12,
+  STEP_LARGE = 26;
+
 /** 화면 표시 */
 export class Hud {
   readonly frame: GameFrame;
@@ -32,6 +51,10 @@ export class Hud {
   private readonly dots: HTMLElement[] = [];
   /** 떠 있는 연쇄 숫자(늘 하나) */
   private chip: HTMLElement | null = null;
+  private readonly ladder: HTMLElement;
+  private readonly steps: HTMLElement[] = [];
+  private readonly demo: HTMLElement;
+  private readonly wait: HTMLElement;
 
   /** count: 모을 라임의 수, shakes: 흔들 수 있는 수 */
   constructor(
@@ -41,7 +64,7 @@ export class Hud {
     isMuted: boolean,
     on: HudHandlers,
   ) {
-    this.frame = new GameFrame(parent, "끌어서 겨누고, 떼면 떨어져요", isMuted, on);
+    this.frame = new GameFrame(parent, "끌어서 겨누고, 같은 과일 위에 톡", isMuted, on);
     const { pill, root, tip } = this.frame;
     // 좁은 폰에서 오른쪽 아래의 흔들기 단추와 겹치지 않게
     tip.style.bottom = "calc(100px + env(safe-area-inset-bottom))";
@@ -95,6 +118,18 @@ export class Hud {
       });
       this.dots.push(dot);
     }
+    this.ladder = this.addLadder(root);
+    this.demo = this.addDemo(root);
+    this.wait = add(root, "span", {
+      position: "absolute",
+      left: "0",
+      top: "0",
+      width: "40px",
+      height: "40px",
+      margin: "-20px 0 0 -20px",
+      opacity: "0",
+    });
+    this.wait.innerHTML = WAIT_RING;
     this.button.addEventListener("click", (e) => {
       // 마우스로 누른 단추에 초점이 남으면 다음 스페이스가 과일이 아니라 상자를 흔든다
       if (e.detail > 0) this.button.blur();
@@ -130,6 +165,36 @@ export class Hud {
     const { pill } = this.frame;
     pill.style.left = isLow ? "calc(68px + env(safe-area-inset-left))" : "50%";
     pill.style.transform = isLow ? "none" : "translateX(-50%)";
+    this.ladder.style.left = pill.style.left;
+    this.ladder.style.transform = pill.style.transform;
+  }
+
+  /** 과일이 자라는 차례에서 지금까지 만든 가장 큰 것(tier)까지 불을 켠다 */
+  setReached(tier: number) {
+    this.steps.forEach((step, i) => {
+      const isTop = i === tier,
+        wasTop = step.dataset.top === "1";
+      step.dataset.top = isTop ? "1" : "0";
+      step.style.opacity = i <= tier ? "1" : "0.6";
+      step.style.boxShadow = isTop ? `0 0 0 2.5px ${AWNING_CREAM}` : "none";
+      if (isTop && !wasTop && tier > 0) this.popIn(step);
+    });
+  }
+
+  /** 끌다 떼는 손 시연을 보이고 감춘다 */
+  showDemo(isShown: boolean) {
+    this.demo.style.opacity = isShown ? "1" : "0";
+  }
+
+  /** 손이 비는 동안(빗맞힌 뒤·쏟은 뒤) 그 자리(px)에 줄어드는 고리. left 는 남은 비율(0..1), 0 이면 감춘다 */
+  showWait(at: { x: number; y: number }, left: number) {
+    this.wait.style.opacity = left > 0 ? "1" : "0";
+    if (left <= 0) return;
+    const spent = WAIT_ROUND * (1 - left),
+      arc = this.wait.querySelector<SVGCircleElement>("[data-arc]");
+    this.wait.style.transform = `translate(${at.x}px, ${at.y}px)`;
+    const offset = spent.toFixed(1);
+    arc?.setAttribute("stroke-dashoffset", offset);
   }
 
   /** 라임 칸의 가운데(화면 표시 기준 px) — 날아온 라임이 꽂히는 자리 */
@@ -211,6 +276,78 @@ export class Hud {
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  // 가장 작은 과일에서 라임까지: 과즙 색의 점이 차례로 커진다
+  private addLadder(root: HTMLElement): HTMLElement {
+    const ladder = add(root, "div", {
+      position: "absolute",
+      top: "calc(64px + env(safe-area-inset-top))",
+      left: "50%",
+      transform: "translateX(-50%)",
+      height: "34px",
+      padding: "0 11px",
+      display: "flex",
+      alignItems: "center",
+      gap: "6px",
+      borderRadius: "999px",
+      background: "rgba(31,36,25,.5)",
+    });
+    ladder.setAttribute("aria-hidden", "true");
+    const last = FRUITS.length - 1;
+    FRUITS.forEach((_, i) => {
+      const grown = STEP_SMALL + ((STEP_LARGE - STEP_SMALL) * i) / last,
+        size = `${Math.round(grown)}px`;
+      const step = add(ladder, "span", {
+        width: size,
+        height: size,
+        borderRadius: "50%",
+        background: JUICE[i],
+        transition: "opacity .2s",
+      });
+      this.steps.push(step);
+    });
+    return ladder;
+  }
+
+  // 손이 옆으로 끌다가 떼는 시연(되풀이). 움직임을 줄이는 기기에서는 화살표 위에 멈춰 있다
+  private addDemo(root: HTMLElement): HTMLElement {
+    const demo = add(root, "div", {
+      position: "absolute",
+      left: "50%",
+      bottom: "calc(168px + env(safe-area-inset-bottom))",
+      width: "170px",
+      height: "64px",
+      marginLeft: "-85px",
+      transition: "opacity .25s",
+    });
+    demo.setAttribute("aria-hidden", "true");
+    add(demo, "span", {
+      position: "absolute",
+      left: "0",
+      right: "0",
+      top: "4px",
+      height: "6px",
+      borderRadius: "3px",
+      background: AWNING_CREAM,
+      opacity: "0.75",
+    });
+    const hand = add(demo, "span", { position: "absolute", left: "63px", top: "0" });
+    hand.innerHTML = HAND;
+    if (REDUCED_MOTION) return demo;
+    hand.animate(
+      [
+        { transform: "translate(-62px, 0) scale(.92)", opacity: 1 },
+        { transform: "translate(62px, 0) scale(.92)", opacity: 1, offset: 0.36 },
+        { transform: "translate(18px, 0) scale(.92)", opacity: 1, offset: 0.62 },
+        { transform: "translate(18px, 0) scale(.92)", opacity: 1, offset: 0.7 },
+        { transform: "translate(18px, 16px) scale(1.12)", opacity: 0.35, offset: 0.82 },
+        { transform: "translate(18px, 16px) scale(1.12)", opacity: 0, offset: 0.92 },
+        { transform: "translate(-62px, 0) scale(.92)", opacity: 0 },
+      ],
+      { duration: 2300, iterations: Infinity, easing: "ease-in-out" },
+    );
+    return demo;
+  }
 
   private popIn(el: HTMLElement) {
     if (REDUCED_MOTION) return;

@@ -6,7 +6,7 @@ import { berriesOf } from "./fruits";
 /** 처음 다섯은 늘 같다: 떨어뜨리기만 해도 합쳐지고 또 합쳐지는 것을 보여 준다 */
 const OPENING: readonly number[] = [0, 0, 1, 2, 1];
 /** 주머니 하나에 든 것(단계) */
-const BAG: readonly number[] = [0, 0, 1, 1, 1, 2, 2, 2, 2, 3];
+const BAG: readonly number[] = [0, 0, 1, 1, 2, 2, 2, 3, 3, 3];
 
 /** 떨어뜨릴 과일이 나오는 곳 */
 export interface Supply {

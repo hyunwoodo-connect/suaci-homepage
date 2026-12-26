@@ -3,10 +3,13 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import { fetchCast } from "@/lib/game-kit/fetch";
+import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { recordLine, recordText } from "@/lib/game-labels";
 
 import { TILL_LIME_GOAL } from "../goal";
+import { aimsAtTwin, openTwins } from "./aim";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Bodies } from "./bodies";
 import { Cat } from "./cat";
@@ -24,11 +27,12 @@ import { AWNING_CREAM, JUICE } from "./palette";
 import { clampInside, landingY } from "./physics";
 import type { Body } from "./physics";
 import type { Round, RoundEvent } from "./round";
-import { SHAKES, brimOf, dropAt, shakeCrate, startRound, stepRound } from "./round";
+import { DROP_GAP, SHAKES, brimOf, dropAt, shakeCrate, startRound, stepRound } from "./round";
 import { Shop } from "./shop";
 import { Stage } from "./stage";
 
 // 라임이 될 때까지: 그네를 탄 내 아바타가 상자에 과일을 떨어뜨리고, 같은 것끼리 합쳐 라임 둘을 만든다.
+// 손에 든 과일의 짝이 상자에서 두근거린다 — 거기에 놓으면 합쳐지고, 딴 데 놓으면 튕겨 나가 손이 한참 빈다.
 // 판정은 round 와 physics, 그리기는 나머지가 한다. 여기서는 일이 일어난 순서대로 그들을 부른다
 
 /** 한 프레임은 길어도 이만큼(초) — 다른 탭에 다녀와도 한꺼번에 쏟아지지 않게 */
@@ -52,6 +56,15 @@ const SCALE: readonly number[] = [0, 2, 4, 7, 9, 12, 14, 16, 19];
 const CHAIN_FROM = 3;
 /** 조작 안내를 거두는 때(떨어뜨린 수) */
 const LEARNED_AFTER = 2;
+/** 아직 못 놓는 동안의 안내선·짝 고리의 진하기 */
+const WAITING_GUIDE = 0.5;
+/** 넘칠 듯하다고 소리로 알리는 때(brimOf) */
+const BRIM_WARNING = 0.3;
+/** 진동(ms): 큰 합체 · 라임 · 빗맞힘 · 쏟아짐 */
+const BUZZ_MERGE = 12,
+  BUZZ_LIME = 60,
+  BUZZ_MISS = 30,
+  BUZZ_SPILL: readonly number[] = [40, 50, 40];
 
 /** 무엇을 하는 중: 첫 손길 기다리기 · 놀기 · 깨고 나서 */
 type Phase = "ready" | "play" | "ending";
@@ -95,6 +108,14 @@ export class Game {
   private cheerLeft = 0;
   private startledLeft = 0;
   private spotlight: Body | null = null;
+  /** 지금까지 만든 가장 큰 과일(단계) */
+  private reached = 0;
+  /** 손이 비기 시작한 때의 길이(초) — 고리가 여기서부터 줄어든다 */
+  private waitFrom = 0;
+  private hasWarned = false;
+  /** 끝 화면의 큰 글(걸린 시간)과 그 아래 한 줄 */
+  private record = "";
+  private compared = "";
   private isEndingShown = false;
   private isFinished = false;
   private raf = 0;
@@ -118,6 +139,7 @@ export class Game {
     });
     this.hud.setLimes(0);
     this.hud.setShakes(SHAKES);
+    this.hud.setReached(0);
     this.hud.frame.setClock(0);
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
@@ -171,6 +193,7 @@ export class Game {
     this.hud.setLimes(0);
     this.hud.setShakes(SHAKES);
     this.hud.showButton(true);
+    this.hud.setReached(0);
     this.hud.frame.setClock(0);
     this.hud.frame.showTip(true);
     this.go("ready");
@@ -232,6 +255,9 @@ export class Game {
     this.pace = 1;
     this.cheerLeft = 0;
     this.startledLeft = 0;
+    this.reached = 0;
+    this.waitFrom = 0;
+    this.hasWarned = false;
   }
 
   private begin() {
@@ -294,6 +320,7 @@ export class Game {
     if (event.type === "merge") this.merge(event.body, event.from, event.chain);
     if (event.type === "lime") this.bloom(event.body);
     if (event.type === "pick") this.pick(event.body);
+    if (event.type === "miss") this.miss(event.body, event.twins);
     if (event.type === "spill") this.spill(event.bodies);
   }
 
@@ -316,6 +343,10 @@ export class Game {
       if (apart < radiusOf(body.tier) + 0.15) this.bodies.squish(other, 0.35);
     }
     const { x, y, tier } = body;
+    if (tier > this.reached) {
+      this.reached = tier;
+      this.hud.setReached(tier);
+    }
     const r = radiusOf(tier),
       halo = r * 1.25,
       color = JUICE[tier - 1],
@@ -330,6 +361,7 @@ export class Game {
     this.sounds.play("pop", rate);
     const jolt = 0.16 * (tier - 3);
     if (!REDUCED_MOTION && jolt > 0) this.stage.bump(jolt);
+    if (jolt > 0) buzz(BUZZ_MERGE);
     if (chain < CHAIN_FROM) return;
     const at = this.stage.project(x, y, 0.8);
     this.hud.showChain(chain, at);
@@ -338,6 +370,7 @@ export class Game {
   // 라임이 나왔다: 시간이 느려지고 모두 그쪽을 본다. 마지막 라임이면 이때가 깬 순간이다
   private bloom(body: Body) {
     this.sounds.play("lime");
+    buzz(BUZZ_LIME);
     this.spotlight = body;
     this.slowLeft = SLOW_SECONDS;
     this.cheerLeft = 2.2;
@@ -367,8 +400,25 @@ export class Game {
     this.crate.shake(0.5);
   }
 
+  // 짝을 두고 딴 데 놓았다: 과일은 통 튀어 상자 밖으로 나가고, 놓친 짝이 여기였다고 출렁인다
+  private miss(body: Body, twins: readonly Body[]) {
+    this.bodies.fling(body);
+    // 깬 순간과 겹치면 조용히 튕겨 나가기만 한다 — 만세에 놀람이 끼지 않게
+    if (this.phase === "ending") return;
+    this.sounds.play("land", 0.62);
+    this.sounds.play("drop", 0.55);
+    buzz(BUZZ_MISS);
+    for (const twin of twins) this.bodies.squish(twin, 1);
+    this.guide.point(twins);
+    this.startledLeft = 0.9;
+    this.waitFrom = this.round.gap;
+    this.crate.shake(0.4);
+  }
+
   private spill(bodies: readonly Body[]) {
     this.sounds.play("spill");
+    buzz(BUZZ_SPILL);
+    this.waitFrom = this.round.gap;
     this.bodies.spill(bodies);
     this.crate.open();
     this.startledLeft = 1.3;
@@ -386,12 +436,14 @@ export class Game {
     const started = this.startedAt ?? performance.now();
     const elapsed = performance.now() - started;
     this.startedAt = null;
-    const seconds = elapsed / 1000,
-      tenths = elapsed / 100;
-    this.hud.frame.setClock(seconds);
     this.hud.showButton(false);
     this.go("ending");
-    const record = Math.round(tenths) / 10;
+    const record = recordSeconds(elapsed);
+    this.hud.frame.setClock(record);
+    this.record = recordText(record);
+    // 지난 최고는 onClear 보다 먼저 읽는다 — onClear 가 이번 기록을 적는다
+    const before = this.host.best();
+    this.compared = recordLine(record, before) ?? "";
     this.host.onClear({ seconds: record });
   }
 
@@ -399,8 +451,8 @@ export class Game {
     if (!this.isEndingShown && this.phaseTime > ENDING_AFTER) {
       this.isEndingShown = true;
       this.sounds.play("win");
-      const note = recapLine(this.round);
-      this.hud.frame.showEnding(note, "결국 라임", 5);
+      const note = `${recapLine(this.round)} 결국 라임`;
+      this.hud.frame.showEnding(note, this.record, 5, this.compared);
     }
     if (this.isFinished || this.phaseTime < ENDING_AFTER + ENDING_SECONDS) return;
     this.isFinished = true;
@@ -419,23 +471,53 @@ export class Game {
       held: round.held,
       next: round.next,
       gap: round.gap,
+      isJudged: round.watched !== null,
     });
-    this.bodies.update(round.world.bodies, slowed);
+    const r = radiusOf(round.held),
+      isAiming = this.phase !== "ending",
+      // 아직 못 놓는 동안에는 흐리게 — 기다리는 동안에도 다음에 놓을 자리가 보인다
+      strength = round.gap > 0 ? WAITING_GUIDE : 1;
+    const twins = isAiming ? openTwins(round.world, round.held) : [];
+    this.bodies.update(round.world.bodies, slowed, twins);
     this.cat.update(dt);
     if (this.flight) this.fly(this.flight, dt);
     fruits.end();
 
-    const r = radiusOf(round.held),
-      to = landingY(round.world, this.aim, r),
-      isAiming = this.phase !== "ending" && round.gap < 0.25;
-    this.guide.update(dt, isAiming, this.aim, hero.grip.y, to, r);
+    const to = landingY(round.world, this.aim, r),
+      isLocked = twins.length > 0 && aimsAtTwin(round.world, round.held, this.aim);
+    const drop = { x: this.aim, from: hero.grip.y, to, r, strength };
+    this.guide.update(dt, isAiming, drop, twins, isLocked);
+    this.showWait(hero);
     this.juice.update(slowed);
     this.crate.update(dt, brim);
-    if (brim > 0.3 && round.shakes > 0) this.hud.urgeShake();
+    if (brim > BRIM_WARNING && round.shakes > 0) this.hud.urgeShake();
+    this.warn(brim);
     const focus = REDUCED_MOTION ? null : this.spotlight;
     stage.update(dt, focus);
     const isLearning = this.isGoalOn && round.drops < LEARNED_AFTER;
     this.hud.frame.showTip(isLearning);
+    this.hud.showDemo(isLearning && this.phase !== "ending");
+  }
+
+  // 손이 평소보다 오래 비는 동안(빗맞힌 뒤·쏟은 뒤) 손 자리에 줄어드는 고리를 띄운다
+  private showWait(hero: Hero) {
+    const extra = this.round.gap - DROP_GAP,
+      whole = this.waitFrom - DROP_GAP;
+    const isWaiting = extra > 0 && whole > 0 && this.phase === "play";
+    const { x, y } = hero.grip;
+    const at = this.stage.project(x, y, 0);
+    const left = isWaiting ? extra / whole : 0;
+    this.hud.showWait(at, left);
+  }
+
+  // 넘칠 듯해지는 순간 나무를 두 번 두드리는 소리로 알린다(눈으로는 선이 깜빡인다)
+  private warn(brim: number) {
+    const isNear = brim > BRIM_WARNING;
+    if (isNear && !this.hasWarned) {
+      this.sounds.play("land", 0.8);
+      this.hud.frame.after(130, () => this.sounds.play("land", 0.8));
+    }
+    this.hasWarned = isNear;
   }
 
   // 톡 떠올라 빙글 돌며 작아져 위의 칸에 꽂힌다
@@ -480,6 +562,13 @@ function newRound(): Round {
   const any = Math.random() * 0x7fffffff,
     seed = Math.floor(any);
   return startRound(seed);
+}
+
+// 되는 기기에서는 손에도 알린다(진동)
+function buzz(pattern: number | readonly number[]) {
+  if (REDUCED_MOTION || typeof navigator.vibrate !== "function") return;
+  const beats = typeof pattern === "number" ? pattern : [...pattern];
+  navigator.vibrate(beats);
 }
 
 function countDown(left: number, dt: number): number {

@@ -12,9 +12,9 @@ const FOV = 20;
 const FRAME_WIDTH = 3.02,
   FRAME_TOP = 5.62,
   FRAME_BOTTOM = -1.42;
-/** 낮고 넓은 화면은 차양과 바닥을 덜 보여 주고 사람과 상자를 키운다 */
-const LOW_TOP = 5.3,
-  LOW_BOTTOM = -0.98;
+/** 낮고 넓은 화면은 바닥을 덜 보여 주고 사람과 상자를 키운다. 위는 머리 장식이 가장 높은 아바타의 머리 위 사과까지 든다 */
+const LOW_TOP = 5.56,
+  LOW_BOTTOM = -0.62;
 /** 이보다 낮으면(px) 낮은 화면이다 */
 const LOW_HEIGHT = 520;
 /** 카메라가 정면에서 조금 위에 있다(m) */

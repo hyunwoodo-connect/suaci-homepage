@@ -30,6 +30,8 @@ export interface HeroFrame {
   next: number;
   /** 다음 과일을 놓을 수 있기까지(초) — 손이 비어 있는 동안 */
   gap: number;
+  /** 방금 놓은 과일이 빗맞았는지 가리는 중인가 — 그동안은 다음 과일이 손으로 내려오지 않는다 */
+  isJudged: boolean;
 }
 
 /** 그네 널의 높이와 앞뒤 자리(m) — 과일은 z = 0 에서 떨어지므로 사람은 그 뒤에 앉는다 */
@@ -44,6 +46,8 @@ const PERCH_SCALE = 0.82;
 /** 놓은 뒤 머리 위의 과일이 굴러 내려 손에 들어오기까지(초) */
 const HANDOVER_FROM = 0.16,
   HANDOVER_TO = 0.5;
+/** 늦게 시작한 넘겨받기가 다 내려오는 데 걸리는 시간(초) */
+const HANDOVER_CATCH_UP = 0.22;
 
 /** 그네와 사람 */
 export class Hero {
@@ -63,6 +67,8 @@ export class Hero {
   private crownRise = 0.6;
   private x = 0;
   private sway = 0;
+  /** 머리 위 과일이 손으로 내려온 정도(0..1) */
+  private handed = 1;
   private swaySpeed = 0;
   private time = 0;
   private cheer = 0;
@@ -245,7 +251,7 @@ export class Hero {
     poseBone(rig, "RightForeArm", elbow, 0);
   }
 
-  private carry(rig: Rig, { held, next, gap }: HeroFrame) {
+  private carry(rig: Rig, { dt, held, next, gap, isJudged }: HeroFrame) {
     this.root.updateMatrixWorld(true);
     this.hands.set(0, 0, 0);
     for (const points of this.palms) {
@@ -265,7 +271,11 @@ export class Hero {
     const raised = Math.max(this.cheer, this.startled);
     this.hands.y += (SEAT_Y + LAP_RISE - this.hands.y) * raised;
     const moving = (sinceDrop - HANDOVER_FROM) / (HANDOVER_TO - HANDOVER_FROM),
-      handover = gap > DROP_GAP ? 0 : THREE.MathUtils.clamp(moving, 0, 1);
+      due = gap > DROP_GAP || isJudged ? 0 : THREE.MathUtils.clamp(moving, 0, 1),
+      // 붙들려 있다가 풀리면 건너뛰지 않고 빠르게 따라잡는다
+      caught = this.handed + dt / HANDOVER_CATCH_UP,
+      handover = Math.min(due, caught);
+    this.handed = handover;
     this.placePerch(held);
     if (handover >= 1 || gap === 0) {
       this.show(held, this.hands, r, 1, 0);

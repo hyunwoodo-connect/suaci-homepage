@@ -12,7 +12,8 @@ export function fruitShape(key: FruitKey, fineness = 1): THREE.BufferGeometry {
   const { detail, bulge, extras } = SHAPES[key];
   const wanted = detail * fineness,
     around = Math.round(wanted);
-  const parts = [body(bulge, around), ...extras()];
+  const flesh = SHAPES[key].isPair ? pair(bulge, around) : [body(bulge, around)];
+  const parts = [...flesh, ...extras()];
   const merged = mergeGeometries(parts);
   for (const part of parts) part.dispose();
   return merged;
@@ -27,6 +28,8 @@ interface Shape {
   /** 둘레의 칸 수 */
   detail: number;
   bulge: Bulge;
+  /** 몸이 꼭지로 이어진 두 알인가(체리) */
+  isPair?: boolean;
   extras(): THREE.BufferGeometry[];
 }
 
@@ -41,9 +44,12 @@ const SHAPES: Record<FruitKey, Shape> = {
   cherry: {
     detail: 22,
     bulge: (p, a) => 1 - 0.24 * bell(p, 0.42) - 0.025 * bell(a, 0.3) * Math.sin(p),
+    isPair: true,
+    // 두 알의 꼭지가 위에서 만난다 — 멀리서도 사과와 윤곽이 갈린다
     extras: () => [
-      stem([0, 0.72, 0], [0.06, 1.15, 0.05], [0.34, 1.62, 0], 0.055),
-      leaf(0.62, [0.3, 1.5, 0], -0.5, 0.35),
+      stem([-0.36, 0.14, 0], [-0.34, 0.78, 0], [0.06, 1.08, 0], 0.05),
+      stem([0.36, 0.06, 0], [0.4, 0.7, 0], [0.06, 1.08, 0], 0.05),
+      leaf(0.5, [0.06, 1.04, 0], -0.2, 0.35),
     ],
   },
   tangerine: {
@@ -136,6 +142,20 @@ function body(bulge: Bulge, detail: number): THREE.BufferGeometry {
     uv.setY(i, v);
   }
   return geometry;
+}
+
+/** 두 알(체리)의 크기와 자리 — 판정의 원(반지름 1) 안에 든다 */
+const PAIR_SIZE = 0.58,
+  PAIR_LEFT: Spot = [-0.36, -0.3, 0.04],
+  PAIR_RIGHT: Spot = [0.36, -0.38, -0.04];
+
+// 같은 몸을 줄여 둘로 놓는다
+function pair(bulge: Bulge, detail: number): THREE.BufferGeometry[] {
+  return [PAIR_LEFT, PAIR_RIGHT].map((at) => {
+    const berry = body(bulge, detail);
+    berry.scale(PAIR_SIZE, PAIR_SIZE, PAIR_SIZE);
+    return berry.translate(...at);
+  });
 }
 
 type Spot = readonly [number, number, number];

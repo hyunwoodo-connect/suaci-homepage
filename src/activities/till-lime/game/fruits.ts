@@ -12,13 +12,13 @@ export type FruitKey = "blueberry" | "cherry" | "tangerine" | "apple" | "peach" 
 
 /** 작은 것부터 라임까지 */
 export const FRUITS: readonly Fruit[] = [
-  { key: "blueberry", r: 0.155 },
-  { key: "cherry", r: 0.215 },
-  { key: "tangerine", r: 0.3 },
-  { key: "apple", r: 0.4 },
-  { key: "peach", r: 0.51 },
-  { key: "melon", r: 0.64 },
-  { key: "lime", r: 0.82 },
+  { key: "blueberry", r: 0.144 },
+  { key: "cherry", r: 0.2 },
+  { key: "tangerine", r: 0.28 },
+  { key: "apple", r: 0.372 },
+  { key: "peach", r: 0.474 },
+  { key: "melon", r: 0.595 },
+  { key: "lime", r: 0.763 },
 ];
 
 /** 라임의 단계 */
