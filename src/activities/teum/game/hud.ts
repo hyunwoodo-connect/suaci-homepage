@@ -1,6 +1,8 @@
 import type { Frame } from "./core/frame";
+import { REDUCED_MOTION } from "./core/motion";
 
 // 화면 위 글자와 끌기 표시. 게임은 맵만 보이고, 아래쪽 안내 한 줄과 끄는 동안의 동그라미만 둔다.
+// 처음 끌어 보기 전까지는 엄지 자리에 끌기 시연(손가락이 동그라미를 위로 미는 그림)이 되풀이된다 — 글 없이 조작을 알린다.
 // 소리가 생기면(낼 소리가 있을 때만) 오른쪽 위에 작은 소리 끄기 단추가 붙는다.
 // 랜드마크의 말은 아래 안내 줄이 아니라 그 랜드마크 위의 말풍선에 뜬다(안내 줄은 놀이기구 안내만)
 
@@ -15,11 +17,32 @@ const SPEAKER_OFF = `<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden
 /** 나가기 단추 그림(왼쪽을 가리키는 꺾쇠) */
 const LEAVE_ICON = `<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
+/** 끌기 시연의 손가락 그림(검지를 편 손 — 테두리를 먼저 그리고 흰 속을 덮어 한 덩어리로 보이게) */
+const HAND_SHAPES =
+  '<rect x="13" y="1" width="11" height="26" rx="5.5"/><rect x="7" y="17" width="25" height="22" rx="9"/><rect x="1" y="19" width="11" height="15" rx="5.5" transform="rotate(-18 6 26)"/>';
+const HAND_ICON = `<svg width="36" height="42" viewBox="-1 -1 36 42" aria-hidden="true"><g fill="none" stroke="#2b2e2d" stroke-width="3.2">${HAND_SHAPES}</g><g fill="#fff">${HAND_SHAPES}</g></svg>`;
+/** 끌기 시연: 한 번 도는 시간(초) · 그 가운데 나타나는 · 위로 미는 · 머무는 구간의 끝(초) · 미는 거리(px) */
+const COACH_LOOP = 1.7,
+  COACH_IN = 0.25,
+  COACH_PUSH = 0.95,
+  COACH_HOLD = 1.35,
+  COACH_REACH = 34;
+/** 끌기 시연의 동그라미 크기(px) — 끄는 동안 뜨는 동그라미와 같다 */
+const COACH_RING = 84;
+/** 놀이기구에 붙잡혀 끌기가 먹지 않는 동안의 끌기 동그라미 진하기 */
+const STICK_DIM = 0.3;
 /** 안내 글자·끌기 동그라미 */
 export class Hud {
   readonly hint: HTMLDivElement;
   readonly stick: HTMLDivElement;
   readonly knob: HTMLDivElement;
+  /** 끌기 시연(처음 끌어 보기 전까지) */
+  readonly coach: HTMLDivElement;
+  private readonly coachKnob: HTMLDivElement;
+  private readonly coachHand: HTMLDivElement;
+  private coachClock = 0;
+  private coachUp = 0;
+  private isCoached = false;
   /** 랜드마크 말풍선 */
   readonly talk: HTMLDivElement;
   private readonly talkText: HTMLSpanElement;
@@ -41,15 +64,22 @@ export class Hud {
     this.hint.textContent = "정처 없이 떠다니세요";
     Object.assign(this.hint.style, {
       position: "fixed",
-      left: "0",
-      right: "0",
-      bottom: "calc(22px + env(safe-area-inset-bottom))",
+      left: "50%",
+      transform: "translateX(-50%)",
+      // 왼쪽 아래 옷장 단추를 덮지 않게 양쪽을 비운다(긴 글은 두 줄로)
+      width: "max-content",
+      maxWidth: "calc(100% - 164px)",
+      boxSizing: "border-box",
+      bottom: "calc(15px + env(safe-area-inset-bottom))",
+      padding: "7px 13px",
+      borderRadius: "17px",
+      // 밝은 땅(구름 마을의 흰 바닥) 위에서도 읽히게 먹색 반투명 바탕을 깐다
+      background: "rgba(43,46,45,.5)",
       textAlign: "center",
       fontSize: "13px",
+      lineHeight: "1.4",
       fontFamily: HUD_FONT,
-      // 진한 바탕(초현실 팝)에서는 안내 글자를 희게
       color: "#fff",
-      textShadow: "0 1px 4px rgba(0,0,0,.4)",
       pointerEvents: "none",
       transition: "opacity .6s",
     });
@@ -75,6 +105,47 @@ export class Hud {
       pointerEvents: "none",
       display: "none",
     });
+    // 끌기 시연: 화면 아래쪽 가운데(엄지 자리)에 동그라미 · 손잡이 · 손가락. 손가락을 받지 않는다
+    this.coach = document.createElement("div");
+    this.coach.setAttribute("aria-hidden", "true");
+    Object.assign(this.coach.style, {
+      position: "fixed",
+      left: "50%",
+      bottom: "calc(17% + env(safe-area-inset-bottom))",
+      width: `${COACH_RING}px`,
+      height: `${COACH_RING}px`,
+      marginLeft: `${-COACH_RING / 2}px`,
+      boxSizing: "border-box",
+      borderRadius: "50%",
+      border: "2.5px solid rgba(255,255,255,.92)",
+      background: "rgba(43,46,45,.16)",
+      boxShadow: "0 2px 10px rgba(0,0,0,.22)",
+      pointerEvents: "none",
+    });
+    this.coachKnob = document.createElement("div");
+    Object.assign(this.coachKnob.style, {
+      position: "absolute",
+      left: "50%",
+      top: "50%",
+      width: "28px",
+      height: "28px",
+      margin: "-14px 0 0 -14px",
+      borderRadius: "50%",
+      background: "rgba(255,255,255,.95)",
+      boxShadow: "0 1px 5px rgba(0,0,0,.3)",
+    });
+    this.coachHand = document.createElement("div");
+    this.coachHand.innerHTML = HAND_ICON;
+    Object.assign(this.coachHand.style, {
+      position: "absolute",
+      // 검지 끝이 손잡이 가운데에 오게
+      left: "50%",
+      top: "50%",
+      margin: "-4px 0 0 -19px",
+      filter: "drop-shadow(0 2px 4px rgba(0,0,0,.3))",
+    });
+    this.coach.append(this.coachKnob, this.coachHand);
+    this.drawCoach();
     this.talk = document.createElement("div");
     Object.assign(this.talk.style, {
       position: "fixed",
@@ -108,7 +179,7 @@ export class Hud {
       transform: "rotate(45deg)",
     });
     this.talk.append(this.talkText, tail);
-    parent.append(this.hint, this.stick, this.knob, this.talk);
+    parent.append(this.hint, this.coach, this.stick, this.knob, this.talk);
   }
 
   /** 안내 한 줄을 띄운다(seconds 초, 없으면 2.2초) */
@@ -128,6 +199,25 @@ export class Hud {
   /** 안내 글자를 숨긴다(끌거나 칙 하면) */
   hideHint() {
     this.hint.style.opacity = "0";
+  }
+
+  /** 끌기 시연을 끝낸다(처음 끌었다 · 방향키로 움직였다) — 다시 나오지 않는다 */
+  endCoach() {
+    if (this.isCoached) return;
+    this.isCoached = true;
+    this.coach.style.display = "none";
+  }
+
+  /** 끌기 시연의 손잡이가 지금 밀려 올라간 거리(px) — 시험이 읽는다 */
+  get coachLift(): number {
+    return this.coachUp;
+  }
+
+  /** 끌기 동그라미를 흐리게(놀이기구에 붙잡혀 끌기가 먹지 않는 동안) 또는 제 진하기로 */
+  dimStick(dim: boolean) {
+    const opacity = dim ? String(STICK_DIM) : "1";
+    if (this.stick.style.opacity === opacity) return;
+    this.stick.style.opacity = this.knob.style.opacity = opacity;
   }
 
   /** 소리 끄기 단추를 단다: 누르면 onToggle(끌지)를 부르고 모양을 바꾼다. 누르는 칸 44px(캔버스 끌기와 겹치지 않는다) */
@@ -216,13 +306,14 @@ export class Hud {
   }
 
   /**
-   * 꾸미기 씬 동안은 안내 줄·말풍선·나가기 단추를 숨기고(씬을 닫으면 돌아온다 — 그 자리에는 씬의 되돌리기 단추가 있다),
+   * 꾸미기 씬 동안은 안내 줄·말풍선·나가기 단추·끌기 시연을 숨기고(씬을 닫으면 돌아온다 — 그 자리에는 씬의 되돌리기 단추가 있다),
    * 소리 단추는 무대 위 오른쪽 위 단추(아무거나) 왼쪽으로 옮긴다 — 배경 음악이 도는 동안 끌 수 있어야 한다
    */
   setStudio(on: boolean) {
     this.inStudio = on;
     const display = on ? "none" : "";
     for (const el of [this.hint, this.talk]) el.style.display = display;
+    if (!this.isCoached) this.coach.style.display = display;
     if (this.leave) this.leave.style.display = display;
     const mute = this.mute;
     if (!mute) return;
@@ -245,8 +336,12 @@ export class Hud {
     return this.talkText.textContent ?? "";
   }
 
-  /** 안내가 시간이 다 되면 사라진다 */
+  /** 안내가 시간이 다 되면 사라지고, 끌기 시연의 손가락이 민다 */
   update(f: Frame) {
+    if (!this.isCoached && !this.inStudio && !REDUCED_MOTION) {
+      this.coachClock = (this.coachClock + f.dt) % COACH_LOOP;
+      this.drawCoach();
+    }
     if (this.toast <= 0) return;
     this.toast -= f.dt;
     if (this.toast <= 0) this.hideHint();
@@ -255,10 +350,34 @@ export class Hud {
   /** 안내 글자와 동그라미를 지운다 */
   dispose() {
     this.hint.remove();
+    this.coach.remove();
     this.stick.remove();
     this.knob.remove();
     this.talk.remove();
     this.mute?.remove();
     this.leave?.remove();
+  }
+
+  /* ─── 내부 ─────────────────────────── */
+
+  // 끌기 시연의 한 장면: 손가락이 가운데에 닿고(나타남) → 위로 밀고 → 잠깐 머물다 → 뗀다(사라짐).
+  // 움직임 줄이기면 밀어 올린 그림으로 서 있는다
+  private drawCoach() {
+    const t = REDUCED_MOTION ? COACH_HOLD : this.coachClock;
+    let lift = 1,
+      alpha = 1;
+    if (t < COACH_IN) {
+      lift = 0;
+      alpha = t / COACH_IN;
+    } else if (t < COACH_PUSH) {
+      const along = (t - COACH_IN) / (COACH_PUSH - COACH_IN);
+      // 처음에 빠르고 끝에서 느려지게
+      lift = 1 - (1 - along) * (1 - along);
+    } else if (t > COACH_HOLD) alpha = 1 - (t - COACH_HOLD) / (COACH_LOOP - COACH_HOLD);
+    this.coachUp = lift * COACH_REACH;
+    const shift = `translateY(${(-this.coachUp).toFixed(1)}px)`,
+      shown = alpha.toFixed(2);
+    this.coachKnob.style.transform = this.coachHand.style.transform = shift;
+    this.coachKnob.style.opacity = this.coachHand.style.opacity = shown;
   }
 }

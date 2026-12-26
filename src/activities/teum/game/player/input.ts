@@ -2,6 +2,7 @@ import type { Hud } from "../hud";
 import type { Intent } from "./player";
 
 // 입력: 끌기(손가락을 대고 미는 쪽으로 간다) / 칙(짧게 톡). 방향키·WASD 도 끌기와 같다.
+// 손가락이 닿는 순간 그 자리에 끌기 동그라미가 뜬다(누르기만 해도 반응이 보인다) — 끌기로 치는 것은 DRAG_PX 넘게 움직인 뒤부터.
 // 칙은 화면 좌표로 넘기고, 무엇이 반응할지는 게임이 정한다
 
 /** 이만큼 움직이면 끌기 */
@@ -10,6 +11,9 @@ const DRAG_PX = 8;
 const TAP_MS = 250;
 /** 이만큼 끌면 최대 세기 */
 const FULL_PX = 60;
+
+/** 끌기와 같은 키 */
+const MOVE_KEYS = new Set(["arrowright", "arrowleft", "arrowup", "arrowdown", "w", "a", "s", "d"]);
 
 /** 캔버스와 창의 입력 */
 export class Input {
@@ -47,6 +51,11 @@ export class Input {
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch {}
+      // 막은 동안(꾸미기 씬)은 그 씬이 손가락을 받는다 — 동그라미를 띄우지 않는다
+      if (this.held) return;
+      stick.style.display = knob.style.display = "block";
+      stick.style.left = knob.style.left = this.x0 + "px";
+      stick.style.top = knob.style.top = this.y0 + "px";
     };
     const onMove = (e: PointerEvent) => {
       if (e.pointerId !== this.id) return;
@@ -56,6 +65,7 @@ export class Input {
       if (!this.drag && len > DRAG_PX) {
         this.drag = true;
         hud.hideHint();
+        hud.endCoach();
         stick.style.display = knob.style.display = "block";
         stick.style.left = this.x0 + "px";
         stick.style.top = this.y0 + "px";
@@ -83,6 +93,7 @@ export class Input {
       if (this.held) return;
       const k = e.key.toLowerCase();
       this.keys.add(k);
+      if (MOVE_KEYS.has(k)) hud.endCoach();
     };
     const onKeyUp = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();

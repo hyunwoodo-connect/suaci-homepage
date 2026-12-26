@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { EdgeHint, HintBox, Point } from "./rules";
 import {
+  climbHint,
   edgeHint,
   floodCos,
   formatElapsed,
+  isOverHorizon,
   nearestRemaining,
   pinFade,
   screenPin,
@@ -193,5 +195,52 @@ describe("floodCos", () => {
 
   it("음수 시간 → 터진 순간과 같다", () => {
     expect(floodCos(-3, PLANET)).toBe(floodCos(0, PLANET));
+  });
+});
+
+describe("climbHint — 바로 위·아래의 물풍선", () => {
+  it("땅 위로는 곁(10m)인데 30m 위 → 위", () => {
+    expect(climbHint(10, 30)).toBe("up");
+  });
+
+  it("땅 위로는 곁인데 40m 아래(기류가 띄워 놓았다) → 아래", () => {
+    expect(climbHint(3, -40)).toBe("down");
+  });
+
+  it("곁이고 높이도 비슷하다(4m) → 없음(그냥 가면 닿는다)", () => {
+    expect(climbHint(10, 4)).toBeNull();
+  });
+
+  it("땅 위로 멀다(60m) → 없음(가장자리 화살표가 방향을 가리킨다)", () => {
+    expect(climbHint(60, 40)).toBeNull();
+  });
+});
+
+describe("isOverHorizon — 행성 너머의 물풍선", () => {
+  const PLANET = 520;
+  const eye = { x: 0, y: PLANET + 4, z: 0 };
+
+  it("눈앞 50m, 같은 높이 → 보인다", () => {
+    const target = { x: 50, y: PLANET + 4, z: 0 };
+    expect(isOverHorizon(eye, target, PLANET)).toBe(false);
+  });
+
+  it("행성 반대편 → 가려진다", () => {
+    const target = { x: 0, y: -(PLANET + 40), z: 0 };
+    expect(isOverHorizon(eye, target, PLANET)).toBe(true);
+  });
+
+  it("지평선(64m쯤) 너머 300m 의 낮은 물풍선 → 가려진다", () => {
+    const angle = 300 / PLANET,
+      radius = PLANET + 4;
+    const target = { x: radius * Math.sin(angle), y: radius * Math.cos(angle), z: 0 };
+    expect(isOverHorizon(eye, target, PLANET)).toBe(true);
+  });
+
+  it("같은 300m 라도 140m 높이에 뜬 것 → 보인다", () => {
+    const angle = 300 / PLANET,
+      radius = PLANET + 140;
+    const target = { x: radius * Math.sin(angle), y: radius * Math.cos(angle), z: 0 };
+    expect(isOverHorizon(eye, target, PLANET)).toBe(false);
   });
 });

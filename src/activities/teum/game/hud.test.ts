@@ -105,3 +105,57 @@ describe("Hud 꾸미기 씬", () => {
     hud.dispose();
   });
 });
+
+describe("Hud 끌기 시연", () => {
+  // 시연(손가락이 동그라미를 위로 미는 그림)이 보이나
+  const coachShown = (hud: Hud) => hud.coach.style.display !== "none";
+
+  it("처음 → 엄지 자리에 보이고, 프레임마다 손가락이 위로 민다", () => {
+    const parent = document.createElement("div");
+    const hud = new Hud(parent);
+    hud.update({ dt: 0.3, time: 0.3 });
+    const early = hud.coachLift;
+    hud.update({ dt: 0.5, time: 0.8 });
+    expect([coachShown(hud), early < hud.coachLift]).toEqual([true, true]);
+    hud.dispose();
+  });
+
+  it("처음 끌면(endCoach) → 사라지고 다시 나오지 않는다", () => {
+    const parent = document.createElement("div");
+    const hud = new Hud(parent);
+    hud.endCoach();
+    hud.setStudio(true);
+    hud.setStudio(false);
+    expect(coachShown(hud)).toBe(false);
+    hud.dispose();
+  });
+
+  it("꾸미기 씬 동안 → 숨고, 닫으면 → 돌아온다(아직 끌어 보지 않았다)", () => {
+    const parent = document.createElement("div");
+    const hud = new Hud(parent);
+    hud.setStudio(true);
+    const during = coachShown(hud);
+    hud.setStudio(false);
+    expect([during, coachShown(hud)]).toEqual([false, true]);
+    hud.dispose();
+  });
+
+  it("손가락을 받지 않는다(그 위에서 끌어도 캔버스가 받는다)", () => {
+    const parent = document.createElement("div");
+    const hud = new Hud(parent);
+    expect(hud.coach.style.pointerEvents).toBe("none");
+    hud.dispose();
+  });
+});
+
+describe("Hud 끌기 동그라미", () => {
+  it("놀이기구에 붙잡힌 동안(dimStick) → 흐려지고, 풀리면 → 제 진하기", () => {
+    const parent = document.createElement("div");
+    const hud = new Hud(parent);
+    hud.dimStick(true);
+    const dim = Number(hud.stick.style.opacity);
+    hud.dimStick(false);
+    expect([dim < 0.5, hud.stick.style.opacity]).toEqual([true, "1"]);
+    hud.dispose();
+  });
+});

@@ -8,8 +8,8 @@ describe("TEUM_GOAL", () => {
     expect(TEUM_GOAL.count).toBe(DEFAULT_MAP.waterBalloonGoal);
   });
 
-  it("먹으면 성공인 수 → 여섯 개, 지도에 뜬 물풍선(열 개)보다 적다", () => {
+  it("먹으면 성공인 수 → 여섯 개, 지도에 뜬 물풍선(스물여섯 개)보다 적다", () => {
     const afloat = DEFAULT_MAP.waterBalloons?.length ?? 0;
-    expect([TEUM_GOAL.count, afloat]).toEqual([6, 10]);
+    expect([TEUM_GOAL.count, afloat]).toEqual([6, 26]);
   });
 });
