@@ -9,11 +9,12 @@ export class Controls {
   /** 캔버스의 원래 touch-action — 치울 때 돌려놓는다 */
   private readonly touchAction: string;
 
-  /** onTouch: 손이 닿거나 놀이 키를 눌렀다(판의 첫 손길), onMove: 한 번 밀었다 */
+  /** onTouch: 손이 닿거나 놀이 키를 눌렀다(판의 첫 손길), onMove: 한 번 밀었다, onTap: 밀지 않고 뗐다 */
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly onTouch: () => void,
     private readonly onMove: (move: Move) => void,
+    private readonly onTap: () => void,
   ) {
     this.touchAction = canvas.style.touchAction;
     // 밀기를 브라우저가 화면 넘기기로 가져가지 않게
@@ -21,7 +22,8 @@ export class Controls {
     canvas.addEventListener("pointerdown", this.onDown);
     canvas.addEventListener("contextmenu", this.onMenu);
     addEventListener("pointermove", this.onDrag);
-    for (const type of ["pointerup", "pointercancel"] as const) addEventListener(type, this.onUp);
+    addEventListener("pointerup", this.onUp);
+    addEventListener("pointercancel", this.onCancel);
     addEventListener("keydown", this.onKey);
     addEventListener("blur", this.onBlur);
   }
@@ -32,8 +34,8 @@ export class Controls {
     this.canvas.removeEventListener("pointerdown", this.onDown);
     this.canvas.removeEventListener("contextmenu", this.onMenu);
     removeEventListener("pointermove", this.onDrag);
-    for (const type of ["pointerup", "pointercancel"] as const)
-      removeEventListener(type, this.onUp);
+    removeEventListener("pointerup", this.onUp);
+    removeEventListener("pointercancel", this.onCancel);
     removeEventListener("keydown", this.onKey);
     removeEventListener("blur", this.onBlur);
   }
@@ -55,6 +57,12 @@ export class Controls {
   };
 
   private readonly onUp = (e: PointerEvent) => {
+    const swipe = this.swipes.get(e.pointerId);
+    this.swipes.delete(e.pointerId);
+    if (swipe && swipe.last === null) this.onTap();
+  };
+
+  private readonly onCancel = (e: PointerEvent) => {
     this.swipes.delete(e.pointerId);
   };
 

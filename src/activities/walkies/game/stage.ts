@@ -26,7 +26,8 @@ interface Shot {
 const SHOTS = {
   run: { fov: 60, back: 5.1, up: 3.0, aside: 0, ahead: 5.2, aim: 0.95 },
   wait: { fov: 50, back: 4.5, up: 1.75, aside: 0.12, ahead: 1.2, aim: 0.98 },
-  turbo: { fov: 74, back: 4.2, up: 2.5, aside: 0, ahead: 6, aim: 1.5 },
+  // 동작 줄이기면 화각을 넓히지 않는다
+  turbo: { fov: REDUCED_MOTION ? 60 : 74, back: 4.2, up: 2.5, aside: 0, ahead: 6, aim: 1.5 },
   fallen: { fov: 52, back: 4.3, up: 2.3, aside: 0, ahead: 1.5, aim: 0.85 },
   finale: { fov: 46, back: -6.4, up: 1.5, aside: 2.5, ahead: 0.9, aim: 1.02 },
 } as const satisfies Record<string, Shot>;

@@ -42,14 +42,19 @@ describe("createRefreshApi", () => {
 
   it("손님의 판 → /guest 길에 기기 토큰을 싣고 로그인 토큰은 싣지 않는다", async () => {
     fetchMock.mockResolvedValue(answer({ playId: "p1" }));
-    expect(await api.startPlay({ slug: "teum", previewToken: "pv" }, false)).toBe("p1");
+    const target = { slug: "teum", previewToken: "pv", game: "teum" };
+    expect(await api.startPlay(target, false)).toBe("p1");
     const start = lastCall();
     fetchMock.mockResolvedValue(answer({ first: false }));
     await api.clearPlay("p 1", 21.5, false);
     const clear = lastCall();
     expect([start.url, start.body, clear.url, clear.body]).toEqual([
       `${BASE}/guest/plays`,
-      { slug: "teum", previewToken: "pv" },
+      {
+        slug: "teum",
+        previewToken: "pv",
+        client: { game: "teum", input: "mouse", screen: "1024x768", locale: navigator.language },
+      },
       `${BASE}/guest/plays/p%201/clear`,
       { seconds: 21.5 },
     ]);
