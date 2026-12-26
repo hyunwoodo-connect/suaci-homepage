@@ -1,12 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { GameFrame, clockText } from "./frame";
+import { GameFrame, clockText, preciseClockText } from "./frame";
 
 describe("frame", () => {
   it("clockText: 초를 분:초로, 초는 두 자리", () => {
     expect(clockText(0)).toBe("0:00");
     expect(clockText(73.9)).toBe("1:13");
     expect(clockText(600)).toBe("10:00");
+  });
+
+  it("preciseClockText: 소수 한 자리까지, 올리지 않고 버린다", () => {
+    expect(preciseClockText(0)).toBe("0:00.0");
+    expect(preciseClockText(73.46)).toBe("1:13.4");
+    expect(preciseClockText(59.99)).toBe("0:59.9");
+  });
+
+  it("showEnding 에 extra 를 주면 → 큰 글 아래에 한 줄이 더 보인다", () => {
+    const frame = new GameFrame(document.body, "안내", false, { onLeave() {}, onMute() {} });
+    frame.showEnding("한마디", "49.4초", 42, "내 최고 47.2초");
+    expect(frame.root.textContent).toContain("내 최고 47.2초");
+    frame.dispose();
   });
 
   it("clear 하면 기다리던 일을 부르지 않는다", () => {
