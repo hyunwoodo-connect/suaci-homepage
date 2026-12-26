@@ -18,7 +18,7 @@ import { Hud } from "./hud";
 import { KNOTS } from "./knots";
 import { Paw } from "./paw";
 import type { Round } from "./round";
-import { pointOut, resetClock, startRound, stepRound } from "./round";
+import { pointOut, preview, resetClock, startRound, stepRound } from "./round";
 import { WIND_INTRO } from "./rules";
 import { Sparkles } from "./sparkles";
 import { Stage } from "./stage";
@@ -29,13 +29,15 @@ import { Strings } from "./strings";
 
 /** 한 프레임은 길어도 이만큼(초) — 다른 탭에 다녀와도 한꺼번에 흐르지 않게 */
 const MAX_STEP = 0.05;
-/** 한 프레임이 이보다 길면(초) 화면을 떠나 있던 것이다 — 그 시간은 기록에 넣지 않는다 */
-const AWAY_STEP = 0.25;
-/** 끝 연출: 다 감은 이어폰을 주머니에 넣고(TUCK), 꼬인 것이 튀어나오고(POP), 끝 화면이 뜨고(SHOW), 박스로 넘어간다 */
-const TUCK_AT = 1,
-  POP_AT = 1.75,
-  SHOW_AT = 3.3,
-  SHOWN_SECONDS = 2.4;
+/** 끝 연출: 다 감은 이어폰을 주머니에 넣고(TUCK), 꼬인 것이 튀어나오며 한 줄이 뜨고(POP), 끝 화면이 뜨고(SHOW), 박스로 넘어간다 */
+const TUCK_AT = 0.7,
+  POP_AT = 1.3,
+  SHOW_AT = 3.5,
+  SHOWN_SECONDS = 2.2;
+/** 꼬인 것이 나오고 이만큼 지나면(초) 처음 깬 사람도 눌러서 넘길 수 있다 — 한 줄을 읽을 틈은 준다 */
+const SKIP_AFTER = 0.6;
+/** 낮은 화면에서 끝의 한 줄이 뜰 때 카메라가 물러나는 정도(lean 의 값, 음수가 뒤) */
+const LOW_BACK = -4;
 /** 빙빙 돌리는 손짓이 그리는 원의 반지름(px) · 이만큼 감으면 손짓을 거둔다(바퀴) */
 const SPIN_RADIUS = 74,
   SPIN_LEARNED = 1.5;
@@ -62,9 +64,11 @@ export class Game {
   private phase: Phase = "ready";
   private phaseTime = 0;
   private isGoalOn = true;
-  /** 첫 손길부터 흐른 시간(초). 시계가 꺼져 있으면 null */
-  private clock: number | null = null;
+  /** 처음 구슬을 집은 때(performance.now). 시계가 꺼져 있으면 null. 기록은 벽시계로 잰다 — 화면을 떠난 시간도 흐른다 */
+  private startedAt: number | null = null;
   private isDemoOn = false;
+  /** 시연이 옮겨 보이는 구슬이 원래 있던 자리 */
+  private readonly demoFrom = { x: 0, y: 0 };
   /** 끝 연출의 어디까지 왔나 */
   private endStep = 0;
   private endNote = "";
@@ -94,14 +98,16 @@ export class Game {
     this.feel = new Feel({ sounds, strings, stage, hud, paw, coil, sparkles });
     // 끄는 동안 화면이 같이 밀리지 않게
     canvas.style.touchAction = "none";
-    this.hands = new Hands(canvas, stage, coil, {
+    this.hands = new Hands(canvas, stage, {
       round: () => this.round,
       touch: () => this.touch(),
+      grabbed: () => this.begin(),
     });
     this.sizer = new ResizeObserver(() => {
       stage.resize();
       hud.stepAside(stage.isLow);
-      // 손짓은 화면의 자리로 그리니 다시 잰다
+      // 손짓은 화면의 자리로 그리니 다시 잰다(옮겨 보이던 구슬은 먼저 제자리에)
+      if (this.phase === "ready") this.showMove(0);
       this.isDemoOn = false;
       hud.hideDemo();
       if (this.hero) stage.render();
@@ -176,7 +182,7 @@ export class Game {
       seed = Math.floor(roll);
     this.round = startRound(seed, isEndless);
     this.round.events.length = 0;
-    this.clock = null;
+    this.startedAt = null;
     this.endStep = 0;
     this.isDemoOn = false;
     this.hands.reset();
@@ -202,8 +208,6 @@ export class Game {
     const elapsed = (now - this.last) / 1000;
     this.last = now;
     const dt = Math.min(MAX_STEP, elapsed);
-    // 기록은 진짜 시간으로 잰다(느린 기기라고 시계가 느리게 가지 않는다). 다른 탭에 가 있던 동안은 치지 않는다
-    if (this.clock !== null) this.clock += Math.min(AWAY_STEP, elapsed);
     this.update(dt);
     this.stage.render();
   };
@@ -213,10 +217,10 @@ export class Game {
     this.phaseTime += dt;
     // 시작 화면이 덮고 있는 동안은 줄을 쏟지 않는다 — 걷힌 뒤에 쏟아지는 것을 보여 준다
     const isWaiting = this.phase === "ready" && !isOnTop(this.canvas);
-    if (!isWaiting) {
-      this.hands.steer(dt);
-      stepRound(round, dt);
-    }
+    // 손짓을 보여 주는 동안은 판을 멈춰 둔다(시연으로 옮겨 보인 구슬이 풀린 것으로 쳐지면 안 된다)
+    const isShowing = this.phase === "ready" && round.phase === "play";
+    if (!isWaiting) this.hands.steer(dt);
+    if (!isWaiting && !isShowing) stepRound(round, dt);
     for (const event of round.events) {
       if (event.type === "clear") this.finish();
       else this.feel.react(event, round, this.hands.spot, this.isGoalOn);
@@ -224,7 +228,10 @@ export class Game {
     round.events.length = 0;
     if (this.phase === "ready") this.teach();
     if (this.phase === "ending") this.end();
-    if (this.isGoalOn && this.clock !== null) this.hud.frame.setClock(this.clock);
+    if (this.isGoalOn && this.startedAt !== null) {
+      const seconds = (performance.now() - this.startedAt) / 1000;
+      this.hud.frame.setClock(seconds);
+    }
     this.paint(dt);
   }
 
@@ -234,40 +241,60 @@ export class Game {
       this.skip();
       return false;
     }
-    if (this.phase === "play") return true;
-    // 줄이 아직 쏟아지는 중이면 기다린다(시계는 줄을 만질 수 있을 때부터)
-    if (this.round.phase !== "play") return false;
-    // 첫 손길: 시계를 켠다
-    this.clock = 0;
+    // 시연으로 옮겨 보이던 구슬은 손이 닿기 전에 제자리에 둔다
+    if (this.phase === "ready") this.showMove(0);
+    return true;
+  }
+
+  // 구슬을 집었다. 처음 집은 것이면 시계를 켠다(빈 곳을 누른 것으로는 켜지 않는다)
+  private begin() {
+    if (this.phase !== "ready") return;
+    this.startedAt = performance.now();
     this.host.onRound();
     resetClock(this.round);
     this.go("play");
     this.hud.hideDemo();
     this.isDemoOn = false;
-    return true;
   }
 
-  // 시작 전: 줄이 다 쏟아지면 어느 구슬을 어디로 끄는지 손으로 보여 준다
+  // 시작 전: 줄이 다 쏟아지면 어느 구슬을 어디로 끄는지 손으로 보여 준다 — 구슬도 손을 따라가 줄이 풀리는 것까지 보인다
   private teach() {
     const { round } = this;
-    if (this.isDemoOn || round.phase !== "play") return;
+    if (round.phase !== "play") return;
+    if (this.isDemoOn) {
+      this.showMove(this.hud.dragged);
+      return;
+    }
     this.isDemoOn = true;
     pointOut(round);
     const { hint } = round;
     if (!hint) return;
-    const bead = round.beads[hint.bead],
-      from = this.stage.project(bead.x, 0.05, bead.y),
+    const bead = round.beads[hint.bead];
+    this.demoFrom.x = bead.x;
+    this.demoFrom.y = bead.y;
+    const from = this.stage.project(bead.x, 0.05, bead.y),
       to = this.stage.project(hint.x, 0.05, hint.y);
     this.hud.pointDrag(from, to);
+  }
+
+  // 시연: 손짓이 끌고 간 만큼(0..1) 구슬을 옮겨 보인다
+  private showMove(along: number) {
+    const { round, demoFrom } = this,
+      { hint } = round;
+    if (!hint || !this.isDemoOn || round.held >= 0) return;
+    const x = demoFrom.x + (hint.x - demoFrom.x) * along,
+      y = demoFrom.y + (hint.y - demoFrom.y) * along;
+    preview(round, hint.bead, x, y);
   }
 
   // 깼다: 시계를 멈추고 알린다. 끝 화면에 쓸 글은 이때 정해 둔다(onClear 가 이번 기록을 적기 전에 내 최고를 읽는다)
   private finish() {
     if (this.phase !== "play" || !this.isGoalOn) return;
-    const elapsed = (this.clock ?? 0) * 1000,
+    const started = this.startedAt ?? performance.now(),
+      elapsed = performance.now() - started,
       seconds = recordSeconds(elapsed),
       before = this.host.best();
-    this.clock = null;
+    this.startedAt = null;
     this.go("ending");
     this.endStep = 0;
     this.canSkip = before !== undefined;
@@ -311,11 +338,15 @@ export class Game {
       this.endStep = 2;
       this.coil.pop();
       this.sounds.play("snag", 0.8);
-      this.stage.lean(0);
+      // 낮은 화면은 판을 크게 담느라 얼굴이 잘려 있다 — 이때만 물러나서 어이없어하는 얼굴을 보여 준다
+      const back = this.stage.isLow ? LOW_BACK : 0;
+      this.stage.lean(back);
+      this.hud.say(this.endNote);
     }
     if (this.endStep === 2 && t > SHOW_AT) {
       this.endStep = 3;
       this.sparkles.clear();
+      this.hud.hush();
       this.hud.frame.showEnding(this.endNote, this.endTitle, 46, this.endExtra);
     }
     if (this.endStep === 3 && t > SHOW_AT + SHOWN_SECONDS) {
@@ -324,9 +355,11 @@ export class Game {
     }
   }
 
-  // 깬 적 있는 사람은 끝 연출을 눌러 넘긴다: 한 번 누르면 끝 화면, 또 누르면 박스로
+  // 끝 연출을 눌러 넘긴다: 한 번 누르면 끝 화면, 또 누르면 박스로.
+  // 깬 적 있는 사람은 언제든, 처음 깬 사람은 꼬인 것이 나와 한 줄을 읽을 틈이 지난 뒤부터
   private skip() {
-    if (!this.canSkip || this.endStep >= 4) return;
+    const isRead = this.endStep >= 2 && this.phaseTime > POP_AT + SKIP_AFTER;
+    if ((!this.canSkip && !isRead) || this.endStep >= 4) return;
     if (this.endStep < 2) {
       this.coil.tuck();
       this.coil.pop();
@@ -339,7 +372,7 @@ export class Game {
   private moodOf(): HeroMood {
     if (this.phase !== "ending") return this.feel.mood(this.round);
     if (this.endStep === 0) return "cheer";
-    return this.endStep === 1 ? "tuck" : "slump";
+    return this.endStep === 1 ? "tuck" : "aghast";
   }
 
   // 판정의 결과를 화면으로

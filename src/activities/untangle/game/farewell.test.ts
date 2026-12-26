@@ -7,6 +7,11 @@ describe("끝 화면의 한 줄", () => {
     expect(punchline({ moves: 22, par: 22, swats: 0, helped: 0 })).toContain("안 헤맸는데");
   });
 
+  it("반짝임을 따라 푼 판에는 안 헤맸다고 하지 않는다", () => {
+    expect(punchline({ moves: 22, par: 22, swats: 0, helped: 7 })).not.toContain("안 헤맸는데");
+    expect(punchline({ moves: 22, par: 22, swats: 0, helped: 1 })).not.toContain("안 헤맸는데");
+  });
+
   it("고양이가 쳤으면 고양이 이야기를 한다", () => {
     expect(punchline({ moves: 26, par: 22, swats: 2, helped: 0 })).toContain("고양이");
   });

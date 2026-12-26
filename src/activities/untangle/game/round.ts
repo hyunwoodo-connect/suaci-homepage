@@ -1,14 +1,15 @@
 import type { Point } from "./geometry";
 import { markCrossed } from "./geometry";
+import { nudge, showHint } from "./hints";
 import type { Knot } from "./knots";
 import { KNOTS } from "./knots";
 import { clamp, gapOf } from "./maths";
 import {
-  BEAD_GAP,
   BEAD_SPEED,
   CAT_SWATS,
   CAT_SWAT_AT,
   CAT_TELL_AT,
+  DEAL_GRAB,
   DEAL_SECONDS,
   DROP_SECONDS,
   EDGE_PAD,
@@ -17,19 +18,18 @@ import {
   HINT_AGAIN,
   HINT_FIRST,
   HINT_SNAP,
-  HINT_SOON,
   MOVE_MIN,
   PICK_REACH,
-  SLOW_BASE,
-  SLOW_PER_MOVE,
   SNAP_SECONDS,
+  SPOT_AGAIN,
+  SPOT_FIRST,
   WIND_INTRO,
   WIND_RATE,
   WIND_SLACK,
   WIND_TURNS,
 } from "./rules";
 import type { Rand } from "./shuffle";
-import { fewestToRestore, layOut, seeded, settle, swat, tangle } from "./shuffle";
+import { layOut, seeded, settle, swat, tangle } from "./shuffle";
 
 // 한 판의 판정. 그리기를 모른다: 손이 한 일(집기·끌기·놓기·돌리기)과 흐른 시간을 받아 구슬의 자리와 일어난 일(events)을 낸다.
 // 흐름: 줄이 쏟아진다(deal) → 푼다(play) → 팽팽히 펴진다(snap) → … 일곱 줄 → 이어폰을 감는다(wind) → 끝(done)
@@ -50,9 +50,13 @@ export interface Bead extends Point {
   isGliding: boolean;
 }
 
-/** 옮기면 좋은 구슬과 놓을 자리 */
+/** 옮기면 좋은 구슬과 놓을 자리. 처음에는 구슬만 반짝이고, 더 막히면 자리(고리)도 보인다 */
 export interface Hint extends Point {
   bead: number;
+  /** 놓을 자리도 보이나 */
+  isPlaced: boolean;
+  /** 반짝인 뒤 흐른 시간 */
+  age: number;
 }
 
 /** 판에서 일어난 일 */
@@ -67,9 +71,10 @@ export type RoundEvent =
   | { type: "snag"; left: number }
   | { type: "solved"; isNeat: boolean; streak: number }
   | { type: "hint" }
+  | { type: "spot" }
   | { type: "tell" }
   | { type: "swat"; beads: number[] }
-  | { type: "shoo" }
+  | { type: "shoo"; isChased: boolean }
   | { type: "wind" }
   | { type: "click"; turns: number }
   | { type: "clear" };
@@ -108,6 +113,8 @@ export interface Round {
   /** 나아지지 않고 흐른 시간 · 반짝임이 켜지는 때 */
   stall: number;
   hintAt: number;
+  /** 구슬이 반짝인 뒤 자리까지 보이기까지 */
+  spotAfter: number;
   hint: Hint | null;
   /** 이 줄에서 반짝임을 봤나 · 반짝임을 본 줄 수 */
   isHelped: boolean;
@@ -147,6 +154,7 @@ export function startRound(seed: number, isEndless = false): Round {
     streak: 0,
     stall: 0,
     hintAt: HINT_FIRST,
+    spotAfter: SPOT_FIRST,
     hint: null,
     isHelped: false,
     helped: 0,
@@ -167,9 +175,17 @@ export function resetClock(round: Round) {
   round.stall = 0;
 }
 
+/** 지금 구슬을 집을 수 있나: 줄이 쏟아지는 중에도 구슬이 나온 뒤부터는 집힌다 */
+export function canGrab(round: Round): boolean {
+  if (round.phase === "play") return true;
+  return round.phase === "deal" && round.phaseTime >= DEAL_GRAB;
+}
+
 /** (x, y) 에서 가장 가까운 구슬을 집는다. 집은 구슬의 번호, 못 집었으면 -1 */
 export function grabAt(round: Round, x: number, y: number): number {
-  if (round.phase !== "play" || round.held >= 0) return -1;
+  if (!canGrab(round) || round.held >= 0) return -1;
+  // 줄이 쏟아지는 중에 집으면 그 순간 판이 열린다
+  if (round.phase === "deal") open(round);
   let near = -1,
     reach = PICK_REACH;
   round.beads.forEach((bead, i) => {
@@ -214,6 +230,7 @@ export function release(round: Round) {
     { hint } = round;
   const isOnHint =
     hint !== null &&
+    hint.isPlaced &&
     hint.bead === round.held &&
     gapOf(bead.goalX, bead.goalY, hint.x, hint.y) < HINT_SNAP;
   if (hint && isOnHint) {
@@ -224,12 +241,13 @@ export function release(round: Round) {
   if (moved >= MOVE_MIN) {
     round.moves += 1;
     round.stageMoves += 1;
-    // 반짝임을 보고 옮겼으면 다음 반짝임은 금방 온다
-    if (hint) {
-      round.hint = null;
+    // 구슬들이 달라졌으니 반짝임은 다시 고른다. 알려 준 대로 놓은 사람에게는 다음 것도 곧 알려 준다
+    round.hint = null;
+    if (isOnHint) {
       round.stall = 0;
       round.hintAt = HINT_AGAIN;
-    }
+      round.spotAfter = SPOT_AGAIN;
+    } else round.spotAfter = SPOT_FIRST;
   }
   bead.isGliding = true;
   round.held = -1;
@@ -238,8 +256,27 @@ export function release(round: Round) {
 /** 시작 전의 손짓이 가리킬 구슬과 자리를 반짝인다(막혀서 본 것으로 치지 않는다) */
 export function pointOut(round: Round) {
   showHint(round);
+  if (round.hint) round.hint.isPlaced = true;
   round.isHelped = false;
   round.events.length = 0;
+}
+
+/** 시작 전의 시연: 구슬 하나를 (x, y) 에 가 있는 것처럼 보여 준다(겹침도 다시 센다, 알리지는 않는다) */
+export function preview(round: Round, bead: number, x: number, y: number) {
+  const moved = round.beads[bead];
+  moved.x = x;
+  moved.y = y;
+  moved.goalX = x;
+  moved.goalY = y;
+  round.crossings = markCrossed(round.beads, round.knot.cords, round.crossed);
+}
+
+/** 발을 내민 고양이를 쫓는다. 쫓았으면 true */
+export function shooCat(round: Round): boolean {
+  if (round.cat !== "tell") return false;
+  round.cat = "gone";
+  round.events.push({ type: "shoo", isChased: true });
+  return true;
 }
 
 /** 이어폰을 감는 손짓: turns 바퀴만큼 돌렸다 */
@@ -253,11 +290,8 @@ export function spin(round: Round, turns: number) {
 export function stepRound(round: Round, dt: number) {
   round.time += dt;
   round.phaseTime += dt;
-  if (round.phase === "deal" && round.phaseTime >= DEAL_SECONDS) {
-    go(round, "play");
-    round.stageTime = 0;
-    round.events.push({ type: "ready" });
-  } else if (round.phase === "play") play(round, dt);
+  if (round.phase === "deal" && round.phaseTime >= DEAL_SECONDS) open(round);
+  else if (round.phase === "play") play(round, dt);
   else if (round.phase === "snap" && round.phaseTime >= SNAP_SECONDS) advance(round);
   else if (round.phase === "wind") wind(round, dt);
 }
@@ -267,6 +301,13 @@ export function stepRound(round: Round, dt: number) {
 function go(round: Round, phase: Phase) {
   round.phase = phase;
   round.phaseTime = 0;
+}
+
+// 쏟아진 줄을 만질 수 있게 판을 연다
+function open(round: Round) {
+  go(round, "play");
+  round.stageTime = 0;
+  round.events.push({ type: "ready" });
 }
 
 // 몇 번째 줄인가. 끝없는 판은 구슬 여섯부터의 줄들이 돌아가며 나온다
@@ -302,8 +343,8 @@ function deal(round: Round, at: number) {
   round.stageMoves = 0;
   round.par = knot.moves;
   round.stall = 0;
-  // 앞의 줄에서도 막혔던 사람에게는 반짝임이 일찍 온다
-  round.hintAt = round.isHelped ? HINT_SOON : HINT_FIRST;
+  round.hintAt = HINT_FIRST;
+  round.spotAfter = SPOT_FIRST;
   round.hint = null;
   round.isHelped = false;
   round.cat = knot.hasCat ? "wait" : "none";
@@ -322,11 +363,7 @@ function play(round: Round, dt: number) {
     if (!isBusy && round.dropLeft <= 0) solve(round);
     return;
   }
-  round.stall += dt;
-  // 한 줄에 오래 머문 사람에게는 반짝임이 이어서 온다
-  const slowAt = SLOW_BASE + SLOW_PER_MOVE * round.par;
-  if (round.stageTime >= slowAt) round.hintAt = HINT_AGAIN;
-  if (!round.hint && round.stall >= round.hintAt) showHint(round);
+  nudge(round, dt);
 }
 
 // 손에 든 구슬과 놓여서 미끄러지는 구슬이 가려는 자리로 간다 — 빠르기에 끝이 있다
@@ -367,26 +404,11 @@ function solve(round: Round) {
   const isNeat = round.stageMoves <= round.par;
   round.streak = isNeat ? round.streak + 1 : 0;
   if (round.isHelped) round.helped += 1;
-  if (round.cat === "tell") round.events.push({ type: "shoo" });
+  if (round.cat === "tell") round.events.push({ type: "shoo", isChased: false });
   round.cat = round.cat === "none" ? "none" : "gone";
   round.hint = null;
   round.events.push({ type: "solved", isNeat, streak: round.streak });
   go(round, "snap");
-}
-
-// 옮기면 좋은 구슬 하나와 그 제자리를 반짝인다. 제자리가 비어 있는 구슬부터
-function showHint(round: Round) {
-  const { beads, homes } = round;
-  const due = fewestToRestore(round.knot, homes, beads);
-  if (due.length === 0) return;
-  const isOpen = (bead: number) =>
-    beads.every(
-      (other, i) => i === bead || gapOf(other.x, other.y, homes[bead].x, homes[bead].y) >= BEAD_GAP,
-    );
-  const bead = due.find(isOpen) ?? due[0];
-  round.hint = { bead, x: homes[bead].x, y: homes[bead].y };
-  round.isHelped = true;
-  round.events.push({ type: "hint" });
 }
 
 // 고양이: 발을 내밀어 예고하고, 그때까지 못 풀었으면 구슬을 친다

@@ -15,6 +15,13 @@ const HAND_ICON =
 const TIP_X = 19,
   TIP_Y = 6;
 
+/** 손짓 한 번의 길이(ms)와 그 안의 때(0..1): 누른다 · 끌기 시작 · 다 끌었다 · 뗐다 */
+const DRAG_MS = 1700,
+  DRAG_PRESS = 0.12,
+  DRAG_FROM = 0.26,
+  DRAG_TO = 0.7,
+  DRAG_LIFT = 0.84;
+
 /** 화면의 한 점(px) */
 export interface Spot {
   x: number;
@@ -29,6 +36,8 @@ export class Hud {
   private readonly tally: HTMLElement;
   private readonly hand: HTMLElement;
   private showing: Animation | null = null;
+  private line: HTMLElement | null = null;
+  private isLow = false;
   private done = 0;
 
   /** count: 정리할 줄의 수 */
@@ -100,15 +109,75 @@ export class Hud {
     this.play(
       [
         { transform: `${start} scale(1.15)`, opacity: 0, offset: 0 },
-        { transform: `${start} scale(1.15)`, opacity: 1, offset: 0.12 },
-        { transform: `${start} scale(.92)`, opacity: 1, offset: 0.26 },
-        { transform: `${end} scale(.92)`, opacity: 1, offset: 0.7 },
-        { transform: `${end} scale(1.15)`, opacity: 1, offset: 0.84 },
+        { transform: `${start} scale(1.15)`, opacity: 1, offset: DRAG_PRESS },
+        { transform: `${start} scale(.92)`, opacity: 1, offset: DRAG_FROM },
+        { transform: `${end} scale(.92)`, opacity: 1, offset: DRAG_TO },
+        { transform: `${end} scale(1.15)`, opacity: 1, offset: DRAG_LIFT },
         { transform: `${end} scale(1.15)`, opacity: 0, offset: 1 },
       ],
-      1700,
+      DRAG_MS,
       end,
     );
+  }
+
+  /** 끄는 손짓이 구슬을 얼마나 끌고 갔나(0..1) — 구슬이 손을 따라가게 한다. 손짓이 없거나 가만히 있으면 0 */
+  get dragged(): number {
+    const time = this.showing?.currentTime;
+    if (typeof time !== "number") return 0;
+    const turn = (time % DRAG_MS) / DRAG_MS,
+      span = DRAG_TO - DRAG_FROM,
+      along = (turn - DRAG_FROM) / span;
+    if (along < 0) return 0;
+    return along > 1 ? 1 : along;
+  }
+
+  /** 끝의 한 줄을 크게 띄운다(끝 화면이 뜰 때까지 남는다). 세로 화면은 아래 가운데, 낮은 화면은 판을 가리지 않게 왼쪽 */
+  say(text: string) {
+    this.hush();
+    const { isLow } = this,
+      shift = isLow ? "translateX(0)" : "translateX(-50%)";
+    const line = add(this.frame.root, "p", {
+      position: "absolute",
+      left: isLow ? "calc(16px + env(safe-area-inset-left))" : "50%",
+      bottom: isLow
+        ? "calc(16px + env(safe-area-inset-bottom))"
+        : "calc(5% + env(safe-area-inset-bottom))",
+      margin: "0",
+      padding: "12px 20px 14px",
+      // 가운데에 둔 글은 그냥 두면 남은 반쪽 너비에서 줄이 바뀐다
+      width: "max-content",
+      maxWidth: isLow ? "32%" : "min(90%, 460px)",
+      boxSizing: "border-box",
+      borderRadius: "22px",
+      background: LIME,
+      color: INK,
+      fontSize: isLow ? "26px" : "clamp(24px, 7.6vw, 34px)",
+      fontWeight: "800",
+      letterSpacing: "-0.04em",
+      lineHeight: "1.18",
+      textAlign: "center",
+      wordBreak: "keep-all",
+      // 쉼표에서 줄을 바꾼다: 앞줄이 깔아 두고 뒷줄("또 꼬였다")이 친다
+      whiteSpace: "pre-line",
+      transform: shift,
+    });
+    line.textContent = text.replace(", ", ",\n");
+    this.line = line;
+    if (REDUCED_MOTION) return;
+    line.animate(
+      [
+        { transform: `${shift} scale(.5)`, opacity: 0 },
+        { transform: `${shift} scale(1.08)`, opacity: 1, offset: 0.6 },
+        { transform: `${shift} scale(1)`, opacity: 1 },
+      ],
+      { duration: 320, easing: "ease-out" },
+    );
+  }
+
+  /** 끝의 한 줄을 거둔다 */
+  hush() {
+    this.line?.remove();
+    this.line = null;
   }
 
   /** 손짓: center 둘레를 빙빙 돈다(이어폰 감기) */
@@ -133,6 +202,7 @@ export class Hud {
 
   /** 낮고 넓은 화면에서는 위의 판과 안내 글을 왼쪽으로 비켜 준다 — 가운데 두면 사람의 머리와 판을 가린다 */
   stepAside(isLow: boolean) {
+    this.isLow = isLow;
     const { pill, tip } = this.frame;
     pill.style.left = isLow ? "calc(68px + env(safe-area-inset-left))" : "50%";
     pill.style.transform = isLow ? "none" : "translateX(-50%)";
@@ -145,8 +215,8 @@ export class Hud {
     tip.style.padding = isLow ? "10px 14px" : "13px 20px";
   }
 
-  /** 한마디를 그 자리(px)에 띄운다: "깔끔!" 같은 것 */
-  pop(text: string, at: Spot) {
+  /** 한마디를 그 자리(px)에 띄운다: "깔끔!" 같은 것. ms 는 떠 있는 시간 */
+  pop(text: string, at: Spot, ms = 900) {
     const chip = add(this.frame.root, "span", {
       position: "absolute",
       left: `${at.x}px`,
@@ -170,7 +240,7 @@ export class Hud {
         { transform: `translate(-50%, ${rise * 0.7}px) scale(1)`, opacity: 1, offset: 0.75 },
         { transform: `translate(-50%, ${rise}px) scale(.9)`, opacity: 0 },
       ],
-      { duration: 900, easing: "ease-out" },
+      { duration: ms, easing: "ease-out" },
     );
     show.onfinish = () => chip.remove();
     show.oncancel = () => chip.remove();
@@ -180,10 +250,12 @@ export class Hud {
   clear() {
     this.frame.clear();
     this.hideDemo();
+    this.hush();
   }
 
   dispose() {
     this.hideDemo();
+    this.hush();
     this.frame.dispose();
   }
 

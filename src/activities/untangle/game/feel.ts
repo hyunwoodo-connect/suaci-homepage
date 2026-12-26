@@ -9,7 +9,7 @@ import { KNOTS } from "./knots";
 import { LOOKS, SPARK } from "./palette";
 import type { Paw } from "./paw";
 import type { Round, RoundEvent } from "./round";
-import { WIND_TURNS } from "./rules";
+import { CAT_X, CAT_Y, WIND_TURNS } from "./rules";
 import type { Sparkles } from "./sparkles";
 import type { Stage } from "./stage";
 import type { Strings } from "./strings";
@@ -123,15 +123,18 @@ export class Feel {
       case "hint":
         sounds.play("tidy", 2);
         break;
+      case "spot":
+        sounds.play("tidy", 1.5);
+        break;
       case "tell":
-        paw.tell();
-        sounds.play("meow");
+        this.told();
         break;
       case "swat":
         this.swatted(event.beads);
         break;
       case "shoo":
         paw.leave();
+        if (event.isChased) this.chased();
         break;
       case "wind":
         hud.setDone(KNOTS.length);
@@ -196,6 +199,27 @@ export class Feel {
     const at = stage.project(0, 0.2, 0),
       text = streak >= 2 ? `깔끔! ×${streak}` : "깔끔!";
     hud.pop(text, at);
+  }
+
+  // 고양이가 발을 내밀었다: 무엇을 하면 되는지 발 옆에 써 준다
+  private told() {
+    const { paw, sounds, stage, hud } = this.parts;
+    paw.tell();
+    sounds.play("meow");
+    const at = stage.project(CAT_X, 0.3, CAT_Y);
+    hud.pop("발을 톡!", at, 1900);
+  }
+
+  // 발을 눌러 고양이를 쫓았다
+  private chased() {
+    const { sounds, stage, hud } = this.parts;
+    sounds.play("meow", 1.5);
+    sounds.play("pin", 1.3);
+    this.sparkle(CAT_X, CAT_Y, 10, SPARK, 1.4);
+    buzz(14);
+    this.cheerLeft = CHEER_SECONDS * 0.6;
+    const at = stage.project(CAT_X, 0.3, CAT_Y);
+    hud.pop("저리 가!", at);
   }
 
   private swatted(beads: readonly number[]) {

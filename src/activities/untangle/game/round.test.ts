@@ -3,8 +3,21 @@ import { describe, expect, it } from "vitest";
 import { UNTANGLE_GOAL } from "../goal";
 import { KNOTS } from "./knots";
 import type { Round, RoundEvent } from "./round";
-import { dragTo, grabAt, release, resetClock, spin, startRound, stepRound } from "./round";
-import { CAT_SWAT_AT, DEAL_SECONDS, HINT_FIRST, WIND_RATE, WIND_TURNS } from "./rules";
+import { dragTo, grabAt, release, resetClock, shooCat, spin, startRound, stepRound } from "./round";
+import {
+  CAT_SWAT_AT,
+  CAT_TELL_AT,
+  DEAL_GRAB,
+  DEAL_SECONDS,
+  HINT_FIRST,
+  HINT_LOST,
+  SNAP_SECONDS,
+  SPOT_FIRST,
+  SPOT_LOST,
+  WIND_INTRO,
+  WIND_RATE,
+  WIND_TURNS,
+} from "./rules";
 import { fewestToRestore } from "./shuffle";
 
 const DT = 1 / 30;
@@ -24,7 +37,7 @@ function move(round: Round, bead: number, x: number, y: number, seen: RoundEvent
   grabAt(round, round.beads[bead].x, round.beads[bead].y);
   dragTo(round, x, y);
   release(round);
-  return pass(round, 1.2, seen);
+  return pass(round, 0.4, seen);
 }
 
 // 지금 줄을 가장 적게 옮겨 푼다
@@ -50,11 +63,32 @@ describe("꼬인 하루의 한 판", () => {
     expect(UNTANGLE_GOAL.count).toBe(KNOTS.length + 1);
   });
 
-  it("줄이 다 쏟아져야 만질 수 있다", () => {
+  it("줄이 쏟아지는 중에도 구슬이 나오면 바로 집힌다 — 다시 시작하고 1초 안에 줄을 집는다", () => {
     const round = startRound(7);
     expect(grabAt(round, round.beads[0].x, round.beads[0].y)).toBe(-1);
-    pass(round, DEAL_SECONDS + 0.1);
+    pass(round, DEAL_GRAB + DT);
+    expect(round.phase).toBe("deal");
+    expect(grabAt(round, round.beads[0].x, round.beads[0].y)).toBe(0);
     expect(round.phase).toBe("play");
+    expect(DEAL_GRAB).toBeLessThan(0.5);
+
+    const idle = startRound(7);
+    pass(idle, DEAL_SECONDS + 0.1);
+    expect(idle.phase).toBe("play");
+  });
+
+  it("줄이 풀리고 다음 줄을 집을 수 있기까지 1초가 안 걸린다", () => {
+    const round = startRound(11);
+    solve(round);
+    expect(round.phase).toBe("snap");
+    let waited = 0;
+    while (grabAt(round, round.beads[0].x, round.beads[0].y) < 0 && waited < 5) {
+      pass(round, DT);
+      waited += DT;
+    }
+    expect(round.stageAt).toBe(1);
+    expect(waited).toBeLessThan(1);
+    expect(SNAP_SECONDS + DEAL_GRAB).toBeLessThan(1);
   });
 
   it("겹친 데를 다 없애고 손을 떼면 줄이 풀리고 다음 줄이 나온다", () => {
@@ -102,17 +136,51 @@ describe("꼬인 하루의 한 판", () => {
     expect(round.beads[pin].y).toBe(before.y);
   });
 
-  it("가만히 있으면 옮기면 좋은 구슬과 자리를 알려 준다", () => {
+  it("가만히 있으면 먼저 옮기면 좋은 구슬만 반짝이고, 더 있어야 놓을 자리가 보인다", () => {
     const round = startRound(5);
     pass(round, DEAL_SECONDS + 0.1);
+    pass(round, HINT_FIRST - 0.5);
     expect(round.hint).toBeNull();
-    const seen = pass(round, HINT_FIRST + 0.5);
+    const seen = pass(round, 1);
     expect(types(seen)).toContain("hint");
+    expect(types(seen)).not.toContain("spot");
     const { hint } = round;
     expect(hint).not.toBeNull();
     if (!hint) return;
+    expect(hint.isPlaced).toBe(false);
     expect(fewestToRestore(round.knot, round.homes, round.beads)).toContain(hint.bead);
     expect(hint.x).toBe(round.homes[hint.bead].x);
+    const later = pass(round, SPOT_FIRST);
+    expect(types(later)).toContain("spot");
+    expect(hint.isPlaced).toBe(true);
+  });
+
+  it("자리가 보이기 전에는 그 근처에 놓아도 붙여 주지 않는다", () => {
+    const round = startRound(5);
+    pass(round, DEAL_SECONDS + 0.1);
+    pass(round, HINT_FIRST + 0.5);
+    const { hint } = round;
+    if (!hint) throw new Error("반짝임이 없다");
+    const near = hint.x + 0.06;
+    move(round, hint.bead, near, hint.y);
+    expect(round.beads[hint.bead].x).toBeCloseTo(near, 5);
+  });
+
+  it("필요한 것보다 많이 옮기고도 못 푼 손에게는 반짝임이 빨리, 자리까지 온다", () => {
+    const round = startRound(5);
+    pass(round, DEAL_SECONDS + 0.1);
+    // 줄을 풀지 않는 헛손질: 풀 구슬을 제자리가 아닌 곳으로 옮겼다 되돌린다
+    const [bead] = fewestToRestore(round.knot, round.homes, round.beads),
+      { x, y } = round.beads[bead];
+    for (let i = 0; i <= round.par; i += 1) {
+      const side = i % 2 === 0 ? 0.06 : 0;
+      move(round, bead, x + side, y);
+    }
+    expect(round.stageMoves).toBeGreaterThan(round.par);
+    expect(round.phase).toBe("play");
+    const seen = pass(round, HINT_LOST + SPOT_LOST + 0.2);
+    expect(types(seen)).toContain("spot");
+    expect(HINT_LOST + SPOT_LOST).toBeLessThan(HINT_FIRST);
   });
 
   it("마지막 줄에서 꾸물대면 고양이가 예고하고 친다. 그 전에 풀면 그냥 간다", () => {
@@ -127,6 +195,20 @@ describe("꼬인 하루의 한 판", () => {
     expect(order).toContain("tell");
     expect(order.indexOf("swat")).toBeGreaterThan(order.indexOf("tell"));
     expect(slow.swats).toBeGreaterThan(0);
+
+    // 내민 발을 쫓으면 치지 않는다. 발을 내밀기 전에는 쫓을 것이 없다
+    const guard = startRound(9);
+    for (let i = 0; i < KNOTS.length - 1; i += 1) {
+      solve(guard);
+      untilNext(guard);
+    }
+    pass(guard, DEAL_SECONDS + 0.1);
+    expect(shooCat(guard)).toBe(false);
+    pass(guard, CAT_TELL_AT + 0.2);
+    expect(shooCat(guard)).toBe(true);
+    const after = pass(guard, CAT_SWAT_AT);
+    expect(types(after)).not.toContain("swat");
+    expect(guard.swats).toBe(0);
 
     const quick = startRound(9);
     for (let i = 0; i < KNOTS.length - 1; i += 1) {
@@ -169,6 +251,27 @@ describe("꼬인 하루의 한 판", () => {
     }
     const floor = WIND_TURNS / WIND_RATE;
     expect(round.time - from).toBeGreaterThanOrEqual(floor);
+  });
+
+  it("빨리 돌리면 빨리 감긴다", () => {
+    const timeAt = (whirl: number) => {
+      const round = startRound(21);
+      for (let i = 0; i < KNOTS.length; i += 1) {
+        solve(round);
+        untilNext(round);
+      }
+      pass(round, WIND_INTRO);
+      const from = round.time;
+      for (let t = 0; t < 30 && round.phase === "wind"; t += DT) {
+        spin(round, whirl * DT);
+        pass(round, DT);
+      }
+      return round.time - from;
+    };
+    const slow = timeAt(1.2),
+      quick = timeAt(3.6);
+    expect(quick).toBeLessThan(slow * 0.4);
+    expect(quick).toBeLessThan(2.5);
   });
 
   it("손대지 않으면, 한 번만 건드리고 말면 영영 깨지 못한다", () => {

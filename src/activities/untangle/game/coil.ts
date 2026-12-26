@@ -5,6 +5,7 @@ import { ease } from "@/lib/avatar/motion";
 import { swing } from "./maths";
 import { HINT, LOOKS } from "./palette";
 import { WIND_INTRO, WIND_TURNS } from "./rules";
+import { WAD_REST, disposeShapes, earbud, tangled } from "./wad";
 
 // 마지막의 이어폰: 탁자에 길게 늘어져 있다가, 손이 돌리는 만큼 가운데로 돌돌 감긴다. 다 감기면 주머니로 가고 — 꼬여서 나온다
 
@@ -17,7 +18,7 @@ const INNER = 0.09,
   TAIL = 1.9;
 /** 감기는 가운데(판 위) */
 const HUB_Y = -0.12;
-const THICK = 0.014;
+const THICK = 0.011;
 /** 한 바퀴와 반의반 바퀴(라디안) · 감은 정도를 보이는 띠의 칸 수 */
 const FULL_TURN = Math.PI * 2,
   QUARTER_TURN = Math.PI / 2,
@@ -27,16 +28,17 @@ const ARRIVE_SECONDS = WIND_INTRO * 0.7,
   FLY_SECONDS = 0.55;
 /** 주머니(탁자 뒤 사람의 허리께)와, 꼬인 것이 튀어나와 떨어지는 자리 */
 const POCKET = new THREE.Vector3(0.22, 0.12, -0.86),
-  LANDING = new THREE.Vector3(0.02, 0.17, -0.05);
+  LANDING = new THREE.Vector3(0, WAD_REST, 0.02);
 
 /** 감기는 이어폰 */
 export class Coil {
   readonly root = new THREE.Group();
   private readonly reel = new THREE.Group();
   private readonly cord: THREE.InstancedMesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;
-  private readonly buds: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>[] = [];
+  private readonly buds: THREE.Group[] = [];
+  private readonly silver: THREE.MeshStandardMaterial;
   private readonly gauge: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
-  private readonly mess: THREE.Mesh<THREE.TubeGeometry, THREE.MeshStandardMaterial>;
+  private readonly mess: THREE.Group;
   private shownTurns = 0;
   private time = 0;
   /** 주머니로 간 정도 · 꼬인 것이 나온 뒤 흐른 시간(음수면 아직) */
@@ -61,10 +63,13 @@ export class Coil {
     this.cord = new THREE.InstancedMesh(tube, white, PIECES);
     this.cord.castShadow = true;
     this.cord.frustumCulled = false;
-    const ball = new THREE.SphereGeometry(0.04, 18, 14);
+    this.silver = new THREE.MeshStandardMaterial({
+      color: "#9aa3bd",
+      roughness: 0.35,
+      metalness: 0.7,
+    });
     for (let i = 0; i < 2; i += 1) {
-      const bud = new THREE.Mesh(ball, white);
-      bud.castShadow = true;
+      const bud = earbud(white, this.silver);
       this.buds.push(bud);
     }
     const lime = new THREE.MeshBasicMaterial({
@@ -80,9 +85,7 @@ export class Coil {
     this.gauge = new THREE.Mesh(band, lime);
     this.gauge.rotation.x = -Math.PI / 2;
     this.gauge.position.set(0, 0.004, HUB_Y);
-    const tangle = scribble();
-    this.mess = new THREE.Mesh(tangle, white);
-    this.mess.castShadow = true;
+    this.mess = tangled(white, this.silver);
     this.mess.visible = false;
     this.reel.add(this.cord, ...this.buds);
     this.root.add(this.reel, this.gauge, this.mess);
@@ -146,10 +149,11 @@ export class Coil {
     this.cord.geometry.dispose();
     this.cord.material.dispose();
     this.cord.dispose();
-    this.buds[0].geometry.dispose();
+    for (const bud of this.buds) disposeShapes(bud);
+    disposeShapes(this.mess);
+    this.silver.dispose();
     this.gauge.geometry.dispose();
     this.gauge.material.dispose();
-    this.mess.geometry.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */
@@ -195,12 +199,13 @@ export class Coil {
       here.copy(next);
     }
     this.cord.instanceMatrix.needsUpdate = true;
-    // 줄의 끝에 이어폰 두 알
+    // 줄의 끝에 이어폰 두 알(대가 줄 쪽을 본다)
     this.buds.forEach((bud, i) => {
       const side = i === 0 ? -1 : 1,
-        x = here.x + side * 0.045,
-        z = here.z + 0.03;
-      bud.position.set(x, 0.04, z);
+        x = here.x + side * 0.05,
+        z = here.z + 0.06;
+      bud.position.set(x, 0.03, z);
+      bud.rotation.y = side * -0.5;
     });
   }
 
@@ -228,28 +233,11 @@ export class Coil {
       tumble = this.popped * (1 - t),
       rollX = tumble * 5,
       rollY = tumble * 3,
-      grown = 0.6 + 0.8 * t;
+      grown = 0.5 + 0.5 * t;
     this.mess.position.lerpVectors(POCKET, LANDING, t);
     this.mess.position.y += arc + bounce;
-    this.mess.rotation.set(rollX, rollY, 0.3);
+    // 떨어지고 나면 반듯이 놓인다 — 두 알이 탁자에 닿아 있어야 이어폰으로 읽힌다
+    this.mess.rotation.set(rollX, rollY, 0);
     this.mess.scale.setScalar(grown);
   }
-}
-
-/* ─── 내부 ─────────────────────────── */
-
-// 엉망으로 꼬인 줄 한 뭉치(늘 같은 모양)
-function scribble(): THREE.TubeGeometry {
-  const knots: THREE.Vector3[] = [];
-  for (let i = 0; i < 26; i += 1) {
-    const a = i * 2.4,
-      r = 0.07 + 0.04 * swing(i, 3.1),
-      x = Math.cos(a) * r,
-      y = swing(i, 1.7, 0.6) * 0.07,
-      z = Math.sin(a) * r,
-      knot = new THREE.Vector3(x, y, z);
-    knots.push(knot);
-  }
-  const path = new THREE.CatmullRomCurve3(knots, false, "catmullrom", 0.6);
-  return new THREE.TubeGeometry(path, 220, THICK, 8, false);
 }

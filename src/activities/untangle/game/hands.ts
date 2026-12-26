@@ -1,29 +1,31 @@
-import type { Coil } from "./coil";
 import { Controls } from "./controls";
+import { Crank } from "./crank";
 import type { Point } from "./geometry";
 import { gapOf } from "./maths";
 import type { Round } from "./round";
-import { dragTo, grabAt, release, spin } from "./round";
+import { canGrab, dragTo, grabAt, release, shooCat, spin } from "./round";
+import { CAT_REACH, CAT_X, CAT_Y } from "./rules";
 import type { Stage } from "./stage";
 
 // 손이 하는 일: 누른 자리의 구슬을 집어 끌고, 이어폰을 빙빙 감는다. 화면의 자리(px)를 판 위의 자리로 바꿔 판정에 넘긴다
 
-/** 끄는 구슬은 손가락보다 이만큼 위에 보인다(px) — 손가락에 가려지지 않게. 이만큼 끈 뒤부터, 이 시간에 걸쳐 띄운다 */
-const FINGER_LIFT = 46,
-  LIFT_AFTER = 6,
-  LIFT_SECONDS = 0.12;
+/** 집은 구슬은 손가락보다 이만큼 위에 보인다(px) — 집자마자, 이 시간에 걸쳐 띄운다. 손가락에 가려지지 않게 */
+const FINGER_LIFT = 60,
+  LIFT_SECONDS = 0.1;
+/** 이만큼도 안 움직이고(px) 이 시간 안에(초) 뗀 것은 톡 건드린 것이다 — 구슬을 제자리에 돌려놓는다 */
+const TAP_SLOP = 6,
+  TAP_SECONDS = 0.25;
 /** 화살표 키로 구슬을 옮기는 빠르기(m/초) · 키를 누르고 있을 때 감기는 빠르기(바퀴/초) */
 const KEY_SPEED = 1.1,
-  KEY_WIND = 2;
-/** 감는 손짓으로 치지 않는 가운데 둘레(px) — 가운데에서는 각이 마구 뛴다 */
-const HUB_DEAD = 18;
-
+  KEY_WIND = 2.5;
 /** 손이 알아야 하는 것 */
 export interface HandsHost {
   /** 지금의 판 */
   round(): Round;
-  /** 손길이 왔다. 판을 만져도 되면 true(첫 손길이면 시계를 켜고, 끝 연출 중이면 넘긴다) */
+  /** 손길이 왔다. 판을 만져도 되면 true(끝 연출 중이면 넘긴다) */
   touch(): boolean;
+  /** 구슬을 집었다(처음 집을 때 시계가 켜진다) */
+  grabbed(): void;
 }
 
 /** 손 */
@@ -33,16 +35,19 @@ export class Hands {
   private readonly controls: Controls;
   /** 누르고 있는 자리(px)와 처음 누른 자리 */
   private readonly finger = { x: 0, y: 0, downX: 0, downY: 0, isDown: false, isTouch: false };
-  /** 끌기 시작한 뒤 흐른 시간(구슬을 손가락 위로 띄우는 정도). 음수면 아직 끌지 않았다 */
+  /** 구슬을 집은 뒤 흐른 시간(구슬을 손가락 위로 띄우는 정도). 음수면 손가락으로 든 것이 없다 */
   private dragged = -1;
-  private lastAngle: number | null = null;
+  /** 누른 채로 조금이라도 끌었나 */
+  private hasMoved = false;
+  /** 아직 집을 수 없을 때 눌렀다 — 누르고 있으면 집을 수 있게 되자마자 집는다 */
+  private isWaiting = false;
+  private readonly crank = new Crank();
   /** 키보드로 집을 다음 구슬 */
   private keyBead = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
     private readonly stage: Stage,
-    private readonly coil: Coil,
     private readonly host: HandsHost,
   ) {
     this.controls = new Controls(canvas, {
@@ -57,7 +62,7 @@ export class Hands {
   reset() {
     this.finger.isDown = false;
     this.dragged = -1;
-    this.lastAngle = null;
+    this.isWaiting = false;
     this.keyBead = 0;
   }
 
@@ -67,15 +72,12 @@ export class Hands {
       round = this.host.round();
     const turns = KEY_WIND * dt;
     if (round.phase === "wind" && controls.isKeyHeld) spin(round, turns);
+    if (finger.isDown && this.isWaiting && canGrab(round)) this.grab(round);
     if (round.held < 0) return;
     const bead = round.beads[round.held];
     if (finger.isDown && this.dragged >= 0) {
       this.dragged += dt;
-      // 손가락으로 끌 때는 구슬을 손가락 위로 띄운다(마우스는 가리지 않으니 그대로)
-      const progress = this.dragged / LIFT_SECONDS,
-        eased = Math.min(1, progress),
-        rise = finger.isTouch ? FINGER_LIFT * eased : 0,
-        aimY = finger.y - rise;
+      const aimY = finger.y - this.rise();
       if (this.stage.toBoard(finger.x, aimY, this.spot)) dragTo(round, this.spot.x, this.spot.y);
       return;
     }
@@ -98,13 +100,37 @@ export class Hands {
       round = this.host.round();
     Object.assign(finger, { x, y, downX: x, downY: y, isDown: true, isTouch });
     this.dragged = -1;
-    this.lastAngle = null;
-    if (round.phase === "wind") {
-      this.crank(x, y);
-      return;
-    }
-    if (!this.stage.toBoard(x, y, this.spot)) return;
-    grabAt(round, this.spot.x, this.spot.y);
+    this.hasMoved = false;
+    this.isWaiting = false;
+    this.crank.press(x, y);
+    if (round.phase === "wind" || !this.stage.toBoard(x, y, this.spot)) return;
+    // 내민 고양이 발을 누르면 쫓겨난다
+    const isOnPaw = gapOf(this.spot.x, this.spot.y, CAT_X, CAT_Y) < CAT_REACH;
+    if (isOnPaw && shooCat(round)) return;
+    if (canGrab(round)) this.grab(round);
+    else this.isWaiting = round.phase === "snap" || round.phase === "deal";
+  }
+
+  // 손가락이 있는 자리의 구슬을 집는다
+  private grab(round: Round) {
+    const { finger } = this;
+    this.isWaiting = false;
+    if (!this.stage.toBoard(finger.x, finger.y, this.spot)) return;
+    if (grabAt(round, this.spot.x, this.spot.y) < 0) return;
+    this.dragged = 0;
+    this.host.grabbed();
+  }
+
+  // 든 구슬을 손가락 위로 띄우는 높이(px). 마우스는 가리지 않으니 띄우지 않는다.
+  // 화면 맨 아래에서는 띄울 자리가 없다 — 바닥에 가까울수록 덜 띄워서 판의 앞쪽 끝에도 놓을 수 있게 한다
+  private rise(): number {
+    const { finger } = this;
+    if (!finger.isTouch) return 0;
+    const progress = this.dragged / LIFT_SECONDS,
+      eased = Math.min(1, progress),
+      room = this.stage.height - finger.y,
+      most = Math.max(0, room);
+    return Math.min(FINGER_LIFT, most) * eased;
   }
 
   private drag(x: number, y: number) {
@@ -112,15 +138,24 @@ export class Hands {
     if (!finger.isDown) return;
     finger.x = x;
     finger.y = y;
-    if (this.host.round().phase === "wind") this.crank(x, y);
-    const moved = gapOf(x, y, finger.downX, finger.downY);
-    if (this.dragged < 0 && moved > LIFT_AFTER) this.dragged = 0;
+    const round = this.host.round();
+    if (round.phase === "wind") {
+      const turns = this.crank.drag(x, y);
+      spin(round, turns);
+    }
+    if (gapOf(x, y, finger.downX, finger.downY) > TAP_SLOP) this.hasMoved = true;
   }
 
   private lift() {
-    this.finger.isDown = false;
-    this.lastAngle = null;
-    const round = this.host.round();
+    const { finger } = this,
+      round = this.host.round();
+    finger.isDown = false;
+    this.isWaiting = false;
+    const held = round.held >= 0 ? round.beads[round.held] : null;
+    // 톡 건드리기만 한 구슬은 (띄우느라 올라간 만큼) 제자리로 돌려놓는다
+    const isTap = this.dragged >= 0 && this.dragged < TAP_SECONDS && !this.hasMoved;
+    if (held && isTap) dragTo(round, held.fromX, held.fromY);
+    this.dragged = -1;
     release(round);
   }
 
@@ -128,7 +163,7 @@ export class Hands {
   private pick() {
     if (!this.host.touch()) return;
     const round = this.host.round();
-    if (round.phase !== "play") return;
+    if (shooCat(round) || !canGrab(round)) return;
     if (round.held >= 0) {
       release(round);
       return;
@@ -137,34 +172,8 @@ export class Hands {
       const bead = round.beads[this.keyBead % round.beads.length];
       this.keyBead += 1;
       if (bead.isPinned) continue;
-      grabAt(round, bead.x, bead.y);
+      if (grabAt(round, bead.x, bead.y) >= 0) this.host.grabbed();
       return;
     }
-  }
-
-  // 감는 손짓: 고리의 가운데를 두고 돈 각만큼 감긴다(어느 쪽으로 돌려도 된다)
-  private crank(x: number, y: number) {
-    const { hub } = this.coil,
-      center = this.stage.project(hub.x, hub.y, hub.z);
-    const dx = x - center.x,
-      dy = y - center.y;
-    const reach = Math.hypot(dx, dy);
-    if (reach < HUB_DEAD) {
-      this.lastAngle = null;
-      return;
-    }
-    const angle = Math.atan2(dy, dx),
-      before = this.lastAngle;
-    this.lastAngle = angle;
-    if (before === null) return;
-    const raw = angle - before,
-      sin = Math.sin(raw),
-      cos = Math.cos(raw),
-      wrapped = Math.atan2(sin, cos),
-      size = Math.abs(wrapped),
-      turned = Math.min(1, size),
-      turns = turned / (Math.PI * 2),
-      round = this.host.round();
-    spin(round, turns);
   }
 }

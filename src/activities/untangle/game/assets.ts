@@ -19,13 +19,14 @@ export const SOUNDS: SoundSet<SoundKey> = {
   bundle: BUNDLE,
   volumes: {
     grab: 0.5,
-    drop: 0.45,
+    // drop·meow 는 소리가 빽빽해서(평균 -13dB, 다른 것은 -26dB 안팎) 같은 값이면 훨씬 크게 들린다
+    drop: 0.26,
     tidy: 0.4,
     snag: 0.3,
     ting: 0.8,
     deal: 0.45,
     pin: 0.5,
-    meow: 0.6,
+    meow: 0.38,
     swat: 0.6,
     click: 0.35,
     win: 0.7,

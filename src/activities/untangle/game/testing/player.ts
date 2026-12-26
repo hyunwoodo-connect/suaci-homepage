@@ -1,6 +1,15 @@
-import { EDGE_PAD, HALF_H, HALF_W } from "../rules";
+import { CAT_TELL_AT, EDGE_PAD, HALF_H, HALF_W, WIND_INTRO } from "../rules";
 import type { Round } from "../round";
-import { dragTo, grabAt, release, resetClock, spin, startRound, stepRound } from "../round";
+import {
+  dragTo,
+  grabAt,
+  release,
+  resetClock,
+  shooCat,
+  spin,
+  startRound,
+  stepRound,
+} from "../round";
 import { fewestToRestore, seeded } from "../shuffle";
 
 // 사람 흉내와 기계. 판정(round)을 진짜 손처럼 집고 끌고 놓아서 한 판을 끝까지 돈다 — 한 판이 얼마나 걸리는지 재는 데 쓴다
@@ -22,6 +31,8 @@ export interface Player {
   /** 감으라는 것을 알아채기까지(초) · 돌리는 빠르기(바퀴/초) */
   notice: number;
   whirl: number;
+  /** 고양이 발을 보고 쫓기까지 걸리는 시간(초). 음수면 쫓을 줄 모른다 */
+  shoo: number;
 }
 
 /** 잘하는 사람, 보통 사람, 서툰 사람 */
@@ -32,8 +43,9 @@ export const SKILLED: Player = {
     heed: 1,
     slop: 0.02,
     hand: 2.6,
-    notice: 0.4,
-    whirl: 2.2,
+    notice: 0.3,
+    whirl: 3,
+    shoo: 0.5,
   },
   CASUAL: Player = {
     parse: 0.8,
@@ -42,8 +54,9 @@ export const SKILLED: Player = {
     heed: 0.9,
     slop: 0.035,
     hand: 1.8,
-    notice: 0.9,
-    whirl: 1.6,
+    notice: 0.8,
+    whirl: 2,
+    shoo: 1.2,
   },
   CLUMSY: Player = {
     parse: 1.4,
@@ -53,7 +66,8 @@ export const SKILLED: Player = {
     slop: 0.05,
     hand: 1.2,
     notice: 1.6,
-    whirl: 1.1,
+    whirl: 1.2,
+    shoo: -1,
   };
 
 /** 한 판의 결과 */
@@ -84,13 +98,15 @@ export function playHuman(player: Player, seed: number, limit = 240): Played {
     round.events.length = 0;
     if (round.phase === "deal" || round.phase === "snap") watched += DT;
     if (round.phase === "wind") {
-      if (round.phaseTime > 1.2 + player.notice) spin(round, player.whirl * DT);
+      if (round.phaseTime > WIND_INTRO + player.notice) spin(round, player.whirl * DT);
     } else if (round.phase === "play") {
       if (stage !== round.stageAt) {
         stage = round.stageAt;
         wait = player.parse * (0.7 + rand() * 0.6);
         target = null;
       }
+      const isCatDue = player.shoo >= 0 && round.stageTime >= CAT_TELL_AT + player.shoo;
+      if (isCatDue) shooCat(round);
       if (round.held < 0 && !target) {
         wait -= DT;
         if (wait <= 0 && round.crossings > 0) {
@@ -100,7 +116,7 @@ export function playHuman(player: Player, seed: number, limit = 240): Played {
             finger = { x: round.beads[move.bead].x, y: round.beads[move.bead].y };
           }
           // 반짝이는 대로 옮길 때는 생각할 것이 적다
-          const size = (0.6 + round.beads.length * 0.08) * (round.hint ? 0.45 : 1);
+          const size = (0.6 + round.beads.length * 0.08) * (round.hint?.isPlaced ? 0.45 : 1);
           wait = player.think * size * (0.6 + rand() * 0.8);
         }
       } else if (target) {
@@ -128,6 +144,38 @@ export function playHuman(player: Player, seed: number, limit = 240): Played {
     swats: round.swats,
     helped: round.helped,
     watched,
+    stage: round.stageAt,
+  };
+}
+
+/** 고리만 따라가는 손: 스스로는 아무것도 풀지 않고, 놓을 자리가 보일 때만 그대로 옮긴다 */
+export function playFollower(seed: number, limit = 400): Played {
+  const lazy: Player = { ...CASUAL, wit: 0, heed: 1, shoo: -1 },
+    round = startRound(seed);
+  runDeal(round);
+  let rest = 0;
+  while (round.phase !== "done" && round.time < limit) {
+    round.events.length = 0;
+    rest -= DT;
+    if (round.phase === "wind" && round.phaseTime > WIND_INTRO + lazy.notice)
+      spin(round, lazy.whirl * DT);
+    const { hint } = round;
+    if (round.phase === "play" && hint?.isPlaced && round.held < 0 && rest <= 0) {
+      grabAt(round, round.beads[hint.bead].x, round.beads[hint.bead].y);
+      dragTo(round, hint.x, hint.y);
+      release(round);
+      // 보고 집어 옮기는 데 걸리는 시간
+      rest = 0.9;
+    }
+    stepRound(round, DT);
+  }
+  return {
+    seconds: round.time,
+    isCleared: round.phase === "done",
+    moves: round.moves,
+    swats: round.swats,
+    helped: round.helped,
+    watched: 0,
     stage: round.stageAt,
   };
 }
@@ -221,7 +269,10 @@ function runDeal(round: Round) {
 function choose(round: Round, player: Player, rand: () => number) {
   const { hint, beads, homes } = round;
   const noise = () => (rand() * 2 - 1) * player.slop;
-  if (hint && rand() < player.heed)
+  if (hint?.isPlaced && rand() < player.heed)
+    return { bead: hint.bead, x: hint.x + noise(), y: hint.y + noise() };
+  // 구슬만 반짝일 때: 어느 구슬인지는 알지만 어디에 놓을지는 스스로 찾는다
+  if (hint && rand() < player.heed * player.wit)
     return { bead: hint.bead, x: hint.x + noise(), y: hint.y + noise() };
   const due = fewestToRestore(round.knot, homes, beads);
   if (due.length > 0 && rand() < player.wit) {

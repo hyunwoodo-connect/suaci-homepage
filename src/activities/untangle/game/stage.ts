@@ -11,14 +11,17 @@ import { BEAD_RADIUS, HALF_H, HALF_W } from "./rules";
 // 그리는 틀: 렌더러·장면·카메라·빛. 카메라는 책상 앞 위에서 살짝 비스듬히 내려다본다 — 탁자 뒤에 선 사람까지 한 화면에.
 // 판의 한 점(x, y)은 세계의 (x, 0, y) 다: 탁자 위가 높이 0 이고 +z 가 내 쪽
 
-/** 화각 · 내려다보는 각(라디안) · 카메라가 보는 자리 */
+/** 화각 · 내려다보는 각(라디안): 세로 화면 · 낮은 화면 — 낮은 화면은 더 위에서 봐야 판이 크게 담긴다 · 카메라가 보는 자리 */
 const FOV = 36,
-  PITCH = 0.8,
+  PITCH = 0.9,
+  PITCH_LOW = 1.12,
   AIM = new THREE.Vector3(0, 0.18, -0.2);
-/** 화면에 다 들어와야 하는 것: 판의 네 귀(옆과 앞으로 조금 더)와 탁자 뒤에 선 사람의 머리 */
-const SIDE = HALF_W + 0.1,
+/** 화면에 다 들어와야 하는 것: 판의 네 귀(옆과 앞으로 조금 더)와 탁자 뒤에 선 사람의 얼굴.
+ * 머리 꼭대기는 잘려도 된다 — 그만큼 판이 커진다. 낮은 화면에서는 턱까지만 담는다 */
+const SIDE = HALF_W - 0.01,
   FRONT = HALF_H + 0.09,
-  HEAD = new THREE.Vector3(0, 1.36, -1.08),
+  HEAD = new THREE.Vector3(0, 1.1, -1.08),
+  HEAD_LOW = 0.62,
   HEAD_HALF = 0.32;
 /** 위와 아래에 비워 두는 자리(px): 세로 화면은 위의 판과 아래 안내 글, 낮은 화면은 둘 다 옆으로 비켜 있다 */
 const TOP_ROOM = 70,
@@ -45,6 +48,8 @@ export class Stage {
   private readonly hit = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
   private distance = 4;
+  private pitch = PITCH;
+  private headHigh = HEAD.y;
   /** 위아래로 옮겨 담는 양(px) */
   private shift = 0;
   /** 흔들림(용수철로 돌아온다)과 다가감 */
@@ -92,6 +97,11 @@ export class Stage {
     return height < LOW_HEIGHT;
   }
 
+  /** 화면의 높이(px) */
+  get height(): number {
+    return this.canvas.clientHeight || innerHeight;
+  }
+
   /** 캔버스 크기에 맞춰, 판과 사람이 다 들어오는 가장 가까운 자리를 찾는다 */
   resize() {
     const width = this.canvas.clientWidth || innerWidth,
@@ -101,6 +111,8 @@ export class Stage {
     camera.aspect = width / height;
     camera.clearViewOffset();
     camera.updateProjectionMatrix();
+    this.pitch = this.isLow ? PITCH_LOW : PITCH;
+    this.headHigh = this.isLow ? HEAD_LOW : HEAD.y;
     const top = this.isLow ? LOW_ROOM : TOP_ROOM,
       bottom = this.isLow ? LOW_ROOM : BOTTOM_ROOM,
       room = (height - top - bottom) / height;
@@ -202,14 +214,14 @@ export class Stage {
         ear = HEAD.x + HEAD_HALF * side;
       see(edge, 0, FRONT);
       see(edge, 0, -HALF_H);
-      see(ear, HEAD.y, HEAD.z);
+      see(ear, this.headHigh, HEAD.z);
     }
     return { low, high, wide };
   }
 
   private aimFrom(distance: number, x: number, y: number) {
-    const rise = Math.sin(PITCH) * distance,
-      back = Math.cos(PITCH) * distance;
+    const rise = Math.sin(this.pitch) * distance,
+      back = Math.cos(this.pitch) * distance;
     const aimX = AIM.x + x,
       aimY = AIM.y + y,
       eyeY = aimY + rise,

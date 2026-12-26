@@ -22,10 +22,10 @@ const LIFT = 0.095,
   TIE = BEAD_RADIUS * 0.8;
 /** 구슬이 쏟아져 나오는 자리(탁자 뒤 사람의 두 손)와, 하나씩 떨어지는 틈(초) */
 const SPILL = new THREE.Vector3(0, 0.62, -0.74),
-  SPILL_GAP = 0.075,
-  SPILL_FROM = 0.12;
+  SPILL_GAP = 0.018,
+  SPILL_FROM = 0;
 /** 풀린 줄이 모여 떠오르기 시작하는 때와 사라지는 때(펴진 뒤, 초) */
-const GATHER_FROM = 0.78,
+const GATHER_FROM = 0.4,
   GATHER_TO = SNAP_SECONDS - 0.12;
 /** 겹친 자리의 불꽃은 많아야 이만큼 그린다 · 불꽃이 뜨는 높이 */
 const MOST_SPARKS = 24,
@@ -75,6 +75,7 @@ export class Strings {
   private readonly clean = new THREE.Color();
   private readonly snag = new THREE.Color(SNAG);
   private readonly white = new THREE.Color("#ffffff");
+  private readonly lime = new THREE.Color(HINT);
   private readonly meet: Point = { x: 0, y: 0 };
 
   constructor() {
@@ -203,23 +204,24 @@ export class Strings {
       const view = this.views[i],
         { spot } = view;
       view.pop += (0 - view.pop) * ease(9, dt);
-      if (view.wait > 0) {
+      const isHeld = i === round.held,
+        isInAir = isHeld || bead.isGliding;
+      // 쏟아지는 중에 집힌 구슬은 차례를 기다리지 않는다
+      if (view.wait > 0 && !isHeld) {
         view.wait -= dt;
         return;
       }
-      const isHeld = i === round.held,
-        isInAir = isHeld || bead.isGliding;
-      // 쏟아지는 동안은 천천히 포물선으로, 그 뒤에는 판정의 자리를 바짝 따라간다
-      const isSpilling = round.phase === "deal" && round.phaseTime < DEAL_SECONDS - 0.2;
-      const rate = isSpilling ? 9 : 40,
+      // 쏟아지는 동안은 포물선으로, 그 뒤에는 판정의 자리를 바짝 따라간다
+      const isSpilling = round.phase === "deal" && round.phaseTime < DEAL_SECONDS - 0.15;
+      const rate = isSpilling ? 14 : 40,
         goalX = bead.x + (SPILL.x - bead.x) * gather,
         goalZ = bead.y + (SPILL.z - bead.y) * gather,
         goalY = (isInAir ? LIFT : 0) + SPILL.y * gather;
       spot.x += (goalX - spot.x) * ease(rate, dt);
       spot.z += (goalZ - spot.z) * ease(rate, dt);
       // 높이는 용수철: 내려놓으면 톡 튄다
-      const stiff = isSpilling ? 120 : 380,
-        damp = isSpilling ? 11 : 24;
+      const stiff = isSpilling ? 260 : 380,
+        damp = isSpilling ? 17 : 24;
       view.rise += (stiff * (goalY - spot.y) - damp * view.rise) * dt;
       spot.y += view.rise * dt;
       if (spot.y < 0 && gather === 0) {
@@ -262,17 +264,29 @@ export class Strings {
       // 구슬 밑의 불빛
       const glow = (0.05 + 0.17 * view.lit) * shrink * (spot.y > 0.3 ? 0 : 1),
         wide = BEAD_RADIUS * (1.9 + 0.5 * view.lit + view.pop);
-      size.set(wide, 1, wide);
+      // 옮기면 좋은 구슬은 밑의 불빛이 라임빛으로 크게 뛴다(멈춘 화면에서도 어느 구슬인지 보인다)
+      const beat = 1.3 + 0.2 * swing(this.time, 11),
+        spread = isHinted ? wide * beat : wide;
+      size.set(spread, 1, spread);
       this.here.set(spot.x, 0.004, spot.z);
       matrix.compose(this.here, turn, size);
       this.halos.setMatrixAt(i, matrix);
-      tint.copy(view.color).multiplyScalar(glow);
+      if (isHinted) tint.copy(this.lime).multiplyScalar(0.55);
+      else tint.copy(view.color).multiplyScalar(glow);
       this.halos.setColorAt(i, tint);
       if (!bead.isPinned) return;
-      size.setScalar(shrink);
+      // 못 박힌 구슬: 위에는 못대가리, 밑에는 탁자에 박힌 쇠 받침 — 색을 못 봐도 모양으로 안다
+      const head = shrink * 1.25;
+      size.setScalar(head);
       const crown = y + BEAD_RADIUS * grown;
       this.here.set(spot.x, crown, spot.z);
       matrix.compose(this.here, turn, size);
+      this.pins.setMatrixAt(pins, matrix);
+      const plate = shrink * 3.3;
+      size.set(plate, shrink, plate);
+      this.here.set(spot.x, 0.007, spot.z);
+      matrix.compose(this.here, turn, size);
+      pins += 1;
       this.pins.setMatrixAt(pins, matrix);
       pins += 1;
     });
@@ -378,7 +392,8 @@ export class Strings {
 
   private drawHint(round: Round) {
     const { hint } = round;
-    this.ring.visible = hint !== null && round.phase === "play";
+    // 처음에는 구슬만 반짝이고, 놓을 자리(고리)는 더 막혔을 때 보인다
+    this.ring.visible = hint !== null && hint.isPlaced && round.phase === "play";
     if (!hint) return;
     const pulse = 1 + 0.12 * swing(this.time, 6);
     this.ring.position.set(hint.x, 0.006, hint.y);
