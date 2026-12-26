@@ -13,8 +13,8 @@ import type { Dir } from "./items";
 // 분리수거하는 내 아바타: 네 통 한가운데 서서 두 손으로 물건을 들고 있다가, 민 쪽으로 온몸을 써서 던진다.
 // 다음 물건은 머리에 이고 있다. 통이 뱉으면 움찔하고, 이어 맞히면 들썩이고, 다 비우면 만세를 한다
 
-/** 몸짓의 바탕: 들고 서 있기 · 만세 · 머리에 고양이가 올라 굳기 */
-export type HeroAct = "hold" | "cheer" | "frozen";
+/** 몸짓의 바탕: 들고 서 있기 · 만세 · 놀라 굳기 · 팔을 떨구고 발 앞을 내려다보기(새 택배) */
+export type HeroAct = "hold" | "cheer" | "frozen" | "stare";
 
 /** 서 있는 몸의 크기 — 통들 사이에서 주인공으로 보이게 */
 const BODY_SCALE = 1.3;
@@ -50,6 +50,7 @@ export class Hero {
   private bounce = 0;
   private cheer = 0;
   private frozen = 0;
+  private stare = 0;
   private reach = 0;
   /** 신나는 정도(이어 맞힌 만큼, 0..1) — 몸이 박자를 탄다 */
   private groove = 0;
@@ -98,6 +99,7 @@ export class Hero {
     this.reach *= 1 - ease(7, dt);
     this.cheer += (Number(act === "cheer") - this.cheer) * ease(10, dt);
     this.frozen += (Number(act === "frozen") - this.frozen) * ease(16, dt);
+    this.stare += (Number(act === "stare") - this.stare) * ease(7, dt);
     this.groove += (groove - this.groove) * ease(3, dt);
     const { rig } = this.actor;
     if (!rig) return;
@@ -144,7 +146,7 @@ export class Hero {
   }
 
   private pose(rig: Rig) {
-    const { fling, flingX, flingY, flinch, cheer, frozen, groove, time } = this;
+    const { fling, flingX, flingY, flinch, cheer, frozen, stare, groove, time } = this;
     const still = REDUCED_MOTION ? 0.3 : 1;
     const breathPhase = time * 2.2,
       breath = Math.sin(breathPhase),
@@ -167,12 +169,13 @@ export class Hero {
     this.tilt.position.set(shiver, height, 0);
     this.tilt.rotation.set(0, yaw, roll);
 
-    const lean = -0.06 - fling * flingY * 0.3 + flinch * 0.22 + cheer * 0.14;
+    const lean = -0.06 - fling * flingY * 0.3 + flinch * 0.22 + cheer * 0.14 - stare * 0.07;
     poseBone(rig, "Hips", lean, 0);
     const chest = 0.03 * breath + beat * 0.05;
     poseBone(rig, "Spine01", chest, 0);
     poseBone(rig, "neck", 0, 0);
-    const nod = -0.1 + fling * flingY * 0.35 + cheer * 0.3 + flinch * 0.25 - beat * 0.07,
+    const nod =
+        -0.1 + fling * flingY * 0.35 + cheer * 0.3 + flinch * 0.25 - beat * 0.07 - stare * 0.4,
       look = flingX * fling * 0.5;
     poseBone(rig, "Head", nod, 0, look);
     const stance = 0.09 * rig.leftDir,
@@ -190,7 +193,7 @@ export class Hero {
 
   // 두 손을 앞으로 모아 들고 있다가: 던지면 그쪽으로 뻗고, 신나거나 놀라면 번쩍 든다
   private poseArms(rig: Rig) {
-    const { fling, flingX, flingY, cheer, frozen, reach, time } = this;
+    const { fling, flingX, flingY, cheer, frozen, stare, reach, time } = this;
     const up = Math.max(cheer, frozen),
       held = 1 - up;
     const wavePhase = time * 15,
@@ -200,7 +203,8 @@ export class Hero {
       downward = thrown * Math.max(0, -flingY);
     // 양수면 내리고 음수면 든다
     const down = (1.14 - upward * 1.9 + downward * 0.3) * held - 1.5 * up,
-      forward = (1.02 + thrown * 0.25 - upward * 0.5) * held;
+      // 내려다볼 때는 든 것 없이 두 팔이 축 처진다
+      forward = (1.02 + thrown * 0.25 - upward * 0.5) * held * (1 - stare);
     const leftOpen = thrown * Math.max(0, -flingX) * 0.9,
       rightOpen = thrown * Math.max(0, flingX) * 0.9,
       poke = reach * 0.3 * held;
@@ -209,7 +213,7 @@ export class Hero {
     const rightForward = forward + poke;
     poseBone(rig, "LeftArm", forward, leftSide);
     poseBone(rig, "RightArm", rightForward, rightSide);
-    const elbow = (0.5 - thrown * 0.4) * held;
+    const elbow = (0.5 - thrown * 0.4) * held * (1 - stare);
     poseBone(rig, "LeftForeArm", elbow, 0);
     poseBone(rig, "RightForeArm", elbow, 0);
   }

@@ -19,6 +19,9 @@ export const MOUTHS: Readonly<Record<Dir, THREE.Vector3>> = {
   down: new THREE.Vector3(0, 0.5, 1.7),
 };
 
+/** 통이 싫다고 하는 시간(초) */
+const REFUSE_SECONDS = 0.62;
+
 /** 한 바퀴와 반의반 바퀴 */
 const ROUND = Math.PI * 2,
   QUARTER = Math.PI / 2;
@@ -44,6 +47,9 @@ interface Bin {
   swaySpeed: number;
   /** 도리질의 남은 시간(초) */
   refusing: number;
+  /** 거절할 때 딱지 위에 뜨는 빨간 ✕ */
+  cross: THREE.Mesh;
+  crossSize: number;
   hop: number;
 }
 
@@ -53,9 +59,14 @@ export class Bins {
   private readonly material = toyMaterial(0.42);
   private readonly bins: Bin[] = [];
   private readonly owned: (THREE.BufferGeometry | THREE.Material | THREE.Texture)[] = [];
+  private readonly crossShape = new THREE.CircleGeometry(0.5, 36);
+  private readonly crossMaterial = crossMaterial();
   private time = 0;
 
   constructor() {
+    const { map } = this.crossMaterial;
+    if (map) this.owned.push(map);
+    this.owned.push(this.crossShape, this.crossMaterial);
     for (const dir of DIRS) {
       const bin = this.build(dir);
       this.bins.push(bin);
@@ -85,6 +96,11 @@ export class Bins {
     bin.swaySpeed = 2.4;
   }
 
+  /** 치운다: 그 통이 들어간다(끝 장면에서 새 택배에 자리를 내준다) */
+  stow(dir: Dir) {
+    this.of(dir).isOpen = false;
+  }
+
   /** 꿀꺽: 물건이 들어갔다(power 0..1) */
   gulp(dir: Dir, power: number) {
     const bin = this.of(dir);
@@ -96,8 +112,8 @@ export class Bins {
   /** 도리질: 이건 내 것이 아니다 */
   refuse(dir: Dir) {
     const bin = this.of(dir);
-    bin.refusing = 0.42;
-    bin.squash = 0.16;
+    bin.refusing = REFUSE_SECONDS;
+    bin.squash = 0.24;
   }
 
   /** 손짓: 여기로(손 그림이 떠 있는 동안 이 통이 들썩인다) */
@@ -139,7 +155,15 @@ export class Bins {
       wide = 1 - bin.squash * 0.55;
     body.scale.set(wide, tall, wide);
     const noPhase = this.time * 38,
-      no = REDUCED_MOTION ? 0 : Math.sin(noPhase) * 0.2 * (bin.refusing / 0.42);
+      left = bin.refusing / REFUSE_SECONDS,
+      no = REDUCED_MOTION ? 0 : Math.sin(noPhase) * 0.34 * left;
+    // ✕ 는 톡 튀어나와 머물다 사라진다 — 흔들림을 줄인 화면에서도 어느 통이 싫다 했는지 보인다
+    const leaving = left * 4,
+      coming = (1 - left) * 9 + 0.4,
+      pop = Math.min(1, leaving) * Math.min(1, coming),
+      crossSize = bin.crossSize * pop;
+    bin.cross.visible = left > 0;
+    bin.cross.scale.setScalar(crossSize);
     const hopPhase = this.time * 9,
       hopSwing = Math.sin(hopPhase),
       hopWave = Math.abs(hopSwing),
@@ -172,7 +196,13 @@ export class Bins {
     const sign = this.sign(dir);
     sign.position.set(...shape.sign);
     sign.scale.setScalar(shape.signSize);
-    body.add(mesh, sign);
+    const cross = new THREE.Mesh(this.crossShape, this.crossMaterial);
+    const [signX, signY, signZ] = shape.sign,
+      front = signZ + 0.02;
+    cross.position.set(signX, signY, front);
+    cross.visible = false;
+    cross.renderOrder = 2;
+    body.add(mesh, sign, cross);
     root.add(body);
     const mouth = MOUTHS[dir];
     // 서 있는 통은 발밑이, 매달린 바구니는 봉이 기준이다
@@ -194,6 +224,8 @@ export class Bins {
       sway: 0,
       swaySpeed: 0,
       refusing: 0,
+      cross,
+      crossSize: shape.signSize * 1.5,
       hop: 0,
     };
   }
@@ -415,3 +447,29 @@ const DRAWINGS: Readonly<Record<Dir, (pen: Pen) => void>> = {
     pen.fill();
   },
 };
+
+// 거절 표시: 빨간 동그라미에 흰 ✕
+function crossMaterial(): THREE.MeshBasicMaterial {
+  const pad = document.createElement("canvas");
+  pad.width = 128;
+  pad.height = 128;
+  const pen = pad.getContext("2d");
+  if (pen) {
+    pen.fillStyle = "#ff3b3b";
+    pen.beginPath();
+    pen.arc(64, 64, 60, 0, ROUND);
+    pen.fill();
+    pen.strokeStyle = "#ffffff";
+    pen.lineWidth = 16;
+    pen.lineCap = "round";
+    pen.beginPath();
+    pen.moveTo(42, 42);
+    pen.lineTo(86, 86);
+    pen.moveTo(86, 42);
+    pen.lineTo(42, 86);
+    pen.stroke();
+  }
+  const map = new THREE.CanvasTexture(pad);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false });
+}

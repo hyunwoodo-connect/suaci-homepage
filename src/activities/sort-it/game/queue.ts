@@ -4,10 +4,10 @@ import type { Kind } from "./items";
 // 통이 늘 때와 새 물건이 처음 나올 때는 묶음의 맨 앞에 세워 손 그림으로 먼저 보여 준다
 
 /** 한 판에 버릴 수 */
-export const GOAL = 44;
+export const GOAL = 36;
 /** 이 차례부터 위의 통(종이)·아래의 통(일반쓰레기)이 열린다 */
-export const UP_FROM = 10,
-  DOWN_FROM = 21;
+export const UP_FROM = 9,
+  DOWN_FROM = 19;
 /** 처음 이만큼은 어떻게 밀어도 들어간다 */
 const TRAINING = 3;
 
@@ -39,25 +39,19 @@ export function buildQueue(rand: Rand): Slot[] {
     "pet",
     "can",
     "pet",
-    ...shuffled(["pet", "pet", "pet", "can", "can", "can", "can"], rand),
+    ...shuffled(["pet", "pet", "pet", "can", "can", "can"], rand),
     // 위에 종이 통이 생긴다, 그리고 라벨
     "box",
     ...shuffled(["pet", "can", "box", "can"], rand),
     "petLabel",
-    ...shuffled(["box", "pet", "can", "petLabel", "can"], rand),
+    ...shuffled(["box", "pet", "can", "petLabel"], rand),
     // 아래에 일반쓰레기, 그리고 고양이
     "pizza",
     ...shuffled(["can", "box", "petLabel", "pizza"], rand),
     "catBox",
-    ...shuffled(["cup", "pet", "box", "petLabel", "can"], rand),
+    ...shuffled(["cup", "box", "petLabel", "can"], rand),
     // 다 섞여 나온다
-    ...shuffled(
-      [
-        ...["pet", "petLabel", "petLabel", "can", "can", "box"],
-        ...["box", "pizza", "cup", "catBox", "catBox"],
-      ] as Kind[],
-      rand,
-    ),
+    ...shuffled(["petLabel", "can", "box", "pizza", "cup", "catBox"] as Kind[], rand),
     "bigBox",
   ];
   const seen = new Set<Kind>();

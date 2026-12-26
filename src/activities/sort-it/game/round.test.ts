@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { Dir } from "./items";
-import { HOME } from "./items";
-import { GOAL, buildQueue, seeded } from "./queue";
+import { DIRS, HOME } from "./items";
+import { GOAL, UP_FROM, buildQueue, seeded } from "./queue";
 import type { Input, Round, RoundEvent } from "./round";
-import { act, answerOf, gapOf, needsHint, openDirs, startRound, stepRound } from "./round";
+import { BUFFER_SECONDS, act, answerOf, gapOf, needsHint, openDirs, startRound } from "./round";
+import { stepRound } from "./round";
 
 const STEP = 1 / 60;
 
@@ -153,31 +154,39 @@ describe("round", () => {
     expect(round.mistakes).toBe(1);
   });
 
-  it("같은 물건을 한 번 틀리면 손 그림이 뜨고, 두 번 틀린 뒤에는 어디로 밀어도 들어간다", () => {
+  it("같은 물건을 한 번 틀리면 손 그림이 뜨고, 네 번 틀린 뒤에는 어디로 밀어도 들어간다", () => {
     const round = startRound(1);
     reach(round, 5);
     const wrong: Dir = HOME[round.kind] === "left" ? "right" : "left";
     const miss = () => {
       const events = act(round, { type: "swipe", dir: wrong });
-      play(round, () => null, round.time + 1);
+      play(round, () => null, round.time + 1.2);
       return events[0];
     };
     expect(needsHint(round)).toBe(false);
     miss();
     expect(needsHint(round)).toBe(true);
     miss();
+    miss();
+    expect(miss()).toMatchObject({ type: "spit" });
     expect(miss()).toMatchObject({ type: "toss", isHelped: true });
   });
 
-  it("라벨 붙은 페트병은 톡 눌러 떼야 들어간다 — 두 번 뱉기면 라벨이 떨어진다", () => {
+  it("라벨 붙은 페트병은 톡 눌러 떼야 들어간다 — 네 번 뱉기면 라벨이 떨어진다", () => {
     const round = startRound(1);
     play(round, (now) => (now.kind === "petLabel" && !now.isGuided ? null : right(now)), 60);
     expect(round.kind).toBe("petLabel");
     const first = act(round, { type: "swipe", dir: "left" });
     expect(first[0]).toMatchObject({ type: "spit", isKnocked: false });
-    play(round, () => null, round.time + 1);
+    play(round, () => null, round.time + 1.2);
     const second = act(round, { type: "swipe", dir: "left" });
-    expect(second[0]).toMatchObject({ type: "spit", isKnocked: true });
+    expect(second[0]).toMatchObject({ type: "spit", isKnocked: false });
+    play(round, () => null, round.time + 1.2);
+    const third = act(round, { type: "swipe", dir: "left" });
+    expect(third[0]).toMatchObject({ type: "spit", isKnocked: false });
+    play(round, () => null, round.time + 1.2);
+    const fourth = act(round, { type: "swipe", dir: "left" });
+    expect(fourth[0]).toMatchObject({ type: "spit", isKnocked: true });
     expect(round.kind).toBe("pet");
   });
 
@@ -207,18 +216,41 @@ describe("round", () => {
     expect(round.kind).toBe("catBox");
   });
 
-  it("물건이 오는 동안 한 손짓은 오자마자 먹힌다. 오래된 손짓은 버린다", () => {
-    const quick = startRound(1);
-    act(quick, { type: "swipe", dir: "left" });
-    play(quick, () => null, quick.lock - 0.2);
-    act(quick, { type: "swipe", dir: "right" });
-    play(quick, () => null, quick.time + 0.3);
-    expect(quick.sorted).toBe(2);
-    const stale = startRound(1);
-    act(stale, { type: "swipe", dir: "left" });
-    act(stale, { type: "swipe", dir: "right" });
-    play(stale, () => null, 1);
-    expect(stale.sorted).toBe(1);
+  it("던지자마자 미리 민 손짓도 다음 물건이 오면 바로 먹힌다", () => {
+    const round = startRound(1);
+    act(round, { type: "swipe", dir: "left" });
+    expect(round.lock).toBeLessThan(BUFFER_SECONDS);
+    act(round, { type: "swipe", dir: "right" });
+    play(round, () => null, 1);
+    expect(round.sorted).toBe(2);
+  });
+
+  it("새 통이 내려앉는 동안 물건은 손에 와 있고, 그때 민 것은 통이 앉자마자 나간다", () => {
+    const round = startRound(1);
+    reach(round, UP_FROM - 1);
+    act(round, right(round));
+    play(round, () => null, round.time + round.lock + 0.1);
+    expect(round.lock).toBe(0);
+    expect(round.binLock).toBeGreaterThan(1);
+    expect(act(round, { type: "swipe", dir: "up" })).toEqual([]);
+    expect(round.sorted).toBe(UP_FROM);
+    play(round, () => null, round.time + round.binLock + 0.1);
+    expect(round.sorted).toBe(UP_FROM + 1);
+  });
+
+  it("무거운 마지막 상자가 한참 오는 동안의 이른 손짓은 버린다 — 오래된 손짓이 판을 끝내지 않게", () => {
+    const round = startRound(1);
+    reach(round, GOAL - 2);
+    // 마지막 앞의 것을 넣은 바로 그 순간까지(손봐야 하는 물건이면 손본 뒤에)
+    while (round.sorted < GOAL - 1) {
+      if (round.lock === 0) act(round, right(round));
+      if (round.sorted < GOAL - 1) stepRound(round, STEP);
+    }
+    expect(round.lock).toBeGreaterThan(BUFFER_SECONDS);
+    act(round, { type: "swipe", dir: "up" });
+    play(round, () => null, round.time + 3);
+    expect(round.sorted).toBe(GOAL - 1);
+    expect(round.isDone).toBe(false);
   });
 
   it("GOAL 개를 넣은 순간 한 번만 깬다 — 그 뒤의 손짓은 아무 일도 일으키지 않는다", () => {
@@ -238,8 +270,8 @@ describe("round", () => {
       expect(round.mistakes).toBe(0);
       fastest = Math.min(fastest, seconds);
     }
-    expect(fastest).toBeGreaterThan(31.5);
-    expect(fastest).toBeLessThan(35);
+    expect(fastest).toBeGreaterThan(31);
+    expect(fastest).toBeLessThan(33);
   });
 
   it("마구 밀거나 누르기만 해서는 31초 안에 못 깬다", () => {
@@ -296,6 +328,29 @@ describe("실력이 기록에 실린다", () => {
   const good = runs(0.62, 0.03, 0.03, true),
     fair = runs(0.7, 0.1, 0.2, false),
     poor = runs(1.05, 0.22, 0.45, false);
+
+  // 마구 밀기: 초당 다섯 번 아무 쪽이나 밀고 다섯에 한 번은 누른다
+  const mashed: number[] = [];
+  for (let seed = 0; seed < 30; seed += 1) {
+    const rand = seeded(seed + 500);
+    const round = startRound(seed);
+    let nextAt = 0;
+    const { seconds } = play(
+      round,
+      (now) => {
+        if (now.time < nextAt) return null;
+        nextAt = now.time + 0.2;
+        if (rand() < 0.2) return { type: "tap" };
+        return { type: "swipe", dir: DIRS[Math.floor(rand() * DIRS.length)] };
+      },
+      400,
+    );
+    mashed.push(seconds);
+  }
+
+  it("마구 미는 손은 보고 미는 보통 손보다 뚜렷이 느리다", () => {
+    expect(median(mashed)).toBeGreaterThan(median(fair) * 1.25);
+  });
 
   it("잘하는 사람은 보통 사람의 0.75배 안에 깬다", () => {
     expect(median(good)).toBeLessThan(median(fair) * 0.75);

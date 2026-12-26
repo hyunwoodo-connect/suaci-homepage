@@ -194,10 +194,10 @@ export class Hud {
     this.handMove = this.hand.animate(
       [
         { transform: `${at} scale(1.15)`, opacity: 0, offset: 0 },
-        { transform: `${at} scale(1)`, opacity: 1, offset: 0.16 },
+        { transform: `${at} scale(1)`, opacity: 1, offset: 0.08 },
         { transform: `${at} scale(.9)`, opacity: 1, offset: 0.3 },
-        { transform: `${there} scale(.9)`, opacity: 1, offset: 0.62 },
-        { transform: `${there} scale(1)`, opacity: 0, offset: 0.8 },
+        { transform: `${there} scale(.9)`, opacity: 1, offset: 0.66 },
+        { transform: `${there} scale(.9)`, opacity: 1, offset: 0.9 },
         { transform: `${there} scale(1)`, opacity: 0, offset: 1 },
       ],
       { duration: 1250, iterations: Infinity, easing: "cubic-bezier(.4,0,.2,1)" },

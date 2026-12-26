@@ -13,6 +13,12 @@ describe("pitchOf", () => {
     expect(pitchOf(40)).toBeCloseTo(2);
   });
 
+  it("꼭대기에 닿은 뒤에도 위의 네 음을 되풀이해 오른다", () => {
+    expect(pitchOf(9)).toBeLessThan(pitchOf(10));
+    expect(pitchOf(12)).toBeCloseTo(2);
+    expect(pitchOf(13)).toBeCloseTo(pitchOf(9));
+  });
+
   it("도움받아 넣은 것(이어 맞힌 수 0)도 제 음으로 난다", () => {
     expect(pitchOf(0)).toBe(1);
   });

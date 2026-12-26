@@ -10,6 +10,8 @@ import { dirOfKey, movePress, startPress } from "./swipe";
 export interface ControlHandlers {
   /** 손이 닿았다(판의 첫 손길이기도 하다) */
   onPress(): void;
+  /** 지금 이만큼(px) 움직여야 민 것으로 친다 */
+  reach(): number;
   onSwipe(dir: Dir): void;
   /** 밀지 않고 뗐다 */
   onTap(): void;
@@ -64,7 +66,8 @@ export class Controls {
   private readonly onMove = (e: PointerEvent) => {
     const press = this.presses.get(e.pointerId);
     if (!press) return;
-    const dir = movePress(press, e.clientX, e.clientY);
+    const need = this.on.reach(),
+      dir = movePress(press, e.clientX, e.clientY, need);
     if (dir) this.on.onSwipe(dir);
   };
 
@@ -73,7 +76,8 @@ export class Controls {
     if (!press) return;
     this.presses.delete(e.pointerId);
     // 빠르게 휙 민 손은 움직임이 한 번도 안 오고 떼어질 수 있다 — 뗀 자리로 한 번 더 읽는다
-    const dir = movePress(press, e.clientX, e.clientY);
+    const need = this.on.reach(),
+      dir = movePress(press, e.clientX, e.clientY, need);
     if (dir) this.on.onSwipe(dir);
     else if (!press.hasSwiped) this.on.onTap();
   };

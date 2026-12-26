@@ -8,25 +8,38 @@ import type { ItemKit } from "./itemKit";
 const FALL_SECONDS = 0.33,
   FALL_FROM = 5.2;
 
+/** 손에 들던 큰 상자보다 이만큼 크다 — 끝 장면의 주인공 */
+const SIZE = 1.3;
+
 /** 새로 온 택배 상자 */
 export class Encore {
   readonly root: THREE.Mesh;
   /** 상자가 놓이는 자리(바닥) */
-  readonly spot = new THREE.Vector3(-0.6, 0, 1.05);
+  readonly spot = new THREE.Vector3(0, 0, 1.3);
   private time = -1;
 
   constructor(kit: ItemKit) {
     const shape = kit.shape("bigBox");
     this.root = new THREE.Mesh(shape, kit.material);
     this.root.castShadow = true;
-    this.root.rotation.y = 0.45;
+    this.root.rotation.y = 0.3;
     this.root.visible = false;
+  }
+
+  /** 떨어지는 중이거나 놓여 있나 */
+  get isOut(): boolean {
+    return this.time >= 0;
   }
 
   /** 떨어뜨린다 */
   drop() {
     this.time = 0;
     this.root.visible = true;
+  }
+
+  /** 바닥에 닿았다(끝 장면을 넘겼어도 제자리에 놓이게) */
+  land() {
+    this.time = Math.max(this.time, FALL_SECONDS);
   }
 
   /** 치워 둔다 */
@@ -41,7 +54,7 @@ export class Encore {
     this.time += dt;
     const passed = this.time / FALL_SECONDS,
       t = Math.min(1, passed),
-      height = 0.3 + (1 - t * t) * FALL_FROM;
+      height = 0.3 * SIZE + (1 - t * t) * FALL_FROM;
     // 닿는 순간 납작해졌다가 편다
     const landed = this.time - FALL_SECONDS,
       since = Math.max(0, landed),
@@ -53,7 +66,9 @@ export class Encore {
       wide = 1 + squash * 0.5,
       tall = 1 - squash;
     this.root.position.set(this.spot.x, y, this.spot.z);
-    this.root.scale.set(wide, tall, wide);
+    const across = wide * SIZE,
+      up = tall * SIZE;
+    this.root.scale.set(across, up, across);
   }
 
   /** 치운다(모양과 재질은 ItemKit 의 것) */

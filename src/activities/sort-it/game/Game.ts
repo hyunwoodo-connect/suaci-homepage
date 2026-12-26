@@ -13,6 +13,7 @@ import { Bins, MOUTHS } from "./bins";
 import { CatKit } from "./cat";
 import { Controls } from "./controls";
 import { Encore } from "./encore";
+import { Finale } from "./finale";
 import { BIN_SOUNDS, pitchOf, vibrate } from "./feel";
 import { Fx } from "./fx";
 import type { HeroAct } from "./hero";
@@ -26,9 +27,10 @@ import { recapLine } from "./note";
 import { BIN_COLORS, CONFETTI } from "./palette";
 import { GOAL } from "./queue";
 import type { Input, Round, RoundEvent } from "./round";
-import { COMBO_FULL, SCARE_SECONDS, SPIT_SECONDS } from "./round";
+import { BUFFER_SECONDS, COMBO_FULL, SCARE_SECONDS, SPIT_SECONDS } from "./round";
 import { act, answerOf, needsHint, openDirs, startRound, stepRound } from "./round";
 import { Stage } from "./stage";
+import { CAREFUL_REACH, REACH } from "./swipe";
 import type { Landing } from "./things";
 import { Things } from "./things";
 import { Veranda } from "./veranda";
@@ -41,10 +43,6 @@ const MAX_STEP = 0.05;
 /** 마지막 상자가 날아가는 동안 느려지는 정도와 그 시간(초) */
 const SLOW_RATE = 0.28,
   SLOW_SECONDS = 0.75;
-/** 깬 뒤: 새 택배가 떨어지는 때 · 끝 화면이 뜨는 때 · 끝 화면이 떠 있는 시간(초) */
-const ENCORE_AFTER = 2.1,
-  ENDING_AFTER = 3.5,
-  ENDING_SECONDS = 2.4;
 /** 이만큼 이어 맞히면 숫자를 띄운다 */
 const COMBO_FROM = 3;
 /** 조작 안내를 거두는 때(넣은 수) */
@@ -82,9 +80,7 @@ export class Game {
   private slowLeft = 0;
   private pace = 1;
   private frozenLeft = 0;
-  private isEncoreOn = false;
-  private isEndingShown = false;
-  private isFinished = false;
+  private readonly finale = new Finale();
   private raf = 0;
   private last = 0;
   private stopped = false;
@@ -114,6 +110,7 @@ export class Game {
       onPress: () => this.press(),
       onSwipe: (dir) => this.play({ type: "swipe", dir }),
       onTap: () => this.play({ type: "tap" }),
+      reach: () => (answerOf(this.round) === "tap" ? CAREFUL_REACH : REACH),
     });
     this.setTable();
   }
@@ -199,10 +196,7 @@ export class Game {
 
   private go(phase: Phase) {
     this.phase = phase;
-    this.phaseTime = 0;
-    this.isEncoreOn = false;
-    this.isEndingShown = false;
-    this.isFinished = false;
+    this.finale.start();
   }
 
   // 판을 차린다: 손과 머리 위에 첫 두 물건, 그 뒤의 것들은 더미에
@@ -241,7 +235,8 @@ export class Game {
       this.host.onRound();
       this.go("play");
     }
-    if (this.phase === "ending" && this.bestBefore !== undefined) this.skip();
+    // 깬 적 있는 사람은 끝 장면을 기다리지 않는다: 누르면 끝 화면으로, 한 번 더 누르면 박스로
+    if (this.phase === "ending" && this.bestBefore !== undefined) this.finale.skip();
     this.things.press();
   }
 
@@ -249,15 +244,18 @@ export class Game {
     if (this.phase !== "play" || !this.hero) return;
     const { round } = this;
     const wasLocked = round.lock > 0;
+    // 새 통이 내려앉는 중에 민 것은 통이 앉으면 나간다
+    const isHeld = !wasLocked && round.binLock > 0 && input.type === "swipe";
     for (const event of act(round, input)) this.react(event, this.hero);
-    // 물건이 오는 중에 민 것은 오자마자 나간다 — 그때까지 그쪽으로 움찔해 손이 먹혔음을 보인다
-    if (wasLocked && input.type === "swipe") this.things.nudge(input.dir, 0.35);
+    if (isHeld && input.type === "swipe") this.things.nudge(input.dir, 0.35);
+    // 물건이 오는 중에 민 것은 오자마자 나간다 — 그때까지 그쪽으로 움찔해 손이 먹혔음을 보인다(버려질 손짓에는 보이지 않는다)
+    const isKept = round.lock <= BUFFER_SECONDS;
+    if (wasLocked && isKept && input.type === "swipe") this.things.nudge(input.dir, 0.35);
   }
 
   private update(dt: number) {
     const hero = this.hero;
     if (!hero) return;
-    this.phaseTime += dt;
     const slow = this.slowLeft - dt,
       frozen = this.frozenLeft - dt;
     this.slowLeft = Math.max(0, slow);
@@ -274,7 +272,7 @@ export class Game {
       const seconds = (performance.now() - this.startedAt) / 1000;
       this.hud.frame.setClock(seconds);
     }
-    if (this.phase === "ending") this.end();
+    if (this.phase === "ending") this.end(dt);
     this.paint(hero, dt, slowed);
   }
 
@@ -411,44 +409,36 @@ export class Game {
     this.host.onClear({ seconds: this.record });
   }
 
-  private end() {
-    if (!this.isEncoreOn && this.phaseTime > ENCORE_AFTER) {
-      this.isEncoreOn = true;
-      this.encore.drop();
-      this.hud.frame.after(330, () => this.thud());
+  private end(dt: number) {
+    for (const beat of this.finale.step(dt)) {
+      if (beat === "drop") this.dropEncore();
+      if (beat === "thud") this.thud();
+      if (beat === "ending") this.showEnding();
+      if (beat === "finished") this.host.onFinished();
     }
-    if (!this.isEndingShown && this.phaseTime > ENDING_AFTER) this.showEnding();
-    if (this.isFinished || this.phaseTime < ENDING_AFTER + ENDING_SECONDS) return;
-    this.isFinished = true;
-    this.host.onFinished();
+  }
+
+  // 새 택배가 온다: 발 앞의 봉투가 먼저 비켜 준다
+  private dropEncore() {
+    this.bins.stow("down");
+    this.encore.drop();
   }
 
   private thud() {
+    if (!this.encore.isOut) this.dropEncore();
+    this.encore.land();
     this.sounds.play("land", 0.7);
-    // 새 택배를 본 아바타는 만세를 하다 말고 굳는다
-    this.frozenLeft = 1.2;
-    if (!REDUCED_MOTION) this.stage.bump(0.6);
+    if (!REDUCED_MOTION) this.stage.bump(0.7);
     this.fx.puff("thud", this.encore.spot);
+    vibrate(40);
   }
 
   private showEnding() {
-    this.isEndingShown = true;
     this.things.clearLoose();
     const note = recapLine(this.round),
       title = recordText(this.record),
       extra = recordLine(this.record, this.bestBefore) ?? "";
     this.hud.frame.showEnding(note, title, 46, extra);
-  }
-
-  // 깬 적 있는 사람은 끝 장면을 기다리지 않는다: 누르면 끝 화면으로, 한 번 더 누르면 박스로
-  private skip() {
-    if (this.isFinished) return;
-    if (!this.isEndingShown) {
-      this.phaseTime = ENDING_AFTER;
-      this.isEncoreOn = true;
-      return;
-    }
-    this.phaseTime = ENDING_AFTER + ENDING_SECONDS;
   }
 
   // 판정의 결과를 화면으로. dt 는 진짜 시간, slowed 는 마지막에 느려진 시간이다
@@ -486,7 +476,7 @@ export class Game {
 
   private actOf(): HeroAct {
     if (this.frozenLeft > 0) return "frozen";
-    return this.phase === "ending" && this.slowLeft === 0 ? "cheer" : "hold";
+    return this.phase === "ending" && this.slowLeft === 0 ? this.finale.mood : "hold";
   }
 }
 

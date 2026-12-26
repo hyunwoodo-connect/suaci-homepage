@@ -4,5 +4,5 @@ import type { GameGoal } from "@/activities/game";
 export const SORT_IT_GOAL: GameGoal = {
   picture: "/events/sort-it/goal.webp",
   name: "밀린 재활용",
-  count: 44,
+  count: 36,
 };

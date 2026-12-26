@@ -14,10 +14,10 @@ const MANY_MISTAKES = 6;
 
 /** 끝 화면의 한 줄: 이 판에서 가장 이야깃거리가 되는 것 하나. 어느 줄이든 택배는 또 온다 */
 export function recapLine({ mistakes, scares, bestCombo, sorted }: Recap): string {
-  if (scares >= 2) return `고양이를 ${scares}번 버릴 뻔했지만, 다 비웠다`;
-  if (mistakes === 0) return "하나도 안 틀렸다. 근데 택배가 또 왔다";
-  if (scares === 1) return "고양이는 재활용이 아니었다";
-  if (mistakes >= MANY_MISTAKES) return `통이 ${mistakes}번 뱉었지만, 다 비웠다`;
-  if (bestCombo >= LONG_COMBO) return `${bestCombo}개를 연달아 휙휙. 근데 택배가 또 왔다`;
-  return `${sorted}개 다 비웠다. 근데 택배가 또 왔다`;
+  if (scares >= 2) return `고양이 ${scares}번 놀람. 택배는 또 왔다`;
+  if (mistakes === 0) return "하나도 안 틀렸다. 택배는 또 왔다";
+  if (scares === 1) return "고양이는 못 버린다. 택배는 또 왔다";
+  if (mistakes >= MANY_MISTAKES) return `통이 ${mistakes}번 뱉었다. 택배는 또 왔다`;
+  if (bestCombo >= LONG_COMBO) return `${bestCombo}개 연달아 휙휙. 택배는 또 왔다`;
+  return `${sorted}개 다 비웠다. 택배는 또 왔다`;
 }

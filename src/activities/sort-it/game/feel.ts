@@ -13,12 +13,16 @@ export const BIN_SOUNDS: Readonly<Record<Dir, SoundKey>> = {
   down: "rustle",
 };
 
-/** 이어 맞힐수록 오르는 음(반음) — 한 옥타브를 올라가 머문다 */
+/** 이어 맞힐수록 오르는 음(반음) — 한 옥타브를 오른 뒤에는 위의 네 음을 되풀이해 오른다 */
 const SCALE: readonly number[] = [0, 2, 4, 5, 7, 9, 11, 12];
+const TOP_NOTES = 4;
 
 /** combo 번째로 이어 맞힌 소리의 빠르기(1 = 제 음) */
 export function pitchOf(combo: number): number {
-  const step = Math.min(SCALE.length, combo) - 1,
+  const over = combo - SCALE.length,
+    from = SCALE.length - TOP_NOTES,
+    // 꼭대기에 닿은 뒤: 솔 라 시 도, 솔 라 시 도
+    step = over <= 0 ? combo - 1 : from + ((over - 1) % TOP_NOTES),
     note = SCALE[step] ?? 0;
   return 2 ** (note / 12);
 }

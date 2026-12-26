@@ -6,11 +6,11 @@ import { GOAL, anyKind, binsAt, buildQueue, seeded } from "./queue";
 // 한 판의 판정(그리지 않는다): 손앞의 물건 하나, 밀기와 톡 누르기, 맞으면 다음 것이 오고 틀리면 통이 뱉어 다시 온다.
 // 이어서 맞힐수록 다음 것이 빨리 온다 — 기록을 줄이는 길은 그것뿐이다
 
-/** 다음 물건이 손에 오기까지(초): 처음과, 한창 이어 맞힐 때 */
-export const GAP_SLOW = 0.64,
-  GAP_FAST = 0.54;
-/** 이만큼 이어 맞히면 가장 빨리 온다 */
-export const COMBO_FULL = 12;
+/** 다음 물건이 손에 오기까지(초): 처음과, 한창 이어 맞힐 때. 틀리면 처음 빠르기로 돌아간다 */
+export const GAP_SLOW = 0.88,
+  GAP_FAST = 0.585;
+/** 이만큼 이어 맞히면 가장 빨리 온다 — 판의 뒤쪽에서야 닿는다 */
+export const COMBO_FULL = 20;
 /** 라벨을 떼는 데 걸리는 시간(초) */
 export const PEEL_SECONDS = 0.3;
 /** 고양이는 이만큼 쓰다듬어야 일어난다 */
@@ -19,23 +19,23 @@ export const PET_STROKES = 3;
 export const STROKE_SECONDS = 0.28,
   PET_SECONDS = 0.6;
 /** 통이 뱉은 것이 손에 돌아오기까지·놀란 고양이가 내려가기까지(초) */
-export const SPIT_SECONDS = 0.65,
-  SCARE_SECONDS = 1.3;
-/** 새 통이 내려앉는 동안 물건이 더 늦게 온다(초) — 통을 볼 틈 */
-export const OPEN_SECONDS = 1;
+export const SPIT_SECONDS = 1.1,
+  SCARE_SECONDS = 2;
+/** 새 통이 내려앉는 데 걸리는 시간(초). 그동안 물건은 손에 와 있지만 밀 수는 없다 — 통과 손 그림을 볼 틈 */
+export const OPEN_SECONDS = 1.4;
 /** 마지막 큰 상자는 무거워서 늦게 온다(초) */
-export const HEAVY_SECONDS = 0.6;
+export const HEAVY_SECONDS = 1;
 /** 손앞에 두고 이만큼 망설이면 손 그림이 알려 준다(초) */
-const STUCK_SECONDS = 1.8;
+const STUCK_SECONDS = 1;
 /** 봐줘서 넣을 때 허둥대는 시간(초) */
 const FUMBLE_SECONDS = 0.2;
 /** 고양이가 고개를 젓는 시간(초) */
 const REFUSE_SECONDS = 0.3;
-/** 물건이 오기 전에 미리 한 손짓은 이만큼만 기억한다(초) — 오래된 손짓이 다음 물건을 버리지 않게 */
-const BUFFER_SECONDS = 0.4;
+/** 물건이 오기 전에 미리 한 손짓은 이만큼만 기억한다(초) — 가장 느린 간격보다 길어, 던지자마자 민 것도 먹힌다 */
+export const BUFFER_SECONDS = 0.95;
 /** 같은 물건을 한 번 틀리면 손 그림이 알려 주고, 이만큼 틀리면 어디로 밀어도 넣어 준다(라벨은 저절로 떨어진다) */
 const HINT_AFTER = 1,
-  HELP_AFTER = 2;
+  HELP_AFTER = 4;
 
 /** 손이 한 것 */
 export type Input = { type: "swipe"; dir: Dir } | { type: "tap" };
@@ -78,7 +78,10 @@ export interface Round {
   idle: number;
   /** 물건을 다룰 수 있기까지 남은 시간(초). 0 이면 손앞에 있다 */
   lock: number;
-  buffer: { input: Input; at: number } | null;
+  /** 새 통이 내려앉기까지 남은 시간(초). 그동안 민 것은 통이 앉으면 나간다 */
+  binLock: number;
+  /** 미리 한 손짓. isSeen: 물건이 손에 온 뒤에 했다(오래돼도 버리지 않는다) */
+  buffer: { input: Input; at: number; isSeen: boolean } | null;
   time: number;
   sorted: number;
   combo: number;
@@ -103,6 +106,7 @@ export function startRound(seed: number, isEndless = false): Round {
     strokes: 0,
     idle: 0,
     lock: 0,
+    binLock: 0,
     buffer: null,
     time: 0,
     sorted: 0,
@@ -146,8 +150,9 @@ export function needsHint(round: Round): boolean {
 /** 손이 무언가를 했다 */
 export function act(round: Round, input: Input): RoundEvent[] {
   if (round.isDone) return [];
-  if (round.lock > 0) {
-    round.buffer = { input, at: round.time };
+  const isWaitingForBin = round.binLock > 0 && input.type === "swipe";
+  if (round.lock > 0 || isWaitingForBin) {
+    round.buffer = { input, at: round.time, isSeen: round.lock === 0 };
     return [];
   }
   return input.type === "tap" ? tap(round) : swipe(round, input.dir);
@@ -157,16 +162,24 @@ export function act(round: Round, input: Input): RoundEvent[] {
 export function stepRound(round: Round, dt: number): RoundEvent[] {
   round.time += dt;
   if (round.isDone) return [];
-  if (round.lock <= 0) {
-    round.idle += dt;
-    return [];
-  }
-  round.lock -= dt;
-  if (round.lock > 0) return [];
-  round.lock = 0;
+  const wasBusy = round.lock > 0 || round.binLock > 0;
+  if (round.lock <= 0) round.idle += dt;
+  const lock = round.lock - dt,
+    binLock = round.binLock - dt;
+  round.lock = Math.max(0, lock);
+  round.binLock = Math.max(0, binLock);
   const { buffer } = round;
+  if (!wasBusy || !buffer || round.lock > 0) return [];
+  // 물건이 손에 온 순간: 오기 직전의 손짓은 본 것으로 치고, 오래된 손짓은 버린다
+  if (!buffer.isSeen) {
+    const isFresh = round.time - buffer.at <= BUFFER_SECONDS;
+    if (!isFresh) round.buffer = null;
+    buffer.isSeen = isFresh;
+  }
+  if (!buffer.isSeen) return [];
+  // 미는 손짓은 새 통이 앉을 때까지 더 기다린다
+  if (round.binLock > 0 && buffer.input.type === "swipe") return [];
   round.buffer = null;
-  if (!buffer || round.time - buffer.at > BUFFER_SECONDS) return [];
   return act(round, buffer.input);
 }
 
@@ -233,7 +246,7 @@ function miss(round: Round, dir: Dir): RoundEvent[] {
   round.mistakes += 1;
   round.combo = 0;
   round.lock = SPIT_SECONDS;
-  // 두 번 뱉기면 그 바람에 라벨이 떨어진다 — 같은 데서 계속 막히지 않게
+  // 거듭 뱉기면 그 바람에 라벨이 떨어진다 — 같은 데서 계속 막히지 않게
   const isKnocked = kind === "petLabel" && round.fails >= HELP_AFTER;
   if (isKnocked) round.kind = "pet";
   return [{ type: "spit", kind, dir, isKnocked }];
@@ -267,10 +280,10 @@ function toss(round: Round, dir: Dir, isHelped: boolean): RoundEvent[] {
   const newest = opened[opened.length - 1];
   if (isOpening) events.push({ type: "open", dir: newest });
   const fumble = isHelped ? FUMBLE_SECONDS : 0,
-    pause = isOpening ? OPEN_SECONDS : 0,
     heft = slot.kind === "bigBox" ? HEAVY_SECONDS : 0,
-    gap = gapOf(combo) + fumble + pause + heft;
+    gap = gapOf(combo) + fumble + heft;
   round.lock = gap;
+  round.binLock = isOpening ? gap + OPEN_SECONDS : 0;
   events.push({ type: "serve", kind: slot.kind, gap });
   return events;
 }

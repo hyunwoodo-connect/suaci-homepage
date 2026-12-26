@@ -28,7 +28,7 @@ export const BIN_COLORS = {
 } as const;
 
 /** 물건의 색 */
-export const PET_BODY = 0xa9dcff,
+export const PET_BODY = 0x6cb8f5,
   PET_CAP = 0x2f7dff,
   LABEL = 0xff5a4e,
   CAN_BODY = 0xffc21f,
@@ -37,10 +37,10 @@ export const PET_BODY = 0xa9dcff,
   KRAFT = 0xd9a05b,
   KRAFT_DARK = 0xb97f3f,
   TAPE = 0xf6e7c4,
-  PIZZA_BOX = 0xfffdf6,
+  PIZZA_BOX = 0xffc9d6,
   GREASE = 0xff7fa8,
   SAUCE = 0xff5a4e,
-  CUP_BODY = 0xfffdf6,
+  CUP_BODY = 0xffb3c7,
   NOODLE = 0xffd45c;
 
 /** 고양이: 치즈색 몸과 흰 주둥이 */
