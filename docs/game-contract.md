@@ -51,7 +51,7 @@ API 와 관리 툴의 코드는 고치지 않는다.
 ## 틀이 하는 것
 
 - 시작 화면 `components/game/GameIntro` — 이름, 목표, 시작.
-- 랜덤박스 `components/game/PrizeBoxes` — 포인트·박스 수·박스 속은 어드민의 놀거리 기록 `게임 규칙`에 적고 **서버가 뽑는다**(하루 첫 판에만). 틀은 서버의 답(`lib/play-session`)을 보여 줄 뿐이라 게임 코드에는 보상이 없다. 손님이 받은 것은 그 기기의 식별값에 묶여 있다가 로그인하면 계정으로 옮겨진다.
+- 랜덤박스 `components/game/PrizeBoxes` — 포인트·박스 수·박스 속은 어드민의 놀거리 기록 `게임 규칙`에 적고 **서버가 뽑는다**(하루 첫 판에만). 틀은 서버의 답(`lib/play-session`)을 보여 줄 뿐이라 게임 코드에는 보상이 없다. 손님이 받은 것은 그 기기의 식별값에 묶여 있다가 로그인하면 계정으로 옮겨진다. **게임마다 그 게임에서만 나오는 옷이 한 벌 있다** — 새 게임을 열 때는 옷장 무늬 하나(`src/lib/avatar/outfit.ts` 의 `PRINTS`·`STUDIO_BG`, 이름은 `closet-labels.ts`, 그림은 아바타 묶음의 `avatar/prints`)를 더하고, 그 옷을 잠긴 옷 목록(받는 곳 = 게임 이름)과 그 게임의 박스 풀에 넣는다. 같은 옷을 여러 게임에 넣으면 금방 바닥난다.
 - 깬 기록 `lib/play-record` — 목록의 "깼어요" 표시.
 - 틀 전체 `components/game/GameShell`, 입구 `components/game/GameEntrance`(열리기 전·끝난 뒤의 문구).
 

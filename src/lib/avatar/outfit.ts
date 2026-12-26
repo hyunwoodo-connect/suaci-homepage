@@ -5,7 +5,28 @@ import { PART_SLOTS, PARTS } from "./parts";
 // 고를 수 있는 것은 이 표가 정한다 — 저장해 둔 값도 이 표에 없으면 기본으로 읽는다
 
 /** 옷 무늬(512px 그림, 에셋 키는 print_<이름>) */
-export const PRINTS = ["daisy", "ditsy", "stripe", "patch", "rose", "gingham"] as const;
+export const PRINTS = [
+  "daisy",
+  "ditsy",
+  "stripe",
+  "patch",
+  "rose",
+  "gingham",
+  // 게임마다 하나씩 — 그 게임의 랜덤박스에서 나온다(무엇이 잠겼는지는 서버의 잠긴 옷 목록이 정한다)
+  "calendar",
+  "moon",
+  "ice_cream",
+  "lime_slice",
+  "sticky",
+  "coin",
+  "paper_ball",
+  "bubble",
+  "chat",
+  "recycle",
+  "campfire",
+  "paper_plane",
+  "yarn",
+] as const;
 
 /** 치마 단색(무늬 대신) */
 const SKIRT_COLORS = ["#2b2e2d", "#ff5a1f", "#ffd400", "#1e8fff", "#a9ff39", "#ff8fbd"] as const;
@@ -43,6 +64,19 @@ export const STUDIO_BG: Readonly<Record<string, string>> = {
   patch: "#c9b8ff",
   rose: "#bfe8c9",
   gingham: "#ffe27a",
+  calendar: "#ffd9c7",
+  moon: "#ffe9a3",
+  ice_cream: "#ffc6d9",
+  lime_slice: "#d2f074",
+  sticky: "#a5dcf5",
+  coin: "#ffd9e4",
+  paper_ball: "#ffe27a",
+  bubble: "#d9ccff",
+  chat: "#ffc9bd",
+  recycle: "#bfe8e2",
+  campfire: "#ffcf9a",
+  paper_plane: "#ffd84a",
+  yarn: "#bfe8c9",
 };
 
 /** 무늬 이름 → 에셋 키 */

@@ -1,5 +1,5 @@
 {
-  "version": "v4r2",
+  "version": "v4r3",
   "assets": {
     "snd_bgm": {
       "file": "audio/bgm/bgm.mp3",
@@ -207,6 +207,31 @@
         0.4991724491119385, 0.4119948148727417
       ]
     },
+    "print_bubble": {
+      "file": "avatar/prints/bubble.webp",
+      "category": "avatar/prints",
+      "bytes": 25450
+    },
+    "print_calendar": {
+      "file": "avatar/prints/calendar.webp",
+      "category": "avatar/prints",
+      "bytes": 27254
+    },
+    "print_campfire": {
+      "file": "avatar/prints/campfire.webp",
+      "category": "avatar/prints",
+      "bytes": 47356
+    },
+    "print_chat": {
+      "file": "avatar/prints/chat.webp",
+      "category": "avatar/prints",
+      "bytes": 38236
+    },
+    "print_coin": {
+      "file": "avatar/prints/coin.webp",
+      "category": "avatar/prints",
+      "bytes": 24718
+    },
     "print_daisy": {
       "file": "avatar/prints/daisy.webp",
       "category": "avatar/prints",
@@ -222,20 +247,60 @@
       "category": "avatar/prints",
       "bytes": 75870
     },
+    "print_ice_cream": {
+      "file": "avatar/prints/ice-cream.webp",
+      "category": "avatar/prints",
+      "bytes": 21018
+    },
+    "print_lime_slice": {
+      "file": "avatar/prints/lime-slice.webp",
+      "category": "avatar/prints",
+      "bytes": 73562
+    },
+    "print_moon": {
+      "file": "avatar/prints/moon.webp",
+      "category": "avatar/prints",
+      "bytes": 33222
+    },
+    "print_paper_ball": {
+      "file": "avatar/prints/paper-ball.webp",
+      "category": "avatar/prints",
+      "bytes": 57712
+    },
+    "print_paper_plane": {
+      "file": "avatar/prints/paper-plane.webp",
+      "category": "avatar/prints",
+      "bytes": 35220
+    },
     "print_patch": {
       "file": "avatar/prints/patch.webp",
       "category": "avatar/prints",
       "bytes": 70060
+    },
+    "print_recycle": {
+      "file": "avatar/prints/recycle.webp",
+      "category": "avatar/prints",
+      "bytes": 57736
     },
     "print_rose": {
       "file": "avatar/prints/rose.webp",
       "category": "avatar/prints",
       "bytes": 89054
     },
+    "print_sticky": {
+      "file": "avatar/prints/sticky.webp",
+      "category": "avatar/prints",
+      "bytes": 35758
+    },
     "print_stripe": {
       "file": "avatar/prints/stripe.webp",
       "category": "avatar/prints",
       "bytes": 18670
+    },
+    "print_yarn": {
+      "file": "avatar/prints/yarn.webp",
+      "category": "avatar/prints",
+      "bytes": 90034
     },
     "thumb_bag": {
       "file": "avatar/thumbs/bag.webp",

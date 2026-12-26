@@ -29,7 +29,7 @@ export const CATALOG = {
   // 옷 무늬(512px, 시제품 v82 assets17.js)와 옷장 칸 그림(부품마다 하나) — raw/<이름>.webp
   ...images(
     "avatar/prints",
-    "print_daisy print_ditsy print_stripe print_patch print_rose print_gingham",
+    "print_daisy print_ditsy print_stripe print_patch print_rose print_gingham print_calendar print_moon print_ice_cream print_lime_slice print_sticky print_coin print_paper_ball print_bubble print_chat print_recycle print_campfire print_paper_plane print_yarn",
   ),
   ...images(
     "avatar/thumbs",

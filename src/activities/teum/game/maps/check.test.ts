@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Manifest } from "@/lib/asset-kit/manifest";
 
-import manifestJson from "../../assets/manifest.v4r2.json";
+import manifestJson from "../../assets/manifest.v4r3.json";
 import { checkMap } from "./check";
 import { MAPS } from "./index";
 import type { GameMap } from "./map";

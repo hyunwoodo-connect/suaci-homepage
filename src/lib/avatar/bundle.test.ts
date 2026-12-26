@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Manifest } from "@/lib/asset-kit/manifest";
 
 const BODY = {
-  version: "v4r2",
+  version: "v4r3",
   assets: {
     thumb_board: { file: "avatar/thumbs/board.webp", category: "avatar/thumbs", bytes: 9 },
   },
@@ -37,7 +37,7 @@ describe("loadAvatarManifest", () => {
     const { loadAvatarManifest } = await fresh();
     await expect(loadAvatarManifest()).rejects.toThrow();
     const manifest = await loadAvatarManifest();
-    expect([manifest.version, fetchMock.mock.calls.length]).toEqual(["v4r2", 2]);
+    expect([manifest.version, fetchMock.mock.calls.length]).toEqual(["v4r3", 2]);
   });
 });
 

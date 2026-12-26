@@ -39,7 +39,7 @@ export default function ItemShop() {
       >
         {bought ? t("bought", { item: bought }) : null}
       </p>
-      <ul className="m-0 grid list-none grid-cols-2 gap-x-[12px] gap-y-[24px] p-0 sm:grid-cols-3">
+      <ul className="m-0 grid list-none grid-cols-3 gap-x-[10px] gap-y-[20px] p-0 sm:grid-cols-4">
         {items.map((row) => (
           <li key={row.item}>
             <ShopItem row={row} me={me} onBought={setBought} />
