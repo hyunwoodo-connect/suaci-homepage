@@ -46,11 +46,11 @@ export interface Course {
 }
 
 /** 가운데 높이와 길이 닿는 가장 낮은·높은 곳(m) — 바닥·천장을 미끄러지는 손에는 도장이 닿지 않는다 */
-export const MID = 3.5;
+export const MID = 4.5;
 const LOW = 2,
-  HIGH = 5;
+  HIGH = 7;
 /** 첫 도장의 자리(m) — 출발하자마자 코앞에서 잡힌다 */
-export const FIRST_STAMP = 0.9;
+export const FIRST_STAMP = 1.5;
 /** 길 밖에 홀로 뜬 것과 길 사이(m) */
 const SOLO_CLEAR = 1.7;
 /** 이 가락부터 회사의 것들이 뜬다 — 첫머리는 도장뿐이다 */
@@ -104,7 +104,8 @@ export function pathAt(course: Course, x: number): number {
   const from = knots[low],
     to = knots[high],
     t = (x - from.x) / (to.x - from.x),
-    eased = (1 - Math.cos(Math.PI * t)) / 2;
+    angle = Math.PI * t,
+    eased = (1 - Math.cos(angle)) / 2;
   return lerp(from.y, to.y, eased);
 }
 
@@ -129,7 +130,8 @@ export function trimCourse(course: Course, behind: number) {
 export function clearanceOf(course: Course, x: number, y: number): number {
   let nearest = Infinity;
   for (let dx = -3; dx <= 3; dx += 0.25) {
-    const gap = pathAt(course, x + dx) - y,
+    const at = x + dx,
+      gap = pathAt(course, at) - y,
       distance = Math.hypot(dx, gap);
     nearest = Math.min(nearest, distance);
   }
@@ -137,6 +139,11 @@ export function clearanceOf(course: Course, x: number, y: number): number {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+function clamp(value: number, low: number, high: number): number {
+  if (value < low) return low;
+  return value > high ? high : value;
+}
 
 function lastKnot(course: Course): Knot {
   return course.knots[course.knots.length - 1];
@@ -158,12 +165,14 @@ function layPhrase(course: Course) {
   const until = lastKnot(course).x;
   // 가락 사이에는 도장 한 칸을 비워 숨을 고른다
   const rest = index === 0 ? 0 : STEP;
-  const gold = layStamps(course, from + rest, until, gateAt);
+  const start = from + rest,
+    middle = (from + until) / 2;
+  const gold = layStamps(course, start, until, gateAt);
   course.laid += 1;
   if (index < PESTS_FROM) return;
   if (gold) layGatePests(course, gold, hard);
   else layCrestPests(course, firstKnot, hard);
-  if (phrase === "glide" || phrase === "swoop") layDetour(course, (from + until) / 2);
+  if (phrase === "glide" || phrase === "swoop") layDetour(course, middle);
 }
 
 // 처음 다섯은 정해 둔 차례(쉬운 것부터), 그 뒤는 셋에 하나가 좁은 길·여섯에 하나가 쉬어 가는 길
@@ -180,38 +189,45 @@ function phraseAt(index: number, rand: () => number): Phrase {
 // 매듭 하나를 더 놓는다: 높이가 많이 바뀔수록 멀리 — 길이 비행기가 따라갈 수 있는 것보다 가파르지 않게
 function reach(course: Course, y: number, stretch: number, least = 6) {
   const last = lastKnot(course),
-    rise = Math.abs(y - last.y),
-    span = Math.max(least, rise * stretch);
-  course.knots.push({ x: last.x + span, y });
+    change = y - last.y,
+    needed = Math.abs(change) * stretch,
+    span = Math.max(least, needed),
+    x = last.x + span;
+  course.knots.push({ x, y });
 }
 
 function hold(course: Course, length: number) {
-  const last = lastKnot(course);
-  course.knots.push({ x: last.x + length, y: last.y });
+  const last = lastKnot(course),
+    x = last.x + length;
+  course.knots.push({ x, y: last.y });
 }
 
 /** 높이 1m 를 바꾸는 데 쓰는 거리(m) — 뒤로 갈수록 가팔라진다 */
 function stretchOf(hard: number): number {
-  return lerp(3.9, 3.05, hard);
+  return lerp(3.5, 2.8, hard);
 }
 
 // 첫 가락: 코앞의 도장 둘, 꾹 누르면 닿는 완만한 오르막, 떼면 닿는 내리막
 function layRise(course: Course) {
   hold(course, 4);
-  reach(course, 4.8, 6.5);
-  reach(course, 2.6, 4.6);
-  reach(course, MID, 5);
+  reach(course, 6.2, 5);
+  reach(course, 2.8, 3.6);
+  reach(course, MID, 4);
 }
 
 function layWave(course: Course, hard: number) {
   const { rand } = course;
   const extra = hard > 0.5 ? 1 : 0,
-    beats = 2 + Math.floor(rand() * 2) + extra,
-    amp = lerp(1.05, 1.4, hard) * (0.85 + rand() * 0.25),
+    more = rand() < 0.5 ? 0 : 1,
+    beats = 2 + more + extra,
+    amp = lerp(1.7, 2.3, hard) * (0.9 + rand() * 0.2),
+    // 물결마다 가운데가 조금 다르다 — 한 높이에 머무는 손에는 반쯤만 닿는다
+    centre = MID + (rand() - 0.5),
     stretch = stretchOf(hard);
-  let side = lastKnot(course).y > MID ? -1 : 1;
+  let side = lastKnot(course).y > centre ? -1 : 1;
   for (let i = 0; i < beats; i += 1) {
-    const y = Math.min(HIGH, Math.max(LOW, MID + side * amp));
+    const wanted = centre + side * amp,
+      y = clamp(wanted, LOW, HIGH);
     reach(course, y, stretch);
     side = -side;
   }
@@ -227,22 +243,27 @@ function laySwoop(course: Course, hard: number) {
 }
 
 function layRipple(course: Course) {
-  const centre = lastKnot(course).y > MID ? MID + 0.4 : MID - 0.4;
+  // 잔물결은 가운데가 아니라 위쪽이나 아래쪽에서 친다
+  const centre = lastKnot(course).y > MID ? MID + 1.6 : MID - 1.6;
   let side = lastKnot(course).y > centre ? -1 : 1;
   for (let i = 0; i < 4; i += 1) {
-    reach(course, centre + side * 0.7, 3.6, 5.5);
+    const y = centre + side * 0.7;
+    reach(course, y, 3.6, 5.5);
     side = -side;
   }
 }
 
 function layGlide(course: Course) {
-  const y = 2.4 + course.rand() * 2.2;
-  reach(course, y, 6, 14);
+  const out = 1.4 + course.rand() * 1.1,
+    y = lastKnot(course).y > MID ? MID - out : MID + out;
+  reach(course, y, 4.5, 14);
 }
 
 // 좁은 길: 평평한 길 한가운데를 위아래의 것 둘이 막아선다. 돌려주는 값은 그 한가운데(m)
 function layGate(course: Course, hard: number): number {
-  const y = 2.6 + course.rand() * 1.8,
+  // 좁은 길도 가운데를 비켜 난다 — 지난 자리의 반대쪽에
+  const out = 1.2 + course.rand() * 1,
+    y = lastKnot(course).y > MID ? MID - out : MID + out,
     stretch = stretchOf(hard);
   reach(course, y, stretch);
   const start = lastKnot(course).x;
@@ -263,7 +284,8 @@ function layStamps(
     if (x > until) break;
     course.cell += 1;
     if (x < from) continue;
-    const isGold = gateAt !== null && Math.abs(x - gateAt) <= STEP / 2 && gold === null,
+    const fromGate = gateAt === null ? Infinity : x - gateAt,
+      isGold = Math.abs(fromGate) <= STEP / 2 && gold === null,
       y = pathAt(course, x);
     const stamp: Stamp = { id: course.nextId, x, y, isGold, isOff: false };
     course.nextId += 1;
@@ -280,8 +302,10 @@ function gateHalf(hard: number): number {
 
 function layGatePests(course: Course, gold: Stamp, hard: number) {
   const half = gateHalf(hard);
-  addPest(course, gold.x, gold.y + half, "chat");
-  addPest(course, gold.x, gold.y - half, "docs");
+  const above = gold.y + half,
+    below = gold.y - half;
+  addPest(course, gold.x, above, "chat");
+  addPest(course, gold.x, below, "docs");
 }
 
 // 물결의 꼭대기·골 바깥에 하나씩: 너무 크게 휘두르는 손이 부딪힌다
@@ -304,7 +328,8 @@ function layCrestPests(course: Course, firstKnot: number, hard: number) {
 
 // 길 밖의 금빛 도장: 줄을 잠깐 벗어나야 닿고, 바로 그 너머에 회사의 것이 떠 있다 — 다녀올지는 손이 고른다
 function layDetour(course: Course, around: number) {
-  const cell = Math.round((around - FIRST_STAMP) / STEP),
+  const cells = (around - FIRST_STAMP) / STEP,
+    cell = Math.round(cells),
     // 도장과 도장 사이에 둔다 — 다녀오는 동안 놓치는 것이 하나뿐이게
     x = FIRST_STAMP + (cell + 0.5) * STEP,
     path = pathAt(course, x),

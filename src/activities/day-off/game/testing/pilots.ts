@@ -84,7 +84,12 @@ export function flyHuman(skill: Skill, seed: number, goal: number, limit = 300):
 }
 
 /** 가운데 값과 아홉째 열째 값 */
-export function spread(values: number[]): { median: number; p90: number; min: number; max: number } {
+export function spread(values: number[]): {
+  median: number;
+  p90: number;
+  min: number;
+  max: number;
+} {
   const sorted = [...values].sort((a, b) => a - b),
     at = (share: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
   return { median: at(0.5), p90: at(0.9), min: sorted[0], max: sorted[sorted.length - 1] };

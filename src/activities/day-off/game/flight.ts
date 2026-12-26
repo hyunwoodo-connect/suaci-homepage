@@ -1,5 +1,5 @@
 import type { Course, Pest, Stamp } from "./course";
-import { FIRST_STAMP, MID, createCourse, extendCourse, trimCourse } from "./course";
+import { MID, createCourse, extendCourse, trimCourse } from "./course";
 import * as R from "./rules";
 
 // 한 판의 판정: 꾹 누르면 오르고 떼면 내려가는 종이비행기가 도장을 모은다. 그리기는 모른다 — 일어난 일을 사건으로 돌려줄 뿐이다.
@@ -118,18 +118,35 @@ export function stepFlight(flight: Flight, dt: number): FlightEvent[] {
   const fromX = flight.x,
     fromY = flight.y;
   move(flight, dt, events);
-  extendCourse(flight.course, flight.x + LAY_AHEAD);
+  const ahead = flight.x + LAY_AHEAD;
+  extendCourse(flight.course, ahead);
   collect(flight, fromX, fromY, events);
   // 깬 걸음에는 벌이 같이 오지 않는다
   if (flight.isCleared) return events;
   bump(flight, fromX, fromY, events);
   tickTimers(flight, dt, events);
-  trimCourse(flight.course, flight.x - KEEP_BEHIND);
+  const behind = flight.x - KEEP_BEHIND;
+  trimCourse(flight.course, behind);
   return events;
 }
 
-/** 박스를 닫고 계속 난다: 목표가 사라지고 잠깐은 부딪히지 않는다 */
+/** 다시 떠오를 때의 높이(m)와, 새 도장이 나오기까지 날아오를 거리(m) */
+const RELAUNCH_Y = 1,
+  RELAUNCH_RUN = 16;
+
+/** 박스를 닫고 계속 난다: 목표가 사라지고, 낮은 데서 다시 떠올라 곧 새 도장을 만난다 */
 export function flyOn(flight: Flight) {
+  const { course } = flight,
+    laidUntil = course.knots[course.knots.length - 1].x;
+  // 깰 때 떠 있던 것은 이미 날려 보냈다 — 그 빈 하늘을 건너뛴다
+  course.stamps.length = 0;
+  course.pests.length = 0;
+  flight.x = laidUntil - RELAUNCH_RUN;
+  flight.y = RELAUNCH_Y;
+  flight.slope = R.CLIMB;
+  flight.speed = R.BASE_SPEED;
+  flight.wind = 0;
+  flight.chain = 0;
   flight.goal = null;
   flight.isCleared = false;
   flight.safe = SAFE_SECONDS;
@@ -140,11 +157,13 @@ export function flyOn(flight: Flight) {
 function move(flight: Flight, dt: number, events: FlightEvent[]) {
   const drag = (flight.daze > 0 ? DAZE_DRAG : 1) * (flight.scrape !== 0 ? SCRAPE_DRAG : 1),
     wanted = R.lerp(R.BASE_SPEED, R.TOP_SPEED, flight.wind) * drag,
-    follow = 1 - Math.exp(-SPEED_FOLLOW * dt);
+    chase = SPEED_FOLLOW * dt,
+    follow = settle(chase);
   flight.speed += (wanted - flight.speed) * follow;
   const dx = flight.speed * dt,
     aim = flight.isHolding ? R.CLIMB : -R.CLIMB,
-    turn = 1 - Math.exp(-dx / R.TURN);
+    turned = dx / R.TURN,
+    turn = settle(turned);
   flight.slope += (aim - flight.slope) * turn;
   flight.x += dx;
   flight.y += flight.slope * dx;
@@ -155,7 +174,8 @@ function move(flight: Flight, dt: number, events: FlightEvent[]) {
     // 죽지 않는다 — 스치며 미끄러진다
     flight.y = side < 0 ? low : high;
     flight.slope = side < 0 ? Math.max(0, flight.slope) : Math.min(0, flight.slope);
-    flight.wind = Math.max(0, flight.wind - SCRAPE_COST * dt);
+    const cost = SCRAPE_COST * dt;
+    flight.wind = drained(flight.wind, cost);
   }
   if (side !== 0 && flight.scrape === 0) events.push({ type: "scrape", side });
   flight.scrape = side;
@@ -192,7 +212,8 @@ function take(flight: Flight, stamp: Stamp, events: FlightEvent[]) {
   flight.chain += 1;
   flight.bestChain = Math.max(flight.bestChain, flight.chain);
   if (stamp.isGold) flight.golds += 1;
-  flight.wind = Math.min(1, flight.wind + GAIN * worth);
+  const filled = flight.wind + GAIN * worth;
+  flight.wind = Math.min(1, filled);
   events.push({ type: "stamp", stamp, chain: flight.chain });
   if (!wasFull && flight.wind >= 1) events.push({ type: "gust" });
   if (flight.goal === null || flight.count < flight.goal) return;
@@ -203,7 +224,7 @@ function take(flight: Flight, stamp: Stamp, events: FlightEvent[]) {
 function lose(flight: Flight, stamp: Stamp, events: FlightEvent[]) {
   flight.chain = 0;
   // 첫머리에서 놓친 것은 값을 치르지 않는다
-  if (stamp.x > R.EASY_UNTIL) flight.wind = Math.max(0, flight.wind - MISS_COST);
+  if (stamp.x > R.EASY_UNTIL) flight.wind = drained(flight.wind, MISS_COST);
   events.push({ type: "miss", stamp });
 }
 
@@ -244,11 +265,22 @@ function crash(flight: Flight, pest: Pest, events: FlightEvent[]) {
 }
 
 function tickTimers(flight: Flight, dt: number, events: FlightEvent[]) {
-  flight.daze = Math.max(0, flight.daze - dt);
-  flight.safe = Math.max(0, flight.safe - dt);
+  flight.daze = drained(flight.daze, dt);
+  flight.safe = drained(flight.safe, dt);
   if (flight.shield <= 0) return;
-  flight.shield = Math.max(0, flight.shield - dt);
+  flight.shield = drained(flight.shield, dt);
   if (flight.shield === 0) events.push({ type: "shieldEnd" });
+}
+
+// 0 아래로는 내려가지 않게 덜어 낸다
+function drained(value: number, cost: number): number {
+  const left = value - cost;
+  return left > 0 ? left : 0;
+}
+
+// amount 만큼 지났을 때 목표에 다가간 비율(0..1) — 걸음이 길든 짧든 같은 곡선을 그린다
+function settle(amount: number): number {
+  return 1 - Math.exp(-amount);
 }
 
 // 점 at 에서 선분 (ax, ay)→(bx, by) 까지의 거리
@@ -264,5 +296,7 @@ function gapToPath(
     length = dx * dx + dy * dy,
     along = length > 0 ? ((at.x - ax) * dx + (at.y - ay) * dy) / length : 0,
     t = R.clamp01(along);
-  return Math.hypot(ax + dx * t - at.x, ay + dy * t - at.y);
+  const offX = ax + dx * t - at.x,
+    offY = ay + dy * t - at.y;
+  return Math.hypot(offX, offY);
 }
