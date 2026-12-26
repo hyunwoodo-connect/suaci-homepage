@@ -200,6 +200,9 @@ function rest(round: Round, events: RoundEvent[]) {
   const { finger } = round;
   if (!finger || round.isShooed || round.grab !== null) return;
   if (isOnCat(round.prowler, finger)) return;
+  // 테이프는 문질러야 닳는다 — 가만히 댄 손이 끝없이 삑삑거리지 않게
+  const under = bubbleAt(round, finger);
+  if (under && isTaped(round, under)) return;
   rub(round, finger, events);
 }
 

@@ -313,6 +313,38 @@ describe("round", () => {
     expect(round.bubbles[puffed].state).toBe("flat");
   });
 
+  it("막 누운 고양이 밑에 댄 채 가만히 있어도 → 고양이가 떠나면 그 밑의 방울이 눌린다", () => {
+    const round = startRound(GOAL, 1);
+    skipTo(round, 3);
+    const cat = round.prowler;
+    if (!cat) throw new Error("고양이가 없다");
+    for (const bubble of round.bubbles) if (bubble.v < 3) poke(round, bubble);
+    lift(round);
+    for (let i = 0; i < 600 && cat.mode !== "nap"; i += 1) step(round, FRAME);
+    expect(cat.grace).toBeGreaterThan(0);
+    const under = round.bubbles.find(
+      (bubble) => !bubble.isBig && Math.hypot(bubble.u - cat.u, bubble.v - cat.v) < 0.6,
+    );
+    if (!under) throw new Error("고양이 밑에 방울이 없다");
+    under.state = "up";
+    touch(round, under);
+    expect(under.state).toBe("up");
+    round.prowler = null;
+    wait(round, 0.5);
+    expect(under.state).not.toBe("up");
+  });
+
+  it("테이프 위에 가만히 댄 손 → 닳지도, 거듭 걸리지도 않는다", () => {
+    const round = startRound(GOAL, 1);
+    skipTo(round, 2);
+    const under = round.bubbles.find((bubble) => bubble.tape === 0 && bubble.along > 0.4);
+    if (!under) throw new Error("테이프가 없다");
+    poke(round, under);
+    const events = wait(round, 3);
+    expect(events.filter((event) => event.type === "stuck")).toEqual([]);
+    expect(round.tapes[0].wear).toBe(1);
+  });
+
   it("고양이: 걸어올 때와 막 누웠을 때는 봐주고, 누워 있을 때 건드리면 곁의 방울이 도로 부푼다", () => {
     const round = startRound(GOAL, 1);
     skipTo(round, 3);
