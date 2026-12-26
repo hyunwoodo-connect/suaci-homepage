@@ -5,7 +5,7 @@ import Image from "next/image";
 
 import { closetLabels } from "@/lib/avatar/closet-labels";
 import { LOGIN_PATH, REFRESH_PATH } from "@/constants/site";
-import { GAME_LABELS, fillLabel, recordText } from "@/lib/game-labels";
+import { GAME_LABELS, fillLabel, recordLine, recordText } from "@/lib/game-labels";
 import type { PlayOutcome } from "@/lib/play-session";
 import type { BoxPrize } from "@/types";
 
@@ -399,8 +399,7 @@ interface RecordLineProps {
 /** 이번 기록을 가장 크게 — 다시 하게 만드는 것은 숫자다. 아래에 내 최고와의 비교 한 줄 */
 function RecordLine({ record }: RecordLineProps) {
   const { seconds, before } = record;
-  const isBest = before !== undefined && seconds < before;
-  const bestLine = isBest ? GAME_LABELS.newBest : bestText(before);
+  const bestLine = recordLine(seconds, before);
   return (
     <p className="m-0 flex flex-col items-center gap-[6px]">
       <span className="num text-[48px] leading-none font-medium tracking-[-0.04em]">
@@ -432,13 +431,6 @@ function PrizeTile({ prize }: PrizeTileProps) {
 }
 
 /* ─── 내부 ─────────────────────────── */
-
-// 견줄 내 최고 한 줄(처음 깬 판에는 없다)
-function bestText(before: number | undefined): string | null {
-  if (before === undefined) return null;
-  const record = recordText(before);
-  return fillLabel(GAME_LABELS.best, { record });
-}
 
 // 나온 것의 이름: 덤 포인트는 "5포인트", 옷장 칸은 옷장에 보이는 이름 그대로(게임 화면은 한국어)
 function prizeName(prize: BoxPrize): string {

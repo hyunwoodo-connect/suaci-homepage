@@ -1,10 +1,16 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import EventCard from "./EventCard";
 import en from "@/messages/en.json";
 import ja from "@/messages/ja.json";
 import type { EventPhase, EventSummary } from "@/types";
+
+// 칸 아래의 내 상태 줄(CardStatus)이 로그인 상태를 읽는다 — 여기서는 손님
+vi.mock("@/lib/auth/auth-context", () => ({ useAuth: () => ({ status: "guest" }) }));
+vi.mock("@/lib/api/refresh", () => ({
+  refreshApi: { locks: () => Promise.resolve([]), me: () => Promise.resolve(null) },
+}));
 
 function summary(phase: EventPhase): EventSummary {
   return {

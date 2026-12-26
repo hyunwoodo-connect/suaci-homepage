@@ -739,6 +739,8 @@
     "games": "games",
     "reward": "{points} points and {count} random boxes on your first clear of the day",
     "rewardPoints": "{points} points on your first clear of the day",
+    "rewardTaken": "got today’s reward · more tomorrow",
+    "myBest": "my best {value}",
     "mine": {
       "label": "my points and name",
       "points": "my points",
@@ -760,7 +762,7 @@
       "resets": "starts over every monday",
       "empty": "no records yet. be the first.",
       "mine": "my record {value} · no. {rank}",
-      "mineBeyond": "my record {value} · outside the top 100",
+      "mineBeyond": "my record {value} · outside the top 1,000",
       "mineNone": "no record from you this week yet.",
       "guest": "log in and clear the game to get on the ranking."
     },

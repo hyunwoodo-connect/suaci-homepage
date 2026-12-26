@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { GameFrame, clockText, preciseClockText } from "./frame";
+import { GameFrame, clockText, preciseClockText, recordSeconds } from "./frame";
 
 describe("frame", () => {
   it("clockText: 초를 분:초로, 초는 두 자리", () => {
@@ -13,6 +13,12 @@ describe("frame", () => {
     expect(preciseClockText(0)).toBe("0:00.0");
     expect(preciseClockText(73.46)).toBe("1:13.4");
     expect(preciseClockText(59.99)).toBe("0:59.9");
+  });
+
+  it("recordSeconds: 밀리초 → 소수 한 자리 초, 버린다", () => {
+    expect(recordSeconds(49960)).toBe(49.9);
+    expect(recordSeconds(49400)).toBe(49.4);
+    expect(recordSeconds(0)).toBe(0);
   });
 
   it("showEnding 에 extra 를 주면 → 큰 글 아래에 한 줄이 더 보인다", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isAfterTap, pick, pickToward } from "./pick";
+import { isAfterTap, isOnHint, pick, pickToward } from "./pick";
 
 const LEFT = { id: 1, x: 100, y: 100, radius: 20 },
   RIGHT = { id: 2, x: 170, y: 100, radius: 20 },
@@ -29,5 +29,18 @@ describe("pick", () => {
     expect(pickToward(ALL, LEFT, 1, 0)).toBe(RIGHT);
     expect(pickToward(ALL, LEFT, 0, 1)).toBe(LOW);
     expect(pickToward(ALL, LEFT, -1, 0)).toBeNull();
+  });
+
+  it("방금 끈 자리의 연타를 봐주는 시간은 → 줄여서 물을 수 있다(고양이가 그 옆에 왔을 때)", () => {
+    const ghosts = [{ x: 100, y: 100, at: 10 }];
+    expect(isAfterTap(ghosts, 110, 105, 10.2, 0.3)).toBe(true);
+    expect(isAfterTap(ghosts, 110, 105, 10.4, 0.3)).toBe(false);
+  });
+
+  it("곧 솟을 자리를 미리 누르면 → 빈 곳을 누른 것이 아니다", () => {
+    const hints = [{ x: 200, y: 400 }];
+    expect(isOnHint(hints, 230, 430)).toBe(true);
+    expect(isOnHint(hints, 300, 400)).toBe(false);
+    expect(isOnHint([], 200, 400)).toBe(false);
   });
 });

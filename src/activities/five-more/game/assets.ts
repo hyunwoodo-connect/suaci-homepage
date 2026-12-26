@@ -14,7 +14,7 @@ export const MODELS: Manifest = {
 
 /** 소리 */
 export const SOUNDS: SoundSet<
-  "ring" | "buzz" | "off" | "cat" | "jolt" | "flop" | "pat" | "hop" | "win"
+  "ring" | "buzz" | "off" | "cat" | "jolt" | "flop" | "pat" | "hop" | "win" | "mew" | "tear" | "low"
 > = {
   id: "five-more",
   bundle: BUNDLE,
@@ -28,6 +28,9 @@ export const SOUNDS: SoundSet<
     pat: 0.6,
     hop: 0.3,
     win: 0.7,
+    mew: 0.3,
+    tear: 0.6,
+    low: 0.5,
   },
   music: { volume: 0.22, from: 1.15, seconds: 25.737 },
 };
