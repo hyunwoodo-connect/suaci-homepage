@@ -1,7 +1,7 @@
 import type { Day, Spot } from "./course";
 import { PLANNED_WEEKS, WEEKEND, buildWeek, centreOf } from "./course";
 import type { Jump } from "./jump";
-import { aimJump, autoJump } from "./jump";
+import { HOP_HOLD, aimJump, autoJump, holdFor } from "./jump";
 
 // 한 판의 판정: 누르면 힘을 모으고 떼면 뛴다. 보이기(그리기·소리)는 모른다 — 무슨 일이 일어났는지는 일(RoundEvent)로 돌려준다.
 // 어디에 닿을지는 뛰는 순간에 정해진다(움직이는 칸은 닿을 때의 자리로 잰다)
@@ -10,11 +10,11 @@ import { aimJump, autoJump } from "./jump";
 export const LEAVE_COMBO = 3;
 /** 가운데에서 이만큼(m) 안이면 한가운데 */
 const PERFECT_REACH = 0.15;
-/** 월요일에 서 있으면 이 시간(초) 만에 다 가라앉는다 */
+/** 월요일에 서 있으면 이 시간(초) 만에 다 가라앉는다. 손을 익히는 첫 주의 월요일만은 가만히 있는다 */
 export const SINK_SECONDS = 7;
 /** 주말에 닿으면 이만큼(초)은 논다. 아무리 잘해도 30초 안에 네 주를 못 건너게 하는 몫이기도 하다 */
-export const REST_SECONDS = 1.7;
-/** 떨어져 사라지기까지와, 월요일에서 다시 솟기까지(초) */
+export const REST_SECONDS = 1.9;
+/** 떨어져 사라지기까지와, 떠나온 칸에서 다시 솟기까지(초) */
 export const FALL_SECONDS = 0.95,
   BACK_SECONDS = 0.45;
 /** 저절로 뛰기 전에 눌리는 시간(초) */
@@ -22,7 +22,7 @@ const SPRING_SECONDS = 0.16;
 /** 앞에 늘 이만큼의 칸은 놓아 둔다 — 화면은 다음다음 주까지 미리 짓고, 섬은 그다음 월요일이 어느 쪽인지 안다 */
 const DAYS_AHEAD = 20;
 
-/** 서서 기다리기 · 튕겨 나갈 채비 · 공중 · 주말에 놀기 · 떨어지기 · 월요일에서 솟기 · 다 깼다 */
+/** 서서 기다리기 · 튕겨 나갈 채비 · 공중 · 주말에 놀기 · 떨어지기 · 떠나온 칸에서 솟기 · 다 깼다 */
 export type Mode = "stand" | "spring" | "air" | "rest" | "fall" | "back" | "done";
 
 /** 판에서 일어난 일 */
@@ -55,8 +55,8 @@ export interface Round {
   weekends: number;
   /** 건너뛴 월요일의 수 */
   skipped: number;
-  /** 마지막으로 월요일을 건너뛴 주 */
-  skippedWeek: number | null;
+  /** 떨어지면 돌아갈 자리 — 마지막으로 닿아 선 그 자리 */
+  ledge: Spot;
   /** 이만큼의 주말에 닿으면 깬다(계속 놀기는 Infinity) */
   goal: number;
 }
@@ -77,7 +77,7 @@ export function startRound(goal: number = PLANNED_WEEKS): Round {
     sunk: 0,
     weekends: 0,
     skipped: 0,
-    skippedWeek: null,
+    ledge: { x: 0, z: 0 },
     goal,
   };
   layAhead(round);
@@ -95,8 +95,24 @@ export function release(round: Round): RoundEvent[] {
   const { charge } = round;
   round.charge = null;
   if (charge === null || round.mode !== "stand") return [];
-  const jump = aimJump(round, charge);
+  const jump = aimOf(round, charge);
   return [takeOff(round, jump)];
+}
+
+/** 지금 떼면 어떻게 뛰나. 판의 첫 뜀만은 모자라거나 넘쳐도 다음 칸 안에 닿는다 — 처음 누른 손이 곧 첫 성공이게 */
+export function aimOf(round: Round, charge: number): Jump {
+  if (round.at > 0 || charge < HOP_HOLD) return aimJump(round, charge);
+  const next = round.days[1];
+  const dx = next.x - round.pos.x,
+    dz = next.z - round.pos.z,
+    away = Math.hypot(dx, dz);
+  const near = away - next.half,
+    far = away + next.half;
+  const least = holdFor(near),
+    most = holdFor(far);
+  const longEnough = Math.max(least, charge),
+    hold = Math.min(most, longEnough);
+  return aimJump(round, hold);
 }
 
 /** 모으던 힘을 버린다(화면을 떠났다, 손짓을 빼앗겼다) */
@@ -149,7 +165,7 @@ function layAhead(round: Round) {
 
 function stand(round: Round, dt: number, events: RoundEvent[]) {
   const day = round.days[round.at];
-  if (day.kind === "monday") {
+  if (day.kind === "monday" && day.week > 0) {
     round.sunk += dt / SINK_SECONDS;
     if (round.sunk >= 1) {
       round.sunk = 1;
@@ -195,6 +211,8 @@ function land(round: Round, at: number, isAuto: boolean, events: RoundEvent[]) {
   const day = round.days[at];
   day.stoppedAt = round.time;
   round.at = at;
+  round.ledge.x = round.pos.x;
+  round.ledge.z = round.pos.z;
   round.sunk = 0;
   layAhead(round);
   if (day.weekday === WEEKEND) {
@@ -213,7 +231,6 @@ function land(round: Round, at: number, isAuto: boolean, events: RoundEvent[]) {
   events.push({ type: "land", isMoved: true, combo });
   if (hasSkipped) {
     round.skipped += 1;
-    round.skippedWeek = day.week;
     events.push({ type: "skipMonday" });
   }
   if (day.kind === "holiday") {
@@ -251,23 +268,11 @@ function drop(round: Round, weekday: number, events: RoundEvent[]) {
   events.push({ type: "fall", weekday });
 }
 
-// 그 주의 월요일로. 이번 주에 밟아 멈춘 칸은 다시 움직인다. 주말에서 떨어졌으면(월요일 앞) 그다음 월요일이 이번 주다
+// 마지막으로 섰던 자리로 돌아간다(가라앉은 월요일은 그 월요일로) — 한 번의 실수가 한 칸의 값만 치르게
 function comeBack(round: Round, events: RoundEvent[]) {
-  const from = round.days[round.at];
-  const week = from.weekday === WEEKEND ? from.week + 1 : from.week;
-  const monday = round.days.findIndex((day) => day.week === week);
-  for (const day of round.days) if (day.week === week) day.stoppedAt = null;
-  const { x, z } = round.days[monday];
-  round.at = monday;
-  // 건너뛴 월요일로 떨어졌으면 결국 밟은 것이다
-  if (round.skippedWeek === week) {
-    round.skipped -= 1;
-    round.skippedWeek = null;
-  }
-  round.pos.x = x;
-  round.pos.z = z;
+  round.pos.x = round.ledge.x;
+  round.pos.z = round.ledge.z;
   round.sunk = 0;
-  layAhead(round);
   go(round, "back");
   events.push({ type: "back" });
 }

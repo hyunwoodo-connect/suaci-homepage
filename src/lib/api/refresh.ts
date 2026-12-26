@@ -21,6 +21,8 @@ import { selectApi } from "./select";
 export interface PlayTarget {
   slug: string;
   previewToken?: string;
+  /** 판을 열 때만: 어느 게임 코드로 놀았나(activityId) — 서버가 판에 남겨, 게임을 고친 주의 기록을 나중에 가를 수 있다 */
+  game?: string;
 }
 
 /**
@@ -64,8 +66,9 @@ export function createRefreshApi(baseUrl: string): RefreshApi {
     async me() {
       return (await authedRequest<Envelope<MeRefresh>>("/me/refresh")).data;
     },
-    async startPlay(target, asMember) {
-      const opts = { ...post, body: target };
+    async startPlay({ slug, previewToken, game }, asMember) {
+      const client = clientOf(game);
+      const opts = { ...post, body: { slug, previewToken, client } };
       const body = asMember
         ? await authedRequest<Envelope<{ playId: string }>>("/plays", opts)
         : await request<Envelope<{ playId: string }>>("/guest/plays", {
@@ -136,3 +139,14 @@ export const refreshApi: RefreshApi = selectApi(
   process.env.NEXT_PUBLIC_API_BASE_URL,
   process.env.NODE_ENV,
 );
+
+// 판에 남길 놀이 환경: 게임 코드·입력 방식·화면 크기·언어(사람을 가리는 값은 없다)
+function clientOf(game: string | undefined) {
+  const isTouch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  return {
+    game,
+    input: isTouch ? "touch" : "mouse",
+    screen: `${innerWidth}x${innerHeight}`,
+    locale: navigator.language,
+  };
+}

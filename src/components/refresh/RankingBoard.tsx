@@ -96,7 +96,7 @@ export default function RankingBoard({ slug, title }: RankingBoardProps) {
 
 /* ─── 내부 ─────────────────────────── */
 
-// 내 기록 한 줄: 기록이 없으면 그렇다고, 있으면 값과 등수(100위 밖이면 그렇게)
+// 내 기록 한 줄: 기록이 없으면 그렇다고, 있으면 값과 등수(서버가 세는 1,000위 밖이면 그렇게)
 function myLine(
   mine: MyRank | null | undefined,
   kind: Ranking["kind"],

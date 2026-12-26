@@ -14,6 +14,8 @@ const FOV = 46,
 const NEAREST = 9.5,
   FARTHEST = 14,
   PITCH = 0.86;
+/** 빨리 걸을 때 더 벌어지는 화각(도) */
+const RUSH_FOV = 7;
 /** 걷는 사람보다 이만큼 앞을 본다(m) — 앞의 눈이 먼저 보이게 */
 const LOOK_AHEAD = 2.7;
 /** 그림자가 드는 네모의 반 크기(m) */
@@ -31,6 +33,9 @@ export class Stage {
   /** 엘리베이터 앞에서 다가가는 정도(0..1) */
   private closeUp = 0;
   private shake = 0;
+  /** 빨리 걷는 정도(0..1) — 화각이 살짝 벌어진다 */
+  private speed = 0;
+  private isRushing = false;
   private time = 0;
   private readonly spot = new THREE.Vector3();
 
@@ -82,11 +87,20 @@ export class Stage {
     this.focus = s;
     this.closeUp = 0;
     this.shake = 0;
+    this.speed = 0;
+    this.isRushing = false;
+    this.camera.fov = FOV;
+    this.camera.updateProjectionMatrix();
   }
 
   /** 화면을 흔든다(0..1) */
   bump(power: number) {
     this.shake = Math.max(this.shake, power);
+  }
+
+  /** 빨리 걷는 중인가 */
+  rush(isOn: boolean) {
+    this.isRushing = isOn;
   }
 
   /** 걷는 사람(s m)을 따라간다. isArriving 이면 엘리베이터로 다가간다 */
@@ -95,6 +109,13 @@ export class Stage {
     this.focus += (s - this.focus) * ease(7, dt);
     this.closeUp += (Number(isArriving) - this.closeUp) * ease(4, dt);
     this.shake *= 1 - ease(7, dt);
+    const was = this.speed;
+    this.speed += (Number(this.isRushing) - was) * ease(8, dt);
+    const change = this.speed - was;
+    if (Math.abs(change) > 1e-4) {
+      this.camera.fov = FOV + RUSH_FOV * this.speed;
+      this.camera.updateProjectionMatrix();
+    }
     const halfFov = THREE.MathUtils.degToRad(FOV) / 2;
     const wide = FRAME_WIDTH / 2 / (Math.tan(halfFov) * this.camera.aspect);
     const fitted = THREE.MathUtils.clamp(wide, NEAREST, FARTHEST);
