@@ -46,12 +46,25 @@ export const GAME_LABELS = {
 /** 걸린 시간을 읽는 글로: 49.4초 · 1분 12.3초(소수 한 자리) */
 export function recordText(seconds: number): string {
   const scaled = seconds * 10,
-    tenths = Math.round(scaled),
+    // 버린다 — 게임 안 시계(preciseClockText)와 0.1초도 어긋나 보이지 않게. 1e-6 은 49.4 × 10 = 493.99999… 같은 소수 오차
+    nudged = scaled + 1e-6,
+    tenths = Math.floor(nudged),
     spare = tenths % 600,
     minutes = (tenths - spare) / 600,
     rest = (spare / 10).toFixed(1);
   if (minutes === 0) return fillLabel(GAME_LABELS.seconds, { seconds: rest });
   return fillLabel(GAME_LABELS.minutes, { minutes, seconds: rest });
+}
+
+/**
+ * 이번 기록을 내 최고와 견준 한 줄: 처음 깼으면 없다(null), 더 빨랐으면 "내 최고 기록!", 아니면 "내 최고 49.4초".
+ * 결과 화면과 모든 게임의 끝 화면이 같은 이 판정·같은 말을 쓴다
+ */
+export function recordLine(seconds: number, before: number | undefined): string | null {
+  if (before === undefined) return null;
+  if (seconds < before) return GAME_LABELS.newBest;
+  const record = recordText(before);
+  return fillLabel(GAME_LABELS.best, { record });
 }
 
 /** 글자 속 {이름} 자리에 값을 넣는다 */

@@ -178,7 +178,7 @@ describe("RankingBoard", () => {
 
   it.each([
     [{ value: 83.4, rank: 12 }, "내 기록 1:23.4 · 12위"],
-    [{ value: 83.4, isBeyond: true }, "내 기록 1:23.4 · 100위 밖"],
+    [{ value: 83.4, isBeyond: true }, "내 기록 1:23.4 · 1,000위 밖"],
     [{}, "이번 주 내 기록은 아직 없어요."],
     [{ value: 83.4, isHidden: true }, "이번 주 내 기록은 아직 없어요."],
   ])("회원의 내 기록 %o → %s", async (mine, line) => {

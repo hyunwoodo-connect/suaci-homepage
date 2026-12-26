@@ -2,8 +2,9 @@ import * as THREE from "three";
 
 import type { WorldUniforms } from "./bend";
 import { bend } from "./bend";
+import { portion } from "./motion";
 import * as C from "./palette";
-import { SECTION_LENGTH } from "./rules";
+import { LANE_WIDTH, SECTION_LENGTH } from "./rules";
 
 // 바닥 한 장: 사람을 따라다니며, 그 자리의 s·x 로 구간마다 다른 무늬를 그린다.
 // 흰 산책로 → 벽돌 골목 → 큰 돌 광장 → 나무 데크와 강물
@@ -18,6 +19,7 @@ const BEHIND = 12;
 const FLAT = -Math.PI / 2;
 /** 산책로의 반 너비(m) */
 const PATH_HALF = 2.5;
+const HALF_LANE = LANE_WIDTH / 2;
 
 const VERTEX_HEAD = `varying vec3 vSpot;
 `;
@@ -25,6 +27,7 @@ const BEGIN = `vSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;`;
 
 const FRAGMENT_HEAD = `varying vec3 vSpot;
 uniform vec3 uGrass, uGrassDark, uCream, uStone, uWater, uWaterLight, uWood, uWoodDark;
+uniform vec3 uHero;
 float hash(vec2 p) { return fract(sin(dot(mod(p, 289.0), vec2(127.1, 311.7))) * 43758.5453); }
 // 선을 화면의 굵기에 맞춰 흐린다 — 멀리서 반짝이지 않게
 float line(float v, float period, float half_) {
@@ -83,14 +86,33 @@ vec3 river(float x, float s) {
   return mix(grass(x, s), c, over(-${(PATH_HALF + 0.16).toFixed(2)}, x));
 }
 `;
+// 줄을 가르는 두 선, 가려는 줄의 밝은 띠(사람 앞 몇 m), 판정의 자리에 그리는 발밑 고리 — 어느 줄에 있는지가 바닥에서 읽힌다
+const LANE_MARKS = `{
+  float s = -vSpot.z, x = vSpot.x, ahead = s - uHero.y;
+  float edges = line(x - ${HALF_LANE.toFixed(2)}, ${LANE_WIDTH.toFixed(1)}, 0.035) * (1.0 - over(${LANE_WIDTH.toFixed(1)}, abs(x)));
+  diffuseColor.rgb *= 1.0 - 0.2 * edges;
+  float band = 1.0 - over(${HALF_LANE.toFixed(2)} - 0.04, abs(x - uHero.z));
+  float road = 1.0 - over(${(LANE_WIDTH * 1.5).toFixed(2)}, abs(x));
+  float reach = smoothstep(-1.5, 0.5, ahead) * (1.0 - smoothstep(6.0, 20.0, ahead));
+  // 흰 길에서도 보이게: 가려는 줄은 밝히고 나머지 두 줄은 조금 가라앉힌다
+  diffuseColor.rgb *= 1.0 - 0.13 * (1.0 - band) * road * reach;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), band * reach * 0.3);
+  float away = length(vec2(x - uHero.x, ahead));
+  float rim = 1.0 - smoothstep(0.05, 0.09, abs(away - 0.52)), core = 1.0 - smoothstep(0.02, 0.05, abs(away - 0.46));
+  diffuseColor.rgb *= 1.0 - 0.34 * rim;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), core);
+}`;
 const COLOR = `{
   float s = -vSpot.z, x = vSpot.x, at = mod(floor(max(s, 0.0) / ${SECTION_LENGTH.toFixed(1)}), 4.0);
   diffuseColor.rgb = at < 0.5 ? park(x, s) : at < 1.5 ? market(x, s) : at < 2.5 ? plaza(x, s) : river(x, s);
-}`;
+}
+${LANE_MARKS}`;
 
 /** 바닥 */
 export class Ground {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>;
+  /** 사람의 x·s 와 가려는 줄의 x */
+  private readonly hero = new THREE.Vector3();
 
   constructor(world: WorldUniforms) {
     const geometry = new THREE.PlaneGeometry(WIDTH, LENGTH, 12, SLICES);
@@ -107,6 +129,7 @@ export class Ground {
       uWaterLight: { value: new THREE.Color(C.WATER_LIGHT) },
       uWood: { value: new THREE.Color(C.WOOD) },
       uWoodDark: { value: new THREE.Color(C.WOOD_DARK) },
+      uHero: { value: this.hero },
     };
     bend(material, world, {
       key: "ground",
@@ -121,9 +144,11 @@ export class Ground {
     this.mesh.frustumCulled = false;
   }
 
-  /** 사람을 따라간다 */
-  follow(s: number) {
+  /** 사람(판정의 x·s)을 따라가고, 가려는 줄(laneX)을 밝힌다 */
+  follow(x: number, s: number, lane: number, dt: number) {
     this.mesh.position.z = -s;
+    const glide = this.hero.z + (lane - this.hero.z) * portion(dt, 22);
+    this.hero.set(x, s, glide);
   }
 
   /** 치운다 */

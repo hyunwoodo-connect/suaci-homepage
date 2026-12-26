@@ -94,8 +94,8 @@ export class GameFrame {
     parent.append(this.root);
   }
 
-  /** 걸린 시간(초). null 이면 시계를 감춘다(목표 없이 계속 놀 때). isPrecise 면 소수 한 자리까지(기록을 다투는 판) */
-  setClock(seconds: number | null, isPrecise = false) {
+  /** 걸린 시간(초). null 이면 시계를 감춘다(목표 없이 계속 놀 때). 소수 한 자리까지 보인다(기록을 다투므로) — isPrecise 를 false 로 주면 초까지만 */
+  setClock(seconds: number | null, isPrecise = true) {
     this.clock.style.display = seconds === null ? "none" : "block";
     if (seconds === null) return;
     const text = isPrecise ? preciseClockText(seconds) : clockText(seconds);
@@ -125,8 +125,8 @@ export class GameFrame {
     big.textContent = title;
     if (extra) {
       const under = add(this.ending, "div", {
-        marginTop: "14px",
-        fontSize: "17px",
+        marginTop: "16px",
+        fontSize: "20px",
         fontWeight: "600",
         fontVariantNumeric: "tabular-nums",
       });
@@ -219,6 +219,14 @@ export function clockText(seconds: number): string {
     minutes = (whole - spare) / 60,
     rest = String(spare).padStart(2, "0");
   return `${minutes}:${rest}`;
+}
+
+/** 걸린 밀리초 → 기록(초, 소수 한 자리). 버린다 — 시계(preciseClockText)·결과 화면(recordText)과 같은 쪽이라 0.1초도 어긋나 보이지 않는다 */
+export function recordSeconds(elapsedMs: number): number {
+  // 1e-6: 49400 / 100 이 493.99999… 로 나오는 소수 오차
+  const scaled = elapsedMs / 100 + 1e-6,
+    tenths = Math.floor(scaled);
+  return tenths / 10;
 }
 
 /** 초 → 분:초.소수 한 자리(예: 73.46 → 1:13.4) — 버린다(시계가 기록보다 앞서 보이지 않게) */

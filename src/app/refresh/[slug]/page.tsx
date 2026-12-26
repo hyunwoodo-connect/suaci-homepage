@@ -37,7 +37,7 @@ export default async function EventPage({ params, searchParams }: EventPageProps
             <>
               {copy.live ? <p className="m-0 text-[14px] text-grey">{copy.live}</p> : null}
               <div className="mt-[16px] flex aspect-[3/4] w-full max-w-[320px] items-center justify-center bg-studio text-[14px] text-ink-soft">
-                곧 이 자리에서 찍을 수 있어요
+                곧 열려요
               </div>
             </>
           ) : copy.ended ? (
