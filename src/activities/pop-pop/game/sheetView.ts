@@ -4,6 +4,7 @@ import { CELL, DOME_HEIGHT, DOME_RADIUS, layOn } from "./layout";
 import { swing, unit } from "./maths";
 import { SHEET_HUES } from "./palette";
 import type { Round } from "./round";
+import { HOLD } from "./round";
 import { TURN } from "./round";
 import type { Bubble, Spot } from "./sheets";
 import { COLS, ROWS } from "./sheets";
@@ -25,6 +26,10 @@ const PRESSED = 0.5,
 const FLAT = 0.1;
 /** 새 판의 방울이 줄줄이 부풀어 오르는 사이(초/칸) */
 const WAVE = 0.03;
+/** 큰 방울의 고리: 다 조였을 때의 반지름·비닐 위로 뜬 높이(m) */
+const HALO_RADIUS = DOME_RADIUS * 2.2,
+  HALO_LIFT = DOME_HEIGHT * 0.5;
+const SIDEWAYS = new THREE.Vector3(1, 0, 0);
 const FULL_TURN = Math.PI * 2,
   QUARTER = Math.PI / 2;
 /** 키보드 손가락(고리)의 반지름과 비닐 위로 뜬 높이(m) */
@@ -48,6 +53,12 @@ export class SheetView {
   private readonly bigs: THREE.InstancedMesh;
   private readonly tapes: TapeView[] = [new TapeView(), new TapeView()];
   private readonly ring: THREE.Mesh;
+  /** 큰 방울을 누른 만큼 조여 드는 고리 — 손가락 밖에서도 보인다 */
+  private readonly halos: THREE.InstancedMesh;
+  private readonly flatTurn = new THREE.Quaternion();
+  /** 시연하는 손이 누르는 큰 방울과 그 세기(0..1) */
+  private rehearsed = -1;
+  private rehearsal = 0;
   /** 방울마다: 인스턴스 칸·부푼 정도·빠르기·가려는 값·기다리는 시간·꾹 눌린 정도 */
   private readonly slot = new Int16Array(CAPACITY);
   private readonly puff = new Float32Array(CAPACITY);
@@ -88,7 +99,12 @@ export class SheetView {
     this.ring = new THREE.Mesh(hoop, white);
     this.ring.rotation.x = Math.PI / 2;
     this.ring.visible = false;
-    this.root.add(this.film, this.domes, this.bigs, this.ring);
+    const band = new THREE.TorusGeometry(1, 0.05, 8, 40);
+    this.halos = new THREE.InstancedMesh(band, white, 6);
+    this.halos.frustumCulled = false;
+    this.halos.count = 0;
+    this.flatTurn.setFromAxisAngle(SIDEWAYS, QUARTER);
+    this.root.add(this.film, this.domes, this.bigs, this.ring, this.halos);
     for (const tape of this.tapes) this.root.add(tape.root);
   }
 
@@ -113,6 +129,7 @@ export class SheetView {
       tiles += 1;
     });
     this.film.count = tiles;
+    this.rehearsed = -1;
     let small = 0,
       big = 0;
     for (const bubble of round.bubbles) {
@@ -131,6 +148,7 @@ export class SheetView {
     }
     this.domes.count = small;
     this.bigs.count = big;
+    this.halos.count = big;
     this.tapes.forEach((tape, i) => tape.stick(round.tapes[i] ?? null));
     this.flush();
     this.write();
@@ -151,8 +169,9 @@ export class SheetView {
 
   /** 꾹 누르기 시작했다 · 얼마나 눌렀나(0..1) */
   squeeze(id: number, progress: number) {
-    this.goal[id] = 1 - (1 - SQUEEZED) * progress;
-    this.strain[id] = progress;
+    const full = unit(progress);
+    this.goal[id] = 1 - (1 - SQUEEZED) * full;
+    this.strain[id] = full;
   }
 
   /** 누르던 것을 놓았다·눌렸던 것이 튀어 오른다·터졌던 것이 도로 부푼다 */
@@ -172,6 +191,12 @@ export class SheetView {
     this.wait[id] = 0;
     this.paint(this.bubbles[id], this.flatTone);
     this.flush();
+  }
+
+  /** 시연하는 손이 큰 방울을 누른다(id 가 -1 이면 손을 뗐다). press: 누른 세기 0..1 */
+  rehearse(id: number, press: number) {
+    this.rehearsed = id;
+    this.rehearsal = press;
   }
 
   /** 건드려 본다(시연하는 손이 지나갈 때) — 살짝 눌렸다 돌아온다 */
@@ -210,9 +235,12 @@ export class SheetView {
       speed[id] += ((goal[id] - puff[id]) * STIFFNESS - speed[id] * DAMPING) * dt;
       puff[id] += speed[id] * dt;
     }
-    if (round.hold) {
-      const progress = round.hold.time / 0.5;
-      this.squeeze(round.hold.id, progress);
+    for (const bubble of this.bubbles) {
+      if (!bubble.isBig || bubble.state !== "up") continue;
+      const shown = bubble.id === this.rehearsed ? this.rehearsal : 0,
+        held = bubble.held / HOLD,
+        progress = held > shown ? held : shown;
+      this.squeeze(bubble.id, progress);
     }
     this.tapes.forEach((tape, i) => tape.update(round.tapes[i] ?? null, round.grab === i, dt));
     this.write();
@@ -260,9 +288,22 @@ export class SheetView {
       this.size.set(wide, tall, wide);
       this.matrix.compose(this.at, this.upright, this.size);
       mesh.setMatrixAt(this.slot[id], this.matrix);
+      if (bubble.isBig) this.writeHalo(bubble);
     }
+    this.halos.instanceMatrix.needsUpdate = true;
     this.domes.instanceMatrix.needsUpdate = true;
     this.bigs.instanceMatrix.needsUpdate = true;
+  }
+
+  // 누른 만큼 바깥에서 조여 드는 고리: 다 조이면 터진다
+  private writeHalo(bubble: Bubble) {
+    const strain = this.strain[bubble.id],
+      isShown = bubble.state === "up" && strain > 0.03,
+      radius = isShown ? HALO_RADIUS * (2 - strain) : 0;
+    layOn(this.at, bubble, HALO_LIFT);
+    this.size.setScalar(radius);
+    this.matrix.compose(this.at, this.flatTurn, this.size);
+    this.halos.setMatrixAt(this.slot[bubble.id], this.matrix);
   }
 
   // 판 넘기기: 다 쓴 판은 뒤집히며 아바타 뒤로 날아가고, 새 판은 상자에서 나와 펴진다

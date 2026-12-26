@@ -22,18 +22,20 @@ export interface Plan {
   matTurn: number;
   /** 골판지의 크기 */
   slab: { wide: number; deep: number };
-  /** 아바타가 앉는 자리·몸을 돌린 각·다리를 벌린 각·카메라를 보려고 고개를 드는 만큼 */
-  seat: { x: number; z: number; turn: number; spread: number; chin: number };
+  /** 아바타가 앉는 자리·몸을 돌린 각·다리를 벌린 각·카메라를 보려고 고개를 드는 만큼·바닥 아래로 내려앉은 만큼(m) */
+  seat: { x: number; z: number; turn: number; spread: number; chin: number; sink: number };
   /** 택배 상자와 다 쓴 판 더미 */
   box: { x: number; z: number; turn: number };
   pile: { x: number; z: number };
 }
 
+/** 낮은 화면에서 아바타가 내려앉는 만큼(m) */
+const SHORT_SINK = 0.32;
 /** 골판지가 판보다 넓은 만큼(m) */
 const SLAB_MARGIN = 0.035;
 
-/** 화면 모양에 맞는 배치 */
-export function arrange(isWide: boolean): Plan {
+/** 화면 모양에 맞는 배치(isShort: 세로인데 키가 낮은 화면) */
+export function arrange(isWide: boolean, isShort: boolean): Plan {
   const across = (isWide ? ROWS : COLS) * CELL,
     depth = (isWide ? COLS : ROWS) * CELL,
     half = depth / 2 + SLAB_MARGIN,
@@ -49,7 +51,7 @@ export function arrange(isWide: boolean): Plan {
       board,
       matTurn: Math.PI / 2,
       slab,
-      seat: { x: seatX, z: z + 0.42, turn: 0.7, spread: 0.16, chin: 0.42 },
+      seat: { x: seatX, z: z + 0.42, turn: 0.7, spread: 0.16, chin: 0.42, sink: 0 },
       box: { x: x + 0.3, z: far - 0.3, turn: -0.25 },
       pile: { x: seatX + 0.05, z: far - 0.32 },
     };
@@ -58,7 +60,8 @@ export function arrange(isWide: boolean): Plan {
     board,
     matTurn: 0,
     slab,
-    seat: { x: 0, z: far - 0.2, turn: 0, spread: 0.16, chin: 0 },
+    // 낮은 화면: 판을 키우려고 아바타는 판 뒤에서 얼굴만 내민다
+    seat: { x: 0, z: far - 0.2, turn: 0, spread: 0.16, chin: 0, sink: isShort ? SHORT_SINK : 0 },
     box: { x: 0.37, z: far - 0.42, turn: -0.4 },
     pile: { x: -0.4, z: far - 0.42 },
   };

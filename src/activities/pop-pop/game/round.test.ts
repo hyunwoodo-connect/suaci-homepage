@@ -190,22 +190,53 @@ describe("round", () => {
     expect(touch(round, { u: 0.5, v: 0.5 }).map((event) => event.type)).toEqual(["press"]);
   });
 
-  it("큰 방울: 지나가기만 하면 안 터지고, 꾹 누르고 있어야 터진다. 일찍 떼면 도로 부푼다", () => {
+  it("큰 방울: 꾹 누르고 있으면 터진다. 일찍 떼면 도로 부풀지만 누른 만큼은 잠깐 남는다", () => {
     const round = startRound(GOAL, 1);
     skipTo(round, 1);
     const big = round.bubbles.find((bubble) => bubble.isBig);
     if (!big) throw new Error("큰 방울이 없다");
-    touch(round, { u: big.u - 0.5, v: big.v });
-    touch(round, { u: big.u + 0.5, v: big.v });
+    poke(round, big);
     wait(round, HOLD / 2);
     expect(lift(round)).toEqual([{ type: "release", id: big.id }]);
-    wait(round, HOLD);
     expect(big.state).toBe("up");
+    expect(big.held).toBeGreaterThan(HOLD / 2);
+    wait(round, 15);
+    expect(big.held).toBe(0);
     poke(round, big);
     const events = wait(round, HOLD + 0.1);
     expect(events.filter(isPop)).toEqual([
       { type: "pop", id: big.id, chain: 1, isBig: true, isBonus: false },
     ]);
+  });
+
+  it("큰 방울: 한 번 스치면 안 터지지만, 문지르며 서너 번 지나가면 터진다(네 칸의 모서리도 누른 것이다)", () => {
+    const round = startRound(GOAL, 1);
+    skipTo(round, 1);
+    const big = round.bubbles.find((bubble) => bubble.isBig);
+    if (!big) throw new Error("큰 방울이 없다");
+    const corner = { u: big.u - 0.9, v: big.v - 0.9 },
+      outside = { u: big.u - 0.9, v: -3 };
+    let passes = 0;
+    while (big.state === "up" && passes < 9) {
+      touch(round, outside);
+      touch(round, corner);
+      wait(round, 0.05);
+      touch(round, outside);
+      wait(round, 0.25);
+      passes += 1;
+      if (passes === 1) expect(big.state).toBe("up");
+    }
+    expect(big.state).not.toBe("up");
+    expect(passes).toBeGreaterThanOrEqual(2);
+    expect(passes).toBeLessThanOrEqual(4);
+  });
+
+  it("이어 터뜨린 수는 판을 넘기면 다시 센다", () => {
+    const round = startRound(GOAL, 1);
+    skipTo(round, 1);
+    poke(round, { u: 0.5, v: 0.5 });
+    const events = wait(round, 0.2);
+    expect(events.filter(isPop)[0]).toMatchObject({ chain: 1 });
   });
 
   it("테이프: 밑의 방울은 안 눌린다. 끝을 잡고 끝까지 당기면 뜯기고, 조금 당기다 놓으면 도로 붙는다", () => {
@@ -226,6 +257,20 @@ describe("round", () => {
     const events = wait(round, 0.4);
     expect(events.filter((event) => event.type === "ripped")).toHaveLength(1);
     expect(poke(round, under).map((event) => event.type)).toEqual(["press"]);
+  });
+
+  it("테이프: 끝을 안 잡고 밑의 방울만 한참 문질러도 들떠서 떨어진다", () => {
+    const round = startRound(GOAL, 1);
+    skipTo(round, 2);
+    const under = round.bubbles.filter((bubble) => bubble.tape === 0 && bubble.along > 0.4);
+    let ripped = 0;
+    for (let rub = 0; rub < 13; rub += 1) poke(round, under[rub % under.length]);
+    expect(round.tapes[0].pull).toBe(0);
+    poke(round, under[0]);
+    lift(round);
+    for (const event of wait(round, 1)) if (event.type === "ripped") ripped += 1;
+    expect(ripped).toBe(1);
+    expect(round.tapes[0].isOff).toBe(true);
   });
 
   it("고양이: 걸어올 때와 막 누웠을 때는 봐주고, 누워 있을 때 건드리면 곁의 방울이 도로 부푼다", () => {

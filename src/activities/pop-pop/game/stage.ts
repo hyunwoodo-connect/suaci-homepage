@@ -28,6 +28,8 @@ const SHEET_MARGIN = 0.35,
 /** 그림자가 드는 네모의 반 크기(m) */
 const SHADOW_REACH = 1.5;
 
+/** 세로 화면의 키가 이보다 낮으면 '낮은 화면'(px) */
+const SHORT_BELOW = 720;
 const HALF_FOV = THREE.MathUtils.degToRad(FOV) / 2;
 /** 판의 오른쪽·가까운 쪽 끝(여백까지, 칸) */
 const RIGHT_EDGE = COLS + SHEET_MARGIN,
@@ -43,7 +45,7 @@ export class Stage {
   readonly mat = new THREE.Group();
   /** 가로로 긴 화면인가 · 지금의 배치 */
   isWide = false;
-  plan: Plan = arrange(false);
+  plan: Plan = arrange(false, false);
   private readonly reflection: THREE.Texture;
   private readonly sun = new THREE.DirectionalLight("#fff3dc", 1.45);
   private readonly ray = new THREE.Raycaster();
@@ -99,7 +101,8 @@ export class Stage {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.isWide = this.camera.aspect > WIDE_ASPECT;
-    this.plan = arrange(this.isWide);
+    const isShort = !this.isWide && height < SHORT_BELOW;
+    this.plan = arrange(this.isWide, isShort);
     const { board } = this.plan;
     this.board.position.set(board.x, board.y, board.z);
     this.board.rotation.x = board.tilt;
@@ -274,8 +277,7 @@ export class Stage {
     const { seat } = this.plan;
     const reach = seat.x - HERO_HALF,
       shoulder = seat.x + HERO_HALF;
-    // 가로 화면: 아바타는 옆에 앉아 머리끝과 무릎이 화면을 조금 넘어도 된다(HUD 는 가운데와 귀퉁이에만 있다) — 얼굴까지만 잰다
-    const top = this.isWide ? HERO_TOP * 0.78 : HERO_TOP;
+    const top = HERO_TOP - seat.sink;
     const leftEar = new THREE.Vector3(reach, top, seat.z),
       rightEar = new THREE.Vector3(shoulder, top, seat.z);
     points.push(leftEar, rightEar);

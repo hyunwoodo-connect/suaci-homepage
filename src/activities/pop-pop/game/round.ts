@@ -20,7 +20,12 @@ const PEEL = 0.28,
   PEEL_KEEP = 0.6;
 /** 테이프 끝을 잡을 수 있는 거리·큰 방울을 누른 것으로 치는 거리(칸) */
 const TAB_REACH = 0.75,
-  BIG_REACH = 1.05;
+  SHOO = 0.7,
+  SULK = 6,
+  TAPE_WEAR = 14,
+  CAT_BACK_ABOVE = 10,
+  HOLD_LEAK = 0.04,
+  RUB_GAIN = 0.18;
 /** 이 안에 이어서 터지면 연속이다(초) */
 const CHAIN_KEEP = 0.45;
 /** 고양이를 건드리면 도로 부푸는 방울의 수 */
@@ -81,6 +86,10 @@ export interface Round extends Sheet {
   hold: { id: number; time: number } | null;
   /** 고양이를 건드린 손가락 — 뗐다 다시 댈 때까지 먹지 않는다 */
   isShooed: boolean;
+  /** 혼난 손이 다시 먹히기까지 남은 시간(초) — 손을 떼면 바로 풀린다 */
+  shooFor: number;
+  /** 혼낸 고양이가 삐져서 상자에 가 있는 남은 시간(초) */
+  sulk: number;
   seed: number;
 }
 
@@ -106,6 +115,8 @@ export function startRound(goal: number | null, seed: number): Round {
     grab: null,
     hold: null,
     isShooed: false,
+    shooFor: 0,
+    sulk: 0,
     seed,
   };
   round.left = round.bubbles.length;
@@ -161,6 +172,8 @@ export function step(round: Round, dt: number): RoundEvent[] {
     return events;
   }
   round.quiet += dt;
+  round.shooFor = drain(round.shooFor, 1, dt);
+  if (round.shooFor === 0) round.isShooed = false;
   if (round.mode === "play") {
     peelTapes(round, dt, events);
     squeeze(round, dt, events);
@@ -202,24 +215,26 @@ function rub(round: Round, at: Spot, events: RoundEvent[]) {
     return;
   }
   const bubble = bubbleAt(round, at);
-  const isOnHeld = bubble !== null && round.hold?.id === bubble.id && isInBig(bubble, at);
+  const isOnHeld = bubble !== null && round.hold?.id === bubble.id;
   if (!isOnHeld) letGo(round, events);
   if (!bubble || bubble.state !== "up" || isOnHeld) return;
   if (isTaped(round, bubble)) {
-    events.push({ type: "stuck", tape: bubble.tape ?? 0 });
+    const index = bubble.tape ?? 0,
+      tape = round.tapes[index];
+    // 끝을 못 찾고 문지르기만 해도, 한참 문지르면 테이프가 들떠서 떨어진다
+    tape.wear += 1;
+    if (tape.wear >= TAPE_WEAR) tape.pull = 1;
+    events.push({ type: "stuck", tape: index });
     return;
   }
   if (bubble.isBig) {
-    if (!isInBig(bubble, at)) return;
-    round.hold = { id: bubble.id, time: 0 };
+    // 지나가며 스치기만 해도 조금은 눌린다 — 문지르는 손도 서너 번이면 터뜨린다
+    bubble.held += RUB_GAIN;
+    round.hold = { id: bubble.id, time: bubble.held };
     events.push({ type: "squeeze", id: bubble.id });
     return;
   }
   press(round, bubble, false, events);
-}
-
-function isInBig(bubble: Bubble, at: Spot): boolean {
-  return apart(at, bubble) <= BIG_REACH;
 }
 
 function press(round: Round, bubble: Bubble, isByCat: boolean, events: RoundEvent[]) {
@@ -274,21 +289,40 @@ function peelTapes(round: Round, dt: number, events: RoundEvent[]) {
   });
 }
 
+// 큰 방울: 누르고 있는 것은 눌린 시간이 쌓이고, 손이 떠난 것은 천천히 도로 찬다
 function squeeze(round: Round, dt: number, events: RoundEvent[]) {
-  const { hold } = round;
-  if (!hold || round.finger === null) return;
-  hold.time += dt;
-  if (hold.time < HOLD) return;
+  const { hold } = round,
+    heldId = hold && round.finger !== null ? hold.id : -1;
+  for (const bubble of round.bubbles) {
+    if (!bubble.isBig || bubble.state !== "up") continue;
+    if (bubble.id === heldId) bubble.held += dt;
+    else bubble.held = drain(bubble.held, HOLD_LEAK, dt);
+  }
+  if (!hold || heldId < 0) return;
+  const squeezed = round.bubbles[heldId];
+  hold.time = squeezed.held;
+  if (squeezed.held < HOLD) return;
   round.hold = null;
-  press(round, round.bubbles[hold.id], false, events);
+  squeezed.held = 0;
+  press(round, squeezed, false, events);
 }
 
 function prowl(round: Round, dt: number, events: RoundEvent[]) {
   const { prowler } = round;
-  if (!prowler) return;
-  const finger = round.isShooed ? null : round.finger;
+  if (!prowler) {
+    comeBack(round, dt);
+    return;
+  }
+  const finger = round.isShooed ? null : round.finger,
+    wasScolded = prowler.mode === "poof";
   const move = stepCat(prowler, round.bubbles, finger, () => rand(round), dt);
   if (move.hasLeft) events.push({ type: "prowl" });
+  // 혼난 고양이는 삐져서 상자로 돌아간다 — 한동안 판이 빈다
+  if (move.hasLeft && wasScolded) {
+    round.prowler = null;
+    round.sulk = SULK;
+    return;
+  }
   if (move.hasSettled) events.push({ type: "settle" });
   if (!move.paw) return;
   const stepped = bubbleAt(round, move.paw);
@@ -296,11 +330,21 @@ function prowl(round: Round, dt: number, events: RoundEvent[]) {
   if (canPop && !isTaped(round, stepped)) press(round, stepped, true, events);
 }
 
+// 삐진 고양이가 풀리면 다시 온다
+function comeBack(round: Round, dt: number) {
+  if (round.sulk === 0) return;
+  round.sulk = drain(round.sulk, 1, dt);
+  // 얼마 안 남은 판에는 다시 오지 않는다 — 마지막 몇 개를 두고 실랑이하지 않게
+  if (round.sulk === 0 && round.cat && round.left > CAT_BACK_ABOVE)
+    round.prowler = callCat(round.cat);
+}
+
 // 고양이를 건드렸다: 누르던 것은 다 튀어 오르고, 고양이 곁의 터진 방울 몇 개가 도로 부푼다
 function scold(round: Round, cat: Cat, events: RoundEvent[]) {
   startle(cat);
   round.scolds += 1;
   round.isShooed = true;
+  round.shooFor = SHOO;
   round.chain = 0;
   letGo(round, events);
   if (round.queue.length > 0) {
@@ -366,6 +410,9 @@ function finishSheet(round: Round, events: RoundEvent[]) {
 
 function turnSheet(round: Round) {
   round.mode = "turn";
+  round.sulk = 0;
+  // 새 판은 새 가락으로 — 이어 터뜨린 수를 다시 센다
+  round.chain = 0;
   round.turnFor = TURN;
   round.finger = null;
   round.hold = null;

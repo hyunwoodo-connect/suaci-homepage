@@ -3,6 +3,8 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { Sounds } from "@/lib/game-kit/sound";
+import { recordLine, recordText } from "@/lib/game-labels";
+import { recordSeconds } from "@/lib/game-kit/frame";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { POP_POP_GOAL } from "../goal";
@@ -24,6 +26,7 @@ import type { Spot } from "./sheets";
 import { bubbleAt, COLS, ROWS, SHEET_COUNT } from "./sheets";
 import { SheetView } from "./sheetView";
 import { Stage } from "./stage";
+import { popPitch } from "./tune";
 
 // 게임의 진행: 받기 → 첫 손길(시계 시작) → 문질러 터뜨리기 → 판 넘기기 … → 삼백서른세 개째에 남은 방울이 다 터지고 끝 화면.
 // 판정은 round, 그리기는 sheetView·catView·hero·fx·stage, 글자는 hud 가 한다
@@ -31,13 +34,12 @@ import { Stage } from "./stage";
 /** 한 프레임은 길어도 이만큼(초) — 다른 탭에 다녀와도 한꺼번에 터지지 않게 */
 const MAX_STEP = 0.05;
 /** 깬 뒤: 끝 화면이 뜨기까지·떠 있는 시간(초) */
-const ENDING_AFTER = 2.7,
-  ENDING_SECONDS = 2.3;
+const ENDING_AFTER = 2.1,
+  ENDING_SECONDS = 1.8;
 /** 작은 방울의 소리들 — 방울마다 다르게 난다 */
 const POPS: readonly SoundKey[] = ["pop1", "pop2", "pop3"];
-/** 이어서 터질수록 오르는 음: 이만큼 이어지면 끝까지 오른다·오르는 폭(반음) */
-const CHAIN_TOP = 24,
-  CHAIN_RISE = 10;
+/** 테이프 밑을 문지를 때의 '안 떨어져' 소리 사이(초) */
+const STUCK_EVERY = 0.4;
 /** 키보드 손가락이 갈 수 있는 마지막 칸의 가운데 */
 const LAST_COLUMN = COLS - 0.5,
   LAST_ROW = ROWS - 0.5;
@@ -62,6 +64,8 @@ export class Game {
   private recap = { seconds: 0, scolds: 0, best: 0 };
   /** 깬 뒤 지난 시간(깨기 전에는 null) */
   private wonFor: number | null = null;
+  private bestBefore: number | undefined;
+  private stuckAt = 0;
   private isEndingShown = false;
   private isFinished = false;
   /** 키보드의 손가락 */
@@ -289,10 +293,14 @@ export class Game {
       isDown = hint ? hint.isDown : false;
     this.hud.setTip(tip);
     this.hud.showHand(hand, isDown);
+    const under = spot ? bubbleAt(this.round, spot) : null,
+      bigId = under?.isBig ? under.id : -1,
+      press = hint ? hint.press : 0;
+    // 손이 큰 방울을 누르는 동안 그 방울이 정말로 눌리고 고리가 조여 든다
+    this.sheet.rehearse(bigId, press);
     if (!spot) return;
     // 손이 지나가는 방울은 살짝 눌렸다 돌아온다 — 문지르면 어떻게 되는지 보이게
-    const under = bubbleAt(this.round, spot),
-      id = under && !under.isBig ? under.id : -1;
+    const id = under && !under.isBig ? under.id : -1;
     if (id >= 0 && id !== this.teased) this.sheet.tease(id);
     this.teased = id;
   }
@@ -315,7 +323,7 @@ export class Game {
     if (event.type === "release") sheet.spring(event.id);
     if (event.type === "spring") event.ids.forEach((id) => sheet.spring(id));
     if (event.type === "pop") this.popped(event);
-    if (event.type === "stuck") sheet.shakeTape(event.tape);
+    if (event.type === "stuck") this.stuck(event.tape);
     if (event.type === "restick") this.floatOn("챱", round.tapes[event.tape].tab);
     if (event.type === "ripped") {
       sheet.ripTape(event.tape);
@@ -337,15 +345,25 @@ export class Game {
     if (event.type === "clear") this.clear();
   }
 
+  // 테이프 밑을 문질렀다: 테이프가 부르르 떨고 끈적 소리가 난다. 끝을 잡는 손도 다시 보여 준다
+  private stuck(tape: number) {
+    this.sheet.shakeTape(tape);
+    this.guide.remind("tape");
+    const now = performance.now() / 1000;
+    if (now - this.stuckAt < STUCK_EVERY) return;
+    this.stuckAt = now;
+    this.sounds.play("squeak", 0.62);
+    buzz(12);
+  }
+
   private popped(event: Extract<RoundEvent, { type: "pop" }>) {
     const { round, sheet, sounds, hud, stage } = this;
     sheet.pop(event.id);
     const at = sheet.placeOf(event.id, this.spot),
       size = event.isBig ? DOME_RADIUS * 2 : DOME_RADIUS;
     this.fx.pop(at, size, sheet.tint, false);
-    // 이어서 터질수록 음이 오른다. 같은 소리가 되풀이되지 않게 방울마다 다른 소리를 조금씩 흔든다
-    const climb = Math.min(event.chain, CHAIN_TOP) / CHAIN_TOP,
-      pitch = 2 ** ((climb * CHAIN_RISE) / 12) * (0.96 + Math.random() * 0.08);
+    // 이어 터지면 가락이 오르내린다. 같은 소리가 되풀이되지 않게 방울마다 다른 소리를 조금씩 흔든다
+    const pitch = popPitch(event.chain) * (0.98 + Math.random() * 0.04);
     const skip = Math.random() < 0.5 ? 1 : 2;
     this.lastPop = (this.lastPop + skip) % POPS.length;
     if (event.isBig) this.ring("big", 0.06);
@@ -405,9 +423,10 @@ export class Game {
     const now = performance.now(),
       elapsed = now - (this.startedAt ?? now);
     this.startedAt = null;
-    const tenths = elapsed / 100;
+    // 이번 기록을 적기 전의 내 최고 — onClear 가 부르면 바뀐다
+    this.bestBefore = this.host.best();
     this.recap = {
-      seconds: Math.round(tenths) / 10,
+      seconds: recordSeconds(elapsed),
       scolds: this.round.scolds,
       best: this.round.best,
     };
@@ -423,8 +442,10 @@ export class Game {
   private end(seconds: number) {
     if (!this.isEndingShown && seconds > ENDING_AFTER) {
       this.isEndingShown = true;
-      const note = farewell(this.recap);
-      this.hud.frame.showEnding(note, "뭐 샀더라?", 30);
+      const note = farewell(this.recap),
+        title = recordText(this.recap.seconds),
+        extra = recordLine(this.recap.seconds, this.bestBefore) ?? "";
+      this.hud.frame.showEnding(note, title, 30, extra);
     }
     if (this.isFinished || seconds < ENDING_AFTER + ENDING_SECONDS) return;
     this.isFinished = true;

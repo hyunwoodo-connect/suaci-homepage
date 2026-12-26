@@ -37,7 +37,7 @@ export interface HeroFrame {
   turn: number;
   isWon: boolean;
   /** 앉는 자리(m)·몸을 돌린 각·다리를 벌린 각(rad) */
-  seat: { x: number; z: number; turn: number; spread: number; chin: number };
+  seat: { x: number; z: number; turn: number; spread: number; chin: number; sink: number };
 }
 
 /** 내 아바타 */
@@ -104,7 +104,7 @@ export class Hero {
     const rock = swing(this.time, 7.5) * 0.07 * this.joy;
     this.tilt.rotation.z = rock + sway * 0.06 * this.cheer;
     const { seat } = frame;
-    this.root.position.set(seat.x, 0, seat.z);
+    this.root.position.set(seat.x, -seat.sink, seat.z);
     this.root.rotation.y = seat.turn + this.side * 0.12;
     this.pose(rig, frame.turn, seat);
   }

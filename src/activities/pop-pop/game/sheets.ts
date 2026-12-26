@@ -30,6 +30,8 @@ export interface Bubble {
   /** 덮고 있는 테이프(없으면 null)와, 그 테이프의 잡는 끝에서 얼마나 먼가(0..1) */
   tape: number | null;
   along: number;
+  /** 큰 방울: 지금까지 눌린 시간(초) — 손이 떠나면 천천히 빠진다 */
+  held: number;
 }
 
 /** 테이프 한 줄. tab: 잡는 끝(접혀 올라와 있다) */
@@ -41,6 +43,8 @@ export interface Tape {
   pull: number;
   peel: number;
   isOff: boolean;
+  /** 테이프 위를 문지른 횟수 — 많이 문지르면 들떠서 저절로 떨어진다 */
+  wear: number;
 }
 
 /** 판 하나의 설계: map 의 글자는 o 방울 · B 큰 방울의 왼쪽 위 · b 큰 방울이 덮은 칸 · . 빈 칸 */
@@ -125,7 +129,7 @@ export function laySheet(n: number): Sheet {
         id = bubbles.length;
       const u = c + half,
         v = r + half;
-      bubbles.push({ id, isBig, u, v, state: "up", tape: null, along: 0 });
+      bubbles.push({ id, isBig, u, v, state: "up", tape: null, along: 0, held: 0 });
       const span = isBig ? 2 : 1;
       for (let dr = 0; dr < span; dr += 1)
         for (let dc = 0; dc < span; dc += 1) cells[(r + dr) * COLS + c + dc] = id;
@@ -177,5 +181,5 @@ function stickTape(
     bubbles[id].along = (step + 0.5) / (length + 1);
   }
   const tab = { u: from.u - du * TAB_OUT, v: from.v - dv * TAB_OUT };
-  return { from, to, tab, pull: 0, peel: 0, isOff: false };
+  return { from, to, tab, pull: 0, wear: 0, peel: 0, isOff: false };
 }
