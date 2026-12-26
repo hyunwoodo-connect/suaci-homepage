@@ -739,6 +739,8 @@
     "games": "games",
     "reward": "{points} points and {count} random boxes on your first clear of the day",
     "rewardPoints": "{points} points on your first clear of the day",
+    "rewardTaken": "got today’s reward · more tomorrow",
+    "myBest": "my best {value}",
     "mine": {
       "label": "my points and name",
       "points": "my points",

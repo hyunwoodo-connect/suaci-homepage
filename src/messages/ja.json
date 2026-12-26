@@ -739,6 +739,8 @@
     "games": "ゲーム",
     "reward": "1日最初のクリアで{points}ポイント · ランダムボックス{count}個",
     "rewardPoints": "1日最初のクリアで{points}ポイント",
+    "rewardTaken": "今日のぶんは受け取り済み · また明日",
+    "myBest": "マイ記録 {value}",
     "mine": {
       "label": "マイポイントと名前",
       "points": "マイポイント",

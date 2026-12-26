@@ -739,6 +739,8 @@
     "games": "게임",
     "reward": "하루 첫 판 {points}포인트 · 랜덤박스 {count}개",
     "rewardPoints": "하루 첫 판 {points}포인트",
+    "rewardTaken": "오늘 받았어요 · 내일 또 받아요",
+    "myBest": "내 기록 {value}",
     "mine": {
       "label": "내 포인트와 이름",
       "points": "내 포인트",
