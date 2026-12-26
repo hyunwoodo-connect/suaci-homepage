@@ -86,7 +86,7 @@ function buildHills(): THREE.BufferGeometry {
         tall = r * (1 + 0.22 * wave(i, 2.3, row)),
         wide = tall * 1.35,
         deep = tall * 0.5;
-      toy.ball(1, paint, { at: [x, y, z], size: [wide, tall, deep] }, 20);
+      toy.ball(1, paint, { at: [x, y, z], size: [wide, tall, deep] }, 16);
     }
   });
   return toy.build();
