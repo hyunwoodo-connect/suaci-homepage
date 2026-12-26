@@ -125,8 +125,8 @@ export class GameFrame {
     big.textContent = title;
     if (extra) {
       const under = add(this.ending, "div", {
-        marginTop: "14px",
-        fontSize: "17px",
+        marginTop: "16px",
+        fontSize: "20px",
         fontWeight: "600",
         fontVariantNumeric: "tabular-nums",
       });
