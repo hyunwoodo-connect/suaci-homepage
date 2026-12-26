@@ -59,9 +59,10 @@ const START_SPEED = 8.6,
 /** 안 넘어지고 이어 주운 공 하나에 붙는 빠르기와 그 끝(m/초) — 잘하는 사람의 기록이 여기서 벌어진다 */
 const COMBO_GAIN = 0.3,
   COMBO_TOP = 3.6;
-/** 배우는 줄: 할 일을 안 하면 이만큼 앞에서 선다(m)·서는 세기(초당)·이 밑이면 기다리는 중(m/초) */
-const STOP_GAP = 3.4,
-  BRAKE = 2.4,
+/** 배우는 줄: 이보다 코앞이면 세우지 않는다(m)·할 일을 안 하면 이만큼 앞에서 선다(m)·서는 세기(초당)·이 밑이면 기다리는 중(m/초) */
+const TOO_CLOSE = 0.7,
+  STOP_GAP = 3,
+  BRAKE = 4.5,
   HELD_BELOW = 5;
 /** 다시 빨라지는 정도(m/초²)·일어나 끌려가기 시작하는 빠르기 */
 const PULL = 11,
@@ -85,9 +86,9 @@ const QUEUE_SECONDS = 0.22;
 const GRACE_SECONDS = 1.1,
   WET_SECONDS = 0.7;
 /** 이만큼 넘어진 뒤부터 한 번에 이만큼씩(초), 이 횟수까지 더 봐준다 */
-const MERCY_AFTER = 4,
-  MERCY_SECONDS = 0.35,
-  MERCY_HITS = 5;
+const MERCY_AFTER = 3,
+  MERCY_SECONDS = 0.55,
+  MERCY_HITS = 7;
 /** 부딪히면 떨어뜨리는 공 */
 const DROP = 2;
 /** 칸의 가운데에서 이만큼 안이면 닿는다(m) — 칸의 반보다 작아 비키다 스친 것은 봐준다 */
@@ -104,10 +105,10 @@ const LOOK_AHEAD = 78,
 /** 한 번에 셈하는 길이(초) — 느린 기기에서도 얇은 것을 뚫고 지나가지 않게 */
 const SLICE = 1 / 90;
 
-/** 새 판 */
-export function startRun(rand: () => number, goal: number | null): Run {
+/** 새 판. isLearning: 아직 못 깬 사람 — 처음 네 줄에서 기다려 주고 넘어뜨리지 않는다(깬 적 있으면 처음부터 제 빠르기로 달린다) */
+export function startRun(rand: () => number, goal: number | null, isLearning = false): Run {
   return {
-    course: createCourse(rand),
+    course: createCourse(rand, isLearning),
     things: [],
     time: 0,
     s: 0,
@@ -304,8 +305,10 @@ function moveBody(run: Run, dt: number, events: RunEvent[]) {
 
 // 배우는 줄에서는 할 일을 할 때까지 강아지가 그 앞에서 기다린다 — 하면 바로 다시 끌고 간다
 function wait(run: Run, cruise: number, events: RunEvent[]) {
+  // 이미 코앞(뛰었다 바로 앞에 내려앉은 때)이면 세우지 않고 그냥 지나가게 둔다 — 물건 속에 서 있게 된다
   const lesson = moveAhead(run, Infinity, true),
-    gap = lesson ? lesson.ahead - STOP_GAP : Infinity,
+    isPast = !lesson || lesson.ahead < TOO_CLOSE,
+    gap = isPast ? Infinity : lesson.ahead - STOP_GAP,
     most = Math.max(0, gap) * BRAKE;
   run.speed = Math.min(run.speed, most);
   const isHeld = most < HELD_BELOW;

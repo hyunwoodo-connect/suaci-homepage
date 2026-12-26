@@ -138,7 +138,7 @@ describe("stepRun", () => {
 
 describe("배우는 줄", () => {
   it("아무것도 안 한다 → 3초 안에 첫 공을 줍고, 넘어지지 않고 유아차 앞에 서서 기다린다", () => {
-    const run = startRun(seeded(3), WALKIES_GOAL.count);
+    const run = startRun(seeded(3), WALKIES_GOAL.count, true);
     go(run, 3);
     expect(run.balls).toBeGreaterThanOrEqual(1);
     go(run, 12);
@@ -149,7 +149,7 @@ describe("배우는 줄", () => {
   });
 
   it("기다리는 앞에서 시킨 대로 한다 → 강아지가 바로 끌고 지나간다", () => {
-    const run = startRun(seeded(3), WALKIES_GOAL.count);
+    const run = startRun(seeded(3), WALKIES_GOAL.count, true);
     const wanted: Move[] = [];
     for (let i = 0; i < 3; i += 1) {
       go(run, 6);
@@ -170,13 +170,57 @@ describe("배우는 줄", () => {
     const moves: Move[] = ["left", "right", "up", "down"];
     for (let seed = 1; seed <= 40; seed += 1) {
       const rand = seeded(seed);
-      const run = startRun(rand, WALKIES_GOAL.count);
+      const run = startRun(rand, WALKIES_GOAL.count, true);
       for (let t = 0; t < 20 && run.s < LESSON_END - 1; t += DT) {
         if (rand() < 0.2) command(run, moves[Math.floor(rand() * 4)]);
         stepRun(run, DT);
       }
       expect(run.hits).toBe(0);
     }
+  });
+});
+
+describe("배우는 줄 — 제때 한 사람과 깬 적 있는 사람", () => {
+  it("처음인 사람이 5m 앞에서 제때 뛰고 숙인다 → 빠르기가 꺾이지 않는다", () => {
+    const run = startRun(seeded(3), WALKIES_GOAL.count, true);
+    goTo(run, 24);
+    command(run, "right");
+    let slowest = Infinity;
+    for (const [at, move] of [
+      [48.2, "up"],
+      [62.4, "down"],
+    ] as [number, Move][]) {
+      while (run.s < at - 5) {
+        go(run, DT);
+        slowest = Math.min(slowest, run.speed);
+      }
+      command(run, move);
+    }
+    while (run.s < LESSON_END) {
+      go(run, DT);
+      slowest = Math.min(slowest, run.speed);
+    }
+    expect(slowest).toBeGreaterThan(8);
+    expect(run.hits).toBe(0);
+  });
+
+  it("너무 일찍 뛰어 벤치 코앞에 내려앉는다 → 그 속에 세워 두지 않고 그냥 지나가게 둔다", () => {
+    const run = startRun(seeded(3), WALKIES_GOAL.count, true);
+    goTo(run, 24);
+    command(run, "right");
+    goTo(run, 48.2 - 6.5);
+    command(run, "up");
+    go(run, 3);
+    expect(run.s).toBeGreaterThan(50);
+    expect(run.hits).toBe(0);
+  });
+
+  it("깬 적 있는 사람 → 기다려 주지 않는다. 가만히 가면 첫 공을 줍고 유아차에 넘어진다", () => {
+    const run = startRun(seeded(3), WALKIES_GOAL.count);
+    const types = go(run, 6);
+    expect(types).not.toContain("yank");
+    expect(run.balls).toBeGreaterThanOrEqual(1);
+    expect(run.hits).toBe(1);
   });
 });
 

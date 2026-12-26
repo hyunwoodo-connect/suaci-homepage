@@ -2,6 +2,7 @@ import { add } from "@/lib/game-kit/dom";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { Phase } from "./acting";
+import { isStanding } from "./acting";
 import { countDown } from "./motion";
 import { LANES } from "./rules";
 import type { Run } from "./run";
@@ -28,6 +29,8 @@ const SIGHT_NEW = 11;
 /** 톡 쳤을 때: 손 그림을 띄워 두는 시간(초)과 살피는 거리(m) */
 const POKE_SECONDS = 1,
   POKE_SIGHT = 30;
+/** 서서 이만큼 기다리면 한 번 재촉한다(초) */
+const NAG_SECONDS = 3.5;
 const DEMO: readonly Move[] = ["right", "left", "up", "down"];
 const WAYS: Readonly<Record<Move, readonly [number, number]>> = {
   left: [-1, 0],
@@ -50,6 +53,8 @@ export class Coach {
   /** 아직 한 번도 못 깬 사람 — 배우는 줄에서 미리 보여 준다 */
   private isNew = true;
   private side = 0;
+  /** 배우는 줄 앞에 서 있은 시간(초) */
+  private stood = 0;
 
   constructor(root: HTMLElement) {
     this.badge = add(root, "div", {
@@ -90,8 +95,12 @@ export class Coach {
     this.poked = POKE_SECONDS;
   }
 
-  /** 지금 보여 줄 손짓을 고른다 */
-  update(dt: number, phase: Phase, run: Run) {
+  /** 지금 보여 줄 손짓을 고른다. 돌려주는 것: 서서 오래 기다렸다 — 이번에 한 번 재촉할 때인가(손 그림도 한 번 튄다) */
+  update(dt: number, phase: Phase, run: Run): boolean {
+    const isStuck = phase === "play" && isStanding(run);
+    this.stood = isStuck ? this.stood + dt : 0;
+    const isNagging = this.stood > NAG_SECONDS;
+    if (isNagging) this.nag();
     this.time += dt;
     this.poked = countDown(this.poked, dt);
     const move = this.pick(phase, run);
@@ -100,9 +109,17 @@ export class Coach {
     const side = run.lane === LANES - 1 ? -SIZE - GAP : GAP;
     if (side !== this.side) this.badge.style.marginLeft = `${side}px`;
     this.side = side;
+    return isNagging;
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  private nag() {
+    this.stood = 0;
+    if (REDUCED_MOTION) return;
+    const leap = [{ transform: "scale(1.35)" }, { transform: "none" }];
+    this.badge.animate(leap, { duration: 420, easing: "cubic-bezier(.3,1.6,.5,1)" });
+  }
 
   private pick(phase: Phase, run: Run): Move | null {
     if (phase === "ready") {

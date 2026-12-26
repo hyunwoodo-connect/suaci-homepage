@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { timeNote, waitingLine, walkNote } from "./farewell";
+import { bestNote, waitingLine, walkNote } from "./farewell";
 
 describe("walkNote", () => {
   it("한 번도 안 넘어졌다 → 산책한 만큼 끌려갔다", () => {
@@ -17,14 +17,14 @@ describe("walkNote", () => {
   });
 });
 
-describe("timeNote", () => {
+describe("bestNote", () => {
   it("처음 깼거나 더 빨랐다 → 최고 기록", () => {
-    expect(timeNote(47.4, null)).toBe("47.4초 · 최고 기록!");
-    expect(timeNote(45, 47.4)).toBe("45.0초 · 최고 기록!");
+    expect(bestNote(47.4, null)).toBe("최고 기록! · 집엔 언제 가?");
+    expect(bestNote(45, 47.4)).toContain("최고 기록!");
   });
 
-  it("더 느렸다 → 내 최고와 나란히", () => {
-    expect(timeNote(52.3, 45.1)).toBe("52.3초 · 내 최고 45.1초");
+  it("더 느렸다 → 내 최고를 보여 준다", () => {
+    expect(bestNote(52.3, 45.1)).toBe("내 최고 45.1초 · 집엔 언제 가?");
   });
 });
 

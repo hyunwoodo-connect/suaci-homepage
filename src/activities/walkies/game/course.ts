@@ -35,6 +35,8 @@ export interface Course {
   out: number;
   /** 떨어뜨려서 뒤로 밀린 길(m) — 공의 몫이 그만큼 늦게 생긴다 */
   debt: number;
+  /** 아직 못 깬 사람의 길 — 처음 네 줄이 배우는 줄이 된다(그 앞에서 기다려 주고 넘어뜨리지 않는다) */
+  isLearning: boolean;
 }
 
 /** 첫 줄과, 줄 사이(m) — 빨라질수록 조금 벌린다 */
@@ -49,8 +51,8 @@ const LESSON_BALLS: readonly number[] = [3, 2, 1, 1],
   METERS_PER_BALL = 36;
 const HEAD_START = LESSON_BALLS.reduce((sum, count) => sum + count, 0);
 /** 떨어뜨린 공 하나가 뒤로 미는 길과 그 끝(m) */
-const METERS_PER_DROP = 9,
-  DEBT_MOST = 72;
+const METERS_PER_DROP = 6,
+  DEBT_MOST = 36;
 /** 배우는 줄이 끝나는 자리(m) — 여기까지는 넘어지지 않는다 */
 export const LESSON_END = 66;
 /** 공 사이(m) */
@@ -70,8 +72,9 @@ const LESSONS: readonly Row[] = [
 const LESSON_LANES: readonly number[] = [1, 2, 2, 2];
 
 /** 새 길 */
-export function createCourse(rand: () => number): Course {
-  return { rand, nextId: 1, rowAt: FIRST_ROW, rowIndex: 0, boneAt: FIRST_BONE, out: 0, debt: 0 };
+export function createCourse(rand: () => number, isLearning = false): Course {
+  const start = { nextId: 1, rowAt: FIRST_ROW, rowIndex: 0, boneAt: FIRST_BONE, out: 0, debt: 0 };
+  return { ...start, rand, isLearning };
 }
 
 /** s 까지 놓을 수 있는 공의 수 */
@@ -105,7 +108,7 @@ export function layCourse(course: Course, until: number): Thing[] {
 function layRow(course: Course, out: Thing[]) {
   const { rand, rowIndex, rowAt: s } = course;
   const row = LESSONS[rowIndex] ?? randomRow(rand, s);
-  const isLesson = rowIndex < LESSONS.length;
+  const isLesson = course.isLearning && rowIndex < LESSONS.length;
   row.forEach((kind, lane) => {
     if (!kind) return;
     put(course, out, kind, lane, s);

@@ -51,7 +51,8 @@ describe("layCourse", () => {
 
   it("처음 네 줄 → 가만히 가도 공이 있고, 비키기·뛰기·숙이기를 차례로 하나씩", () => {
     for (let seed = 1; seed <= 20; seed += 1) {
-      const things = longCourse(seed).filter((thing) => thing.s < LESSON_END);
+      const course = createCourse(seeded(seed), true);
+      const things = layCourse(course, LESSON_END);
       const rows = rowsOf(things).map((row) => row.map((thing) => `${thing.kind}${thing.lane}`));
       expect(rows).toEqual([
         ["stroller0"],
@@ -80,9 +81,9 @@ describe("layCourse", () => {
     course.out = 6;
     setBack(course, 2);
     expect(course.out).toBe(4);
-    expect(course.debt).toBe(18);
+    expect(course.debt).toBe(12);
     for (let i = 0; i < 20; i += 1) setBack(course, 2);
-    expect(course.debt).toBe(72);
+    expect(course.debt).toBe(36);
   });
 
   it("스무 번째 공까지 내내 폭주해도 → 30초가 넘는다", () => {
