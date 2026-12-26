@@ -6,6 +6,11 @@ import { FIVE_MORE } from "./five-more";
 import { WALKIES } from "./walkies";
 import { ONE_SCOOP } from "./one-scoop";
 import { TILL_LIME } from "./till-lime";
+import { POP_POP } from "./pop-pop";
+import { DO_NOT_DISTURB } from "./do-not-disturb";
+import { TO_DO } from "./to-do";
+import { TOSS_IT } from "./toss-it";
+import { PAYDAY } from "./payday";
 
 // 게임 틀에 끼운 게임 모두. 새 게임은 여기 한 줄 — 놀이 목록(index.ts)과 게임 틀(GameShell)이 둘 다 이 표를 읽는다.
 // 브라우저 묶음에도 들어가므로 여기서는 게임 코드를 바로 import 하지 않는다(각 게임의 load 가 따로 받는다)
@@ -18,6 +23,11 @@ const GAMES: Record<string, GameModule> = {
   [WALKIES.id]: WALKIES,
   [ONE_SCOOP.id]: ONE_SCOOP,
   [TILL_LIME.id]: TILL_LIME,
+  [POP_POP.id]: POP_POP,
+  [DO_NOT_DISTURB.id]: DO_NOT_DISTURB,
+  [TO_DO.id]: TO_DO,
+  [TOSS_IT.id]: TOSS_IT,
+  [PAYDAY.id]: PAYDAY,
 };
 
 /** 놀거리 기록의 activityId 로 게임을 찾는다(게임 틀을 쓰지 않는 놀이·모르는 값은 undefined) */

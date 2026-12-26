@@ -97,6 +97,61 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "poppop01",
+    slug: "pop-pop",
+    activityId: "pop-pop",
+    card: { title: "뽁뽁이", summary: "택배보다 이게 본품.", order: 9 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "문지르면 터져요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "dnd01",
+    slug: "do-not-disturb",
+    activityId: "do-not-disturb",
+    card: { title: "방해 금지", summary: "알림은 쓱, 한 번에 조용히.", order: 10 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "쓱 그으면 꺼져요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "todo01",
+    slug: "to-do",
+    activityId: "to-do",
+    card: { title: "할 일 다 부숴", summary: "미루지 말고 부수기.", order: 11 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "밀어서 받아치세요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "tossit01",
+    slug: "toss-it",
+    activityId: "toss-it",
+    card: { title: "구겨서 던져", summary: "보고서는 휴지통에.", order: 12 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "휙 밀어서 던져요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "payday01",
+    slug: "payday",
+    activityId: "payday",
+    card: { title: "월급 사수", summary: "스쳐 가기 전에 받기.", order: 13 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "끌어서 받고, 고지서는 피해요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {
