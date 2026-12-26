@@ -61,7 +61,7 @@ export class Game {
   private hero: Hero | null = null;
   /** 시계를 켠 때 */
   private startedAt: number | null = null;
-  private recap = { seconds: 0, scolds: 0, best: 0 };
+  private recap = { seconds: 0, scolds: 0, flows: 0 };
   /** 깬 뒤 지난 시간(깨기 전에는 null) */
   private wonFor: number | null = null;
   private bestBefore: number | undefined;
@@ -191,7 +191,7 @@ export class Game {
       seed = Math.trunc(roll);
     this.round = startRound(POP_POP_GOAL.count, seed);
     this.startedAt = null;
-    this.recap = { seconds: 0, scolds: 0, best: 0 };
+    this.recap = { seconds: 0, scolds: 0, flows: 0 };
     this.wonFor = null;
     this.isEndingShown = false;
     this.isFinished = false;
@@ -428,7 +428,7 @@ export class Game {
     this.recap = {
       seconds: recordSeconds(elapsed),
       scolds: this.round.scolds,
-      best: this.round.best,
+      flows: this.round.flows,
     };
     this.hud.frame.setClock(this.recap.seconds);
     this.host.onClear({ seconds: this.recap.seconds });

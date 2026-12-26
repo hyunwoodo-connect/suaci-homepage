@@ -259,18 +259,58 @@ describe("round", () => {
     expect(poke(round, under).map((event) => event.type)).toEqual(["press"]);
   });
 
-  it("테이프: 끝을 안 잡고 밑의 방울만 한참 문질러도 들떠서 떨어진다", () => {
+  it("테이프: 밑을 끌어서 한 번 훑는 것은 한 번 문지른 것이다 — 그걸로는 안 떨어진다", () => {
+    const round = startRound(GOAL, 1);
+    skipTo(round, 2);
+    const [tape] = round.tapes;
+    const under = round.bubbles.filter((bubble) => bubble.tape === 0 && bubble.along > 0.4),
+      [first] = under,
+      last = under[under.length - 1];
+    poke(round, first);
+    touch(round, last);
+    touch(round, first);
+    lift(round);
+    wait(round, 1);
+    expect(tape.wear).toBe(1);
+    expect(tape.isOff).toBe(false);
+  });
+
+  it("테이프: 끝을 안 잡아도 밑을 여덟 번 문지르면 들떠서 떨어진다", () => {
     const round = startRound(GOAL, 1);
     skipTo(round, 2);
     const under = round.bubbles.filter((bubble) => bubble.tape === 0 && bubble.along > 0.4);
     let ripped = 0;
-    for (let rub = 0; rub < 13; rub += 1) poke(round, under[rub % under.length]);
+    for (let rub = 0; rub < 7; rub += 1) {
+      // 쉬지 않고 연달아 문지른 것은 한 번으로 친다
+      poke(round, under[rub % under.length]);
+      poke(round, under[0]);
+      wait(round, 0.55);
+    }
     expect(round.tapes[0].pull).toBe(0);
     poke(round, under[0]);
     lift(round);
     for (const event of wait(round, 1)) if (event.type === "ripped") ripped += 1;
     expect(ripped).toBe(1);
     expect(round.tapes[0].isOff).toBe(true);
+  });
+
+  it("가만히 대고 있는 손가락도 누르는 것이다: 혼난 손이 풀리면 그 밑의 방울이 다시 눌린다", () => {
+    const round = startRound(GOAL, 1);
+    skipTo(round, 3);
+    const cat = round.prowler;
+    if (!cat) throw new Error("고양이가 없다");
+    for (const bubble of round.bubbles) if (bubble.v < 3) poke(round, bubble);
+    lift(round);
+    waitForNap(round);
+    wait(round, 1);
+    const scolded = poke(round, cat).find((event) => event.type === "scold");
+    if (scolded?.type !== "scold") throw new Error("안 혼났다");
+    const [puffed] = scolded.lost;
+    // 도로 부푼 방울 위에 손을 대고 가만히 있는다(혼난 직후라 처음에는 안 먹는다)
+    touch(round, round.bubbles[puffed]);
+    expect(round.bubbles[puffed].state).toBe("up");
+    wait(round, 1.2);
+    expect(round.bubbles[puffed].state).toBe("flat");
   });
 
   it("고양이: 걸어올 때와 막 누웠을 때는 봐주고, 누워 있을 때 건드리면 곁의 방울이 도로 부푼다", () => {
@@ -281,17 +321,17 @@ describe("round", () => {
     expect(walking.mode).toBe("walk");
     expect(poke(round, walking).some((event) => event.type === "scold")).toBe(false);
     lift(round);
-    for (const bubble of round.bubbles) if (bubble.v < 2) poke(round, bubble);
+    for (const bubble of round.bubbles) if (bubble.v < 3) poke(round, bubble);
     lift(round);
     waitForNap(round);
     wait(round, 2);
     const before = round.count,
       flat = round.bubbles.filter((bubble) => bubble.state === "flat").length;
-    expect(flat).toBeGreaterThan(5);
+    expect(flat).toBeGreaterThan(12);
     const events = poke(round, walking);
     const scold = events.find((event) => event.type === "scold");
-    expect(scold?.type === "scold" && scold.lost).toHaveLength(5);
-    expect(round.count).toBe(before - 5);
+    expect(scold?.type === "scold" && scold.lost).toHaveLength(12);
+    expect(round.count).toBe(before - 12);
     expect(round.scolds).toBe(1);
     // 건드린 손가락은 뗄 때까지 먹지 않는다
     expect(touch(round, { u: 1.5, v: 7.5 })).toEqual([]);

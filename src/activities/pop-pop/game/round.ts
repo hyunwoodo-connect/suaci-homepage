@@ -21,15 +21,16 @@ const PEEL = 0.28,
 /** 테이프 끝을 잡을 수 있는 거리·큰 방울을 누른 것으로 치는 거리(칸) */
 const TAB_REACH = 0.75,
   SHOO = 0.7,
-  SULK = 6,
-  TAPE_WEAR = 14,
-  CAT_BACK_ABOVE = 10,
+  TAPE_WEAR = 8,
+  WEAR_REST = 0.5,
+  PUFF_LESS = 4,
+  CAT_QUITS = 3,
   HOLD_LEAK = 0.04,
-  RUB_GAIN = 0.18;
+  RUB_GAIN = 0.1;
 /** 이 안에 이어서 터지면 연속이다(초) */
 const CHAIN_KEEP = 0.45;
 /** 고양이를 건드리면 도로 부푸는 방울의 수 */
-const PUFF_BACK = 5;
+const PUFF_BACK = 12;
 /** 깬 뒤 남은 방울이 덤으로 터지는 사이(초) */
 const BONUS_GAP = 0.04;
 /** 손가락이 지나간 길을 이 간격(칸)으로 잘라 본다 — 빨리 그어도 건너뛰는 방울이 없게 */
@@ -88,8 +89,12 @@ export interface Round extends Sheet {
   isShooed: boolean;
   /** 혼난 손이 다시 먹히기까지 남은 시간(초) — 손을 떼면 바로 풀린다 */
   shooFor: number;
-  /** 혼낸 고양이가 삐져서 상자에 가 있는 남은 시간(초) */
-  sulk: number;
+  /** 바로 앞 표본에서 손가락이 밑에 있던 테이프(없으면 null) — 들어올 때만 문지른 것으로 센다 */
+  lastTape: number | null;
+  /** 이어 터뜨리기를 한 번도 안 끊고 넘긴 판의 수 */
+  flows: number;
+  /** 이 판에서 고양이를 건드린 횟수 — 거듭 건드릴수록 도로 부푸는 방울이 준다(끝없는 실랑이가 되지 않게) */
+  sheetScolds: number;
   seed: number;
 }
 
@@ -116,7 +121,9 @@ export function startRound(goal: number | null, seed: number): Round {
     hold: null,
     isShooed: false,
     shooFor: 0,
-    sulk: 0,
+    lastTape: null,
+    flows: 0,
+    sheetScolds: 0,
     seed,
   };
   round.left = round.bubbles.length;
@@ -159,6 +166,7 @@ export function touch(round: Round, spot: Spot): RoundEvent[] {
 export function lift(round: Round): RoundEvent[] {
   const events: RoundEvent[] = [];
   round.finger = null;
+  round.lastTape = null;
   round.isShooed = false;
   letGo(round, events);
   return events;
@@ -178,12 +186,22 @@ export function step(round: Round, dt: number): RoundEvent[] {
     peelTapes(round, dt, events);
     squeeze(round, dt, events);
     prowl(round, dt, events);
+    rest(round, events);
   }
   burst(round, dt, events);
   return events;
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 가만히 대고 있는 손가락도 누르고 있는 것이다: 그 밑의 방울이 도로 부풀었거나 혼난 손이 풀렸으면 다시 눌린다.
+// (자는 고양이 위에 그대로 있는 손은 또 혼내지 않는다 — 움직여서 건드릴 때만 혼난다)
+function rest(round: Round, events: RoundEvent[]) {
+  const { finger } = round;
+  if (!finger || round.isShooed || round.grab !== null) return;
+  if (isOnCat(round.prowler, finger)) return;
+  rub(round, finger, events);
+}
 
 // 0..1 의 고른 수(같은 seed 면 같은 판)
 function rand(round: Round): number {
@@ -199,7 +217,9 @@ function isTaped(round: Round, bubble: Bubble): boolean {
 
 // 손가락이 한 자리를 문지른다
 function rub(round: Round, at: Spot, events: RoundEvent[]) {
-  const { prowler } = round;
+  const { prowler } = round,
+    cameFrom = round.lastTape;
+  round.lastTape = null;
   if (isOnCat(prowler, at)) {
     // 막 누운 고양이는 한 번 봐준다(그 밑의 방울은 못 누른다)
     if (prowler && prowler.grace <= 0) scold(round, prowler, events);
@@ -221,8 +241,13 @@ function rub(round: Round, at: Spot, events: RoundEvent[]) {
   if (isTaped(round, bubble)) {
     const index = bubble.tape ?? 0,
       tape = round.tapes[index];
-    // 끝을 못 찾고 문지르기만 해도, 한참 문지르면 테이프가 들떠서 떨어진다
-    tape.wear += 1;
+    // 끝을 못 찾고 문지르기만 해도, 여러 번 문지르면 들떠서 떨어진다(밑으로 들어올 때마다 한 번)
+    round.lastTape = index;
+    // 정신없이 휘갈겨도 빨리 닳지는 않는다 — 한 번 문지르면 잠깐은 더 세지 않는다
+    if (cameFrom !== index && tape.rest === 0) {
+      tape.wear += 1;
+      tape.rest = WEAR_REST;
+    }
     if (tape.wear >= TAPE_WEAR) tape.pull = 1;
     events.push({ type: "stuck", tape: index });
     return;
@@ -280,6 +305,7 @@ function pull(round: Round, at: Spot) {
 function peelTapes(round: Round, dt: number, events: RoundEvent[]) {
   round.tapes.forEach((tape, index) => {
     if (tape.isOff) return;
+    tape.rest = drain(tape.rest, 1, dt);
     const next = tape.peel + dt / PEEL;
     tape.peel = Math.min(tape.pull, next);
     if (tape.peel < 1) return;
@@ -309,18 +335,13 @@ function squeeze(round: Round, dt: number, events: RoundEvent[]) {
 
 function prowl(round: Round, dt: number, events: RoundEvent[]) {
   const { prowler } = round;
-  if (!prowler) {
-    comeBack(round, dt);
-    return;
-  }
-  const finger = round.isShooed ? null : round.finger,
-    wasScolded = prowler.mode === "poof";
+  if (!prowler) return;
+  const finger = round.isShooed ? null : round.finger;
   const move = stepCat(prowler, round.bubbles, finger, () => rand(round), dt);
   if (move.hasLeft) events.push({ type: "prowl" });
-  // 혼난 고양이는 삐져서 상자로 돌아간다 — 한동안 판이 빈다
-  if (move.hasLeft && wasScolded) {
+  // 세 번이나 건드리면 고양이도 질려서 상자로 가 버린다 — 끝없는 실랑이가 되지 않게
+  if (move.hasLeft && round.sheetScolds >= CAT_QUITS) {
     round.prowler = null;
-    round.sulk = SULK;
     return;
   }
   if (move.hasSettled) events.push({ type: "settle" });
@@ -330,16 +351,7 @@ function prowl(round: Round, dt: number, events: RoundEvent[]) {
   if (canPop && !isTaped(round, stepped)) press(round, stepped, true, events);
 }
 
-// 삐진 고양이가 풀리면 다시 온다
-function comeBack(round: Round, dt: number) {
-  if (round.sulk === 0) return;
-  round.sulk = drain(round.sulk, 1, dt);
-  // 얼마 안 남은 판에는 다시 오지 않는다 — 마지막 몇 개를 두고 실랑이하지 않게
-  if (round.sulk === 0 && round.cat && round.left > CAT_BACK_ABOVE)
-    round.prowler = callCat(round.cat);
-}
-
-// 고양이를 건드렸다: 누르던 것은 다 튀어 오르고, 고양이 곁의 터진 방울 몇 개가 도로 부푼다
+// 고양이를 건드렸다: 누르던 것은 다 튀어 오르고, 고양이 곁의 터진 방울 몇 개가 도로 부푼다(같은 판에서 거듭 건드리면 넷씩 덜)
 function scold(round: Round, cat: Cat, events: RoundEvent[]) {
   startle(cat);
   round.scolds += 1;
@@ -354,7 +366,10 @@ function scold(round: Round, cat: Cat, events: RoundEvent[]) {
   }
   const flat = round.bubbles.filter((bubble) => bubble.state === "flat" && !bubble.isBig);
   flat.sort((a, b) => apart(a, cat) - apart(b, cat) || a.id - b.id);
-  const lost = flat.slice(0, PUFF_BACK);
+  const puffs = PUFF_BACK - round.sheetScolds * PUFF_LESS,
+    count = puffs > 0 ? puffs : 0,
+    lost = flat.slice(0, count);
+  round.sheetScolds += 1;
   for (const bubble of lost) bubble.state = "up";
   round.left += lost.length;
   round.count -= lost.length;
@@ -404,13 +419,14 @@ function clear(round: Round, last: Bubble, events: RoundEvent[]) {
 }
 
 function finishSheet(round: Round, events: RoundEvent[]) {
+  if (round.chain >= round.bubbles.length) round.flows += 1;
   turnSheet(round);
   events.push({ type: "done" });
 }
 
 function turnSheet(round: Round) {
   round.mode = "turn";
-  round.sulk = 0;
+  round.sheetScolds = 0;
   // 새 판은 새 가락으로 — 이어 터뜨린 수를 다시 센다
   round.chain = 0;
   round.turnFor = TURN;

@@ -45,6 +45,8 @@ export interface Tape {
   isOff: boolean;
   /** 테이프 위를 문지른 횟수 — 많이 문지르면 들떠서 저절로 떨어진다 */
   wear: number;
+  /** 방금 문질러서, 다시 문지른 것으로 쳐 주기까지 남은 시간(초) */
+  rest: number;
 }
 
 /** 판 하나의 설계: map 의 글자는 o 방울 · B 큰 방울의 왼쪽 위 · b 큰 방울이 덮은 칸 · . 빈 칸 */
@@ -181,5 +183,5 @@ function stickTape(
     bubbles[id].along = (step + 0.5) / (length + 1);
   }
   const tab = { u: from.u - du * TAB_OUT, v: from.v - dv * TAB_OUT };
-  return { from, to, tab, pull: 0, wear: 0, peel: 0, isOff: false };
+  return { from, to, tab, pull: 0, wear: 0, rest: 0, peel: 0, isOff: false };
 }
