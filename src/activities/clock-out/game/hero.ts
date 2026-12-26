@@ -12,8 +12,8 @@ import { INK, LIME } from "@/lib/game-kit/theme";
 // 퇴근하는 사람: 사이트의 내 아바타가 지금 차림 그대로 나온다. 틈에서는 떠다니지만 여기서는 살금살금 걷고,
 // 숨을 때는 어디선가 떨어진 종이 상자를 뒤집어쓴다(상자 밑으로 신발만 보인다)
 
-/** 몸짓: 서 있기 · 걷기 · 상자 쓰기 · 들켜서 굳기 · 신나서 뛰기 */
-export type HeroAct = "walk" | "hide" | "caught" | "cheer";
+/** 몸짓: 걷기 · 상자 쓰기 · 보는 눈 앞에서 멈칫 서기 · 들켜서 굳기 · 신나서 뛰기 */
+export type HeroAct = "walk" | "hide" | "balk" | "caught" | "cheer";
 
 /** 이번 프레임 */
 export interface HeroFrame {
@@ -23,6 +23,10 @@ export interface HeroFrame {
   moved: number;
   /** 상자를 보고 있는 눈이 있나(상자가 바르르 떤다) */
   isWatched: boolean;
+  /** 손을 떼야 하는데 누르고 있다(상자가 까딱까딱 조른다) */
+  isNagging: boolean;
+  /** 빨리 걷는 중(몸을 더 숙인다) */
+  isRushing: boolean;
 }
 
 /** 1m 걷는 동안 도는 걸음의 각(라디안) */
@@ -48,6 +52,8 @@ export class Hero {
   private cover = 1;
   private walk = 0;
   private cheer = 0;
+  private balk = 0;
+  private rush = 0;
 
   constructor(private readonly actor: Actor) {
     this.root = actor.root;
@@ -57,7 +63,7 @@ export class Hero {
   }
 
   /** 한 프레임 */
-  update({ dt, act, moved, isWatched }: HeroFrame) {
+  update({ dt, act, moved, isWatched, isNagging, isRushing }: HeroFrame) {
     this.time += dt;
     this.stride += moved * STRIDE;
     const isHiding = act === "hide";
@@ -65,7 +71,9 @@ export class Hero {
     this.cover += (Number(isHiding) - this.cover) * ease(rate, dt);
     this.walk += (Number(act === "walk") - this.walk) * ease(14, dt);
     this.cheer += (Number(act === "cheer") - this.cheer) * ease(10, dt);
-    this.placeBox(isWatched && isHiding);
+    this.balk += (Number(act === "balk") - this.balk) * ease(18, dt);
+    this.rush += (Number(isRushing) - this.rush) * ease(12, dt);
+    this.placeBox(isWatched && isHiding, isNagging && isHiding);
     const { rig } = this.actor;
     if (!rig) return;
     this.actor.hideBoard();
@@ -94,13 +102,19 @@ export class Hero {
   /* ─── 내부 ─────────────────────────── */
 
   // 상자: 숨으면 머리 위에서 떨어져 덮고, 걸으면 위로 튕겨 사라진다
-  private placeBox(isShaking: boolean) {
+  private placeBox(isShaking: boolean, isNagging: boolean) {
     const { box, cover } = this;
     box.visible = cover > 0.04;
     const shakePhase = this.time * 48;
     const shake = isShaking ? Math.sin(shakePhase) * 0.018 : 0;
-    const height = BOX_HEIGHT / 2 + 0.1 + (1 - cover) * BOX_WAIT;
+    // 조르기: 상자가 한쪽 모서리씩 들썩인다
+    const nagPhase = this.time * 11,
+      nagWave = Math.sin(nagPhase),
+      nag = isNagging ? nagWave : 0;
+    const hop = Math.abs(nag) * 0.09;
+    const height = BOX_HEIGHT / 2 + 0.1 + (1 - cover) * BOX_WAIT + hop;
     box.position.set(shake, height, 0);
+    box.rotation.z = nag * 0.13;
     const size = 0.35 + 0.65 * cover;
     // 덮는 순간 살짝 눌렸다 편다
     const landing = cover * Math.PI,
@@ -113,11 +127,12 @@ export class Hero {
 
   // 살금살금: 무릎을 높이 들고 팔을 앞뒤로 젓는다. 들키면 두 팔을 번쩍 들고 굳는다
   private pose(rig: Rig, isCaught: boolean) {
-    const { walk, cheer } = this;
+    const { walk, cheer, balk } = this;
     const swing = Math.sin(this.stride) * walk;
     const breathPhase = this.time * 2.2,
       breath = Math.sin(breathPhase) * 0.03;
-    const lean = -0.16 * walk;
+    // 멈칫: 몸을 뒤로 젖힌다. 빨리 걸을 때는 더 숙인다
+    const lean = -0.16 * walk - 0.2 * this.rush * walk + 0.26 * balk;
     poseBone(rig, "Hips", lean, 0);
     poseBone(rig, "Spine01", breath, 0);
     poseBone(rig, "neck", 0, 0);
@@ -136,7 +151,9 @@ export class Hero {
     poseBone(rig, "LeftFoot", 0, 0);
     poseBone(rig, "RightFoot", 0, 0);
     // 팔: 양수면 내리고 음수면 든다
-    const up = isCaught ? 1 : cheer;
+    const startled = balk * 0.5,
+      raised = Math.max(cheer, startled);
+    const up = isCaught ? 1 : raised;
     const wavePhase = this.time * 14,
       wave = Math.sin(wavePhase) * 0.25 * cheer;
     const drop = 0.95 * (1 - up) - 1.15 * up;

@@ -14,11 +14,11 @@ function finishTime(floor: Floor): number | null {
   const round = startRound(floor);
   for (let t = 0; t < 120; t += DT) {
     const next = structuredClone(round);
-    // 반응할 틈만큼 앞까지 걸어 보고 들키지 않으면 걷는다
+    // 반응할 틈만큼 앞까지 걸어 보고 들키지도 멈춰 서지도 않으면 걷는다
     let isSafe = true;
     for (let k = 0; k < 24 && isSafe; k += 1) {
       stepRound(next, true, DT);
-      isSafe = next.mode !== "caught" && next.seenFor === 0;
+      isSafe = next.mode !== "caught" && next.seenFor === 0 && !next.isBalking;
     }
     stepRound(round, isSafe, DT);
     if (round.mode === "arrived") return t;
