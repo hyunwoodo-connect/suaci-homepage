@@ -101,7 +101,17 @@ describe("queue", () => {
   it("처음 셋과 처음 나온 물건은 손 그림으로 알려 준다", () => {
     const slots = buildQueue(seeded(3));
     const guided = slots.filter((slot) => slot.isGuided).map((slot) => slot.kind);
-    expect(guided).toEqual(["pet", "can", "pet", "box", "petLabel", "pizza", "catBox", "cup", "bigBox"]);
+    expect(guided).toEqual([
+      "pet",
+      "can",
+      "pet",
+      "box",
+      "petLabel",
+      "pizza",
+      "catBox",
+      "cup",
+      "bigBox",
+    ]);
   });
 });
 
@@ -228,7 +238,6 @@ describe("round", () => {
       expect(round.mistakes).toBe(0);
       fastest = Math.min(fastest, seconds);
     }
-    console.log("fastest", fastest);
     expect(fastest).toBeGreaterThan(31.5);
     expect(fastest).toBeLessThan(35);
   });
@@ -289,7 +298,6 @@ describe("실력이 기록에 실린다", () => {
     poor = runs(1.05, 0.22, 0.45, false);
 
   it("잘하는 사람은 보통 사람의 0.75배 안에 깬다", () => {
-    console.log("good", median(good), p90(good), "fair", median(fair), p90(fair), "poor", median(poor), p90(poor));
     expect(median(good)).toBeLessThan(median(fair) * 0.75);
     expect(median(good)).toBeLessThan(46);
   });

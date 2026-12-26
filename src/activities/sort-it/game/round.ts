@@ -257,13 +257,15 @@ function toss(round: Round, dir: Dir, isHelped: boolean): RoundEvent[] {
   const slot: Slot = isEndless ? { kind: round.next, isGuided: false } : slotAfter(round, round.at);
   round.kind = slot.kind;
   round.isGuided = slot.isGuided;
-  round.next = slotAfter(round, round.at + 1).kind;
+  const after = round.at + 1;
+  round.next = slotAfter(round, after).kind;
   round.fails = 0;
   round.strokes = 0;
   round.idle = 0;
   const opened = openDirs(round);
   const isOpening = opened.length > before;
-  if (isOpening) events.push({ type: "open", dir: opened[opened.length - 1] });
+  const newest = opened[opened.length - 1];
+  if (isOpening) events.push({ type: "open", dir: newest });
   const fumble = isHelped ? FUMBLE_SECONDS : 0,
     pause = isOpening ? OPEN_SECONDS : 0,
     heft = slot.kind === "bigBox" ? HEAVY_SECONDS : 0,

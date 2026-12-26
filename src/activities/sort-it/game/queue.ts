@@ -80,7 +80,8 @@ export function anyKind(rand: Rand): Kind {
     ...(["pet", "pet", "petLabel", "can", "can", "can"] as const),
     ...(["box", "box", "pizza", "cup", "catBox"] as const),
   ];
-  const at = Math.floor(rand() * pool.length);
+  const any = rand() * pool.length,
+    at = Math.floor(any);
   return pool[at];
 }
 
@@ -89,7 +90,8 @@ export function anyKind(rand: Rand): Kind {
 function shuffled(kinds: readonly Kind[], rand: Rand): Kind[] {
   const out = [...kinds];
   for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rand() * (i + 1));
+    const any = rand() * (i + 1),
+      j = Math.floor(any);
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
