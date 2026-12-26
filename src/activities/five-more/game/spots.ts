@@ -29,11 +29,11 @@ const onBlanket = (x: number, z: number): Spot => ({
 
 /** 자리 모두. 이불 위의 자리는 도망가는 알람이 뛰어다니는 길이기도 하다 */
 export const SPOTS: readonly Spot[] = [
-  { kind: "sill", at: [-0.84, 1.86, -1.9], from: [-0.84, 1.3, -2.3] },
+  { kind: "sill", at: [-0.72, 1.86, -1.9], from: [-0.72, 1.3, -2.3] },
   { kind: "pillow", at: [-0.74, 0.98, -1.5], from: [-0.74, 0.35, -1.6] },
   { kind: "pillow", at: [0.74, 0.98, -1.5], from: [0.74, 0.35, -1.6] },
-  { kind: "table", at: [-1.36, TABLE.top, -1.3], from: [-1.36, TABLE.top - 0.6, -1.62] },
-  { kind: "table", at: [1.36, TABLE.top, -1.3], from: [1.36, TABLE.top - 0.6, -1.62] },
+  { kind: "table", at: [-1.24, TABLE.top, -1.3], from: [-1.24, TABLE.top - 0.6, -1.62] },
+  { kind: "table", at: [1.24, TABLE.top, -1.3], from: [1.24, TABLE.top - 0.6, -1.62] },
   onBlanket(-0.72, 0.02),
   onBlanket(0.72, 0.08),
   onBlanket(-0.66, 0.98),

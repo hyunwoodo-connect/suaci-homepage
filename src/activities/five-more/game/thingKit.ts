@@ -29,6 +29,8 @@ const CAT_HEIGHT = 0.6;
 export class ThingKit {
   /** 소리가 퍼지는 고리와, 키보드로 고른 것의 고리 */
   readonly wave: THREE.Texture;
+  /** 곧 솟을 자리의 굵은 고리 */
+  readonly tell: THREE.Texture;
   readonly cursor: THREE.SpriteMaterial;
   private readonly glossy = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -51,6 +53,7 @@ export class ThingKit {
     this.awake = new THREE.MeshBasicMaterial({ map: bright });
     this.snoozed = new THREE.MeshBasicMaterial({ map: dim });
     this.wave = ringTexture(5);
+    this.tell = ringTexture(16);
     this.cursor = new THREE.SpriteMaterial({
       map: ringTexture(13),
       color: LIME,
@@ -133,6 +136,7 @@ export class ThingKit {
       paint.dispose();
     }
     this.wave.dispose();
+    this.tell.dispose();
     this.glossy.dispose();
     this.cat?.traverse((each) => {
       if (!(each instanceof THREE.Mesh)) return;

@@ -5,6 +5,7 @@ import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { BUNDLE } from "./assets";
 import { swing } from "./curve";
+import { Hints } from "./hints";
 
 // 5분만 더의 화면 표시: 공용 틀(GameFrame)에 끈 알람 수, 머리맡에 떠 있는 '잠' 눈금(zzz), 말풍선, 연달아 끈 수를 더한다.
 // 판정은 모르고 시키는 대로 보여 주기만 한다
@@ -25,6 +26,8 @@ const POPS = 4;
 /** 화면 표시 */
 export class Hud {
   readonly frame: GameFrame;
+  /** 글 없는 안내(두드리는 손가락, 고양이 위의 가위표) */
+  readonly hints: Hints;
   private readonly root: HTMLElement;
   private readonly count: HTMLElement;
   private readonly shade: HTMLElement;
@@ -89,6 +92,7 @@ export class Hud {
     });
     this.addZs(INK, LIME, this.fill);
 
+    this.hints = new Hints(this.root);
     this.bubble = add(this.root, "div", {
       position: "absolute",
       left: "0",
@@ -161,11 +165,13 @@ export class Hud {
     this.bubble.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   }
 
-  /** 누른 자리에서 짧은 글이 튀어 오른다 */
-  pop(text: string, at: Spot) {
+  /** 누른 자리에서 짧은 글이 튀어 오른다. isBig: 마지막 알람처럼 크게 알릴 때 */
+  pop(text: string, at: Spot, isBig = false) {
     const pop = this.pops[this.popAt];
     this.popAt = (this.popAt + 1) % POPS;
     pop.textContent = text;
+    pop.style.fontSize = isBig ? "30px" : "17px";
+    pop.style.padding = isBig ? "6px 16px" : "3px 9px";
     const x = this.keepInside(at.x, 34) - 18,
       above = at.y - 62,
       y = Math.max(84, above);
@@ -181,8 +187,9 @@ export class Hud {
       { transform: `${high} scale(1)`, opacity: 1, offset: 0.7 },
       { transform: `${high} scale(.9)`, opacity: 0 },
     ];
-    const frames = REDUCED_MOTION ? still : lively;
-    pop.animate(frames, { duration: 620, easing: "ease-out" });
+    const frames = REDUCED_MOTION ? still : lively,
+      duration = isBig ? 1100 : 620;
+    pop.animate(frames, { duration, easing: "ease-out" });
   }
 
   /** 가장자리의 어둠(0..1) */
@@ -194,6 +201,7 @@ export class Hud {
   clear() {
     this.frame.clear();
     this.bubble.style.display = "none";
+    this.hints.crossAt(null, 0);
   }
 
   /** 치운다 */
