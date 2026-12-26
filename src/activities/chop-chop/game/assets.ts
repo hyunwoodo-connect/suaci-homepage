@@ -21,8 +21,8 @@ export const SOUNDS: SoundSet<SoundKey> = {
   id: "chop-chop",
   bundle: BUNDLE,
   volumes: {
-    chop: 0.7,
-    thunk: 0.75,
+    chop: 0.8,
+    thunk: 0.55,
     yank: 0.5,
     land: 0.35,
     squeak: 0.55,

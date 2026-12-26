@@ -13,7 +13,7 @@ export interface Cue {
 /** 종류마다 손 그림이 따라붙는 횟수 */
 const LESSONS: Readonly<Record<Kind, number>> = {
   plain: 3,
-  knot: 3,
+  knot: 5,
   thick: 1,
   wet: 2,
   squirrel: 2,

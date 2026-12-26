@@ -15,12 +15,15 @@ import { LOG_HEIGHT, LOG_RADIUS, THICK_SCALE } from "./wood";
 
 /** 기다리는 자리(m): 그루터기 왼쪽에 둘, 그 밖(새로 들어오는 곳) */
 const WAITING: readonly (readonly [number, number])[] = [
-  [-0.74, 0.8],
-  [-0.92, 0.24],
+  [-0.7, 0.85],
+  [-1.08, -0.05],
 ];
 const ENTRY_X = -2.4;
 /** 눕힌 각(라디안) */
-const LYING = Math.PI / 2;
+const LYING = Math.PI / 2,
+  FULL_TURN = Math.PI * 2;
+/** 젖은 통나무가 기다리며 도는 빠르기(라디안/초) */
+const WET_SPIN = 2.8;
 /** 그루터기에 선 통나무의 꼭대기 높이(m) */
 const TOP_Y = STUMP_TOP + LOG_HEIGHT;
 /** 그루터기로 뛰어오르는 높이(m) */
@@ -45,6 +48,9 @@ interface Actor {
   landed: number;
   /** 다람쥐가 올라앉아 있다 */
   hasRider: boolean;
+  /** 젖은 통나무가 기다리며 돈 각과, 그루터기로 오며 맞출 각(라디안) */
+  spin: number;
+  spinTo: number;
 }
 
 /** 날아가는 반쪽 */
@@ -120,6 +126,7 @@ export class Logs {
     this.stuckSide = 0;
     const [next] = this.waiting;
     this.onStump = next ?? null;
+    if (next) next.spinTo = next.spin <= Math.PI ? Math.PI : Math.PI * 3;
     this.waiting = this.waiting.slice(1);
     const last = queue[queue.length - 1],
       entering = this.build(last);
@@ -160,6 +167,17 @@ export class Logs {
     if (this.onStump) this.onStump.hasRider = false;
   }
 
+  /** 아직 돌고 있는 젖은 통나무의 꼭대기(세계의 자리)를 out 에. 없으면 false */
+  dripping(out: THREE.Vector3, round: Round): boolean {
+    const isComing = round.phase === "arrive" || round.phase === "slip",
+      coming = isComing && this.onStump?.log.kind === "wet" ? this.onStump : undefined,
+      actor = coming ?? this.waiting.find(isWet);
+    if (!actor) return false;
+    out.copy(actor.root.position);
+    out.y += LOG_HEIGHT;
+    return true;
+  }
+
   /** 굵은 통나무에 금이 갔다 */
   crack() {
     const actor = this.onStump;
@@ -198,7 +216,7 @@ export class Logs {
       // 도끼가 들어온 반대쪽 반이 더 멀리 튄다
       const reach = way === side ? 0.7 : 1.15,
         aside = way * reach,
-        up = 0.8 + i * 0.25,
+        up = 0.55 + i * 0.2,
         over = new THREE.Vector3(aside, up, 0.5);
       // 장작의 수는 두 반쪽이 나눠 갖는다(홀수면 뒤의 것이 하나 더)
       const odd = worth % 2,
@@ -250,8 +268,9 @@ export class Logs {
       position.z += (WAITING[i][1] - position.z) * rate;
       position.y = 0;
       this.settle(actor, dt);
-      // 젖은 통나무는 돌기 전의 쪽을 보이며 기다린다
-      actor.root.rotation.y = actor.log.kind === "wet" ? Math.PI : 0;
+      // 젖은 통나무는 기다리는 동안 내내 돈다 — 지금 보이는 옹이 쪽을 믿지 말라는 뜻
+      if (actor.log.kind === "wet") actor.spin = (actor.spin + dt * WET_SPIN) % FULL_TURN;
+      actor.root.rotation.y = actor.spin;
     });
     this.fly(dt);
     this.paintStack();
@@ -303,20 +322,33 @@ export class Logs {
     root.scale.set(size, 1, size);
     let stub: THREE.Group | null = null;
     if (log.knot !== 0) {
-      stub = this.buildStub();
+      // 왼쪽 반은 반 바퀴 돌려 놓았다 — 가지도 거울로 뒤집어야 잘린 면이 화면을 본다
+      const facing = log.knot < 0 ? -1 : 1;
+      stub = this.buildStub(facing);
       // 반쪽은 +x 쪽을 보고 지어져 있다(왼쪽 반은 돌려 놓았다)
       const out = LOG_RADIUS + 0.03,
         slim = 1 / size;
-      stub.position.set(out, 0.04, 0.1);
+      const front = 0.1 * facing;
+      stub.position.set(out, 0.04, front);
       stub.scale.set(slim, 1, slim);
       const own = log.knot < 0 ? halves[0] : halves[1];
       own.add(stub);
     }
     this.root.add(root);
-    return { root, halves, stub, log, size, landed: 1, hasRider: log.kind === "squirrel" };
+    return {
+      root,
+      halves,
+      stub,
+      log,
+      size,
+      landed: 1,
+      hasRider: log.kind === "squirrel",
+      spin: 0,
+      spinTo: 0,
+    };
   }
 
-  private buildStub(): THREE.Group {
+  private buildStub(facing: number): THREE.Group {
     const { wood } = this;
     const stub = new THREE.Group();
     const limb = new THREE.Mesh(wood.stub, wood.knot),
@@ -326,7 +358,8 @@ export class Logs {
     end.position.y = 0.121;
     stub.add(limb, end);
     // 바깥으로 뻗되 화면 쪽으로 틀어, 잘린 면(밝은 동그라미)이 보이게
-    stub.rotation.set(0, -0.75, -1.2, "YXZ");
+    const yaw = -0.75 * facing;
+    stub.rotation.set(0, yaw, -1.2, "YXZ");
     return stub;
   }
 
@@ -352,13 +385,14 @@ export class Logs {
       root.position.set(x, y, z);
       root.rotation.z = -arc * 0.22;
       actor.landed = 0;
-      turn = isWet ? Math.PI : 0;
+      // 돌던 그대로 이어 돌아, 내려앉을 때 딱 반대쪽을 보인다(거기서 마지막 반 바퀴를 미끄러진다)
+      if (isWet) turn = actor.spin + (actor.spinTo - actor.spin) * t;
     } else {
       root.position.set(0, STUMP_TOP, 0);
       root.rotation.z = 0;
       this.settle(actor, dt);
       const slid = t * t * (3 - 2 * t);
-      if (phase === "slip") turn = Math.PI * (1 + slid);
+      if (phase === "slip") turn = actor.spinTo + Math.PI * slid;
     }
     root.rotation.y = turn;
     if (phase === "stuck") {
@@ -454,6 +488,10 @@ export class Logs {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+function isWet(actor: Actor): boolean {
+  return actor.log.kind === "wet";
+}
 
 function isRidden(actor: Actor): boolean {
   return actor.hasRider;

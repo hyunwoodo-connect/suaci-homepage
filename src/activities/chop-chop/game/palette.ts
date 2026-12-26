@@ -16,9 +16,9 @@ export const CLEARING = "#e0a25e";
 /** 풀 */
 export const GRASS = "#6f7f3a";
 /** 나무껍질: 보통 · 굵은 것 · 젖은 것 · 자작(옹이 없는 것) */
-export const BARK = "#8f5a35";
+export const BARK = "#a56a3e";
 /** 굵은 통나무의 껍질 */
-export const BARK_THICK = "#6b4029";
+export const BARK_THICK = "#7d4a2e";
 /** 젖은 통나무의 껍질 */
 export const BARK_WET = "#33555c";
 /** 옹이 없는 통나무의 흰 껍질 */
@@ -28,7 +28,7 @@ export const HEARTWOOD = "#ffd89a";
 /** 나이테의 선 */
 export const RINGS = "#d99a55";
 /** 옹이(잘린 가지) */
-export const KNOT = "#4a2a1c";
+export const KNOT = "#2b150d";
 /** 금빛 장작 */
 export const GOLD = "#ffc531";
 /** 이끼 */

@@ -7,6 +7,8 @@ import type { Kind, Side } from "./rules";
 import {
   ARRIVE_FAST,
   ARRIVE_SLOW,
+  ARRIVE_TOP,
+  FULL_TEMPO,
   GOAL,
   GOLD_EVERY,
   PERCH_SECONDS,
@@ -68,14 +70,14 @@ describe("round", () => {
     expect(round.combo).toBe(1);
   });
 
-  it("옹이 쪽을 치면 → 도끼가 박혀 잠깐 멈추고 박자가 끊긴다(장작은 그대로)", () => {
+  it("옹이 쪽을 치면 → 도끼가 박혀 잠깐 멈추고 박자가 반으로 준다(장작은 그대로)", () => {
     const round = roundWith("knot", -1);
     round.combo = 6;
     const events = tapRound(round, -1);
     expect(types(events)).toContain("stuck");
     expect(round.phase).toBe("stuck");
     expect(round.wood).toBe(5);
-    expect(round.combo).toBe(0);
+    expect(round.combo).toBe(3);
     const later = run(round, STUCK_SECONDS + 0.05);
     expect(types(later)).toContain("free");
     expect(round.phase).toBe("ready");
@@ -170,7 +172,9 @@ describe("round", () => {
 
   it("이어 쪼갤수록 다음 통나무가 빨리 온다", () => {
     expect(arriveSeconds(0)).toBeCloseTo(ARRIVE_SLOW, 5);
-    expect(arriveSeconds(99)).toBeCloseTo(ARRIVE_FAST, 5);
+    expect(arriveSeconds(FULL_TEMPO)).toBeCloseTo(ARRIVE_FAST, 5);
+    expect(arriveSeconds(18)).toBeLessThan(ARRIVE_FAST);
+    expect(arriveSeconds(99)).toBeCloseTo(ARRIVE_TOP, 5);
     expect(arriveSeconds(6)).toBeLessThan(arriveSeconds(2));
   });
 

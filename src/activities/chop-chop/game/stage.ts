@@ -9,7 +9,7 @@ import { ease } from "@/lib/avatar/motion";
 /** 화각(세로) */
 const FOV = 36;
 /** 늘 화면에 들어와야 하는 반 너비·반 높이(m) */
-const HALF_WIDE = 1.18,
+const HALF_WIDE = 1.33,
   HALF_TALL = 1.75;
 /** 가로로 낮은 화면에서 늘 들어와야 하는 반 높이(m) — 사람이 작아지지 않게 딱 맞춘다 */
 const LOW_TALL = 1.32;
@@ -24,6 +24,11 @@ const CLOSE_RATE = 0.62,
   CLOSE_Y = 0.78,
   CLOSE_Z = 0.85,
   CLOSE_PITCH = 0.4;
+/** 가로로 낮은 화면의 끝 장면: 이미 가까우니 조금만 다가가고, 불이 아래로 잘리지 않게 화덕 쪽 낮은 데를 본다 */
+const LOW_CLOSE_RATE = 0.86,
+  LOW_CLOSE_Y = 0.6,
+  LOW_CLOSE_Z = 1.25,
+  LOW_CLOSE_PITCH = 0.52;
 
 /** 그리는 틀 */
 export class Stage {
@@ -137,14 +142,19 @@ export class Stage {
     const room = far * slope - HALF_TALL,
       spare = Math.max(0, room),
       lift = spare * SKY_SHARE;
-    const distance = far * (1 - (1 - CLOSE_RATE) * close) * (1 - this.punch * 0.035);
-    const aimY = AIM_Y + lift + (CLOSE_Y - AIM_Y - lift) * close,
-      aimZ = AIM_Z + (CLOSE_Z - AIM_Z) * close;
+    const { isLow } = this;
+    const closeRate = isLow ? LOW_CLOSE_RATE : CLOSE_RATE,
+      closeY = isLow ? LOW_CLOSE_Y : CLOSE_Y,
+      closeZ = isLow ? LOW_CLOSE_Z : CLOSE_Z,
+      closePitch = isLow ? LOW_CLOSE_PITCH : CLOSE_PITCH;
+    const distance = far * (1 - (1 - closeRate) * close) * (1 - this.punch * 0.035);
+    const aimY = AIM_Y + lift + (closeY - AIM_Y - lift) * close,
+      aimZ = AIM_Z + (closeZ - AIM_Z) * close;
     const phase = this.time * 62,
       wobble = Math.sin(phase) * 0.05 * this.shake;
     const x = this.push.x + wobble,
       y = aimY + this.push.y,
-      pitch = PITCH + (CLOSE_PITCH - PITCH) * close,
+      pitch = PITCH + (closePitch - PITCH) * close,
       eyeY = y + Math.sin(pitch) * distance,
       eyeZ = aimZ + Math.cos(pitch) * distance;
     camera.position.set(x, eyeY, eyeZ);

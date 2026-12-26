@@ -21,9 +21,9 @@ const LYING = Math.PI / 2,
 /** 그루터기 윗면의 높이(m) — 통나무가 여기 선다 */
 export const STUMP_TOP = 0.34;
 /** 화덕의 자리(m) — 그루터기 앞 */
-export const PIT_Z = 1.95;
+export const PIT_Z = 2.1;
 /** 장작을 쌓는 자리(그루터기 앞 오른쪽): 가운데 가로 자리·깊이·한 줄에 놓는 수·앞뒤로 놓는 줄 수·장작 사이·장작의 길이(m) */
-export const RACK = { x: 0.87, z: 0.78, perRow: 5, deep: 3, gap: 0.135, long: 0.4 } as const;
+export const RACK = { x: 0.84, z: 0.66, perRow: 5, deep: 3, gap: 0.135, long: 0.4 } as const;
 
 /** 캠핑장의 배경 소품 */
 export class Camp {

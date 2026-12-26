@@ -32,8 +32,8 @@ describe("balance", () => {
     expect(gap).toBeLessThan(average.median - skilled.median);
   });
 
-  it("능숙한 손은 35~42초, 보통 손의 0.75배보다 빠르다", () => {
-    expect(skilled.median).toBeGreaterThan(35);
+  it("능숙한 손은 33~42초, 보통 손의 0.75배보다 빠르다", () => {
+    expect(skilled.median).toBeGreaterThan(33);
     expect(skilled.median).toBeLessThan(42);
     expect(skilled.median).toBeLessThan(average.median * 0.75);
   });
@@ -45,7 +45,7 @@ describe("balance", () => {
   });
 
   it("서툰 손도 열에 아홉은 110초 안에 깬다", () => {
-    expect(clumsy.p90).toBeLessThan(110);
+    expect(clumsy.p90).toBeLessThan(105);
   });
 
   it("마구 누르기(번갈아·한쪽만·느리게)는 보통 손보다 늦고 30초 안에 절대 못 깬다", () => {

@@ -288,9 +288,10 @@ function scare(round: Round, events: RoundEvent[]) {
   wait(round, "scared", SCARED_SECONDS);
 }
 
-// 그르쳤다: 박자가 끊기고, 연달아 그르치면 다음 통나무를 쉬운 것으로 바꿔 준다
+// 그르쳤다: 박자가 반으로 줄고, 연달아 그르치면 다음 통나무를 쉬운 것으로 바꿔 준다
 function fail(round: Round, events: RoundEvent[]) {
-  round.combo = 0;
+  // 박자는 반만 잃는다 — 한 번의 실수가 그 뒤 여러 통나무까지 느리게 하지 않게
+  round.combo = (round.combo - (round.combo % 2)) / 2;
   if (round.hasFailedHere) return;
   round.hasFailedHere = true;
   round.missRun += 1;

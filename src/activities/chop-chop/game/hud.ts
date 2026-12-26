@@ -179,12 +179,22 @@ export class Hud {
 
   /** 누른 자리에 물결(누름에 바로 답한다) */
   mark(at: Spot) {
-    if (REDUCED_MOTION) return;
     const mark = this.marks[this.nextMark];
     this.nextMark = (this.nextMark + 1) % this.marks.length;
     const x = Math.round(at.x),
       y = Math.round(at.y);
     const from = `translate(${x}px, ${y}px)`;
+    // 움직임 줄이기: 퍼지지 않고 잠깐 보였다 사라진다(누름에 답은 한다)
+    if (REDUCED_MOTION) {
+      mark.animate(
+        [
+          { transform: from, opacity: 0.9 },
+          { transform: from, opacity: 0 },
+        ],
+        { duration: 150 },
+      );
+      return;
+    }
     mark.animate(
       [
         { transform: `${from} scale(.5)`, opacity: 0.9 },

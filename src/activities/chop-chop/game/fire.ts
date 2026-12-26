@@ -9,7 +9,22 @@ import { BARK, FLAME } from "./palette";
 // 모닥불: 화덕에 기대 세운 장작과 그 위의 불꽃 세 겹. 장작을 다 모으면 붙는다
 
 /** 불꽃 세 겹의 크기(겉에서 속으로) */
-const SHELLS = [0.66, 0.46, 0.27] as const;
+const SHELLS = [0.86, 0.6, 0.36] as const;
+/** 불꽃의 옆선: 아래가 둥글고 위로 뾰족한 물방울(반지름, 높이) */
+const OUTLINE: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [0.1, 0.02],
+  [0.2, 0.07],
+  [0.28, 0.15],
+  [0.32, 0.25],
+  [0.32, 0.35],
+  [0.28, 0.46],
+  [0.22, 0.57],
+  [0.15, 0.68],
+  [0.09, 0.79],
+  [0.04, 0.9],
+  [0, 1],
+];
 
 /** 모닥불 */
 export class Fire {
@@ -40,11 +55,8 @@ export class Fire {
       this.root.add(mesh);
     }
     // 물방울 모양의 옆선을 돌려 불꽃 하나
-    const outline = [0, 0.05, 0.16, 0.3, 0.38, 0.36, 0.26, 0.14, 0.05, 0].map((r, i) => {
-      const y = i * 0.11;
-      return new THREE.Vector2(r, y);
-    });
-    const drop = new THREE.LatheGeometry(outline, 14);
+    const outline = OUTLINE.map(([r, y]) => new THREE.Vector2(r, y));
+    const drop = new THREE.LatheGeometry(outline, 28);
     SHELLS.forEach((size, i) => {
       // 속 불꽃이 겉 불꽃에 가려지지 않게 깊이를 적지 않고 겉부터 차례로 그린다
       const material = new THREE.MeshBasicMaterial({
@@ -54,7 +66,8 @@ export class Fire {
         }),
         flame = new THREE.Mesh(drop, material);
       flame.scale.setScalar(0);
-      flame.position.y = 0.1 + i * 0.03;
+      // 세운 장작의 꼭대기 위로 솟는다(앞 장작에 가려 덩어리로 보이지 않게)
+      flame.position.y = 0.3 + i * 0.04;
       flame.renderOrder = 2 + i;
       this.flames.push(flame);
       this.root.add(flame);

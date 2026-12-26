@@ -19,13 +19,16 @@ export const ARRIVE_SLOW = 0.8,
   ARRIVE_FAST = 0.56;
 /** 이만큼 이어 쪼개면 가장 빨리 온다 */
 export const FULL_TEMPO = 12;
+/** 이만큼 이어 쪼개면 한 단 더 빨리 온다 — 그때의 시간(초) */
+export const TOP_TEMPO = 24,
+  ARRIVE_TOP = 0.5;
 /** 젖은 통나무가 미끄러져 도는 시간(초) */
 export const SLIP_SECONDS = 0.34;
 /** 다람쥐가 앉아 있는 시간(초)과, 뛰어내리기 직전 이만큼은 눌러도 봐준다 */
 export const PERCH_SECONDS = 0.8,
   PERCH_GRACE = 0.16;
 /** 옹이에 박힌 도끼를 빼는 시간(초). 빼는 동안 마구 누르면 누를 때마다 더 박혀 늦어진다(연타가 손해이게) — 그 합의 상한 */
-export const STUCK_SECONDS = 0.9,
+export const STUCK_SECONDS = 0.8,
   WIGGLE_COST = 0.04,
   WIGGLE_MOST = 0.32;
 /** 다람쥐를 놀라게 한 뒤 다시 칠 수 있기까지(초) */
@@ -56,5 +59,9 @@ export function hitsOf(kind: Kind): number {
 export function arriveSeconds(combo: number): number {
   const share = combo / FULL_TEMPO,
     tempo = Math.min(1, share);
-  return ARRIVE_SLOW + (ARRIVE_FAST - ARRIVE_SLOW) * tempo;
+  // 박자를 더 이으면 한 단 더 빨라진다 — 한 번도 안 그르치는 손만 닿는 구간
+  const beyond = (combo - FULL_TEMPO) / (TOP_TEMPO - FULL_TEMPO),
+    over = Math.max(0, beyond),
+    top = Math.min(1, over);
+  return ARRIVE_SLOW + (ARRIVE_FAST - ARRIVE_SLOW) * tempo + (ARRIVE_TOP - ARRIVE_FAST) * top;
 }

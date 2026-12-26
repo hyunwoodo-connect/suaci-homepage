@@ -13,6 +13,7 @@ import { Bits } from "./bits";
 import { Camp, PIT_Z } from "./camp";
 import { buzz } from "./feel";
 import { Fire } from "./fire";
+import { Drip } from "./drip";
 import { BARK_BITS, CHIPS, DROPS, DUST, FINALE, GLITTER, IGNITE, SPARKS } from "./fx";
 import type { HeroAct } from "./hero";
 import { Hero } from "./hero";
@@ -43,8 +44,10 @@ const SLOW_SECONDS = 0.4,
   SLOW_RATE = 0.25;
 /** 끝 장면: 불이 붙는 때·끝 화면이 뜨는 때·그 뒤 틀에 넘기기까지(초) */
 const IGNITE_AT = 1,
-  ENDING_AFTER = 3.3,
+  ENDING_AFTER = 4.3,
   ENDING_SECONDS = 2.3;
+/** 깬 적 있는 사람이 끝 장면을 눌러 넘길 수 있는 때(초) — 불이 붙는 것은 누구나 본다 */
+const SKIP_FROM = IGNITE_AT + 0.9;
 /** 마지막 장작의 진동(떨기·쉬기 ms) */
 const LAST_BUZZ = [40, 50, 40, 50, 140];
 /** 이만큼 쪼개면 조작은 익힌 것이다 — 안내 글을 거둔다 */
@@ -83,6 +86,7 @@ export class Game {
   private night = 0;
   private nightGoal = 0;
   private isLit = false;
+  private readonly drip = new Drip();
   private isEndingShown = false;
   private isFinished = false;
   private raf = 0;
@@ -265,6 +269,7 @@ export class Game {
       eager = isPerched ? THREE.MathUtils.clamp(nearLeap, 0, 1) : 0;
     const perch = hasRider ? this.perch : null;
     this.squirrel.update(dt, perch, eager);
+    this.drip.update(dt, logs, round, this.bits);
     this.bits.update(dt);
     this.fire.update(dt);
     this.night += (this.nightGoal - this.night) * ease(1.6, dt);
@@ -446,9 +451,7 @@ export class Game {
       this.nightGoal = 1;
       this.sounds.play("ignite");
       this.bits.burst(this.pitHeart, IGNITE);
-      // 가로로 낮은 화면은 이미 가깝다 — 더 다가가면 불과 머리가 화면 밖으로 나간다
-      const close = this.stage.isLow ? 0.3 : 1;
-      this.stage.closeIn(close, REDUCED_MOTION);
+      this.stage.closeIn(1, REDUCED_MOTION);
       this.squirrel.warm();
     }
     if (!this.isEndingShown && this.phaseTime > ENDING_AFTER) {
@@ -468,6 +471,8 @@ export class Game {
 
   // 깬 적 있는 사람은 끝 장면을 눌러서 넘긴다
   private skip() {
+    // 박자를 타던 손은 깬 뒤에도 한두 번 더 누른다 — 불이 붙어 자리를 잡기 전의 누름은 넘기기가 아니다
+    if (this.phaseTime < SKIP_FROM) return;
     if (this.before === undefined || this.isEndingShown) return;
     this.phaseTime = Math.max(this.phaseTime, ENDING_AFTER);
   }

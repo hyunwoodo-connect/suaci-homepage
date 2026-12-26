@@ -25,7 +25,7 @@ export interface HeroFrame {
 }
 
 /** 서는 자리: 그루터기의 비스듬한 뒤(m)와, 누른 쪽으로 옮기는 거리(m) — 통나무 옆에 서야 도끼질이 통나무에 가리지 않는다 */
-const STAND_Z = -0.3,
+const STAND_Z = -0.5,
   STEP = 0.56;
 /** 통나무 쪽으로 돌아선 각(라디안) */
 const TURN = 0.6;

@@ -39,6 +39,15 @@ export const DROPS: Burst = {
   size: 0.045,
   life: 0.5,
 };
+/** 젖은 통나무에서 떨어지는 물방울(기다리는 동안 내내) */
+export const DRIP: Burst = {
+  count: 2,
+  color: WATER,
+  speed: 0.7,
+  rise: 0.9,
+  size: 0.04,
+  life: 0.45,
+};
 /** 금빛 장작의 반짝이 */
 export const GLITTER: Burst = {
   count: 16,
