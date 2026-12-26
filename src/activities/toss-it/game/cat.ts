@@ -1,0 +1,143 @@
+import * as THREE from "three";
+
+import { ease } from "@/lib/avatar/motion";
+
+import type { Target } from "./flight";
+import { BIN_HEIGHT } from "./flight";
+import { CAT_WARNING } from "./round";
+
+// 고양이: 평소엔 구석에 앉아 구경하다가, 제 차례가 오면 통 옆으로 와서 통에 들락거린다(들어앉아 있으면 종이가 튕겨 나온다).
+// 뛰어들기 전에는 꼭 엉덩이를 씰룩인다 — 그게 예고다. 받은 모델은 굳은 장난감이라 폴짝폴짝 뛰어 옮겨 다닌다
+
+/** 고양이의 키(m) */
+const HEIGHT = 0.46;
+/** 구경하는 자리와 통 옆에 앉는 자리(통에서 떨어진 만큼, m) */
+const HOME = new THREE.Vector3(1.08, 0, -1.15),
+  BESIDE = new THREE.Vector3(0.66, 0, 0.12);
+/** 통 안에 들어앉은 높이(테두리에서 아래로, m) */
+const SUNK = 0.3;
+/** 통으로 뛰어드는 데 걸리는 시간(초) — 예고의 끝에 뛴다 */
+const LEAP = 0.26;
+
+/** 고양이가 하는 일 */
+export type CatAct = "home" | "away" | "warn" | "in";
+
+/** 고양이 */
+export class Cat {
+  readonly root = new THREE.Group();
+  /** 머리 위(세계의 자리) — 말풍선이 여기 뜬다 */
+  readonly head = new THREE.Vector3();
+  private readonly body = new THREE.Group();
+  private readonly at = new THREE.Vector3().copy(HOME);
+  private readonly goal = new THREE.Vector3().copy(HOME);
+  private readonly from = new THREE.Vector3().copy(HOME);
+  /** 지금 뛰는 중이면 0..1, 아니면 1 */
+  private hop = 1;
+  private hopSeconds = 0.4;
+  private hopHeight = 0.3;
+  private squash = 0;
+  private squashSpeed = 0;
+  private spin = 0;
+  private facing = -0.5;
+  private time = 0;
+
+  /** scene: 받은 고양이 모델 */
+  constructor(scene: THREE.Group) {
+    const box = new THREE.Box3().setFromObject(scene),
+      size = new THREE.Vector3(),
+      middle = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(middle);
+    // 발이 바닥에, 몸 가운데가 원점에 오게
+    const scale = HEIGHT / size.y;
+    scene.position.set(-middle.x, -box.min.y, -middle.z).multiplyScalar(scale);
+    scene.scale.setScalar(scale);
+    scene.traverse((part) => {
+      part.castShadow = true;
+      const { material } = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      if (material) material.envMapIntensity = 0.5;
+    });
+    this.body.add(scene);
+    this.root.add(this.body);
+  }
+
+  /** 맞았다: 납작해졌다가 한 바퀴 돈다 */
+  bonk() {
+    this.squashSpeed = 7;
+    this.spin = Math.PI * 2;
+  }
+
+  /** 한 프레임. act: 하는 일, t: 그 일을 한 시간(초), look: 바라볼 것(날아가는 종이, 없으면 null) */
+  update(act: CatAct, t: number, target: Target, look: THREE.Vector3 | null, dt: number) {
+    this.time += dt;
+    const { goal } = this;
+    const isLeaping = act === "warn" && t > CAT_WARNING - LEAP;
+    const seat = target.floor + BIN_HEIGHT - SUNK;
+    if (act === "home") goal.copy(HOME);
+    else if (act === "in" || isLeaping) goal.set(target.x, seat, target.z);
+    else goal.set(target.x, 0, target.z).add(BESIDE);
+    this.travel(act === "in" || isLeaping, dt);
+    this.squashSpeed += (-170 * this.squash - 10 * this.squashSpeed) * dt;
+    this.squash += this.squashSpeed * dt;
+    this.spin *= 1 - ease(6, dt);
+    // 예고: 엉덩이를 씰룩이며 웅크린다
+    const isWiggling = act === "warn" && !isLeaping,
+      wigglePhase = this.time * 26,
+      wiggle = isWiggling ? Math.sin(wigglePhase) * 0.22 : 0,
+      crouch = isWiggling ? 0.16 : 0;
+    const breathPhase = this.time * 2.4,
+      breath = Math.sin(breathPhase) * 0.012;
+    const swing = this.hop * Math.PI,
+      arc = Math.sin(swing) * this.hopHeight,
+      stretch = this.hop < 1 ? 0.12 : 0;
+    const tall = 1 - this.squash - crouch + breath + stretch,
+      wide = 1 + (this.squash + crouch) * 0.55;
+    const height = this.at.y + arc;
+    this.root.position.set(this.at.x, height, this.at.z);
+    this.body.scale.set(wide, tall, wide);
+    const dx = look ? look.x - this.at.x : -0.5,
+      dz = look ? look.z - this.at.z : 0.85,
+      watching = Math.atan2(dx, dz),
+      wanted = act === "in" ? 0 : watching;
+    this.facing += (wanted - this.facing) * ease(6, dt);
+    this.body.rotation.y = this.facing + wiggle + this.spin;
+    const crown = height + HEIGHT + 0.12;
+    this.head.set(this.at.x, crown, this.at.z);
+  }
+
+  dispose() {
+    this.root.removeFromParent();
+    this.root.traverse((part) => {
+      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      mesh.geometry?.dispose();
+      mesh.material?.map?.dispose();
+      mesh.material?.dispose();
+    });
+  }
+
+  /* ─── 내부 ─────────────────────────── */
+
+  // 갈 곳이 바뀌면 폴짝 뛰어 간다. 통은 움직이므로 통 안·통 옆에서는 붙어 다닌다
+  private travel(isIntoBin: boolean, dt: number) {
+    const { at, goal, from } = this;
+    const gap = at.distanceTo(goal);
+    if (this.hop >= 1 && gap > 0.25) {
+      from.copy(at);
+      this.hop = 0;
+      const pace = gap * 0.22,
+        stroll = THREE.MathUtils.clamp(pace, 0.3, 0.7);
+      this.hopSeconds = isIntoBin ? LEAP : stroll;
+      this.hopHeight = isIntoBin ? 0.42 : 0.3;
+    }
+    if (this.hop < 1) {
+      const along = this.hop + dt / this.hopSeconds;
+      this.hop = Math.min(1, along);
+      const eased = this.hop * this.hop * (3 - 2 * this.hop);
+      at.lerpVectors(from, goal, eased);
+      if (this.hop === 1) this.squashSpeed = 3.5;
+      return;
+    }
+    const pull = ease(14, dt);
+    at.lerp(goal, pull);
+  }
+}
