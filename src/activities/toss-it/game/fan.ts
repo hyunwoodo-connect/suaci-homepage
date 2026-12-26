@@ -9,8 +9,8 @@ import { Solid, toyMaterial } from "./solid";
 // 숫자는 없다 — 리본이 축 늘어지면 약하고, 곧게 누워 파르르 떨면 세다
 
 /** 선풍기가 서는 옆자리와 앞뒤 자리·머리 높이(m) */
-const SIDE = 1.02,
-  DEPTH = -2.3,
+const SIDE = 1.3,
+  DEPTH = -1.7,
   HEAD = 1.32;
 /** 가장 센 바람(m/s²) — 이때 리본이 곧게 눕는다 */
 const FULL_WIND = 1.3;
@@ -40,7 +40,11 @@ export class Fan {
   private readonly solids: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
   private readonly dummy = new THREE.Object3D();
   /** 지금 서 있는 옆자리(m)와 보는 쪽(라디안) */
-  private x = -SIDE * 2.4;
+  private x = -SIDE * 2.2;
+  /** 서 있는 정도(0 = 치워짐 … 1) */
+  private shown = 0;
+  /** 서 있는 쪽(-1 왼쪽, 1 오른쪽) */
+  private side = -1;
   private facing = 0;
   /** 날개가 도는 정도와 리본에 실린 바람(0..1) */
   private spin = 0;
@@ -114,13 +118,18 @@ export class Fan {
       strength = Math.min(1, blown);
     this.gust += (strength - this.gust) * ease(3.5, dt);
     this.spin += (Number(strength > 0) - this.spin) * ease(2.2, dt);
-    // 바람이 오른쪽으로 불면 선풍기는 왼쪽에 서서 오른쪽을 본다. 꺼지면 서 있던 자리에 그대로 둔다
-    if (wind !== 0) {
-      const side = wind > 0 ? -SIDE : SIDE;
-      this.x += (side - this.x) * ease(5, dt);
-      const facing = wind > 0 ? 0 : Math.PI;
-      this.facing += (facing - this.facing) * ease(7, dt);
-    }
+    // 바람이 오른쪽으로 불면 선풍기는 왼쪽에 서서 오른쪽을 본다. 꺼지면 옆으로 물러나며 치워진다
+    if (wind !== 0) this.side = wind > 0 ? -1 : 1;
+    const isOn = wind !== 0,
+      reach = isOn ? SIDE : SIDE * 2.2,
+      wanted = this.side * reach;
+    this.x += (wanted - this.x) * ease(5, dt);
+    const facing = this.side < 0 ? 0 : Math.PI;
+    this.facing += (facing - this.facing) * ease(7, dt);
+    this.shown += (Number(isOn) - this.shown) * ease(6, dt);
+    const size = Math.max(0.001, this.shown);
+    this.stand.scale.setScalar(size);
+    this.stand.visible = this.shown > 0.02;
     this.stand.position.set(this.x, 0, DEPTH);
     this.stand.rotation.y = this.facing;
     this.blades.rotation.x += this.spin * (9 + 22 * this.gust) * dt;

@@ -1,8 +1,10 @@
-import type { Ball } from "./flight";
-import { GRAVITY, createBall } from "./flight";
+import type { Ball, FlightEvent, Target } from "./flight";
+import { GRAVITY, createBall, rimHeight, stepBall } from "./flight";
 
 // 손짓 → 던지기(판정). 빠르기가 아니라 민 길이와 방향만 본다 — 같은 손짓이면 늘 같은 던지기가 되고,
 // 손가락이 가는 동안 어디로 날아갈지 미리 그릴 수 있다
+
+const noEvents: FlightEvent[] = [];
 
 /** 손짓: 누른 자리에서 뗀 자리까지(px, up 은 위쪽이 +) */
 export interface Swipe {
@@ -70,5 +72,31 @@ export function fullSwipe(width: number, height: number): number {
   const byHeight = height * 0.3,
     byWidth = width * 0.62,
     fitted = Math.min(byHeight, byWidth, 270);
-  return Math.max(140, fitted);
+  // 누운 폰은 높이가 낮다 — 손짓이 너무 짧으면 조금만 떨려도 빗나가므로 높이의 절반 가까이 쓴다
+  const half = height * 0.45,
+    low = Math.min(half, 180);
+  return Math.max(low, fitted);
+}
+
+/** 그 바람에서 그 통에 들어가는 던지기(몇 번 고쳐 겨눈다) — 시연과 첫 장의 도움에 쓴다 */
+export function idealThrow(target: Target, wind: number): Throw {
+  const dx = target.x - HAND.x,
+    dz = HAND.z - target.z,
+    reach = Math.hypot(dx, dz),
+    span = FAR_REACH - NEAR_REACH,
+    top = rimHeight(target);
+  let yaw = Math.atan2(dx, dz),
+    power = (reach - NEAR_REACH) / span;
+  for (let i = 0; i < 6; i += 1) {
+    const ball = launch({ yaw, power });
+    for (let step = 0; step < 900; step += 1) {
+      stepBall(ball, null, wind, noEvents);
+      if (ball.vy < 0 && ball.y <= top) break;
+    }
+    const right = ball.x - target.x,
+      short = ball.z - target.z;
+    yaw -= right / reach;
+    power += short / span;
+  }
+  return { yaw, power };
 }

@@ -15,7 +15,7 @@ const TALL = {
     eye: new THREE.Vector3(0.2, 4.2, 4.2),
     aim: new THREE.Vector3(0, 0.8, -2.8),
   },
-  WIDE = { fov: 40, eye: new THREE.Vector3(0.3, 3.4, 3.6), aim: new THREE.Vector3(0, 0.75, -2.6) };
+  WIDE = { fov: 42, eye: new THREE.Vector3(0.3, 3.7, 4), aim: new THREE.Vector3(0, 1.05, -2.6) };
 /** 이 가로세로비부터 가로 화면의 카메라로 바뀌기 시작해, 정사각에서 다 바뀐다 */
 const TALL_ASPECT = 0.62,
   WIDE_ASPECT = 1;

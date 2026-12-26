@@ -82,6 +82,6 @@ describe("fullSwipe", () => {
   });
 
   it("아주 낮은 화면에서도 너무 짧아지지 않는다", () => {
-    expect(fullSwipe(844, 390)).toBe(140);
+    expect(fullSwipe(844, 390)).toBeCloseTo(175.5, 1);
   });
 });

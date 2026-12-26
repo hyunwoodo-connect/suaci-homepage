@@ -4,10 +4,10 @@ import { ease } from "@/lib/avatar/motion";
 
 import type { Target } from "./flight";
 import { BIN_HEIGHT } from "./flight";
-import { CAT_WARNING } from "./round";
+import { CAT_LEAP, CAT_WARNING } from "./round";
 
 // 고양이: 평소엔 구석에 앉아 구경하다가, 제 차례가 오면 통 옆으로 와서 통에 들락거린다(들어앉아 있으면 종이가 튕겨 나온다).
-// 뛰어들기 전에는 꼭 엉덩이를 씰룩인다 — 그게 예고다. 받은 모델은 굳은 장난감이라 폴짝폴짝 뛰어 옮겨 다닌다
+// 뛰어들기 전에는 꼭 엉덩이를 오래(종이가 나는 시간보다 길게) 씰룩인다 — 그게 예고다. 받은 모델은 굳은 장난감이라 폴짝폴짝 뛰어 옮겨 다닌다
 
 /** 고양이의 키(m) */
 const HEIGHT = 0.46;
@@ -16,9 +16,6 @@ const HOME = new THREE.Vector3(1.08, 0, -1.15),
   BESIDE = new THREE.Vector3(0.66, 0, 0.12);
 /** 통 안에 들어앉은 높이(테두리에서 아래로, m) */
 const SUNK = 0.3;
-/** 통으로 뛰어드는 데 걸리는 시간(초) — 예고의 끝에 뛴다 */
-const LEAP = 0.26;
-
 /** 고양이가 하는 일 */
 export type CatAct = "home" | "away" | "warn" | "in";
 
@@ -71,7 +68,7 @@ export class Cat {
   update(act: CatAct, t: number, target: Target, look: THREE.Vector3 | null, dt: number) {
     this.time += dt;
     const { goal } = this;
-    const isLeaping = act === "warn" && t > CAT_WARNING - LEAP;
+    const isLeaping = act === "warn" && t > CAT_WARNING - CAT_LEAP + 0.01;
     const seat = target.floor + BIN_HEIGHT - SUNK;
     if (act === "home") goal.copy(HOME);
     else if (act === "in" || isLeaping) goal.set(target.x, seat, target.z);
@@ -81,10 +78,12 @@ export class Cat {
     this.squash += this.squashSpeed * dt;
     this.spin *= 1 - ease(6, dt);
     // 예고: 엉덩이를 씰룩이며 웅크린다
+    // 뛸 때가 가까울수록 크게 흔든다 — 얼마나 남았는지가 몸짓으로 읽힌다
     const isWiggling = act === "warn" && !isLeaping,
+      urgency = isWiggling ? 0.45 + (0.55 * t) / CAT_WARNING : 0,
       wigglePhase = this.time * 26,
-      wiggle = isWiggling ? Math.sin(wigglePhase) * 0.22 : 0,
-      crouch = isWiggling ? 0.16 : 0;
+      wiggle = Math.sin(wigglePhase) * 0.3 * urgency,
+      crouch = 0.2 * urgency;
     const breathPhase = this.time * 2.4,
       breath = Math.sin(breathPhase) * 0.012;
     const swing = this.hop * Math.PI,
@@ -126,7 +125,7 @@ export class Cat {
       this.hop = 0;
       const pace = gap * 0.22,
         stroll = THREE.MathUtils.clamp(pace, 0.3, 0.7);
-      this.hopSeconds = isIntoBin ? LEAP : stroll;
+      this.hopSeconds = isIntoBin ? CAT_LEAP : stroll;
       this.hopHeight = isIntoBin ? 0.42 : 0.3;
     }
     if (this.hop < 1) {

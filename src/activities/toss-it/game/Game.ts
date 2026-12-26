@@ -1,7 +1,9 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
+import { recordLine, recordText } from "@/lib/game-labels";
 import { fetchCast } from "@/lib/game-kit/fetch";
+import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
@@ -12,6 +14,7 @@ import { Bin } from "./bin";
 import { Cat } from "./cat";
 import { Controls } from "./controls";
 import { Fan } from "./fan";
+import { Feel } from "./feel";
 import type { Throw } from "./flick";
 import { fullSwipe, swipeOf } from "./flick";
 import { rimHeight } from "./flight";
@@ -24,11 +27,10 @@ import { CONFETTI, PAPER } from "./palette";
 import { Papers } from "./paper";
 import { Room, STACK_TOP } from "./room";
 import type { Round, RoundEvent } from "./round";
-import { FETCH_SECONDS, beginRound, catAct, startRound, stepRound } from "./round";
+import { FETCH_SECONDS, aimed, beginRound, binAhead, catAct, startRound, stepRound } from "./round";
 import { Sparks } from "./sparks";
 import { Stage } from "./stage";
 import { reportName } from "./stages";
-import { goalWord, missWord } from "./words";
 
 // 게임의 진행: 받기 → 첫 손길(시계 시작) → 구기고 겨누고 던지기 → 열두 장을 넣으면 끝 화면.
 // 판정은 round, 그리기는 room·bin·fan·cat·paper·hero·stage, 글자는 hud 가 한다. 여기서는 일이 일어난 순서대로 그들을 부른다
@@ -39,11 +41,8 @@ const MAX_STEP = 0.05;
 const SLOW_SECONDS = 0.7,
   ENDING_AFTER = 1.7,
   ENDING_SECONDS = 2.3;
-/** 골이 들어간 순간 잠깐 멈추는 시간(초) */
-const HIT_STOP = 0.045;
-/** 기뻐하고 아쉬워하는 몸짓의 길이(초) */
-const CHEER_SECONDS = 0.6,
-  GROAN_SECONDS = 0.3;
+/** 깬 뒤 이만큼은 지나야 끝 연출을 넘길 수 있다(초) — 마지막 골의 손길이 넘겨 버리지 않게 */
+const SKIP_AFTER = 0.5;
 
 /** 구겨서 던져 */
 export class Game {
@@ -66,15 +65,16 @@ export class Game {
   private startedAt: number | null = null;
   /** 이번 프레임에 들어온 던지기 */
   private pending: Throw | null = null;
-  /** 기뻐하거나 아쉬워하는 중이면 그 몸짓과 남은 시간(초) */
-  private mood: { act: HeroAct; left: number } = { act: "hold", left: 0 };
-  /** 골의 순간에 멈춰 있을 남은 시간(초) */
-  private freeze = 0;
+  private readonly feel: Feel;
+  /** 이번에 걸린 시간과 그전까지의 내 최고(초) */
+  private record: { seconds: number; before: number | undefined } = {
+    seconds: 0,
+    before: undefined,
+  };
   /** 깬 뒤 지난 시간(초). 깨기 전에는 null */
   private wonFor: number | null = null;
   private isEndingShown = false;
   private isFinished = false;
-  private hasThrown = false;
   private windWas = 0;
   private time = 0;
   private raf = 0;
@@ -92,11 +92,20 @@ export class Game {
     this.stage = new Stage(canvas);
     const { scene } = this.stage;
     scene.add(this.room.root, this.bin.root, this.fan.root, this.papers.root);
-    scene.add(this.aimLine.root, this.sparks.mesh);
+    scene.add(this.aimLine.root, this.sparks.mesh, this.bin.floorMarks);
     const parent = canvas.parentElement ?? document.body;
     this.hud = new Hud(parent, this.sounds.isMuted, {
       onLeave: () => host.onLeave(),
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
+    });
+    this.feel = new Feel({
+      sounds: this.sounds,
+      stage: this.stage,
+      bin: this.bin,
+      papers: this.papers,
+      sparks: this.sparks,
+      hud: this.hud,
+      cat: () => this.cat,
     });
     this.hud.setGoal(TOSS_IT_GOAL.count);
     this.hud.setCount(0, false);
@@ -189,12 +198,10 @@ export class Game {
     this.round = startRound(goal, first);
     this.startedAt = null;
     this.pending = null;
-    this.mood.left = 0;
-    this.freeze = 0;
+    this.feel.rest();
     this.wonFor = null;
     this.isEndingShown = false;
     this.isFinished = false;
-    this.hasThrown = false;
     this.guide.rest();
     this.papers.sweep();
     this.sparks.clear();
@@ -202,6 +209,8 @@ export class Game {
     this.hud.setCount(0, false);
     this.hud.setStreak(0);
   }
+
+  private readonly binAhead = (seconds: number) => binAhead(this.round, seconds);
 
   private readonly tick = (now: number) => {
     if (this.stopped) return;
@@ -216,9 +225,12 @@ export class Game {
   // 첫 손길: 시계를 켠다. 끝없이 놀 때는 시계가 없다
   private begin() {
     this.guide.touch();
+    if (this.wonFor !== null) this.skip();
     if (this.round.phase !== "ready") return;
     beginRound(this.round);
     this.announce();
+    // 손이 닿았으면 안내는 할 일을 다했다
+    this.hud.frame.showTip(false);
     if (!this.isGoalOn) return;
     this.startedAt = performance.now();
     this.host.onRound();
@@ -228,41 +240,47 @@ export class Game {
     const hero = this.hero;
     if (!hero) return;
     this.time += real;
-    const frozen = this.freeze - real;
-    this.freeze = Math.max(0, frozen);
+    const { feel } = this;
+    const frozen = feel.freeze - real;
+    feel.freeze = Math.max(0, frozen);
     if (this.wonFor !== null) this.wonFor += real;
     // 마지막 골은 느리게 본다
     const isSlow = this.wonFor !== null && this.wonFor < SLOW_SECONDS && !REDUCED_MOTION,
-      pace = this.freeze > 0 ? 0 : isSlow ? 0.3 : 1,
+      pace = feel.freeze > 0 ? 0 : isSlow ? 0.3 : 1,
       dt = real * pace;
     const input = this.pending;
     this.pending = null;
     const was = this.round.phase;
     const events = stepRound(this.round, dt, input);
     for (const event of events) this.react(event, hero);
-    if (was !== "fetch" && this.round.phase === "fetch") this.crumple();
+    if (was !== "fetch" && this.round.phase === "fetch") feel.crumple();
     if (this.isGoalOn && this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
       this.hud.frame.setClock(seconds);
     }
-    this.mood.left -= dt;
+    feel.mood.left -= dt;
     if (this.wonFor !== null) this.end();
     this.paint(hero, dt, real);
   }
 
   private react(event: RoundEvent, hero: Hero) {
+    const { round, feel, spot } = this;
+    const { ball, target } = round;
     if (event.type === "throw") {
-      this.hasThrown = true;
-      this.mood.left = 0;
-      hero.toss();
+      feel.toss(hero);
       this.releasedAt.copy(hero.palm);
-      const rate = 0.92 + Math.random() * 0.2;
-      this.sounds.play("whoosh", rate);
-      this.hud.frame.showTip(false);
     }
-    if (event.type === "bump") this.bump(event.what);
-    if (event.type === "goal") this.score(event, hero);
-    if (event.type === "miss") this.miss(event);
+    if (event.type === "bump" && ball) {
+      spot.set(ball.x, ball.y, ball.z);
+      const dx = ball.x - target.x,
+        dz = ball.z - target.z;
+      feel.bump(event.what, spot, dx, dz);
+    }
+    if (event.type === "goal") feel.score(round, event, hero);
+    if (event.type === "miss") {
+      spot.set(event.ball.x, 0.5, event.ball.z);
+      feel.miss(round, event, spot);
+    }
     if (event.type === "move" && event.isNewReport) {
       this.sounds.play("chime");
       this.announce();
@@ -270,129 +288,43 @@ export class Game {
     if (event.type === "clear") this.finish(hero);
   }
 
-  private bump(what: "rim" | "side" | "wall" | "cat") {
-    const { ball, target } = this.round;
-    if (!ball) return;
-    this.spot.set(ball.x, ball.y, ball.z);
-    const rate = 0.9 + Math.random() * 0.25;
-    if (what === "rim" || what === "side") {
-      const pitch = what === "rim" ? rate : rate * 0.7,
-        dx = ball.x - target.x,
-        dz = ball.z - target.z;
-      this.sounds.play("rim", pitch);
-      this.bin.clank(dx, dz);
-      this.sparks.burst(this.spot, {
-        count: 5,
-        colors: [PAPER],
-        spread: 1,
-        rise: 1.4,
-        size: 0.035,
-      });
-      this.stage.bump(0.18);
-    }
-    if (what === "wall") this.sounds.play("floor", 0.75);
-    if (what === "cat") {
-      this.sounds.play("meow", rate);
-      this.cat?.bonk();
-      this.stage.bump(0.3);
-      this.sparks.burst(this.spot, { count: 8, colors: [PAPER], spread: 1.4, rise: 2, size: 0.04 });
-      if (this.cat) this.sayAt("야옹!", this.cat.head, false);
-    }
-  }
-
-  private score(event: Extract<RoundEvent, { type: "goal" }>, hero: Hero) {
-    const { combo, style, ball } = event;
-    const { round } = this;
-    // 연속일수록 '쏙' 소리가 한 음씩 올라간다
-    const streak = combo - 1,
-      step = Math.min(streak, 8),
-      rate = Math.pow(1.06, step),
-      heat = combo / 5,
-      power = Math.min(1, heat);
-    this.sounds.play("in", rate);
-    if (combo >= 3) this.sounds.play("combo", rate);
-    this.bin.gulp(power);
-    this.papers.swallow(ball, round.target);
-    const bits = 14 + combo * 5,
-      count = Math.min(44, bits),
-      shake = 0.22 + 0.2 * power;
-    this.sparks.burst(this.bin.mouth, {
-      count,
-      colors: CONFETTI,
-      spread: 1.6,
-      rise: 3.4,
-      size: 0.06,
-    });
-    this.stage.bump(shake);
-    if (!REDUCED_MOTION) this.freeze = HIT_STOP;
-    this.mood = { act: "cheer", left: CHEER_SECONDS };
-    if (combo >= 3) hero.twirl(1);
-    this.hud.setCount(round.made, true);
-    this.hud.setStreak(combo);
-    const word = goalWord(style, combo);
-    this.sayAt(word, this.bin.mouth, true);
-    if (typeof navigator.vibrate === "function") navigator.vibrate(12);
-  }
-
-  private miss({ ball, isNear }: Extract<RoundEvent, { type: "miss" }>) {
-    const { round } = this;
-    this.papers.drop(ball);
-    const rate = 0.85 + Math.random() * 0.3;
-    this.sounds.play("floor", rate);
-    if (isNear) this.sounds.play("oops", rate);
-    this.mood = { act: "groan", left: isNear ? GROAN_SECONDS * 1.4 : GROAN_SECONDS };
-    this.hud.setStreak(0);
-    this.spot.set(ball.x, 0.5, ball.z);
-    const isWindy = round.spot.wind !== 0,
-      nth = round.misses - 1,
-      word = missWord(isNear, isWindy, nth);
-    this.sayAt(word, this.spot, false);
-  }
-
-  private crumple() {
-    const rate = 0.9 + Math.random() * 0.25;
-    this.sounds.play("crumple", rate);
-  }
-
-  private sayAt(text: string, at: THREE.Vector3, isGood: boolean) {
-    const spot = this.stage.project(at);
-    this.hud.say(text, spot, isGood);
-  }
-
   // 깬 순간: 기록을 알리고 크게 터뜨린다
   private finish(hero: Hero) {
     const started = this.startedAt ?? performance.now();
     const elapsed = performance.now() - started;
     this.startedAt = null;
-    const seconds = elapsed / 1000,
-      tenths = elapsed / 100;
+    const seconds = recordSeconds(elapsed);
     this.hud.frame.setClock(seconds);
-    const record = Math.round(tenths) / 10;
-    this.host.onClear({ seconds: record });
+    // 틀이 이번 기록을 적기 전에 그전까지의 내 최고를 읽어 둔다
+    const before = this.host.best();
+    this.host.onClear({ seconds });
+    this.record = { seconds, before };
     this.wonFor = 0;
-    this.freeze = 0;
-    this.mood = { act: "cheer", left: 9 };
-    hero.twirl(2);
-    this.sounds.play("win");
-    this.sparks.burst(this.bin.mouth, {
-      count: 70,
-      colors: CONFETTI,
-      spread: 2.6,
-      rise: 5,
-      size: 0.075,
-    });
+    this.feel.win(hero);
   }
 
   private end() {
     const wonFor = this.wonFor ?? 0;
     if (!this.isEndingShown && wonFor > ENDING_AFTER) {
       this.isEndingShown = true;
-      const note = recapLine(this.round);
-      this.hud.frame.showEnding(note, "반려를 반려");
+      const { seconds, before } = this.record;
+      const note = `반려를 반려 · ${recapLine(this.round)}`,
+        title = recordText(seconds),
+        extra = recordLine(seconds, before) ?? "";
+      this.hud.frame.showEnding(note, title, 42, extra);
     }
     if (this.isFinished || wonFor < ENDING_AFTER + ENDING_SECONDS) return;
     this.isFinished = true;
     this.host.onFinished();
+  }
+
+  // 끝 연출 넘기기: 한 번 누르면 끝 화면으로, 한 번 더 누르면 박스로
+  private skip() {
+    const wonFor = this.wonFor ?? 0;
+    // 깬 적이 있는 사람만 넘길 수 있다(처음 깬 판은 다 본다)
+    if (this.record.before === undefined || wonFor < SKIP_AFTER) return;
+    const next = this.isEndingShown ? ENDING_AFTER + ENDING_SECONDS : ENDING_AFTER;
+    this.wonFor = Math.max(wonFor, next);
   }
 
   // 판정의 결과를 화면으로
@@ -401,13 +333,23 @@ export class Game {
     const { ball, target, spot, phase } = round;
     const canAim = phase !== "done" && phase !== "shift";
     const shown = this.guide.update(round, controls.isHeld, real);
-    const aim = canAim ? (controls.aim ?? shown) : null;
-    const top = rimHeight(target);
-    this.aimLine.show(aim, top, real);
+    // 점선은 실제로 날아갈 길이다(첫 장의 도움도 넣어서)
+    const mine = controls.aim ? aimed(round, controls.aim) : null,
+      aim = canAim ? (mine ?? shown) : null;
+    this.aimLine.show({
+      input: aim,
+      wind: spot.wind,
+      rim: rimHeight(target),
+      isMoving: spot.sway > 0,
+      binAhead: this.binAhead,
+      binZ: target.z,
+      dt: real,
+    });
     this.showHints(shown);
 
-    const isMoody = this.mood.left > 0,
-      act: HeroAct = isMoody ? this.mood.act : actOf(round);
+    const { mood } = this.feel;
+    const isMoody = mood.left > 0,
+      act: HeroAct = isMoody ? mood.act : actOf(round);
     const drift = ball ? ball.x - target.x : 0;
     hero.update({ dt, act, aim, isHeld: controls.isHeld, drift });
     this.holdPaper(hero, isMoody);
@@ -421,12 +363,12 @@ export class Game {
     }
     this.papers.fly(ball, this.releasedAt, dt);
     this.papers.roll(target, spot.wind, dt);
-    this.bin.update(target, dt);
+    this.bin.update(target, spot, dt);
     const wind = phase === "ready" ? 0 : spot.wind;
     if (wind !== 0 && Math.sign(wind) !== Math.sign(this.windWas)) this.sounds.play("fan");
     this.windWas = wind;
     this.fan.update(wind, dt);
-    const cat = spot.hasCat ? catAct(spot, round.spotTime) : null;
+    const cat = spot.hasCat ? catAct(round) : null;
     const watched = ball ? this.ballAt : null,
       catDoes = cat?.act ?? "home",
       catTime = cat?.t ?? 0,

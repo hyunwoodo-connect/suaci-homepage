@@ -67,11 +67,21 @@ export interface Skill {
   /** 손 떨림: 각(라디안)과 세기의 표준편차 */
   yawShake: number;
   powerShake: number;
-  /** 그 보고서에서 n 번째 던질 때 바람을 얼마나 읽나(0..1) */
+  /** 그 보고서에서 n 번째 던질 때 바람을 얼마나 읽나(0..1) — 점선이 휘어 보이므로 처음부터 대강은 읽는다 */
   windRead: readonly number[];
-  /** 고양이의 박자를 기다리나 */
-  doesWaitForCat: boolean;
+  /** 고양이를 얼마나 보나: 안 본다 · 통 안에 앉아 있으면 기다린다 · 예고까지 읽는다 */
+  catSense: "none" | "sitting" | "beat";
 }
+
+/** 게임이 처음인 사람: 느리고 손이 많이 떨린다 */
+export const NOVICE: Skill = {
+  aimSeconds: 1.9,
+  readSeconds: 0.8,
+  yawShake: 0.04,
+  powerShake: 0.048,
+  windRead: [0.6, 0.85, 1],
+  catSense: "none",
+};
 
 /** 처음 해 보는 보통 사람 */
 export const CASUAL: Skill = {
@@ -79,8 +89,8 @@ export const CASUAL: Skill = {
   readSeconds: 0.5,
   yawShake: 0.028,
   powerShake: 0.034,
-  windRead: [0.45, 0.8, 1],
-  doesWaitForCat: false,
+  windRead: [0.7, 1],
+  catSense: "sitting",
 };
 
 /** 여러 판 해 본 사람 */
@@ -89,8 +99,8 @@ export const EXPERT: Skill = {
   readSeconds: 0.1,
   yawShake: 0.017,
   powerShake: 0.019,
-  windRead: [0.9, 1],
-  doesWaitForCat: true,
+  windRead: [0.95, 1],
+  catSense: "beat",
 };
 
 /** 그 솜씨로 한 판을 끝까지 논다. 걸린 시간(초)과 던진 수를 돌려준다 */
@@ -116,12 +126,7 @@ export function play(round: Round, skill: Skill, roll: () => number) {
     }
     if (round.phase === "aim") {
       wait -= TICK;
-      const cat = catAct(round.spot, round.spotTime);
-      const isCatSafe =
-        !round.spot.hasCat ||
-        (cat.act === "away" && cat.t < 0.9) ||
-        (cat.act === "in" && cat.t > 0.5);
-      if (wait <= 0 && (!skill.doesWaitForCat || isCatSafe)) {
+      if (wait <= 0 && isCatClear(round, skill)) {
         const seen = skill.windRead[Math.min(triesHere, skill.windRead.length - 1)];
         const aimed = solve(round, seen);
         input = {
@@ -135,5 +140,12 @@ export function play(round: Round, skill: Skill, roll: () => number) {
     stepRound(round, TICK, input);
     time += TICK;
   }
-  return { seconds: time, throws: round.throws };
+  return { seconds: time, throws: round.throws, catHits: round.catHits };
+}
+
+function isCatClear(round: Round, skill: Skill): boolean {
+  if (!round.spot.hasCat || skill.catSense === "none") return true;
+  const { act } = catAct(round);
+  if (skill.catSense === "sitting") return act !== "in";
+  return act === "away";
 }

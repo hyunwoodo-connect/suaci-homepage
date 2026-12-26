@@ -1,5 +1,5 @@
 import type { Throw } from "./flick";
-import { launch } from "./flick";
+import { idealThrow, launch } from "./flick";
 import type { Ball, FlightEvent, Target } from "./flight";
 import { FLIGHT_STEP, RIM_RADIUS, stepBall } from "./flight";
 import type { Spot } from "./stages";
@@ -12,18 +12,29 @@ import { spotAt } from "./stages";
 /** 다음 종이를 구겨 쥐기까지(초) */
 export const FETCH_SECONDS = 0.45;
 /** 골이 들어간 뒤 기뻐하는 틈(초) */
-export const SCORE_SECONDS = 0.35;
+export const SCORE_SECONDS = 0.5;
 /** 새 보고서가 반려되어 오는 동안(초) — 선풍기·로봇청소기·고양이가 이때 들어온다 */
-export const SHIFT_SECONDS = 1.6;
+export const SHIFT_SECONDS = 1.2;
 /** 통이 새 자리로 옮겨 가는 시간(초) */
 const SLIDE_SECONDS = 0.6;
 /** 로봇청소기의 높이(m) */
 export const ROBOT_HEIGHT = 0.1;
-/** 고양이가 통 밖에 있는 시간·들어앉아 있는 시간·들어가기 전에 엉덩이를 흔드는 시간(초) */
-const CAT_AWAY = 2.7,
-  CAT_INSIDE = 1.6;
-/** 고양이가 뛰어들기 전에 엉덩이를 흔드는 시간(초) — 이게 예고다 */
-export const CAT_WARNING = 0.7;
+/** 로봇청소기가 길의 양 끝에서 머무는 시간(초) — 종이가 나는 시간보다 길어서, 서 있는 통을 보고 던지면 대개 들어간다 */
+const DWELL_SECONDS = 2;
+/** 고양이의 박자(초): 통 안에 앉아 있다 → 통 옆에서 쉰다 → 엉덩이를 흔든다(예고) → 다시 뛰어든다 */
+const CAT_INSIDE = 1.6,
+  CAT_QUIET = 1.7;
+/** 고양이의 예고(초) — 종이가 나는 시간(1.1~1.5초)보다 길어서, 씰룩이는 것을 못 봤다면 그 종이는 막히지 않는다 */
+export const CAT_WARNING = 1.6;
+/** 예고의 끝에 통으로 뛰어드는 데 걸리는 시간(초) */
+export const CAT_LEAP = 0.3;
+/** 같은 자리에서 이만큼 흘리면 통이 넓어지고, 더 흘리면 더 넓어진다(봐주기) */
+const MERCY_AFTER = 3,
+  MERCY_MORE = 5,
+  MERCY_WIDE = 1.5,
+  MERCY_WIDER = 1.9;
+/** 첫 장: 이 각 안으로만 밀면 세기는 알아서 맞춰 준다(라디안) — 첫 손짓이 첫 골이 되게 */
+const ASSIST_YAW = 0.26;
 /** 이 시간이 지나도 떨어지지 않은 뭉치는 빗나간 것이다(초) */
 const FLIGHT_LIMIT = 6;
 /** 테두리에서 이만큼 안쪽으로 지나갔으면 '아깝다'(m) */
@@ -56,8 +67,14 @@ export interface Round {
   /** 지금 자리의 번호와 그 자리 */
   at: number;
   spot: Spot;
-  /** 이 자리가 된 뒤 지난 시간(초) — 로봇청소기와 고양이의 박자 */
+  /** 이 자리가 된 뒤 지난 시간(초) — 로봇청소기의 박자 */
   spotTime: number;
+  /** 고양이의 박자(초). 예고를 못 본 종이가 날고 있으면 뛰어들기 직전에 멈춰 기다린다 */
+  catTime: number;
+  /** 날고 있는 종이가 고양이의 예고 전에 던져졌나 */
+  isSafeThrow: boolean;
+  /** 이 자리에서 흘린 수 */
+  missesHere: number;
   /** 통이 옮겨 오기 시작한 자리 */
   from: Target;
   /** 통의 지금 자리 */
@@ -86,6 +103,9 @@ export function startRound(goal: number | null, first = 0): Round {
     at: first,
     spot,
     spotTime: SLIDE_SECONDS,
+    catTime: 0,
+    isSafeThrow: false,
+    missesHere: 0,
     from: { ...target },
     target,
     ball: null,
@@ -112,6 +132,7 @@ export function stepRound(round: Round, dt: number, input: Throw | null): RoundE
   if (round.phase === "ready") return events;
   round.phaseTime += dt;
   round.spotTime += dt;
+  stepCat(round, dt);
   placeTarget(round);
   if (input) round.queued = input;
   if (round.phase === "fetch" && round.phaseTime >= FETCH_SECONDS) {
@@ -125,14 +146,31 @@ export function stepRound(round: Round, dt: number, input: Throw | null): RoundE
   return events;
 }
 
-/** 고양이가 지금 무엇을 하나: 밖 · 뛰어들 참(예고) · 통 안. t 는 그 상태로 지난 시간(초) */
-export function catAct(spot: Spot, spotTime: number): { act: "away" | "warn" | "in"; t: number } {
-  if (!spot.hasCat) return { act: "away", t: spotTime };
-  const beat = spotTime % (CAT_AWAY + CAT_INSIDE);
-  if (beat >= CAT_AWAY) return { act: "in", t: beat - CAT_AWAY };
-  const warnFrom = CAT_AWAY - CAT_WARNING;
-  if (beat >= warnFrom) return { act: "warn", t: beat - warnFrom };
-  return { act: "away", t: beat };
+/** 고양이가 지금 무엇을 하나: 통 안 · 밖(쉰다) · 뛰어들 참(예고). t 는 그 상태로 지난 시간(초) */
+export function catAct(round: Round): { act: "away" | "warn" | "in"; t: number } {
+  const beat = round.catTime;
+  if (!round.spot.hasCat) return { act: "away", t: beat };
+  if (beat < CAT_INSIDE) return { act: "in", t: beat };
+  const rested = beat - CAT_INSIDE;
+  if (rested < CAT_QUIET) return { act: "away", t: rested };
+  return { act: "warn", t: rested - CAT_QUIET };
+}
+
+/** 그 손짓으로 실제로 날아갈 던지기. 첫 장은 위쪽으로만 밀면 통에 맞춰 준다 — 점선도 이것을 그린다 */
+export function aimed(round: Round, input: Throw): Throw {
+  const isFirst = round.goal !== null && round.at === 0 && round.made === 0;
+  if (!isFirst) return input;
+  const ideal = idealThrow(round.target, round.spot.wind),
+    gap = input.yaw - ideal.yaw,
+    off = Math.abs(gap);
+  return off < ASSIST_YAW ? ideal : input;
+}
+
+/** 지금부터 seconds 뒤에 통이 있을 옆자리(m) — 움직이는 통을 앞서 겨눌 단서 */
+export function binAhead(round: Round, seconds: number): number {
+  const { spot, spotTime } = round;
+  const then = spotTime - SLIDE_SECONDS + seconds;
+  return spot.x + swayAt(spot, then);
 }
 
 /* ─── 내부 ─────────────────────────── */
@@ -144,7 +182,9 @@ function enter(round: Round, phase: Phase) {
 
 function toss(round: Round, input: Throw, events: RoundEvent[]) {
   round.queued = null;
-  round.ball = launch(input);
+  const flown = aimed(round, input);
+  round.ball = launch(flown);
+  round.isSafeThrow = catAct(round).act === "away";
   round.throws += 1;
   round.carry = 0;
   enter(round, "fly");
@@ -199,6 +239,7 @@ function score(round: Round, ball: Ball, events: RoundEvent[]) {
 function miss(round: Round, ball: Ball, events: RoundEvent[]) {
   round.ball = null;
   round.misses += 1;
+  round.missesHere += 1;
   round.combo = 0;
   const { passedAt } = ball;
   const isClose = passedAt !== null && passedAt < RIM_RADIUS + NEAR_MARGIN;
@@ -215,6 +256,9 @@ function moveOn(round: Round, events: RoundEvent[]) {
   round.at += 1;
   round.spot = next;
   round.spotTime = 0;
+  // 새 자리의 고양이는 통 안에서 시작한다 — 겨눌 수 있게 될 즈음 나오므로 첫 틈이 반드시 있다
+  round.catTime = 0;
+  round.missesHere = 0;
   // 옛 자리를 보고 한 손짓은 버린다
   round.queued = null;
   placeTarget(round);
@@ -225,12 +269,12 @@ function moveOn(round: Round, events: RoundEvent[]) {
 
 function restingAt(spot: Spot): Target {
   const floor = spot.sway > 0 ? ROBOT_HEIGHT : 0;
-  return { x: spot.x, z: spot.z, floor, isBlocked: false };
+  return { x: spot.x, z: spot.z, floor, isBlocked: false, wide: 1 };
 }
 
 // 통의 지금 자리: 옛 자리에서 미끄러져 와서, 로봇청소기 위라면 좌우로 오간다
 function placeTarget(round: Round) {
-  const { spot, spotTime, from, target } = round;
+  const { spot, spotTime, from, target, missesHere } = round;
   const rest = restingAt(spot);
   const slid = spotTime / SLIDE_SECONDS,
     along = Math.min(1, slid),
@@ -238,10 +282,37 @@ function placeTarget(round: Round) {
     eased = 1 - left * left * left;
   const since = spotTime - SLIDE_SECONDS,
     swayed = Math.max(0, since),
-    swing = (swayed / spot.period) * Math.PI * 2,
-    offset = Math.sin(swing) * spot.sway;
+    offset = swayAt(spot, swayed);
   target.x = from.x + (rest.x - from.x) * eased + offset;
   target.z = from.z + (rest.z - from.z) * eased;
   target.floor = from.floor + (rest.floor - from.floor) * eased;
-  target.isBlocked = catAct(spot, spotTime).act === "in";
+  target.isBlocked = catAct(round).act === "in";
+  const mercy = missesHere >= MERCY_MORE ? MERCY_WIDER : MERCY_WIDE;
+  target.wide = missesHere >= MERCY_AFTER ? mercy : 1;
+}
+
+// 로봇청소기가 가운데에서 벗어난 만큼(m): 가운데서 떠나 한쪽 끝으로 가서 머물고, 반대쪽 끝으로 가서 머문다
+function swayAt(spot: Spot, time: number): number {
+  if (spot.sway <= 0 || time <= 0) return 0;
+  const travel = spot.period / 2 - DWELL_SECONDS,
+    start = travel / 2,
+    beat = (time + start) % spot.period;
+  const half = travel + DWELL_SECONDS,
+    isReturning = beat >= half,
+    within = isReturning ? beat - half : beat,
+    gone = within / travel,
+    ratio = Math.min(1, gone),
+    smooth = ratio * ratio * (3 - 2 * ratio),
+    side = smooth * 2 - 1;
+  return (isReturning ? -side : side) * spot.sway;
+}
+
+// 고양이의 박자. 예고 전에 던진 종이가 날고 있으면 뛰어들기 직전에서 기다린다 — 못 본 예고에 막히는 일이 없다
+function stepCat(round: Round, dt: number) {
+  if (!round.spot.hasCat) return;
+  const cycle = CAT_INSIDE + CAT_QUIET + CAT_WARNING,
+    brink = cycle - CAT_LEAP,
+    next = round.catTime + dt;
+  const isWaiting = round.ball !== null && round.isSafeThrow && round.catTime <= brink;
+  round.catTime = isWaiting ? Math.min(next, brink) : next % cycle;
 }

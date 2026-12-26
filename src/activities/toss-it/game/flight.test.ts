@@ -4,7 +4,13 @@ import { launch } from "./flick";
 import type { Ball, FlightEvent, Target } from "./flight";
 import { BIN_HEIGHT, RIM_RADIUS, WALL_Z, createBall, stepBall } from "./flight";
 
-const bin = (x: number, z: number, isBlocked = false): Target => ({ x, z, floor: 0, isBlocked });
+const bin = (x: number, z: number, isBlocked = false): Target => ({
+  x,
+  z,
+  floor: 0,
+  isBlocked,
+  wide: 1,
+});
 
 function fly(ball: Ball, target: Target | null, wind = 0): FlightEvent[] {
   const seen: FlightEvent[] = [];

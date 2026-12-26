@@ -59,6 +59,8 @@ export interface Target {
   floor: number;
   /** 고양이가 들어앉아 입구를 막고 있나 */
   isBlocked: boolean;
+  /** 통의 너비 배수(1 = 보통). 같은 자리에서 여러 번 흘리면 통이 넓어진다 */
+  wide: number;
 }
 
 /** 걸음마다 일어난 일 */
@@ -110,7 +112,8 @@ function meetBin(ball: Ball, target: Target, wasY: number, events: FlightEvent[]
   const isFalling = ball.vy < 0;
   if (ball.passedAt === null && isFalling && wasY >= top && ball.y < top) ball.passedAt = away;
   const canScore = ball.state === "air" && !target.isBlocked;
-  if (canScore && isFalling && ball.y < top - 0.02 && away < RIM_RADIUS - 0.03) {
+  const mouth = RIM_RADIUS * target.wide - 0.03;
+  if (canScore && isFalling && ball.y < top - 0.02 && away < mouth) {
     ball.state = "in";
     events.push("goal");
     return true;
@@ -126,7 +129,7 @@ function meetBin(ball: Ball, target: Target, wasY: number, events: FlightEvent[]
 // 테두리는 가는 고리다. 고리에서 가장 가까운 점을 축으로 튕긴다 — 안쪽에 맞으면 안으로, 바깥에 맞으면 밖으로
 function bounceOffRim(ball: Ball, target: Target, top: number, away: number): boolean {
   if (away < 0.0001) return false;
-  const reach = away - RIM_RADIUS,
+  const reach = away - RIM_RADIUS * target.wide,
     rise = ball.y - top,
     gap = Math.hypot(reach, rise);
   if (gap >= TOUCH_RADIUS || gap < 0.0001) return false;
@@ -153,7 +156,7 @@ function bounceOffRim(ball: Ball, target: Target, top: number, away: number): bo
 function bounceOffSide(ball: Ball, target: Target, top: number, away: number): boolean {
   if (ball.y >= top || ball.y < target.floor || away < 0.0001) return false;
   const height = (ball.y - target.floor) / BIN_HEIGHT,
-    wall = FOOT_RADIUS + (RIM_RADIUS - FOOT_RADIUS) * height,
+    wall = (FOOT_RADIUS + (RIM_RADIUS - FOOT_RADIUS) * height) * target.wide,
     limit = wall + TOUCH_RADIUS;
   if (away >= limit || away < wall - TOUCH_RADIUS) return false;
   const nx = (ball.x - target.x) / away,

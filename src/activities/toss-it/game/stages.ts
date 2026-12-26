@@ -24,15 +24,17 @@ export const SPOTS: readonly Spot[] = [
   { stage: 0, x: 0, z: -3.5, wind: 0, ...still },
   { stage: 0, x: -0.4, z: -4.1, wind: 0, ...still },
   { stage: 1, x: 0.4, z: -4.0, wind: 0.6, ...still },
-  { stage: 1, x: -0.3, z: -4.7, wind: 0.6, ...still },
-  { stage: 2, x: -0.5, z: -4.9, wind: -1.05, ...still },
-  { stage: 2, x: 0.45, z: -5.6, wind: -1.05, ...still },
-  { stage: 3, x: 0, z: -4.4, wind: 0, sway: 0.6, period: 4.4, hasCat: false },
-  { stage: 3, x: 0, z: -5.1, wind: 0, sway: 0.7, period: 3.8, hasCat: false },
-  { stage: 4, x: 0.4, z: -4.7, wind: -0.8, sway: 0, period: 1, hasCat: true },
-  { stage: 4, x: -0.4, z: -5.5, wind: -0.8, sway: 0, period: 1, hasCat: true },
-  { stage: 5, x: 0, z: -5.2, wind: 1.2, sway: 0.65, period: 4, hasCat: false },
-  { stage: 5, x: 0, z: -5.9, wind: 1.2, sway: 0.7, period: 3.6, hasCat: false },
+  { stage: 1, x: -0.3, z: -4.6, wind: 0.6, ...still },
+  { stage: 2, x: -0.5, z: -4.7, wind: -1, ...still },
+  { stage: 2, x: 0.4, z: -5.3, wind: -1, ...still },
+  { stage: 3, x: 0, z: -4.3, wind: 0, sway: 0.42, period: 6, hasCat: false },
+  { stage: 3, x: 0, z: -4.9, wind: 0, sway: 0.48, period: 5.8, hasCat: false },
+  // 가장 어려운 것은 여기: 고양이의 박자와 바람을 같이 읽는다
+  { stage: 4, x: 0.4, z: -4.6, wind: -0.8, sway: 0, period: 1, hasCat: true },
+  { stage: 4, x: -0.4, z: -5.3, wind: -0.8, sway: 0, period: 1, hasCat: true },
+  // 마지막 보고서는 배운 것의 복습이고, 맨 끝 장은 가깝고 가만히 선 통이다 — 통쾌하게 끝나게
+  { stage: 5, x: 0, z: -4.5, wind: 0.5, sway: 0.4, period: 6, hasCat: false },
+  { stage: 5, x: 0.15, z: -3.7, wind: 0.5, ...still },
 ];
 
 /** 반려되어 돌아온 보고서의 파일 이름 — 뒤로 갈수록 절박해진다 */
@@ -65,8 +67,8 @@ export function spotAt(at: number): Spot {
     x: hasRobot ? 0 : side * 0.55,
     z: -4.4 - depth * 1.6,
     wind: blows * (0.5 + gust * 0.9),
-    sway: hasRobot ? 0.55 + depth * 0.2 : 0,
-    period: 4.2 - gust * 0.7,
+    sway: hasRobot ? 0.42 + depth * 0.14 : 0,
+    period: 6 - gust * 0.6,
     hasCat,
   };
 }

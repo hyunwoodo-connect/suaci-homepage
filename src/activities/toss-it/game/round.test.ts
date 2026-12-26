@@ -6,13 +6,16 @@ import {
   FETCH_SECONDS,
   SCORE_SECONDS,
   SHIFT_SECONDS,
+  aimed,
   beginRound,
+  binAhead,
   catAct,
   startRound,
   stepRound,
 } from "./round";
-import { SPOTS, spotAt } from "./stages";
-import { CASUAL, EXPERT, dice, play, solve } from "./testing/player";
+import { idealThrow } from "./flick";
+import { SPOTS } from "./stages";
+import { CASUAL, EXPERT, NOVICE, dice, play, solve } from "./testing/player";
 
 const TICK = 1 / 60;
 const GOAL = SPOTS.length;
@@ -50,14 +53,43 @@ describe("stepRound", () => {
     expect(round.phase).toBe("ready");
   });
 
-  it("처음 자리는 곧게만 밀면 → 세기가 한참 달라도 들어간다(첫 손짓이 첫 성공)", () => {
-    const ideal = solve(startRound(GOAL));
-    expect(ideal.yaw).toBe(0);
-    for (const off of [-0.055, -0.03, 0, 0.03, 0.055]) {
-      const round = startRound(GOAL);
-      toss(round, { yaw: 0.015, power: ideal.power + off });
-      expect(round.made, `세기 ${off}`).toBe(1);
+  it("첫 장은 위쪽으로만 밀면 → 어떤 세기든 들어간다(첫 손짓이 첫 골)", () => {
+    for (const power of [0, 0.1, 0.3, 0.6, 1])
+      for (const yaw of [-0.2, 0, 0.2]) {
+        const round = startRound(GOAL);
+        toss(round, { yaw, power });
+        expect(round.made, `세기 ${power} 각 ${yaw}`).toBe(1);
+      }
+  });
+
+  it("첫 장이라도 옆으로 밀면 → 도와주지 않는다", () => {
+    const round = startRound(GOAL);
+    toss(round, WILD);
+    expect(round.made).toBe(0);
+  });
+
+  it("첫 골 뒤에는 → 민 그대로 날아간다", () => {
+    const round = startRound(GOAL);
+    toss(round, { yaw: 0, power: 0.5 });
+    untilAim(round);
+    const input = { yaw: 0, power: 1 };
+    expect(aimed(round, input)).toBe(input);
+  });
+
+  it("같은 자리에서 세 번 흘리면 → 통이 넓어지고, 넣으면 제 너비로 돌아간다", () => {
+    const round = startRound(GOAL);
+    toss(round, { yaw: 0, power: 0.5 });
+    for (let i = 0; i < 3; i += 1) {
+      untilAim(round);
+      expect(round.target.wide).toBe(1);
+      toss(round, WILD);
     }
+    untilAim(round);
+    expect(round.target.wide).toBeGreaterThan(1.3);
+    toss(round, solve(round));
+    untilAim(round);
+    expect(round.at).toBe(2);
+    expect(round.target.wide).toBe(1);
   });
 
   it("들어가면 → 통이 다음 자리로 가고 연속이 쌓인다", () => {
@@ -86,8 +118,10 @@ describe("stepRound", () => {
 
   it("살짝 빗나가면 → '아깝다'로 알린다", () => {
     const round = startRound(GOAL);
-    const aimed = solve(round);
-    const seen = toss(round, { yaw: aimed.yaw + 0.12, power: aimed.power });
+    toss(round, solve(round));
+    untilAim(round);
+    const good = solve(round);
+    const seen = toss(round, { yaw: good.yaw + 0.12, power: good.power });
     const miss = seen.find((e) => e.type === "miss");
     expect(miss?.type === "miss" && miss.isNear).toBe(true);
   });
@@ -168,15 +202,95 @@ describe("stepRound", () => {
   });
 });
 
-describe("catAct", () => {
-  it("고양이는 뛰어들기 전에 꼭 예고한다", () => {
-    const spot = SPOTS.find((s) => s.hasCat) ?? spotAt(0);
+/** at 번째 자리에서 겨눌 수 있게 된 판 */
+function roundAt(at: number): Round {
+  const round = startRound(null, at - 1);
+  beginRound(round);
+  for (let tries = 0; tries < 40 && round.made === 0; tries += 1) {
+    untilAim(round);
+    toss(round, solve(round));
+  }
+  untilAim(round);
+  return round;
+}
+
+describe("바람", () => {
+  it("바람을 넣어 겨눈 던지기는 → 바람 부는 자리마다 들어간다(점선대로 던지면 들어간다)", () => {
+    SPOTS.forEach((spot, at) => {
+      if (spot.wind === 0 || spot.sway > 0 || spot.hasCat || at === 0) return;
+      const round = roundAt(at);
+      toss(round, idealThrow(round.target, spot.wind));
+      expect(round.made, `자리 ${at}`).toBe(2);
+    });
+  });
+});
+
+describe("고양이", () => {
+  const first = SPOTS.findIndex((s) => s.hasCat);
+
+  it("박자는 → 통 안, 밖, 예고, 다시 통 안", () => {
+    const round = roundAt(first);
     const acts: string[] = [];
-    for (let t = 0; t < 9; t += 0.05) {
-      const { act } = catAct(spot, t);
+    for (let t = 0; t < 9; t += TICK) {
+      const { act } = catAct(round);
       if (acts.at(-1) !== act) acts.push(act);
+      stepRound(round, TICK, null);
     }
     expect(acts.slice(0, 4)).toEqual(["away", "warn", "in", "away"]);
+  });
+
+  it("첫 고양이 자리는 → 겨눌 수 있게 된 순간 통이 비어 있고 예고도 아직이다", () => {
+    const round = roundAt(first);
+    expect(catAct(round).act).toBe("away");
+  });
+
+  it("예고가 보이기 전에 던진 종이는 → 언제 던졌든 막히지 않는다", () => {
+    for (const at of [first, first + 1])
+      for (let wait = 0; wait < 6; wait += 0.1) {
+        const round = roundAt(at);
+        run(round, wait);
+        if (catAct(round).act !== "away") continue;
+        const seen = toss(round, idealThrow(round.target, round.spot.wind));
+        expect(
+          seen.some((e) => e.type === "bump" && e.what === "cat"),
+          `${at} ${wait}`,
+        ).toBe(false);
+        expect(round.made, `자리 ${at} 기다림 ${wait.toFixed(1)}`).toBe(2);
+      }
+  });
+
+  it("통 안에 앉아 있을 때 던지면 → 막힌다(보고 던진 것)", () => {
+    const round = roundAt(first);
+    for (let i = 0; i < 900 && catAct(round).act !== "in"; i += 1) stepRound(round, TICK, null);
+    const seen = toss(round, idealThrow(round.target, round.spot.wind));
+    expect(seen.some((e) => e.type === "bump" && e.what === "cat")).toBe(true);
+    expect(round.made).toBe(1);
+  });
+});
+
+describe("로봇청소기", () => {
+  const at = SPOTS.findIndex((s) => s.sway > 0);
+
+  it("길의 양 끝에서 → 2초쯤 머문다(종이가 나는 시간보다 길다)", () => {
+    const round = roundAt(at);
+    let longest = 0,
+      still = 0,
+      was = round.target.x;
+    for (let t = 0; t < 14; t += TICK) {
+      stepRound(round, TICK, null);
+      still = Math.abs(round.target.x - was) < 1e-6 ? still + TICK : 0;
+      longest = Math.max(longest, still);
+      was = round.target.x;
+    }
+    expect(longest).toBeGreaterThan(1.9);
+    expect(longest).toBeLessThan(2.1);
+  });
+
+  it("binAhead 는 → 그만큼 뒤에 통이 있을 자리다", () => {
+    const round = roundAt(at);
+    const told = binAhead(round, 1.3);
+    run(round, 1.3);
+    expect(round.target.x).toBeCloseTo(told, 1);
   });
 });
 
@@ -191,7 +305,7 @@ describe("한 판의 길이", () => {
       time += TICK;
     }
     expect(round.phase).toBe("done");
-    expect(time).toBeGreaterThan(32);
+    expect(time).toBeGreaterThan(31);
   });
 
   it("어떤 던지기도 → 가장 가까운 통까지 1.1초는 난다(시간들의 합이 30초를 넘는 까닭)", () => {
@@ -221,25 +335,30 @@ describe("한 판의 길이", () => {
     expect(round.made).toBeLessThan(GOAL / 2);
   });
 
-  it("처음 해 보는 보통 사람은 → 55~95초에 깬다", () => {
+  const timesOf = (skill: typeof CASUAL) => {
     const times: number[] = [];
-    for (let seed = 1; seed <= 24; seed += 1) {
-      const result = play(startRound(GOAL), CASUAL, dice(seed));
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const result = play(startRound(GOAL), skill, dice(seed));
       times.push(result.seconds);
     }
-    const mean = times.reduce((sum, t) => sum + t, 0) / times.length;
-    expect(mean).toBeGreaterThan(55);
-    expect(mean).toBeLessThan(95);
+    return times.sort((a, b) => a - b);
+  };
+
+  it("보통 사람은 → 가운데 값이 55~70초다", () => {
+    const times = timesOf(CASUAL);
+    expect(times[20]).toBeGreaterThan(55);
+    expect(times[20]).toBeLessThan(70);
   });
 
-  it("잘하는 사람은 → 눈에 띄게 빨리(40~60초) 깬다", () => {
-    const times: number[] = [];
-    for (let seed = 1; seed <= 24; seed += 1) {
-      const result = play(startRound(GOAL), EXPERT, dice(seed));
-      times.push(result.seconds);
-    }
-    const mean = times.reduce((sum, t) => sum + t, 0) / times.length;
-    expect(mean).toBeGreaterThan(38);
-    expect(mean).toBeLessThan(60);
+  it("처음인 사람도 → 열에 아홉은 110초 안에 깬다", () => {
+    const times = timesOf(NOVICE);
+    expect(times[35]).toBeLessThan(110);
+  });
+
+  it("잘하는 사람은 → 보통 사람의 4분의 3 안쪽으로 빨리 깬다(그래도 30초는 넘는다)", () => {
+    const expert = timesOf(EXPERT),
+      casual = timesOf(CASUAL);
+    expect(expert[0]).toBeGreaterThan(31);
+    expect(expert[20] / casual[20]).toBeLessThan(0.75);
   });
 });

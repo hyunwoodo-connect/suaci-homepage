@@ -7,10 +7,12 @@ import type { Target } from "./flight";
 import { BIN_HEIGHT, FOOT_RADIUS, RIM_RADIUS } from "./flight";
 import { BIN, BIN_INSIDE, ROBOT, ROBOT_LIGHT, ROBOT_RING } from "./palette";
 import { ROBOT_HEIGHT } from "./round";
+import type { Spot } from "./stages";
 import { Solid, drawTexture, toyMaterial } from "./solid";
 
 // 휴지통: 노란 철망 통. 들어가면 꿀꺽 삼키듯 눌렸다 튀고, 테두리에 맞으면 팽이처럼 비틀거린다.
-// 로봇청소기에 실리면 그 위에 얹혀 좌우로 오간다
+// 로봇청소기에 실리면 그 위에 얹혀 좌우로 오간다 — 오가는 길과 머무는 양 끝은 바닥에 그려 둔다(앞서 겨눌 단서).
+// 같은 자리에서 여러 번 흘리면 통이 넓어진다(판정과 같은 너비로 그린다)
 
 /** 눌림·기울기가 제자리로 돌아오는 세기와 잦아드는 정도 */
 const SPRING = 190,
@@ -25,6 +27,11 @@ export class Bin {
   readonly mouth = new THREE.Vector3();
   private readonly basket = new THREE.Group();
   private readonly robot: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+  /** 로봇청소기의 길: 선 하나와 양 끝의 고리 */
+  private readonly track = new THREE.Group();
+  private readonly lane: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private readonly stops: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
+  private wide = 1;
   private readonly lattice: THREE.CanvasTexture;
   private readonly parts: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
   private squash = 0;
@@ -66,7 +73,25 @@ export class Bin {
     }
     this.robot = buildRobot();
     this.parts.push(this.robot);
+    const chalk = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 });
+    chalk.depthWrite = false;
+    const strip = new THREE.PlaneGeometry(1, 0.05),
+      pad = new THREE.RingGeometry(0.33, 0.39, 40);
+    this.lane = new THREE.Mesh(strip, chalk);
+    this.track.add(this.lane);
+    for (let i = 0; i < 2; i += 1) {
+      const stop = new THREE.Mesh(pad, chalk);
+      this.stops.push(stop);
+      this.track.add(stop);
+    }
+    this.track.rotation.x = -Math.PI / 2;
+    this.track.position.y = 0.012;
     this.root.add(this.basket, this.robot);
+  }
+
+  /** 바닥의 길(장면에 따로 건다 — 통을 따라 움직이지 않는다) */
+  get floorMarks(): THREE.Object3D {
+    return this.track;
   }
 
   /** 골: 꿀꺽 삼키고 폴짝 뛴다(power: 연속일수록 크게, 0..1) */
@@ -82,7 +107,7 @@ export class Bin {
   }
 
   /** 한 프레임: 판정의 자리에 놓고 출렁임을 잦아들게 한다 */
-  update(target: Target, dt: number) {
+  update(target: Target, spot: Spot, dt: number) {
     this.time += dt;
     this.squashSpeed += (-SPRING * this.squash - DAMPING * this.squashSpeed) * dt;
     this.squash += this.squashSpeed * dt;
@@ -96,8 +121,9 @@ export class Bin {
     this.root.position.set(target.x, 0, target.z);
     const { basket, robot } = this;
     basket.position.y = target.floor + this.hop;
+    this.wide += (target.wide - this.wide) * ease(9, dt);
     const tall = 1 - this.squash,
-      wide = 1 + this.squash * 0.6;
+      wide = (1 + this.squash * 0.6) * this.wide;
     basket.scale.set(wide, tall, wide);
     basket.rotation.set(0, 0, 0);
     const axisX = -Math.sin(this.tipTurn),
@@ -110,10 +136,15 @@ export class Bin {
     robot.scale.setScalar(grown);
     robot.rotation.y = this.time * 1.3;
     this.mouth.set(target.x, top, target.z);
+    this.drawTrack(spot);
   }
 
   dispose() {
     this.root.removeFromParent();
+    this.track.removeFromParent();
+    this.lane.geometry.dispose();
+    this.lane.material.dispose();
+    this.stops[0].geometry.dispose();
     for (const part of this.parts) {
       part.geometry.dispose();
       part.material.dispose();
@@ -124,6 +155,19 @@ export class Bin {
   /* ─── 내부 ─────────────────────────── */
 
   private readonly axis = new THREE.Vector3();
+
+  private drawTrack(spot: Spot) {
+    const { track, lane, stops } = this;
+    const shown = spot.sway > 0 ? this.ride : 0;
+    track.visible = shown > 0.02;
+    lane.material.opacity = 0.5 * shown;
+    if (spot.sway <= 0) return;
+    track.position.x = spot.x;
+    track.position.z = spot.z;
+    lane.scale.x = spot.sway * 2;
+    stops[0].position.x = -spot.sway;
+    stops[1].position.x = spot.sway;
+  }
 }
 
 /* ─── 내부 ─────────────────────────── */
