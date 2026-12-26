@@ -15,6 +15,8 @@ const DOTS = 16;
 const STRIDE = 9;
 /** 노란 고리가 통과 이만큼 겹치면 감춘다(m) — 통이 서 있을 때는 통이 곧 과녁이다 */
 const GHOST_APART = 0.12;
+/** 거리 금의 폭(m) */
+const BAR_WIDTH = 0.7;
 /** 바람이 불 때 보여 주는 길의 몫 */
 const WINDY_SHARE = 0.68;
 /** 길을 담아 둘 점의 수(가장 먼 던지기도 넘지 않는다) */
@@ -42,7 +44,9 @@ export class AimLine {
   private readonly mark: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>;
   private readonly ghost: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>;
   /** 바람 부는 판의 거리 금: 종이가 얼마나 멀리 떨어지나(앞뒤)만 알려 준다 — 좌우는 휘는 점선을 읽는다 */
-  private readonly depth: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private readonly depth = new THREE.Group();
+  private readonly chalk = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
+  private readonly strokes: THREE.PlaneGeometry[] = [];
   private readonly dummy = new THREE.Object3D();
   /** 길 위의 점들 */
   private readonly path: THREE.Vector3[] = [];
@@ -61,10 +65,17 @@ export class AimLine {
       yellow = new THREE.MeshBasicMaterial({ color: BIN, transparent: true });
     this.ghost = new THREE.Mesh(hoop, yellow);
     this.ghost.rotation.x = Math.PI / 2;
-    const bar = new THREE.PlaneGeometry(0.7, 0.06),
-      chalk = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
-    chalk.side = THREE.DoubleSide;
-    this.depth = new THREE.Mesh(bar, chalk);
+    // 바람 줄무늬(가는 가로줄)와 헷갈리지 않게: 굵은 금의 양 끝에 턱을 단 자 모양(├─┤)
+    this.chalk.side = THREE.DoubleSide;
+    const bar = new THREE.PlaneGeometry(BAR_WIDTH, 0.075),
+      cap = new THREE.PlaneGeometry(0.075, 0.26);
+    this.strokes.push(bar, cap);
+    for (const side of [0, -1, 1]) {
+      const shape = side === 0 ? bar : cap,
+        stroke = new THREE.Mesh(shape, this.chalk);
+      stroke.position.x = (side * BAR_WIDTH) / 2;
+      this.depth.add(stroke);
+    }
     this.depth.rotation.x = -Math.PI / 2;
     this.root.add(this.dots, this.mark, this.ghost, this.depth);
     this.root.visible = false;
@@ -84,7 +95,7 @@ export class AimLine {
     this.dots.material.opacity = this.shown;
     this.mark.material.opacity = this.shown;
     this.ghost.material.opacity = this.shown * 0.9;
-    this.depth.material.opacity = this.shown;
+    this.chalk.opacity = this.shown;
     if (!input) return;
     const ball = launch(input);
     const { path } = this;
@@ -121,7 +132,9 @@ export class AimLine {
     this.dots.geometry.dispose();
     this.dots.material.dispose();
     this.dots.dispose();
-    for (const ring of [this.mark, this.ghost, this.depth]) {
+    this.chalk.dispose();
+    for (const stroke of this.strokes) stroke.dispose();
+    for (const ring of [this.mark, this.ghost]) {
       ring.geometry.dispose();
       ring.material.dispose();
     }

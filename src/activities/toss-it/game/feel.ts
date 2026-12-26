@@ -88,13 +88,20 @@ export class Feel {
     if (cat) this.sayAt("야옹!", cat.head, false);
   }
 
-  /** 고양이의 예고가 시작됐다: 벌떡 일어나고, 머리 위에 "!" 가 뜨고, 짧게 운다 */
+  /** 고양이의 예고가 시작됐다: 벌떡 일어나고 짧게 운다 */
   alarm() {
     const cat = this.parts.cat();
     if (!cat) return;
     cat.perk();
     this.parts.sounds.play("meow", 1.7);
-    this.sayAt("!", cat.head, false);
+  }
+
+  /** 고양이 머리 위의 "!": 뛰어들 참인 동안 내내 보인다. 종이가 나는 중에는 미룬다 — 골의 한마디와 겹치지 않게
+   *  (나는 동안에는 어차피 던질 수 없고, 내려앉는 대로 다시 뜬다) */
+  warn(isOn: boolean) {
+    const cat = this.parts.cat();
+    const at = isOn && cat ? this.parts.stage.project(cat.head) : null;
+    this.parts.hud.showAlert(at);
   }
 
   /** 골 */
