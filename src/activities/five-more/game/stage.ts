@@ -13,15 +13,20 @@ import { LAMP_AT } from "./furniture";
 const FOV = 34;
 /** 침대 둘레에서 늘 담아야 하는 너비와 높이(m)와 내려다보는 각(라디안) */
 const FRAME_WIDTH = 3.02,
-  FRAME_HEIGHT = 4.5,
+  FRAME_HEIGHT = 5.8,
   PITCH = 0.8;
 /** 보는 자리: 세로 화면과, 다가갔을 때(사람과 일력 사이) */
-const AIM = new THREE.Vector3(0, 0.98, -0.16),
+const AIM = new THREE.Vector3(0, 1.05, -0.16),
   CLOSE_AIM = new THREE.Vector3(0.24, 1.62, -1.4);
 /** 넓은 화면: 창과 일력까지 담으려고 조금 낮은 데서 더 멀리 본다 */
-const WIDE_AIM = new THREE.Vector3(0, 1.16, -0.2),
+const WIDE_AIM = new THREE.Vector3(0, 1.08, -0.2),
   WIDE_HEIGHT = 5.5,
   WIDE_PITCH = 0.62;
+/**
+ * 길쭉한 폰일수록 방을 화면 아래로 내린다(보는 자리를 이만큼 올린다, m) — 맨 위 창틀의 알람이 엄지에 닿고
+ * 나가기 단추에서 멀어진다. 짧은 폰(TALL.from)에서는 아래가 모자라 그대로 두고, 긴 폰(TALL.to)에서 다 내린다
+ */
+const TALL = { from: 0.5625, to: 0.47, lift: 0.39 } as const;
 /** 그림자가 드는 네모의 반 크기(m) — 넓은 화면은 방의 양옆까지 */
 const SHADOW_REACH = 3.9,
   WIDE_REACH = 8;
@@ -156,6 +161,9 @@ export class Stage {
       drift = swing(this.time, 0.35, 0.06);
     const farAim = isWide ? WIDE_AIM : AIM;
     this.aim.lerpVectors(farAim, CLOSE_AIM, this.closeUp);
+    const tall = (TALL.from - this.camera.aspect) / (TALL.from - TALL.to),
+      lift = THREE.MathUtils.clamp(tall, 0, 1) * TALL.lift;
+    this.aim.y += lift * (1 - this.closeUp);
     const x = this.aim.x + jitter + drift,
       y = this.aim.y + Math.sin(pitch) * distance,
       z = this.aim.z + Math.cos(pitch) * distance;

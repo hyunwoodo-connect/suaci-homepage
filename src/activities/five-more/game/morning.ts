@@ -15,16 +15,16 @@ export function clockFace(count: number): string {
   return `${hour}:${padded}`;
 }
 
-/** 끝 화면의 한 줄: 노는 지금이 언제냐에 따라 다르다 */
+/** 끝 화면의 한 줄(큰 글은 걸린 시간이다): 노는 지금이 언제냐에 따라 다르고, 늘 같은 한 방으로 끝난다 */
 export function goodMorning(now: Date): string {
   const hour = now.getHours();
-  if (now.getDay() === SUNDAY && hour >= 5 && hour < 21) return "심지어 진짜로";
-  if (hour < 5) return "지금은 새벽, 5분 말고 5시간 자";
-  if (hour < 10) return "진짜 알람은 껐고?";
-  if (hour < 14) return "알람 서른 개를 껐는데";
-  if (hour < 18) return "낮잠도 5분만";
-  if (hour < 22) return "내일 알람도 서른 개";
-  return "이제 진짜로 자";
+  if (now.getDay() === SUNDAY && hour >= 5 && hour < 21) return "심지어 진짜로 일요일이었다";
+  if (hour < 5) return "새벽부터 껐는데 일요일이었다";
+  if (hour < 10) return "서둘러 껐는데 일요일이었다";
+  if (hour < 14) return "알람 서른 개를 껐는데 일요일이었다";
+  if (hour < 18) return "낮잠까지 깼는데 일요일이었다";
+  if (hour < 22) return "서른 개를 다 껐는데 일요일이었다";
+  return "밤새 껐는데 일요일이었다";
 }
 
 /* ─── 내부 ─────────────────────────── */

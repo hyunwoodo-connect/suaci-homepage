@@ -39,12 +39,23 @@ export function pick(targets: readonly Target[], x: number, y: number): Target |
   return best;
 }
 
-/** 방금 끈 것의 자리를 한 번 더 두드린 것인가 */
-export function isAfterTap(ghosts: readonly Ghost[], x: number, y: number, now: number): boolean {
+/** 방금 끈 것의 자리를 한 번 더 두드린 것인가. within: 봐주는 시간(초) */
+export function isAfterTap(
+  ghosts: readonly Ghost[],
+  x: number,
+  y: number,
+  now: number,
+  within = GHOST_SECONDS,
+): boolean {
   return ghosts.some((ghost) => {
     const away = between(ghost, x, y);
-    return now - ghost.at < GHOST_SECONDS && away < GHOST_REACH;
+    return now - ghost.at < within && away < GHOST_REACH;
   });
+}
+
+/** 곧 솟을 자리를 미리 두드린 것인가 — 들썩이는 것을 보고 누른 손은 틀리지 않았다 */
+export function isOnHint(hints: readonly { x: number; y: number }[], x: number, y: number) {
+  return hints.some((hint) => between(hint, x, y) < GHOST_REACH);
 }
 
 /** 방향키로 고르기: 지금 고른 것에서 그 방향(dx, dy)으로 가장 가까운 것. 없으면 null */
