@@ -5,6 +5,9 @@ import { assetUrl } from "@/lib/asset-kit/manifest";
 // 끄기는 이 기기에 기억하고, 꺼져 있거나 탭이 숨으면 장치를 멈춘다.
 // 아이폰은 무음 스위치가 웹 소리를 끈다 → 나는 동안만 소리 세션을 '재생'으로 두고, 멈추면 돌려 다른 앱의 음악이 다시 돌게 한다
 
+/** 소리 끄기는 게임마다가 아니라 refresh 전체의 것 — 한 게임에서 끄면 다음 게임도 조용하다 */
+export const MUTED_KEY = "suaci.refresh.muted";
+
 const UNLOCK_EVENTS = ["pointerdown", "touchend", "keydown"] as const;
 
 /** 이어 도는 배경 음악(bgm.mp3). from 과 from + seconds 는 같은 박자여야 이음새가 들리지 않는다 */
@@ -16,7 +19,7 @@ export interface MusicLoop {
 
 /** 한 게임의 소리: 파일은 <이름>.mp3, volumes 의 값은 크기 */
 export interface SoundSet<Key extends string> {
-  /** 게임 ID — 끄기를 `suaci.<id>.muted` 로 기억한다 */
+  /** 게임 ID */
   id: string;
   bundle: BundleAddress;
   volumes: Readonly<Record<Key, number>>;
@@ -34,7 +37,7 @@ export class Sounds<Key extends string> {
   private readonly follow = () => this.applyState();
 
   constructor(private readonly set: SoundSet<Key>) {
-    this.mutedKey = `suaci.${set.id}.muted`;
+    this.mutedKey = MUTED_KEY;
     this.muted = readMuted(this.mutedKey);
     for (const type of UNLOCK_EVENTS)
       addEventListener(type, this.unlock, { capture: true, passive: true });
