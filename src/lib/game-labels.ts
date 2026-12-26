@@ -29,6 +29,11 @@ export const GAME_LABELS = {
   points: "{points}포인트",
   earned: "+{points}포인트",
   balance: "지금 {balance}포인트",
+  /** 이번 판에 걸린 시간과, 이 기기에서 가장 빨랐던 기록 */
+  seconds: "{seconds}초",
+  minutes: "{minutes}분 {seconds}초",
+  best: "내 최고 {record}",
+  newBest: "내 최고 기록!",
   /** 보상이 없는 판의 한 줄 */
   repeat: "오늘 보상은 이미 받았어요. 내일 또 받아요.",
   rejected: "이번 기록은 받지 못했어요.",
@@ -37,6 +42,17 @@ export const GAME_LABELS = {
   guest: "로그인하면 받은 것이 계정에 쌓여요.",
   login: "로그인",
 } as const;
+
+/** 걸린 시간을 읽는 글로: 49.4초 · 1분 12.3초(소수 한 자리) */
+export function recordText(seconds: number): string {
+  const scaled = seconds * 10,
+    tenths = Math.round(scaled),
+    spare = tenths % 600,
+    minutes = (tenths - spare) / 600,
+    rest = (spare / 10).toFixed(1);
+  if (minutes === 0) return fillLabel(GAME_LABELS.seconds, { seconds: rest });
+  return fillLabel(GAME_LABELS.minutes, { minutes, seconds: rest });
+}
 
 /** 글자 속 {이름} 자리에 값을 넣는다 */
 export function fillLabel(text: string, values: Readonly<Record<string, string | number>>): string {

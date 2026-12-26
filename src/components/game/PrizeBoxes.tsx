@@ -5,7 +5,7 @@ import Image from "next/image";
 
 import { closetLabels } from "@/lib/avatar/closet-labels";
 import { LOGIN_PATH, REFRESH_PATH } from "@/constants/site";
-import { GAME_LABELS, fillLabel } from "@/lib/game-labels";
+import { GAME_LABELS, fillLabel, recordText } from "@/lib/game-labels";
 import type { PlayOutcome } from "@/lib/play-session";
 import type { BoxPrize } from "@/types";
 
@@ -18,12 +18,20 @@ export const SHAKE_MS = 700;
 interface PrizeBoxesProps {
   /** 이번에 깬 판의 결과: 보상이 있으면 박스의 속(서버가 깬 순간 뽑았다 — 여기서는 하나씩 열어 보인다), 없으면 그 까닭 */
   outcome: PlayOutcome;
+  /** 이번 판의 기록 — 시간을 재지 않는 게임에는 없다 */
+  record?: PlayRecord;
   /** 다시 하기 */
   onAgain(): void;
   /** 나가기(refresh 로) */
   onLeave(): void;
   /** 닫기 — 게임으로 돌아가 계속 논다 */
   onClose(): void;
+}
+
+/** 이번 판에 걸린 시간(초)과, 그 전까지 이 기기에서 가장 빨랐던 기록(처음 깼으면 없다) */
+export interface PlayRecord {
+  seconds: number;
+  before?: number;
 }
 
 /** 지금 보이는 장면: 해결(clear! + 박스들) → 박스 하나 열기(흔들 → 펑) → 다 연 뒤 */
@@ -34,7 +42,13 @@ type Step = { at: "clear" } | { at: "open"; index: number; isPopped: boolean } |
  * 글은 적게 — 박스를 누르면 흔들리다 펑 터지고 나온 것이 크게 뜬다(옷은 그림, 덤 포인트는 숫자). 다 열면 오늘 받은 포인트와 옷을 모아 보인다.
  * 보상이 없는 판(오늘 이미 받음·기록을 남기지 못함)은 박스 없이 끝 화면에 그 까닭 한 줄만 보인다
  */
-export default function PrizeBoxes({ outcome, onAgain, onLeave, onClose }: PrizeBoxesProps) {
+export default function PrizeBoxes({
+  outcome,
+  record,
+  onAgain,
+  onLeave,
+  onClose,
+}: PrizeBoxesProps) {
   const { prizes } = outcome;
   const [step, setStep] = useState<Step>(prizes.length > 0 ? { at: "clear" } : { at: "end" });
   const titleId = useId();
@@ -80,6 +94,7 @@ export default function PrizeBoxes({ outcome, onAgain, onLeave, onClose }: Prize
         <EndScene
           titleId={titleId}
           outcome={outcome}
+          record={record}
           onAgain={onAgain}
           onLeave={onLeave}
           onClose={onClose}
@@ -107,7 +122,7 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
   }
   return (
     <div className="absolute inset-0 flex flex-col items-center bg-paper text-ink">
-      <div className="relative mt-[12dvh] flex size-[min(88vw,420px)] items-center justify-center">
+      <div className="relative mt-[12dvh] flex size-[min(88vw,420px,50dvh)] items-center justify-center">
         {/* 도는 것은 바깥 칸, 두 색으로 찍는 것은 그림 — 필터를 건 채 돌리면 프레임마다 다시 찍는다 */}
         <div className="absolute inset-0 animate-[game-spin_24s_linear_infinite] motion-reduce:animate-none">
           <Image
@@ -134,7 +149,7 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
               type="button"
               aria-label={openLabel}
               onClick={onOpen}
-              className="size-[min(28vw,112px)] animate-[game-drop_0.6s_cubic-bezier(.3,1.4,.5,1)_both] cursor-pointer border-0 bg-transparent p-0 motion-reduce:animate-none"
+              className="size-[min(28vw,112px,22dvh)] animate-[game-drop_0.6s_cubic-bezier(.3,1.4,.5,1)_both] cursor-pointer border-0 bg-transparent p-0 motion-reduce:animate-none"
               style={{ animationDelay: `${0.25 + i * 0.12}s` }}
             >
               <Image
@@ -183,7 +198,7 @@ function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenScene
   const opened = isPopped ? index + 1 : index;
   return (
     <div className="absolute inset-0 flex flex-col items-center bg-paper text-ink">
-      <div className="relative mt-[14dvh] flex size-[min(88vw,400px)] items-center justify-center">
+      <div className="relative mt-[14dvh] flex size-[min(88vw,400px,42dvh)] items-center justify-center">
         {isPopped ? (
           <>
             <div className="absolute inset-0 animate-[game-pop_0.45s_cubic-bezier(.3,1.6,.5,1)_both]">
@@ -276,19 +291,20 @@ function BoxRow({ total, opened }: BoxRowProps) {
 interface EndSceneProps {
   titleId: string;
   outcome: PlayOutcome;
+  record?: PlayRecord;
   onAgain(): void;
   onLeave(): void;
   onClose(): void;
 }
 
-/** 다 연 뒤: 오늘 받은 포인트와 옷(없으면 그 까닭 한 줄), 다시 하기 · 나가기. 왼쪽 위 닫기는 게임으로 돌아간다 */
-function EndScene({ titleId, outcome, onAgain, onLeave, onClose }: EndSceneProps) {
+/** 다 연 뒤: 오늘 받은 포인트와 옷(없으면 그 까닭 한 줄), 다시 하기 · 나가기. 왼쪽 위 닫기는 게임으로 돌아간다. 눕힌 폰처럼 낮은 화면에서는 스크롤된다(단추가 잘리지 않게) */
+function EndScene({ titleId, outcome, record, onAgain, onLeave, onClose }: EndSceneProps) {
   const items = outcome.prizes.filter((prize) => prize.kind === "item");
   const earned = earnedPoints(outcome);
   const note = outcomeNote(outcome);
   const isGuestReward = outcome.status === "rewarded" && !outcome.isMember;
   return (
-    <div className="absolute inset-0 flex flex-col bg-paper text-ink">
+    <div className="absolute inset-0 flex flex-col overflow-y-auto bg-paper text-ink">
       <div className="flex h-[50px] shrink-0 items-center px-[4px] pt-[6px]">
         <button
           type="button"
@@ -310,10 +326,11 @@ function EndScene({ titleId, outcome, onAgain, onLeave, onClose }: EndSceneProps
           </svg>
         </button>
       </div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-[24px] px-[16px]">
+      <div className="flex flex-1 flex-col items-center justify-center gap-[24px] px-[16px] py-[12px]">
         <h2 id={titleId} className="m-0 text-[56px] leading-none font-medium tracking-[-0.05em]">
           {GAME_LABELS.cleared}
         </h2>
+        {record ? <RecordLine record={record} /> : null}
         {earned > 0 ? (
           <p className="m-0 flex flex-col items-center gap-[6px]">
             <span className="num text-[40px] leading-none font-medium tracking-[-0.04em]">
@@ -355,7 +372,7 @@ function EndScene({ titleId, outcome, onAgain, onLeave, onClose }: EndSceneProps
           </p>
         ) : null}
       </div>
-      <div className="flex flex-col gap-[4px] px-[16px] pb-[28px]">
+      <div className="flex shrink-0 flex-col gap-[4px] px-[16px] pb-[28px]">
         <button
           type="button"
           onClick={onAgain}
@@ -372,6 +389,25 @@ function EndScene({ titleId, outcome, onAgain, onLeave, onClose }: EndSceneProps
         </button>
       </div>
     </div>
+  );
+}
+
+interface RecordLineProps {
+  record: PlayRecord;
+}
+
+/** 이번 기록을 가장 크게 — 다시 하게 만드는 것은 숫자다. 아래에 내 최고와의 비교 한 줄 */
+function RecordLine({ record }: RecordLineProps) {
+  const { seconds, before } = record;
+  const isBest = before !== undefined && seconds < before;
+  const bestLine = isBest ? GAME_LABELS.newBest : bestText(before);
+  return (
+    <p className="m-0 flex flex-col items-center gap-[6px]">
+      <span className="num text-[48px] leading-none font-medium tracking-[-0.04em]">
+        {recordText(seconds)}
+      </span>
+      {bestLine ? <span className="num text-[15px] font-medium">{bestLine}</span> : null}
+    </p>
   );
 }
 
@@ -396,6 +432,13 @@ function PrizeTile({ prize }: PrizeTileProps) {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 견줄 내 최고 한 줄(처음 깬 판에는 없다)
+function bestText(before: number | undefined): string | null {
+  if (before === undefined) return null;
+  const record = recordText(before);
+  return fillLabel(GAME_LABELS.best, { record });
+}
 
 // 나온 것의 이름: 덤 포인트는 "5포인트", 옷장 칸은 옷장에 보이는 이름 그대로(게임 화면은 한국어)
 function prizeName(prize: BoxPrize): string {
