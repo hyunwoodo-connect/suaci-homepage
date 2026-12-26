@@ -36,6 +36,8 @@ export class Hud {
   private readonly bubble: HTMLElement;
   private readonly pops: HTMLElement[] = [];
   private readonly tip: HTMLElement | null;
+  /** 눕힌 폰인가 */
+  isShort = false;
   private meterSize = 1;
   private popAt = 0;
   private shown = "";
@@ -127,6 +129,7 @@ export class Hud {
   /** 화면 크기에 맞춘다: 눕힌 폰에서는 안내가 첫 알람을 가리지 않게 침대 왼쪽 바닥으로 비킨다 */
   fit() {
     const isShort = this.root.clientHeight < SHORT;
+    this.isShort = isShort;
     this.meterSize = isShort ? 0.72 : 1;
     if (this.tip) this.tip.style.left = isShort ? "18%" : "50%";
   }
@@ -172,7 +175,10 @@ export class Hud {
     pop.textContent = text;
     pop.style.fontSize = isBig ? "30px" : "17px";
     pop.style.padding = isBig ? "6px 16px" : "3px 9px";
-    const x = this.keepInside(at.x, 34) - 18,
+    // 긴 글도 화면 밖으로 나가지 않게, 글의 반 너비만큼 가장자리에서 띄운다
+    const half = pop.offsetWidth / 2,
+      margin = half + 8,
+      x = this.keepInside(at.x, margin) - half,
       above = at.y - 62,
       y = Math.max(84, above);
     const base = `translate(${x}px, ${y}px)`,

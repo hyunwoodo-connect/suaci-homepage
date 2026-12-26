@@ -1,7 +1,9 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
+import { recordLine, recordText } from "@/lib/game-labels";
 import { fetchCast } from "@/lib/game-kit/fetch";
+import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
@@ -14,12 +16,11 @@ import { Input } from "./input";
 import { goodMorning } from "./morning";
 import type { Ghost, Target } from "./pick";
 import { isAfterTap, isOnHint, pick } from "./pick";
-import { keepBest, readBest, recordLine } from "./record";
 import { Ringer } from "./ringer";
 import type { Round, RoundEvent, Thing } from "./round";
 import { beginRound, pressEmpty, pressThing, startRound, stepRound } from "./round";
 import type { Sleeper } from "./sleeper";
-import { SPOTS } from "./spots";
+import { SILL_SPOT, SPOTS } from "./spots";
 
 // 5분만 더: 판정(round)을 돌리고, 일어난 일을 방·이불·사람·소리로 옮긴다
 
@@ -58,9 +59,9 @@ export class Game {
   private time = 0;
   private readonly ringer = new Ringer();
   private readonly finale = new Finale();
-  /** 이번에 걸린 시간(초)과, 깨기 전까지 이 기기의 최고 기록 */
+  /** 이번에 걸린 시간(초)과, 깨기 전까지의 내 최고 기록(깬 적이 없으면 undefined) */
   private seconds = 0;
-  private best: number | null = readBest();
+  private before: number | undefined = undefined;
   private slowLeft = 0;
   private wasLow = false;
   private catsSeen = 0;
@@ -95,10 +96,11 @@ export class Game {
       onPress: (id) => this.press(id),
       targets: () => this.targets,
     });
-    this.hud.frame.setClock(0, true);
+    this.hud.frame.setClock(0);
     this.sizer = new ResizeObserver(() => {
       this.bed.stage.resize();
       this.hud.fit();
+      this.fit();
       if (this.bed.sleeper) this.bed.stage.render();
     });
     this.sizer.observe(canvas);
@@ -130,7 +132,7 @@ export class Game {
   /** 한 번 더: 새벽 6시 55분부터 */
   playAgain() {
     this.restart(FIVE_MORE_GOAL.count);
-    this.hud.frame.setClock(0, true);
+    this.hud.frame.setClock(0);
   }
 
   /** 박스를 닫고 계속 논다: 목표도 시계도 없이 알람만 */
@@ -155,6 +157,7 @@ export class Game {
   private restart(goal: number | null) {
     this.hud.clear();
     this.round = startRound(goal);
+    this.fit();
     this.bed.reset(this.round);
     this.startedAt = null;
     this.finale.reset();
@@ -162,6 +165,11 @@ export class Game {
     this.wasLow = false;
     this.markedCat = null;
     this.ghosts = [];
+  }
+
+  // 눕힌 폰에서는 창틀의 자리가 위 판에 가려진다 — 그 자리를 쓰지 않는다
+  private fit() {
+    this.round.shut = this.hud.isShort ? [SILL_SPOT] : [];
   }
 
   private readonly tick = (now: number) => {
@@ -186,7 +194,7 @@ export class Game {
     for (const event of events) this.react(event);
     if (round.goal !== null && this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.frame.setClock(seconds, true);
+      this.hud.frame.setClock(seconds);
     }
     const ring = this.ringer.step(round, dt);
     if (ring) this.sounds.play(ring.voice, ring.rate);
@@ -239,7 +247,7 @@ export class Game {
 
   // 깬 적이 있는 사람은 깬 뒤의 이야기를 눌러서 넘긴다(처음 보는 사람에게는 끝까지 보여 준다)
   private skip() {
-    if (this.best === null) return;
+    if (this.before === undefined) return;
     const jumped = this.finale.skip(this.round.time);
     if (jumped !== null) this.round.time = jumped;
   }
@@ -398,13 +406,12 @@ export class Game {
   // 깬 순간: 걸린 시간을 틀에 알리고 이 기기의 최고 기록과 견준다
   private clear() {
     if (this.startedAt === null) return;
-    const elapsed = performance.now() - this.startedAt,
-      tenths = elapsed / 100;
+    const elapsed = performance.now() - this.startedAt;
     this.startedAt = null;
-    this.seconds = Math.round(tenths) / 10;
-    this.hud.frame.setClock(this.seconds, true);
-    this.best = readBest();
-    keepBest(this.seconds, this.best);
+    this.seconds = recordSeconds(elapsed);
+    this.hud.frame.setClock(this.seconds);
+    // 틀이 이번 기록을 적기 전에 읽어 둔다
+    this.before = this.host.best();
     this.host.onClear({ seconds: this.seconds });
   }
 
@@ -420,12 +427,13 @@ export class Game {
   }
 
   private showEnding() {
-    const { seconds, best, hud } = this;
+    const { seconds, hud } = this;
     this.sounds.play("win");
     const now = new Date(),
-      note = goodMorning(now);
-    const record = recordLine(seconds, best);
-    hud.frame.showEnding(note, "일요일이었다", 34, record);
+      note = goodMorning(now),
+      title = recordText(seconds),
+      extra = recordLine(seconds, this.before) ?? "";
+    hud.frame.showEnding(note, title, 34, extra);
   }
 
   // 누를 수 있는 것들과 곧 솟을 자리들의 화면 자리. 한 번 끈 휴대폰도 남긴다 — 또 눌러도 빈 곳을 누른 것이 아니다

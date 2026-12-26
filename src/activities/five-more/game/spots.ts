@@ -43,5 +43,8 @@ export const SPOTS: readonly Spot[] = [
   { kind: "under", at: [0.64, 0, 2.02], from: [0.62, 0, 1.2] },
 ];
 
+/** 창틀의 자리 — 눕힌 폰에서는 쓰지 않는다 */
+export const SILL_SPOT = 0;
+
 /** 첫 알람이 기다리는 자리: 배 위 — 화면 한가운데라 말 없이도 누르고 싶어진다 */
 export const FIRST_SPOT = 8;

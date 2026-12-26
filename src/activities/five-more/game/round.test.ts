@@ -174,7 +174,7 @@ describe("round", () => {
     }
   });
 
-  it("보통 손은 55~100초, 잘하는 손은 40~55초쯤에 깬다", () => {
+  it("1초 걸리고 가끔 헛짚는 손은 55~100초, 0.5초 손은 40~55초쯤에 깬다", () => {
     const casual = mean(1, 6, 1),
       skilled = mean(0.5, 25, 20);
     expect(casual).toBeGreaterThan(55);
@@ -288,5 +288,33 @@ describe("round", () => {
     for (let i = 0; i < 60 * 4; i += 1) stepRound(round, DT, rand);
     expect(round.mode).toBe("play");
     expect(round.things.length).toBeGreaterThan(0);
+  });
+
+  it("벌떡 일어난 바로 뒤에는 → 하나만 솟고, 두 번째 벌떡부터는 둘만 되돌린다", () => {
+    const rand = dice(6),
+      round = begin();
+    round.things = [];
+    round.count = 27;
+    round.sleep = 0.01;
+    expect(pressEmpty(round).at(-1)).toEqual({ type: "flop", lost: 3 });
+    let risen = 0;
+    for (let i = 0; i < 60 * 6 && risen === 0; i += 1)
+      risen = stepRound(round, DT, rand).filter((event) => event.type === "rise").length;
+    expect(risen).toBe(1);
+    round.sleep = 0.01;
+    expect(pressEmpty(round).at(-1)).toEqual({ type: "flop", lost: 2 });
+  });
+
+  it("쓰지 않기로 한 자리에서는 → 솟지 않는다(눕힌 폰의 창틀)", () => {
+    const rand = dice(12),
+      round = begin();
+    round.shut = [0];
+    for (let i = 0; i < 60 * 120 && round.mode !== "clear"; i += 1) {
+      for (const event of stepRound(round, DT, rand))
+        if (event.type === "rise") expect(event.thing.spot).not.toBe(0);
+      const hit = round.things.find((thing) => thing.kind !== "cat" && thing.state !== "snooze");
+      if (hit) pressThing(round, hit.id);
+    }
+    expect(round.mode).toBe("clear");
   });
 });

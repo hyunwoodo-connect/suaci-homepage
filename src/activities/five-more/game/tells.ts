@@ -13,6 +13,8 @@ import { SPOTS } from "./spots";
 
 /** 한꺼번에 솟는 것(셋)마다 고리 둘 */
 const RINGS = 6;
+/** 방이 이만큼 밝아지면(0..1) 고리가 다 짙어진다 */
+const DEEP_BY = 0.3;
 /** 고리가 뜨는 높이(m) — 솟은 물건의 가운데 */
 const MIDDLE = 0.27;
 
@@ -63,10 +65,13 @@ export class Tells {
       // 솟을 때가 가까울수록 빨리, 또렷하게 뛴다
       const beat = (time * (2.4 + near * 2) + (i % 2) * 0.5) % 1,
         phase = REDUCED_MOTION ? 0.6 : beat,
-        size = 0.16 + phase * 0.4;
+        size = 0.21 + phase * 0.52;
       ring.scale.setScalar(size);
       ring.material.opacity = (1 - phase * 0.7) * (0.5 + near * 0.5);
-      ringColor(coming.kind, day, ring.material.color);
+      // 방이 밝아지기 시작하면 바로 짙게 — 밝은 이불 위에서 가장 먼저 묻히는 것이 이 고리다
+      const early = day / DEEP_BY,
+        shade = Math.min(1, early);
+      ringColor(coming.kind, shade, ring.material.color);
     });
   }
 

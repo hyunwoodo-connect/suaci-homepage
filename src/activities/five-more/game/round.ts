@@ -1,3 +1,4 @@
+import { kindOf } from "./kinds";
 import { FIRST_SPOT, SPOTS } from "./spots";
 
 // 한 판의 판정: 알람이 박자에 맞춰 솟고, 울리는 만큼 잠이 깎이고, 누르면 꺼진다. 보이기(그리기·소리)는 모른다 —
@@ -61,6 +62,11 @@ export interface Round {
   tell: number;
   /** 자리마다 마지막으로 비운 때(clock) — 방금 끈 자리에서 바로 또 솟지 않는다 */
   emptied: number[];
+  /** 쓰지 않는 자리(눕힌 폰에서 위 판에 가려지는 창틀) */
+  shut: number[];
+  /** 벌떡 일어난 수와, 벌떡 일어난 바로 뒤인가(다음 묶음은 하나만 솟는다 — 같은 묶음에서 맴돌지 않게) */
+  flops: number;
+  isShaken: boolean;
   /** 이번 판에 나올 종류의 차례(판마다 섞지만 수는 같다 — 운이 기록을 가르지 않게) */
   bag: ThingKind[];
 }
@@ -103,7 +109,7 @@ const TELL_SECONDS = 0.5,
 const FIRST_BUSY = 0.12,
   LAST_BUSY = 0.4;
 /** 늦게 끄면 쉬는 박자가 이만큼까지 더 길다. 솟고 PROMPT 초 안에 끄면 가장 빠르고 LATE 초면 가장 느리다 */
-const SLACK = 0.5,
+const SLACK = 0.3,
   PROMPT_SECONDS = 0.25,
   LATE_SECONDS = 1;
 /** 울리기 시작하고 이 시간(초) 안에 끄면 연달아 끈 것이다 */
@@ -125,6 +131,7 @@ const EMPTY_COST = 0.085,
   CAT_COST = 0.3;
 /** 벌떡 일어나면 되돌리는 알람과, 도로 누웠을 때의 잠 */
 const FLOP_LOSS = 3,
+  FLOP_LOSS_AGAIN = 2,
   FLOP_SLEEP = 1;
 
 /** 판의 처음: 알람 하나가 벌써 울리며 첫 손길을 기다린다 */
@@ -145,6 +152,9 @@ export function startRound(goal: number | null): Round {
     coming: [],
     tell: TELL_SECONDS,
     emptied: SPOTS.map(() => -SPOT_REST),
+    shut: [],
+    flops: 0,
+    isShaken: false,
     bag: [],
   };
   if (goal === null) {
@@ -321,7 +331,7 @@ function spawnAlarms(round: Round, dt: number, rand: Rand, events: RoundEvent[])
   round.nextIn -= isRinging ? dt * busy : dt;
   const stage = stageOf(round),
     group = groupOf(stage),
-    wanted = Math.min(left, group);
+    wanted = round.isShaken ? 1 : Math.min(left, group);
   if (alarms.length + wanted > MAX_ALARMS) return;
   if (round.nextIn <= round.tell && round.coming.length === 0) foretell(round, wanted, rand);
   if (round.nextIn > 0) return;
@@ -330,6 +340,7 @@ function spawnAlarms(round: Round, dt: number, rand: Rand, events: RoundEvent[])
     events.push({ type: "rise", thing });
   }
   round.coming = [];
+  round.isShaken = false;
   const wait = waitOf(round);
   schedule(round, wait);
 }
@@ -376,39 +387,6 @@ function groupOf(stage: number): number {
   return stage >= 15 && stage % 3 === 0 ? 2 : 1;
 }
 
-/** 새로 나오는 것은 늘 혼자 처음 보여 준다(휴대폰은 다섯 번째, 도망가는 알람은 열 번째) */
-const OPENING: readonly ThingKind[] = [
-  ...["clock", "clock", "clock", "clock", "phone"],
-  ...["clock", "clock", "phone", "clock", "runner"],
-] as ThingKind[];
-/** 그 뒤 열여섯은 섞어서 — 휴대폰 여섯, 도망가는 알람 넷, 탁상 알람 여섯 */
-const MIDDLE: readonly ThingKind[] = [
-  ...["phone", "phone", "phone", "phone", "phone", "phone"],
-  ...["runner", "runner", "runner", "runner"],
-  ...["clock", "clock", "clock", "clock", "clock", "clock"],
-] as ThingKind[];
-/** 마지막 넷에는 휴대폰이 없다 — 다 끄고도 다시 울리기를 기다리는 일이 없게 */
-const CLOSING: readonly ThingKind[] = ["clock", "clock", "runner", "clock"];
-
-function kindOf(round: Round, stage: number, rand: Rand): ThingKind {
-  if (round.bag.length === 0) round.bag = [...OPENING, ...shuffled(MIDDLE, rand), ...CLOSING];
-  if (stage < round.bag.length) return round.bag[stage];
-  // 끝없이 놀 때
-  const dice = rand();
-  if (dice > 0.78) return "runner";
-  return dice > 0.52 ? "phone" : "clock";
-}
-
-function shuffled<T>(list: readonly T[], rand: Rand): T[] {
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const dice = rand() * (i + 1),
-      at = Math.floor(dice);
-    [out[i], out[at]] = [out[at], out[i]];
-  }
-  return out;
-}
-
 function spawnCat(round: Round, dt: number, rand: Rand, events: RoundEvent[]) {
   if (stageOf(round) < 6) return;
   round.catIn -= dt;
@@ -438,7 +416,11 @@ function wakeBy(round: Round, cost: number, events: RoundEvent[]) {
 
 // 벌떡 일어났다 도로 눕는다: 울리던 것은 모두 숨고 알람 몇 개를 되돌린다
 function flop(round: Round, events: RoundEvent[]) {
-  const lost = Math.min(FLOP_LOSS, round.count);
+  // 두 번째부터는 덜 되돌린다 — 서툰 손이 끝에서 맴돌지 않게
+  const loss = round.flops > 0 ? FLOP_LOSS_AGAIN : FLOP_LOSS,
+    lost = Math.min(loss, round.count);
+  round.flops += 1;
+  round.isShaken = true;
   round.count -= lost;
   round.sleep = FLOP_SLEEP;
   round.combo = 0;
@@ -477,6 +459,7 @@ type PlaceFilter = (kind: (typeof SPOTS)[number]["kind"]) => boolean;
 function freeSpot(round: Round, rand: Rand, canUse: PlaceFilter): number | null {
   const taken = new Set(round.things.map((thing) => thing.spot));
   for (const { spot } of round.coming) taken.add(spot);
+  for (const spot of round.shut) taken.add(spot);
   const free = SPOTS.map((_, i) => i).filter((i) => !taken.has(i) && canUse(SPOTS[i].kind));
   const rested = free.filter((i) => round.clock - round.emptied[i] >= SPOT_REST),
     open = rested.length > 0 ? rested : free;
