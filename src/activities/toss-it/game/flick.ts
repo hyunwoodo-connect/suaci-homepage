@@ -67,9 +67,16 @@ export function launch({ yaw, power }: Throw): Ball {
   return ball;
 }
 
+/** 작은 폰에서 손짓이 이 길이(px)까지는 늘어난다(화면 높이의 0.34 안에서) */
+const SMALL_SCREEN_SWIPE = 218;
+
 /** 화면 크기에서 '가장 센 던지기'의 길이(px): 폰에서 엄지가 한 번에 밀 수 있는 만큼 */
 export function fullSwipe(width: number, height: number): number {
-  const byHeight = height * 0.3,
+  // 낮은 화면(작은 폰)은 높이를 조금 더 쓴다 — 큰 화면의 감은 그대로 두고, 짧은 손짓만 길어진다
+  const third = height * 0.34,
+    short = Math.min(third, SMALL_SCREEN_SWIPE),
+    usual = height * 0.3,
+    byHeight = Math.max(usual, short),
     byWidth = width * 0.62,
     fitted = Math.min(byHeight, byWidth, 270);
   // 누운 폰은 높이가 낮다 — 손짓이 너무 짧으면 조금만 떨려도 빗나가므로 높이의 절반 가까이 쓴다

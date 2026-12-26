@@ -81,6 +81,15 @@ describe("fullSwipe", () => {
     expect(fullSwipe(390, 844)).toBeCloseTo(241.8, 0);
   });
 
+  it("작은 폰(360×640)은 → 높이의 3분의 1 남짓까지 쓴다(손짓이 짧으면 조금만 떨려도 빗나간다)", () => {
+    expect(fullSwipe(360, 640)).toBeCloseTo(217.6, 1);
+  });
+
+  it("큰 화면은 → 그대로다", () => {
+    expect(fullSwipe(1280, 800)).toBeCloseTo(240, 1);
+    expect(fullSwipe(390, 760)).toBeCloseTo(228, 1);
+  });
+
   it("아주 낮은 화면에서도 너무 짧아지지 않는다", () => {
     expect(fullSwipe(844, 390)).toBeCloseTo(175.5, 1);
   });

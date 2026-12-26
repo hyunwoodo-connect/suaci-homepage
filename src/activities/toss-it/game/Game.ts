@@ -28,7 +28,17 @@ import { CONFETTI, PAPER } from "./palette";
 import { Papers } from "./paper";
 import { Room, STACK_TOP } from "./room";
 import type { Round, RoundEvent } from "./round";
-import { FETCH_SECONDS, aimed, beginRound, binAhead, catAct, startRound, stepRound } from "./round";
+import {
+  aimed,
+  beginRound,
+  binAhead,
+  CAT_LEAP,
+  CAT_WARNING,
+  catAct,
+  FETCH_SECONDS,
+  startRound,
+  stepRound,
+} from "./round";
 import { Sparks } from "./sparks";
 import { Stage } from "./stage";
 import { reportName } from "./stages";
@@ -383,6 +393,10 @@ export class Game {
     // 예고가 시작되는 순간: 벌떡 일어나고 "!" 와 소리로도 알린다
     if (catDoes === "warn" && this.catWas !== "warn") feel.alarm();
     this.catWas = catDoes;
+    const isAboutToLeap = catDoes === "warn" && catTime < CAT_WARNING - CAT_LEAP;
+    // 던질 수 있거나 곧 던질 수 있을 때만(종이가 날거나 골을 기뻐하는 중에는 미룬다)
+    const canThrowSoon = phase === "aim" || phase === "fetch";
+    feel.warn(isAboutToLeap && canThrowSoon);
     this.cat?.update({ act: catDoes, t: catTime, target, look: watched, wind: spot.wind, dt });
     this.sparks.update(dt);
     stage.update(real, watched, hasWon);

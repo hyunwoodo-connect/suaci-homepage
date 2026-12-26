@@ -24,6 +24,7 @@ export class Hud {
   private readonly rejected: HTMLElement;
   private readonly hand: HTMLElement;
   private readonly anchor: HTMLElement;
+  private readonly alert: HTMLElement;
   private wordAt = 0;
   private goal: number | null = 0;
 
@@ -111,6 +112,24 @@ export class Hud {
       outline: `1.5px solid ${INK}`,
       opacity: "0.85",
     });
+    this.alert = add(this.root, "div", {
+      position: "absolute",
+      left: "0",
+      top: "0",
+      width: "26px",
+      height: "26px",
+      margin: "-30px 0 0 -13px",
+      boxSizing: "border-box",
+      display: "none",
+      borderRadius: "50%",
+      background: LIME,
+      border: `2px solid ${INK}`,
+      color: INK,
+      font: "800 17px/22px system-ui, sans-serif",
+      textAlign: "center",
+    });
+    this.alert.textContent = "!";
+    this.alert.setAttribute("aria-hidden", "true");
     this.hand = add(this.root, "div", {
       position: "absolute",
       left: "0",
@@ -218,6 +237,17 @@ export class Hud {
     style(this.hand, { transform: `translate(${at.x}px, ${at.y}px)`, opacity });
   }
 
+  /** 고양이 머리 위(px)의 "!" — 뛰어들 참인 동안 내내 떠 있다. null 이면 거둔다 */
+  showAlert(at: { x: number; y: number } | null) {
+    const wasShown = this.alert.style.display !== "none";
+    this.alert.style.display = at ? "block" : "none";
+    if (!at) return;
+    this.alert.style.transform = `translate(${at.x}px, ${at.y}px)`;
+    if (wasShown || REDUCED_MOTION) return;
+    const scale = [{ scale: "0.3" }, { scale: "1.35" }, { scale: "1" }];
+    this.alert.animate(scale, { duration: 260, easing: "ease-out" });
+  }
+
   /** 누른 자리의 고리(여기서부터 민 만큼이 던지기다). null 이면 거둔다 */
   showAnchor(at: { x: number; y: number } | null) {
     this.anchor.style.display = at ? "block" : "none";
@@ -228,6 +258,7 @@ export class Hud {
   clear() {
     this.frame.clear();
     for (const word of this.words) word.style.display = "none";
+    this.alert.style.display = "none";
     this.report.style.display = "none";
     this.showHand(null);
     this.showAnchor(null);
