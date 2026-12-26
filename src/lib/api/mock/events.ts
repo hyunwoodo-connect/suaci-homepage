@@ -140,7 +140,7 @@ const MOCK_EVENTS: MockEvent[] = [
     card: { title: "구겨서 던져", summary: "보고서는 휴지통에.", order: 12 },
     copy: {
       upcoming: "곧 문을 열어요.",
-      live: "휙 밀어서 던져요.",
+      live: "밀어서 겨누고 놓아요.",
       ended: "이벤트가 끝났어요.",
     },
   },

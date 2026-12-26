@@ -29,7 +29,7 @@ export class Hud {
   private goal: number | null = 0;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
-    this.frame = new GameFrame(parent, "휙 밀어서 던져요", isMuted, on);
+    this.frame = new GameFrame(parent, "밀어서 겨누고 놓아요", isMuted, on);
     this.root = this.frame.root;
     const { pill } = this.frame;
     const icon = document.createElement("span");
