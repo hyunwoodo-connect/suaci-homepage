@@ -40,7 +40,7 @@ export default function GameIntro({
   const goalKey = goalLabel(boxes, points);
   const goalName = fillLabel(goalKey, { goal: goal.name, count: goal.count, boxes, points });
   return (
-    <div className="absolute inset-0 z-10 flex flex-col bg-paper px-[20px] text-ink select-none md:px-[32px]">
+    <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-paper px-[20px] text-ink select-none md:px-[32px]">
       <div className="flex h-[57px] shrink-0 items-center justify-between">
         <span className="text-[20px] font-medium tracking-[-0.04em]">suaci</span>
         <Link
@@ -56,12 +56,12 @@ export default function GameIntro({
       >
         {title}
       </h1>
-      <p className="m-0 mt-[24px] max-w-[22em] text-[19px] leading-[1.35] tracking-[-0.02em]">
+      <p className="m-0 mt-[24px] max-w-[22em] [@media(max-height:480px)]:mt-[14px] [@media(max-height:480px)]:max-w-none text-[19px] leading-[1.35] tracking-[-0.02em]">
         {goalName}
       </p>
       <p
         aria-hidden="true"
-        className="m-0 mt-[20px] flex items-center gap-[10px] text-[20px] font-medium tracking-[-0.02em]"
+        className="m-0 mt-[20px] mb-[16px] flex items-center [@media(max-height:480px)]:mt-[10px] gap-[10px] text-[20px] font-medium tracking-[-0.02em]"
       >
         <Image
           src={goal.picture}
@@ -95,7 +95,8 @@ export default function GameIntro({
           </>
         ) : null}
       </p>
-      <div className="mt-auto mb-[28px] flex h-[56px] w-full max-w-[420px] items-center">
+      {/* 낮은 화면(눕힌 폰)에서도 시작이 첫 화면에 있게 바닥에 붙인다 */}
+      <div className="sticky bottom-0 mt-auto flex h-[84px] w-full max-w-[420px] shrink-0 items-center bg-paper pb-[28px] [@media(max-height:480px)]:h-[62px] [@media(max-height:480px)]:pb-[10px]">
         {isFailed ? (
           <p role="alert" className="m-0 text-[15px] text-alert">
             {GAME_LABELS.failed}
@@ -138,11 +139,11 @@ export default function GameIntro({
 /** 한 글자 이름('틈')의 크기(화면 폭의 %) — 이보다 크면 아래 목표가 밀려난다 */
 const TITLE_MAX_VW = 34;
 
-// 게임 이름은 화면 폭을 채운다: 글자 수로 나눠, 긴 이름도 한 줄에 다 보인다
+// 게임 이름은 화면 폭을 채운다: 글자 수로 나눠, 긴 이름도 한 줄에 다 보인다. 낮은 화면에서는 높이로도 묶는다(시작 단추가 밀려나지 않게)
 function titleSize(title: string): string {
   const perLetter = 100 / title.length,
     share = Math.min(TITLE_MAX_VW, perLetter);
-  return `clamp(40px, ${share}vw, 220px)`;
+  return `clamp(40px, min(${share}vw, 26dvh), 220px)`;
 }
 
 // 목표 한 줄: 무엇을 받는지(포인트·박스)에 따라 고른다
