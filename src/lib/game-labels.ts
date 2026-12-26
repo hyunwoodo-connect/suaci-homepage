@@ -46,7 +46,8 @@ export const GAME_LABELS = {
 /** 걸린 시간을 읽는 글로: 49.4초 · 1분 12.3초(소수 한 자리) */
 export function recordText(seconds: number): string {
   const scaled = seconds * 10,
-    tenths = Math.round(scaled),
+    // 버린다 — 게임 안 시계(preciseClockText)와 0.1초도 어긋나 보이지 않게. 1e-6 은 49.4 × 10 = 493.99999… 같은 소수 오차
+    tenths = Math.floor(scaled + 1e-6),
     spare = tenths % 600,
     minutes = (tenths - spare) / 600,
     rest = (spare / 10).toFixed(1);
