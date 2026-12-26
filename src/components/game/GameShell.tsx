@@ -63,6 +63,7 @@ export default function GameShell({
     createPlaySession({
       api: refreshApi,
       slug,
+      activityId,
       previewToken,
       isMember: () => tokenStore.getAccessToken() !== null,
     }),
@@ -87,6 +88,7 @@ export default function GameShell({
           onProgress: setProgress,
           onFail: () => setIsFailed(true),
           locks: currentLocks,
+          best: () => readClear(eventId)?.bestSeconds,
           // 판은 게임의 시계가 도는 순간에 연다 — 시작 단추에서 열면 꾸미는 시간이 서버 시계에 들어가 기록이 랭킹에서 빠진다
           onRound: () => session.begin(),
           onClear({ seconds }) {

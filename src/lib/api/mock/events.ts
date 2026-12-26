@@ -152,6 +152,50 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "sortit01",
+    slug: "sort-it",
+    activityId: "sort-it",
+    card: { title: "버릴 건 버려", summary: "밀린 분리수거, 오늘은 한다.", order: 14 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "맞는 통으로 휙 밀어요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "chop01",
+    slug: "chop-chop",
+    activityId: "chop-chop",
+    card: { title: "불멍 준비", summary: "생각은 장작이랑 같이 쪼개기.", order: 15 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "왼쪽 오른쪽, 톡톡 패요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "dayoff01",
+    slug: "day-off",
+    activityId: "day-off",
+    card: { title: "연차 냈어요", summary: "찾지 마세요, 날아가는 중.", order: 16 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "누르면 오르고 떼면 내려가요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "untangle01",
+    slug: "untangle",
+    activityId: "untangle",
+    card: { title: "꼬인 하루", summary: "이어폰처럼 꼬인 날, 살살 풀기.", order: 17 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "끌어서 줄을 풀어요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {

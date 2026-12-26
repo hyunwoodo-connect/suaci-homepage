@@ -13,6 +13,8 @@ export interface Watcher {
   side: -1 | 1;
   /** 박자를 얼마나 밀어 시작하나(초) */
   offset: number;
+  /** 딴 데 보는 길이가 번번이 달라지나(책상·문) — 3층부터는 박자를 외워서 지나갈 수 없다 */
+  isUneven?: boolean;
 }
 
 /** 지금 무엇을 하나: 딴 데를 본다 · 곧 본다(예고) · 본다 */
@@ -44,6 +46,9 @@ const BEATS: Readonly<Record<"desk" | "door", Beat>> = {
   desk: { rest: 1.7, tell: 0.6, look: 1.3, reach: 1.6 },
   door: { rest: 1.9, tell: 0.5, look: 1.0, reach: 1.9 },
 };
+/** 딴 데 보는 길이에 차례로 곱하는 수. 난수가 아니라 정해진 차례라 같은 층은 누구에게나 같다(평균은 1) */
+const EVEN: readonly number[] = [1],
+  UNEVEN: readonly number[] = [1, 0.65, 1.35];
 /** 카메라: 훑는 폭(가운데에서 m)·보는 동그라미 반지름(m)·한 번 오가는 시간(초) */
 const CAMERA_SWING = 2.1,
   CAMERA_REACH = 0.9,
@@ -80,22 +85,29 @@ export function gazeAt(w: Watcher, time: number): Gaze {
   }
   if (w.kind === "patrol") {
     const { s, facing, turn } = patrolAt(w, time);
-    const near = s + PATROL_NEAR * facing,
-      far = s + PATROL_FAR * facing;
-    // 돌아서는 동안은 아무 데도 보지 않는다 — 돌아설 쪽을 다음 토막이 이어받는다
-    const state = turn > 0 ? "rest" : "look";
+    // 돌아서는 동안은 아무 데도 보지 않는다 — 대신 돌아설 쪽의 토막을 예고한다(돌자마자 자리가 불쑥 생기지 않게)
+    const isTurning = turn > 0,
+      ahead = isTurning ? -facing : facing;
+    const near = s + PATROL_NEAR * ahead,
+      far = s + PATROL_FAR * ahead;
+    const state = isTurning ? "tell" : "look";
     return { state, ratio: turn, from: Math.min(near, far), to: Math.max(near, far) };
   }
   const beat = BEATS[w.kind];
-  const from = w.at - beat.reach,
-    to = w.at + beat.reach;
-  const at = time + w.offset,
-    round = beat.rest + beat.tell + beat.look,
-    t = wrap(at, round);
-  if (t < beat.rest) return { state: "rest", ratio: t / beat.rest, from, to };
-  const told = t - beat.rest;
-  if (told < beat.tell) return { state: "tell", ratio: told / beat.tell, from, to };
-  return { state: "look", ratio: (told - beat.tell) / beat.look, from, to };
+  const span: Span = { from: w.at - beat.reach, to: w.at + beat.reach };
+  const stretches = w.isUneven ? UNEVEN : EVEN;
+  const busy = beat.tell + beat.look,
+    rests = stretches.reduce((sum, stretch) => sum + beat.rest * stretch, 0),
+    round = rests + busy * stretches.length;
+  const at = time + w.offset;
+  let t = wrap(at, round);
+  for (const stretch of stretches) {
+    const rest = beat.rest * stretch;
+    if (t < rest + busy) return beatAt(beat, rest, t, span);
+    t -= rest + busy;
+  }
+  // 소수 오차로 끝을 넘으면 처음이다
+  return { state: "rest", ratio: 0, ...span };
 }
 
 /** 그 눈이 언제든 볼 수 있는 토막 모두(층을 짤 때 서로 겹치지 않게, 들켰을 때 그 앞으로 돌려보내는 데 쓴다) */
@@ -112,6 +124,14 @@ export function isSeeing(gaze: Gaze, s: number): boolean {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 박자 한 바퀴 안의 그 시각(t): 딴 데 보기(rest 초) → 예고 → 보기
+function beatAt(beat: Beat, rest: number, t: number, span: Span): Gaze {
+  if (t < rest) return { state: "rest", ratio: t / rest, ...span };
+  const told = t - rest;
+  if (told < beat.tell) return { state: "tell", ratio: told / beat.tell, ...span };
+  return { state: "look", ratio: (told - beat.tell) / beat.look, ...span };
+}
 
 // 음수도 0..length 로 감는다
 function wrap(value: number, length: number): number {

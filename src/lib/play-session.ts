@@ -30,6 +30,8 @@ export interface PlaySession {
 interface PlaySessionDeps {
   api: Pick<RefreshApi, "startPlay" | "clearPlay">;
   slug: string;
+  /** 이 놀거리의 게임 코드(activityId) — 서버가 판에 남긴다 */
+  activityId?: string;
   previewToken?: string;
   /** 지금 로그인해 있나(판을 열 때마다 본다) */
   isMember(): boolean;
@@ -42,6 +44,7 @@ const REJECTED = "PLAY_RESULT_REJECTED";
 export function createPlaySession({
   api,
   slug,
+  activityId,
   previewToken,
   isMember,
 }: PlaySessionDeps): PlaySession {
@@ -50,7 +53,7 @@ export function createPlaySession({
   return {
     begin() {
       const asMember = isMember();
-      const playId = api.startPlay({ slug, previewToken }, asMember);
+      const playId = api.startPlay({ slug, previewToken, game: activityId }, asMember);
       // 여는 데 실패한 것은 clear 가 읽는다 — 여기서 잡지 않으면 처리되지 않은 거절로 남는다
       playId.catch(() => {});
       open = { playId, asMember };

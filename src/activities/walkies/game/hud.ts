@@ -4,14 +4,21 @@ import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { WALKIES_GOAL } from "../goal";
+import { Coach } from "./coach";
 
-// 산책의 화면 표시: 공용 틀(GameFrame)에 공의 수와 차오르는 줄, 강아지의 말풍선을 더한다. 시키는 대로 보여 주기만 한다
+// 산책의 화면 표시: 공용 틀(GameFrame)에 공의 수와 차오르는 줄, 빠르기 눈금, 손 그림 시연, 강아지의 말풍선을 더한다. 시키는 대로 보여 주기만 한다
 
 const POP_MS = 260;
+/** 빠르기 눈금의 칸 수 — 이어 주울수록 한 칸씩 찬다 */
+const PACE_MARKS = 3;
+const CHEVRON = `<svg viewBox="0 0 8 14" width="8" height="14" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5L6.5 7l-5 5.5"/></svg>`;
 
 /** 화면 표시 */
 export class Hud {
   readonly frame: GameFrame;
+  readonly coach: Coach;
+  private readonly marks: HTMLElement[] = [];
+  private pace = 0;
   private readonly ball: HTMLElement;
   private readonly count: HTMLElement;
   private readonly fill: HTMLElement;
@@ -40,7 +47,18 @@ export class Hud {
       minWidth: "46px",
     });
     this.count.setAttribute("role", "status");
+    const gauge = add(meter, "span", { display: "flex", marginLeft: "-4px" });
+    for (let i = 0; i < PACE_MARKS; i += 1) {
+      const mark = add(gauge, "span", {
+        display: "grid",
+        opacity: "0.16",
+        transition: "opacity .2s",
+      });
+      mark.innerHTML = CHEVRON;
+      this.marks.push(mark);
+    }
     pill.prepend(meter);
+    this.coach = new Coach(root);
     this.track = add(pill, "div", {
       position: "absolute",
       left: "18px",
@@ -83,13 +101,32 @@ export class Hud {
     if (goal !== null) this.fill.style.transform = `scaleX(${balls / goal})`;
   }
 
-  /** 공을 주웠다(크게) 또는 떨어뜨렸다(흔든다) */
-  pop(isGain: boolean) {
+  // 이어 주워 붙은 빠르기(0..1): 눈금이 그만큼 차고, 한 칸 오를 때 튄다
+  private setPace(ratio: number) {
+    const filled = ratio * PACE_MARKS,
+      pace = Math.round(filled);
+    if (pace === this.pace) return;
+    this.marks.forEach((mark, i) => {
+      mark.style.opacity = i < pace ? "1" : "0.16";
+    });
+    const risen = pace > this.pace ? this.marks[pace - 1] : null;
+    this.pace = pace;
+    if (!risen || REDUCED_MOTION) return;
+    const leap = [{ transform: "translateX(-5px) scale(1.9)" }, { transform: "none" }];
+    risen.animate(leap, { duration: POP_MS, easing: "ease-out" });
+  }
+
+  /** 공을 주웠다(공과 숫자가 튄다) 또는 떨어뜨렸다(흔든다). pace: 이어 주워 붙은 빠르기(0..1) */
+  pop(isGain: boolean, pace: number) {
+    this.setPace(pace);
     if (REDUCED_MOTION) return;
     const swell = [{ transform: "scale(1.45) rotate(-25deg)" }, { transform: "none" }],
-      shudder = [-5, 5, -4, 3, 0].map((x) => ({ transform: `translateX(${x}px)` }));
-    const frames = isGain ? swell : shudder;
+      shudder = [-5, 5, -4, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+      hop = [{ transform: "translateY(-5px) scale(1.25)" }, { transform: "none" }];
+    const frames = isGain ? swell : shudder,
+      digits = isGain ? hop : shudder;
     this.ball.animate(frames, { duration: POP_MS, easing: "ease-out" });
+    this.count.animate(digits, { duration: POP_MS, easing: "ease-out" });
   }
 
   /** 강아지의 말. at 은 말풍선 꼬리의 자리(px), null 이면 거둔다 */
