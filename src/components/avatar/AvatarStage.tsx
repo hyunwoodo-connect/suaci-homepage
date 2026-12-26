@@ -9,10 +9,8 @@ import { useCloseOnBack } from "@/hooks/useCloseOnBack";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { loadAvatarManifest } from "@/lib/avatar/bundle";
 import type { OpenRoom } from "@/lib/avatar/room";
-import { LocalAvatarStore } from "@/lib/avatar/record";
-import { refreshApi } from "@/lib/api/refresh";
-import { tokenStore } from "@/lib/auth/token-store";
-import { currentLocks, loadRefreshSoon } from "@/lib/refresh-state";
+import { pushLook } from "@/lib/avatar-sync";
+import { currentLocks, loadRefreshSoon, subscribeRefresh } from "@/lib/refresh-state";
 
 /** 아바타 칸의 상태: 받는 중 · 서 있음 · 받지 못함 */
 type StageStatus = "loading" | "ready" | "failed";
@@ -59,8 +57,11 @@ export default function AvatarStage() {
       .catch(() => {
         if (!cancelled) setStatus("failed");
       });
+    // 내 것이 늦게 오거나 로그인한 사람이 바뀌면 그 사람의 차림으로 갈아입는다
+    const unsubscribe = subscribeRefresh(() => roomRef.current?.refit());
     return () => {
       cancelled = true;
+      unsubscribe();
       roomRef.current?.stop();
       roomRef.current = null;
     };
@@ -147,23 +148,4 @@ export default function AvatarStage() {
       </figure>
     </section>
   );
-}
-
-/* ─── 내부 ─────────────────────────── */
-
-// 옷장을 닫으면 지금 차림을 계정에도 남긴다(로그인했을 때만). 실패해도 조용히 지나간다 — 이 기기의 차림은 이미 남았다
-async function pushLook(): Promise<void> {
-  if (tokenStore.getAccessToken() === null) return;
-  try {
-    const store = new LocalAvatarStore();
-    const { look } = await store.load();
-    if (!look) return;
-    await refreshApi.saveLook(look);
-    // 올리는 사이에 또 갈아입었으면 표시하지 않는다(다음에 닫을 때 다시 올린다)
-    const now = await store.load();
-    const isSame = JSON.stringify(now.look) === JSON.stringify(look);
-    if (isSame) await store.save({ ...now, synced: true });
-  } catch {
-    // 다음에 옷장을 닫을 때 다시 보낸다
-  }
 }

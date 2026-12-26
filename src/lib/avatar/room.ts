@@ -53,6 +53,8 @@ export interface OpenRoom {
   dress(): void;
   /** 옷장을 닫는다(완성 단추와 같다) */
   finish(): void;
+  /** 밖에서 바뀐 기록(계정에서 내려온 차림)으로 갈아입는다 */
+  refit(): void;
   /** 멈추고 그리던 것·지켜보던 것·DOM 을 치운다 */
   stop(): void;
 }
@@ -250,6 +252,9 @@ export function openAvatarRoom(
     },
     finish() {
       if (!stopped) studio.show(false);
+    },
+    refit() {
+      if (!stopped) void wardrobe.refit();
     },
     stop() {
       stopped = true;

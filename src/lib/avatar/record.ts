@@ -17,7 +17,9 @@ export interface AvatarRecord {
   look: AvatarLook | null;
   /** 아바타를 한 번 꾸몄나(꾸미기 전에는 놀이보다 꾸미기가 먼저 뜬다) */
   dressed: boolean;
-  /** 계정에 있는 차림과 같다(내려받았거나 올렸다). 이 기기에서 차림을 바꾸면 지워진다 — 계정의 것이라 다른 사람이 로그인하면 그 사람 것으로 바뀐다 */
+  /** 이 차림의 주인(회원 번호). 손님이 꾸민 것이면 없다. 맞추는 규칙은 lib/avatar-sync */
+  owner?: string;
+  /** 주인의 계정에 있는 차림과 같다(내려받았거나 올렸다). 갈아입으면 지워진다 */
   synced?: true;
 }
 
@@ -43,13 +45,14 @@ export function readAvatarRecord(raw: unknown): AvatarRecord {
   if (!isRecord(raw) || raw.v !== RECORD_VERSION) return out;
   if (isRecord(raw.look)) out.look = readLook(raw.look);
   out.dressed = raw.dressed === true;
+  if (typeof raw.owner === "string") out.owner = raw.owner;
   if (raw.synced === true) out.synced = true;
   return out;
 }
 
-/** 아직 아무것도 없는 기록인가(차림도 없고 꾸민 적도 없다) */
+/** 아직 아무것도 없는 기록인가(차림도 꾸민 적도 주인도 없다). 주인이 있으면 빈 차림도 그 사람의 것이다 */
 export function isBlankRecord(record: AvatarRecord): boolean {
-  return record.look === null && !record.dressed;
+  return record.look === null && !record.dressed && record.owner === undefined;
 }
 
 /** 이 기기에 둔다(사생활 모드·꽉 참으로 못 쓰면 이번만 기억한다) */

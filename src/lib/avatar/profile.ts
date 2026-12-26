@@ -20,12 +20,23 @@ export class AvatarProfile {
     this.ready = store.load().then((loaded) => {
       const found = isBlankRecord(loaded) && adopt ? adopt() : null;
       this.record = found ?? loaded;
-      if (found) this.commit();
+      if (found) void this.commit();
     });
   }
 
-  /** 바꾼 기록을 둔다 */
-  commit() {
-    void this.store.save(this.record);
+  /** 바꾼 기록을 둔다. 읽은 뒤로 주인이 바뀌었으면 두지 않는다 — 여기 든 것은 앞사람의 차림이다 */
+  async commit(): Promise<void> {
+    const kept = await this.store.load();
+    if (kept.owner !== this.record.owner) return;
+    const isSame = JSON.stringify(kept.look) === JSON.stringify(this.record.look);
+    // 갈아입었으면 계정의 차림과 달라진다 — 다시 올릴 때까지
+    if (isSame && kept.synced) this.record.synced = true;
+    else delete this.record.synced;
+    await this.store.save(this.record);
+  }
+
+  /** 다른 곳에서 바꾼 기록을 다시 읽는다 */
+  async reload() {
+    this.record = await this.store.load();
   }
 }

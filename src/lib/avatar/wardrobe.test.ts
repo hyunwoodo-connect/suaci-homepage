@@ -56,8 +56,23 @@ describe("Wardrobe · 아바타 기록", () => {
     await wardrobe.ready;
     const before = wardrobe.hasDressed;
     wardrobe.markDressed();
+    await profile.commit();
     const kept = await store.load();
     expect([before, wardrobe.hasDressed, kept.dressed]).toEqual([false, true, true]);
+  });
+
+  it("refit: 계정에서 내려온 차림으로 갈아입고, 그 뒤에 고른 것은 그 차림 위에 남는다", async () => {
+    const store = new MemoryAvatarStore();
+    const profile = new AvatarProfile(store);
+    const wardrobe = new Wardrobe(blankOutfit(), avatar, profile, options);
+    await wardrobe.ready;
+    const look = { ...DEFAULT_LOOK, hand: "bag" };
+    await store.save({ v: 1, look, dressed: true, owner: "b", synced: true });
+    await wardrobe.refit();
+    wardrobe.pick("hair", "scarf");
+    await profile.commit();
+    const kept = await store.load();
+    expect([kept.look?.hand, kept.look?.hair, kept.owner]).toEqual(["bag", "scarf", "b"]);
   });
 });
 

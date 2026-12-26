@@ -22,7 +22,7 @@ describe("AvatarProfile", () => {
     const profile = new AvatarProfile(store);
     await profile.ready;
     profile.record.look = { ...DEFAULT_LOOK, hair: "scarf" };
-    profile.commit();
+    await profile.commit();
     expect((await store.load()).look?.hair).toBe("scarf");
   });
 
@@ -56,5 +56,27 @@ describe("AvatarProfile", () => {
     const profile = new AvatarProfile(store, () => null);
     await profile.ready;
     expect([profile.record, saves]).toEqual([emptyAvatarRecord(), 0]);
+  });
+
+  it("읽은 뒤로 주인이 바뀌었으면 → 앞사람의 차림으로 덮지 않는다", async () => {
+    const store = new MemoryAvatarStore(OLD);
+    const profile = new AvatarProfile(store);
+    await profile.ready;
+    const theirs = { ...emptyAvatarRecord(), look: { ...DEFAULT_LOOK }, owner: "b" };
+    await store.save(theirs);
+    profile.record.look = { ...DEFAULT_LOOK, hair: "scarf" };
+    await profile.commit();
+    expect(await store.load()).toEqual(theirs);
+  });
+
+  it("계정과 같던 차림을 갈아입으면 → 같다는 표시가 지워진다(그대로 두면 남는다)", async () => {
+    const store = new MemoryAvatarStore({ ...OLD, owner: "b", synced: true });
+    const profile = new AvatarProfile(store);
+    await profile.ready;
+    await profile.commit();
+    const untouched = (await store.load()).synced;
+    profile.record.look = { ...DEFAULT_LOOK, hair: "scarf" };
+    await profile.commit();
+    expect([untouched, (await store.load()).synced]).toEqual([true, undefined]);
   });
 });

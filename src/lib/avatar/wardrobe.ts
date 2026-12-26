@@ -57,15 +57,7 @@ export class Wardrobe {
     private readonly profile: AvatarProfile,
     private readonly options: WardrobeOptions,
   ) {
-    this.ready = profile.ready.then(() => {
-      const saved = profile.record.look;
-      if (saved) this.look = { ...saved };
-      else if (options.dressNewcomer) {
-        const locks = options.locks();
-        this.look = randomLook(options.rand, locks);
-        this.keep();
-      }
-    });
+    this.ready = profile.ready.then(() => this.takeSaved());
     void this.ready.then(() =>
       avatar.whenRig((rig) => {
         this.rig = rig;
@@ -115,6 +107,18 @@ export class Wardrobe {
     return true;
   }
 
+  /** 밖에서 바뀐 기록(계정에서 뒤늦게 내려온 차림)으로 갈아입는다. 그대로면 아무 일도 없다 */
+  async refit() {
+    await this.ready;
+    await this.profile.reload();
+    const worn = JSON.stringify(this.look),
+      saved = JSON.stringify(this.profile.record.look);
+    if (saved === worn) return;
+    this.takeSaved();
+    this.clearHistory();
+    this.putOn();
+  }
+
   /** 되돌리기를 비운다(꾸미기 씬을 열 때마다 새로) */
   clearHistory() {
     this.history.length = 0;
@@ -129,7 +133,7 @@ export class Wardrobe {
   markDressed() {
     if (this.profile.record.dressed) return;
     this.profile.record.dressed = true;
-    this.profile.commit();
+    void this.profile.commit();
   }
 
   /** 옷장을 열 때: 고를 수 있는 무늬 그림을 미리 받아 둔다(고르는 순간 바로 입게) */
@@ -138,6 +142,17 @@ export class Wardrobe {
   }
 
   // 옷과 소품을 지금 차림대로
+  // 기록에 있는 차림으로. 없으면 처음 온 사람이다
+  private takeSaved() {
+    const saved = this.profile.record.look;
+    if (saved) this.look = { ...saved };
+    else if (this.options.dressNewcomer) {
+      const locks = this.options.locks();
+      this.look = randomLook(this.options.rand, locks);
+      this.keep();
+    }
+  }
+
   private putOn() {
     this.applyClothes();
     for (const slot of PART_SLOTS) this.wearSlot(slot);
@@ -208,10 +223,7 @@ export class Wardrobe {
   }
 
   private keep() {
-    const { record } = this.profile;
-    record.look = { ...this.look };
-    // 이제 이 기기의 차림이다 — 계정에 다시 올릴 때까지
-    delete record.synced;
-    this.profile.commit();
+    this.profile.record.look = { ...this.look };
+    void this.profile.commit();
   }
 }

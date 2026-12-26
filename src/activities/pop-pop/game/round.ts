@@ -413,7 +413,12 @@ function clear(round: Round, last: Bubble, events: RoundEvent[]) {
   round.grab = null;
   round.isShooed = false;
   round.prowler = null;
-  for (const tape of round.tapes) tape.isOff = true;
+  // 남은 테이프도 떨어져 나간다 — 다 터진 판 위에 붙어 있지 않게
+  round.tapes.forEach((tape, index) => {
+    if (tape.isOff) return;
+    tape.isOff = true;
+    events.push({ type: "ripped", tape: index });
+  });
   const rest = round.bubbles.filter((bubble) => bubble.state !== "flat");
   rest.sort((a, b) => apart(a, last) - apart(b, last) || a.id - b.id);
   for (const bubble of rest) bubble.state = "down";

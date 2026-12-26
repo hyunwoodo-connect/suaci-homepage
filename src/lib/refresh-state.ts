@@ -3,10 +3,10 @@
 // 잠긴 옷 목록은 이 기기에도 적어 둔다 — 다음에 열 때 서버 답보다 먼저 옷장이 열려도 잠긴 칸이 풀려 보이지 않게
 
 import { refreshApi } from "@/lib/api/refresh";
+import { memberIdOf } from "@/lib/auth/member-id";
 import type { Locks } from "@/lib/avatar/outfit";
-import { readLook } from "@/lib/avatar/outfit";
-import { emptyAvatarRecord, LocalAvatarStore } from "@/lib/avatar/record";
 import { tokenStore } from "@/lib/auth/token-store";
+import { adoptAccountLook } from "@/lib/avatar-sync";
 import { readOwnedItems } from "@/lib/prize-box";
 import type { LockedItem, MeRefresh } from "@/types";
 
@@ -31,7 +31,7 @@ const WAIT_MS = 3000;
 
 let snapshot: RefreshSnapshot = EMPTY;
 let loading: Promise<void> | null = null;
-/** 지금 받는 것(또는 마지막으로 받은 것)이 누구의 것인가 — 로그인 토큰. 손님이면 null, 받은 적 없으면 undefined */
+/** 지금 받는 것(또는 마지막으로 받은 것)이 누구의 것인가 — 회원 번호. 손님이면 null, 받은 적 없으면 undefined */
 let owner: string | null | undefined;
 const listeners = new Set<() => void>();
 
@@ -57,7 +57,7 @@ export function serverRefreshSnapshot(): RefreshSnapshot {
  */
 export function loadRefresh(): Promise<void> {
   // 받는 도중에 로그인한 사람이 바뀌었으면 그 답은 옛 사람의 것이다 — 끝난 뒤에 한 번 더 받는다
-  if (loading && owner !== tokenStore.getAccessToken()) return reloadRefresh();
+  if (loading && owner !== whoIsHere()) return reloadRefresh();
   loading ??= fetchAll().finally(() => {
     loading = null;
   });
@@ -125,7 +125,7 @@ export function resetRefresh(): void {
 /* ─── 내부 ─────────────────────────── */
 
 async function fetchAll(): Promise<void> {
-  const who = tokenStore.getAccessToken();
+  const who = whoIsHere();
   // 사람이 바뀌었으면 앞사람의 포인트와 옷을 먼저 치운다 — 새 답이 올 때까지 남의 것이 보이지 않게
   const kept = owner === who ? snapshot.me : null;
   owner = who;
@@ -136,24 +136,19 @@ async function fetchAll(): Promise<void> {
   ]);
   if (locked) storeLocks(locked);
   // 기다리는 사이에 사람이 바뀌었으면 이 답은 버린다(loadRefresh 가 이어서 다시 받는다)
-  if (tokenStore.getAccessToken() !== who) return;
+  if (whoIsHere() !== who) return;
   // 화면에 알리기 전에 — 이 답을 기다리던 아바타와 게임이 곧바로 기기의 차림을 읽는다
-  if (me) await adoptLook(me.look);
+  const token = tokenStore.getAccessToken();
+  const member = token === null ? null : memberIdOf(token);
+  if (me && member) await adoptAccountLook(member, me.look);
   const known = locked ?? readStoredLocks();
   publish({ isLoaded: true, locked: known, me, isMeLoading: false });
 }
 
-// 이 기기의 아바타를 로그인한 사람의 것으로 맞춘다 — 새 폰에서도 같은 아바타가 서고, 앞서 로그인했던 사람의 차림이 남지 않는다.
-// 이 기기에서 직접 꾸미고 아직 계정에 올리지 않은 차림은 덮지 않는다(처음 온 사람에게 입힌 아무 차림은 꾸민 것이 아니다)
-async function adoptLook(look: MeRefresh["look"]): Promise<void> {
-  const store = new LocalAvatarStore();
-  const { dressed, synced } = await store.load();
-  if (dressed && !synced) return;
-  const blank = emptyAvatarRecord();
-  if (look) {
-    const theirs = readLook(look);
-    await store.save({ ...blank, look: theirs, dressed: true, synced: true });
-  } else if (synced) await store.save(blank);
+// 지금 로그인한 사람: 회원 번호(토큰을 새로 받아도 같다). 토큰을 읽을 수 없으면 토큰 자체로 가른다. 손님은 null
+function whoIsHere(): string | null {
+  const token = tokenStore.getAccessToken();
+  return token === null ? null : (memberIdOf(token) ?? token);
 }
 
 function publish(next: RefreshSnapshot): void {

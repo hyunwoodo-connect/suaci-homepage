@@ -8,7 +8,7 @@ import { resetRefresh } from "@/lib/refresh-state";
 
 // 방(3D)은 대역: 화면이 넘긴 알림 함수를 잡아 두고, 화면이 부르는 것만 센다
 const { room, openAvatarRoom, fetchManifest, refreshApi, token } = vi.hoisted(() => {
-  const room = { dress: vi.fn(), finish: vi.fn(), stop: vi.fn() };
+  const room = { dress: vi.fn(), finish: vi.fn(), refit: vi.fn(), stop: vi.fn() };
   const refreshApi = { locks: vi.fn(), me: vi.fn(), saveLook: vi.fn() };
   const token = { value: null as string | null };
   return { room, openAvatarRoom: vi.fn(), fetchManifest: vi.fn(), refreshApi, token };
@@ -17,6 +17,8 @@ vi.mock("@/lib/api/refresh", () => ({ refreshApi }));
 vi.mock("@/lib/auth/token-store", () => ({ tokenStore: { getAccessToken: () => token.value } }));
 vi.mock("@/lib/avatar/room", () => ({ openAvatarRoom }));
 vi.mock("@/lib/avatar/bundle", () => ({ loadAvatarManifest: fetchManifest }));
+
+import { fakeToken } from "@/test/token";
 
 import AvatarStage from "./AvatarStage";
 
@@ -156,11 +158,11 @@ describe("AvatarStage", () => {
       hand: "",
       board: "",
     };
-    localStorage.setItem("suaci.avatar", JSON.stringify({ v: 1, look, dressed: true }));
+    localStorage.setItem("suaci.avatar", JSON.stringify({ v: 1, look, dressed: true, owner: "m" }));
     await renderStage();
     await act(async () => handlers().onToggle(false));
     const asGuest = refreshApi.saveLook.mock.calls.length;
-    token.value = "t";
+    token.value = fakeToken("m");
     await act(async () => handlers().onToggle(false));
     expect([asGuest, refreshApi.saveLook.mock.calls[0][0].top]).toEqual([0, "daisy"]);
   });
