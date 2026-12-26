@@ -10,7 +10,9 @@ import { ALERT } from "./palette";
 /** 저금통의 폭(m) — 받는 폭(rules 의 reach)과 눈에 맞춘다 */
 const WIDE = 0.62;
 /** 거꾸로 들고 털 때 오르내리는 폭(m) */
-const SHAKE_DROP = 0.11;
+const SHAKE_DROP = 0.2;
+/** 거꾸로 들었을 때 얼마나 더 크게 보이나 — 폰 화면에서도 뒤집힌 배가 읽히게 */
+const FLIP_SCALE = 0.3;
 /** 다 모았을 때 얼마나 더 통통한가 */
 const FULL_SCALE = 0.12;
 
@@ -89,7 +91,7 @@ export class Piggy {
     this.shiver *= 1 - ease(6, dt);
     const dip = Math.min(0.35, this.dip),
       squash = Math.max(-0.3, dip),
-      fat = 1 + this.fill * FULL_SCALE,
+      fat = 1 + this.fill * FULL_SCALE + flip * FLIP_SCALE,
       wide = fat * (1 + squash * 0.5),
       high = fat * (1 - squash);
     this.body.scale.set(wide, high, wide);

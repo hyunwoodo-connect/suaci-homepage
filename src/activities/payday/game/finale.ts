@@ -12,8 +12,8 @@ const BILL_AT = 1.45,
   STRIKE_AT = 1.95,
   DRAINED_AT = 3.25,
   LAST_COIN_AT = 4.2,
-  LAUGH_AT = 4.45,
-  ENDING_AT = 4.95;
+  LAUGH_AT = 4.75,
+  ENDING_AT = 5.25;
 /** 웃음이 다 번진 때 — 눌러 넘기면 여기로 건너뛴다(끝 화면 뒤로 웃는 모습이 보이게) */
 const LAUGH_SECONDS = 0.2,
   LAUGHING_AT = LAUGH_AT + LAUGH_SECONDS;
@@ -57,7 +57,7 @@ export interface FinaleParts {
     frame: { showEnding(note: string, title: string, fromY?: number, extra?: string): void };
   };
   sounds: { play(key: "hit" | "drain" | "oink" | "whoosh" | "coin", rate?: number): void };
-  stage: { bump(power: number): void };
+  stage: { bump(power: number): void; zoom(power: number): void };
   say(text: string, tone: Tone): void;
   onFinished(): void;
 }
@@ -226,6 +226,8 @@ export class Finale {
     if (due >= this.shaken && this.shaken < SHAKES && since >= from) {
       this.shaken += 1;
       parts.sounds.play("whoosh", 1.5);
+      // 털 때마다 바짝 당겨 본다
+      if (!REDUCED_MOTION) parts.stage.zoom(1);
     }
     if (since < LAST_COIN_AT) return;
     this.step = 4;

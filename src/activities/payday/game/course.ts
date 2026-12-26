@@ -8,6 +8,7 @@ import {
   LANE,
   difficultyAt,
 } from "./rules";
+import { SUB_EVERY, SUB_TIMES, isBaitClear, isClearOfPath, isFair, pathAt } from "./fair";
 import { seeded } from "./seeded";
 
 // 떨어질 것의 차례를 짠다. 받을 것은 한 줄의 '길'로 놓는다 — 앞의 것을 받고 다음 것까지 걸어갈 수 있는 거리만큼만 옮긴다.
@@ -72,11 +73,6 @@ const SAFE_EASY = 0.9,
 /** 피할 것 사이(초): 처음과 가장 어려울 때 */
 const HAZARD_EVERY_EASY = 1.5,
   HAZARD_EVERY_HARD = 0.5;
-/** 피할 것끼리 닿는 때가 이 안(초)이면 같이 온 것으로 친다 */
-const NEAR_SECONDS = 0.6;
-/** 구독료는 같은 자리에 이 간격(초)으로 세 번 온다 */
-const SUB_EVERY = 0.6,
-  SUB_TIMES = 3;
 /** 금화·지폐·자석이 나오기 시작하는 때와 그 사이(초) */
 const GOLD_FROM = 8,
   GOLD_EVERY = 6.5,
@@ -96,8 +92,6 @@ const DASH_PAUSE_EASY = 1.15,
   DASH_PAUSE_HARD = 0.72,
   DASH_EASY = 0.95,
   DASH_HARD = 1.6;
-/** 피할 것이 저금통 높이에 걸려 있는 시간(초)보다 넉넉하게 */
-const LINGER = 0.15;
 /** 길에 놓이는 양의 예정: 빠르기를 뺀 1초에 이만큼(값), 처음의 느린 몇 초만큼 뒤처져서 */
 const PACE = 2.1,
   PACE_LEAD = 8;
@@ -108,9 +102,10 @@ const REST_LEAST = 0.1,
 const LEAP_ROOM = 1.35;
 /** 덤(길 밖의 금화·지폐): 나오기 시작하는 때·그 사이(초)·길에서 떨어진 거리(m)·그 바깥에 붙는 고지서까지(m) */
 const BAIT_FROM = 12,
-  BAIT_EVERY = 4.5,
-  BAIT_FAR = 1.1,
-  BAIT_EDGE = 0.75;
+  BAIT_EVERY = 7,
+  BAIT_FAR = 0.85,
+  BAIT_EDGE = 0.64,
+  BAIT_PAUSE = 0.6;
 /** 덤이 놓일 수 있는 가로 끝(±m) — 그 바깥의 고지서가 화면 안에 들게 */
 const BAIT_LANE = HAZARD_LANE - BAIT_EDGE;
 /** 무늬의 마지막 이만큼(초)에는 피할 것을 놓지 않는다 */
@@ -175,23 +170,6 @@ export function giftGold(course: Course): boolean {
   return true;
 }
 
-/** 그 시각에 길이 지나는 가로 자리(m) */
-export function pathAt(course: Course, at: number): number {
-  const { trail } = course;
-  let before = trail[0];
-  for (const step of trail) {
-    if (step.at >= at) {
-      const span = step.at - before.at;
-      if (span <= 0) return step.x;
-      const ratio = (at - before.at) / span,
-        held = Math.max(0, ratio);
-      return before.x + (step.x - before.x) * held;
-    }
-    before = step;
-  }
-  return before.x;
-}
-
 /* ─── 내부 ─────────────────────────── */
 
 function lerp(from: number, to: number, ratio: number): number {
@@ -217,13 +195,14 @@ function addPhrase(course: Course) {
     addStream(course);
     return;
   }
+  const baitAt = openBait(course);
   const d = difficultyAt(from);
   const gap = lerp(GAP_EASY, GAP_HARD, d) * course.tempo;
   addPattern(course, gap, d);
   addDash(course, d);
   addSpecial(course, gap);
   addHazards(course, from, d);
-  addBait(course, from);
+  if (baitAt !== null) placeBait(course, baitAt);
   // 숨 돌릴 틈: 여기까지 놓은 양이 예정(PACE)보다 많으면 길게, 적으면 짧게 쉰다 — 어느 판이든 같은 솜씨면 같은 때에 끝나게
   course.beat += (course.at - from) / course.tempo;
   const ahead = course.laid - (PACE * course.beat - PACE_LEAD),
@@ -374,39 +353,40 @@ function addHazards(course: Course, from: number, d: number) {
   course.nextHazardAt = at;
 }
 
-// 덤: 길에서 벗어난 자리에 금화나 지폐를 놓고 그 바깥에 고지서를 바짝 붙인다.
-// 다녀오면 빨리 끝나지만 지나치면 맞는다 — 길만 따라가는 사람에게는 아무 일도 없다
-function addBait(course: Course, from: number) {
-  const { rand, trail } = course;
-  if (from < BAIT_FROM || from - course.lastBait < BAIT_EVERY) return;
-  // 이 무늬의 동전 둘 사이에 놓는다(다녀올 틈이 있게) — 되는 자리가 나올 때까지 사이마다, 양쪽으로 놓아 본다
-  const steps = trail.filter((step) => step.at > from && step.at < course.at - END_ROOM);
-  const kind = rand() < 0.5 ? "gold" : "note";
-  for (let i = 1; i < steps.length; i += 1) {
-    const at = (steps[i - 1].at + steps[i].at) / 2,
-      path = (steps[i - 1].x + steps[i].x) / 2,
-      near = path > 0 ? -1 : 1;
-    for (const side of [near, -near]) {
-      const x = path + side * BAIT_FAR,
-        edge = x + side * BAIT_EDGE;
-      if (Math.abs(x) > BAIT_LANE || !isBaitClear(course, at, x)) continue;
-      if (!isFair(course, "bill", at, edge, SAFE_HARD)) continue;
-      course.drops.push({ kind, at, x, isBait: true }, { kind: "bill", at, x: edge });
-      course.lastBait = at;
-      return;
-    }
-  }
+// 덤: 무늬에 들어가기 전에 길이 잠깐 멈추고(BAIT_PAUSE), 그 한가운데 때에 길 옆으로 금화나 지폐가, 그 바깥에 고지서가 떨어진다.
+// 다녀올 틈은 이어 받아 빨라진 판에서도 줄지 않는다 — 사람 손으로도 받을 수 있어야 덤이다. 욕심이 지나치면 고지서다.
+// 틈만 먼저 열고(덤이 떨어질 때를 돌려준다, 아니면 null), 자리는 다음 무늬를 놓은 뒤에 고른다(placeBait)
+function openBait(course: Course): number | null {
+  const from = course.at,
+    at = from + BAIT_PAUSE / 2;
+  if (from < BAIT_FROM || from - course.lastBait < BAIT_EVERY) return null;
+  if (!isBaitClear(course, at)) return null;
+  course.lastBait = at;
+  course.at += BAIT_PAUSE;
+  // 틈이 끝날 때까지 길은 제자리다
+  course.trail.push({ at: course.at, x: course.x });
+  return at;
 }
 
-// 덤을 받으러 간 자리에 다른 피할 것이 같이 떨어지지 않는가
-function isBaitClear(course: Course, at: number, x: number): boolean {
-  for (const drop of course.drops) {
-    const apart = drop.at - at,
-      aside = drop.x - x;
-    if (!KINDS[drop.kind].isBad || Math.abs(apart) > 0.8) continue;
-    if (Math.abs(aside) < BAIT_EDGE) return false;
+// 덤과 고지서를 놓는다. 다음 동전으로 가는 길목을 피해, 고지서가 길에서 넉넉히 떨어지는 쪽에만
+function placeBait(course: Course, at: number) {
+  const { rand } = course;
+  const path = pathAt(course, at),
+    leave = at + BAIT_PAUSE / 2,
+    rejoin = at + BAIT_PAUSE,
+    after = pathAt(course, rejoin),
+    away = after > path ? -1 : 1,
+    kind = rand() < 0.5 ? "gold" : "note";
+  for (const side of [away, -away]) {
+    const x = path + side * BAIT_FAR,
+      edge = x + side * BAIT_EDGE;
+    // 틈이 끝나기 전에 다음 동전 밑으로 미리 가 있는 사람도 있다 — 그 길목까지 본다
+    const isOpen =
+      isClearOfPath(course, at, edge, SAFE_HARD) && isClearOfPath(course, leave, edge, SAFE_HARD);
+    if (Math.abs(x) > BAIT_LANE || !isOpen) continue;
+    course.drops.push({ kind, at, x, isBait: true }, { kind: "bill", at, x: edge });
+    return;
   }
-  return true;
 }
 
 function addHazard(course: Course, at: number, d: number) {
@@ -438,47 +418,4 @@ function pickHazard(course: Course, at: number): Kind {
   if (at > SUB_FROM && hasRoomForSub && pick < 0.3) return "sub";
   if (at > GIFT_FROM && pick > 0.7) return "gift";
   return "bill";
-}
-
-// 길을 따라가는 사람이 맞지 않는 자리인가. 두 개가 길의 양쪽을 한꺼번에 막지도 않는다
-function isFair(course: Course, kind: Kind, at: number, x: number, safe: number): boolean {
-  if (Math.abs(x) > HAZARD_LANE) return false;
-  const times = kind === "sub" ? SUB_TIMES : 1;
-  for (let i = 0; i < times; i += 1) {
-    const when = at + i * SUB_EVERY;
-    if (!isClearOfPath(course, when, x, safe)) return false;
-    if (!isClearOfHazards(course, when, x)) return false;
-  }
-  return true;
-}
-
-function isClearOfPath(course: Course, at: number, x: number, safe: number): boolean {
-  // 앞의 것을 받고 다음 것으로 가는 사람은 그 둘 사이 어디에나 있을 수 있다(미리 가서 기다리기도 한다).
-  // 피할 것은 저금통 옆구리에 잠깐 걸려 있으므로 그 사이에 떠나는 길까지 본다
-  let low = Infinity,
-    high = -Infinity,
-    before = course.trail[0];
-  for (const step of course.trail) {
-    if (step.at <= at) {
-      before = step;
-      continue;
-    }
-    low = Math.min(low, step.x);
-    high = Math.max(high, step.x);
-    if (step.at > at + LINGER) break;
-  }
-  low = Math.min(low, before.x);
-  high = Math.max(high, before.x);
-  return x <= low - safe || x >= high + safe;
-}
-
-function isClearOfHazards(course: Course, at: number, x: number): boolean {
-  const path = pathAt(course, at);
-  for (const drop of course.drops) {
-    const apart = drop.at - at;
-    if (!KINDS[drop.kind].isBad || Math.abs(apart) > NEAR_SECONDS) continue;
-    const isSameSide = (drop.x - path) * (x - path) > 0;
-    if (!isSameSide) return false;
-  }
-  return true;
 }

@@ -111,7 +111,7 @@ export class Hero {
     this.tilt.rotation.z = -this.lean * 0.17 + reel * 0.1;
     this.tilt.rotation.x = -this.daze * 0.16;
     // 저금통은 머리 위에 얹혀 있다 — 입구가 판정의 높이(CATCH_Y)에 온다
-    const seat = CATCH_Y - this.piggy.tall + lift * 0.9 + flip * 0.16;
+    const seat = CATCH_Y - this.piggy.tall + lift * 0.9 + flip * 0.34;
     const seatX = x + this.lean * 0.05 + reel * 0.05;
     this.piggy.root.position.set(seatX, seat, 0.03);
     this.piggy.update(dt, this.lean, flip, shake);

@@ -39,6 +39,8 @@ const SHADE: Readonly<Record<Kind, number>> = {
 };
 /** 그림자의 앞뒤 깊이(반지름의 몇 배) — 비스듬히 내려다보아 납작해지는 만큼 늘린다 */
 const SHADE_DEEP = 2;
+/** 가위표는 닿기 이만큼(초) 전부터 보인다 */
+const MARK_SECONDS = 0.85;
 const GRAVITY = 13;
 /** 맞은 고지서가 저금통에 붙어 있는 시간(초) */
 const STUCK_SECONDS = 0.42;
@@ -425,7 +427,9 @@ export class ItemsView {
       color = isBad ? this.bad : this.good;
     this.shadows.setColorAt(index, color);
     this.shadowCount = index + 1;
-    if (!isBad || this.markCount >= this.marks.instanceMatrix.count) return;
+    // 가위표는 곧 닿을 것에만 — 높이 있는 것까지 그리면 막판에 겹쳐 붉은 얼룩이 된다
+    const left = (item.y - CATCH_Y) / item.speed;
+    if (!isBad || left > MARK_SECONDS || this.markCount >= this.marks.instanceMatrix.count) return;
     pen.position.y = 0.016;
     pen.updateMatrix();
     this.marks.setMatrixAt(this.markCount, pen.matrix);

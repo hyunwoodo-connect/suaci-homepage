@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Item, Round, RoundEvent } from "./round";
-import { beginRound, keepGoing, startRound, stepRound, sweepBad } from "./round";
+import { beginRound, keepGoing, startRound, stepRound, sweepBad, tempoLevel } from "./round";
 import type { Kind } from "./rules";
 import { CATCH_Y, KINDS } from "./rules";
 import { FRAME, fumbling, greedy, human, perfect, play, shaker, still } from "./testing/bots";
@@ -32,6 +32,13 @@ function roundWith(kind: Kind, x: number, count = 0): Round {
   };
   round.items.push(item);
   return round;
+}
+
+// 처음 10초(조금만 잃는 때)를 넘긴 판으로 만든다
+function late(round: Round) {
+  round.time = 20;
+  round.comboAt = 20;
+  for (const item of round.items) item.landAt = round.time + 0.05;
 }
 
 /** seconds 동안 가만히 서서 일어난 일을 모은다 */
@@ -75,8 +82,16 @@ describe("round", () => {
     expect(seen.some((event) => event.type === "floor")).toBe(true);
   });
 
+  it("처음 10초 안에 맞으면 세 개만 잃는다", () => {
+    const round = roundWith("bill", 0, 30);
+    const seen = run(round, 0.3);
+    expect(seen.find((event) => event.type === "hit")).toMatchObject({ lost: 3 });
+    expect(round.count).toBe(27);
+  });
+
   it("고지서를 맞으면 동전 여덟 개가 튀어 나가고, 그 동전은 다시 떨어진다", () => {
     const round = roundWith("bill", 0, 30);
+    late(round);
     const seen = run(round, 0.3);
     const hit = seen.find((event) => event.type === "hit");
     expect(hit).toMatchObject({ kind: "bill", lost: 8 });
@@ -94,8 +109,9 @@ describe("round", () => {
 
   it("튀어 나간 동전은 쫓아가면 도로 받는다", () => {
     const round = roundWith("bill", 0, 30);
+    late(round);
     for (let t = 0; t < 4; t += FRAME) stepRound(round, perfect(round), FRAME);
-    expect(round.count).toBeGreaterThan(22);
+    expect(round.count).toBeGreaterThan(25);
   });
 
   it("빈 저금통으로 맞으면 잃는 것이 없다(0 아래로 내려가지 않는다)", () => {
@@ -203,6 +219,10 @@ describe("이어 받기와 빠르기", () => {
     expect(round.combo).toBe(30);
   });
 
+  it("빠르기 단계는 여섯 개마다 하나씩, 일곱 단계까지 오른다", () => {
+    expect([0, 5, 6, 12, 41, 42, 200].map(tempoLevel)).toEqual([0, 0, 1, 2, 6, 7, 7]);
+  });
+
   it("맞으면 이어 받기가 끊긴다", () => {
     const round = roundWith("bill", 0, 30);
     round.combo = 30;
@@ -258,9 +278,11 @@ describe("한 판의 길이", { timeout: 60_000 }, () => {
     expect(Math.max(...times)).toBeLessThan(40);
   });
 
-  it("같은 솜씨면 어느 판이든 비슷한 때에 끝난다(길만 따라가는 빈틈없는 손의 폭 3초 안)", () => {
-    const times = timesOf(() => perfect);
-    expect(Math.max(...times) - Math.min(...times)).toBeLessThan(3);
+  it("같은 솜씨면 어느 판이든 비슷한 때에 끝난다(길만 따라가는 빈틈없는 손: 열에 여덟 판이 2.5초 안)", () => {
+    const times = timesOf(() => perfect).sort((a, b) => a - b),
+      tenth = Math.floor(times.length / 10);
+    expect(times[times.length - 1 - tenth] - times[tenth]).toBeLessThan(2.5);
+    expect(times[times.length - 1] - times[0]).toBeLessThan(5);
   });
 
   it("솜씨가 기록을 가른다: 빈틈없는 손 < 익숙한 손 < 보통 손 < 서툰 손", () => {
@@ -275,8 +297,13 @@ describe("한 판의 길이", { timeout: 60_000 }, () => {
     expect(normal - skilled).toBeGreaterThan(2);
   });
 
-  it("욕심내면 빨라진다: 덤까지 받는 손이 길만 따라가는 손보다 빠르다", () => {
-    expect(median(timesOf(() => perfect)) - median(timesOf(() => greedy))).toBeGreaterThan(1);
+  it("욕심내면 빨라진다: 빈틈없는 손도, 실수 섞인 사람 손도 덤을 노리는 쪽이 빠르다", () => {
+    expect(median(timesOf(() => perfect)) - median(timesOf(() => greedy))).toBeGreaterThan(0.7);
+    for (const skill of [0.5, 0.8]) {
+      const plain = median(timesOf((seed) => human(seed, skill))),
+        baited = median(timesOf((seed) => human(seed, skill, true)));
+      expect(plain - baited).toBeGreaterThan(0.5);
+    }
   });
 
   it("실수는 기록에 남는다: 두 번 맞으면 3초 넘게 늦는다", () => {

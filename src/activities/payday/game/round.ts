@@ -1,5 +1,6 @@
 import type { Course } from "./course";
-import { extendCourse, giftGold, pathAt, startCourse } from "./course";
+import { extendCourse, giftGold, startCourse } from "./course";
+import { pathAt } from "./fair";
 import type { Kind } from "./rules";
 import {
   CATCH_Y,
@@ -23,16 +24,21 @@ const DAZE_SECONDS = 0.45,
   SHIELD_SECONDS = 0.55;
 /** 한 번 맞으면 튀어 나가는 동전 수 */
 const SPILL_COUNT = 8;
+/** 처음 이만큼(초) 안에 맞으면 이만큼만 잃는다 */
+const EARLY_SECONDS = 10,
+  EARLY_SPILL = 3;
 /** 이어 받을수록 동전이 촘촘히 온다: 이만큼 이어 받을 때마다 사이가 이 배수로 줄고, 이 아래로는 줄지 않는다 */
 const TEMPO_EVERY = 6,
   TEMPO_STEP = 0.9,
   TEMPO_MIN = 0.5;
+/** 빠르기가 바닥에 닿는 단계 — 0.9^7 이 0.5 아래다 */
+export const TEMPO_LEVELS = 7;
 /** 튀어 나간 동전: 솟는 빠르기(m/초)·퍼지는 빠르기(m/초)·떨어지는 가속(m/초²) */
-const SPILL_UP = 6.4,
-  SPILL_SPREAD = 0.5,
+const SPILL_UP = 5,
+  SPILL_SPREAD = 0.4,
   SPILL_GRAVITY = 13;
 /** 이만큼(초) 아무것도 못 받으면 연속이 끊긴다 */
-const COMBO_KEPT = 1.7;
+const COMBO_KEPT = 3;
 /** 연속으로 이만큼 받을 때마다 다음 동전 하나가 금화가 된다 */
 export const COMBO_GIFT = 15;
 /** 자석이 도는 시간(초)·끌어당기는 거리(m)·받는 폭의 배수 */
@@ -48,7 +54,7 @@ const CAMP_SECONDS = 3,
   CAMP_ROOM = 0.4,
   CAMP_OFF_PATH = 1,
   CAMP_AROUND = 0.5,
-  CAMP_LONG = 7;
+  CAMP_LONG = 9;
 /** 흔들리며 떨어지는 것의 흔들림 빠르기(라디안/초) */
 const SWAY_RATE = 2.3;
 /** 시작 전에 저금통 위에 떠 있는 동전: 입구에서의 높이(m)와, 첫 손길 뒤 들어가기까지(초) */
@@ -212,13 +218,18 @@ export function sweepBad(round: Round): Item[] {
   return swept;
 }
 
+/** 이어 받아 빨라진 단계(0..TEMPO_LEVELS) — 화면의 빠르기 표시가 쓴다 */
+export function tempoLevel(combo: number): number {
+  const ratio = combo / TEMPO_EVERY,
+    steps = Math.floor(ratio);
+  return Math.min(TEMPO_LEVELS, steps);
+}
+
 /* ─── 내부 ─────────────────────────── */
 
 // 이어 받은 수에 따른 동전 사이의 배수
 function tempoOf(combo: number): number {
-  const ratio = combo / TEMPO_EVERY,
-    steps = Math.floor(ratio),
-    tempo = TEMPO_STEP ** steps;
+  const tempo = TEMPO_STEP ** tempoLevel(combo);
   return Math.max(TEMPO_MIN, tempo);
 }
 
@@ -384,7 +395,9 @@ function takeCatch(round: Round, item: Item) {
 }
 
 function takeHit(round: Round, item: Item): boolean {
-  const lost = Math.min(SPILL_COUNT, round.count);
+  // 막 시작한 사람은 조금만 잃는다 — 열 개 모아 여덟 개를 잃으면 다시 할 마음이 안 난다
+  const most = round.time < EARLY_SECONDS ? EARLY_SPILL : SPILL_COUNT,
+    lost = Math.min(most, round.count);
   round.count -= lost;
   round.combo = 0;
   round.hits += 1;

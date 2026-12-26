@@ -21,7 +21,15 @@ import { ItemsView } from "./items";
 import { GOLD, MAGNET, NOTE } from "./palette";
 import { quipFor } from "./quips";
 import type { Round, RoundEvent } from "./round";
-import { MAGNET_SECONDS, beginRound, keepGoing, startRound, stepRound, sweepBad } from "./round";
+import {
+  MAGNET_SECONDS,
+  beginRound,
+  keepGoing,
+  startRound,
+  stepRound,
+  sweepBad,
+  tempoLevel,
+} from "./round";
 import type { Kind } from "./rules";
 import { BONUS_SECONDS, CATCH_Y, HERO_LIMIT } from "./rules";
 import { Stage } from "./stage";
@@ -44,6 +52,8 @@ const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
 /** 멈칫(초): 금화를 받았을 때·맞았을 때 */
 const FREEZE_GOLD = 0.04,
   FREEZE_HIT = 0.075;
+/** 빠르기가 이 단계 넘게 올랐다가 끊기면 알린다 */
+const SLIP_FROM = 2;
 /** 이만큼 이어 받을 때마다 알린다 */
 const COMBO_SHOUT = 10;
 /** 저금통 입구의 높이(m) — 반짝임이 튀는 자리 */
@@ -69,6 +79,8 @@ export class Game {
   private startedAt: number | null = null;
   private freeze = 0;
   private time = 0;
+  /** 화면에 보인 빠르기 단계 */
+  private tempo = 0;
   /** 이 판을 깨기 전에도 깬 적이 있나 — 그런 사람은 끝 장면을 눌러 넘길 수 있다 */
   private hasSeenEnding = false;
   private raf = 0;
@@ -241,6 +253,7 @@ export class Game {
     const step = this.freeze > 0 ? 0 : dt;
     const events = stepRound(round, this.wanted, step);
     for (const event of events) this.react(event);
+    this.showTempo();
     if (this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
       this.hud.frame.setClock(seconds);
@@ -292,6 +305,18 @@ export class Game {
     }
     if (event.type === "bonusOff" && round.magnet <= 0) hud.hideBanner();
     if (event.type === "clear") this.clear();
+  }
+
+  // 빠르기 눈금을 맞춘다. 꽤 빨라졌다가 끊기면(맞아서가 아니라 놓쳐서) 왜 느려졌는지 말해 준다
+  private showTempo() {
+    const { hud, round } = this;
+    const level = round.mode === "play" ? tempoLevel(round.combo) : 0,
+      before = this.tempo;
+    this.tempo = level;
+    hud.setTempo(level);
+    if (level > 0 || before < SLIP_FROM || round.mode !== "play" || round.daze > 0) return;
+    this.sounds.play("whoosh", 0.6);
+    this.say("놓쳤다", "bad");
   }
 
   private caught(kind: Kind, x: number, combo: number) {

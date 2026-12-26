@@ -66,8 +66,8 @@ export const still: Bot = () => 0;
 /** 마구 흔드는 손 */
 export const shaker: Bot = (round) => Math.sin(round.time * 11) * 1.75;
 
-/** 보통 사람의 손: 보고 움직이기까지 늦고, 손이 느리고, 조금 빗나가고, 가끔 한눈을 판다 */
-export function human(seed: number, skill = 0.5): Bot {
+/** 보통 사람의 손: 보고 움직이기까지 늦고, 손이 느리고, 조금 빗나가고, 가끔 한눈을 판다. takesBait: 길 밖의 덤도 노린다 */
+export function human(seed: number, skill = 0.5, takesBait = false): Bot {
   const rand = seeded(seed * 7919 + 13);
   const lag = Math.round((0.34 - skill * 0.2) / FRAME),
     handSpeed = 2.4 + skill * 2.6,
@@ -77,7 +77,7 @@ export function human(seed: number, skill = 0.5): Bot {
   let hand = 0,
     awayUntil = 0;
   return (round) => {
-    seen.push(nextGoodX(round));
+    seen.push(nextGoodX(round, takesBait));
     if (seen.length > lag + 1) seen.shift();
     if (rand() < lapse * FRAME) awayUntil = round.time + 0.5 + rand() * 0.5;
     if (round.time < awayUntil) return hand;

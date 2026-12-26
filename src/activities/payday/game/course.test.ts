@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { Drop } from "./course";
-import { extendCourse, pathAt, startCourse } from "./course";
+import { extendCourse, startCourse } from "./course";
+import { pathAt } from "./fair";
 import { BONUS_FIRST, BONUS_SECONDS, HAZARD_LANE, KINDS, LANE } from "./rules";
 
 /** seconds 초까지의 길 */
@@ -88,7 +89,7 @@ describe("course", () => {
     expect([...kinds].sort()).toEqual(["bill", "coin", "gift", "gold", "magnet", "note", "sub"]);
   });
 
-  it("덤은 길에서 1m 넘게 벗어난 자리에 놓이고, 그 바깥에 고지서가 바짝 붙는다", () => {
+  it("덤은 길이 멈춘 틈의 한가운데에, 길에서 0.85m 옆에 놓이고 그 바깥에 고지서가 붙는다", () => {
     let seen = 0;
     for (let seed = 1; seed <= 20; seed += 1) {
       const course = startCourse(seed);
@@ -102,9 +103,17 @@ describe("course", () => {
           seen += 1;
           const path = pathAt(course, bait.at),
             side = Math.sign(bait.x - path);
-          expect(Math.abs(bait.x - path)).toBeGreaterThan(1);
+          // 틈의 앞뒤 0.25초 동안 길은 제자리다 — 다녀올 시간이 있다
+          expect(pathAt(course, bait.at - 0.25)).toBeCloseTo(path, 5);
+          expect(pathAt(course, bait.at + 0.25)).toBeCloseTo(path, 5);
+          expect(Math.abs(bait.x - path)).toBeCloseTo(0.85, 5);
           const edge = fresh.find((drop) => drop.kind === "bill" && drop.at === bait.at);
-          expect(edge?.x).toBeCloseTo(bait.x + side * 0.75, 5);
+          expect(edge?.x).toBeCloseTo(bait.x + side * 0.64, 5);
+          // 다녀오는 동안 다른 피할 것은 떨어지지 않는다
+          const others = course.drops.filter(
+            (drop) => KINDS[drop.kind].isBad && drop !== edge && Math.abs(drop.at - bait.at) < 0.7,
+          );
+          expect(others).toHaveLength(0);
         }
       }
     }

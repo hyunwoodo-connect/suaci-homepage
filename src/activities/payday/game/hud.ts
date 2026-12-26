@@ -3,6 +3,8 @@ import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
+import { TEMPO_LEVELS } from "./round";
+
 // 월급 사수의 화면 표시: 공용 틀(GameFrame)에 모은 동전 수, 머리 위로 튀어 오르는 짧은 말, 보너스·자석의 띠,
 // 그리고 시작 전에 좌우로 미는 손 그림을 더한다
 
@@ -10,6 +12,8 @@ import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 const SAY_MS = 900;
 /** 동시에 떠 있는 말의 수 */
 const SAY_ROOM = 4;
+/** 꺼진 빠르기 눈금의 진하기 */
+const TICK_OFF = "0.2";
 /** 동전 그림 */
 const COIN_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M12 6.2l1.7 3.6 3.9.5-2.9 2.7.8 3.9-3.5-2-3.5 2 .8-3.9-2.9-2.7 3.9-.5z" fill="#d2f074"/></svg>';
@@ -27,6 +31,9 @@ export class Hud {
   readonly frame: GameFrame;
   private readonly count: HTMLElement;
   private readonly goalText: HTMLElement;
+  private readonly gauge: HTMLElement;
+  private readonly ticks: HTMLElement[] = [];
+  private tempo = 0;
   private readonly says: HTMLElement[] = [];
   private nextSay = 0;
   private readonly banner: HTMLElement;
@@ -53,6 +60,26 @@ export class Hud {
     });
     this.goalText = add(row, "span", { fontSize: "13px", fontWeight: "600" });
     this.goalText.textContent = `/ ${goal}`;
+    // 빠르기 눈금: 이어 받을수록 한 칸씩 차고(동전이 촘촘히 온다), 끊기면 한꺼번에 꺼진다
+    style(row, { position: "relative", paddingBottom: "5px", marginBottom: "-2px" });
+    this.gauge = add(row, "span", {
+      position: "absolute",
+      left: "27px",
+      right: "0",
+      bottom: "0",
+      display: "flex",
+      gap: "2px",
+    });
+    for (let i = 0; i < TEMPO_LEVELS; i += 1) {
+      const tick = add(this.gauge, "i", {
+        flex: "1",
+        height: "4px",
+        borderRadius: "2px",
+        background: INK,
+        opacity: TICK_OFF,
+      });
+      this.ticks.push(tick);
+    }
     this.frame.pill.prepend(row);
     for (let i = 0; i < SAY_ROOM; i += 1) {
       const box = this.addSay(root);
@@ -101,6 +128,32 @@ export class Hud {
             { transform: "translateX(0)" },
           ];
     this.count.animate(frames, { duration: 240, easing: "cubic-bezier(.2,1.6,.4,1)" });
+  }
+
+  /** 빠르기 단계(0..TEMPO_LEVELS): 오르면 새 칸이 톡 튀고, 0 으로 떨어지면 눈금이 덜컥 흔들리며 꺼진다 */
+  setTempo(level: number) {
+    if (level === this.tempo) return;
+    const isBroken = level < this.tempo;
+    this.tempo = level;
+    for (let i = 0; i < this.ticks.length; i += 1)
+      this.ticks[i].style.opacity = i < level ? "1" : TICK_OFF;
+    if (REDUCED_MOTION) return;
+    if (isBroken) {
+      this.gauge.animate(
+        [
+          { transform: "translateX(-4px)" },
+          { transform: "translateX(4px)" },
+          { transform: "translateX(-2px)" },
+          { transform: "translateX(0)" },
+        ],
+        { duration: 260 },
+      );
+      return;
+    }
+    this.ticks[level - 1].animate([{ transform: "scaleY(3.4)" }, { transform: "scaleY(1)" }], {
+      duration: 280,
+      easing: "ease-out",
+    });
   }
 
   /** 지금 보이는 수 */

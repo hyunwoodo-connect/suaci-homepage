@@ -33,6 +33,9 @@ const FLOOR_Z = WALL_Z + 9,
 const INNER_RADIUS = DOOR_RADIUS * 0.62,
   BOLT_RADIUS = DOOR_RADIUS * 0.82;
 
+/** 문의 테가 빛깔을 바꾸는 순간의 밝기(0..1) */
+const DIM = 0.45;
+
 /** 금고 */
 export class Vault {
   readonly root = new THREE.Group();
@@ -76,7 +79,13 @@ export class Vault {
     this.glow += (Number(isBonus) - this.glow) * ease(pace, dt);
     this.spin += dt * (0.12 + this.glow * 2.6);
     this.wheel.rotation.z = -this.spin;
-    this.rim.color.copy(this.restColor).lerp(this.glowColor, this.glow);
+    // 금색과 파랑을 섞으면 분홍·연보라를 지난다 — 섞지 않고, 어두워졌다가 빛깔을 바꿔 다시 밝아진다
+    const isGold = this.glow > 0.5,
+      base = isGold ? this.glowColor : this.restColor,
+      offset = this.glow - 0.5,
+      apart = Math.abs(offset) * 2,
+      bright = DIM + (1 - DIM) * apart;
+    this.rim.color.copy(base).multiplyScalar(bright);
     const heat = this.glow * 0.8;
     this.rim.emissive.copy(this.glowColor).multiplyScalar(heat);
   }
