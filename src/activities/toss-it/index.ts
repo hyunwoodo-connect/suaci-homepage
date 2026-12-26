@@ -1,14 +1,12 @@
-import type { GameModule } from "@/activities/game";
+import type { GameModule } from "../game";
+import { TOSS_IT_GOAL } from "./goal";
 
-/** 구겨서 던져 — 한 줄로: 무엇을 하면 깨는 게임인가 */
+/** 구겨서 던져 — 반려된 보고서를 구겨 휙 밀어 던진다. 바람·로봇청소기·고양이를 넘어 휴지통에 열두 장을 넣으면 깬다 */
 export const TOSS_IT: GameModule = {
   id: "toss-it",
-  // 목록의 그림(정사각). public/events/toss-it/thumb.webp 를 넣고 이 줄을 살린다 — 화면에는 사이트의 두 색으로 찍혀 나온다
-  // thumbnail: "/events/toss-it/thumb.webp",
-  // 시작 화면의 목표 한 줄. 그림은 우선 랜덤박스 그림을 빌려 쓴다 — 게임의 그림이 생기면 바꾼다
-  goal: { picture: "/events/box/box.webp", name: "점", count: 5 },
+  thumbnail: "/events/toss-it/thumb.webp",
+  goal: TOSS_IT_GOAL,
   async load() {
-    // 게임 코드는 여기서 따로 받는다 — 목록 화면의 묶음에 섞이지 않는다
     return import("./game");
   },
 };
