@@ -16,6 +16,8 @@ describe("frame", () => {
   });
 
   it("showEnding 에 extra 를 주면 → 큰 글 아래에 한 줄이 더 보인다", () => {
+    // jsdom 에는 번지는 움직임(Element.animate)이 없다
+    Element.prototype.animate = vi.fn();
     const frame = new GameFrame(document.body, "안내", false, { onLeave() {}, onMute() {} });
     frame.showEnding("한마디", "49.4초", 42, "내 최고 47.2초");
     expect(frame.root.textContent).toContain("내 최고 47.2초");
