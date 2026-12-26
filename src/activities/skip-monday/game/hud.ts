@@ -16,7 +16,7 @@ const WORD_MS = 900,
 const HAND_SIZE = 104,
   RING_LENGTH = 2 * Math.PI * 15;
 /** 손 그림: 검지를 편 손과, 누르는 동안 차오르는 고리. 두 색으로만 그린다 */
-const HAND_PICTURE = `<svg viewBox="0 0 84 84" width="${HAND_SIZE}" height="${HAND_SIZE}" fill="none">
+const HAND_PICTURE = `<svg viewBox="0 0 84 84" width="${HAND_SIZE}" height="${HAND_SIZE}" fill="none" overflow="visible">
 <circle cx="34" cy="20" r="15" stroke="${INK}" stroke-opacity=".25" stroke-width="5"/>
 <circle data-ring cx="34" cy="20" r="15" stroke="${INK}" stroke-width="5" stroke-linecap="round"
  stroke-dasharray="${RING_LENGTH}" stroke-dashoffset="${RING_LENGTH}" transform="rotate(-90 34 20)"/>
@@ -26,6 +26,9 @@ a12 12 0 0 1-9.5-4.7L17.6 56.5a5.6 5.6 0 0 1 8.3-7.4l1.6 1.6V20.5A6.5 6.5 0 0 1 
 
 /** 낮은 화면(누운 폰): 가운데 아래의 안내와 손이 선 칸을 덮지 않게 자리를 옮긴다 */
 const LOW_SCREEN = "(max-height: 520px)";
+/** 손을 가운데에 두면 선 칸의 모서리를 덮는 화면: 키가 작은 폰과, 칸이 크게 보이는 넓은 화면 */
+const SHORT_SCREEN = "(max-height: 700px)",
+  WIDE_SCREEN = "(min-width: 700px)";
 
 /** 화면 표시 */
 export class Hud {
@@ -37,7 +40,14 @@ export class Hud {
   private readonly hand: HTMLElement;
   private readonly finger: SVGElement | null;
   private readonly ring: SVGElement | null;
-  private readonly lowScreen = typeof matchMedia === "function" ? matchMedia(LOW_SCREEN) : null;
+  private readonly screens =
+    typeof matchMedia === "function"
+      ? {
+          low: matchMedia(LOW_SCREEN),
+          short: matchMedia(SHORT_SCREEN),
+          wide: matchMedia(WIDE_SCREEN),
+        }
+      : null;
   private wordTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** count: 모을 주말의 수 */
@@ -81,14 +91,13 @@ export class Hud {
       position: "absolute",
       width: `${HAND_SIZE}px`,
       height: `${HAND_SIZE}px`,
-      marginLeft: `${-HAND_SIZE / 2}px`,
       display: "none",
     });
     this.hand.setAttribute("aria-hidden", "true");
     this.hand.innerHTML = HAND_PICTURE;
     this.finger = this.hand.querySelector<SVGElement>("[data-finger]");
     this.ring = this.hand.querySelector<SVGElement>("[data-ring]");
-    this.lowScreen?.addEventListener("change", this.arrange);
+    for (const screen of this.screenList()) screen.addEventListener("change", this.arrange);
     this.arrange();
   }
 
@@ -177,20 +186,30 @@ export class Hud {
   /** 치운다 */
   dispose() {
     this.hush();
-    this.lowScreen?.removeEventListener("change", this.arrange);
+    for (const screen of this.screenList()) screen.removeEventListener("change", this.arrange);
     this.frame.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 세로 화면에서는 안내 위 가운데에 손, 낮은 화면에서는 안내를 바닥에 붙이고 손을 그 오른쪽에
+  private screenList(): MediaQueryList[] {
+    return this.screens ? Object.values(this.screens) : [];
+  }
+
+  // 키 큰 세로 화면에서는 안내 위 가운데에 손. 낮은 화면은 안내를 바닥에 붙이고, 손이 선 칸을 덮는 화면에서는 손을 안내의 오른쪽으로 뺀다
   private readonly arrange = () => {
-    const isLow = this.lowScreen?.matches ?? false;
+    const isLow = this.screens?.low.matches ?? false,
+      isWide = this.screens?.wide.matches ?? false,
+      isAside = isLow || isWide || (this.screens?.short.matches ?? false);
     const inset = "env(safe-area-inset-bottom)";
     this.frame.tip.style.bottom = isLow ? `calc(10px + ${inset})` : `calc(44px + ${inset})`;
+    // 좁은 화면에서는 안내 옆에 자리가 없어 오른쪽 가장자리의 안내 위로 간다
+    const lift = isLow ? 4 : isWide ? 26 : 100;
     style(this.hand, {
-      left: isLow ? "calc(50% + 170px)" : "50%",
-      bottom: isLow ? `calc(4px + ${inset})` : `calc(112px + ${inset})`,
+      left: isAside ? "auto" : "50%",
+      right: isAside ? `max(6px, calc(50% - ${170 + HAND_SIZE / 2}px))` : "auto",
+      marginLeft: isAside ? "0" : `${-HAND_SIZE / 2}px`,
+      bottom: isAside ? `calc(${lift}px + ${inset})` : `calc(112px + ${inset})`,
     });
   };
 

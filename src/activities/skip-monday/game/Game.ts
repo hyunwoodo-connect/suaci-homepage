@@ -46,6 +46,8 @@ const SINK_ALARM = 0.5,
   SINK_TICKS = { slow: 0.5, fast: 0.14 };
 /** 주말에 닿는 순간 판이 멎는 시간(초) — 닿았다는 무게 */
 const HIT_STOP = 0.06;
+/** 제자리 폴짝 중에 톡 치면 몸이 눌리는 세기 */
+const HOP_TAP_KICK = -1.6;
 /** 닿을 때의 떨림(ms): 칸 · 한가운데 · 주말 */
 const BUZZ = { land: 8, perfect: 14, weekend: [12, 40, 22] };
 
@@ -219,6 +221,9 @@ export class Game {
     if (this.holder !== null || !this.show || this.phase === "ending") return;
     this.holder = by;
     if (this.phase === "ready") this.begin();
+    const { mode, jump, at } = this.round;
+    // 제자리 폴짝 중의 톡은 뛰지 못해도 눌린 티는 난다 — 삼킨 입력처럼 보이지 않게
+    if (mode === "air" && jump?.landsOn === at) this.hero?.kick(HOP_TAP_KICK);
     press(this.round);
   }
 

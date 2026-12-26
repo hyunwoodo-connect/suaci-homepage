@@ -8,7 +8,7 @@ import { WEEKEND, centreOf, stepOf } from "./course";
 import type { Demo } from "./demo";
 import { AimLine, Bits, CONFETTI, Rip, TornPages } from "./fx";
 import type { Hero, HeroAct } from "./hero";
-import { reachOf } from "./jump";
+import { aimJump, reachOf } from "./jump";
 import { BLOCK_HEIGHT, Kit } from "./kit";
 import { Road } from "./road";
 import type { Round } from "./round";
@@ -35,6 +35,9 @@ const FLOP_AT = 1.0,
 /** 주말 섬에서 쉬는 동안 카메라가 다음 화요일 쪽으로 기우는 몫 */
 const REST_LEAN = 0.3;
 
+/** 시연이 꺼질 때 몸이 제자리로 미끄러져 돌아오는 시간(초) — 뛰어가 있던 몸이 한 프레임에 튀지 않게 */
+const SLIP_SECONDS = 0.1;
+
 /** 화면의 일 */
 export class Show {
   readonly kit = new Kit();
@@ -48,6 +51,9 @@ export class Show {
   private hasRipped = false;
   /** 시연의 뜀이 어디까지 갔나(0..1, 뛰지 않으면 null) */
   private demoFlight: number | null = null;
+  /** 시연이 꺼진 순간 몸이 제자리에서 벗어나 있던 만큼과, 그것을 거두기까지 남은 시간(초) */
+  private readonly slip = new THREE.Vector3();
+  private slipLeft = 0;
   private readonly heroAt = new THREE.Vector3();
   private readonly above = new THREE.Vector3();
   private readonly look: Spot = { x: 0, z: 0 };
@@ -162,7 +168,7 @@ export class Show {
     const { time, at, sunk } = round;
     this.road.update({ time, dt, at, load, sunk });
     this.placeHero(round, endingTime);
-    this.playDemo(round, demo);
+    this.playDemo(round, demo, dt);
     const isDemoAir = this.demoFlight !== null && this.demoFlight < 1;
     const act = isDemoAir ? "flip" : actOf(round, endingTime);
     const flight = isDemoAir ? (this.demoFlight ?? 0) : this.flightOf(round, endingTime);
@@ -175,7 +181,7 @@ export class Show {
     this.hero.update({ dt, act, load, flight, turns, heading });
     const held = demo ? demo.hold : round.charge;
     const isAimOn = demo ? isAiming : isAimShown;
-    this.showAim(round, held, isAimOn);
+    this.showAim(round, held, isAimOn, demo !== null);
     this.bits.update(dt);
     this.pages.update(dt);
     this.rip.update(dt);
@@ -258,17 +264,23 @@ export class Show {
   }
 
   // 시연의 손가락이 떼면 몸이 다음 칸으로 뛰어가 닿아 보인다 — 떼면 저기로 간다는 것까지가 시연이다. 판의 자리는 그대로라 끝나면 제자리다
-  private playDemo(round: Round, demo: Demo | null) {
+  private playDemo(round: Round, demo: Demo | null, dt: number) {
     const before = this.demoFlight;
     this.demoFlight = null;
-    if (!demo || demo.after === null || round.mode !== "stand") return;
-    const jump = aimOf(round, demo.hold),
+    const { heroAt } = this;
+    if (!demo || demo.after === null || round.mode !== "stand") {
+      this.slipBack(before !== null, dt);
+      return;
+    }
+    // 시연은 봐주기 없는 진짜 뜀이다 — 다음 칸 한가운데까지 모으므로 닿는 자리는 같다
+    const jump = aimJump(round, demo.hold),
       u = shareOf(demo.after, jump.seconds);
     this.demoFlight = u;
-    const { heroAt } = this;
+    this.slip.copy(heroAt);
     heroAt.x = THREE.MathUtils.lerp(jump.from.x, jump.to.x, u);
     heroAt.z = THREE.MathUtils.lerp(jump.from.z, jump.to.z, u);
     heroAt.y = BLOCK_HEIGHT + 4 * jump.rise * u * (1 - u);
+    this.slip.subVectors(heroAt, this.slip);
     this.hero.root.position.copy(heroAt);
     if (before === null) this.hero.kick(3.4);
     if (u < 1 || before === null || before >= 1) return;
@@ -277,12 +289,23 @@ export class Show {
     this.road.block(next)?.kick(-3.4);
   }
 
-  private showAim(round: Round, charge: number | null, isShown: boolean) {
+  // 시연의 뜀이 막 꺼졌으면(hasJustEnded) 그때 벗어나 있던 만큼을 잠깐에 걸쳐 거둔다
+  private slipBack(hasJustEnded: boolean, dt: number) {
+    if (hasJustEnded) this.slipLeft = SLIP_SECONDS;
+    if (this.slipLeft <= 0) return;
+    this.slipLeft -= dt;
+    const left = Math.max(0, this.slipLeft) / SLIP_SECONDS;
+    this.heroAt.addScaledVector(this.slip, left);
+    this.hero.root.position.copy(this.heroAt);
+  }
+
+  // isDemo: 시연의 점선은 봐주기 없이 발밑에서부터 자란다 — 모을수록 멀리 간다는 것을 첫 칸에서 보여 준다
+  private showAim(round: Round, charge: number | null, isShown: boolean, isDemo: boolean) {
     if (!isShown || charge === null || round.mode !== "stand" || reachOf(charge) === 0) {
       this.aim.hide();
       return;
     }
-    const { to } = aimOf(round, charge),
+    const { to } = isDemo ? aimJump(round, charge) : aimOf(round, charge),
       height = BLOCK_HEIGHT + 0.06;
     this.aim.show(round.pos, to, height);
   }
