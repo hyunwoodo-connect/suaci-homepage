@@ -42,10 +42,10 @@ export const SCENERY_BUILDERS = {
 function buildTree(crown: C2, tuft: C2): THREE.BufferGeometry {
   return new Toy()
     .tube(0.13, 0.2, 1.5, ["#8d5439", C.TRUNK], { at: [0, 0.75, 0] }, 6)
-    .ball(0.98, crown, { at: [0, 2.15, 0], size: [1, 0.9, 1] }, 10)
-    .ball(0.68, crown, { at: [0.72, 1.95, 0.2] }, 8)
-    .ball(0.7, crown, { at: [-0.7, 2.02, -0.1] }, 8)
-    .ball(0.66, tuft, { at: [0.12, 2.86, 0.05] }, 8)
+    .ball(0.98, crown, { at: [0, 2.15, 0], size: [1, 0.9, 1] }, 9)
+    .ball(0.68, crown, { at: [0.72, 1.95, 0.2] }, 7)
+    .ball(0.7, crown, { at: [-0.7, 2.02, -0.1] }, 7)
+    .ball(0.66, tuft, { at: [0.12, 2.86, 0.05] }, 7)
     .ball(0.52, tuft, { at: [-0.3, 2.3, 0.68] }, 7)
     .build();
 }

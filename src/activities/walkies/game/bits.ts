@@ -110,12 +110,12 @@ export class Bits {
     }
   }
 
-  /** s: 사람의 자리, speed: 빠르기(m/초), isRushing: 폭주 중 */
-  update(s: number, speed: number, isRushing: boolean, dt: number) {
+  /** s: 사람의 자리, speed: 빠르기(m/초), wind: 바람 줄의 세기(0..1 — 폭주는 1, 이어 주워 빨라지면 그 사이) */
+  update(s: number, speed: number, wind: number, dt: number) {
     this.time += dt;
     this.moveBits(dt);
     this.movePetals(s);
-    const wanted = isRushing && !REDUCED_MOTION ? 1 : 0;
+    const wanted = REDUCED_MOTION ? 0 : wind;
     this.rush += (wanted - this.rush) * portion(dt, 6);
     this.moveStreaks(s, speed, dt);
   }
