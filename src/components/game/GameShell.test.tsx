@@ -105,7 +105,10 @@ describe("GameShell", () => {
     fireEvent.click(screen.getByRole("button", { name: "시작" }));
     expect(refreshApi.startPlay).not.toHaveBeenCalled();
     act(() => fake.host?.onRound());
-    expect(refreshApi.startPlay).toHaveBeenCalledWith({ slug: "teum", previewToken: "pv" }, false);
+    expect(refreshApi.startPlay).toHaveBeenCalledWith(
+      { slug: "teum", previewToken: "pv", game: "dots" },
+      false,
+    );
   });
 
   it("깼다 → 서버에 알리고 이 기기에 기록, 연출이 끝나면 → 서버가 뽑은 박스를 얹고 받은 옷이 풀린다", async () => {

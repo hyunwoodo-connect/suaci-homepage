@@ -1,4 +1,5 @@
 import type { Manifest } from "@/lib/asset-kit/manifest";
+import { MUTED_KEY } from "@/lib/game-kit/sound";
 
 import type { SoundChannel, SoundCue, SoundRule, SoundTable } from "../assets/settings";
 import type { GameEventMap, GameEventName, GameEvents } from "./events";
@@ -7,7 +8,7 @@ import type { GameEventMap, GameEventName, GameEvents } from "./events";
 // - 브라우저는 사람이 건드리기 전에는 소리를 막는다 → 첫 터치·클릭·키에 소리를 연다(그 전의 일은 소리 없이 지나간다).
 //   소리 장치를 만드는 일은 느려서(폰에서 수십 ms) 첫 손짓의 프레임에 끼면 화면이 멈칫한다 → 놀이를 시작하기 전에 미리 만들어 두고(prepare),
 //   손짓에는 깨우기만 한다
-// - 끄기는 이 기기에 기억한다. 꺼져 있거나 탭이 숨으면 소리 장치를 멈춘다(배터리)
+// - 끄기는 이 기기에 기억한다(refresh 의 모든 게임과 같은 칸 — 한 곳에서 끄면 다 꺼진다). 꺼져 있거나 탭이 숨으면 소리 장치를 멈춘다(배터리)
 // - 아이폰은 무음 스위치를 켜 두면 웹 소리를 끈다 → 소리가 나는 동안은 소리 세션을 '재생'으로 두어 무음에서도 나게 한다(끄기는 게임의
 //   소리 단추로). 재생 세션은 다른 앱의 음악을 멈추므로, 끄거나 탭이 숨으면 세션을 기본으로 돌려 그 음악이 다시 돌 수 있게 한다.
 //   이 창구(navigator.audioSession)가 없는 브라우저(안드로이드·옛 사파리)는 그대로
@@ -30,8 +31,6 @@ export interface SoundOptions {
   random?: () => number;
 }
 
-/** 끄기를 기억하는 칸 */
-const MUTED_KEY = "suaci.teum.muted";
 /** 소리를 여는 사람의 손짓 */
 const UNLOCK_EVENTS = ["pointerdown", "touchend", "keydown"] as const;
 /** 크기·같은 소리 사이 쉬는 시간(초)을 정하지 않았을 때 */

@@ -739,6 +739,8 @@
     "games": "ゲーム",
     "reward": "1日最初のクリアで{points}ポイント · ランダムボックス{count}個",
     "rewardPoints": "1日最初のクリアで{points}ポイント",
+    "rewardTaken": "今日のぶんは受け取り済み · また明日",
+    "myBest": "マイ記録 {value}",
     "mine": {
       "label": "マイポイントと名前",
       "points": "マイポイント",
@@ -760,7 +762,7 @@
       "resets": "毎週月曜日にリセットされます",
       "empty": "まだ記録がありません。最初の記録を残してみてください。",
       "mine": "マイ記録 {value} · {rank}位",
-      "mineBeyond": "マイ記録 {value} · 100位圏外",
+      "mineBeyond": "マイ記録 {value} · 1,000位圏外",
       "mineNone": "今週のマイ記録はまだありません。",
       "guest": "ログインしてクリアするとランキングに載ります。"
     },

@@ -739,6 +739,8 @@
     "games": "게임",
     "reward": "하루 첫 판 {points}포인트 · 랜덤박스 {count}개",
     "rewardPoints": "하루 첫 판 {points}포인트",
+    "rewardTaken": "오늘 받았어요 · 내일 또 받아요",
+    "myBest": "내 기록 {value}",
     "mine": {
       "label": "내 포인트와 이름",
       "points": "내 포인트",
@@ -760,7 +762,7 @@
       "resets": "월요일마다 새로 시작해요",
       "empty": "아직 기록이 없어요. 첫 기록을 남겨 보세요.",
       "mine": "내 기록 {value} · {rank}위",
-      "mineBeyond": "내 기록 {value} · 100위 밖",
+      "mineBeyond": "내 기록 {value} · 1,000위 밖",
       "mineNone": "이번 주 내 기록은 아직 없어요.",
       "guest": "로그인하고 깨면 랭킹에 올라요."
     },

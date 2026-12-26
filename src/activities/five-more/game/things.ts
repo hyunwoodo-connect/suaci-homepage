@@ -6,8 +6,9 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import type { Blanket, Bump } from "./blanket";
 import { hill, swing, unit } from "./curve";
 import type { Round, Thing } from "./round";
-import { RISE_SECONDS } from "./round";
+import { HOP_LAP, RISE_SECONDS, SNOOZE_SECONDS } from "./round";
 import { SPOTS } from "./spots";
+import { ringColor } from "./tells";
 import type { Body, ThingKit } from "./thingKit";
 
 // 솟는 것들을 그린다: 숨은 곳에서 튀어나오고, 울리는 동안 부르르 떨고, 눌리면 납작해졌다가 쓰러진다.
@@ -27,6 +28,10 @@ const LEAP_SECONDS = 0.36,
   STOMPS = 3;
 /** 한 번 뛰는 높이(m) */
 const HOP_HEIGHT = 0.6;
+/** 도망가는 알람은 뛰기 이만큼(초) 전부터 움츠린다 — 어디로 튈지는 몰라도 언제 튈지는 보인다 */
+const CROUCH_SECONDS = 0.18;
+/** 창틀은 멀고 환해서 그 자리의 것은 조금 크게 그린다 */
+const SILL_SIZE = 1.2;
 
 interface View {
   thing: Thing;
@@ -55,6 +60,8 @@ export interface ThingsFrame {
   face: THREE.Vector3;
   /** 키보드로 고른 것 */
   chosen: number | null;
+  /** 방이 밝은 정도(0 = 새벽, 1 = 아침) — 환해질수록 고리를 짙게 그린다 */
+  day: number;
 }
 
 /** 솟는 것들 */
@@ -92,11 +99,13 @@ export class Things {
       stomps: 0,
       middle: new THREE.Vector3(),
     };
-    const waveCount = thing.kind === "cat" || REDUCED_MOTION ? 0 : 2;
+    // 움직임을 줄인 기기에서는 퍼지는 고리를 빼지만, 휴대폰이 다시 울릴 때를 알리는 고리 하나는 남긴다
+    const calm = thing.kind === "phone" ? 1 : 0,
+      lively = REDUCED_MOTION ? calm : 2,
+      waveCount = thing.kind === "cat" ? 0 : lively;
     for (let i = 0; i < waveCount; i += 1) {
       const material = new THREE.SpriteMaterial({
         map: this.kit.wave,
-        color: thing.kind === "phone" ? "#8ff5ff" : "#ffd98a",
         transparent: true,
         depthWrite: false,
         depthTest: false,
@@ -132,6 +141,12 @@ export class Things {
     if (!view) return;
     view.squash = 1.35;
     this.kit.lightScreen(view.body, true);
+  }
+
+  /** 아직 안 울리는 휴대폰을 또 눌렀다: 살짝 눌렸다 돌아온다 */
+  nudge(thing: Thing) {
+    const view = this.views.get(thing.id);
+    if (view) view.squash = 0.72;
   }
 
   /** 모두 숨는다 */
@@ -171,7 +186,7 @@ export class Things {
         continue;
       }
       this.place(view, frame);
-      this.spread(view);
+      this.spread(view, frame.day);
       if (id !== frame.chosen || view.exit) continue;
       this.cursor.visible = true;
       this.cursor.position.copy(view.middle);
@@ -228,9 +243,10 @@ export class Things {
     const isRinging = !exit && thing.kind !== "cat" && thing.state !== "snooze";
     const shiver = isRinging ? swing(time, 62, 1, thing.id) : 0;
     const beat = isRinging ? 1 + swing(time, 19, 0.06, thing.id) : 1;
-    let wide = 2 - view.squash,
-      tall = view.squash * beat,
-      size = 1,
+    const crouch = isRinging && isAboutToHop(thing) ? 0.76 : 1;
+    let wide = 2 - view.squash * crouch,
+      tall = view.squash * beat * crouch,
+      size = spot.kind === "sill" ? SILL_SIZE : 1,
       tip = 0;
     if (exit === "squash") {
       const t = view.exitTime / EXIT_SECONDS.squash;
@@ -241,7 +257,7 @@ export class Things {
       wide = 1 + 0.42 * pressed;
       const late = (t - 0.42) / 0.58,
         going = Math.max(0, late);
-      size = 1 - going * going;
+      size *= 1 - going * going;
       tip = going * 1.4 * (thing.id % 2 === 0 ? 1 : -1);
       py -= going * 0.12;
     }
@@ -303,18 +319,29 @@ export class Things {
     return leap;
   }
 
-  // 소리가 퍼지는 고리
-  private spread(view: View) {
+  // 소리가 퍼지는 고리. 한 번 끈 휴대폰에는 다시 울릴 때로 조여 드는 고리 하나
+  private spread(view: View, day: number) {
     const { thing, waves, middle, exit } = view;
-    const isRinging = !exit && thing.state === "ring" && thing.hop >= 1;
+    const isRinging = !exit && thing.state === "ring" && thing.hop >= 1 && !REDUCED_MOTION,
+      isWaiting = !exit && thing.state === "snooze";
     waves.forEach((wave, i) => {
-      wave.visible = isRinging;
-      if (!isRinging) return;
-      const phase = (view.time * 1.7 + i * 0.5) % 1;
+      wave.visible = isRinging || (isWaiting && i === 0);
+      if (!wave.visible) return;
+      const waited = thing.time / SNOOZE_SECONDS,
+        phase = isWaiting ? waited : (view.time * 1.7 + i * 0.5) % 1;
       wave.position.copy(middle);
-      const size = 0.5 + phase * 0.75;
+      const size = isWaiting ? 1.5 - phase * 0.9 : 0.5 + phase * 0.75;
       wave.scale.setScalar(size);
-      wave.material.opacity = (1 - phase) * 0.75;
+      wave.material.opacity = isWaiting ? 0.25 + phase * 0.7 : (1 - phase) * (0.75 + day * 0.2);
+      ringColor(thing.kind, day, wave.material.color);
     });
   }
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+function isAboutToHop(thing: Thing): boolean {
+  if (thing.kind !== "runner" || thing.hop < 1) return false;
+  const sat = thing.time % HOP_LAP;
+  return HOP_LAP - sat < CROUCH_SECONDS;
 }
