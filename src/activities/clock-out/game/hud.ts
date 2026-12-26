@@ -5,7 +5,6 @@ import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { HandCue } from "./hand";
 import type { Advice } from "./hint";
-import { timeText } from "./record";
 
 // 퇴근할게요의 화면 표시: 공용 틀(GameFrame)에 도장 칸, 층 사이에 닫혔다 열리는 엘리베이터 문, 쾅 찍히는 도장,
 // 들켰을 때의 말풍선, 조작을 보여 주는 손 그림, 아슬아슬했을 때 튀는 글자와 속도선, 끝 화면의 기록 한 줄을 더한다.
@@ -19,6 +18,9 @@ const STAMP_MS = 520,
   LAST_STAMP_MS = 900;
 /** 속도선의 수 */
 const RUSH_LINES = 14;
+/** 이보다 낮은 화면(px)은 가로로 본다. 안내 글의 여느 자리 */
+const LOW_SCREEN = 520,
+  TIP_BOTTOM = "calc(44px + env(safe-area-inset-bottom))";
 
 /** 화면 표시 */
 export class Hud {
@@ -33,12 +35,9 @@ export class Hud {
   private readonly liftLabel: HTMLElement;
   private readonly stamp: HTMLElement;
   private readonly stampRing: HTMLElement;
-  private readonly time: HTMLElement;
   private readonly hand: HandCue;
   private readonly rush: HTMLElement;
-  private readonly record: HTMLElement;
   private stamped = 0;
-  private timeShown = "";
   private isRushing = false;
 
   /** count: 모을 도장의 수 */
@@ -67,15 +66,6 @@ export class Hud {
     this.depth = document.createElement("span");
     style(this.depth, { display: "none", fontSize: "15px", fontWeight: "700" });
     pill.prepend(this.slotRow, this.depth);
-    // 순위는 소수 한 자리까지 가린다 — 틀의 시계(분:초) 대신 같은 자리에 초를 적는다
-    this.frame.setClock(null);
-    this.time = add(pill, "span", {
-      minWidth: "52px",
-      textAlign: "right",
-      fontSize: "15px",
-      fontWeight: "700",
-      fontVariantNumeric: "tabular-nums",
-    });
     this.rush = this.addRush();
     this.hand = new HandCue(this.root);
 
@@ -140,29 +130,17 @@ export class Hud {
       borderRadius: "50%",
       border: `10px solid ${LIME}`,
     });
-    this.record = add(this.root, "div", {
-      position: "absolute",
-      left: "24px",
-      zIndex: "2",
-      display: "none",
-      padding: "10px 16px",
-      borderRadius: "999px",
-      background: INK,
-      color: LIME,
-      fontSize: "17px",
-      fontWeight: "700",
-      whiteSpace: "nowrap",
-    });
+    this.layout();
   }
 
-  /** 걸린 시간(초). null 이면 감춘다(목표 없이 계속 놀 때) */
-  setTime(seconds: number | null) {
-    this.time.style.display = seconds === null ? "none" : "block";
-    if (seconds === null) return;
-    const text = timeText(seconds);
-    if (text === this.timeShown) return;
-    this.timeShown = text;
-    this.time.textContent = text;
+  /** 화면 크기에 맞춘다: 낮은 화면(가로)에서는 안내 글이 가운데의 사람을 덮으므로 왼쪽 아래로 비킨다 */
+  layout() {
+    const isLow = this.root.clientHeight < LOW_SCREEN;
+    style(this.frame.tip, {
+      left: isLow ? "calc(16px + env(safe-area-inset-left))" : "50%",
+      bottom: isLow ? "calc(14px + env(safe-area-inset-bottom))" : TIP_BOTTOM,
+      transform: isLow ? "none" : "translateX(-50%)",
+    });
   }
 
   /** 손 그림: 지금 손이 할 일. null 이면 감춘다. isLoud: 손이 그와 다르게 하고 있다. feet: 걷는 사람의 발(px) */
@@ -177,10 +155,12 @@ export class Hud {
       position: "absolute",
       left: "0",
       top: "0",
-      padding: "7px 14px",
+      padding: "6px 14px",
       borderRadius: "999px",
-      background: INK,
-      color: LIME,
+      // 짙은 자리 위에서도 회색 바닥 위에서도 보이게: 라임 판에 짙은 테두리
+      background: LIME,
+      color: INK,
+      border: `3px solid ${INK}`,
       fontSize: "22px",
       fontWeight: "800",
       letterSpacing: "-0.04em",
@@ -218,29 +198,6 @@ export class Hud {
     if (isOn === this.isRushing) return;
     this.isRushing = isOn;
     this.rush.style.opacity = isOn ? "1" : "0";
-  }
-
-  /** 끝 화면의 큰 글자(titleLength 자) 아래에 기록 한 줄. isNew: 신기록 */
-  showRecord(text: string, titleLength: number, isNew: boolean) {
-    // 끝 화면은 note(24px)·틈(8px)·큰 글자를 화면 높이의 46% 에 가운데로 둔다 — 그 바로 아래에 놓는다
-    const perLetter = 96 / titleLength,
-      size = Math.min(26, perLetter) / 2;
-    style(this.record, {
-      display: "block",
-      top: `calc(46% + 16px + min(${size}vw, 60px) + 16px)`,
-    });
-    this.record.textContent = text;
-    if (REDUCED_MOTION) return;
-    const settle = isNew ? "rotate(-4deg)" : "rotate(0deg)";
-    this.record.style.transform = settle;
-    this.record.animate(
-      [
-        { transform: `${settle} scale(.2)`, opacity: 0 },
-        { transform: `${settle} scale(1.2)`, opacity: 1, offset: 0.6 },
-        { transform: `${settle} scale(1)`, opacity: 1 },
-      ],
-      { duration: 420, delay: 380, fill: "backwards", easing: "ease-out" },
-    );
   }
 
   /** 찍은 도장 수 */
@@ -360,7 +317,6 @@ export class Hud {
     this.lift.style.display = "none";
     this.stamp.style.display = "none";
     this.stampRing.style.display = "none";
-    this.record.style.display = "none";
     this.hand.show(null, false);
     this.setRush(false);
     this.sayWait(null);

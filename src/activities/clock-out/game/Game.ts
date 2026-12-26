@@ -2,17 +2,17 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
+import { recordText } from "@/lib/game-labels";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { Sounds } from "@/lib/game-kit/sound";
-import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { CLOCK_OUT_GOAL } from "../goal";
 import type { ModelKey } from "./assets";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { farewell } from "./farewell";
 import { buzz } from "./feel";
-import type { Floor } from "./floors";
-import { FLOORS, basement } from "./floors";
+import { FLOORS, floorOf } from "./floors";
 import { isSeeing } from "./gaze";
 import { Hero } from "./hero";
 import { cueOf } from "./hint";
@@ -21,8 +21,8 @@ import type { HeroAct } from "./hero";
 import { Hud } from "./hud";
 import type { Office } from "./office";
 import { LIFT_STAND, OfficeKit, buildOffice } from "./office";
-import { Papers } from "./papers";
-import { keepBest, readBest, recordLine, timeText } from "./record";
+import { CONFETTI, LIME_ONLY, Papers, WHITE } from "./papers";
+import { keepBest, readBest, recordLine } from "./record";
 import type { Round, RoundEvent } from "./round";
 import { startRound, stepRound } from "./round";
 import { Stage } from "./stage";
@@ -37,9 +37,10 @@ const BOARD_SECONDS = 0.5,
   BOARD_RATE = 8;
 /** 라임이 번지는 빠르기(m/초) */
 const SPREAD_SPEED = 26;
-/** 끝 화면이 뜨기까지와 떠 있는 시간(초) */
+/** 끝 화면이 뜨기까지와 떠 있는 시간(초), 라임이 번져 나오는 높이(화면의 %) */
 const ENDING_AFTER = 0.75,
-  ENDING_SECONDS = 2.3;
+  ENDING_SECONDS = 2.3,
+  ENDING_FROM = 42;
 /** 판정 한 걸음은 길어도 이만큼(초) — 벽을 뚫지 않게. 프레임이 더 길면 여러 걸음으로 나눠, 느린 기기에서도 게임이 시계만큼 간다 */
 const MAX_STEP = 0.05;
 /** 한 프레임에 따라잡는 시간은 이만큼까지(초) — 다른 탭에 다녀온 사이는 건너뛴다 */
@@ -54,17 +55,14 @@ const CONFETTI_AT: readonly number[] = [0, 240, 480];
 const LAST_BUZZ = [40, 50, 40, 50, 140];
 /** 배우는 동안 조작 안내 글이 떠 있는 길이(m) — 첫 눈을 지날 때까지 */
 const TIP_UNTIL = 5.5;
+/** 스스로 이만큼 숨어 보면 조작은 익힌 것이다 */
+const OWN_HIDES = 2;
 /** 발소리 하나의 길이(m) */
 const STEP_LENGTH = 0.76;
 /** 의자·문소리가 들리는 거리(m) */
 const HEARING = 6;
 /** 엘리베이터 문이 열리기 시작하는 거리(m) */
 const DOOR_NEAR = 3;
-
-/** 흩날리는 조각의 색: 들킨 서류 · 아슬아슬 · 마지막 도장의 꽃가루 */
-const WHITE: readonly string[] = ["#ffffff"],
-  LIME_ONLY: readonly string[] = [LIME],
-  CONFETTI: readonly string[] = [LIME, "#ffffff", INK];
 
 /** 무엇을 하는 중: 첫 손길 기다리기 · 놀기 · 엘리베이터에 타기 · 층 옮기기 · 끝 화면 */
 type Phase = "ready" | "play" | "board" | "ride" | "ending";
@@ -90,6 +88,8 @@ export class Game {
   /** 이번 판의 기록(초)과, 그 전까지의 내 최고 */
   private record = 0;
   private best: number | null = readBest();
+  /** 이번 판에 스스로 손을 떼어 숨은 횟수 */
+  private ownHides = 0;
   /** 남은 멎음·느려짐(초) */
   private freeze = 0;
   private slow = 0;
@@ -116,9 +116,10 @@ export class Game {
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
     this.hud.setStamps(0);
-    this.hud.setTime(0);
+    this.hud.frame.setClock(0, true);
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
+      this.hud.layout();
       if (this.office) this.stage.render();
     });
     this.sizer.observe(canvas);
@@ -159,7 +160,7 @@ export class Game {
     this.startedAt = null;
     this.hud.setDepth(null);
     this.hud.setStamps(0);
-    this.hud.setTime(0);
+    this.hud.frame.setClock(0, true);
     this.enter(0);
     this.go("ready");
     this.hud.frame.showTip(true);
@@ -169,7 +170,7 @@ export class Game {
   keepPlaying() {
     this.hud.clear();
     this.isGoalOn = false;
-    this.hud.setTime(null);
+    this.hud.frame.setClock(null);
     this.enter(FLOORS.length);
     this.go("play");
   }
@@ -216,7 +217,7 @@ export class Game {
     this.phaseTime += elapsed;
     if (this.isGoalOn && this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.setTime(seconds);
+      this.hud.frame.setClock(seconds, true);
     }
     // 들킨 순간: 잠깐 그대로 멎는다(시계는 간다)
     if (this.freeze > 0) {
@@ -249,13 +250,16 @@ export class Game {
     const feet = this.stage.project(this.heroSpot);
     if (phase === "ready") this.hud.showHand("press", true, feet);
     if (phase === "ready" || (phase !== "play" && phase !== "board")) return;
-    const isLearning = isFirstFloor && this.best === null;
+    // 5층을 누르고만 지나온 사람에게는 스스로 숨어 볼 때까지 손 그림이 따라간다
+    const isNew = this.isGoalOn && this.best === null,
+      isLearning = isNew && (isFirstFloor || this.ownHides < OWN_HIDES);
     const cue = phase === "play" ? cueOf(round, isHeld, isLearning) : null;
     this.hud.showHand(cue?.advice ?? null, cue?.isLoud ?? false, feet);
   }
 
   private begin() {
     this.startedAt = performance.now();
+    this.ownHides = 0;
     this.host.onRound();
     // 기다리는 동안 돌던 박자를 처음으로 — 기록은 늘 같은 박자에서 잰다
     this.round = startRound(FLOORS[0]);
@@ -266,6 +270,7 @@ export class Game {
     const { sounds } = this;
     if (event.type === "lift") sounds.play("lift");
     if (event.type === "hide") {
+      this.ownHides += 1;
       const rate = 0.95 + Math.random() * 0.12;
       sounds.play("hide", rate);
     }
@@ -360,7 +365,7 @@ export class Game {
     this.startedAt = null;
     const seconds = elapsed / 1000,
       tenths = elapsed / 100;
-    this.hud.setTime(seconds);
+    this.hud.frame.setClock(seconds, true);
     const record = Math.round(tenths) / 10;
     this.record = record;
     this.best = readBest();
@@ -378,11 +383,10 @@ export class Game {
       // 큰 글자는 걸린 시간 — 순위가 이것으로 갈린다. 그 아래에 내 최고와 견준 한 줄
       const now = new Date(),
         note = farewell(now),
-        title = timeText(this.record),
+        title = recordText(this.record),
         line = recordLine(this.record, this.best);
       const isNew = this.best !== null && this.record < this.best;
-      this.hud.frame.showEnding(note, title);
-      this.hud.showRecord(line, title.length, isNew);
+      this.hud.frame.showEnding(note, title, ENDING_FROM, line);
       if (isNew) buzz([30, 40, 30]);
     }
     if (this.isFinished || this.phaseTime < ENDING_AFTER + ENDING_SECONDS) return;
@@ -456,7 +460,8 @@ export class Game {
     const isNagging = round.mustRelease && this.hold.isOn,
       isRushing = round.boost > 0 && strode > 0;
     hero.update({ dt, act, moved: strode, isWatched, isNagging, isRushing });
-    this.hud.setRush(isRushing);
+    // 엘리베이터에 닿으면 속도선은 바로 거둔다(도장 위에 남지 않게)
+    this.hud.setRush(isRushing && !hasArrived);
     this.stage.rush(isRushing && !REDUCED_MOTION);
 
     this.walked += strode;
@@ -488,12 +493,4 @@ export class Game {
     if (round.isBalking) return "balk";
     return round.isHidden ? "hide" : "walk";
   }
-}
-
-/* ─── 내부 ─────────────────────────── */
-
-// 몇 번째 층의 모양(0 = 5층, 1층 다음은 지하 1층)
-function floorOf(at: number): Floor {
-  const depth = at - FLOORS.length + 1;
-  return FLOORS[at] ?? basement(depth);
 }

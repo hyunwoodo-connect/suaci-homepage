@@ -86,8 +86,9 @@ export class Hero {
     const jump = Math.abs(jumpWave) * 0.22 * this.cheer;
     this.tilt.position.y = BODY_CENTER * crouch + step + jump;
     const shiverPhase = this.time * 55;
-    const shiver = act === "caught" ? Math.sin(shiverPhase) * 0.02 : 0;
-    this.tilt.position.x = shiver;
+    // 들키면 굳어서 떨고, 멈칫 서 있는 동안에는 조마조마 잘게 떤다
+    const tremble = act === "caught" ? 0.02 : 0.012 * this.balk;
+    this.tilt.position.x = Math.sin(shiverPhase) * tremble;
     this.pose(rig, act === "caught");
   }
 

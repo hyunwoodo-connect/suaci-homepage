@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Floor } from "./floors";
 import type { Round, RoundEvent } from "./round";
 import { FLOORS } from "./floors";
-import { BOOST_TOP, CAUGHT_SECONDS, WALK_SPEED, startRound, stepRound } from "./round";
+import { BOOST_TOP, CAUGHT_SECONDS, WALK_SPEED, graceOf, startRound, stepRound } from "./round";
 
 const DT = 1 / 60;
 /** 책상 하나: 1.7초까지 딴 데를 보고, 2.3초부터 3.6초까지 4.4~7.6m 를 본다 */
@@ -88,14 +88,44 @@ describe("stepRound", () => {
     expect(isCaught).toBe(true);
   });
 
-  it("배우는 층에서 누르고만 있는다 → 보는 토막 앞에 멈춰 서고, 들키지도 지나가지도 못한다", () => {
+  it("배우는 층에서 누르고만 있는다 → 보는 토막 앞에 멈춰 서고, 보는 동안에는 들키지도 지나가지도 못한다", () => {
     const round = startRound(LESSON);
-    const types = run(round, true, 12);
+    const types = run(round, true, 3);
     expect(types).toContain("balk");
     expect(types).not.toContain("caught");
     expect(round.isBalking).toBe(true);
     expect(round.isHidden).toBe(false);
     expect(round.s).toBeLessThan(4.4);
+  });
+
+  it("멈춰 선 채 누르고만 있는다 → 눈이 딴 데를 보고 0.6초 지나면 저절로 다시 걷는다(영영 서 있지 않는다)", () => {
+    const round = startRound(LESSON);
+    // 책상은 3.1초부터 딴 데를 본다
+    run(round, true, 3.5);
+    expect(round.isBalking).toBe(true);
+    run(round, true, 0.4);
+    expect(round.isBalking).toBe(false);
+    expect(round.s).toBeGreaterThan(4.1);
+  });
+
+  it("같은 눈에 두 번 들킨다 → 세 번째부터 그 눈이 더 오래 봐준다. 다른 눈은 그대로", () => {
+    const floor: Floor = {
+      ...FLOOR,
+      watchers: [...FLOOR.watchers, { kind: "desk", at: 14, side: 1, offset: 0 }],
+    };
+    const round = startRound(floor);
+    const first = graceOf(round, 0);
+    round.catches[0] = 2;
+    expect(graceOf(round, 0)).toBeGreaterThan(first + 0.2);
+    expect(graceOf(round, 1)).toBe(first);
+    round.catches[0] = 40;
+    expect(graceOf(round, 0)).toBeLessThan(1.5);
+  });
+
+  it("들킨다 → 그 눈의 들킨 횟수가 는다", () => {
+    const round = startRound(FLOOR);
+    run(round, true, 2.6);
+    expect(round.catches).toEqual([1]);
   });
 
   it("멈춰 선 뒤 손을 뗀다 → 상자를 쓰고, 눈이 딴 데를 볼 때 누르면 지나간다", () => {

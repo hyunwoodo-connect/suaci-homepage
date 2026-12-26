@@ -1,19 +1,16 @@
-// 기록: 걸린 시간을 적는 법과, 이 기기에 남은 내 최고(초, 소수 한 자리)
+import { recordText } from "@/lib/game-labels";
+
+// 기록: 이 기기에 남은 내 최고(초, 소수 한 자리)와, 끝 화면에서 그것과 견주는 한 줄. 시간은 결과 화면과 같은 꼴로 적는다("1분 17.3초")
 
 /** 내 최고를 두는 자리 */
 const BEST_KEY = "suaci.clock-out.best";
-
-/** 초 → 화면에 적는 글(예: 64.31 → "64.3초") */
-export function timeText(seconds: number): string {
-  return `${seconds.toFixed(1)}초`;
-}
 
 /** 끝 화면의 기록 한 줄. best: 이번 판을 빼고 지금까지의 최고(없으면 null) */
 export function recordLine(seconds: number, best: number | null): string {
   if (best === null) return "첫 퇴근 기록";
   const gap = best - seconds;
-  if (gap > 0) return `신기록! ${timeText(gap)} 당겼어요`;
-  return `내 최고 ${timeText(best)}`;
+  if (gap > 0) return `신기록! ${recordText(gap)} 당겼어요`;
+  return `내 최고 ${recordText(best)}`;
 }
 
 /** 이 기기에 남은 내 최고. 없거나 못 읽으면 null */

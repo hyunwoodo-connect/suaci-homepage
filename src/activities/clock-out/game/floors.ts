@@ -71,6 +71,12 @@ export function basement(depth: number): Floor {
   return lay({ label: `B${depth}`, tempo, isUneven: true }, list);
 }
 
+/** 몇 번째 층의 모양(0 = 5층, 1층 다음은 지하 1층) */
+export function floorOf(at: number): Floor {
+  const depth = at - FLOORS.length + 1;
+  return FLOORS[at] ?? basement(depth);
+}
+
 /* ─── 내부 ─────────────────────────── */
 
 /** 층의 성격: 이름·박자의 빠르기·배우는 층인가·눈의 박자가 번번이 달라지나 */

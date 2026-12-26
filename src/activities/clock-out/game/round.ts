@@ -22,8 +22,13 @@ const BOOST_SECONDS = 1.1,
 /** 눈에 띄어도 이 시간(초)까지는 봐준다 — 손을 뗀 순간과 화면이 바뀐 순간이 어긋나도 억울하지 않게. 배우는 층은 넉넉히 */
 const GRACE = 0.14,
   LESSON_GRACE = 0.4;
-/** 배우는 층에서 보는 토막 앞 이만큼(m)에 멈춰 선다 */
-const BALK_GAP = 0.3;
+/** 같은 눈에 두 번 들키면 세 번째부터 그 눈이 봐준다: 들킨 횟수가 이것을 넘을 때마다 유예가 이만큼(초)씩 는다(가장 길 때까지) — 못 배우는 사람도 지나간다 */
+const MERCY_AFTER = 1,
+  MERCY_STEP = 0.3,
+  MERCY_MOST = 1.2;
+/** 배우는 층에서 보는 토막 앞 이만큼(m)에 멈춰 선다. 눈이 딴 데를 보고 이만큼(초) 지나면 누르고만 있어도 다시 걷는다 */
+const BALK_GAP = 0.3,
+  BALK_PATIENCE = 0.6;
 /** 들킨 뒤 다시 걸을 때까지(초) */
 export const CAUGHT_SECONDS = 1.15;
 
@@ -50,8 +55,12 @@ export interface Round {
   boostRate: number;
   /** 들키지 않고 이어 온 아슬아슬의 수 — 층이 바뀌어도 이어진다 */
   chain: number;
-  /** 배우는 층에서 보는 토막 앞에 멈춰 섰다(상자 없이 서 있다). 손을 떼면 풀린다 */
+  /** 배우는 층에서 보는 토막 앞에 멈춰 섰다(상자 없이 서 있다). 손을 떼거나, 눈이 딴 데를 보고 잠깐 지나면 풀린다 */
   isBalking: boolean;
+  /** 멈춰 선 채로 앞이 비어 있은 시간(초) */
+  clearFor: number;
+  /** 눈마다 이 층에서 들킨 횟수(floor.watchers 와 같은 차례) */
+  catches: number[];
   /** 눈에 띈 채로 지난 시간(초) */
   seenFor: number;
   /** 들킨 뒤 남은 시간(초) */
@@ -75,6 +84,8 @@ export function startRound(floor: Floor, chain = 0): Round {
     boostRate: BOOST_RATE,
     chain,
     isBalking: false,
+    clearFor: 0,
+    catches: floor.watchers.map(() => 0),
     seenFor: 0,
     caughtLeft: 0,
     mustRelease: false,
@@ -116,6 +127,7 @@ export function stepRound(round: Round, isHeld: boolean, dt: number): RoundEvent
   }
   if (round.isHidden) hide(round, before, dt, events);
   else if (isWalking) walk(round, dt, events);
+  else wait(round, dt);
   return events;
 }
 
@@ -149,6 +161,7 @@ function walk(round: Round, dt: number, events: RoundEvent[]) {
   if (stop !== null) {
     round.s = stop;
     round.isBalking = true;
+    round.clearFor = 0;
     round.seenFor = 0;
     events.push({ type: "balk" });
     return;
@@ -162,13 +175,31 @@ function walk(round: Round, dt: number, events: RoundEvent[]) {
   }
   const watcher = round.gazes.findIndex((gaze) => isSeeing(gaze, round.s));
   round.seenFor = watcher < 0 ? 0 : round.seenFor + dt;
-  const grace = round.floor.isLesson ? LESSON_GRACE : GRACE;
-  if (round.seenFor <= grace) return;
+  if (watcher < 0 || round.seenFor <= graceOf(round, watcher)) return;
+  round.catches[watcher] += 1;
   round.mode = "caught";
   round.caughtLeft = CAUGHT_SECONDS;
   round.boost = 0;
   round.chain = 0;
   events.push({ type: "caught", watcher });
+}
+
+/** 그 눈이 봐주는 시간(초): 여러 번 들킨 눈일수록 길다 */
+export function graceOf(round: Round, watcher: number): number {
+  const base = round.floor.isLesson ? LESSON_GRACE : GRACE;
+  const over = round.catches[watcher] - MERCY_AFTER,
+    more = Math.max(0, over) * MERCY_STEP;
+  return base + Math.min(MERCY_MOST, more);
+}
+
+// 멈춰 선 동안: 앞의 눈이 딴 데를 보고 잠깐 지나면 저절로 풀린다(누르고만 있는 사람이 영영 서 있지 않게)
+function wait(round: Round, dt: number) {
+  const step = round.s + 0.01;
+  const isBlocked = balkAt(round, step) !== null;
+  round.clearFor = isBlocked ? 0 : round.clearFor + dt;
+  if (round.clearFor < BALK_PATIENCE) return;
+  round.isBalking = false;
+  round.clearFor = 0;
 }
 
 // 배우는 층: 눈이 보거나 보려는 토막으로 막 들어서려 하면 그 앞에 멈춰 설 자리(m). 아니면 null

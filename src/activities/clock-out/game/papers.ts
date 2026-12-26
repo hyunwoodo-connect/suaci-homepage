@@ -1,6 +1,15 @@
 import * as THREE from "three";
 
+import { INK, LIME } from "@/lib/game-kit/theme";
+
 // 흩날리는 종이: 들키면 서류가 쏟아지고, 아슬아슬하게 숨거나 도장을 찍으면 라임 조각이 튄다. 조각들을 한 번에 그린다(InstancedMesh)
+
+/** 흩날리는 조각의 색: 들킨 서류 */
+export const WHITE: readonly string[] = ["#ffffff"];
+/** 아슬아슬하게 숨었을 때 */
+export const LIME_ONLY: readonly string[] = [LIME];
+/** 마지막 도장의 꽃가루 */
+export const CONFETTI: readonly string[] = [LIME, "#ffffff", INK];
 
 /** 한 번에 날 수 있는 조각 수 */
 const MAX = 96;
