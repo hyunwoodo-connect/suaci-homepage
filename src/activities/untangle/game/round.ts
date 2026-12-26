@@ -413,6 +413,8 @@ function solve(round: Round) {
 
 // 고양이: 발을 내밀어 예고하고, 그때까지 못 풀었으면 구슬을 친다
 function prowl(round: Round) {
+  // 다 풀린 줄은 치지 않는다
+  if (round.crossings === 0) return;
   if (round.cat === "wait" && round.stageTime >= CAT_TELL_AT) {
     round.cat = "tell";
     round.events.push({ type: "tell" });

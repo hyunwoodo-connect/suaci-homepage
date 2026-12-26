@@ -36,6 +36,8 @@ const TUCK_AT = 0.7,
   SHOWN_SECONDS = 2.2;
 /** 꼬인 것이 나오고 이만큼 지나면(초) 처음 깬 사람도 눌러서 넘길 수 있다 — 한 줄을 읽을 틈은 준다 */
 const SKIP_AFTER = 0.6;
+/** 깬 순간부터 이만큼(초)은 아무도 넘기지 못한다 */
+const SKIP_FROM = 0.8;
 /** 낮은 화면에서 끝의 한 줄이 뜰 때 카메라가 물러나는 정도(lean 의 값, 음수가 뒤) */
 const LOW_BACK = -4;
 /** 빙빙 돌리는 손짓이 그리는 원의 반지름(px) · 이만큼 감으면 손짓을 거둔다(바퀴) */
@@ -232,7 +234,7 @@ export class Game {
       const seconds = (performance.now() - this.startedAt) / 1000;
       this.hud.frame.setClock(seconds);
     }
-    this.paint(dt);
+    this.paint(dt, isWaiting);
   }
 
   // 손길이 왔다. 판을 만져도 되면 true
@@ -356,8 +358,10 @@ export class Game {
   }
 
   // 끝 연출을 눌러 넘긴다: 한 번 누르면 끝 화면, 또 누르면 박스로.
-  // 깬 적 있는 사람은 언제든, 처음 깬 사람은 꼬인 것이 나와 한 줄을 읽을 틈이 지난 뒤부터
+  // 깬 적 있는 사람은 거의 바로, 처음 깬 사람은 꼬인 것이 나와 한 줄을 읽을 틈이 지난 뒤부터
   private skip() {
+    // 감던 손이 깬 직후에 다시 닿은 것은 넘기는 손짓이 아니다
+    if (this.phaseTime < SKIP_FROM) return;
     const isRead = this.endStep >= 2 && this.phaseTime > POP_AT + SKIP_AFTER;
     if ((!this.canSkip && !isRead) || this.endStep >= 4) return;
     if (this.endStep < 2) {
@@ -376,10 +380,12 @@ export class Game {
   }
 
   // 판정의 결과를 화면으로
-  private paint(dt: number) {
+  private paint(dt: number, isWaiting: boolean) {
     const { round, hero } = this;
     this.feel.update(dt);
-    this.strings.update(round, dt);
+    // 덮여 있는 동안은 구슬도 떨어지지 않는다
+    const spillDt = isWaiting ? 0 : dt;
+    this.strings.update(round, spillDt);
     const isWinding = round.phase === "wind" || round.phase === "done",
       intro = isWinding && this.isGoalOn ? this.windTime() : -1;
     this.coil.update(dt, round.wound, intro);

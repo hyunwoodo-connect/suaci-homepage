@@ -10,11 +10,18 @@ export function showHint(round: Round) {
   const { beads, homes } = round;
   const due = fewestToRestore(round.knot, homes, beads);
   if (due.length === 0) return;
-  const isOpen = (bead: number) =>
-    beads.every(
-      (other, i) => i === bead || gapOf(other.x, other.y, homes[bead].x, homes[bead].y) >= BEAD_GAP,
-    );
-  const bead = due.find(isOpen) ?? due[0];
+  const isSitting = (other: number, home: number) => {
+    const { x, y } = beads[other],
+      spot = homes[home];
+    return other !== home && gapOf(x, y, spot.x, spot.y) < BEAD_GAP;
+  };
+  const isOpen = (home: number) => !beads.some((_, other) => isSitting(other, home));
+  // 갈 자리가 모두 막혔으면 막고 앉은 구슬부터 제자리로 — 막힌 자리를 가리키면 놓을 때마다 밀려난다
+  const sitter = beads.findIndex(
+    (_, other) => isOpen(other) && due.some((home) => isSitting(other, home)),
+  );
+  const blocked = sitter >= 0 ? sitter : due[0];
+  const bead = due.find(isOpen) ?? blocked;
   round.hint = { bead, x: homes[bead].x, y: homes[bead].y, isPlaced: false, age: 0 };
   // 한 번 막혔던 줄에서는 다음 반짝임이 조금 일찍 온다
   round.hintAt = Math.min(round.hintAt, HINT_NEXT);
