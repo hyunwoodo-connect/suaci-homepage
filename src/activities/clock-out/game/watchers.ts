@@ -13,7 +13,7 @@ import { WALL_X } from "./office";
 // 예고 동안에는 그 자리가 눈에서부터 옅게 자라 나온다
 
 /** 짙은 자리의 진하기: 예고·보는 중·들킨 순간 */
-const TELL_ALPHA = 0.16,
+const TELL_ALPHA = 0.25,
   LOOK_ALPHA = 0.42,
   CAUGHT_ALPHA = 0.72;
 /** 짙은 자리가 뜨는 높이(m) — 바닥과 겹쳐 깜빡이지 않게 */
@@ -79,7 +79,7 @@ function createDesk(kit: OfficeKit, w: Watcher): WatcherView {
       const fidget = gaze.state === "tell" ? 0.16 + Math.sin(fast) * 0.05 : 0;
       const typing = gaze.state === "rest" ? Math.sin(slow) * 0.015 : 0;
       worker.rotation.y = toWall + (Math.PI * turned + fidget + typing) * w.side;
-      worker.position.y = Math.abs(typing) * 0.6;
+      worker.position.y = Math.abs(typing) * 0.6 + startle(isCaught, clock);
       shade.wedge(chairX, w, gaze, isCaught);
     },
     dispose: () => shade.dispose(),
@@ -106,7 +106,8 @@ function createDoor(kit: OfficeKit, w: Watcher): WatcherView {
   const inside = WALL_X + 0.5,
     outside = 1.95;
   let open = 0,
-    out = 0;
+    out = 0,
+    clock = 0;
   const eyeX = w.side * (WALL_X - 0.05),
     mouthX = w.side * outside;
   const mouth = new THREE.Vector3(mouthX, 1.95, -w.at);
@@ -114,6 +115,7 @@ function createDoor(kit: OfficeKit, w: Watcher): WatcherView {
     root,
     mouth,
     update(gaze, _time, dt, isCaught) {
+      clock += dt;
       const isLooking = gaze.state === "look" || isCaught;
       const isOpen = isLooking || gaze.state === "tell";
       open += (Number(isOpen) - open) * ease(10, dt);
@@ -123,7 +125,8 @@ function createDoor(kit: OfficeKit, w: Watcher): WatcherView {
       boss.visible = out > 0.05;
       const bossX = w.side * (inside + (outside - inside) * out),
         sway = out * Math.PI;
-      boss.position.set(bossX, 0, -w.at);
+      const hop = startle(isCaught, clock);
+      boss.position.set(bossX, hop, -w.at);
       boss.rotation.z = Math.sin(sway) * 0.12 * w.side;
       shade.wedge(eyeX, w, gaze, isCaught);
     },
@@ -140,13 +143,16 @@ function createPatrol(kit: OfficeKit, w: Watcher): WatcherView {
   root.add(shade.mesh);
   const lane = w.side * PATROL_X;
   const mouth = new THREE.Vector3(lane, 1.95, 0);
+  let clock = 0;
   return {
     root,
     mouth,
-    update(gaze, time, _dt, isCaught) {
+    update(gaze, time, dt, isCaught) {
+      clock += dt;
       const { s, facing, turn } = patrolAt(w, time);
       const away = facing === 1 ? Math.PI : 0;
       boss.rotation.y = away + turn * Math.PI;
+      if (isCaught) boss.position.y = startle(true, clock);
       if (!isCaught) {
         const phase = s * 5,
           waddle = Math.sin(phase);
@@ -155,7 +161,11 @@ function createPatrol(kit: OfficeKit, w: Watcher): WatcherView {
         mouth.z = -s;
         boss.rotation.z = waddle * 0.09;
       }
-      shade.ahead(w.side, s, facing, gaze, isCaught);
+      // 돌아서는 동안에는 돌아설 쪽의 자리가 옅게 자라 나온다
+      const isTurning = gaze.state === "tell",
+        ahead = isTurning ? -facing : facing,
+        grown = isTurning ? gaze.ratio : 1;
+      shade.ahead({ side: w.side, s, facing: ahead, grown }, gaze, isCaught);
     },
     dispose: () => shade.dispose(),
   };
@@ -198,6 +208,22 @@ function createCamera(kit: OfficeKit, w: Watcher): WatcherView {
       lensGeometry.dispose();
     },
   };
+}
+
+/** 오가는 사람의 자리: 걷는 벽 쪽(side)·선 자리(s)·자리가 뻗는 쪽(facing)·자란 정도(grown, 0..1) */
+interface Stride {
+  side: number;
+  s: number;
+  facing: number;
+  grown: number;
+}
+
+// 들킨 순간 본 사람이 깜짝 놀라 폴짝폴짝 뛴다(높이 m)
+function startle(isCaught: boolean, clock: number): number {
+  if (!isCaught) return 0;
+  const phase = clock * 13,
+    wave = Math.sin(phase);
+  return Math.abs(wave) * 0.16;
 }
 
 /** 짙은 자리의 꼭짓점 수(부채로 채운다 — 동그라미까지 그릴 만큼) */
@@ -262,10 +288,11 @@ function createShade() {
       ]);
     },
     /** 걷는 사람 앞의 자리: 발 앞에서 시작해 먼 끝이 가로로 잘린다 */
-    ahead(side: number, s: number, facing: number, gaze: Gaze, isCaught: boolean) {
+    ahead({ side, s, facing, grown }: Stride, gaze: Gaze, isCaught: boolean) {
       ink(gaze, isCaught);
       const near = facing === 1 ? gaze.from : gaze.to,
-        far = facing === 1 ? gaze.to : gaze.from;
+        end = facing === 1 ? gaze.to : gaze.from,
+        far = near + (end - near) * grown;
       const eye = side * PATROL_X;
       // 발에서 뻗은 선이 가운데 줄을 near 에서 지나 건너편까지
       const reach = 1.9;

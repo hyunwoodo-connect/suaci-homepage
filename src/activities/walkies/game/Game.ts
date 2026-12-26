@@ -3,31 +3,36 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import { fetchCast } from "@/lib/game-kit/fetch";
+import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
+import { recordLine, recordText } from "@/lib/game-labels";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { WALKIES_GOAL } from "../goal";
+import type { Phase } from "./acting";
+import { actOf, isStanding, shotOf } from "./acting";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { createWorldUniforms } from "./bend";
 import { Bits } from "./bits";
 import { Controls } from "./controls";
 import type { Thing } from "./course";
+import { LESSON_END } from "./course";
+import { buzz } from "./device";
 import { Dog } from "./dog";
 import * as FX from "./effects";
-import { walkNote } from "./farewell";
+import { waitingLine, walkNote } from "./farewell";
 import { Ground } from "./ground";
 import { planDog } from "./guide";
-import type { HeroAct } from "./hero";
 import { Hero } from "./hero";
 import { Hud } from "./hud";
 import { Leash } from "./leash";
 import { countDown, wave } from "./motion";
 import { DOG_LEAD, laneX, sectionAt } from "./rules";
 import type { Run, RunEvent } from "./run";
-import { DOWN_SECONDS, command, fillCourse, startRun, stepRun, sweepAhead } from "./run";
+import { DOWN_SECONDS, coastRun, comboRatio, command, fillCourse, startRun } from "./run";
+import { stepRun, sweepAhead } from "./run";
 import { Scenery } from "./scenery";
 import { Sky } from "./sky";
-import type { ShotName } from "./stage";
 import { Stage } from "./stage";
 import type { Move } from "./swipe";
 import { RoadThings } from "./things";
@@ -45,22 +50,12 @@ const SCALE: readonly number[] = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
 /** 다 모으고 카메라를 보는 쪽(라디안) */
 const POSE_FACING = REDUCED_MOTION ? 0.42 : 2.15;
 /** 다 모으면 앞을 이만큼 비운다(m) — 카메라가 앞에 선다 */
-const FINALE_ROOM = 20;
+const FINALE_ROOM = 20,
+  FINALE_NEAR = 11;
 /** 줄을 바꿀 때 카메라가 따라가는 만큼(1 이면 사람이 늘 가운데) */
 const TRACK = 0.62;
-/** 첫 안내가 떠 있는 길이(m) */
-const TIP_UNTIL = 62;
-/** 넘어졌을 때 강아지가 하는 말 */
-const WAITING_LINES: readonly string[] = [
-  "왜 누워 있어?",
-  "안 와?",
-  "거기 뭐 있어?",
-  "벌써 쉬어?",
-  "나 아직 멀었는데",
-];
-
-/** 무엇을 하는 중: 첫 손길 기다리기 · 놀기 · 끝 화면 */
-type Phase = "ready" | "play" | "ending";
+/** 넘어진 순간 화면이 멎는 시간(초), 다 모은 순간 잠깐 느려지는 시간(초)과 그 빠르기 */
+const [HITSTOP, SLOW_SECONDS, SLOW_PACE] = [0.07, 0.3, 0.35];
 
 /** 산책 갈 사람? */
 export class Game {
@@ -88,11 +83,16 @@ export class Game {
   private isFinished = false;
   private dogX = 0;
   private puffAt = 0;
-  private line = WAITING_LINES[0];
+  private line = "";
+  /** 이번 판 전의 내 최고 기록(초) */
+  private best: number | undefined;
+  private hold = 0;
   private raf = 0;
   private last = 0;
   private stopped = false;
   private readonly mouth = new THREE.Vector3();
+  private lead = DOG_LEAD;
+  private heroSway = -0.35;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -111,6 +111,7 @@ export class Game {
       canvas,
       () => this.begin(),
       (move) => this.obey(move),
+      () => this.poke(),
     );
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
@@ -185,7 +186,8 @@ export class Game {
       elapsed = Math.max(0, waited) / 1000;
     this.last = now;
     const dt = Math.min(MAX_STEP, elapsed);
-    this.update(dt);
+    this.hold = countDown(this.hold, elapsed);
+    if (this.hold === 0) this.update(dt);
     this.stage.render();
   };
 
@@ -198,8 +200,10 @@ export class Game {
 
   // 새 길을 깔고 출발선에 선다
   private setOut(goal: number) {
-    this.run = startRun(Math.random, goal);
+    const isNew = this.host.best() === undefined;
+    this.run = startRun(Math.random, goal, isNew);
     this.startedAt = null;
+    this.hud.coach.reset(isNew);
     this.dogX = 0.8;
     this.heroSway = -0.35;
     this.things.reset();
@@ -209,6 +213,7 @@ export class Game {
     const laid = fillCourse(this.run);
     for (const event of laid) this.react(event);
     this.hud.setBalls(0, goal);
+    this.hud.pop(false, 0);
     this.hud.frame.setClock(0);
     this.hud.frame.showTip(true);
     this.go("ready");
@@ -232,16 +237,26 @@ export class Game {
     for (const event of events) this.react(event);
   }
 
-  private update(dt: number) {
+  // 밀지 않고 톡 치기만 했다: 강아지가 줄을 한 번 당기고, 손 그림이 지금 할 손짓을 보여 준다
+  private poke() {
+    if (this.phase !== "play" || this.phaseTime < 0.4 || this.run.down > 0) return;
+    this.hud.coach.poke(this.run);
+    this.leash.tug(0.35);
+    this.sounds.play("dash", 1.4);
+  }
+
+  private update(frame: number) {
     const { hero, run } = this;
     if (!hero) return;
-    this.phaseTime += dt;
+    this.phaseTime += frame;
+    const isSlow = this.phase === "ending" && this.phaseTime < SLOW_SECONDS && !REDUCED_MOTION,
+      dt = isSlow ? frame * SLOW_PACE : frame;
     this.world.uTime.value += dt;
     const before = run.s;
     if (this.phase === "play") {
       const events = stepRun(run, dt);
       for (const event of events) this.react(event);
-    } else if (this.phase === "ending") this.coast(dt);
+    } else if (this.phase === "ending") coastRun(run, dt);
     if (this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
       this.hud.frame.setClock(seconds);
@@ -249,20 +264,6 @@ export class Game {
     if (this.phase === "ending") this.end();
     const moved = run.s - before;
     this.paint(hero, moved, dt);
-  }
-
-  // 다 모으면 강아지가 미끄러지며 선다
-  private coast(dt: number) {
-    const { run } = this;
-    run.speed *= 1 - ease(4.5, dt);
-    if (run.speed < 0.25) run.speed = 0;
-    run.s += run.speed * dt;
-    run.x += (laneX(run.lane) - run.x) * ease(6, dt);
-    const drop = 5 * dt;
-    run.y = countDown(run.y, drop);
-    run.duck = 0;
-    run.turbo = 0;
-    run.down = 0;
   }
 
   private react(event: RunEvent) {
@@ -296,6 +297,7 @@ export class Game {
         this.tumble(event.thing, event.lost);
         break;
       case "up":
+      case "yank":
         sounds.play("bark", rate);
         this.leash.tug(1);
         this.puff(FX.LAUNCH, 0);
@@ -342,7 +344,9 @@ export class Game {
     this.sounds.play("ball", pitch);
     this.burst(thing, thing.y, FX.POP);
     this.hud.setBalls(this.run.balls, this.run.goal);
-    this.hud.pop(true);
+    const pace = comboRatio(combo);
+    this.hud.pop(true, pace);
+    buzz(8);
   }
 
   private tumble(thing: Thing, lost: number) {
@@ -353,8 +357,10 @@ export class Game {
     this.puff(FX.CRASH, 0.4);
     if (lost > 0) this.puff({ ...FX.DROPPED, count: lost }, 0.8);
     this.hud.setBalls(this.run.balls, this.run.goal);
-    this.hud.pop(false);
-    this.line = WAITING_LINES[(this.run.hits - 1) % WAITING_LINES.length];
+    this.hud.pop(false, 0);
+    this.line = waitingLine(this.run.hits);
+    buzz(30);
+    if (!REDUCED_MOTION) this.hold = HITSTOP;
   }
 
   /** 사람의 발치에서 */
@@ -375,10 +381,11 @@ export class Game {
 
   private finish(run: Run) {
     const started = this.startedAt ?? performance.now();
-    const elapsed = performance.now() - started,
-      tenths = elapsed / 100;
+    const elapsed = performance.now() - started;
     this.startedAt = null;
-    this.clearSeconds = Math.round(tenths) / 10;
+    this.clearSeconds = recordSeconds(elapsed);
+    // 알리기 전에 읽는다 — 알리고 나면 이번 기록이 곧 최고다
+    this.best = this.host.best();
     this.hud.frame.setClock(this.clearSeconds);
     this.hud.frame.showTip(false);
     this.host.onClear({ seconds: this.clearSeconds });
@@ -387,9 +394,13 @@ export class Game {
     run.lane = 1;
     const swept = sweepAhead(run, FINALE_ROOM);
     for (const thing of swept) {
+      // 앞에 와 서는 카메라와 사람 사이의 것은 날리지 않고 터뜨린다 — 날아가며 화면을 가린다
+      const isSolid = thing.kind !== "ball" && thing.kind !== "puddle",
+        isNear = thing.s - run.s < FINALE_NEAR && !REDUCED_MOTION;
       if (thing.kind === "pigeons") this.things.scatter(thing);
-      else if (thing.kind === "ball" || thing.kind === "puddle") this.things.remove(thing);
+      else if (!isSolid || isNear) this.things.remove(thing);
       else this.things.knock(thing, 1.6);
+      if (isSolid && isNear && thing.kind !== "pigeons") this.burst(thing, 0.7, FX.SPLINTER);
     }
     this.sounds.play("win");
     const confettiZ = -run.s - 1.5;
@@ -400,8 +411,10 @@ export class Game {
     if (!this.isEndingShown && this.phaseTime > ENDING_AFTER) {
       this.isEndingShown = true;
       const { s: meters, hits } = this.run;
-      const note = walkNote({ seconds: this.clearSeconds, meters, hits });
-      this.hud.frame.showEnding(note, "집엔 언제 가?");
+      const note = walkNote({ seconds: this.clearSeconds, meters, hits }),
+        title = recordText(this.clearSeconds),
+        line = recordLine(this.clearSeconds, this.best) ?? "";
+      this.hud.frame.showEnding(note, title, undefined, line);
       this.sounds.play("bark", 0.95);
     }
     if (this.isFinished || this.phaseTime < ENDING_AFTER + ENDING_SECONDS) return;
@@ -414,15 +427,18 @@ export class Game {
     const { run, dog, world, phase } = this;
     const isTurbo = run.turbo > 0,
       isDown = run.down > 0,
-      isWaiting = phase === "ready" || isDown || (phase === "ending" && run.speed < 1.6);
+      isHeld = phase === "play" && isStanding(run),
+      isWaiting = phase === "ready" || isDown || isHeld || (phase === "ending" && run.speed < 1.6);
     const time = world.uTime.value;
     // 강아지와 사람이 서로 반대로 흔들려 한 줄로 겹치지 않는다
     const weave = phase === "play" && !isDown ? wave(time, 1.25) : 0;
     // 기다릴 때는 옆으로 비켜서서 사람 어깨 너머로 얼굴을 보인다
     const away = run.lane === 2 ? -1 : 1;
-    const step = isWaiting ? 0.8 * away : (isTurbo ? -0.45 : -0.36) - weave * 0.14;
+    const step = isWaiting ? 0.8 * away : (isTurbo ? -0.45 : -0.4) - weave * 0.14;
+    // 달릴 때 사람은 판정의 자리(run.x)에서 거의 벗어나지 않는다 — 보이는 대로 부딪힌다
     const dogWanted = laneX(run.lane) + step,
-      sway = isWaiting ? -0.35 * away : (isTurbo ? 0.45 : 0.3) + weave * 0.14;
+      aside = isHeld ? 0 : -0.35 * away,
+      sway = isWaiting ? aside : (isTurbo ? 0.2 : 0.14) + weave * 0.06;
     this.heroSway += (sway - this.heroSway) * ease(8, dt);
     const heroX = run.x + this.heroSway;
     this.dogX += (dogWanted - this.dogX) * ease(16, dt);
@@ -440,7 +456,7 @@ export class Game {
     dog.update({ dt, moved, s: dogS, x: dogX, gaze, isTurbo, isLow });
 
     const fallen = isDown ? DOWN_SECONDS - run.down : null;
-    const act = this.actOf();
+    const act = actOf(phase, run);
     hero.update({ dt, act, moved, s: run.s, x: heroX, y: run.y, facing, fallen });
     const slack = isWaiting ? 0.8 : act === "drag" ? 0.12 : 0;
     this.leash.update(hero.grip, dog.collar, slack, dt);
@@ -449,10 +465,15 @@ export class Game {
     this.things.update(dt);
     this.scenery.update(run.s);
     if (phase === "ending") this.scenery.clearNear(this.stage.camera.position);
-    this.ground.follow(run.s);
-    this.bits.update(run.s, run.speed, isTurbo, dt);
-    const shot = this.shotOf(),
-      gap = laneX(run.lane) - run.x,
+    const laneAt = laneX(run.lane),
+      pace = phase === "play" && !isDown ? comboRatio(run.combo) : 0,
+      wind = isTurbo ? 1 : pace * 0.5;
+    this.ground.follow(run.x, run.s, laneAt, dt);
+    this.bits.update(run.s, run.speed, wind, dt);
+    // 오래 서 있으면 강아지가 한 번씩 짖고 줄을 당긴다
+    if (this.hud.coach.update(dt, phase, run)) this.react({ type: "up" });
+    const shot = shotOf(phase, run),
+      gap = laneAt - run.x,
       hurry = gap * 20,
       drift = THREE.MathUtils.clamp(hurry, -8, 8);
     // 서 있을 때는 강아지와 사람을 같이, 달릴 때는 길을 넓게 담는다
@@ -466,35 +487,15 @@ export class Game {
     this.mouth.set(bubbleX, 1.25, -dogS);
     const spoken = isSaying ? this.stage.project(this.mouth) : null;
     this.hud.say(this.line, spoken);
-    if (phase === "play" && run.goal !== null) this.hud.frame.showTip(run.s < TIP_UNTIL);
+    if (phase === "play" && run.goal !== null) this.hud.frame.showTip(run.s < LESSON_END);
   }
 
-  private lead = DOG_LEAD;
-  private heroSway = -0.35;
-
-  private kickDust(moved: number, act: HeroAct) {
+  private kickDust(moved: number, act: ReturnType<typeof actOf>) {
     this.puffAt += moved;
     if (this.puffAt < 1.1 || (act !== "drag" && act !== "slide")) return;
     this.puffAt = 0;
     const isOnGrass = sectionAt(this.run.s) === "park";
     const dust = this.run.wet > 0 ? FX.SPRAY : isOnGrass ? FX.PETAL_DUST : FX.DUST;
     this.puff(dust, 0.06);
-  }
-
-  private shotOf(): ShotName {
-    if (this.phase === "ready") return "wait";
-    if (this.phase === "ending") return REDUCED_MOTION ? "fallen" : "finale";
-    if (this.run.down > 0) return "fallen";
-    return this.run.turbo > 0 ? "turbo" : "run";
-  }
-
-  private actOf(): HeroAct {
-    const { run, phase } = this;
-    if (phase === "ready") return "wait";
-    if (phase === "ending") return run.speed < 3 ? "cheer" : "drag";
-    if (run.down > 0) return "sit";
-    if (run.turbo > 0) return "fly";
-    if (run.y > 0.02) return "kite";
-    return run.duck > 0 ? "slide" : "drag";
   }
 }

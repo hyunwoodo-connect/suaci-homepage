@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 
 import { getActivity } from "@/activities";
+import CardStatus from "@/components/events/CardStatus";
 import ClearMark from "@/components/events/ClearMark";
 import PhaseTag from "@/components/events/PhaseTag";
 import { REFRESH_PATH } from "@/constants/site";
@@ -57,7 +58,7 @@ export default function EventCard({ event }: EventCardProps) {
               {card.title}
             </h2>
             {card.summary ? <p className="store-lead">{card.summary}</p> : null}
-            {reward ? <p className="num m-0 mt-[10px] text-[14px] text-grey">{reward}</p> : null}
+            <CardStatus eventId={eventId} reward={reward} />
           </div>
           <svg
             aria-hidden="true"

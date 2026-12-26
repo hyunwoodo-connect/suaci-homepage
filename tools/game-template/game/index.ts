@@ -1,4 +1,5 @@
 import type { GameHost, RunningGame } from "@/activities/game";
+import { recordSeconds } from "@/lib/game-kit/frame";
 
 // 가장 작은 게임: 화면에 뜬 점을 다섯 번 누르면 깬다. 이 파일을 게임으로 갈아 끼운다.
 // 지킬 것은 셋 — ① 받을 것을 다 받으면 onProgress(1), 받지 못하면 onFail() ② 시계를 켜는 순간 onRound, 깬 순간 onClear, 연출이 끝나면 onFinished ③ stop 에서 만든 것을 모두 치운다
@@ -56,8 +57,10 @@ export function start(canvas: HTMLCanvasElement, host: GameHost): RunningGame {
     draw();
     if (isGoalOn && hits === GOAL) {
       isGoalOn = false;
-      const elapsed = performance.now() - (startedAt ?? performance.now());
-      host.onClear({ seconds: Math.round(elapsed / 100) / 10 });
+      const started = startedAt ?? performance.now(),
+        elapsed = performance.now() - started,
+        seconds = recordSeconds(elapsed);
+      host.onClear({ seconds });
       celebrate = setTimeout(() => host.onFinished(), CELEBRATE_MS);
     }
   };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { walkNote } from "./farewell";
+import { waitingLine, walkNote } from "./farewell";
 
 describe("walkNote", () => {
   it("한 번도 안 넘어졌다 → 산책한 만큼 끌려갔다", () => {
@@ -14,5 +14,12 @@ describe("walkNote", () => {
   it("넘어진 수에 따라 → 다른 말", () => {
     const notes = [1, 2, 5, 9].map((hits) => walkNote({ seconds: 80, meters: 800, hits }));
     expect(new Set(notes).size).toBe(4);
+  });
+});
+
+describe("waitingLine", () => {
+  it("넘어질 때마다 → 다른 말, 다 쓰면 처음부터", () => {
+    expect(waitingLine(1)).not.toBe(waitingLine(2));
+    expect(waitingLine(6)).toBe(waitingLine(1));
   });
 });

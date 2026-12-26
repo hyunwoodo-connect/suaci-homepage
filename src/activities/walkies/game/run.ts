@@ -1,5 +1,7 @@
+import { ease } from "@/lib/avatar/motion";
+
 import type { Course, Thing } from "./course";
-import { createCourse, isBlock, layCourse } from "./course";
+import { createCourse, isBlock, layCourse, setBack } from "./course";
 import { countDown } from "./motion";
 import { DOG_LEAD, LANES, LANE_WIDTH, laneX } from "./rules";
 import type { Move } from "./swipe";
@@ -12,7 +14,7 @@ export type RunEvent =
   | { type: "ball"; thing: Thing; combo: number }
   | { type: "hit"; thing: Thing; lost: number }
   | { type: "lane"; side: number }
-  | { type: "jump" | "duck" | "land" | "up" | "turboEnd" | "clear" };
+  | { type: "jump" | "duck" | "land" | "up" | "yank" | "turboEnd" | "clear" };
 
 /** 산책 한 판 */
 export interface Run {
@@ -38,6 +40,10 @@ export interface Run {
   /** 땅에 닿으면 하려고 미리 눌러 둔 것과 그 남은 시간 */
   queued: "up" | "down" | null;
   queuedFor: number;
+  /** 넘어져 있는 동안 민 쪽(-1·0·1) — 일어나면서 그리로 간다 */
+  turn: number;
+  /** 배우는 줄 앞에서 강아지가 기다려 주는 중 */
+  isHeld: boolean;
   balls: number;
   /** 부딪히지 않고 이어 주운 수 */
   combo: number;
@@ -47,9 +53,17 @@ export interface Run {
 }
 
 /** 처음 빠르기와 초마다 붙는 빠르기, 가장 빠를 때(m/초) */
-const START_SPEED = 9.5,
-  SPEED_GAIN = 0.055,
-  TOP_SPEED = 13.5;
+const START_SPEED = 8.6,
+  SPEED_GAIN = 0.05,
+  TOP_SPEED = 10.8;
+/** 안 넘어지고 이어 주운 공 하나에 붙는 빠르기와 그 끝(m/초) — 잘하는 사람의 기록이 여기서 벌어진다 */
+const COMBO_GAIN = 0.3,
+  COMBO_TOP = 3.6;
+/** 배우는 줄: 이보다 코앞이면 세우지 않는다(m)·할 일을 안 하면 이만큼 앞에서 선다(m)·서는 세기(초당)·이 밑이면 기다리는 중(m/초) */
+const TOO_CLOSE = 0.7,
+  STOP_GAP = 3,
+  BRAKE = 4.5,
+  HELD_BELOW = 5;
 /** 다시 빨라지는 정도(m/초²)·일어나 끌려가기 시작하는 빠르기 */
 const PULL = 11,
   RESUME_SPEED = 3;
@@ -71,6 +85,10 @@ const SIDE_SPEED = 10.5;
 const QUEUE_SECONDS = 0.22;
 const GRACE_SECONDS = 1.1,
   WET_SECONDS = 0.7;
+/** 이만큼 넘어진 뒤부터 한 번에 이만큼씩(초), 이 횟수까지 더 봐준다 */
+const MERCY_AFTER = 3,
+  MERCY_SECONDS = 0.55,
+  MERCY_HITS = 7;
 /** 부딪히면 떨어뜨리는 공 */
 const DROP = 2;
 /** 칸의 가운데에서 이만큼 안이면 닿는다(m) — 칸의 반보다 작아 비키다 스친 것은 봐준다 */
@@ -87,10 +105,10 @@ const LOOK_AHEAD = 78,
 /** 한 번에 셈하는 길이(초) — 느린 기기에서도 얇은 것을 뚫고 지나가지 않게 */
 const SLICE = 1 / 90;
 
-/** 새 판 */
-export function startRun(rand: () => number, goal: number | null): Run {
+/** 새 판. isLearning: 아직 못 깬 사람 — 처음 네 줄에서 기다려 주고 넘어뜨리지 않는다(깬 적 있으면 처음부터 제 빠르기로 달린다) */
+export function startRun(rand: () => number, goal: number | null, isLearning = false): Run {
   return {
-    course: createCourse(rand),
+    course: createCourse(rand, isLearning),
     things: [],
     time: 0,
     s: 0,
@@ -106,6 +124,8 @@ export function startRun(rand: () => number, goal: number | null): Run {
     wet: 0,
     queued: null,
     queuedFor: 0,
+    turn: 0,
+    isHeld: false,
     balls: 0,
     combo: 0,
     hits: 0,
@@ -126,6 +146,7 @@ export function command(run: Run, move: Move): RunEvent[] {
   if (move === "left" || move === "right") {
     const side = move === "left" ? -1 : 1,
       lane = run.lane + side;
+    if (run.down > 0) run.turn = side;
     if (run.down > 0 || lane < 0 || lane >= LANES) return [];
     run.lane = lane;
     return [{ type: "lane", side }];
@@ -155,15 +176,55 @@ export function sweepAhead(run: Run, reach: number): Thing[] {
   return swept;
 }
 
+/** 다 모은 뒤: 강아지가 미끄러지며 길 가운데에 선다 */
+export function coastRun(run: Run, dt: number) {
+  run.speed *= 1 - ease(4.5, dt);
+  if (run.speed < 0.25) run.speed = 0;
+  run.s += run.speed * dt;
+  run.x += (laneX(run.lane) - run.x) * ease(6, dt);
+  const drop = 5 * dt;
+  run.y = countDown(run.y, drop);
+  Object.assign(run, { duck: 0, turbo: 0, down: 0 });
+}
+
 /** 이 시각에 달리는 빠르기(폭주는 뺀 것) */
 export function cruiseSpeed(time: number): number {
   const wanted = START_SPEED + SPEED_GAIN * time;
   return Math.min(TOP_SPEED, wanted);
 }
 
-/** 있을 수 있는 가장 빠른 빠르기(내내 폭주할 때) */
+/** 이어 주운 수만큼 더 붙는 빠르기 */
+export function comboSpeed(combo: number): number {
+  const earned = combo * COMBO_GAIN;
+  return Math.min(COMBO_TOP, earned);
+}
+
+/** 이어 주워 붙은 빠르기가 그 끝의 얼마쯤인가(0..1) */
+export function comboRatio(combo: number): number {
+  return comboSpeed(combo) / COMBO_TOP;
+}
+
+/** 있을 수 있는 가장 빠른 빠르기(내내 폭주하고 이어 줍기도 끝까지 찼을 때) */
 export function maxSpeed(time: number): number {
-  return cruiseSpeed(time) * TURBO_BOOST;
+  return (cruiseSpeed(time) + COMBO_TOP) * TURBO_BOOST;
+}
+
+/** 지금 선 줄의 앞(sight m 안)에서 해야 할 손짓과 거기까지의 거리. 이미 하고 있거나 없으면 null. isLesson: 배우는 줄만 본다 */
+export function moveAhead(run: Run, sight: number, isLesson = false): Hint | null {
+  for (const thing of run.things) {
+    const ahead = thing.s - run.s;
+    if (thing.lane !== run.lane || ahead <= 0 || ahead > sight) continue;
+    if (isLesson && !thing.isLesson) continue;
+    const move = wayPast(run, thing.kind);
+    if (move && !isDoing(run, move)) return { move, ahead };
+  }
+  return null;
+}
+
+/** 해야 할 손짓 하나 */
+export interface Hint {
+  move: Move;
+  ahead: number;
 }
 
 /* ─── 내부 ─────────────────────────── */
@@ -173,9 +234,13 @@ function advance(run: Run, dt: number, events: RunEvent[]) {
     run.down -= dt;
     if (run.down > 0) return;
     run.down = 0;
-    run.grace = GRACE_SECONDS;
+    run.grace = GRACE_SECONDS + mercy(run.hits);
     run.speed = RESUME_SPEED;
     events.push({ type: "up" });
+    const side: Move = run.turn < 0 ? "left" : "right",
+      turned = run.turn === 0 ? [] : command(run, side);
+    events.push(...turned);
+    run.turn = 0;
   }
   run.time += dt;
   moveBody(run, dt, events);
@@ -183,6 +248,13 @@ function advance(run: Run, dt: number, events: RunEvent[]) {
     meet(run, thing, events);
     if (hasCleared(events)) return;
   }
+}
+
+// 많이 넘어진 사람은 일어난 뒤 더 오래 봐준다 — 다음 줄 하나쯤은 그냥 지나간다
+function mercy(hits: number): number {
+  const beyond = MERCY_AFTER < hits ? hits - MERCY_AFTER : 0,
+    counted = Math.min(MERCY_HITS, beyond);
+  return counted * MERCY_SECONDS;
 }
 
 // 다 모은 순간 판은 끝이다 — 같은 프레임에 넘어져 공을 흘리지 않게
@@ -201,11 +273,13 @@ function moveBody(run: Run, dt: number, events: RunEvent[]) {
     events.push({ type: "turboEnd" });
   }
   const pace = run.turbo > 0 ? TURBO_BOOST : run.wet > 0 ? 0.78 : 1,
-    wanted = cruiseSpeed(run.time) * pace;
+    cruise = cruiseSpeed(run.time) + comboSpeed(run.combo),
+    wanted = cruise * pace;
   const most = PULL * dt,
     missing = wanted - run.speed,
     pull = Math.max(-most, missing);
   run.speed += Math.min(most, pull);
+  wait(run, cruise, events);
   run.s += run.speed * dt;
 
   const gap = laneX(run.lane) - run.x,
@@ -227,6 +301,34 @@ function moveBody(run: Run, dt: number, events: RunEvent[]) {
   if (run.queuedFor <= 0) run.queued = null;
   const obeyed = obey(run);
   events.push(...obeyed);
+}
+
+// 배우는 줄에서는 할 일을 할 때까지 강아지가 그 앞에서 기다린다 — 하면 바로 다시 끌고 간다
+function wait(run: Run, cruise: number, events: RunEvent[]) {
+  // 이미 코앞(뛰었다 바로 앞에 내려앉은 때)이면 세우지 않고 그냥 지나가게 둔다 — 물건 속에 서 있게 된다
+  const lesson = moveAhead(run, Infinity, true),
+    isPast = !lesson || lesson.ahead < TOO_CLOSE,
+    gap = isPast ? Infinity : lesson.ahead - STOP_GAP,
+    most = Math.max(0, gap) * BRAKE;
+  run.speed = Math.min(run.speed, most);
+  const isHeld = most < HELD_BELOW;
+  if (run.isHeld && !isHeld) {
+    run.speed = Math.max(run.speed, cruise);
+    events.push({ type: "yank" });
+  }
+  run.isHeld = isHeld;
+}
+
+function wayPast(run: Run, kind: Thing["kind"]): Move | null {
+  if (kind === "bench") return "up";
+  if (kind === "gate") return "down";
+  if (!isBlock(kind)) return null;
+  return run.lane < LANES - 1 ? "right" : "left";
+}
+
+function isDoing(run: Run, move: Move): boolean {
+  if (move === "up") return run.y > 0 || run.vy > 0 || run.queued === "up";
+  return move === "down" && (run.duck > 0 || run.queued === "down");
 }
 
 // 눌러 둔 것을 할 수 있으면 한다. 공중에서 숙이면 내리꽂아 바로 미끄러진다
@@ -306,16 +408,26 @@ function bump(run: Run, thing: Thing, ahead: number, aside: number, events: RunE
     events.push({ type: "smash", thing });
     return;
   }
-  if (run.grace > 0 || Math.abs(ahead) > THICK || aside > TOUCH_X) return;
+  // 배우는 줄에서는 넘어지지 않는다(그 앞에서 세워 준다 — wait)
+  if (run.grace > 0 || Math.abs(ahead) > THICK || aside > TOUCH_X || thing.isLesson) return;
   const isCleared =
     !isBlock(thing.kind) && (thing.kind === "bench" ? run.y > BENCH_HEIGHT : run.duck > 0);
   if (isCleared) return;
   drop(run, thing);
   const lost = Math.min(DROP, run.balls);
-  Object.assign(run, { down: DOWN_SECONDS, y: 0, vy: 0, duck: 0, wet: 0, speed: 0, combo: 0 });
+  Object.assign(run, {
+    down: DOWN_SECONDS,
+    y: 0,
+    vy: 0,
+    duck: 0,
+    wet: 0,
+    speed: 0,
+    combo: 0,
+    turn: 0,
+  });
   run.queued = null;
   run.balls -= lost;
-  run.course.out -= lost;
+  setBack(run.course, lost);
   run.hits += 1;
   events.push({ type: "hit", thing, lost });
 }

@@ -1,3 +1,4 @@
+import { kindOf } from "./kinds";
 import { FIRST_SPOT, SPOTS } from "./spots";
 
 // 한 판의 판정: 알람이 박자에 맞춰 솟고, 울리는 만큼 잠이 깎이고, 누르면 꺼진다. 보이기(그리기·소리)는 모른다 —
@@ -27,6 +28,7 @@ export type RoundEvent =
   | { type: "rise" | "hop" | "again" | "leave"; thing: Thing }
   | { type: "off"; thing: Thing; combo: number }
   | { type: "snooze"; thing: Thing }
+  | { type: "wait"; thing: Thing }
   | { type: "cat"; thing: Thing }
   | { type: "empty" }
   | { type: "flop"; lost: number }
@@ -45,11 +47,34 @@ export interface Round {
   /** 남은 잠(0..1) */
   sleep: number;
   combo: number;
+  /** 손이 얼마나 늦나(0 = 솟자마자 끈다, 1 = 한참 뒤에) — 늦을수록 다음 알람도 늦게 온다 */
+  pace: number;
   things: Thing[];
   /** 다음 알람까지(초)와 다음 고양이까지(초) */
   nextIn: number;
   catIn: number;
   nextId: number;
+  /** 판이 열린 뒤 흐른 시간(초) — 벌떡 일어나도 처음으로 돌아가지 않는다 */
+  clock: number;
+  /** 곧 솟을 것들: 솟기 조금 전부터 그 자리가 들썩인다 */
+  coming: Coming[];
+  /** 들썩이는 시간(초) — 한꺼번에 여럿이 솟을수록 길다 */
+  tell: number;
+  /** 자리마다 마지막으로 비운 때(clock) — 방금 끈 자리에서 바로 또 솟지 않는다 */
+  emptied: number[];
+  /** 쓰지 않는 자리(눕힌 폰에서 위 판에 가려지는 창틀) */
+  shut: number[];
+  /** 벌떡 일어난 수와, 벌떡 일어난 바로 뒤인가(다음 묶음은 하나만 솟는다 — 같은 묶음에서 맴돌지 않게) */
+  flops: number;
+  isShaken: boolean;
+  /** 이번 판에 나올 종류의 차례(판마다 섞지만 수는 같다 — 운이 기록을 가르지 않게) */
+  bag: ThingKind[];
+}
+
+/** 곧 솟을 것 하나 */
+export interface Coming {
+  spot: number;
+  kind: ThingKind;
 }
 
 /** 0 이상 1 미만의 무작위 수 */
@@ -62,21 +87,35 @@ export const FLOP_SECONDS = 2.5;
 /** 도망가는 알람이 앉아 있는 시간과 한 번 뛰는 시간(초) */
 const PERCH_SECONDS = 0.72,
   HOP_SECONDS = 0.36;
+/** 도망가는 알람이 한 번 앉았다 뛰기까지(초) — 뛰기 직전에 움츠리는 모습을 맞춘다 */
+export const HOP_LAP = PERCH_SECONDS + HOP_SECONDS;
 /** 휴대폰이 다시 울리기까지(초) */
-const SNOOZE_SECONDS = 1.5;
+export const SNOOZE_SECONDS = 1.5;
 /** 고양이가 앉았다 가는 시간(초) */
 const CAT_SECONDS = 1.9;
 
-/** 알람 하나마다 적어도 이만큼(초) 걸린다 — 27개를 지나야 마지막 셋이 솟으므로 아무리 빨라도 30초 안에 못 끝낸다 */
-export const MIN_GAP = 1.25;
-/** 알람 사이(초)의 처음과 끝 — 연달아 끄면 짧아진다 */
-const FIRST_GAP = 2.55,
-  LAST_GAP = 1.95;
-/** 콤보 하나가 줄이는 몫과, 그 끝 */
-const HASTE_STEP = 0.07,
-  HASTE_LIMIT = 0.5;
+/** 조용해진 뒤 다음 알람이 들썩이기까지(초): 처음 몇 개는 금방, 그 뒤는 한 박자 쉬고 */
+const EARLY_WAIT = 0.45,
+  WAIT = 0.87;
+/** 처음 몇 개 — 손이 배우는 동안 */
+const EARLY_STAGES = 5;
+/** 들썩이는 시간(초): 하나일 때와, 같이 솟는 것 하나마다 더 */
+const TELL_SECONDS = 0.5,
+  TELL_MORE = 0.3;
+/**
+ * 다음 알람의 시계는 조용할 때만 제 빠르기로 간다 — 울리는 동안은 이만큼만.
+ * 그래서 빨리 끄는 손일수록 다음이 빨리 오고(기록이 손을 따라간다), 내버려 두면 그래도 쌓인다
+ */
+const FIRST_BUSY = 0.12,
+  LAST_BUSY = 0.4;
+/** 늦게 끄면 쉬는 박자가 이만큼까지 더 길다. 솟고 PROMPT 초 안에 끄면 가장 빠르고 LATE 초면 가장 느리다 */
+const SLACK = 0.3,
+  PROMPT_SECONDS = 0.25,
+  LATE_SECONDS = 1;
 /** 울리기 시작하고 이 시간(초) 안에 끄면 연달아 끈 것이다 */
 const QUICK_SECONDS = 1.05;
+/** 방금 비운 자리는 이 시간(초) 동안 비워 둔다 */
+const SPOT_REST = 1.2;
 /** 한꺼번에 울릴 수 있는 알람 */
 const MAX_ALARMS = 4;
 
@@ -92,7 +131,8 @@ const EMPTY_COST = 0.085,
   CAT_COST = 0.3;
 /** 벌떡 일어나면 되돌리는 알람과, 도로 누웠을 때의 잠 */
 const FLOP_LOSS = 3,
-  FLOP_SLEEP = 0.8;
+  FLOP_LOSS_AGAIN = 2,
+  FLOP_SLEEP = 1;
 
 /** 판의 처음: 알람 하나가 벌써 울리며 첫 손길을 기다린다 */
 export function startRound(goal: number | null): Round {
@@ -103,10 +143,19 @@ export function startRound(goal: number | null): Round {
     count: 0,
     sleep: 1,
     combo: 0,
+    pace: 0,
     things: [],
-    nextIn: FIRST_GAP * 0.7,
+    nextIn: EARLY_WAIT + TELL_SECONDS,
     catIn: 5,
     nextId: 1,
+    clock: 0,
+    coming: [],
+    tell: TELL_SECONDS,
+    emptied: SPOTS.map(() => -SPOT_REST),
+    shut: [],
+    flops: 0,
+    isShaken: false,
+    bag: [],
   };
   if (goal === null) {
     round.mode = "play";
@@ -120,6 +169,7 @@ export function startRound(goal: number | null): Round {
 export function stepRound(round: Round, dt: number, rand: Rand): RoundEvent[] {
   const events: RoundEvent[] = [];
   round.time += dt;
+  round.clock += dt;
   if (round.mode === "clear") return events;
   if (round.mode === "flop") {
     if (round.time < FLOP_SECONDS) return events;
@@ -138,22 +188,29 @@ export function stepRound(round: Round, dt: number, rand: Rand): RoundEvent[] {
 
 /** 첫 손길: 시계가 돌기 시작한다 */
 export function beginRound(round: Round) {
-  if (round.mode === "wait") go(round, "play");
+  if (round.mode !== "wait") return;
+  go(round, "play");
+  // 기다리던 첫 알람은 이제 막 울린 것으로 친다 — 천천히 시작한 손을 늦었다고 하지 않는다
+  for (const thing of round.things) thing.time = 0;
 }
 
 /** 솟은 것을 눌렀다 */
 export function pressThing(round: Round, id: number): RoundEvent[] {
   const thing = round.things.find((each) => each.id === id);
-  if (round.mode !== "play" || !thing || thing.state === "snooze") return [];
+  if (round.mode !== "play" || !thing) return [];
+  // 한 번 끈 휴대폰을 또 눌렀다: 벌은 없다. 아직 안 울린다고만 알려 준다
+  if (thing.state === "snooze") return [{ type: "wait", thing }];
   if (thing.kind === "cat") {
     remove(round, thing);
     round.combo = 0;
+    round.pace = 1;
     const events: RoundEvent[] = [{ type: "cat", thing }];
     wakeBy(round, CAT_COST, events);
     return events;
   }
   const isQuick = thing.state === "rise" || thing.time < QUICK_SECONDS;
   round.combo = isQuick ? round.combo + 1 : 0;
+  round.pace = (round.pace + latenessOf(thing)) / 2;
   thing.taps -= 1;
   if (thing.taps > 0) {
     thing.state = "snooze";
@@ -168,6 +225,7 @@ export function pressThing(round: Round, id: number): RoundEvent[] {
   if (round.goal !== null && round.count >= round.goal) {
     go(round, "clear");
     round.things = [];
+    round.coming = [];
     events.push({ type: "clear" });
   }
   return events;
@@ -177,9 +235,17 @@ export function pressThing(round: Round, id: number): RoundEvent[] {
 export function pressEmpty(round: Round): RoundEvent[] {
   if (round.mode !== "play") return [];
   round.combo = 0;
+  round.pace = 1;
   const events: RoundEvent[] = [{ type: "empty" }];
   wakeBy(round, EMPTY_COST, events);
   return events;
+}
+
+/** 곧 솟을 것들이 얼마나 가까이 왔나(0 = 막 들썩이기 시작, 1 = 솟는다) */
+export function tellShare(round: Round): number {
+  const share = 1 - round.nextIn / round.tell,
+    capped = Math.min(1, share);
+  return Math.max(0, capped);
 }
 
 /** 지금 얼마나 시끄러운가(0 = 조용) — 울리는 알람마다 천천히 커진다 */
@@ -243,10 +309,9 @@ function run(round: Round, thing: Thing, { dt, rand, events }: Step) {
     thing.hop = Math.min(1, ahead);
     return;
   }
-  const lap = PERCH_SECONDS + HOP_SECONDS,
-    before = thing.time - dt;
-  const lapsBefore = before / lap,
-    laps = thing.time / lap;
+  const before = thing.time - dt;
+  const lapsBefore = before / HOP_LAP,
+    laps = thing.time / HOP_LAP;
   const isTurn = Math.floor(lapsBefore) !== Math.floor(laps);
   if (!isTurn) return;
   const next = freeSpot(round, rand, (kind) => kind === "blanket");
@@ -258,47 +323,68 @@ function run(round: Round, thing: Thing, { dt, rand, events }: Step) {
 }
 
 function spawnAlarms(round: Round, dt: number, rand: Rand, events: RoundEvent[]) {
-  const alarms = round.things.filter((thing) => thing.kind !== "cat").length;
-  const left = round.goal === null ? Infinity : round.goal - round.count - alarms;
+  const alarms = round.things.filter((thing) => thing.kind !== "cat"),
+    left = round.goal === null ? Infinity : round.goal - round.count - alarms.length;
   if (left <= 0) return;
-  round.nextIn -= dt;
+  const isRinging = alarms.some((thing) => thing.state !== "snooze");
+  const busy = FIRST_BUSY + (LAST_BUSY - FIRST_BUSY) * hardness(round);
+  round.nextIn -= isRinging ? dt * busy : dt;
   const stage = stageOf(round),
     group = groupOf(stage),
-    wanted = Math.min(left, group);
-  if (round.nextIn > 0 || alarms + wanted > MAX_ALARMS) return;
-  for (let i = 0; i < wanted; i += 1) {
-    const order = stage + i,
-      kind = kindOf(order, rand);
-    const isBlanketOnly = kind === "runner";
-    const spot = freeSpot(round, rand, (place) => !isBlanketOnly || place === "blanket");
-    if (spot === null) continue;
+    wanted = round.isShaken ? 1 : Math.min(left, group);
+  if (alarms.length + wanted > MAX_ALARMS) return;
+  if (round.nextIn <= round.tell && round.coming.length === 0) foretell(round, wanted, rand);
+  if (round.nextIn > 0) return;
+  for (const { spot, kind } of round.coming) {
     const thing = addThing(round, kind, spot);
     events.push({ type: "rise", thing });
   }
-  round.nextIn = gapOf(round) * wanted;
+  round.coming = [];
+  round.isShaken = false;
+  const wait = waitOf(round);
+  schedule(round, wait);
+}
+
+// 솟을 자리와 종류를 미리 정한다 — 그 자리가 들썩이는 동안 손이 먼저 가 있을 수 있다
+function foretell(round: Round, wanted: number, rand: Rand) {
+  const stage = stageOf(round);
+  for (let i = 0; i < wanted; i += 1) {
+    const order = stage + i,
+      kind = kindOf(round, order, rand),
+      isBlanketOnly = kind === "runner";
+    const spot = freeSpot(round, rand, (place) => !isBlanketOnly || place === "blanket");
+    if (spot !== null) round.coming.push({ spot, kind });
+  }
+}
+
+// 다음 것까지: 조용히 쉬는 박자(wait) 뒤에 들썩임이 온다
+function schedule(round: Round, wait: number) {
+  const stage = stageOf(round),
+    group = groupOf(stage);
+  round.tell = TELL_SECONDS + TELL_MORE * (group - 1);
+  round.nextIn = wait + round.tell;
+}
+
+// 쉬는 박자: 솟자마자 끄는 손에게 가장 짧다. 가장 짧은 박자를 다 더해도 30초가 넘는다(테스트가 지킨다)
+function waitOf(round: Round): number {
+  if (stageOf(round) <= EARLY_STAGES) return EARLY_WAIT;
+  return WAIT * (1 + SLACK * round.pace);
+}
+
+// 솟은 뒤(다시 울린 휴대폰은 다시 울린 뒤) 얼마나 늦게 눌렀나(0..1)
+function latenessOf(thing: Thing): number {
+  const isAgain = thing.kind === "phone" && thing.taps === 1,
+    risen = isAgain ? 0 : RISE_SECONDS,
+    age = thing.state === "rise" ? thing.time : risen + thing.time,
+    late = (age - PROMPT_SECONDS) / (LATE_SECONDS - PROMPT_SECONDS),
+    capped = Math.min(1, late);
+  return Math.max(0, capped);
 }
 
 // 한꺼번에 솟는 수: 뒤로 갈수록 둘씩, 마지막은 셋이 같이
 function groupOf(stage: number): number {
   if (stage === 27) return 3;
   return stage >= 15 && stage % 3 === 0 ? 2 : 1;
-}
-
-function gapOf(round: Round): number {
-  const base = FIRST_GAP + (LAST_GAP - FIRST_GAP) * hardness(round);
-  const haste = 1 - HASTE_STEP * round.combo;
-  const gap = base * Math.max(HASTE_LIMIT, haste);
-  return Math.max(MIN_GAP, gap);
-}
-
-// 새로 나오는 것은 늘 혼자 처음 보여 준다(휴대폰은 다섯 번째, 도망가는 알람은 열 번째)
-function kindOf(stage: number, rand: Rand): ThingKind {
-  if (stage === 4) return "phone";
-  if (stage === 9) return "runner";
-  if (stage < 7) return "clock";
-  const dice = rand();
-  if (stage > 9 && dice > 0.78) return "runner";
-  return dice > 0.52 ? "phone" : "clock";
 }
 
 function spawnCat(round: Round, dt: number, rand: Rand, events: RoundEvent[]) {
@@ -330,12 +416,18 @@ function wakeBy(round: Round, cost: number, events: RoundEvent[]) {
 
 // 벌떡 일어났다 도로 눕는다: 울리던 것은 모두 숨고 알람 몇 개를 되돌린다
 function flop(round: Round, events: RoundEvent[]) {
-  const lost = Math.min(FLOP_LOSS, round.count);
+  // 두 번째부터는 덜 되돌린다 — 서툰 손이 끝에서 맴돌지 않게
+  const loss = round.flops > 0 ? FLOP_LOSS_AGAIN : FLOP_LOSS,
+    lost = Math.min(loss, round.count);
+  round.flops += 1;
+  round.isShaken = true;
   round.count -= lost;
   round.sleep = FLOP_SLEEP;
   round.combo = 0;
+  round.pace = 1;
   round.things = [];
-  round.nextIn = 0.5;
+  round.coming = [];
+  schedule(round, 0.5);
   go(round, "flop");
   events.push({ type: "flop", lost });
 }
@@ -358,15 +450,21 @@ function addThing(round: Round, kind: ThingKind, spot: number): Thing {
 
 function remove(round: Round, thing: Thing) {
   round.things = round.things.filter((each) => each !== thing);
+  round.emptied[thing.spot] = round.clock;
 }
 
 type PlaceFilter = (kind: (typeof SPOTS)[number]["kind"]) => boolean;
 
+// 빈자리 하나: 곧 솟을 자리와 방금 비운 자리는 뺀다(다 그런 자리뿐이면 방금 비운 자리라도 쓴다)
 function freeSpot(round: Round, rand: Rand, canUse: PlaceFilter): number | null {
   const taken = new Set(round.things.map((thing) => thing.spot));
+  for (const { spot } of round.coming) taken.add(spot);
+  for (const spot of round.shut) taken.add(spot);
   const free = SPOTS.map((_, i) => i).filter((i) => !taken.has(i) && canUse(SPOTS[i].kind));
-  if (free.length === 0) return null;
-  const dice = rand() * free.length,
+  const rested = free.filter((i) => round.clock - round.emptied[i] >= SPOT_REST),
+    open = rested.length > 0 ? rested : free;
+  if (open.length === 0) return null;
+  const dice = rand() * open.length,
     at = Math.floor(dice);
-  return free[at];
+  return open[at];
 }
