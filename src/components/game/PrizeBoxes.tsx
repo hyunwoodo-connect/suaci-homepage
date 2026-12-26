@@ -372,11 +372,12 @@ function EndScene({ titleId, outcome, record, onAgain, onLeave, onClose }: EndSc
           </p>
         ) : null}
       </div>
-      <div className="flex shrink-0 flex-col gap-[4px] px-[16px] pb-[28px]">
+      {/* 낮은 화면(눕힌 폰)에서도 다시 하기가 첫 화면에 있게 바닥에 붙인다 — 내용은 그 위에서 스크롤된다 */}
+      <div className="sticky bottom-0 flex shrink-0 flex-col gap-[4px] bg-paper px-[16px] pt-[8px] pb-[28px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:pb-[10px]">
         <button
           type="button"
           onClick={onAgain}
-          className="mx-auto h-[56px] w-full max-w-[420px] cursor-pointer rounded-[2px] border-0 bg-ink text-[17px] font-medium text-paper"
+          className="mx-auto h-[56px] w-full max-w-[420px] cursor-pointer rounded-[2px] border-0 bg-ink text-[17px] font-medium text-paper [@media(max-height:480px)]:h-[48px]"
         >
           {GAME_LABELS.again}
         </button>
