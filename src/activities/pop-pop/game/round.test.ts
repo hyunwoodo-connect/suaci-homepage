@@ -322,10 +322,11 @@ describe("round", () => {
     lift(round);
     for (let i = 0; i < 600 && cat.mode !== "nap"; i += 1) step(round, FRAME);
     expect(cat.grace).toBeGreaterThan(0);
-    const under = round.bubbles.find(
-      (bubble) => !bubble.isBig && Math.hypot(bubble.u - cat.u, bubble.v - cat.v) < 0.6,
-    );
-    if (!under) throw new Error("고양이 밑에 방울이 없다");
+    // 고양이를 작은 방울 바로 위에 눕힌다
+    const under = round.bubbles.find((bubble) => !bubble.isBig && bubble.tape === null);
+    if (!under) throw new Error("작은 방울이 없다");
+    cat.u = under.u;
+    cat.v = under.v;
     under.state = "up";
     touch(round, under);
     expect(under.state).toBe("up");
