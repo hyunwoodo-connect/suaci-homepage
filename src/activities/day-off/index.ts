@@ -1,14 +1,13 @@
 import type { GameModule } from "@/activities/game";
 
-/** 연차 냈어요 — 한 줄로: 무엇을 하면 깨는 게임인가 */
+import { DAY_OFF_GOAL } from "./goal";
+
+/** 연차 냈어요 — 연차 신청서로 접은 종이비행기에 타고, 꾹 누르고 떼어 물결을 그리며 여행 도장 140개를 모으면 깬다 */
 export const DAY_OFF: GameModule = {
   id: "day-off",
-  // 목록의 그림(정사각). public/events/day-off/thumb.webp 를 넣고 이 줄을 살린다 — 화면에는 사이트의 두 색으로 찍혀 나온다
-  // thumbnail: "/events/day-off/thumb.webp",
-  // 시작 화면의 목표 한 줄. 그림은 우선 랜덤박스 그림을 빌려 쓴다 — 게임의 그림이 생기면 바꾼다
-  goal: { picture: "/events/box/box.webp", name: "점", count: 5 },
+  thumbnail: "/events/day-off/thumb.webp",
+  goal: DAY_OFF_GOAL,
   async load() {
-    // 게임 코드는 여기서 따로 받는다 — 목록 화면의 묶음에 섞이지 않는다
     return import("./game");
   },
 };
