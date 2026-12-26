@@ -225,13 +225,9 @@ export function createMockEventsApi(): EventsApi {
   return {
     async list() {
       return MOCK_EVENTS.map((base) => {
-        const {
-          copy: _copy,
-          switches: _switches,
-          locales: _locales,
-          ...summary
-        } = buildMockDetail(base);
-        return summary;
+        const { eventId, slug, activityId, phase, startAt, startDtm, endAt, endDtm, card, play } =
+          buildMockDetail(base);
+        return { eventId, slug, activityId, phase, startAt, startDtm, endAt, endDtm, card, play };
       });
     },
     async get(slug) {
