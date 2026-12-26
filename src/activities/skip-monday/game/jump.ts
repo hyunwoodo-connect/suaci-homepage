@@ -5,12 +5,13 @@ import { centreOf, halfOf, stepOf } from "./course";
 
 /** 이보다 짧게 누르면(초) 제자리에서 폴짝 뛴다 — 실수로 톡 친 것이 떨어지는 일이 되지 않게 */
 export const HOP_HOLD = 0.1;
-/** 모은 시간 → 거리(m): 처음 거리 + 초당 거리, 다 모이면 그만 는다 */
+/** 이만큼 모으면(초) 다 모인 것이다 */
+export const FULL_HOLD = 2.55;
+/** 모은 시간 → 거리(m): 처음 거리 + 초당 거리, 다 모이면 그만 는다. 천천히 차야 좁은 칸도 맞출 틈이 넉넉하다 */
 const FIRST_REACH = 0.3,
-  REACH_RATE = 2.9,
-  FULL_HOLD = 2.1;
+  REACH_RATE = 2.4;
 /** 떠 있는 시간(초): 바탕 + m 당 */
-const AIR_BASE = 0.58,
+const AIR_BASE = 0.6,
   AIR_PER_M = 0.045,
   HOP_AIR = 0.32;
 /** 솟는 높이(m): 바탕 + m 당 */
