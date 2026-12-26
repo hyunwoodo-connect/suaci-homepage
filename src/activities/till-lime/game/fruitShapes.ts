@@ -47,8 +47,8 @@ const SHAPES: Record<FruitKey, Shape> = {
     isPair: true,
     // 두 알의 꼭지가 위에서 만난다 — 멀리서도 사과와 윤곽이 갈린다
     extras: () => [
-      stem([-0.4, 0.14, 0], [-0.34, 0.78, 0], [0.06, 1.08, 0], 0.05),
-      stem([0.42, 0.06, 0], [0.4, 0.7, 0], [0.06, 1.08, 0], 0.05),
+      stem([-0.36, 0.14, 0], [-0.34, 0.78, 0], [0.06, 1.08, 0], 0.05),
+      stem([0.36, 0.06, 0], [0.4, 0.7, 0], [0.06, 1.08, 0], 0.05),
       leaf(0.5, [0.06, 1.04, 0], -0.2, 0.35),
     ],
   },
@@ -145,9 +145,9 @@ function body(bulge: Bulge, detail: number): THREE.BufferGeometry {
 }
 
 /** 두 알(체리)의 크기와 자리 — 판정의 원(반지름 1) 안에 든다 */
-const PAIR_SIZE = 0.6,
-  PAIR_LEFT: Spot = [-0.4, -0.3, 0.04],
-  PAIR_RIGHT: Spot = [0.42, -0.38, -0.04];
+const PAIR_SIZE = 0.58,
+  PAIR_LEFT: Spot = [-0.36, -0.3, 0.04],
+  PAIR_RIGHT: Spot = [0.36, -0.38, -0.04];
 
 // 같은 몸을 줄여 둘로 놓는다
 function pair(bulge: Bulge, detail: number): THREE.BufferGeometry[] {

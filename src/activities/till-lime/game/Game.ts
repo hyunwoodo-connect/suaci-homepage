@@ -57,7 +57,7 @@ const CHAIN_FROM = 3;
 /** 조작 안내를 거두는 때(떨어뜨린 수) */
 const LEARNED_AFTER = 2;
 /** 아직 못 놓는 동안의 안내선·짝 고리의 진하기 */
-const WAITING_GUIDE = 0.4;
+const WAITING_GUIDE = 0.5;
 /** 넘칠 듯하다고 소리로 알리는 때(brimOf) */
 const BRIM_WARNING = 0.3;
 /** 진동(ms): 큰 합체 · 라임 · 빗맞힘 · 쏟아짐 */
