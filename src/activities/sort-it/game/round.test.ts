@@ -225,6 +225,25 @@ describe("round", () => {
     expect(round.sorted).toBe(2);
   });
 
+  it.each([
+    [0.1, 0],
+    [0.4, 1],
+  ])(
+    "던지고 %s초 뒤 같은 쪽으로 또 밀었는데 다음 답이 아니면 → 틀린 수 %s (튕긴 손은 봐준다)",
+    (after, mistakes) => {
+      const round = startRound(3, true);
+      round.kind = "can";
+      round.next = "pet";
+      const dir = HOME.can;
+      expect(HOME.pet).not.toBe(dir);
+      act(round, { type: "swipe", dir });
+      for (let t = 0; t < after; t += STEP) stepRound(round, STEP);
+      act(round, { type: "swipe", dir });
+      while (round.lock > 0 && round.mistakes === 0) stepRound(round, STEP);
+      expect(round.mistakes).toBe(mistakes);
+    },
+  );
+
   it("새 통이 내려앉는 동안 물건은 손에 와 있고, 그때 민 것은 통이 앉자마자 나간다", () => {
     const round = startRound(1);
     reach(round, UP_FROM - 1);

@@ -33,6 +33,8 @@ const FUMBLE_SECONDS = 0.2;
 const REFUSE_SECONDS = 0.3;
 /** 물건이 오기 전에 미리 한 손짓은 이만큼만 기억한다(초) — 가장 느린 간격보다 길어, 던지자마자 민 것도 먹힌다 */
 export const BUFFER_SECONDS = 0.95;
+/** 던진 뒤 이 안에 같은 쪽으로 또 민 것은 손이 두 번 튕긴 것이다(초) */
+const BOUNCE_SECONDS = 0.2;
 /** 같은 물건을 한 번 틀리면 손 그림이 알려 주고, 이만큼 틀리면 어디로 밀어도 넣어 준다(라벨은 저절로 떨어진다) */
 const HINT_AFTER = 1,
   HELP_AFTER = 4;
@@ -82,6 +84,8 @@ export interface Round {
   binLock: number;
   /** 미리 한 손짓. isSeen: 물건이 손에 온 뒤에 했다(오래돼도 버리지 않는다) */
   buffer: { input: Input; at: number; isSeen: boolean } | null;
+  /** 마지막으로 물건을 던진 손짓 */
+  flick: { dir: Dir; at: number } | null;
   time: number;
   sorted: number;
   combo: number;
@@ -108,6 +112,7 @@ export function startRound(seed: number, isEndless = false): Round {
     lock: 0,
     binLock: 0,
     buffer: null,
+    flick: null,
     time: 0,
     sorted: 0,
     combo: 0,
@@ -152,10 +157,15 @@ export function act(round: Round, input: Input): RoundEvent[] {
   if (round.isDone) return [];
   const isWaitingForBin = round.binLock > 0 && input.type === "swipe";
   if (round.lock > 0 || isWaitingForBin) {
+    if (isBounce(round, input)) return [];
     round.buffer = { input, at: round.time, isSeen: round.lock === 0 };
     return [];
   }
-  return input.type === "tap" ? tap(round) : swipe(round, input.dir);
+  if (input.type === "tap") return tap(round);
+  const { sorted } = round;
+  const events = swipe(round, input.dir);
+  if (round.sorted > sorted) round.flick = { dir: input.dir, at: round.time };
+  return events;
 }
 
 /** dt 초가 흘렀다 */
@@ -184,6 +194,13 @@ export function stepRound(round: Round, dt: number): RoundEvent[] {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 두 번 튕긴 손짓인가: 방금 던진 쪽으로 곧바로 또 밀었는데 다음 물건의 답은 아니다 — 읽고 민 것이 아니니 벌하지 않는다
+function isBounce(round: Round, input: Input): boolean {
+  const { flick } = round;
+  if (!flick || input.type !== "swipe" || input.dir !== flick.dir) return false;
+  return round.time - flick.at <= BOUNCE_SECONDS && answerOf(round) !== input.dir;
+}
 
 // 그 차례의 물건. 끝없는 판은 차례가 없어 그때그때 뽑는다(부를 때마다 새로 뽑으니 한 차례에 한 번만 부른다)
 function slotAfter(round: Round, index: number): Slot {
