@@ -153,6 +153,8 @@ export interface WaterBalloonSpot {
   dist: number;
   bear: number;
   alt: number;
+  /** 상승 기류 기둥 속에 뜬 것이면 그 기둥의 반경(m): 기둥 안에서 이보다 높이 떠 있어도 먹는다(위에서 들어서면 내려갈 길이 없다) */
+  column?: number;
 }
 
 /** 지도 하나 */

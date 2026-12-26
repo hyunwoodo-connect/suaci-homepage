@@ -5,6 +5,7 @@ import {
   climbHint,
   edgeHint,
   floodCos,
+  isAboveInColumn,
   formatElapsed,
   isOverHorizon,
   nearestRemaining,
@@ -195,6 +196,31 @@ describe("floodCos", () => {
 
   it("음수 시간 → 터진 순간과 같다", () => {
     expect(floodCos(-3, PLANET)).toBe(floodCos(0, PLANET));
+  });
+});
+
+describe("touchedBalloons — 물풍선마다 닿는 거리", () => {
+  it("6m 곁을 지나감 → 닿는 거리 5m 인 것은 놓치고 7m 인 것(놀이기구 위)은 먹는다", () => {
+    const centres = [at(0, 100, 0), at(40, 100, 0)];
+    const before = at(-10, 100, 6),
+      now = at(50, 100, 6);
+    expect(touchedBalloons(before, now, centres, [false, false], [5, 7])).toEqual([1]);
+  });
+});
+
+describe("isAboveInColumn — 기류 기둥 속 물풍선 위에 떠 있나", () => {
+  const balloon = at(0, 527, 0);
+
+  it("기둥 안에서 물풍선보다 높이 떠 있다 → 참", () => {
+    expect(isAboveInColumn(at(3, 584, 0), balloon, 5.5)).toBe(true);
+  });
+
+  it("높이 떠 있지만 기둥 밖 → 거짓", () => {
+    expect(isAboveInColumn(at(9, 584, 0), balloon, 5.5)).toBe(false);
+  });
+
+  it("기둥 안이지만 물풍선보다 낮다(땅) → 거짓", () => {
+    expect(isAboveInColumn(at(3, 521, 0), balloon, 5.5)).toBe(false);
   });
 });
 

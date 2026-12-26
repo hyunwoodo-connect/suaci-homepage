@@ -43,6 +43,7 @@ export function floodCos(seconds: number, planet: number): number | null {
 
 /**
  * 몸이 before 에서 now 로 간 사이에 닿은 물풍선의 차례들: 가운데에서 그 길까지가 reach(m) 안인 남은 물풍선.
+ * reach 는 모두 같은 값 하나, 또는 물풍선마다의 값(놀이기구 위의 것은 더 넉넉하다).
  * 점이 아니라 지나온 길로 재는 까닭 — 로켓처럼 빠르면 한 프레임에 몇 m 씩 가서, 점만 보면 뚫고 지나간다
  */
 export function touchedBalloons(
@@ -50,15 +51,28 @@ export function touchedBalloons(
   now: Point,
   centres: readonly Point[],
   eaten: readonly boolean[],
-  reach: number,
+  reach: number | readonly number[],
 ): number[] {
-  const reachSq = reach * reach;
   const touched: number[] = [];
   for (let i = 0; i < centres.length; i++) {
     if (eaten[i]) continue;
-    if (pathDistanceSq(centres[i], before, now) <= reachSq) touched.push(i);
+    const own = typeof reach === "number" ? reach : reach[i];
+    if (pathDistanceSq(centres[i], before, now) <= own * own) touched.push(i);
   }
   return touched;
+}
+
+/**
+ * 몸이 기류 기둥 속 물풍선의 위에 떠 있나: 물풍선을 지나는 수직선에서 column(m) 안이고, 물풍선보다 높다.
+ * 기둥에 위에서 들어서면 꼭대기까지 실려 올라가 그 아래 물풍선으로는 내려갈 길이 없다 — 그때도 먹은 것으로 친다
+ */
+export function isAboveInColumn(body: Point, balloon: Point, column: number): boolean {
+  const high = Math.hypot(balloon.x, balloon.y, balloon.z),
+    dot = body.x * balloon.x + body.y * balloon.y + body.z * balloon.z,
+    along = dot / high,
+    bodySq = body.x * body.x + body.y * body.y + body.z * body.z,
+    sideSq = bodySq - along * along;
+  return along > high && sideSq <= column * column;
 }
 
 /** from 에서 가장 가까운 남은 물풍선의 차례(다 먹었으면 -1) */

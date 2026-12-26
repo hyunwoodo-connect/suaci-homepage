@@ -48,6 +48,8 @@ export class Hud {
   private readonly talkText: HTMLSpanElement;
   /** 안내가 남아 있을 시간(초) */
   private toast = 0;
+  /** 먼저 읽혀야 하는 안내가 다른 안내를 막는 남은 시간(초) */
+  private guard = 0;
   /** 처음 한 번만 하는 안내를 이미 했나 */
   private readonly said = new Set<string>();
   /** 소리 끄기 단추(낼 소리가 있을 때만) */
@@ -182,8 +184,18 @@ export class Hud {
     parent.append(this.hint, this.coach, this.stick, this.knob, this.talk);
   }
 
-  /** 안내 한 줄을 띄운다(seconds 초, 없으면 2.2초) */
+  /**
+   * 먼저 읽혀야 하는 안내(놀이의 목표): seconds 초 띄우고, 처음 guard 초 동안은 다른 안내(랜드마크·고래·놀이기구)가 덮지 못한다
+   */
+  sayFirst(text: string, seconds: number, guard: number) {
+    this.guard = 0;
+    this.say(text, seconds);
+    this.guard = guard;
+  }
+
+  /** 안내 한 줄을 띄운다(seconds 초, 없으면 2.2초). 먼저 읽혀야 하는 안내가 지키는 동안은 띄우지 않는다 */
   say(text: string, seconds = 2.2) {
+    if (this.guard > 0) return;
     this.hint.textContent = text;
     this.hint.style.opacity = "1";
     this.toast = seconds;
@@ -191,7 +203,8 @@ export class Hud {
 
   /** 이 안내(key)는 처음 한 번만 */
   sayOnce(key: string, text: string) {
-    if (this.said.has(key)) return;
+    // 지키는 동안 지나간 안내는 '했다'고 치지 않는다 — 다음에 다시 만나면 그때 한다
+    if (this.said.has(key) || this.guard > 0) return;
     this.said.add(key);
     this.say(text);
   }
@@ -342,6 +355,7 @@ export class Hud {
       this.coachClock = (this.coachClock + f.dt) % COACH_LOOP;
       this.drawCoach();
     }
+    if (this.guard > 0) this.guard -= f.dt;
     if (this.toast <= 0) return;
     this.toast -= f.dt;
     if (this.toast <= 0) this.hideHint();

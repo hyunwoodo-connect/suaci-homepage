@@ -159,3 +159,28 @@ describe("Hud 끌기 동그라미", () => {
     hud.dispose();
   });
 });
+
+describe("Hud 먼저 읽혀야 하는 안내", () => {
+  it("지키는 동안 → 다른 안내가 덮지 못하고, 지나면 → 덮는다", () => {
+    const parent = document.createElement("div");
+    const hud = new Hud(parent);
+    hud.sayFirst("목표", 6, 3);
+    hud.say("고래가 지나갑니다");
+    const during = hud.hint.textContent;
+    hud.update({ dt: 3.1, time: 3.1 });
+    hud.say("고래가 지나갑니다");
+    expect([during, hud.hint.textContent]).toEqual(["목표", "고래가 지나갑니다"]);
+    hud.dispose();
+  });
+
+  it("지키는 동안 지나간 '한 번만' 안내 → 나중에 다시 만나면 그때 뜬다", () => {
+    const parent = document.createElement("div");
+    const hud = new Hud(parent);
+    hud.sayFirst("목표", 6, 3);
+    hud.sayOnce("grow", "굴릴수록 커집니다");
+    hud.update({ dt: 3.1, time: 3.1 });
+    hud.sayOnce("grow", "굴릴수록 커집니다");
+    expect(hud.hint.textContent).toBe("굴릴수록 커집니다");
+    hud.dispose();
+  });
+});

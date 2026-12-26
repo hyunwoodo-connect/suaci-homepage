@@ -14,6 +14,7 @@ import { BalloonRound } from "./round";
 import {
   climbHint,
   edgeHint,
+  isAboveInColumn,
   isOverHorizon,
   nearestRemaining,
   pinFade,
@@ -52,6 +53,12 @@ const BALLOON_RADIUS = 2.2;
  * 땅 위 거리가 아니라 세 방향 거리다
  */
 const EAT_REACH = 5;
+/**
+ * 놀이기구 위에 뜬 물풍선(땅 위 RIDE_FROM m 보다 높은 것)은 이 거리(m) 안이면 먹는다 — 방석에 튕기고 기류에 떠오르는 몸은
+ * 끌기를 쥔 채라 방향마다 몇 m 씩 흘러간다. 자리는 5m 로도 닿게 잡았고(maps/isle.ts), 이 값은 흔들리는 손을 위한 여유다
+ */
+const RIDE_REACH = 7,
+  RIDE_FROM = 6;
 /** 다시 놓일 물풍선은 내가 이만큼(m) 벗어난 뒤에 나온다 — '한 번 더'를 누른 자리에서 나오자마자 먹히지 않게 */
 const REAPPEAR_CLEAR = EAT_REACH + 3;
 
@@ -79,9 +86,9 @@ const RETURN_STAGGER = 0.07,
 /** 핀: 물풍선 가운데에서 이만큼(m) 위를 가리킨다 · 내가 이 거리(m) 안이면 안 보이고 → 이 거리부터 다 보인다 */
 const PIN_ABOVE = BALLOON_RADIUS * 1.5,
   PIN_NEAR: readonly [number, number] = [30, 70];
-/** 세상이 보이고 이만큼(초) 뒤에 놀이를 알린다 · 그 안내가 떠 있는 시간(초) */
-const GREET_DELAY = 0.6,
-  GREET_SECONDS = 6;
+/** 놀이를 알리는 첫 안내(세상이 보이자마자 — 첫 글이 목표다): 떠 있는 시간(초) · 그 가운데 다른 안내가 덮지 못하는 시간(초) */
+const GREET_SECONDS = 6,
+  GREET_FIRST = 3.5;
 
 /** 출발 자리에서 이 거리(m) 안에 물풍선이 있으면 그쪽을 보고 선다 */
 const START_SIGHT = 40;
@@ -139,12 +146,16 @@ export class WaterBalloons implements Thing {
   private readonly splash: Splash;
   private readonly finale: BalloonFinale;
   private readonly centres: THREE.Vector3[];
+  /** 물풍선마다 닿는 거리(m) */
+  private readonly reaches: number[];
+  /** 물풍선마다 그것이 뜬 기류 기둥의 반경(m). 기둥 속이 아니면 0 */
+  private readonly columns: number[];
   /** 지금 먹을 수 없는 것(먹었거나 아직 나오지 않았다) */
   private readonly away: boolean[];
   /** 지난 프레임의 몸 자리와 그때까지 순간 이동한 횟수(순간 이동한 길은 지나온 길로 치지 않는다) */
   private readonly before = new THREE.Vector3();
   private jumps = -1;
-  private greetIn = GREET_DELAY;
+  private hasGreeted = false;
 
   /** spots: 지도의 물풍선 자리(하나 이상), parent: 화면을 얹을 곳(캔버스의 부모), wordmark: 물풍선에 두를 워드마크 그림 */
   constructor(
@@ -176,6 +187,8 @@ export class WaterBalloons implements Thing {
       goal = isUsable ? asked : total;
     this.round = new BalloonRound(total, goal);
     this.centres = this.list.map((b) => b.centre);
+    this.reaches = this.list.map((b) => (b.alt > RIDE_FROM ? RIDE_REACH : EAT_REACH));
+    this.columns = spots.map((spot) => spot.column ?? 0);
     this.away = this.list.map(() => false);
     const bodyGeo = createBalloonGeometry(),
       bodyMat = createBalloonMaterial(wordmark);
@@ -222,7 +235,7 @@ export class WaterBalloons implements Thing {
     this.finale.spread(f);
     const round = this.round;
     if (round.stage === "over") return;
-    this.greet(f);
+    this.greet();
     // 시계는 내가 처음 움직일 때부터(꾸미기 씬 동안은 입력이 막혀 있어 켜지지 않는다)
     const hasStartedNow = round.stage === "waiting" && player.m0 > 0;
     if (hasStartedNow) this.startRound();
@@ -248,12 +261,11 @@ export class WaterBalloons implements Thing {
   /* ─── 내부 ─────────────────────────── */
 
   // 놀이를 알리는 한 줄을 한 번 띄운다. 꾸미기 씬 동안은 안내 줄이 숨어 있어 세지 않는다 — 처음 온 사람은 씬을 닫은 뒤에 본다
-  private greet(f: Frame) {
+  private greet() {
     const hud = this.s.hud;
-    if (this.greetIn <= 0 || hud.isInStudio) return;
-    this.greetIn -= f.dt;
-    if (this.greetIn > 0) return;
-    hud.say(`끌어서 날아가 물풍선 ${this.round.goal}개를 먹어요`, GREET_SECONDS);
+    if (this.hasGreeted || hud.isInStudio) return;
+    this.hasGreeted = true;
+    hud.sayFirst(`끌어서 날아가 물풍선 ${this.round.goal}개를 먹어요`, GREET_SECONDS, GREET_FIRST);
   }
 
   // 물풍선마다 이번 프레임의 자리·크기를 정해 묶음의 앞 칸부터 채운다(먹힌 것·아직 안 나온 것은 칸을 쓰지 않는다).
@@ -306,14 +318,19 @@ export class WaterBalloons implements Thing {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
-  // 지난 프레임 자리에서 지금 자리까지 지나온 길에 닿은 물풍선을 먹는다. 놀이기구에 붙잡혀 있어도 먹는다
+  // 지난 프레임 자리에서 지금 자리까지 지나온 길에 닿은 물풍선을 먹는다. 놀이기구에 붙잡혀 있어도 먹는다.
+  // 기류 기둥 속 물풍선은 그 기둥 안에서 더 높이 떠 있어도 먹는다
   private eatTouched() {
     const player = this.s.player,
       P = player.P;
     if (player.jumps !== this.jumps) this.before.copy(P);
     this.jumps = player.jumps;
-    const touched = touchedBalloons(this.before, P, this.centres, this.away, EAT_REACH);
+    const touched = touchedBalloons(this.before, P, this.centres, this.away, this.reaches);
     for (const i of touched) this.pop(i);
+    this.columns.forEach((column, i) => {
+      if (column <= 0 || this.away[i]) return;
+      if (isAboveInColumn(P, this.centres[i], column)) this.pop(i);
+    });
     this.before.copy(P);
   }
 
