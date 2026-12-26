@@ -3,7 +3,9 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import { fetchCast } from "@/lib/game-kit/fetch";
+import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
+import { recordLine, recordText } from "@/lib/game-labels";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
@@ -13,8 +15,7 @@ import { cellX, cellY } from "./board";
 import type { Note } from "./board";
 import type { Ball } from "./bounce";
 import { Controls } from "./controls";
-import { keepBest, readBest } from "./best";
-import { PUNCHLINE, recapLine, recordLine } from "./farewell";
+import { PUNCHLINE, recapLine } from "./farewell";
 import { about, buzz, chainRate, countDown, lastSpot, newRound, paperOf, watchedX } from "./feel";
 import type { HeroAct } from "./hero";
 import { Hero } from "./hero";
@@ -83,7 +84,9 @@ export class Game {
   private pace = 1;
   /** 카메라가 다가갈 자리(마지막 한 장) */
   private focus: { x: number; y: number } | null = null;
-  private recordText = "";
+  /** 이번 판의 기록(초)과, 그 전까지의 내 최고 */
+  private record = 0;
+  private before: number | undefined;
   private hasTossed = false;
   private isEndingShown = false;
   private isFinished = false;
@@ -270,7 +273,7 @@ export class Game {
     if (redone > 0) this.showRedo(redone);
     if (this.isGoalOn && this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.frame.setClock(seconds, true);
+      this.hud.frame.setClock(seconds);
     }
     if (this.phase === "ending") this.end();
     this.paint(hero, dt, slowed);
@@ -404,8 +407,7 @@ export class Game {
   private finish() {
     if (this.phase !== "play" || !this.isGoalOn) return;
     const started = this.startedAt ?? performance.now(),
-      elapsed = performance.now() - started,
-      tenths = elapsed / 100;
+      elapsed = performance.now() - started;
     this.startedAt = null;
     this.hud.setLeft(0);
     this.slowLeft = SLOW_SECONDS;
@@ -413,12 +415,11 @@ export class Game {
     this.go("ending");
     this.sounds.play("win");
     buzz(80);
-    const record = Math.round(tenths) / 10,
-      best = readBest();
-    this.hud.frame.setClock(record, true);
-    this.recordText = recordLine(record, best);
-    keepBest(record);
-    this.host.onClear({ seconds: record });
+    this.record = recordSeconds(elapsed);
+    this.hud.frame.setClock(this.record);
+    // 알리기 전에 읽는다 — 알리고 나면 이번 기록이 곧 최고다
+    this.before = this.host.best();
+    this.host.onClear({ seconds: this.record });
   }
 
   private end() {
@@ -434,8 +435,10 @@ export class Game {
       this.isEndingShown = true;
       const { misses, bestChain } = this.round,
         seconds = this.round.time,
-        note = recapLine({ torn: GOAL, misses, bestChain, seconds });
-      this.hud.frame.showEnding(note, PUNCHLINE, 30, this.recordText);
+        recap = recapLine({ torn: GOAL, misses, bestChain, seconds }),
+        title = recordText(this.record),
+        line = recordLine(this.record, this.before) ?? "";
+      this.hud.frame.showEnding(`${recap} ${PUNCHLINE}`, title, 30, line);
     }
     if (this.isFinished || this.phaseTime < ENDING_AFTER + ENDING_SECONDS) return;
     this.isFinished = true;

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Manifest } from "@/lib/asset-kit/manifest";
+import { MUTED_KEY } from "@/lib/game-kit/sound";
 
 import { GameEvents } from "./events";
 import type { SoundOptions } from "./sound";
@@ -188,14 +189,14 @@ describe("SoundManager", () => {
     const { sound } = manager();
     touch();
     sound.setMuted(true);
-    expect([ctx().state, localStorage.getItem("suaci.teum.muted")]).toEqual(["suspended", "1"]);
+    expect([ctx().state, localStorage.getItem(MUTED_KEY)]).toEqual(["suspended", "1"]);
     sound.setMuted(false);
-    expect([ctx().state, localStorage.getItem("suaci.teum.muted")]).toEqual(["running", null]);
+    expect([ctx().state, localStorage.getItem(MUTED_KEY)]).toEqual(["running", null]);
     sound.dispose();
   });
 
   it("기억한 끄기 → 다음 판도 꺼진 채로 시작한다(손짓해도 멈춘 채)", async () => {
-    localStorage.setItem("suaci.teum.muted", "1");
+    localStorage.setItem(MUTED_KEY, "1");
     const { events, sound } = manager();
     touch();
     events.emit("bubblePopped", { combo: 1 });
@@ -295,7 +296,7 @@ describe("SoundManager 미리 만들기(prepare)", () => {
   });
 
   it("꺼 둔 사람 → 미리 만들지 않는다", () => {
-    localStorage.setItem("suaci.teum.muted", "1");
+    localStorage.setItem(MUTED_KEY, "1");
     const { sound } = manager();
     sound.prepare();
     expect(FakeAudioContext.made.length).toBe(0);

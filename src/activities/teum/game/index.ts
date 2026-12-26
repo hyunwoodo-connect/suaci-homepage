@@ -2,6 +2,7 @@ import type { LoadedAsset } from "@/lib/asset-kit/load";
 import { createAssetLoader } from "@/lib/asset-kit/load";
 import type { Manifest } from "@/lib/asset-kit/manifest";
 import type { Locks } from "@/lib/avatar/outfit";
+import { recordSeconds } from "@/lib/game-kit/frame";
 
 import { TEUM_BUNDLE } from "../assets/config";
 import { firstScreenKeys } from "../assets/firstScreen";
@@ -54,7 +55,11 @@ export function start(
   const game = new Game(canvas, assets, seed, map, festival, locks);
   // 놀이는 시작과 끝으로 닫혀 있다: 깬 것과 나가겠다는 것만 밖에 알리고, 기록·이동은 여는 쪽이 한다
   game.s.events.on("waterBalloonsStarted", onRound);
-  game.s.events.on("waterBalloonsCleared", ({ seconds }) => onClear({ seconds }));
+  game.s.events.on("waterBalloonsCleared", ({ seconds }) => {
+    const elapsedMs = seconds * 1000,
+      record = recordSeconds(elapsedMs);
+    onClear({ seconds: record });
+  });
   game.s.events.on("waterBalloonsFinished", () => onFinished());
   game.s.events.on("leavePressed", onLeave);
   let stopped = false,
