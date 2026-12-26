@@ -2,6 +2,7 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { recordText } from "@/lib/game-labels";
 
 // 한 스쿱 더의 화면 표시: 공용 틀(GameFrame)에 쌓은 수와, 얹힌 순간 튀어나오는 짧은 말, 처음 몇 스쿱의 그림 안내
 // (떨어질 자리의 점선·고리와 톡 누르는 손가락), 끝 화면의 기록을 더한다
@@ -14,8 +15,6 @@ const SCOOP_ICON =
 
 /** 톡 누르는 손가락 */
 const FINGER_ICON = `<svg viewBox="0 0 48 58" width="50" height="60" aria-hidden="true"><path d="M18 27V8a5 5 0 0110 0v14l10.4 2.6c3.3.8 5.6 3.8 5.6 7.2V41c0 8-6.3 14.5-14 14.5h-4.5c-4.600 0-8.800-2.500-11-6.600L6.200 33.600a4.300 4.300 0 017.300-4.500L18 34.500z" fill="${LIME}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></svg>`;
-/** 끝 화면의 기록이 0 에서 올라가는 시간(ms) */
-const COUNT_UP_MS = 500;
 
 /** 화면의 한 점(px) */
 export interface Spot {
@@ -47,7 +46,6 @@ export class Hud {
   private readonly finger: HTMLElement;
   private readonly ripple: HTMLElement;
   private isGuideShown = false;
-  private countUp = 0;
 
   constructor(parent: HTMLElement, goal: number, isMuted: boolean, on: FrameHandlers) {
     this.frame = new GameFrame(parent, "가운데 왔을 때 톡", isMuted, on);
@@ -178,36 +176,10 @@ export class Hud {
     });
   }
 
-  /** 끝 화면: note 한 줄, 가장 크게 걸린 시간(0 에서 올라간다), 그 아래 내 최고와 견준 한 줄 */
+  /** 끝 화면: note 한 줄, 가장 크게 걸린 시간, 그 아래 내 최고와 견준 한 줄 */
   showEnding(note: string, seconds: number, line: string) {
-    const final = `${seconds.toFixed(1)}초`;
-    this.frame.showEnding(note, final, 22);
-    // 끝 화면의 판은 공용 틀의 것 — 안내 줄 바로 다음에 놓인다
-    const card = this.frame.tip.nextElementSibling,
-      title = card?.lastElementChild;
-    if (!(card instanceof HTMLElement) || !(title instanceof HTMLElement)) return;
-    const record = add(card, "div", { marginTop: "14px", fontSize: "20px", fontWeight: "700" });
-    record.textContent = line;
-    if (REDUCED_MOTION) return;
-    title.style.fontVariantNumeric = "tabular-nums";
-    const began = performance.now();
-    const climb = (now: number) => {
-      const share = (now - began) / COUNT_UP_MS,
-        t = Math.min(1, share),
-        eased = 1 - (1 - t) ** 3,
-        shown = seconds * eased;
-      title.textContent = t < 1 ? `${shown.toFixed(1)}초` : final;
-      if (t < 1 && title.isConnected) this.countUp = requestAnimationFrame(climb);
-    };
-    this.countUp = requestAnimationFrame(climb);
-    record.animate(
-      [
-        { opacity: 0, transform: "translateY(10px)" },
-        { opacity: 0, transform: "translateY(10px)", offset: 0.6 },
-        { opacity: 1, transform: "none" },
-      ],
-      { duration: COUNT_UP_MS + 200, easing: "ease-out" },
-    );
+    const time = recordText(seconds);
+    this.frame.showEnding(note, time, 22, line);
   }
 
   /** 목표의 수를 보이고 감춘다(계속 놀 때는 없다) */
@@ -249,13 +221,11 @@ export class Hud {
 
   /** 끝 화면과 말을 거둔다(한 번 더, 계속 놀기) */
   clear() {
-    cancelAnimationFrame(this.countUp);
     this.frame.clear();
     this.hush();
   }
 
   dispose() {
-    cancelAnimationFrame(this.countUp);
     this.frame.dispose();
   }
 

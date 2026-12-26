@@ -9,8 +9,16 @@ describe("swing", () => {
       const x = swingX(first, 1, t);
       expect(Math.abs(x)).toBeLessThan(0.4);
     }
-    const second = swingAt(1, 20);
-    expect(swingX(second, -1, 0)).toBe(-REACH);
+    const fourth = swingAt(3, 20);
+    expect(swingX(fourth, -1, 0)).toBe(-REACH);
+  });
+
+  it("둘째·셋째 스쿱은 좁게 오가다 넷째부터 끝까지 간다", () => {
+    const widest = [1, 2, 3].map((count) => {
+      const swing = swingAt(count, 20);
+      return Math.abs(swingX(swing, 1, 0));
+    });
+    expect(widest).toEqual([0.5, 0.65, REACH]);
   });
 
   it("멈칫하는 스쿠퍼는 가운데에서도 선다", () => {

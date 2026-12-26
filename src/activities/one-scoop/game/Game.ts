@@ -50,7 +50,8 @@ const BUZZ_SNAP = 12,
 const PEEK_SPILL = 0.95,
   PEEK_HALF = 0.8;
 /** '어, 어어?'가 떠 있는 시간(ms) */
-const TEETER_SHOUT = 1300;
+const TEETER_SHOUT = 1300,
+  RECORD_SHOUT = 2600;
 /** 절반 */
 const HALF_WAY = ONE_SCOOP_GOAL.count / 2;
 /** 화면에서 아바타가 사라졌다고 치는 높이(m) — 카메라가 이보다 위를 보면 작은 창을 띄운다 */
@@ -415,6 +416,9 @@ export class Game {
     this.feast.spilled = this.tower.spilled;
     this.isSchooled = true;
     buzz(BUZZ_CLEAR);
+    // 내 최고를 깼으면 탑이 다 보이는 동안 먼저 알린다(끝 화면의 한 줄은 그 뒤)
+    if (this.record !== null && this.feast.seconds < this.record)
+      this.shout("내 최고 기록!", RECORD_SHOUT);
     this.hud.frame.setClock(this.feast.seconds);
     this.host.onClear({ seconds: this.feast.seconds });
     this.sounds.play("win");

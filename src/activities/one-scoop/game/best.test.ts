@@ -22,5 +22,6 @@ describe("best", () => {
     expect(recordLine(50, null)).toBe("첫 기록 · 한 입만?");
     expect(recordLine(46.8, 50)).toBe("내 최고 기록! 3.2초 줄였어");
     expect(recordLine(55.5, 50)).toBe("내 최고 50.0초 · 한 입만?");
+    expect(recordLine(130, 72.3)).toBe("내 최고 1분 12.3초 · 한 입만?");
   });
 });

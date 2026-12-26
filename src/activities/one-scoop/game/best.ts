@@ -1,3 +1,5 @@
+import { recordText } from "@/lib/game-labels";
+
 // 내 최고 기록: 이 기기에 가장 빨리 깬 시간(초, 소수 한 자리)을 남기고, 끝 화면의 한 줄을 짓는다
 
 /** 기기에 두는 자리 */
@@ -32,6 +34,6 @@ export function recordLine(seconds: number, before: number | null): string {
     const gain = (before - seconds).toFixed(1);
     return `내 최고 기록! ${gain}초 줄였어`;
   }
-  const best = before.toFixed(1);
-  return `내 최고 ${best}초 · 한 입만?`;
+  const best = recordText(before);
+  return `내 최고 ${best} · 한 입만?`;
 }

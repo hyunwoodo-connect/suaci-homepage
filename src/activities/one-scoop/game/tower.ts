@@ -9,9 +9,12 @@ export const SCOOP_RADIUS = 0.42,
   SCOOP_STEP = 0.52;
 /** 떨어뜨린 뒤 다음 스쿱이 준비되기까지. 여기에 스쿠퍼가 끝에서 꼭대기 위까지 오는 시간이 더해져
  * '아무리 빨라도 30초'를 지킨다(가장 서두르는 봇으로 잰다 — tower.test) */
-export const REFILL = 1.3;
+export const REFILL = 1.2;
+/** 딱을 이으면 다음 스쿱이 빨리 온다: 이어 맞힌 수마다 이만큼(초)씩, 이 수까지 — 좁은 딱을 노릴지 넉넉히 얹을지가 시간의 선택이 된다 */
+const QUICK_STEP = 0.02,
+  QUICK_MOST = 5;
 /** 딱 맞지 않으면 다음 스쿱이 이만큼 늦는다 — 연속으로 맞히는 사람이 빠르다 */
-const LATE = 0.3;
+const LATE = 0.85;
 /** 이만큼 벗어나도 얹힌다. 더 벗어나면 미끄러지고, GRAZE 안이면 꼭대기를 건드려 같이 떨어진다 */
 const HOLD = 0.43,
   GRAZE = 0.8;
@@ -20,6 +23,8 @@ const MERCY_FROM = 55,
   MERCY_OVER = 35,
   MERCY_HOLD = 0.16;
 /** 건드렸을 때·기울어 쏟아질 때 같이 떨어지는 수 */
+/** 이만큼 쌓기 전에는 스쳐도 잃지 않는다 */
+const LEARNING = 3;
 const GRAZE_LOSS = 1,
   TOPPLE_LOSS = 2;
 /** '딱'의 너비(m): 처음과, 이어서 맞힐 때마다 넓어지는 만큼·그 끝 */
@@ -53,7 +58,7 @@ const BIRD_AT: readonly number[] = [8, 10],
   WIND_FROM = 12,
   WIND_TO = 17;
 const BIRD_PULL = 0.13,
-  WIND_PULL = 0.2,
+  WIND_PULL = 0.14,
   WIND_PERIOD = 3.6;
 
 /** 쌓인 스쿱 하나 */
@@ -252,7 +257,7 @@ function release(tower: Tower, events: TowerEvent[]) {
     x = tower.layers.length === 0 ? seatOf(from) : from;
   tower.drop = { id: tower.nextId, from, x, size, time: 0, fall: tower.swing.fall };
   tower.nextId += 1;
-  tower.refill = REFILL;
+  tower.refill = refillOf(tower.combo);
   events.push({ type: "drop" });
 }
 
@@ -275,9 +280,10 @@ function land(tower: Tower, drop: Drop, events: TowerEvent[]) {
   const isSnap = aimed <= snapWidth(tower.combo);
   tower.combo = isSnap ? tower.combo + 1 : 0;
   if (!isSnap) for (const layer of tower.layers) layer.offset *= 0.97;
-  const offset = isSnap ? 0 : off;
+  const offset = isSnap ? 0 : off,
+    before = leanOf(tower.layers);
   tower.layers.push({ id: drop.id, offset, size: drop.size });
-  if (isSnap) straighten(tower.layers);
+  if (isSnap) straighten(tower.layers, before);
   if (isSnap) {
     tower.sway *= 0.35;
     tower.swaySpeed *= 0.25;
@@ -291,8 +297,8 @@ function settle(tower: Tower, events: TowerEvent[]) {
   const lean = leanOf(tower.layers),
     side = Math.sign(lean) || 1,
     count = tower.layers.length;
-  // 하나뿐이면 쏟을 것이 없다
-  if (count > 1 && Math.abs(lean) >= LEAN_LIMIT) {
+  // 하나뿐이면 쏟을 것이 없다. 휘청을 건너뛰고 쏟아지지는 않는다 — 한 번에 넘었으면 이번은 휘청까지만
+  if (count > 1 && Math.abs(lean) >= LEAN_LIMIT && tower.isWarned) {
     tower.combo = 0;
     tower.swaySpeed += side * 1.4;
     events.push({ type: "warn", side });
@@ -331,13 +337,22 @@ function seatOf(from: number): number {
   return Math.max(-SEAT_MOST, held);
 }
 
-// 딱 붙으면 탑이 곧게 펴진다 — 딱 맞히고도 쏟아지는 일이 없게, 많이 휜 탑은 쏟아지는 선 아래까지 편다
-function straighten(layers: Layer[]) {
+// 딱 붙으면 탑이 곧게 펴진다 — 딱 맞히고도 쏟아지는 일이 없게 많이 휜 탑은 쏟아지는 선 아래까지 펴고,
+// 새 스쿱이 얹힌 뒤의 기울기가 얹기 전(before)보다 커지지 않게 한다
+function straighten(layers: Layer[], before: number) {
   const tilt = leanOf(layers),
-    lean = Math.abs(tilt),
-    safe = lean === 0 ? 1 : (LEAN_LIMIT * SNAP_LEAN) / lean,
-    share = Math.min(SNAP_STRAIGHTEN, safe);
+    lean = Math.abs(tilt);
+  if (lean === 0) return;
+  const safe = (LEAN_LIMIT * SNAP_LEAN) / lean,
+    calmer = (Math.abs(before) * SNAP_STRAIGHTEN) / lean,
+    share = Math.min(SNAP_STRAIGHTEN, safe, calmer);
   for (const layer of layers) layer.offset *= share;
+}
+
+// 떨어뜨린 뒤 다음 스쿱이 준비되기까지(초): 딱을 이을수록 짧다
+function refillOf(combo: number): number {
+  const streak = Math.min(QUICK_MOST, combo);
+  return REFILL - streak * QUICK_STEP;
 }
 
 function nextScoop(tower: Tower, refill: number) {
@@ -351,7 +366,9 @@ function nextScoop(tower: Tower, refill: number) {
 // 미끄러진다: 꼭대기를 스쳤으면 위의 몇 개도 데려간다
 function slip(tower: Tower, drop: Drop, away: number, side: number, events: TowerEvent[]) {
   const isGraze = away <= GRAZE * drop.size;
-  const lost = isGraze ? shed(tower, GRAZE_LOSS) : [];
+  // 배우는 동안(처음 몇 스쿱)에는 스쳐도 쌓은 것을 잃지 않는다
+  const toll = tower.layers.length < LEARNING ? 0 : GRAZE_LOSS;
+  const lost = isGraze ? shed(tower, toll) : [];
   tower.spilled += 1 + lost.length;
   tower.combo = 0;
   tower.swaySpeed += side * (isGraze ? 1.3 : 0.3);

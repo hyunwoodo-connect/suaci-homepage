@@ -17,13 +17,14 @@ export interface Swing {
   reach?: number;
 }
 
-/** 첫 스쿱은 콘 위에서만 오간다 — 언제 놓아도 얹힌다 */
+/** 첫 스쿱은 콘 위에서만 오간다 — 언제 놓아도 얹힌다. 둘째·셋째도 좁게 오가며 배운다 */
 const FIRST_REACH = 0.36;
 
 /** 몇 스쿱째부터 어떻게 움직이나(뒤에 적은 것이 이긴다) */
 const PLAN: readonly { from: number; swing: Swing }[] = [
   { from: 0, swing: { kind: "slide", period: 3, fall: 0.34, reach: FIRST_REACH } },
-  { from: 1, swing: { kind: "slide", period: 3, fall: 0.34 } },
+  { from: 1, swing: { kind: "slide", period: 3, fall: 0.34, reach: 0.5 } },
+  { from: 2, swing: { kind: "slide", period: 3, fall: 0.34, reach: 0.65 } },
   { from: 3, swing: { kind: "slide", period: 2.5, fall: 0.34 } },
   { from: 6, swing: { kind: "swing", period: 2.4, fall: 0.34 } },
   { from: 9, swing: { kind: "slide", period: 2.1, fall: 0.34 } },
