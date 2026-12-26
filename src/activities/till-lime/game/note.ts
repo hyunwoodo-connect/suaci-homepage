@@ -22,14 +22,3 @@ export function recapLine({ drops, spills, misses, bestChain }: Recap): string {
   if (spills > 0) return "고양이는 좀 놀랐지만";
   return `과일 ${drops}알을 떨어뜨린 끝에`;
 }
-
-/** 걸린 시간을 끝 화면의 큰 글로: 49.4초 */
-export function recordText(seconds: number): string {
-  return `${seconds.toFixed(1)}초`;
-}
-
-/** 큰 글 아래 한 줄: 이 기기의 지난 최고(before, 없으면 null)와 견준다 */
-export function bestLine(seconds: number, before: number | null): string {
-  if (before === null || seconds < before) return "내 최고 기록!";
-  return `내 최고 ${recordText(before)}`;
-}

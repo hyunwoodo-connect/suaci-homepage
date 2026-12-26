@@ -38,7 +38,7 @@ const WAIT_RING =
     .replace("INK", INK)
     .replace("CREAM", AWNING_CREAM);
 /** 차례의 점 크기(px): 가장 작은 과일과 라임 */
-const STEP_SMALL = 9,
+const STEP_SMALL = 12,
   STEP_LARGE = 26;
 
 /** 화면 표시 */
@@ -175,7 +175,7 @@ export class Hud {
       const isTop = i === tier,
         wasTop = step.dataset.top === "1";
       step.dataset.top = isTop ? "1" : "0";
-      step.style.opacity = i <= tier ? "1" : "0.42";
+      step.style.opacity = i <= tier ? "1" : "0.6";
       step.style.boxShadow = isTop ? `0 0 0 2.5px ${AWNING_CREAM}` : "none";
       if (isTop && !wasTop && tier > 0) this.popIn(step);
     });

@@ -6,7 +6,7 @@ import { landingY } from "./physics";
 // 그림은 이것으로 짝을 반짝이고, 판(round)은 이것으로 빗맞힘을 가린다
 
 /** 곧게 떨어진 자리에서 짝과 이만큼(m) 안이면 닿은 것으로 친다 — 살짝 비껴도 겨눈 것이다 */
-const NEAR = 0.06;
+const NEAR = 0.2;
 
 /** tier 의 짝 가운데 드러난 것: 그 바로 위에서 같은 과일을 떨어뜨리면 그것에 먼저 닿는다 */
 export function openTwins(world: World, tier: number): Body[] {

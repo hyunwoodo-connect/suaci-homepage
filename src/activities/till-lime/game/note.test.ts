@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bestLine, recapLine, recordText } from "./note";
+import { recapLine } from "./note";
 
 describe("recapLine", () => {
   it("상자를 여러 번 엎었다 → 그 이야기가 먼저다", () => {
@@ -29,18 +29,5 @@ describe("recapLine", () => {
   it("여러 번 빗맞혔다 → 튕겨 나간 과일 이야기를 한다", () => {
     const line = recapLine({ drops: 60, spills: 0, misses: 6, bestChain: 4 });
     expect(line).toBe("6알은 고양이 몫이 됐지만");
-  });
-});
-
-describe("기록", () => {
-  it("걸린 시간 → 소수 한 자리 초", () => {
-    expect(recordText(49.44)).toBe("49.4초");
-  });
-  it("처음 깼거나 지난 최고보다 빠르다 → 새 기록이라고 한다", () => {
-    expect(bestLine(49.4, null)).toBe("내 최고 기록!");
-    expect(bestLine(45, 47.2)).toBe("내 최고 기록!");
-  });
-  it("지난 최고보다 느리다 → 지난 최고를 보여 준다", () => {
-    expect(bestLine(49.4, 47.2)).toBe("내 최고 47.2초");
   });
 });

@@ -3,13 +3,14 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import { fetchCast } from "@/lib/game-kit/fetch";
+import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { recordLine, recordText } from "@/lib/game-labels";
 
 import { TILL_LIME_GOAL } from "../goal";
 import { aimsAtTwin, openTwins } from "./aim";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
-import { keepBest, readBest } from "./best";
 import { Bodies } from "./bodies";
 import { Cat } from "./cat";
 import { Controls } from "./controls";
@@ -21,7 +22,7 @@ import type { HeroAct } from "./hero";
 import { Hero } from "./hero";
 import { Hud } from "./hud";
 import { Juice } from "./juice";
-import { bestLine, recapLine, recordText } from "./note";
+import { recapLine } from "./note";
 import { AWNING_CREAM, JUICE } from "./palette";
 import { clampInside, landingY } from "./physics";
 import type { Body } from "./physics";
@@ -55,6 +56,8 @@ const SCALE: readonly number[] = [0, 2, 4, 7, 9, 12, 14, 16, 19];
 const CHAIN_FROM = 3;
 /** 조작 안내를 거두는 때(떨어뜨린 수) */
 const LEARNED_AFTER = 2;
+/** 아직 못 놓는 동안의 안내선·짝 고리의 진하기 */
+const WAITING_GUIDE = 0.4;
 /** 넘칠 듯하다고 소리로 알리는 때(brimOf) */
 const BRIM_WARNING = 0.3;
 /** 진동(ms): 큰 합체 · 라임 · 빗맞힘 · 쏟아짐 */
@@ -137,7 +140,7 @@ export class Game {
     this.hud.setLimes(0);
     this.hud.setShakes(SHAKES);
     this.hud.setReached(0);
-    this.hud.frame.setClock(0, true);
+    this.hud.frame.setClock(0);
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
       this.shop.showShelves(this.stage.isWide);
@@ -191,7 +194,7 @@ export class Game {
     this.hud.setShakes(SHAKES);
     this.hud.showButton(true);
     this.hud.setReached(0);
-    this.hud.frame.setClock(0, true);
+    this.hud.frame.setClock(0);
     this.hud.frame.showTip(true);
     this.go("ready");
   }
@@ -301,7 +304,7 @@ export class Game {
     for (const event of stepRound(this.round, slowed)) this.react(event, hero);
     if (this.isGoalOn && this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.frame.setClock(seconds, true);
+      this.hud.frame.setClock(seconds);
     }
     if (this.phase === "ending") this.end();
     this.paint(hero, dt, slowed);
@@ -406,6 +409,7 @@ export class Game {
     this.sounds.play("drop", 0.55);
     buzz(BUZZ_MISS);
     for (const twin of twins) this.bodies.squish(twin, 1);
+    this.guide.point(twins);
     this.startledLeft = 0.9;
     this.waitFrom = this.round.gap;
     this.crate.shake(0.4);
@@ -432,17 +436,14 @@ export class Game {
     const started = this.startedAt ?? performance.now();
     const elapsed = performance.now() - started;
     this.startedAt = null;
-    const tenths = elapsed / 100;
     this.hud.showButton(false);
     this.go("ending");
-    const record = Math.round(tenths) / 10;
-    // 시계와 끝 화면의 큰 글이 같은 숫자를 보이게(시계는 내림이라 반올림한 기록에 살짝 얹는다)
-    const shown = record + 0.01;
-    this.hud.frame.setClock(shown, true);
+    const record = recordSeconds(elapsed);
+    this.hud.frame.setClock(record);
     this.record = recordText(record);
-    const before = readBest();
-    this.compared = bestLine(record, before);
-    keepBest(record);
+    // 지난 최고는 onClear 보다 먼저 읽는다 — onClear 가 이번 기록을 적는다
+    const before = this.host.best();
+    this.compared = recordLine(record, before) ?? "";
     this.host.onClear({ seconds: record });
   }
 
@@ -470,9 +471,12 @@ export class Game {
       held: round.held,
       next: round.next,
       gap: round.gap,
+      isJudged: round.watched !== null,
     });
     const r = radiusOf(round.held),
-      isAiming = this.phase !== "ending" && round.gap < 0.25;
+      isAiming = this.phase !== "ending",
+      // 아직 못 놓는 동안에는 흐리게 — 기다리는 동안에도 다음에 놓을 자리가 보인다
+      strength = round.gap > 0 ? WAITING_GUIDE : 1;
     const twins = isAiming ? openTwins(round.world, round.held) : [];
     this.bodies.update(round.world.bodies, slowed, twins);
     this.cat.update(dt);
@@ -481,7 +485,7 @@ export class Game {
 
     const to = landingY(round.world, this.aim, r),
       isLocked = twins.length > 0 && aimsAtTwin(round.world, round.held, this.aim);
-    const drop = { x: this.aim, from: hero.grip.y, to, r };
+    const drop = { x: this.aim, from: hero.grip.y, to, r, strength };
     this.guide.update(dt, isAiming, drop, twins, isLocked);
     this.showWait(hero);
     this.juice.update(slowed);
