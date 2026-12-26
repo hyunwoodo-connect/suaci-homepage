@@ -4,8 +4,8 @@
 /** 종이 뭉치의 반지름(m) */
 export const BALL_RADIUS = 0.09;
 /** 휴지통: 테두리 반지름·바닥 반지름·높이(m) */
-export const RIM_RADIUS = 0.32,
-  FOOT_RADIUS = 0.22,
+export const RIM_RADIUS = 0.35,
+  FOOT_RADIUS = 0.24,
   BIN_HEIGHT = 0.52;
 /** 뒷벽의 자리(m) — 벽을 맞고 들어가는 것도 골이다 */
 export const WALL_Z = -7.4;
@@ -112,7 +112,7 @@ function meetBin(ball: Ball, target: Target, wasY: number, events: FlightEvent[]
   const isFalling = ball.vy < 0;
   if (ball.passedAt === null && isFalling && wasY >= top && ball.y < top) ball.passedAt = away;
   const canScore = ball.state === "air" && !target.isBlocked;
-  const mouth = RIM_RADIUS * target.wide - 0.03;
+  const mouth = RIM_RADIUS * target.wide - 0.015;
   if (canScore && isFalling && ball.y < top - 0.02 && away < mouth) {
     ball.state = "in";
     events.push("goal");

@@ -88,6 +88,15 @@ export class Feel {
     if (cat) this.sayAt("야옹!", cat.head, false);
   }
 
+  /** 고양이의 예고가 시작됐다: 벌떡 일어나고, 머리 위에 "!" 가 뜨고, 짧게 운다 */
+  alarm() {
+    const cat = this.parts.cat();
+    if (!cat) return;
+    cat.perk();
+    this.parts.sounds.play("meow", 1.7);
+    this.sayAt("!", cat.head, false);
+  }
+
   /** 골 */
   score(round: Round, { combo, style, ball }: Extract<RoundEvent, { type: "goal" }>, hero: Hero) {
     const { sounds, bin, papers, sparks, stage, hud } = this.parts;

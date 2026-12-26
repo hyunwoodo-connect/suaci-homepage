@@ -73,9 +73,9 @@ export interface Skill {
   catSense: "none" | "sitting" | "beat";
 }
 
-/** 게임이 처음인 사람: 느리고 손이 많이 떨린다 */
+/** 게임이 처음인 사람: 느리고 손이 많이 떨린다(겨누는 시간은 진짜 터치로 잰 손에 맞췄다: 생각 + 끄는 동작) */
 export const NOVICE: Skill = {
-  aimSeconds: 1.9,
+  aimSeconds: 2.2,
   readSeconds: 0.8,
   yawShake: 0.04,
   powerShake: 0.048,
@@ -85,7 +85,7 @@ export const NOVICE: Skill = {
 
 /** 처음 해 보는 보통 사람 */
 export const CASUAL: Skill = {
-  aimSeconds: 1.25,
+  aimSeconds: 1.5,
   readSeconds: 0.5,
   yawShake: 0.028,
   powerShake: 0.034,

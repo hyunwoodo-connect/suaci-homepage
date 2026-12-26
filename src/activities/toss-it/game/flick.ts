@@ -78,6 +78,16 @@ export function fullSwipe(width: number, height: number): number {
   return Math.max(low, fitted);
 }
 
+/** 그 던지기가 테두리 높이(top, m)로 내려올 때까지 나는 시간(초) */
+export function flightSeconds(input: Throw, wind: number, top: number): number {
+  const ball = launch(input);
+  for (let step = 0; step < 900; step += 1) {
+    stepBall(ball, null, wind, noEvents);
+    if (ball.vy < 0 && ball.y <= top) break;
+  }
+  return ball.time;
+}
+
 /** 그 바람에서 그 통에 들어가는 던지기(몇 번 고쳐 겨눈다) — 시연과 첫 장의 도움에 쓴다 */
 export function idealThrow(target: Target, wind: number): Throw {
   const dx = target.x - HAND.x,

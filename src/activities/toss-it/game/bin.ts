@@ -30,7 +30,7 @@ export class Bin {
   /** 로봇청소기의 길: 선 하나와 양 끝의 고리 */
   private readonly track = new THREE.Group();
   private readonly lane: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-  private readonly stops: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
+  private readonly stops: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>[] = [];
   private wide = 1;
   private readonly lattice: THREE.CanvasTexture;
   private readonly parts: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
@@ -76,7 +76,7 @@ export class Bin {
     const chalk = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 });
     chalk.depthWrite = false;
     const strip = new THREE.PlaneGeometry(1, 0.05),
-      pad = new THREE.RingGeometry(0.33, 0.39, 40);
+      pad = new THREE.CircleGeometry(0.07, 20);
     this.lane = new THREE.Mesh(strip, chalk);
     this.track.add(this.lane);
     for (let i = 0; i < 2; i += 1) {

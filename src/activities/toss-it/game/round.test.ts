@@ -76,10 +76,19 @@ describe("stepRound", () => {
     expect(aimed(round, input)).toBe(input);
   });
 
-  it("같은 자리에서 세 번 흘리면 → 통이 넓어지고, 넣으면 제 너비로 돌아간다", () => {
+  it("첫 장이라도 손을 더 밀면 → 더 멀리 간다(길이가 거리라는 것은 숨기지 않는다)", () => {
+    const round = startRound(GOAL);
+    const weak = aimed(round, { yaw: 0, power: 0.15 }),
+      mid = aimed(round, { yaw: 0, power: 0.45 }),
+      strong = aimed(round, { yaw: 0, power: 0.9 });
+    expect(mid.power - weak.power).toBeGreaterThan(0.04);
+    expect(strong.power).toBeGreaterThan(mid.power);
+  });
+
+  it("같은 자리에서 두 번 흘리면 → 통이 넓어지고, 넣으면 제 너비로 돌아간다", () => {
     const round = startRound(GOAL);
     toss(round, { yaw: 0, power: 0.5 });
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < 2; i += 1) {
       untilAim(round);
       expect(round.target.wide).toBe(1);
       toss(round, WILD);
@@ -259,6 +268,35 @@ describe("고양이", () => {
       }
   });
 
+  it("새 고양이 자리의 첫 틈은 → 겨눌 수 있게 된 뒤 3초 가까이 조용하고, 둘째 바퀴부터는 짧다", () => {
+    const round = roundAt(first);
+    const quiet: number[] = [];
+    let still = 0;
+    for (let t = 0; t < 16; t += TICK) {
+      const { act } = catAct(round);
+      if (act === "away") still += TICK;
+      else if (still > 0) {
+        quiet.push(still);
+        still = 0;
+      }
+      stepRound(round, TICK, null);
+    }
+    expect(quiet[0]).toBeGreaterThan(2.7);
+    expect(quiet[1]).toBeLessThan(2);
+  });
+
+  it("예고가 막 시작됐을 때 던진 것은 → 봐준다, 예고를 한참 본 뒤라면 → 막힌다", () => {
+    const tossAt = (seen: number) => {
+      const round = roundAt(first);
+      for (let i = 0; i < 900 && catAct(round).act !== "warn"; i += 1) stepRound(round, TICK, null);
+      run(round, seen);
+      toss(round, idealThrow(round.target, round.spot.wind));
+      return round.made;
+    };
+    expect(tossAt(0.3)).toBe(2);
+    expect(tossAt(0.6)).toBe(1);
+  });
+
   it("통 안에 앉아 있을 때 던지면 → 막힌다(보고 던진 것)", () => {
     const round = roundAt(first);
     for (let i = 0; i < 900 && catAct(round).act !== "in"; i += 1) stepRound(round, TICK, null);
@@ -308,21 +346,30 @@ describe("한 판의 길이", () => {
     expect(time).toBeGreaterThan(31);
   });
 
-  it("어떤 던지기도 → 가장 가까운 통까지 1.1초는 난다(시간들의 합이 30초를 넘는 까닭)", () => {
-    let fastest = 9;
-    for (let power = 0; power <= 1; power += 0.02) {
-      const round = startRound(GOAL);
-      const seen = stepRound(round, TICK, { yaw: 0, power });
-      let flown = 0;
-      while (round.phase === "fly") {
-        seen.push(...stepRound(round, TICK, null));
-        flown += TICK;
-      }
-      if (seen.some((e) => e.type === "goal")) fastest = Math.min(fastest, flown);
-    }
+  it("어떤 던지기도 → 가장 가까운 통까지 1초 넘게 난다(시간들의 합이 30초를 넘는 까닭)", () => {
+    // 그 자리에서 골이 되는 가장 빠른 던지기의 나는 시간
+    const fastestAt = (at: number) => {
+      let fastest = 9;
+      for (let power = 0; power <= 1; power += 0.01)
+        for (const yaw of [-0.06, -0.03, 0, 0.03, 0.06, 0.09]) {
+          const round = startRound(GOAL, at);
+          const seen = stepRound(round, TICK, { yaw, power });
+          let flown = 0;
+          while (round.phase === "fly") {
+            seen.push(...stepRound(round, TICK, null));
+            flown += TICK;
+          }
+          if (seen.some((e) => e.type === "goal")) fastest = Math.min(fastest, flown);
+        }
+      return fastest;
+    };
+    // 첫 장은 통이 넓어 조금 덜 날아도 들어간다. 나머지 가운데 가장 가까운 것은 맨 끝 장이다
+    const first = fastestAt(0),
+      rest = fastestAt(SPOTS.length - 1);
     const fixed = (GOAL - 1) * (SCORE_SECONDS + FETCH_SECONDS) + 5 * SHIFT_SECONDS;
-    expect(fastest).toBeGreaterThan(1.1);
-    expect(fixed + GOAL * fastest).toBeGreaterThan(30);
+    expect(first).toBeGreaterThan(1);
+    expect(rest).toBeGreaterThan(1.1);
+    expect(fixed + first + (GOAL - 1) * rest).toBeGreaterThan(30);
   });
 
   it("아무렇게나 마구 던지면 → 30초에 반도 못 넣는다", () => {

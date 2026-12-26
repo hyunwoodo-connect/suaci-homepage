@@ -11,6 +11,7 @@ import { TOSS_IT_GOAL } from "../goal";
 import { AimLine } from "./aim";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Bin } from "./bin";
+import type { CatAct } from "./cat";
 import { Cat } from "./cat";
 import { Controls } from "./controls";
 import { Fan } from "./fan";
@@ -66,6 +67,7 @@ export class Game {
   /** 이번 프레임에 들어온 던지기 */
   private pending: Throw | null = null;
   private readonly feel: Feel;
+  private catWas: CatAct = "home";
   /** 이번에 걸린 시간과 그전까지의 내 최고(초) */
   private record: { seconds: number; before: number | undefined } = {
     seconds: 0,
@@ -116,6 +118,8 @@ export class Game {
         this.pending = input;
       },
     });
+    // 끝 화면이 뜨면 손길이 캔버스가 아니라 그 위의 끝 화면에 떨어진다 — 넘기기는 창에서 듣는다
+    addEventListener("pointerdown", this.onTap);
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
       if (this.hero) this.stage.render();
@@ -176,6 +180,7 @@ export class Game {
     cancelAnimationFrame(this.raf);
     this.sizer.disconnect();
     this.controls.dispose();
+    removeEventListener("pointerdown", this.onTap);
     this.hud.dispose();
     this.sounds.dispose();
     this.hero?.dispose();
@@ -225,7 +230,6 @@ export class Game {
   // 첫 손길: 시계를 켠다. 끝없이 놀 때는 시계가 없다
   private begin() {
     this.guide.touch();
-    if (this.wonFor !== null) this.skip();
     if (this.round.phase !== "ready") return;
     beginRound(this.round);
     this.announce();
@@ -318,14 +322,16 @@ export class Game {
     this.host.onFinished();
   }
 
-  // 끝 연출 넘기기: 한 번 누르면 끝 화면으로, 한 번 더 누르면 박스로
-  private skip() {
-    const wonFor = this.wonFor ?? 0;
+  // 끝 연출 넘기기: 한 번 누르면 끝 화면으로, 한 번 더 누르면 박스로(단추를 누른 것은 넘기기가 아니다)
+  private readonly onTap = (event: PointerEvent) => {
+    const wonFor = this.wonFor;
+    const isButton = event.target instanceof Element && event.target.closest("button") !== null;
     // 깬 적이 있는 사람만 넘길 수 있다(처음 깬 판은 다 본다)
+    if (wonFor === null || isButton || this.isFinished) return;
     if (this.record.before === undefined || wonFor < SKIP_AFTER) return;
     const next = this.isEndingShown ? ENDING_AFTER + ENDING_SECONDS : ENDING_AFTER;
     this.wonFor = Math.max(wonFor, next);
-  }
+  };
 
   // 판정의 결과를 화면으로
   private paint(hero: Hero, dt: number, real: number) {
@@ -347,7 +353,8 @@ export class Game {
     });
     this.showHints(shown);
 
-    const { mood } = this.feel;
+    const { feel } = this,
+      { mood } = feel;
     const isMoody = mood.left > 0,
       act: HeroAct = isMoody ? mood.act : actOf(round);
     const drift = ball ? ball.x - target.x : 0;
@@ -373,7 +380,10 @@ export class Game {
       catDoes = cat?.act ?? "home",
       catTime = cat?.t ?? 0,
       hasWon = this.wonFor !== null;
-    this.cat?.update(catDoes, catTime, target, watched, dt);
+    // 예고가 시작되는 순간: 벌떡 일어나고 "!" 와 소리로도 알린다
+    if (catDoes === "warn" && this.catWas !== "warn") feel.alarm();
+    this.catWas = catDoes;
+    this.cat?.update({ act: catDoes, t: catTime, target, look: watched, wind: spot.wind, dt });
     this.sparks.update(dt);
     stage.update(real, watched, hasWon);
   }
