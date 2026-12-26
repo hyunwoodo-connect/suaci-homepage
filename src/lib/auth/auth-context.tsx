@@ -106,6 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    await forgetLook();
     await api.logout().catch(() => {});
     tokenStore.clear();
     setUser(null);
@@ -120,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setStatus("anonymous");
     setSessionEnded(false);
+    void forgetLook();
   }, []);
 
   const value = useMemo<AuthContextValue>(
@@ -135,4 +137,16 @@ export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used within an AuthProvider");
   return ctx;
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 이 기기에 남은 그 사람의 아바타를 치운다. 아바타 코드는 모든 화면이 쓰는 것이 아니라 이때만 받는다
+async function forgetLook(): Promise<void> {
+  try {
+    const { forgetMemberLook } = await import("@/lib/avatar-sync");
+    await forgetMemberLook();
+  } catch {
+    // 치우지 못해도 로그아웃은 된다 — 다음 사람이 로그인하면 그때 바뀐다
+  }
 }

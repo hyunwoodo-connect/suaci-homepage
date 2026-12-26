@@ -11,6 +11,8 @@ export class AvatarProfile {
   record: AvatarRecord = emptyAvatarRecord();
   /** 기록을 다 읽었다(읽지 못했어도 빈 기록으로 끝난다) */
   readonly ready: Promise<void>;
+  /** 마지막으로 읽었거나 쓴 차림 — 그 뒤에 다른 곳에서 바꿨는지 가른다 */
+  private known = "null";
 
   /** adopt: 공용 기록이 비어 있을 때 대신 쓸, 다른 자리에 남은 기록(없으면 null) */
   constructor(
@@ -20,15 +22,25 @@ export class AvatarProfile {
     this.ready = store.load().then((loaded) => {
       const found = isBlankRecord(loaded) && adopt ? adopt() : null;
       this.record = found ?? loaded;
+      this.known = JSON.stringify(loaded.look);
       if (found) void this.commit();
     });
   }
 
-  /** 바꾼 기록을 둔다. 읽은 뒤로 주인이 바뀌었으면 두지 않는다 — 여기 든 것은 앞사람의 차림이다 */
+  /**
+   * 바꾼 기록을 둔다. 읽은 뒤에 계정의 차림이나 다른 사람의 것으로 바뀌었으면 두지 않는다 — 여기 든 것은 옛 차림이다(reload 뒤부터 다시 둔다).
+   * 같은 차림에 주인만 생겼으면 그 주인의 것으로 둔다
+   */
   async commit(): Promise<void> {
     const kept = await this.store.load();
-    if (kept.owner !== this.record.owner) return;
-    const isSame = JSON.stringify(kept.look) === JSON.stringify(this.record.look);
+    const keptLook = JSON.stringify(kept.look),
+      mine = JSON.stringify(this.record.look);
+    const isHandedOver = kept.owner !== this.record.owner || kept.synced === true;
+    if (keptLook !== this.known && isHandedOver) return;
+    this.known = mine;
+    if (kept.owner === undefined) delete this.record.owner;
+    else this.record.owner = kept.owner;
+    const isSame = keptLook === mine;
     // 갈아입었으면 계정의 차림과 달라진다 — 다시 올릴 때까지
     if (isSame && kept.synced) this.record.synced = true;
     else delete this.record.synced;
@@ -38,5 +50,6 @@ export class AvatarProfile {
   /** 다른 곳에서 바꾼 기록을 다시 읽는다 */
   async reload() {
     this.record = await this.store.load();
+    this.known = JSON.stringify(this.record.look);
   }
 }

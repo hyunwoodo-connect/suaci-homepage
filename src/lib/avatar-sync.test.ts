@@ -9,7 +9,7 @@ vi.mock("@/lib/auth/token-store", () => ({ tokenStore: { getAccessToken: () => t
 
 import { fakeToken } from "@/test/token";
 
-import { adoptAccountLook, pushLook } from "./avatar-sync";
+import { adoptAccountLook, forgetMemberLook, lookStamp, pushLook } from "./avatar-sync";
 import { DEFAULT_LOOK } from "./avatar/outfit";
 import type { AvatarRecord } from "./avatar/record";
 import { LocalAvatarStore } from "./avatar/record";
@@ -44,7 +44,7 @@ describe("adoptAccountLook", () => {
     ["다른 폰에서 갈아입은 내 기기", dressed({ owner: "b", synced: true })],
   ] as const)("%s + 차림이 있는 계정 → 계정의 차림이 서고, 계정은 그대로다", async (_, before) => {
     await store.save(before);
-    await adoptAccountLook("b", ACCOUNT);
+    await adoptAccountLook("b", ACCOUNT, lookStamp());
     await settle();
     expect(await store.load()).toEqual({
       v: 1,
@@ -58,7 +58,7 @@ describe("adoptAccountLook", () => {
 
   it("내가 이 기기에서 갈아입고 못 올린 차림 → 지키고 이어서 올린다", async () => {
     await store.save(dressed({ owner: "b" }));
-    await adoptAccountLook("b", ACCOUNT);
+    await adoptAccountLook("b", ACCOUNT, lookStamp());
     await settle();
     expect(refreshApi.saveLook.mock.calls).toEqual([[HERE]]);
     expect(await store.load()).toEqual(dressed({ owner: "b", synced: true }));
@@ -66,7 +66,7 @@ describe("adoptAccountLook", () => {
 
   it("손님이 꾸민 뒤 차림이 없는 계정으로 → 그 계정의 것이 되어 올라간다", async () => {
     await store.save(dressed());
-    await adoptAccountLook("b", undefined);
+    await adoptAccountLook("b", undefined, lookStamp());
     await settle();
     expect(refreshApi.saveLook.mock.calls).toEqual([[HERE]]);
     expect(await store.load()).toEqual(dressed({ owner: "b", synced: true }));
@@ -74,10 +74,43 @@ describe("adoptAccountLook", () => {
 
   it("앞사람의 차림이 남은 기기 + 차림이 없는 계정 → 비우고, 올리지 않는다", async () => {
     await store.save(dressed({ owner: "a", synced: true }));
-    await adoptAccountLook("b", undefined);
+    await adoptAccountLook("b", undefined, lookStamp());
     await settle();
     expect(await store.load()).toEqual({ v: 1, look: null, dressed: false, owner: "b" });
     expect(refreshApi.saveLook).not.toHaveBeenCalled();
+  });
+});
+
+describe("adoptAccountLook: 때가 어긋날 때", () => {
+  it("고른 적 없는 아무 차림 → 몇 번을 다시 와도 계정에 올라가지 않는다", async () => {
+    await store.save(dressed({ dressed: false }));
+    await adoptAccountLook("b", undefined, lookStamp());
+    await adoptAccountLook("b", undefined, lookStamp());
+    await settle();
+    expect(refreshApi.saveLook).not.toHaveBeenCalled();
+  });
+
+  it("묻고 답이 오는 사이에 새 차림을 올렸으면 → 옛 답으로 되돌리지 않는다", async () => {
+    const stamp = lookStamp();
+    await store.save(dressed({ owner: "b" }));
+    await pushLook();
+    await adoptAccountLook("b", ACCOUNT, stamp);
+    expect((await store.load()).look).toEqual(HERE);
+  });
+});
+
+describe("forgetMemberLook", () => {
+  it("못 올린 차림이 있으면 → 올리고 나서 치운다", async () => {
+    await store.save(dressed({ owner: "b" }));
+    await forgetMemberLook();
+    expect(refreshApi.saveLook.mock.calls).toEqual([[HERE]]);
+    expect(await store.load()).toEqual({ v: 1, look: null, dressed: false });
+  });
+
+  it("주인 없는(손님의) 차림 → 그대로 둔다", async () => {
+    await store.save(dressed());
+    await forgetMemberLook();
+    expect(await store.load()).toEqual(dressed());
   });
 });
 

@@ -147,6 +147,8 @@ export class Studio {
     const host = this.host,
       cam = host.camera,
       background = host.scene.background as THREE.Color;
+    // 닫을 때는 꾸몄다고 적은 뒤에 알린다 — 듣는 쪽이 꾸민 차림만 계정에 올린다
+    if (!on) this.wardrobe.markDressed();
     host.onToggle(on);
     this.floor.visible = on;
     if (on) {
@@ -164,9 +166,13 @@ export class Studio {
     } else {
       cam.layers.set(0);
       background.copy(this.worldBg);
-      this.wardrobe.markDressed();
     }
     this.closet.show(on, this.wardrobe.look);
+  }
+
+  /** 옷장 밖에서 차림이 바뀌었다 — 열려 있으면 칸과 배경을 맞춘다 */
+  redraw() {
+    if (this.open) this.followLook();
   }
 
   /** 열려 있으면 카메라를 아바타 둘레에 두고 배경을 칠한다 */

@@ -254,7 +254,10 @@ export function openAvatarRoom(
       if (!stopped) studio.show(false);
     },
     refit() {
-      if (!stopped) void wardrobe.refit();
+      if (stopped) return;
+      void wardrobe.refit().then(() => {
+        if (!stopped) studio.redraw();
+      });
     },
     stop() {
       stopped = true;

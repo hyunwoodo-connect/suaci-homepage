@@ -79,4 +79,26 @@ describe("AvatarProfile", () => {
     await profile.commit();
     expect([untouched, (await store.load()).synced]).toEqual([true, undefined]);
   });
+
+  it("같은 차림에 주인만 생겼으면 → 갈아입은 것이 그 주인의 것으로 남는다", async () => {
+    const store = new MemoryAvatarStore(OLD);
+    const profile = new AvatarProfile(store);
+    await profile.ready;
+    await store.save({ ...OLD, owner: "b" });
+    profile.record.look = { ...DEFAULT_LOOK, hair: "scarf" };
+    await profile.commit();
+    const kept = await store.load();
+    expect([kept.look?.hair, kept.owner]).toEqual(["scarf", "b"]);
+  });
+
+  it("같은 주인이라도 그 사이 계정의 차림이 내려왔으면 → 옛 차림으로 덮지 않는다", async () => {
+    const store = new MemoryAvatarStore({ ...OLD, owner: "b" });
+    const profile = new AvatarProfile(store);
+    await profile.ready;
+    const fresh = { ...OLD, look: { ...DEFAULT_LOOK }, owner: "b", synced: true } as const;
+    await store.save(fresh);
+    profile.record.look = { ...DEFAULT_LOOK, hair: "scarf" };
+    await profile.commit();
+    expect(await store.load()).toEqual(fresh);
+  });
 });

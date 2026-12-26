@@ -6,7 +6,7 @@ import { refreshApi } from "@/lib/api/refresh";
 import { memberIdOf } from "@/lib/auth/member-id";
 import type { Locks } from "@/lib/avatar/outfit";
 import { tokenStore } from "@/lib/auth/token-store";
-import { adoptAccountLook } from "@/lib/avatar-sync";
+import { adoptAccountLook, lookStamp } from "@/lib/avatar-sync";
 import { readOwnedItems } from "@/lib/prize-box";
 import type { LockedItem, MeRefresh } from "@/types";
 
@@ -130,6 +130,7 @@ async function fetchAll(): Promise<void> {
   const kept = owner === who ? snapshot.me : null;
   owner = who;
   publish({ ...snapshot, me: kept, isMeLoading: who !== null });
+  const stamp = lookStamp();
   const [locked, me] = await Promise.all([
     refreshApi.locks().catch(() => null),
     who === null ? null : refreshApi.me().catch(() => null),
@@ -140,7 +141,7 @@ async function fetchAll(): Promise<void> {
   // 화면에 알리기 전에 — 이 답을 기다리던 아바타와 게임이 곧바로 기기의 차림을 읽는다
   const token = tokenStore.getAccessToken();
   const member = token === null ? null : memberIdOf(token);
-  if (me && member) await adoptAccountLook(member, me.look);
+  if (me && member) await adoptAccountLook(member, me.look, stamp);
   const known = locked ?? readStoredLocks();
   publish({ isLoaded: true, locked: known, me, isMeLoading: false });
 }
