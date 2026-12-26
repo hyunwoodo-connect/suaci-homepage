@@ -60,6 +60,8 @@ export function pushLook(): Promise<void> {
 
 /** 로그아웃·탈퇴: 이 기기에서 그 사람의 차림을 치운다(못 올린 것이 있으면 토큰이 살아 있을 때 먼저 올려 본다) */
 export async function forgetMemberLook(): Promise<void> {
+  // 이미 물어 둔 내 것의 답이 뒤늦게 와서 치운 차림을 다시 쓰지 못하게
+  changes += 1;
   const timeout = new Promise<void>((resolve) => setTimeout(resolve, LAST_PUSH_MS)),
     pushed = pushLook();
   await Promise.race([pushed, timeout]);

@@ -107,6 +107,14 @@ describe("forgetMemberLook", () => {
     expect(await store.load()).toEqual({ v: 1, look: null, dressed: false });
   });
 
+  it("로그아웃하는 사이에 늦은 답이 오면 → 치운 차림을 다시 쓰지 않는다", async () => {
+    await store.save(dressed({ owner: "b", synced: true }));
+    const stamp = lookStamp();
+    await forgetMemberLook();
+    await adoptAccountLook("b", ACCOUNT, stamp);
+    expect(await store.load()).toEqual({ v: 1, look: null, dressed: false });
+  });
+
   it("주인 없는(손님의) 차림 → 그대로 둔다", async () => {
     await store.save(dressed());
     await forgetMemberLook();
