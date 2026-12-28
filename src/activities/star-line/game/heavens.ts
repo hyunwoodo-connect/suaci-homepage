@@ -19,7 +19,7 @@ import {
   STAR_NEXT,
 } from "./palette";
 import type { Round } from "./round";
-import { COMET_MS, cometAt, isBright, isStunned, litStars, targetStar, tipStar } from "./round";
+import { COMET_MS, cometAt, isBright, isStunned, litStars, markedStars, tipStar } from "./round";
 import type { Sky } from "./sky";
 import { cloudAt, planeAt, starAt } from "./sky";
 import { disposeModel, fitModel, glowModel } from "./models";
@@ -28,7 +28,8 @@ import { buildToy } from "./toys";
 import type { Fit, Point } from "./view";
 import { gap, toScreen } from "./view";
 
-// 하늘에 뜬 것들: 눈 달린 통통한 별, 이은 선, 손끝에서 늘어나는 선, 비행기, 구름, 별똥별, 다 그린 별자리의 장난감.
+// 하늘에 뜬 것들: 눈 달린 통통한 별, 이은 선, 지팡이 끝에서 손가락 자리로 가는 빛줄기, 손끝 별에서 늘어나는 선,
+// 비행기, 구름, 별똥별, 다 그린 별자리의 장난감.
 // 모두 카메라에 매단 겹(stage.sky)에 화면의 px 자리로 놓는다. 판정(round)이 말한 자리와 상태를 그대로 그릴 뿐 스스로 정하지 않는다
 
 /** 한 프레임에 그릴 것 */
@@ -37,8 +38,12 @@ export interface HeavensFrame {
   now: number;
   dt: number;
   fit: Fit;
-  /** 긋는 손가락(화면 px). 누르고 있지 않으면 null */
+  /** 긋는 손가락(화면 px). 누르고 있지 않으면 null — 시연 중에는 손 그림의 자리 */
   finger: Point | null;
+  /** finger 가 시연하는 손 그림의 것인가(빛줄기를 흐리게 그린다) */
+  isGhost: boolean;
+  /** 지팡이 끝의 별(화면 px). 빛줄기가 여기서 나간다 */
+  wand: Point | null;
   /** 끝 장면: 다 그린 별자리들이 하늘 가운데로 내려와 커진다 */
   isEnding: boolean;
 }
@@ -47,6 +52,8 @@ export interface HeavensFrame {
 const STAR_SIZE = 0.082,
   LINE_THICK = 0.017,
   RUBBER_THICK = 0.009,
+  BEAM_THICK = 0.013,
+  BEAM_SPOT = 0.06,
   PLANE_SIZE = 0.075,
   COMET_SIZE = 0.05;
 /** 구름고래: 가리는 폭(구름 반지름의 배)과 옆을 보게 돌린 각 */
@@ -65,13 +72,17 @@ const SPARKS = 72,
   SPARK_PAIRS = SPARKS * 2,
   SPARK_SECONDS = 0.6;
 /** 다 그린 별자리: 장난감이 떠오르는 시간 · 제자리에 머무는 시간 · 윗줄로 날아가는 빠르기 */
-const TOY_POP = 0.32,
-  BADGE_HOLD = 0.95,
+const TOY_POP = 0.26,
+  TOY_SWELL = 0.55,
+  TOY_SWELL_SECONDS = 0.5,
+  BADGE_HOLD = 0.72,
   BADGE_RATE = 5;
 /** 윗줄에 놓이는 수(여덟을 넘으면 처음 자리부터 갈아 끼운다) */
 const SLOTS = 8;
 /** 겹 안에서 앞뒤로 놓는 순서(px, 카메라 쪽이 +) */
-const DEPTH = { line: -6, star: 0, toy: 12, plane: 20, cloud: 30, comet: 36, spark: 40 };
+const DEPTH = { line: -6, star: 0, toy: 12, plane: 20, cloud: 30, comet: 36, beam: 38, spark: 40 };
+/** 비행기는 화면 위쪽의 이 띠(px, HUD 가 있는 곳) 안에서는 그리지 않는다 */
+const HUD_BAND = 64;
 
 /** 하늘에 뜬 것들 */
 export class Heavens {
@@ -89,6 +100,22 @@ export class Heavens {
     opacity: 0.85,
   });
   private readonly dotLook = new THREE.MeshBasicMaterial({ color: STAR_LIT });
+  private readonly beamLook = new THREE.MeshBasicMaterial({
+    color: STAR_NEXT,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  private readonly spotLook = new THREE.MeshBasicMaterial({
+    color: STAR_NEXT,
+    map: this.haloMap,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  /** 지팡이 끝에서 손가락 자리로 가는 빛줄기와, 그 끝에 맺힌 빛 */
+  private readonly beam = new THREE.Mesh(this.rodShape, this.beamLook);
+  private readonly spot = new THREE.Mesh(this.haloShape, this.spotLook);
   private readonly stars: StarToy[] = [];
   private readonly lines: THREE.Mesh[] = [];
   /** 선마다 자라난 정도(0..1) */
@@ -127,7 +154,12 @@ export class Heavens {
       this.root.add(line);
     }
     this.rubber = new THREE.Mesh(this.rodShape, this.rubberLook);
-    this.root.add(this.rubber);
+    // 빛줄기는 빛이다 — 난간이나 사람 뒤로 숨지 않는다
+    for (const light of [this.beam, this.spot]) {
+      light.material.depthTest = false;
+      light.renderOrder = 5;
+    }
+    this.root.add(this.rubber, this.beam, this.spot);
     for (let i = 0; i < PLANES; i += 1) {
       const plane = new PlaneToy();
       this.planes.push(plane);
@@ -168,6 +200,11 @@ export class Heavens {
     this.flinch = 1;
   }
 
+  /** 엉뚱한 별을 건드렸다: 그 별이 찡그리며 흔들린다 */
+  frown(star: number) {
+    this.stars[star]?.frown();
+  }
+
   /** 별똥별을 잡았다: 가루가 크게 난다 */
   flash(at: Point) {
     this.sparks.burst(at, 22, this.width, this.height);
@@ -191,7 +228,7 @@ export class Heavens {
     this.badges.push(badge);
     this.root.add(badge.root);
     const middle = badge.center;
-    this.sparks.burst(middle, 30, this.width, this.height);
+    this.sparks.burst(middle, 56, this.width, this.height);
   }
 
   /** 다 그린 별자리를 모두 치운다(한 번 더) */
@@ -232,7 +269,8 @@ export class Heavens {
     const shapes = [this.starShape, this.faceShape, this.rodShape, this.haloShape];
     for (const shape of shapes) shape.dispose();
     this.haloMap.dispose();
-    const looks = [this.faceLook, this.lineLook, this.rubberLook, this.dotLook];
+    const looks = [this.faceLook, this.lineLook, this.rubberLook, this.dotLook, this.beamLook];
+    looks.push(this.spotLook);
     for (const look of [...looks, ...this.cometLook]) look.dispose();
   }
 
@@ -250,7 +288,7 @@ export class Heavens {
   private showStars({ round, now, fit }: HeavensFrame, isLive: boolean) {
     const { sky } = round,
       lit = litStars(round),
-      target = targetStar(round),
+      marked = markedStars(round, now),
       tip = tipStar(round),
       isHurt = isStunned(round, now),
       size = fit.unit * STAR_SIZE;
@@ -260,9 +298,12 @@ export class Heavens {
       if (!isShown) return;
       const spot = starAt(sky, i, now),
         at = toScreen(fit, spot);
-      this.place(at, DEPTH.star, star.root.position);
-      const born = (this.sinceSky - i * 0.05) / 0.28,
-        mood: StarMood = lit[i] ? "lit" : i === target ? "next" : "idle";
+      // 비치는 별은 구름고래 앞으로 나와서 비친다(가려서 못 보면 억울하다)
+      const isMarked = marked.includes(i),
+        depth = isMarked && sky.stage.peek > 0 ? DEPTH.comet : DEPTH.star;
+      this.place(at, depth, star.root.position);
+      const born = (this.sinceSky - i * 0.04) / 0.24,
+        mood: StarMood = lit[i] ? "lit" : isMarked ? "next" : "idle";
       star.show({
         mood,
         size,
@@ -276,7 +317,8 @@ export class Heavens {
     });
   }
 
-  private showLines({ round, now, fit, finger, dt }: HeavensFrame, isLive: boolean) {
+  private showLines(frame: HeavensFrame, isLive: boolean) {
+    const { round, now, fit, finger, dt, isGhost, wand } = frame;
     const { sky } = round,
       thick = fit.unit * LINE_THICK;
     this.lines.forEach((line, i) => {
@@ -295,13 +337,31 @@ export class Heavens {
       this.stretch(line, a, end, thick, DEPTH.line);
     });
     const tip = tipStar(round),
-      isPulling = isLive && round.isHeld && finger !== null && tip !== null;
+      isAiming = isLive && finger !== null && (round.isHeld || isGhost),
+      isPulling = isAiming && tip !== null,
+      isLit = isAiming && wand !== null;
     this.rubber.visible = isPulling;
-    if (!isPulling || !finger || tip === null) return;
-    const spot = starAt(sky, tip, now),
-      from = toScreen(fit, spot),
-      pull = fit.unit * RUBBER_THICK;
-    this.stretch(this.rubber, from, finger, pull, DEPTH.line);
+    this.beam.visible = isLit;
+    this.spot.visible = isLit;
+    if (!finger) return;
+    if (isPulling && tip !== null) {
+      const start = starAt(sky, tip, now),
+        from = toScreen(fit, start),
+        pull = fit.unit * RUBBER_THICK;
+      this.stretch(this.rubber, from, finger, pull, DEPTH.line);
+    }
+    if (!isLit || !wand) return;
+    // 빛줄기: 지팡이 끝에서 손가락 자리까지, 끝에는 빛이 맺혀 일렁인다
+    const flicker = this.time * 19,
+      shine = 0.8 + 0.2 * Math.sin(flicker),
+      faint = isGhost ? 0.45 : 1,
+      wide = fit.unit * BEAM_THICK * shine,
+      glow = fit.unit * BEAM_SPOT * (1 + 0.15 * Math.sin(flicker));
+    this.beamLook.opacity = 0.75 * faint;
+    this.spotLook.opacity = 0.95 * faint;
+    this.stretch(this.beam, wand, finger, wide, DEPTH.beam);
+    this.place(finger, DEPTH.beam, this.spot.position);
+    this.spot.scale.setScalar(glow);
   }
 
   // 막대 하나를 두 점 사이에 놓는다
@@ -328,6 +388,7 @@ export class Heavens {
       if (!isShown) return;
       const spot = planeAt(flight, now),
         at = toScreen(fit, spot);
+      plane.root.visible = at.y > HUD_BAND;
       this.place(at, DEPTH.plane, plane.root.position);
       const heading = headingOf(flight.from, flight.to),
         size = fit.unit * PLANE_SIZE;
@@ -406,7 +467,8 @@ interface StarLook {
 
 const IDLE_COLOR = new THREE.Color(STAR_IDLE),
   NEXT_COLOR = new THREE.Color(STAR_NEXT),
-  LIT_COLOR = new THREE.Color(STAR_LIT);
+  LIT_COLOR = new THREE.Color(STAR_LIT),
+  SOUR_COLOR = new THREE.Color("#ff6b6b");
 
 // 눈 달린 통통한 별 하나
 class StarToy {
@@ -416,6 +478,8 @@ class StarToy {
   private readonly halo: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private bounce = 0;
   private glow = 0;
+  /** 찡그린 정도(1 → 0) */
+  private sour = 0;
 
   constructor(
     shape: THREE.BufferGeometry,
@@ -445,9 +509,15 @@ class StarToy {
     this.bounce = 1;
   }
 
+  frown() {
+    this.sour = 1;
+  }
+
   show(look: StarLook) {
     const { mood, size, time, born, isTip, isBright, isHurt, flinch } = look;
     this.bounce *= 0.86;
+    this.sour *= 0.97;
+    const { sour } = this;
     const isLit = mood === "lit",
       isNext = mood === "next";
     const goal = isLit ? 1 : 0;
@@ -461,19 +531,22 @@ class StarToy {
       cock = isTip ? 0.1 : 0,
       base = isLit ? 1 : isNext ? 1 : 0.74,
       bright = isLit && isBright ? 0.16 : 0,
-      shiver = Math.sin(shakePhase) * 0.08 * flinch,
+      shiver = Math.sin(shakePhase) * (0.08 * flinch + 0.5 * sour),
       spring = Math.sin(springPhase) * 0.55,
-      scale = size * (base + breath + bright + spring) * easeOutBack(born);
+      scale = size * (base + breath + bright + spring + sour * 0.35) * easeOutBack(born);
     const shown = Math.max(scale, 0.0001);
     this.root.scale.setScalar(shown);
     this.root.rotation.z = Math.sin(swayPhase) * 0.12 + shiver + cock;
     const { material } = this.body,
       tint = isLit ? LIT_COLOR : isNext ? NEXT_COLOR : IDLE_COLOR;
-    material.color.lerp(tint, 0.3);
+    const shade = sour > 0.15 ? SOUR_COLOR : tint;
+    material.color.lerp(shade, 0.3);
     material.emissive.copy(material.color);
-    material.emissiveIntensity = isLit ? 0.75 : isNext ? 0.6 : isHurt ? 0.08 : 0.2;
-    // 이은 별은 눈을 가늘게 뜨고 웃는다
-    this.face.scale.y = 1 - 0.6 * this.glow;
+    const shine = isLit ? 0.75 : isNext ? 0.6 : isHurt ? 0.08 : 0.2;
+    material.emissiveIntensity = sour > 0.15 ? 0.3 : shine;
+    // 이은 별은 눈을 가늘게 뜨고 웃는다. 잘못 건드린 별은 눈을 질끈 감고 찡그린다
+    this.face.scale.y = (1 - 0.6 * this.glow) * (1 - 0.75 * sour);
+    this.face.scale.x = 1 + 0.3 * sour;
     this.halo.visible = isNext || (isLit && isBright);
     const pulse = isNext ? 2.3 + 0.5 * Math.sin(beat) : 2;
     this.halo.scale.setScalar(pulse);
@@ -612,10 +685,13 @@ class Badge {
 
   update(dt: number, width: number, height: number, fit: Fit, isEnding: boolean) {
     this.age += dt;
+    // 장난감이 차오르는 순간: 크게 부풀었다가 제 크기로 앉는다
     const grown = this.age / TOY_POP,
       popped = Math.min(1, grown),
       phase = this.age * 2.2 + this.slot,
-      size = this.span * 0.52 * easeOutBack(popped),
+      settle = 1 - this.age / TOY_SWELL_SECONDS,
+      swell = 1 + TOY_SWELL * Math.max(0, settle),
+      size = this.span * 0.56 * easeOutBack(popped) * swell,
       wobble = Math.sin(phase) * 0.12,
       yaw = wobble * 2.2,
       roll = wobble * 0.5;
@@ -740,15 +816,21 @@ function endSlot(
   width: number,
   height: number,
 ): { x: number; y: number; size: number } {
+  // 눕힌 화면은 한 줄로(아래에 누운 사람이 있다)
+  if (width > height) {
+    const strip = width * 0.84,
+      step = strip / SLOTS,
+      left = (width - strip) / 2;
+    return { x: left + step * (slot + 0.5), y: height * 0.3 + 10 * (slot % 2), size: step * 0.7 };
+  }
   const column = slot % 4,
     row = slot < 4 ? 0 : 1,
-    shorter = Math.min(width, height),
-    room = shorter * 0.9,
+    room = width * 0.9,
     pitch = room / 4,
     start = (width - room) / 2;
   return {
     x: start + pitch * (column + 0.5),
-    y: height * 0.17 + row * pitch * 1.05 + pitch * 0.2 * (column % 2),
+    y: height * 0.25 + row * pitch * 1.05 + pitch * 0.2 * (column % 2),
     size: pitch * 0.66,
   };
 }

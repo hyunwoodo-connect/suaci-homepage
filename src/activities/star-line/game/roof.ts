@@ -15,6 +15,8 @@ import {
   WALL_CAP,
   WINDOW,
 } from "./palette";
+import { ease } from "@/lib/avatar/motion";
+
 import type { Rng } from "./rng";
 import { seeded } from "./rng";
 import { disposeModel, fitModel, glowModel } from "./models";
@@ -29,9 +31,15 @@ export const WALL_Z = -2.6,
 /** 돗자리의 가운데(사람이 앉는 자리) */
 export const MAT_AT = new THREE.Vector3(0, 0, 0.35);
 
-/** 달: 크기(m)·자리(화면의 오른쪽 위 구석에 걸린다)·돌린 각 */
-const MOON_SIZE = 1.9,
-  MOON_AT = new THREE.Vector3(3.56, 13.9, -15.4),
+/** 사람이 앉는 자리: 세로 화면은 돗자리의 오른쪽(다리를 화면 왼쪽으로 뻗는다), 눕힌 화면은 그만큼 왼쪽(별이 뜨는 오른쪽을 본다) */
+const SEAT_X = MAT_AT.x + 0.3;
+/** 앉는 자리 */
+export const SEAT = new THREE.Vector3(SEAT_X, 0.04, MAT_AT.z);
+/** 눕힌 화면에서 앉는 자리가 옆으로 옮겨 가는 거리(m) */
+export const SEAT_WIDE_SHIFT = -0.6;
+
+/** 달: 하늘의 겹에서 별보다 이만큼(px) 뒤에 건다 · 돌린 각 */
+const MOON_BEHIND = -40,
   MOON_TURN = -Math.PI / 2;
 /** 천문대: 크기(m)·자리(건너편 옥상)·돌린 각 */
 const DOME_SIZE = 2.1,
@@ -53,6 +61,9 @@ export class Roof {
   private readonly parts: Part[];
   private readonly models: THREE.Group[] = [];
   private moon: THREE.Group | null = null;
+  /** 달의 자리와 지름(x, y, 지름)과 가려는 값 */
+  private readonly moonAt = new THREE.Vector3();
+  private readonly moonGoal = new THREE.Vector3(0, 0, 1);
   private time = 0;
 
   constructor() {
@@ -72,19 +83,29 @@ export class Roof {
     this.root.add(...this.parts, warm);
   }
 
-  /** 받은 모델을 놓는다: 달에서 자는 토끼는 하늘 높이, 천문대는 건너편 옥상에 */
-  place(key: "moon" | "dome", scene: THREE.Object3D) {
-    const size = key === "moon" ? MOON_SIZE : DOME_SIZE,
-      anchor = key === "moon" ? "center" : "bottom",
-      model = fitModel(scene, size, anchor),
-      glow = key === "moon" ? 0.6 : 0.3,
-      at = key === "moon" ? MOON_AT : DOME_AT;
-    glowModel(model, glow);
-    model.position.copy(at);
-    model.rotation.y = key === "moon" ? MOON_TURN : DOME_TURN;
-    if (key === "moon") this.moon = model;
+  /** 받은 천문대를 건너편 옥상에 놓는다 */
+  placeDome(scene: THREE.Object3D) {
+    const model = fitModel(scene, DOME_SIZE, "bottom");
+    glowModel(model, 0.3);
+    model.position.copy(DOME_AT);
+    model.rotation.y = DOME_TURN;
     this.models.push(model);
     this.root.add(model);
+  }
+
+  /** 달에서 자는 토끼는 하늘의 겹(layer)에 건다 — 화면이 서든 눕든, 끝 장면에서도 정한 자리에 보인다 */
+  hangMoon(scene: THREE.Object3D, layer: THREE.Object3D) {
+    const model = fitModel(scene, 1, "center");
+    glowModel(model, 0.6);
+    model.rotation.y = MOON_TURN;
+    this.moon = model;
+    this.models.push(model);
+    layer.add(model);
+  }
+
+  /** 달의 자리(화면 가운데에서 잰 px, 오른쪽·위가 +)와 지름(px) */
+  moveMoon(right: number, up: number, size: number) {
+    this.moonGoal.set(right, up, size);
   }
 
   /** 한 프레임: 달이 숨 쉬듯 까딱인다 */
@@ -93,6 +114,12 @@ export class Roof {
     if (!this.moon) return;
     const sway = this.time * 0.9;
     this.moon.rotation.z = Math.sin(sway) * 0.07;
+    // 달은 정한 자리로 스르르 옮겨 간다(처음에는 바로 간다)
+    const { moonAt, moonGoal } = this,
+      pull = moonAt.z === 0 ? 1 : ease(5, dt);
+    moonAt.lerp(moonGoal, pull);
+    this.moon.position.set(moonAt.x, moonAt.y, MOON_BEHIND);
+    this.moon.scale.setScalar(moonAt.z);
   }
 
   /** 치운다 */

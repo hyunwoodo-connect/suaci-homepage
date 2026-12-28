@@ -4,29 +4,63 @@ import { SHAPES } from "./shapes";
 import type { Arena, Point } from "./view";
 import { gap, gapToLine } from "./view";
 
-// 한 별자리가 뜬 하늘: 별의 자리와 긋는 순서, 그리고 방해 — 지나가는 비행기 불빛, 별을 가리는 구름, 살살 흐르는 별.
+// 한 별자리가 뜬 하늘: 별의 자리와 긋는 순서, 그리고 방해 — 지나가는 비행기 불빛, 별을 가리는 구름, 살살 흐르는 별,
+// 고양이가 툭 쳐서 자리를 옮기는 별.
 // 무엇이 언제 나오는지(굴곡)는 STAGES 가 정한다. 모든 자리는 '지금'을 넣으면 나오는 식이라 판정과 그림이 같은 값을 본다
 
 /** 굴곡 한 단: 벌이 있나(없으면 엉뚱한 별을 건드려도, 손을 떼도 괜찮다) · 비행기 · 구름 · 별이 흐르는 폭 · 별똥별이 오나 */
 export interface Stage {
   isFree: boolean;
+  /** 다음 별을 몇 개씩 잠깐 비춰 주나(0 이면 이을 별이 내내 숨 쉰다) */
+  peek: number;
   planes: number;
   clouds: number;
   drift: number;
   hasComets: boolean;
+  /** 고양이가 별 하나를 툭 쳐서 옮기나 */
+  hasCat: boolean;
+  /** 별똥별이 비처럼 오나 */
+  isShower: boolean;
 }
 
-/** 여덟 별자리의 굴곡: 배우는 둘 → 값을 치른다 → 비행기 → 구름 → 흐르는 별 → 다 같이 */
+const EASY = { hasCat: false, isShower: false };
+/** 여덟 별자리의 굴곡: 배우는 둘 → 본 차례를 외워 잇는다 → 비행기 → 구름 → 흐르는 별 → 고양이의 장난 → 별똥별 비 */
 export const STAGES: readonly Stage[] = [
-  { isFree: true, planes: 0, clouds: 0, drift: 0, hasComets: false },
-  { isFree: true, planes: 0, clouds: 0, drift: 0, hasComets: false },
-  { isFree: false, planes: 0, clouds: 0, drift: 0, hasComets: true },
-  { isFree: false, planes: 1, clouds: 0, drift: 0, hasComets: true },
-  { isFree: false, planes: 1, clouds: 1, drift: 0, hasComets: true },
-  { isFree: false, planes: 2, clouds: 0, drift: 0.03, hasComets: true },
-  { isFree: false, planes: 2, clouds: 1, drift: 0.03, hasComets: true },
-  { isFree: false, planes: 3, clouds: 2, drift: 0.03, hasComets: true },
+  { isFree: true, peek: 0, planes: 0, clouds: 0, drift: 0, hasComets: false, ...EASY },
+  { isFree: true, peek: 0, planes: 0, clouds: 0, drift: 0, hasComets: false, ...EASY },
+  { isFree: false, peek: 2, planes: 0, clouds: 0, drift: 0, hasComets: true, ...EASY },
+  { isFree: false, peek: 2, planes: 1, clouds: 0, drift: 0, hasComets: true, ...EASY },
+  { isFree: false, peek: 3, planes: 1, clouds: 1, drift: 0, hasComets: true, ...EASY },
+  { isFree: false, peek: 3, planes: 1, clouds: 0, drift: 0.03, hasComets: true, ...EASY },
+  {
+    isFree: false,
+    peek: 3,
+    planes: 1,
+    clouds: 1,
+    drift: 0,
+    hasComets: true,
+    hasCat: true,
+    isShower: false,
+  },
+  {
+    isFree: false,
+    peek: 3,
+    planes: 2,
+    clouds: 1,
+    drift: 0.03,
+    hasComets: true,
+    hasCat: false,
+    isShower: true,
+  },
 ];
+
+/** 고양이가 쳐서 옮겨 가는 별: from 에서 to 로 at(ms)부터 SWAT_MS 동안 미끄러진다 */
+export interface Move {
+  star: number;
+  from: Point;
+  to: Point;
+  at: number;
+}
 
 /** 지나가는 비행기 불빛: from 에서 to 로 period(ms) 마다 한 번 건너간다 */
 export interface Plane {
@@ -58,6 +92,8 @@ export interface Sky {
   planes: Plane[];
   clouds: Cloud[];
   arena: Arena;
+  /** 고양이가 옮긴 별(없으면 null) */
+  move: Move | null;
 }
 
 /** 별자리가 긋는 자리에서 차지하는 비율, 살짝 돌리는 폭(라디안) */
@@ -65,6 +101,11 @@ const FILL = 0.84,
   TURN = 0.1;
 /** 네모는 짧은 변의 이 배까지만 늘인다 — 모양이 찌그러져 못 알아보지 않게 */
 const STRETCH = 1.2;
+/** 고양이가 친 별이 미끄러지는 시간(ms)과, 옮겨 갈 자리가 다른 별·긋는 길에서 떨어질 거리 */
+export const SWAT_MS = 520;
+const SWAT_APART = 0.2,
+  SWAT_CLEAR = 0.13,
+  SWAT_FAR = 0.22;
 /** 별이 흐르는 빠르기(라디안/ms) */
 const DRIFT_RATE = 0.0012;
 /** 비행기: 빠르기(단위/ms) · 긋는 자리 밖으로 나가 있는 거리 · 별에서 이만큼은 떨어져 난다 */
@@ -110,7 +151,17 @@ export function buildSky(shape: Shape, stage: Stage, arena: Arena, rng: Rng): Sk
     turn = (rng() * 2 - 1) * TURN;
   const stars = shape.points.map((point) => place(point, arena, isFlipped, turn));
   const phases = stars.map(() => rng() * Math.PI * 2);
-  const sky: Sky = { shape, stage, stars, phases, path: shape.path, planes: [], clouds: [], arena };
+  const sky: Sky = {
+    shape,
+    stage,
+    stars,
+    phases,
+    path: shape.path,
+    planes: [],
+    clouds: [],
+    arena,
+    move: null,
+  };
   for (let i = 0; i < stage.planes; i += 1) {
     const plane = routePlane(sky, rng);
     if (plane) sky.planes.push(plane);
@@ -124,11 +175,44 @@ export function buildSky(shape: Shape, stage: Stage, arena: Arena, rng: Rng): Sk
 
 /** 지금 별 하나의 자리 */
 export function starAt(sky: Sky, index: number, now: number): Point {
-  const base = sky.stars[index],
+  const base = restAt(sky, index, now),
     amp = sky.stage.drift;
   if (amp === 0) return base;
   const angle = now * DRIFT_RATE + sky.phases[index];
   return { x: base.x + Math.cos(angle) * amp, y: base.y + Math.sin(angle) * amp };
+}
+
+/** 고양이가 별 하나를 툭 친다: 다른 별·비행기 길·긋는 길에서 떨어진 새 자리로 옮긴다. 자리를 못 찾으면 false */
+export function swatStar(sky: Sky, node: number, now: number, rng: Rng): boolean {
+  const { arena, path, stars } = sky,
+    star = path[node],
+    from = stars[star],
+    before = stars[path[node - 1]],
+    after = node + 1 < path.length ? stars[path[node + 1]] : null,
+    edge = 0.12,
+    clear = PLANE_CLEAR + sky.stage.drift;
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    const to = {
+      x: edge + rng() * (arena.w - edge * 2),
+      y: edge + rng() * (arena.h - edge * 2),
+    };
+    if (gap(to, from) < SWAT_FAR) continue;
+    if (stars.some((other, i) => i !== star && gap(other, to) < SWAT_APART)) continue;
+    if (sky.planes.some((plane) => gapToLine(to, plane.from, plane.to) < clear)) continue;
+    // 옮긴 뒤에도 긋는 길이 아직 안 이은 별을 스치지 않아야 한다
+    const isGrazing = stars.some((other, i) => {
+      const order = path.indexOf(i);
+      if (i === star || order < node) return false;
+      const near = gapToLine(other, before, to) < SWAT_CLEAR,
+        far = after !== null && order !== node + 1 && gapToLine(other, to, after) < SWAT_CLEAR;
+      return near || far;
+    });
+    if (isGrazing || isOnPath(sky, node, to)) continue;
+    sky.move = { star, from: { ...from }, to, at: now };
+    stars[star] = to;
+    return true;
+  }
+  return false;
 }
 
 /** 지금 비행기의 자리 */
@@ -158,6 +242,33 @@ export function isHidden(sky: Sky, index: number, now: number): boolean {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 그 자리가 다른 선이 지나갈 길 위인가(옮겨 온 별이 아직 안 그은 길을 막으면 안 된다)
+function isOnPath(sky: Sky, node: number, at: Point): boolean {
+  const { path, stars } = sky;
+  for (let i = 1; i < path.length; i += 1) {
+    if (i === node || i - 1 === node) continue;
+    const from = stars[path[i - 1]],
+      to = stars[path[i]];
+    if (gapToLine(at, from, to) < SWAT_CLEAR) return true;
+  }
+  return false;
+}
+
+// 별이 쉬는 자리: 고양이가 친 별은 새 자리로 미끄러지는 중일 수 있다
+function restAt(sky: Sky, index: number, now: number): Point {
+  const { move } = sky,
+    base = sky.stars[index];
+  if (!move || move.star !== index) return base;
+  const along = (now - move.at) / SWAT_MS,
+    ahead = Math.max(0, along),
+    t = Math.min(1, ahead),
+    smooth = t * t * (3 - 2 * t);
+  return {
+    x: move.from.x + (move.to.x - move.from.x) * smooth,
+    y: move.from.y + (move.to.y - move.from.y) * smooth,
+  };
+}
 
 function shuffle<T>(list: readonly T[], rng: Rng): T[] {
   const mixed = [...list];

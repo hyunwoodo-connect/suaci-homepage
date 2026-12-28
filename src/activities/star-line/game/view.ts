@@ -22,33 +22,33 @@ export interface Fit {
   top: number;
 }
 
-/** 긋는 자리가 화면에서 차지하는 띠: 위는 HUD 아래부터, 아래는 앉은 사람의 머리 위까지(엄지가 닿는 가운데~아래) */
+/** 긋는 자리가 화면에서 차지하는 띠: 위는 HUD 아래부터, 아래는 돗자리에 앉은 사람의 머리 위까지 — 별과 사람이 자리를 나눠 쓴다 */
 const TOP_RATIO = 0.14,
   TOP_MIN = 112,
-  BOTTOM_RATIO = 0.7,
+  BOTTOM_RATIO = 0.6,
   SIDE_RATIO = 0.08;
-/** 누운 화면은 위가 좁다 — 다 그린 별자리는 옆으로 비켜 모이므로 HUD 바로 아래부터 쓴다 */
-const WIDE_TOP = 76;
-/** 키 작은 화면(px 미만)은 아바타의 머리가 더 높이 올라온다 — 하늘의 아래 끝을 조금 올린다 */
-const SHORT_HEIGHT = 740,
-  SHORT_BOTTOM_RATIO = 0.65;
+/** 누운 화면: 사람은 왼쪽 아래에 앉고 별은 그 오른쪽에 뜬다. 위는 HUD 바로 아래부터, 아래는 끝까지 쓴다 */
+const WIDE_TOP = 76,
+  WIDE_LEFT_RATIO = 0.37,
+  WIDE_RIGHT_RATIO = 0.04,
+  WIDE_BOTTOM = 16;
 /** 긋는 자리는 짧은 변의 이 배까지만 길어진다 — 눕힌 폰에서 별이 양 끝으로 흩어지지 않게 */
 const LONGEST = { w: 1.8, h: 1.3 };
 
 /** 세로 화면의 본보기 자리(390×844 에서 나오는 값) — 판정 테스트와 손 모형이 쓴다 */
-export const PHONE_ARENA: Arena = { w: 1, h: 1.3 };
+export const PHONE_ARENA: Arena = { w: 1, h: 1.18 };
 
 /** 화면 크기에 맞춰 긋는 자리를 잡는다 */
 export function fitSky(width: number, height: number): Fit {
-  const side = width * SIDE_RATIO,
-    isWide = width > height,
+  const isWide = width > height,
+    edge = width * SIDE_RATIO,
+    side = isWide ? width * WIDE_LEFT_RATIO : edge,
+    far = isWide ? width * WIDE_RIGHT_RATIO : edge,
     high = height * TOP_RATIO,
     upright = Math.max(TOP_MIN, high),
     top = isWide ? WIDE_TOP : upright,
-    isShort = !isWide && height < SHORT_HEIGHT,
-    low = isShort ? SHORT_BOTTOM_RATIO : BOTTOM_RATIO,
-    bottom = height * low;
-  const spanW = width - side * 2,
+    bottom = isWide ? height - WIDE_BOTTOM : height * BOTTOM_RATIO;
+  const spanW = width - side - far,
     spanH = bottom - top,
     roomW = Math.max(1, spanW),
     roomH = Math.max(1, spanH);

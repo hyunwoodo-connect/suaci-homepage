@@ -6,25 +6,34 @@ import type { Round } from "./round";
 import {
   BRIGHT_STREAK,
   COMET_MS,
+  DASH_EVERY,
   GOAL,
   HELP_MS,
   NEXT_CLEAN_MS,
   NEXT_MS,
+  PEEK_ON_MS,
+  PEEK_RISE_MS,
+  PEEK_STEP_MS,
+  SLIP_PEEK_MS,
   STUN_MS,
   cometAt,
   drag,
   isBright,
+  isGuided,
   isStunned,
   lift,
   litStars,
+  markedStars,
   needsHelp,
+  peekEnd,
+  peekTime,
   press,
   startRound,
   targetStar,
   tick,
   tipStar,
 } from "./round";
-import { planeAt, starAt } from "./sky";
+import { SWAT_MS, planeAt, starAt } from "./sky";
 import type { Point } from "./view";
 import { PHONE_ARENA } from "./view";
 
@@ -153,7 +162,15 @@ describe("round: 값을 치른다", () => {
     draw(round, 1, now);
     const wrong = node(round, 3, now);
     const events = drag(round, wrong, now);
-    expect(events).toEqual([{ type: "slip", why: "star", at: expect.anything(), isUndone: true }]);
+    expect(events).toEqual([
+      {
+        type: "slip",
+        why: "star",
+        at: expect.anything(),
+        isUndone: true,
+        star: round.sky.path[3],
+      },
+    ]);
     expect(round.isHeld).toBe(false);
     expect(round.reached).toBe(1);
   });
@@ -189,7 +206,7 @@ describe("round: 값을 치른다", () => {
     round.finger = planeAt(plane, now);
     const events = drag(round, planeAt(plane, now), now);
     expect(events).toEqual([
-      { type: "slip", why: "plane", at: expect.anything(), isUndone: false },
+      { type: "slip", why: "plane", at: expect.anything(), isUndone: false, star: null },
     ]);
   });
 
@@ -201,6 +218,125 @@ describe("round: 값을 치른다", () => {
     draw(round, round.sky.path.length - 1, now);
     expect(tick(round, now + NEXT_CLEAN_MS + 10)).toEqual([]);
     expect(tick(round, now + NEXT_MS + 10)).toEqual([{ type: "next" }]);
+  });
+});
+
+describe("round: 본 차례대로", () => {
+  it("배우는 둘 → 이을 별이 내내 켜져 있다", () => {
+    const round = startRound(GOAL, 1, PHONE_ARENA);
+    expect(markedStars(round, 0)).toEqual([round.sky.path[0]]);
+    press(round, node(round, 0), 0);
+    expect(markedStars(round, 9000)).toEqual([round.sky.path[1]]);
+  });
+
+  it("세 번째부터 → 다음 별 둘이 차례로 잠깐 비치고 꺼진다", () => {
+    const { round, now } = roundAt(2),
+      { path } = round.sky,
+      shown = now + PEEK_RISE_MS;
+    expect(round.sky.stage.peek).toBe(2);
+    expect(markedStars(round, now)).toEqual([path[0]]);
+    expect(markedStars(round, shown + 10)).toEqual([path[0], path[1]]);
+    expect(markedStars(round, shown + PEEK_STEP_MS + 10)).toEqual([path[0], path[1], path[2]]);
+    expect(markedStars(round, shown + PEEK_ON_MS + 10)).toEqual([path[0], path[2]]);
+    expect(markedStars(round, peekEnd(round) + 10)).toEqual([path[0]]);
+    expect(peekTime(round, 3)).toBeNull();
+  });
+
+  it("비춘 별을 다 이었다 → 바로 다음 묶음이 비친다", () => {
+    const { round, now } = roundAt(2),
+      { path } = round.sky,
+      later = now + 3000;
+    draw(round, 2, later);
+    expect(peekTime(round, 3)).toBe(later);
+    expect(markedStars(round, later + 10)).toEqual([path[3]]);
+    expect(markedStars(round, peekEnd(round) + 10)).toEqual([]);
+  });
+
+  it("한 번에 비추는 것은 셋까지다", () => {
+    for (let stage = 2; stage < GOAL; stage += 1) {
+      const { round } = roundAt(stage);
+      expect(round.sky.stage.peek).toBeGreaterThanOrEqual(2);
+      expect(round.sky.stage.peek).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it("5초 헤맨다 → 닿은 데부터 다시 비춰 준다", () => {
+    const { round, now } = roundAt(2),
+      { path } = round.sky;
+    draw(round, 1, now);
+    const quiet = peekEnd(round) + HELP_MS;
+    tick(round, quiet - 100);
+    expect(markedStars(round, quiet - 100)).toEqual([]);
+    tick(round, quiet + 20);
+    expect(markedStars(round, quiet + 30)).toEqual([path[2]]);
+  });
+
+  it("같은 별자리에서 두 번 놓쳤다 → 그 별자리는 이을 별을 내내 짚어 준다", () => {
+    const { round, now } = roundAt(2),
+      { path } = round.sky;
+    draw(round, 1, now);
+    drag(round, node(round, 3, now), now);
+    const again = round.stunUntil + 1;
+    press(round, node(round, 0, again), again);
+    drag(round, node(round, 3, again), again);
+    expect(isGuided(round)).toBe(true);
+    expect(markedStars(round, again + 60000)).toEqual([path[1]]);
+  });
+
+  it("손을 놓쳤다 → 못 잡는 동안 다시 비춰 준다", () => {
+    const { round, now } = roundAt(2),
+      { path } = round.sky,
+      later = now + 3000;
+    draw(round, 1, later);
+    drag(round, node(round, 3, later), later);
+    expect(markedStars(round, later + 10)).toEqual([]);
+    expect(markedStars(round, later + SLIP_PEEK_MS + 10)).toEqual([path[1]]);
+    expect(isStunned(round, later + SLIP_PEEK_MS + 10)).toBe(true);
+  });
+});
+
+describe("round: 뒤쪽의 새 일", () => {
+  it("쉬지 않고 넷을 잇는다 → 유성이 다음 별을 거저 이어 준다", () => {
+    const { round, now } = roundAt(2);
+    const events = draw(round, DASH_EVERY - 1, now),
+      kinds = events.map((event) => event.type);
+    expect(kinds.slice(-3)).toEqual(["link", "dash", "link"]);
+    expect(events.at(-1)).toMatchObject({ isFree: true });
+    expect(round.reached).toBe(DASH_EVERY + 1);
+  });
+
+  it("일곱 번째 → 비춰 준 뒤 고양이가 별 하나를 쳐서 옮긴다", () => {
+    let moved = 0;
+    for (let seed = 1; seed <= 12; seed += 1) {
+      const { round } = roundAt(6, seed),
+        spots = round.sky.stars.map((star) => ({ ...star }));
+      expect(round.sky.stage.hasCat).toBe(true);
+      expect(tick(round, peekEnd(round))).toEqual([]);
+      const at = peekEnd(round) + 300,
+        [event] = tick(round, at);
+      if (event?.type !== "swat") continue;
+      moved += 1;
+      // 방금 비춘 셋 가운데 하나가 옮겨 간다
+      expect(round.sky.path.slice(1, 4)).toContain(event.star);
+      const before = spots[event.star];
+      expect(starAt(round.sky, event.star, at)).toEqual(before);
+      const after = starAt(round.sky, event.star, at + SWAT_MS);
+      expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(0.2);
+      expect(tick(round, at + 5000).filter((event) => event.type === "swat")).toEqual([]);
+    }
+    expect(moved).toBeGreaterThan(8);
+  });
+
+  it("여덟 번째 → 별똥별이 비처럼 온다", () => {
+    const { round, now } = roundAt(7);
+    expect(round.sky.stage.isShower).toBe(true);
+    press(round, node(round, 0, now), now);
+    const seen = new Set<number>();
+    for (let at = now; at < now + 12000; at += 50) {
+      tick(round, at);
+      if (round.comet) seen.add(round.comet.bornAt);
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(3);
   });
 });
 

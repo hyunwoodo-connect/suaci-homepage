@@ -48,7 +48,7 @@ export class Cat {
     this.paw.add(paw);
     this.paw.position.set(-0.11, 0.24, -0.08);
     this.root.add(body, this.head, this.tail, this.paw);
-    this.root.position.set(0.55, SEAT_Y, WALL_Z);
+    this.root.position.set(-0.85, SEAT_Y, WALL_Z);
     this.root.scale.setScalar(1.25);
     this.update({ dt: 0, act: "watch", look: 0 });
   }

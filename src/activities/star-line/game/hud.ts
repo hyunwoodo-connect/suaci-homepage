@@ -11,9 +11,15 @@ import { TIP } from "./words";
 
 /** 한마디가 떠 있는 시간(ms) */
 const SAY_MS = 1400;
-/** 손 모양과 고리의 지름(px) */
-const HAND_SIZE = 26,
-  RING_SIZE = 58;
+/** 고리의 지름(px) */
+const RING_SIZE = 58;
+/** 긋는 법을 보여 주는 손 그림(던져 버려와 같은 손): 크기와 검지 끝의 자리(px) */
+const HAND = { w: 60, h: 75, tipX: 22, tipY: 5 };
+const HAND_ICON = `<svg viewBox="0 0 48 60" width="${HAND.w}" height="${HAND.h}" aria-hidden="true"><path d="M18 4c3 0 5 2 5 5v17l2-.5c2-2 6-1.5 7 1 2.5-1.500 6-.5 7 2 3-.5 5.5 1.5 5.5 5v10c0 9-6 15-15 15h-3c-6 0-9-3-12-8L7 37c-2-3.5 2.5-7 5.5-4l.5.5V9c0-3 2-5 5-5z" fill="${LIME}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></svg>`;
+/** 한마디의 자리: 세로 화면은 앉은 사람의 머리 왼쪽(화면 높이의 이 비율만큼 아래에서 띄운다), 눕힌 화면은 왼쪽 위 */
+const WORD_UP = 0.335,
+  WORD_WIDE_TOP = 64,
+  WORD_EDGE = 12;
 
 /** 화면 표시 */
 export class Hud {
@@ -23,21 +29,19 @@ export class Hud {
   private readonly hand: HTMLElement;
   private readonly ring: HTMLElement;
   private hush: ReturnType<typeof setTimeout> | null = null;
+  private isTipOn = true;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
     this.frame = new GameFrame(parent, TIP, isMuted, on);
     const { pill, root, tip } = this.frame;
     // 밤하늘 위라 안내는 라임 판에 짙은 글씨로 뒤집는다
-    style(tip, { background: LIME, color: INK, maxWidth: "88vw", textAlign: "center" });
+    style(tip, { background: LIME, color: INK, maxWidth: "70vw", textAlign: "center" });
     this.count = document.createElement("span");
     style(this.count, { fontSize: "15px", fontWeight: "700", fontVariantNumeric: "tabular-nums" });
     this.count.setAttribute("role", "status");
     pill.prepend(this.count);
     this.word = add(root, "p", {
       position: "absolute",
-      left: "50%",
-      bottom: "calc(44px + env(safe-area-inset-bottom))",
-      transform: "translateX(-50%)",
       margin: "0",
       padding: "10px 16px",
       borderRadius: "999px",
@@ -52,17 +56,16 @@ export class Hud {
     this.word.setAttribute("aria-live", "polite");
     this.hand = add(root, "div", {
       position: "absolute",
-      left: `${-HAND_SIZE / 2}px`,
-      top: `${-HAND_SIZE / 2}px`,
-      width: `${HAND_SIZE}px`,
-      height: `${HAND_SIZE}px`,
-      borderRadius: "50%",
-      background: LIME,
-      border: `3px solid ${INK}`,
-      boxSizing: "border-box",
+      left: `${-HAND.tipX}px`,
+      top: `${-HAND.tipY}px`,
+      width: `${HAND.w}px`,
+      height: `${HAND.h}px`,
+      transformOrigin: `${HAND.tipX}px ${HAND.tipY}px`,
+      pointerEvents: "none",
       display: "none",
       willChange: "transform",
     });
+    this.hand.innerHTML = HAND_ICON;
     this.ring = add(root, "div", {
       position: "absolute",
       left: `${-RING_SIZE / 2}px`,
@@ -81,8 +84,28 @@ export class Hud {
     this.count.textContent = goal === null ? `별자리 ${done}` : `별자리 ${done}/${goal}`;
   }
 
-  /** 한마디를 잠깐 띄운다 */
+  /** 화면 크기에 맞춰 한마디와 시작 안내의 자리를 잡는다 — 사람을 덮지 않는 한 자리를 같이 쓴다 */
+  layout(width: number, height: number) {
+    const isWide = width > height,
+      lifted = height * WORD_UP,
+      up = Math.round(lifted),
+      spot = isWide
+        ? { left: `${WORD_EDGE}px`, right: "auto", top: `${WORD_WIDE_TOP}px`, bottom: "auto" }
+        : { left: `${WORD_EDGE}px`, right: "auto", top: "auto", bottom: `${up}px` };
+    style(this.word, spot);
+    style(this.frame.tip, { ...spot, transform: "none" });
+  }
+
+  /** 시작 안내를 보이거나 거둔다 */
+  showTip(isShown: boolean) {
+    this.isTipOn = isShown;
+    this.frame.showTip(isShown);
+    if (isShown) this.quiet();
+  }
+
+  /** 한마디를 잠깐 띄운다(시작 안내가 떠 있는 동안에는 안 띄운다 — 말은 늘 하나만) */
   say(text: string) {
+    if (this.isTipOn) return;
     if (this.hush) clearTimeout(this.hush);
     this.word.textContent = text;
     this.word.style.opacity = "1";
@@ -105,8 +128,8 @@ export class Hud {
   showHand(at: Point | null, isDown = false) {
     this.hand.style.display = at ? "block" : "none";
     if (!at) return;
-    const scale = isDown ? 0.8 : 1.1,
-      opacity = isDown ? "0.95" : "0.6";
+    const scale = isDown ? 0.9 : 1.08,
+      opacity = isDown ? "1" : "0.8";
     style(this.hand, { transform: `translate(${at.x}px, ${at.y}px) scale(${scale})`, opacity });
   }
 

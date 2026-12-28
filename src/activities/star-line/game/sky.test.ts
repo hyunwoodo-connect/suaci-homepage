@@ -86,5 +86,7 @@ describe("sky", () => {
     expect(stageAt(2).isFree).toBe(false);
     expect(stageAt(8)).toBe(STAGES[5]);
     expect(stageAt(11)).toBe(STAGES[5]);
+    expect(stageAt(0).peek).toBe(0);
+    expect(stageAt(2).peek).toBe(2);
   });
 });
