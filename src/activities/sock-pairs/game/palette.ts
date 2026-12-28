@@ -1,0 +1,26 @@
+// 이 게임의 색: 빨래를 갠 저녁의 내 방. 살구빛 벽에 노을 든 창, 민트 러그 — 그 위에서 알록달록한 양말이 가장 먼저 보인다
+
+/** 벽·걸레받이·창틀·노을(위·아래)·해 */
+export const WALL = "#ffd9c2",
+  TRIM = "#fff6ea",
+  SKY_TOP = "#8f7fe0",
+  SKY_LOW = "#ffb38a",
+  SUNSET = "#fff0b8";
+/** 마루와 그 이음매, 러그와 그 테두리 */
+export const FLOOR = "#f0b98a",
+  FLOOR_SEAM = "#e2a674",
+  RUG = "#9fe3cf",
+  RUG_EDGE = "#fff6ea";
+/** 서랍장: 몸·서랍 앞판·손잡이·서랍 속 */
+export const CHEST = "#7aa8ff",
+  CHEST_FRONT = "#a9c6ff",
+  KNOB = "#ffd23a",
+  CHEST_INSIDE = "#4f76c9";
+/** 뒤집힌 양말(안쪽이 보이는 뭉치)과 그 접힌 목 */
+export const INSIDE_OUT = "#f7efe2",
+  INSIDE_CUFF = "#e3d4bd";
+/** 스탠드 불빛과 화분 */
+export const LAMP = "#fff0b8",
+  LAMP_POST = "#fff6ea",
+  LEAF = "#55c08a",
+  POT = "#ff9d7a";
