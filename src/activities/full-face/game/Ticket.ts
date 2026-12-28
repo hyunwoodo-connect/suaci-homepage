@@ -11,14 +11,12 @@ import type { ProductId } from "./products";
 /** 칸 하나에 보일 것 */
 export interface ChipState {
   step: Step;
-  /** 왼쪽·오른쪽이 찬 정도(0~1) */
+  /** 왼쪽·오른쪽 밑그림을 채운 정도(0~1). 체크가 뜬 뒤에도 같은 값이 이어서 찬다 — 가득이면 조각을 다 채운 것 */
   sides: readonly [number, number];
   isDone: boolean;
   isPicked: boolean;
-  /** 고리는 찼는데 삐져나가서 아직인가 */
+  /** 밖에 너무 묻어서 아직인가 */
   isOff: boolean;
-  /** 제자리 모양을 덮은 정도(0~1). 다 바른 뒤에는 고리가 이것으로 한 바퀴 더 찬다 */
-  depth: number;
 }
 
 /** 칸의 한 변(px) */
@@ -29,6 +27,7 @@ const RING = 20,
 const CENTER = CHIP / 2,
   TOP = CENTER - RING,
   BOTTOM = CENTER + RING;
+const BONUS_TEXT = "남기면 +10점";
 const CREAM = "#FFF7EA",
   ALERT = "#A51D12";
 
@@ -39,7 +38,13 @@ export class Ticket {
   private readonly row: HTMLDivElement;
   private readonly rush: HTMLDivElement;
   private readonly rushFill: HTMLDivElement;
-  private chips: { id: ProductId; el: HTMLButtonElement; arcs: SVGPathElement[] }[] = [];
+  private readonly bonus: HTMLSpanElement;
+  private chips: {
+    id: ProductId;
+    el: HTMLButtonElement;
+    arcs: SVGPathElement[];
+    badge?: HTMLSpanElement;
+  }[] = [];
 
   constructor(
     parent: HTMLElement,
@@ -100,12 +105,12 @@ export class Ticket {
       background: "rgba(255,255,255,.7)",
       overflow: "hidden",
     });
-    const bonus = add(this.rush, "span", {
+    this.bonus = add(this.rush, "span", {
       padding: "2px 8px",
       borderRadius: "999px",
       background: "rgba(255,255,255,.92)",
     });
-    bonus.textContent = "남기면 +10점";
+    this.bonus.textContent = BONUS_TEXT;
     this.rushFill = add(track, "div", {
       width: "100%",
       height: "100%",
@@ -147,11 +152,8 @@ export class Ticket {
           length = capped * HALF_TURN;
         return `${length} ${HALF_TURN + 1}`;
       };
-      // 다 바른 칸은 고리가 '얼마나 꼼꼼히 덮었나'로 한 바퀴 더 찬다 — 조금 더 바를 이유가 보인다
-      const leftShare = state.isDone ? state.depth : state.sides[0],
-        rightShare = state.isDone ? state.depth : state.sides[1];
-      const leftDash = dash(leftShare),
-        rightDash = dash(rightShare);
+      const leftDash = dash(state.sides[0]),
+        rightDash = dash(state.sides[1]);
       left.setAttribute("stroke-dasharray", leftDash);
       right.setAttribute("stroke-dasharray", rightDash);
       const calm = state.isDone ? LIME : INK,
@@ -163,13 +165,47 @@ export class Ticket {
       chip.el.style.outline = state.isPicked ? `2px solid ${INK}` : "none";
       const value = state.isDone ? "true" : "false";
       chip.el.setAttribute("aria-checked", value);
+      if (state.isDone || state.isPicked) chip.badge?.remove();
     });
+  }
+
+  /** 사정이 바뀌어 새로 들어온 칸에 딱지를 붙인다(집거나 다 바르면 떨어진다) */
+  markNew(id: ProductId) {
+    const chip = this.chips.find((each) => each.id === id);
+    if (!chip) return;
+    chip.badge?.remove();
+    const badge = add(chip.el, "span", {
+      position: "absolute",
+      left: "50%",
+      bottom: "-9px",
+      translate: "-50% 0",
+      padding: "1px 6px",
+      borderRadius: "999px",
+      background: INK,
+      color: LIME,
+      fontSize: "10px",
+      fontWeight: "800",
+      lineHeight: "1.3",
+      whiteSpace: "nowrap",
+      pointerEvents: "none",
+    });
+    badge.textContent = "새로";
+    chip.badge = badge;
+    if (REDUCED_MOTION) return;
+    const frames = [{ scale: "1" }, { scale: "1.25" }, { scale: "1" }];
+    badge.animate(frames, { duration: 700, iterations: 4, easing: "ease-in-out" });
+    chip.el.animate(frames, { duration: 700, iterations: 2, easing: "ease-in-out" });
+  }
+
+  /** 막판 시간이 다 됐다: 띠 옆 글자를 바꾼다 */
+  setLate(isLate: boolean) {
+    this.bonus.textContent = isLate ? "시간 끝" : BONUS_TEXT;
+    this.bonus.style.opacity = isLate ? "0.6" : "1";
   }
 
   /** 막판에 남은 시간의 몫(1 → 0). null 이면 감춘다 */
   setRush(left: number | null) {
-    const isRunning = left !== null && left > 0;
-    this.rush.style.opacity = isRunning ? "1" : "0";
+    this.rush.style.opacity = left === null ? "0" : "1";
     if (left !== null) this.rushFill.style.transform = `scaleX(${left})`;
   }
 

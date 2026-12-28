@@ -15,11 +15,34 @@ const HAND = 40,
   TIP_Y = 3;
 /** 몇 번 보여 주고 사라지나 */
 const TIMES = 2;
+/** 한 번 보여 주는 데 드는 시간(ms) */
+const LAP_MS = 2200;
+/** 길에서 이보다 멀리(px) 건너뛰는 곳은 손을 뗀 것으로 보고 자국을 잇지 않는다 */
+const JUMP = 90;
 const HAND_PATH =
   "M15 3c2 0 3.5 1.5 3.5 3.5V19l2-.4c1.7-.3 3.2.6 3.7 2l.3-.1c1.8-.5 3.5.5 4 2.1l.4-.1c2-.4 3.8 1 3.8 3v4.5c0 5-4 9-9 9h-3.5c-3 0-5.7-1.5-7.3-4L7.3 27c-1-1.6-.5-3.7 1.2-4.6 1.3-.7 2.8-.4 3.8.6V6.5C11.5 4.5 13 3 15 3z";
 
-/** 손이 path 를 따라 두 번 움직여 보이고 사라진다. 돌려주는 함수를 부르면 바로 치운다 */
-export function showDemo(parent: HTMLElement, path: readonly Spot[]): () => void {
+/** 손 뒤로 남는 칠 자국 */
+export interface Trail {
+  /** 자국의 색(css)과 굵기(px) */
+  color: string;
+  width: number;
+  /** 길을 얼마나 지났는지(0~1) 알린다 — 밑그림이 따라 찬다 */
+  onProgress(share: number): void;
+  /** 한 번 다 보여 줬다(체크가 튄다) */
+  onDone(): void;
+}
+
+/** 손이 path 를 따라 두 번 움직여 보이고 사라진다. trail 이 있으면 손 뒤로 색이 남는다(진짜 층에는 칠하지 않는다).
+ * 돌려주는 함수를 부르면 바로 치운다 */
+export function showDemo(parent: HTMLElement, path: readonly Spot[], trail?: Trail): () => void {
+  const paper = add(parent, "canvas", {
+    position: "absolute",
+    left: "0",
+    top: "0",
+    zIndex: "1",
+    pointerEvents: "none",
+  });
   const hand = add(parent, "div", {
     position: "absolute",
     left: `${-TIP_X}px`,
@@ -33,17 +56,74 @@ export function showDemo(parent: HTMLElement, path: readonly Spot[]): () => void
   hand.innerHTML = `<svg viewBox="0 0 40 40" width="${HAND}" height="${HAND}" aria-hidden="true"><path d="${HAND_PATH}" fill="#fff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/></svg>`;
   const at = (spot: Spot) => `translate(${spot.x}px, ${spot.y}px)`;
   const first = path[0];
+  let frame = 0;
+  const remove = () => {
+    cancelAnimationFrame(frame);
+    hand.remove();
+    paper.remove();
+    trail?.onProgress(0);
+  };
   hand.style.transform = at(first);
-  if (REDUCED_MOTION || path.length < 2) return () => hand.remove();
+  if (REDUCED_MOTION || path.length < 2) return remove;
   const frames = path.map((spot) => ({ transform: at(spot) }));
-  const move = hand.animate(frames, { duration: 2200, iterations: TIMES, easing: "ease-in-out" });
-  move.onfinish = () => hand.remove();
-  return () => hand.remove();
+  const move = hand.animate(frames, { duration: LAP_MS, iterations: TIMES, easing: "linear" });
+  move.onfinish = remove;
+  if (!trail) return remove;
+  paper.width = parent.clientWidth;
+  paper.height = parent.clientHeight;
+  const ctx = paper.getContext("2d");
+  let lap = 0;
+  const draw = () => {
+    frame = requestAnimationFrame(draw);
+    const time = Number(move.currentTime ?? 0),
+      laps = time / LAP_MS,
+      nowLap = Math.floor(laps),
+      share = (time % LAP_MS) / LAP_MS;
+    if (nowLap !== lap) {
+      lap = nowLap;
+      trail.onDone();
+    }
+    if (!ctx || nowLap >= TIMES) return;
+    paint(ctx, path, share, trail);
+    trail.onProgress(share);
+  };
+  frame = requestAnimationFrame(draw);
+  return remove;
 }
 
-/** 가운데 center 를 좌우로 두 번 쓰는 길(폭 reach) */
-export function rub(center: Spot, reach: number): Spot[] {
-  const left = { x: center.x - reach, y: center.y },
-    right = { x: center.x + reach, y: center.y + reach * 0.3 };
-  return [left, right, left, right];
+/* ─── 내부 ─────────────────────────── */
+
+// 길의 처음부터 share 까지를 칠 자국으로 그린다
+function paint(ctx: CanvasRenderingContext2D, path: readonly Spot[], share: number, trail: Trail) {
+  const { canvas } = ctx,
+    last = (path.length - 1) * share,
+    whole = Math.floor(last),
+    part = last - whole;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = trail.color;
+  ctx.lineWidth = trail.width;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(path[0].x, path[0].y);
+  for (let i = 1; i <= whole; i += 1) {
+    const from = path[i - 1],
+      to = path[i];
+    if (gapOf(from, to) > JUMP) ctx.moveTo(to.x, to.y);
+    else ctx.lineTo(to.x, to.y);
+  }
+  const from = path[whole],
+    to = path[whole + 1];
+  if (to && gapOf(from, to) <= JUMP) {
+    const x = from.x + (to.x - from.x) * part,
+      y = from.y + (to.y - from.y) * part;
+    ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function gapOf(from: Spot, to: Spot): number {
+  const dx = to.x - from.x,
+    dy = to.y - from.y;
+  return Math.hypot(dx, dy);
 }

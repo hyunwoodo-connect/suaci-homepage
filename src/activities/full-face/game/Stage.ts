@@ -1,13 +1,15 @@
 import type { FaceData } from "./faceData";
+import type { Reading, Target } from "./grade";
+import type { OutlineDot } from "./guide";
+import { drawGuide, outlineOf } from "./guide";
 import type { Makeup } from "./Makeup";
 import type { Painter, Style } from "./painter";
 import { studioLight } from "./painter";
 import { sheet } from "./paper";
-import type { ZoneName } from "./products";
 import type { Preset, View } from "./view";
 import { clampView, presetViews } from "./view";
 import type { FaceArt } from "./zones";
-import { HALF_H, HALF_W, LAYER_W, isInZone } from "./zones";
+import { GRADE_CELL, GRADE_W, HALF_H, HALF_W, LAYER_W, isInZone } from "./zones";
 
 // 얼굴이 보이는 무대. 한 손가락은 바르고, 두 손가락은 벌려서 키우고 끌어서 옮긴다.
 // 화면 아래는 화장대가 덮으므로 얼굴은 그 위 칸에만 그린다
@@ -24,13 +26,13 @@ export interface StageEvents {
 const MAX_PIXEL_RATIO = 2;
 /** 이만큼(px) 안 움직이고 뗐으면 톡 누른 것 */
 const TAP_SLOP = 6;
-/** 자리를 비추는 시간(ms)과 밝기 */
 /** 끝 사진에서 화장을 얼마나 더 또렷하게 찍나 */
 const PHOTO_BOOST = 1.5;
-const HINT_MS = 700,
-  HINT_ALPHA = 0.42;
-/** 얼굴 전체가 자리인 제품은 비추지 않는다(얼굴이 통째로 번쩍인다) */
-const QUIET_ZONES: readonly ZoneName[] = ["skin", "glow", "any"];
+/** 밑그림이 틀렸다고 깜빡이는 시간(ms) */
+const BLINK_MS = 520;
+/** 방금 바른 자리가 반짝이는 시간(ms)과 밝기 */
+const SHINE_MS = 1000,
+  SHINE_ALPHA = 0.5;
 /** 반짝이가 숨 쉬는 동안 다시 그리는 간격(ms) */
 const TWINKLE_FRAME_MS = 70;
 /** 돋보기: 지름(px)과 키우는 배율 */
@@ -70,7 +72,15 @@ export class Stage {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly loupe: HTMLCanvasElement;
   private readonly loupeCtx: CanvasRenderingContext2D;
-  private readonly hintPaper = sheet(HALF_W, HALF_H);
+  private readonly shinePaper = sheet(HALF_W, HALF_H);
+  private guide: {
+    dots: OutlineDot[];
+    reading: Reading;
+    spilt: { x: number; y: number }[];
+  } | null = null;
+  private guideOf: Target | null = null;
+  private blinkUntil = 0;
+  private shineUntil = 0;
   private readonly fingers = new Map<number, Finger>();
   private readonly cleanups: (() => void)[] = [];
   private view: View = { x: 0, y: 0, w: LAYER_W, h: LAYER_W };
@@ -80,7 +90,6 @@ export class Stage {
   private pixelRatio = 1;
   private pinch: Pinch | null = null;
   private stroke: { startX: number; startY: number; hasMoved: boolean } | null = null;
-  private hintUntil = 0;
   private isDirty = true;
   private hasTouched = false;
   private lastTwinkle = 0;
@@ -141,27 +150,45 @@ export class Stage {
     return { x: shareX * this.stageWidth, y: shareY * this.stageHeight };
   }
 
-  /** 제품이 올라갈 자리를 잠깐 비춘다. cells 는 성긴 표(칸 한 변 cell px, 가로 columns 칸) */
-  hintCells(cells: Uint8Array, columns: number, cell: number) {
-    const { ctx } = this.hintPaper,
-      half = cell / 2,
-      dot = half * 0.9;
-    ctx.globalCompositeOperation = "source-over";
-    ctx.clearRect(0, 0, HALF_W, HALF_H);
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    for (let index = 0; index < cells.length; index += 1) {
-      if (cells[index] === 0) continue;
-      const column = index % columns,
-        row = (index - column) / columns,
-        x = (column + 0.5) * half,
-        y = (row + 0.5) * half,
-        edge = x + dot;
-      ctx.moveTo(edge, y);
-      ctx.arc(x, y, dot, 0, FULL_TURN);
+  /** 밑그림을 건다: 그 제품의 윤곽과 지금까지 채운 정도, 밖에 묻은 칸들. target 이 null 이면 걷는다 */
+  showGuide(target: Target | null, reading: Reading, spiltCells: readonly number[]) {
+    if (!target) {
+      this.guide = null;
+      this.guideOf = null;
+      this.isDirty = true;
+      return;
     }
-    ctx.fill();
-    this.hintUntil = performance.now() + HINT_MS;
+    const isSame = this.guideOf === target && this.guide !== null,
+      dots = isSame && this.guide ? this.guide.dots : outlineOf(target, GRADE_CELL);
+    const spilt = spiltCells.map((index) => {
+      const column = index % GRADE_W,
+        row = (index - column) / GRADE_W;
+      return { x: (column + 0.5) * GRADE_CELL, y: (row + 0.5) * GRADE_CELL };
+    });
+    this.guideOf = target;
+    this.guide = { dots, reading, spilt };
+    this.isDirty = true;
+  }
+
+  /** 밑그림을 깜빡인다(밖에 묻혔거나 엉뚱한 데를 눌렀다) */
+  blink() {
+    this.blinkUntil = performance.now() + BLINK_MS;
+    this.isDirty = true;
+  }
+
+  /** 방금 바른 자리를 잠깐 반짝인다(자국이 옅은 제품이 발린 것을 알아보게). touched 는 이번 획이 닿은 자리(반 크기) */
+  shine(touched: HTMLCanvasElement) {
+    const { ctx } = this.shinePaper,
+      zone = this.art.zones[this.makeup.product.zone];
+    ctx.globalCompositeOperation = "copy";
+    ctx.drawImage(touched, 0, 0, HALF_W, HALF_H);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(zone, 0, 0, HALF_W, HALF_H);
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, HALF_W, HALF_H);
+    ctx.globalCompositeOperation = "source-over";
+    this.shineUntil = performance.now() + SHINE_MS;
     this.isDirty = true;
   }
 
@@ -169,20 +196,6 @@ export class Stage {
   goTo(preset: Preset) {
     this.preset = preset;
     this.target = presetViews(this.face, this.aspect)[preset];
-    this.isDirty = true;
-  }
-
-  /** 그 자리를 잠깐 비춘다(얼굴 전체가 자리면 비추지 않는다) */
-  hint(zone: ZoneName) {
-    if (QUIET_ZONES.includes(zone)) return;
-    const { ctx } = this.hintPaper;
-    ctx.globalCompositeOperation = "source-over";
-    ctx.clearRect(0, 0, HALF_W, HALF_H);
-    ctx.drawImage(this.art.zones[zone], 0, 0, HALF_W, HALF_H);
-    ctx.globalCompositeOperation = "source-in";
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, HALF_W, HALF_H);
-    this.hintUntil = performance.now() + HINT_MS;
     this.isDirty = true;
   }
 
@@ -311,9 +324,7 @@ export class Stage {
       this.on.onFirstTouch();
     }
     const { product, tool } = this.makeup;
-    if (tool === "apply" && !isInZone(this.art, product.zone, spot.x, spot.y)) {
-      this.hint(product.zone);
-    }
+    if (tool === "apply" && !isInZone(this.art, product.zone, spot.x, spot.y)) this.blink();
     this.makeup.begin();
     this.stroke = { startX: event.clientX, startY: event.clientY, hasMoved: false };
     this.showLoupe(true);
@@ -466,8 +477,8 @@ export class Stage {
     this.glide();
     const isTwinkling =
         this.makeup.has.glitter === true && now - this.lastTwinkle > TWINKLE_FRAME_MS,
-      isHinting = now < this.hintUntil;
-    if (!this.isDirty && !isTwinkling && !isHinting) return;
+      isLit = now < this.blinkUntil || now < this.shineUntil;
+    if (!this.isDirty && !isTwinkling && !isLit) return;
     this.isDirty = false;
     this.lastTwinkle = now;
     this.draw(now);
@@ -499,24 +510,36 @@ export class Stage {
       height = Math.round(tall);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.painter.draw(ctx, width, height, view, this.style, this.isBare, now);
-    const left = this.hintUntil - now;
-    if (left <= 0 || this.isBare) return;
-    // 자리 비추기: 켜졌다가 스르르 꺼진다
-    const fade = left / HINT_MS;
-    const swell = fade * Math.PI;
-    ctx.globalAlpha = HINT_ALPHA * Math.sin(swell);
-    ctx.drawImage(
-      this.hintPaper.canvas,
-      view.x / 2,
-      view.y / 2,
-      view.w / 2,
-      view.h / 2,
-      0,
-      0,
-      width,
-      height,
-    );
-    ctx.globalAlpha = 1;
+    if (this.isBare) return;
+    const shine = (this.shineUntil - now) / SHINE_MS;
+    if (shine > 0) {
+      // 반짝: 켜졌다가 스르르 꺼진다
+      const swell = shine * Math.PI;
+      ctx.globalAlpha = SHINE_ALPHA * Math.sin(swell);
+      ctx.globalCompositeOperation = "soft-light";
+      this.putHalf(this.shinePaper.canvas, width, height);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha *= 0.5;
+      this.putHalf(this.shinePaper.canvas, width, height);
+      ctx.globalAlpha = 1;
+    }
+    const guide = this.guide;
+    if (!guide || this.makeup.tool === "smudge") return;
+    const left = (this.blinkUntil - now) / BLINK_MS,
+      turn = left * Math.PI * 2,
+      wave = Math.sin(turn),
+      blink = left > 0 ? Math.abs(wave) : 0;
+    drawGuide(ctx, view, width, this.pixelRatio, { ...guide, blink });
+  }
+
+  // 반 크기 종이에서 지금 보는 자리를 화면에 옮긴다
+  private putHalf(paper: HTMLCanvasElement, width: number, height: number) {
+    const { ctx, view } = this,
+      x = view.x / 2,
+      y = view.y / 2,
+      w = view.w / 2,
+      h = view.h / 2;
+    ctx.drawImage(paper, x, y, w, h, 0, 0, width, height);
   }
 }
 

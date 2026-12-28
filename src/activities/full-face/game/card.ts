@@ -16,6 +16,8 @@ export interface CardSpec {
   steps: readonly { product: string; score: number; why: string }[];
   /** 이 판 전까지 이 기기에서 낸 가장 높은 점수(처음이면 없다) */
   best?: number;
+  /** 막판을 제시간에 끝내 얹은 점수(없으면 0) */
+  bonus: number;
   /** 한 줄 평 */
   line: string;
   /** 단추의 글자 */
@@ -27,8 +29,10 @@ export interface CardSpec {
   later(ms: number, run: () => void): void;
 }
 
-/** 단추를 잠가 두는 시간(ms): 셔터를 연타하던 손이 사진을 그냥 넘기지 않게 */
-const LOCK_MS = 1200;
+/** 점수가 찍히고도 이만큼(ms)은 단추를 잠가 둔다: 셔터를 연타하던 손이 점수 카드를 그냥 넘기지 않게 */
+const LOCK_AFTER_SCORE_MS = 1500;
+/** 점수 도장이 찍히는 데 드는 시간(ms) */
+const STAMP_MS = 380;
 /** 민낯을 보여 주다 화장한 얼굴로 넘어가기까지, 그리고 넘어가는 데 드는 시간(ms) */
 const BARE_MS = 520,
   WIPE_MS = 900;
@@ -133,10 +137,11 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     mark.innerHTML = `<img src="${ART}/item/${step.product}.webp" width="26" height="26" alt="" draggable="false">${step.score}`;
     mark.setAttribute("aria-label", `${step.product} ${step.score}점`);
   }
-  // 가장 낮은 칸이 왜 낮은지 한마디, 그리고 넘을 점수
+  // 가장 낮은 칸이 왜 낮은지 한마디(다 잘했으면 칭찬), 제시간에 끝낸 몫, 지난 최고와 견준 말
   const weak = spec.steps.find((step) => step.score === lowest),
-    reason = weak && lowest < 90 ? weak.why : "흠잡을 데가 없어요",
-    record = spec.best === undefined ? "" : ` · 지난 최고 ${spec.best}점`;
+    reason = weak ? weak.why : "",
+    onTime = spec.bonus > 0 ? ` · +${spec.bonus} 제시간` : "",
+    record = recordNote(spec.score, spec.best);
   const note = add(side, "p", {
     margin: "0",
     fontSize: "13px",
@@ -144,7 +149,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     textAlign: "center",
     wordBreak: "keep-all",
   });
-  note.textContent = `${reason}${record}`;
+  note.textContent = `${reason}${onTime}${record}`;
   const next = add(side, "button", {
     minWidth: "180px",
     minHeight: "48px",
@@ -160,7 +165,12 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
   next.type = "button";
   next.textContent = spec.action;
   next.disabled = true;
-  spec.later(LOCK_MS, () => (next.disabled = false));
+  next.style.opacity = "0.45";
+  const shown = REDUCED_MOTION ? 0 : BARE_MS + WIPE_MS + STAMP_MS;
+  spec.later(shown + LOCK_AFTER_SCORE_MS, () => {
+    next.disabled = false;
+    next.style.opacity = "1";
+  });
   next.addEventListener("click", () => spec.onAction());
 
   const cover = (isCovered: boolean, ms: number) => {
@@ -183,6 +193,17 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
   print.animate(frames, { duration: 460, easing: "cubic-bezier(.2,1.3,.4,1)" });
   const pop = [{ scale: "0" }, { scale: "1.25" }, { scale: "1" }];
   const delay = BARE_MS + WIPE_MS;
-  stamp.animate(pop, { duration: 380, delay, fill: "backwards", easing: "ease-out" });
+  stamp.animate(pop, { duration: STAMP_MS, delay, fill: "backwards", easing: "ease-out" });
   return card;
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 지난 최고와 견준 말: 넘었으면 몇 점 올렸는지, 못 넘었으면 몇 점 남았는지
+function recordNote(score: number, best: number | undefined): string {
+  if (best === undefined) return "";
+  const gap = score - best;
+  if (gap > 0) return ` · 지난 최고보다 +${gap}`;
+  if (gap === 0) return " · 지난 최고와 같아요";
+  return ` · 지난 최고 ${best}점까지 ${-gap}점`;
 }
