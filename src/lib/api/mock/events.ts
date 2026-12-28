@@ -210,6 +210,17 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "star01",
+    slug: "star-line",
+    activityId: "star-line",
+    card: { title: "별 보러 갈래", summary: "잠 안 오는 밤, 옥상에서 별 잇기.", order: 19 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "손 떼지 말고 한 번에 이어요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {

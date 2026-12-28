@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+
+import type { Line } from "./graph";
+import { isOneStroke, luck, oddStars, startStars } from "./graph";
+
+const TRIANGLE: Line[] = [
+  [0, 1],
+  [1, 2],
+  [2, 0],
+];
+/** 네모에 대각선 하나 — 홀수 별은 대각선의 두 끝 */
+const ENVELOPE: Line[] = [
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [3, 0],
+  [0, 2],
+];
+/** 네 별을 모두 서로 이은 것 — 홀수 별이 넷이라 한 번에 못 그린다 */
+const ALL_FOUR: Line[] = [...ENVELOPE, [1, 3]];
+
+describe("한 번에 그려지는 모양", () => {
+  it("세모: 홀수 별이 없다 → 그려지고, 어느 별에서든 시작한다", () => {
+    expect(isOneStroke(3, TRIANGLE)).toBe(true);
+    expect(startStars(3, TRIANGLE)).toEqual([0, 1, 2]);
+  });
+
+  it("네모에 대각선: 홀수 별이 둘 → 그려지고, 그 두 별에서만 시작한다", () => {
+    expect(oddStars(4, ENVELOPE)).toEqual([0, 2]);
+    expect(isOneStroke(4, ENVELOPE)).toBe(true);
+    expect(startStars(4, ENVELOPE)).toEqual([0, 2]);
+  });
+
+  it("홀수 별이 넷 → 못 그린다", () => {
+    expect(oddStars(4, ALL_FOUR)).toHaveLength(4);
+    expect(isOneStroke(4, ALL_FOUR)).toBe(false);
+  });
+
+  it("떨어진 덩어리가 있다 → 못 그린다", () => {
+    const twoTriangles: Line[] = [...TRIANGLE, [3, 4], [4, 5], [5, 3]];
+    expect(isOneStroke(6, twoTriangles)).toBe(false);
+  });
+
+  it("선이 안 닿은 별이 있다 → 못 그린다(화면의 별은 모두 그려야 한다)", () => {
+    expect(isOneStroke(4, TRIANGLE)).toBe(false);
+  });
+
+  it("같은 선이 둘·제자리 선·선 없음 → 못 그린다", () => {
+    expect(isOneStroke(3, [...TRIANGLE, [1, 0]])).toBe(false);
+    expect(isOneStroke(3, [...TRIANGLE, [1, 1]])).toBe(false);
+    expect(isOneStroke(3, [])).toBe(false);
+  });
+});
+
+describe("운(아무렇게나 그어 끝까지 갈 확률)", () => {
+  it("세모·네모에 대각선: 맞는 별에서 시작하면 막힐 수 없다 → 1", () => {
+    expect(luck(3, TRIANGLE)).toBe(1);
+    expect(luck(4, ENVELOPE)).toBe(1);
+  });
+
+  it("세모 둘이 한 별에서 만나고 꼬리가 달린 모양: 꼬리로 먼저 가면 막힌다 → 1 보다 작다", () => {
+    // 0-1-2-0, 0-3-4-0, 꼬리 0-5. 홀수 별은 0(5개)과 5(1개)
+    const kite: Line[] = [...TRIANGLE, [0, 3], [3, 4], [4, 0], [0, 5]];
+    expect(isOneStroke(6, kite)).toBe(true);
+    // 5 에서 시작하면 늘 된다. 0 에서 시작하면 첫 다섯 갈래 중 꼬리(1/5)만 아니면 된다… 둘째 갈림에서도 꼬리를 피해야 한다
+    const chance = luck(6, kite);
+    expect(chance).toBeGreaterThan(0.5);
+    expect(chance).toBeLessThan(1);
+  });
+});
