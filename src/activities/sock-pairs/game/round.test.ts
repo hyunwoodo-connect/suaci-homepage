@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { GOAL, TWINS, seeded } from "./kinds";
 import type { Hunt, Place, RoundEvent } from "./round";
-import { CAT_LIMIT, FOUND_MS, JUNK_MS, NOOKS, Round, SWIPE_MS } from "./round";
+import { CAT_LIMIT, FOUND_MS, JUNK_MS, NOOKS, Round, SLIP_MS, SWIPE_MS } from "./round";
 
-const PLACES: readonly Place[] = [...NOOKS, "foot"];
 const LONG = FOUND_MS + JUNK_MS + SWIPE_MS + 1;
 
 /** 손이 풀릴 때까지 기다려 다음 짝을 든다 */
@@ -55,7 +54,7 @@ describe("round — 숨기기", () => {
       const { round, clock } = fresh(seed);
       while (!round.isCleared) {
         const hunt = round.hunt ?? wait(round, clock),
-          fakes = hunt.toes.filter((toe) => toe.nook !== hunt.home || hunt.catSpeed > 0),
+          fakes = hunt.toes.filter((toe) => toe.nook !== hunt.home || hunt.isBitten),
           kinds = new Set(hunt.toes.map((toe) => toe.kind)),
           nooks = new Set(hunt.toes.map((toe) => toe.nook));
         expect(fakes.every((toe) => toe.kind !== hunt.kind)).toBe(true);
@@ -66,7 +65,7 @@ describe("round — 숨기기", () => {
     }
   });
 
-  it("가짜는 뒤로 갈수록 는다: 셋째는 하나, 여덟째는 넷, 끝의 셋은 다섯", () => {
+  it("가짜는 많아야 셋이다: 셋째부터 하나, 다섯째부터 둘", () => {
     const { round, clock } = fresh();
     const fakes: number[] = [];
     while (!round.isCleared) {
@@ -74,22 +73,23 @@ describe("round — 숨기기", () => {
       fakes.push(hunt.toes.filter((toe) => toe.kind !== hunt.kind).length);
       findOne(round, clock);
     }
-    expect(fakes).toEqual([0, 0, 1, 2, 3, 3, 3, 4, 4, 5, 5, 5]);
+    expect(fakes).toEqual([0, 0, 1, 1, 2, 2, 2, 2, 3, 2, 3, 2]);
   });
 
-  it("일곱째와 열째 → 고양이가 진짜를 물고 뛴다: 발끝은 가짜뿐이고 고양이를 눌러야 찾는다", () => {
+  it("일곱째와 열째 → 고양이가 진짜를 물고 버틴다: 발끝은 가짜뿐이고 고양이에게서 뽑아야 찾는다", () => {
     const { round, clock } = fresh();
     for (let turn = 0; turn < 6; turn += 1) findOne(round, clock);
     const hunt = round.hunt ?? wait(round, clock);
     expect(hunt.home).toBe("cat");
-    expect(hunt.catSpeed).toBeGreaterThan(0);
+    expect(hunt.isBitten).toBe(true);
     expect(hunt.toes.some((toe) => toe.nook === "cat" || toe.kind === hunt.kind)).toBe(false);
     expect(round.tap("cat", clock.now)[0].type).toBe("found");
     wait(round, clock);
     findOne(round, clock);
     findOne(round, clock);
     const second = round.hunt ?? wait(round, clock);
-    expect(second.catSpeed).toBeGreaterThan(hunt.catSpeed);
+    expect(second.isBitten).toBe(true);
+    expect(second.beat.slackMs).toBeLessThan(hunt.beat.slackMs);
   });
 
   it("마지막 한 짝 → 내 발에 신겨 있다", () => {
@@ -202,19 +202,25 @@ describe("round — 꼼수", () => {
     expect(round.count).toBe(0);
   });
 
-  it("아무 데나 마구 누름(3분) → 300판에 세 판도 못 깬다", () => {
-    let cleared = 0;
-    for (let seed = 1; seed <= 300; seed += 1) {
-      const round = new Round(seeded(seed)),
-        dice = seeded(seed + 1000);
-      for (let now = 0; now < 180_000; now += 120) {
-        round.settle(now);
-        const pick = Math.floor(dice() * PLACES.length);
-        round.tap(PLACES[pick], now);
-      }
-      if (round.isCleared) cleared += 1;
+  it("줄다리기에서 놓침 → 엉덩방아 동안 손이 묶이고, 찾던 짝은 그대로다", () => {
+    const { round, clock } = fresh();
+    const hunt = round.hunt;
+    expect(round.slip(clock.now)).toEqual([{ type: "slip" }]);
+    expect(round.isBlocked(clock.now + SLIP_MS - 1)).toBe(true);
+    expect(round.isBlocked(clock.now + SLIP_MS)).toBe(false);
+    expect(round.hunt).toBe(hunt);
+    expect(round.slipCount).toBe(1);
+  });
+
+  it("진짜 짝의 박자 → 처음 둘은 버팀이 없고 마지막(내 발)이 가장 많이 버틴다", () => {
+    const { round, clock } = fresh();
+    const holds: number[] = [];
+    while (!round.isCleared) {
+      holds.push((round.hunt ?? wait(round, clock)).beat.holds.length);
+      findOne(round, clock);
     }
-    expect(cleared).toBeLessThan(3);
+    expect(holds.slice(0, 2)).toEqual([0, 0]);
+    expect(holds[GOAL - 1]).toBe(Math.max(...holds));
   });
 
   it("넷에 하나쯤 틀리는 서툰 손 → 깬다", () => {

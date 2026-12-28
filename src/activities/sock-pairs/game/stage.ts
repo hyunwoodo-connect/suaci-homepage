@@ -7,7 +7,7 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { WALL } from "./palette";
 
 // 그리는 틀: 렌더러·장면·카메라·빛. 카메라는 러그 앞에서 방을 내려다본다 — 방을 뛰어다니는 내 얼굴이 보이는 높이다.
-// 화면 위쪽에 침대와 서랍장, 가운데 양옆에 바구니와 화분, 아래 양옆에 쿠션과 고양이, 그 한가운데에 내가 선다
+// 화면 위쪽에 소파와 서랍장, 가운데 양옆에 건조대와 화분, 아래 양옆에 바구니와 고양이, 그 한가운데에 내가 선다
 
 /** 끝 장면에서 다가가 보는 곳 */
 export type Cut = "chest" | "bed";
@@ -22,13 +22,13 @@ interface View {
 /** 세운 화면과 눕힌 화면 */
 const TALL: View = {
     fov: 40,
-    eye: new THREE.Vector3(0, 4.3, 7.4),
-    aim: new THREE.Vector3(0, 0.62, -0.2),
+    eye: new THREE.Vector3(0, 4.25, 6.75),
+    aim: new THREE.Vector3(0, 1.1, -0.2),
   },
   WIDE: View = {
     fov: 26,
-    eye: new THREE.Vector3(0, 3.6, 7.7),
-    aim: new THREE.Vector3(0, 0.7, -0.2),
+    eye: new THREE.Vector3(0, 3.6, 6.9),
+    aim: new THREE.Vector3(0, 0.55, 0.2),
   };
 /** 끝 장면의 두 컷: 서랍이 탁 닫히는 것을 가까이서, 그다음 침대 쪽으로 */
 const CUTS: Record<Cut, View> = {
@@ -39,8 +39,8 @@ const CUTS: Record<Cut, View> = {
   },
   bed: {
     fov: 40,
-    eye: new THREE.Vector3(-0.72, 3.6, 5.3),
-    aim: new THREE.Vector3(-0.72, 0.6, -2),
+    eye: new THREE.Vector3(-5.3, 4.5, 6.4),
+    aim: new THREE.Vector3(-5.3, 0.95, -1.9),
   },
 };
 /** 이 가로세로비부터 눕힌 화면의 카메라로 바뀌기 시작해, 여기서 다 바뀐다 */
@@ -71,6 +71,7 @@ export class Stage {
   /** 눕힌 정도(0 = 세운 화면, 1 = 눕힌 화면) — 눕힌 화면은 위아래가 좁아 컷을 더 다가가서 잡는다 */
   private wide = 0;
   private isPlaced = false;
+  private lastCut: Cut | null = null;
   private time = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -140,6 +141,9 @@ export class Stage {
   update(dt: number, cut: Cut | null) {
     this.time += dt;
     this.shake *= 1 - ease(9, dt);
+    // 침대는 다른 방이다 — 훑어 가지 않고 바로 넘어간다
+    if (cut === "bed" && this.lastCut !== "bed") this.isPlaced = false;
+    this.lastCut = cut;
     const view = cut ? CUTS[cut] : this.room,
       isSnap = REDUCED_MOTION || !this.isPlaced,
       rate = cut ? 3.4 : 6,

@@ -14,8 +14,10 @@ export interface Probe {
   held: SockKind | null;
   /** 삐져나온 발끝들: 무늬와 누를 자리(px) */
   toes: { place: string; kind: SockKind; x: number; y: number }[];
-  /** 고양이와 내 발의 자리(px), 고양이가 무언가 물고 달아나는 중인가, 내 발에 양말이 신겨 있나 */
-  cat: { x: number; y: number; isLoose: boolean };
+  /** 당기는 중이면 저쪽이 주는 힘(0..1)과 풀렸나 — 화면에서는 늘어난 양말의 굵기·떨림·색으로 보인다. 아니면 null */
+  tug: { tension: number; isSlack: boolean; stage: number; need: number } | null;
+  /** 고양이와 내 발의 자리(px), 고양이가 내 짝을 물고 있나, 내 발에 양말이 신겨 있나 */
+  cat: { x: number; y: number; isBiting: boolean };
   foot: { x: number; y: number; isSocked: boolean };
 }
 

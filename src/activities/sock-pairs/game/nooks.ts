@@ -5,16 +5,20 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { SockKind } from "./kinds";
 import {
+  CHEST_INSIDE,
   CUSHION,
   CUSHION_BUTTON,
   DUST,
+  LAMP,
   LEAF,
   POT,
   QUILT,
   QUILT_DOT,
   REMOTE,
   REMOTE_KEY,
+  RUG,
   SNACK,
+  SOCK_TRIM,
   TRIM,
 } from "./palette";
 import { BASKET_AT } from "./room";
@@ -25,11 +29,9 @@ import { FOOT_LINE, SOCK_LENGTH, TOE_REACH } from "./socks";
 import { Solid, toyMaterial } from "./solid";
 
 // 숨을 곳 일곱과 거기서 삐져나온 발끝. 숨은 양말은 통째로 보이지 않는다 — 입구에서 자르는 면으로 잘라 발끝만 그리고, 그 발끝이 꼼지락거린다.
-// 발끝을 손가락으로 잡아 끌면 그만큼 늘어나고, 다 끌면 내가 달려가 뒤진다. 뒤지면 그곳이 몸으로 답한다: 이불이 걷히고, 쿠션이 날고, 화분이 기울고, 바구니는 내 머리에 뒤집어씌워진다.
-// 다른 무늬를 뒤지면 엉뚱한 것(먼지 뭉치·리모컨·과자 봉지)이 딸려 나와 러그에 떨어진다
-
-/** 뒤지는 몸짓 */
-export type Dig = "fling" | "crawl" | "wear" | "jump" | "peek" | "lift";
+// 발끝을 톡 누르면 살짝 늘었다 돌아오고(끌어야 한다), 잡아 당기는 동안에는 그곳이 양말을 붙들고 버틴다: 힘을 줄 때 수건·쿠션·바구니·화분이 바르르 떤다.
+// 뽑히면 그곳이 몸으로 답한다: 수건이 뒤집히고, 소파 쿠션이 튀고, 바구니가 뛰고, 러그가 들썩이고, 화분이 기운다.
+// 다른 무늬를 뽑으면 엉뚱한 것(먼지 뭉치·리모컨·과자 봉지)이 딸려 나와 러그에 떨어진다
 
 /** 숨을 곳 하나의 자리 */
 interface Spec {
@@ -37,89 +39,51 @@ interface Spec {
   mouth: readonly [number, number, number];
   out: readonly [number, number, number];
   face: readonly [number, number, number];
-  /** 내가 서서 뒤지는 자리(x, z)와 보는 쪽(라디안, 0 이면 화면 쪽) */
+  /** 내가 서서 당기는 자리(x, z) — 옆에서 당겨 얼굴과 젖혀진 몸이 보인다 */
   stand: readonly [number, number];
-  yaw: number;
-  dig: Dig;
+  /** 발끝의 크기(화면 앞쪽의 것은 가까워서 작게 그린다). 없으면 1 */
+  size?: number;
 }
 
-const UP = [0, 1, 0] as const,
-  FRONT = [0, 0, 1] as const;
-/** 이불·쿠션·화분이 놓인 자리와 고양이가 식빵처럼 앉는 자리 */
-const QUILT_AT = new THREE.Vector3(-1.2, 0.64, -2.02),
-  CUSHION_AT = new THREE.Vector3(-0.84, 0.15, 1.32),
+/** 양말의 넓은 면이 보는 쪽: 화면(카메라는 앞 위에 있다) */
+const FACE = [0, 0.45, 0.9] as const;
+/** 건조대·소파·소파의 튀는 쿠션·바구니·러그의 들뜬 귀·화분이 놓인 자리 */
+const RACK_AT = new THREE.Vector3(-0.98, 0, -0.42),
+  TOWEL_AT = new THREE.Vector3(-1.14, 1.04, -0.27),
+  SOFA_AT = new THREE.Vector3(-0.76, 0, -2.1),
+  SEAT_AT = new THREE.Vector3(-0.43, 0.5, -2.02),
+  RUG_FLAP_AT = new THREE.Vector3(-0.66, 0.03, 1.8),
   POT_AT = new THREE.Vector3(1.04, 0, -0.42);
 /** 고양이가 식빵처럼 앉는 자리(러그의 오른쪽 앞) */
 export const CAT_SEAT = new THREE.Vector3(0.84, 0, 1.36);
 
-/** 숨을 곳들. 고양이 밑은 고양이를 따라다닌다(입구는 고양이 자리에서 잰 것) */
+/** 숨을 곳들. 고양이 밑은 고양이를 따라다닌다(입구와 설 자리는 고양이 자리에서 잰 것) */
 const SPECS: Record<Nook, Spec> = {
-  quilt: {
-    mouth: [-1.36, 0.42, -1.44],
-    out: [0, -1, 0],
-    face: FRONT,
-    stand: [-0.98, -0.95],
-    yaw: Math.PI,
-    dig: "fling",
-  },
-  underbed: {
-    mouth: [-0.72, 0.04, -1.5],
-    out: FRONT,
-    face: UP,
-    stand: [-0.72, -0.55],
-    yaw: Math.PI,
-    dig: "crawl",
-  },
+  towel: { mouth: [-1.14, 0.44, -0.25], out: [0.15, -1, 0], face: FACE, stand: [-0.3, -0.1] },
+  sofa: { mouth: [-0.76, 0.52, -1.7], out: [0.25, 1, 0.3], face: FACE, stand: [0.1, -1.2] },
   basket: {
-    mouth: [-0.98, 0.5, -0.16],
-    out: [0.3, 0.8, 0.52],
-    face: FRONT,
-    stand: [-0.62, -0.1],
-    yaw: 0,
-    dig: "wear",
+    mouth: [-0.82, 0.52, 1.22],
+    out: [0.55, 0.8, 0],
+    face: FACE,
+    stand: [0, 0.9],
+    size: 0.85,
   },
-  cushion: {
-    mouth: [-0.66, 0.04, 1.58],
-    out: [0.45, 0, 0.89],
-    face: UP,
-    stand: [-0.4, 1.12],
-    yaw: -0.7,
-    dig: "fling",
-  },
-  chest: {
-    mouth: [1.4, 0.94, -2.26],
-    out: UP,
-    face: FRONT,
-    stand: [0.98, -0.95],
-    yaw: Math.PI,
-    dig: "jump",
-  },
-  plant: {
-    mouth: [0.84, 0.04, -0.34],
-    out: [-0.9, 0, 0.44],
-    face: UP,
-    stand: [0.55, -0.1],
-    yaw: 2.1,
-    dig: "peek",
-  },
-  cat: {
-    mouth: [-0.2, 0.04, 0.2],
-    out: [-0.55, 0, 0.83],
-    face: UP,
-    stand: [-0.5, -0.05],
-    yaw: 0,
-    dig: "lift",
-  },
+  rug: { mouth: [-0.52, 0.07, 1.8], out: [1, 0.25, 0], face: FACE, stand: [0.25, 1.5], size: 0.72 },
+  chest: { mouth: [1.4, 0.94, -2.26], out: [0, 1, 0], face: [0, 0, 1], stand: [0.5, -1.4] },
+  plant: { mouth: [0.84, 0.06, -0.34], out: [-0.9, 0.3, 0.3], face: FACE, stand: [-0.05, -0.05] },
+  cat: { mouth: [-0.2, 0.06, 0.2], out: [-0.8, 0.15, 0.5], face: FACE, stand: [-0.95, -0.15] },
 };
 
-/** 발끝이 나와 있는 길이(m)와 꼼지락거리는 폭 */
-const PEEK = 0.19,
-  PEEK_WAVE = 0.035,
-  WAGGLE = 0.2;
-/** 손가락에 잡혀 더 끌려 나오는 길이(m) */
-const TUG_REACH = 0.16;
-/** 뒤지는 동안 소품이 움직이는 시간(초) */
-const RUMMAGE_SECONDS = 0.85;
+/** 발끝의 크기(양말 모델에 대한 배율)와 나와 있는 길이(m) — 뒤꿈치까지 나와 양말로 읽힌다 */
+const TOE_SCALE = 1.3,
+  PEEK = 0.3,
+  PEEK_WAVE = 0.03,
+  WAGGLE = 0.16;
+/** 손가락에 잡혀 더 끌려 나오는 길이(m)와, 톡 눌렸을 때 늘었다 돌아오는 시간(초) */
+const TUG_REACH = 0.14,
+  POKE_SECONDS = 0.32;
+/** 뽑힌 뒤 소품이 움직이는 시간(초) */
+const RUMMAGE_SECONDS = 0.6;
 /** 딸려 나온 것이 날아가 떨어지는 시간과 러그에 남아 있는 시간(초) */
 const JUNK_FLY = 0.5,
   JUNK_STAY = 1.5;
@@ -138,20 +102,29 @@ interface Peeker {
   kind: SockKind | null;
   shown: number;
   phase: number;
-  /** 손가락에 잡혀 끌려 나온 정도(0..1) */
+  /** 손가락에 잡혀 끌려 나온 정도(0..1)와 톡 눌린 뒤 남은 떨림(0..1) */
   tug: number;
+  poke: number;
 }
+
+type Built = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
 
 /** 숨을 곳들 */
 export class Nooks {
   readonly root = new THREE.Group();
-  private readonly quilt: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-  private readonly cushion: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-  private readonly pot: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-  private readonly junks: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[];
+  private readonly statics: Built[];
+  private readonly towel: Built;
+  private readonly seat: Built;
+  private readonly flap: Built;
+  private readonly pot: Built;
+  private readonly junks: Built[];
   private readonly peekers = new Map<Nook, Peeker>();
-  /** 뒤지는 중인 곳과 흐른 정도(0..1) */
+  /** 뽑혀서 움직이는 중인 곳과 흐른 정도(0..1) */
   private digging: { nook: Nook; t: number } | null = null;
+  /** 양말을 붙들고 버티는 곳과 그 힘(0..1) */
+  private gripping: { nook: Nook; tension: number } | null = null;
+  /** 줄다리기 중이라 발끝을 따로 그리는 곳(밧줄처럼 늘어난 양말이 대신 보인다) */
+  private roped: Nook | null = null;
   /** 딸려 나와 날아가는 것 */
   private flying: {
     mesh: THREE.Object3D;
@@ -163,36 +136,46 @@ export class Nooks {
   private time = 0;
   private readonly spin = new THREE.Quaternion();
   private readonly axis = new THREE.Vector3(0, 1, 0);
-  private readonly spot = new THREE.Vector3();
 
-  /** basket: 방의 빨래 바구니(뒤질 때 들어 올린다) */
+  /** basket: 방의 빨래 바구니(뽑히면 들썩인다) */
   constructor(
     private readonly socks: Socks,
     private readonly basket: THREE.Group,
   ) {
-    this.quilt = buildQuilt();
-    this.cushion = buildCushion();
+    const rack = buildRack(),
+      sofa = buildSofa();
+    rack.position.copy(RACK_AT);
+    sofa.position.copy(SOFA_AT);
+    this.statics = [rack, sofa];
+    this.towel = buildTowel();
+    this.seat = buildSeat();
+    this.flap = buildFlap();
     this.pot = buildPot();
     this.junks = [buildDust(), buildRemote(), buildSnack()];
     for (const junk of this.junks) junk.visible = false;
-    this.root.add(this.quilt, this.cushion, this.pot, ...this.junks);
+    this.root.add(rack, sofa, this.towel, this.seat, this.flap, this.pot, ...this.junks);
     NOOKS.forEach((nook, order) => this.peekers.set(nook, this.makePeeker(SPECS[nook], order)));
     this.reset();
   }
 
-  /** 그곳을 뒤질 때 내가 설 자리(x, z)·볼 쪽·몸짓. 고양이 밑은 고양이 자리(catAt)에서 잰다 */
-  standOf(nook: Nook, catAt: THREE.Vector3): { x: number; z: number; yaw: number; dig: Dig } {
-    const { stand, yaw, dig } = SPECS[nook],
-      [x, z] = stand;
-    if (nook !== "cat") return { x, z, yaw, dig };
-    return { x: catAt.x + x, z: catAt.z + z, yaw, dig };
+  /** 그곳의 양말을 당길 때 내가 설 자리(x, z). 고양이 밑은 고양이 자리(catAt)에서 잰다 */
+  standOf(nook: Nook, catAt: THREE.Vector3): { x: number; z: number } {
+    const [x, z] = SPECS[nook].stand;
+    if (nook !== "cat") return { x, z };
+    return { x: catAt.x + x, z: catAt.z + z };
   }
 
-  /** 그곳을 누를 자리(세계)를 out 에 담는다 — 발끝이 나오는 입구 */
+  /** 그곳의 입구(세계) — 늘어난 양말의 저쪽 끝 */
+  mouthOf(nook: Nook): THREE.Vector3 {
+    return this.peekers.get(nook)?.mouth ?? POT_AT;
+  }
+
+  /** 그곳을 누를 자리(세계)를 out 에 담는다 — 나와 있는 발끝의 가운데 */
   pointOf(nook: Nook, out: THREE.Vector3): THREE.Vector3 {
     const peeker = this.peekers.get(nook);
     if (!peeker) return out;
-    return out.copy(peeker.mouth).addScaledVector(peeker.out, 0.08);
+    const middle = PEEK * TOE_SCALE * 0.5;
+    return out.copy(peeker.mouth).addScaledVector(peeker.out, middle);
   }
 
   /** 이 발끝들만 내민다(나머지는 쏙 들어간다) */
@@ -210,7 +193,19 @@ export class Nooks {
     if (peeker) peeker.tug = pull;
   }
 
-  /** 그곳을 뒤진다(소품이 움직인다) */
+  /** 톡 눌렸다: 살짝 늘었다 돌아온다 */
+  poke(nook: Nook) {
+    const peeker = this.peekers.get(nook);
+    if (peeker) peeker.poke = 1;
+  }
+
+  /** 그곳이 양말을 붙들고 버틴다(tension 0..1). 줄다리기 동안에는 그 발끝을 그리지 않는다. null 이면 놓았다 */
+  grip(nook: Nook | null, tension = 0) {
+    this.roped = nook;
+    this.gripping = nook ? { nook, tension } : null;
+  }
+
+  /** 그곳에서 뽑혔다(소품이 움직인다) */
   rummage(nook: Nook) {
     this.digging = { nook, t: 0 };
   }
@@ -224,37 +219,47 @@ export class Nooks {
     for (const junk of this.junks) junk.visible = false;
     const from = peeker.mouth.clone(),
       landX = from.x * 0.35,
-      to = new THREE.Vector3(landX, 0.06, 1.75);
+      to = new THREE.Vector3(landX, 0.06, 0.4);
     this.flying = { mesh, from, to, t: 0 };
   }
 
-  /** 한 프레임. catAt: 고양이 자리, crown: 내 머리 위(바구니가 여기 씌워진다) */
-  update(dt: number, catAt: THREE.Vector3, crown: THREE.Vector3) {
+  /** 서랍이 닫히는 것을 가까이서 볼 때 그 앞의 화분을 치운다 */
+  clearAway(isAway: boolean) {
+    this.pot.visible = !isAway;
+  }
+
+  /** 한 프레임. catAt: 고양이 자리 */
+  update(dt: number, catAt: THREE.Vector3) {
     this.time += dt;
     this.followCat(catAt);
-    for (const peeker of this.peekers.values()) this.wiggle(peeker, dt);
-    this.moveProps(dt, crown);
+    for (const [nook, peeker] of this.peekers) this.wiggle(peeker, dt, nook === this.roped);
+    this.moveProps(dt);
     this.flyJunk(dt);
   }
 
   /** 처음 모습으로(새 판) */
   reset() {
     this.digging = null;
+    this.gripping = null;
+    this.roped = null;
     this.flying = null;
+    this.pot.visible = true;
     for (const junk of this.junks) junk.visible = false;
     for (const peeker of this.peekers.values()) {
       peeker.want = null;
       peeker.kind = null;
       peeker.shown = 0;
       peeker.tug = 0;
+      peeker.poke = 0;
       peeker.mesh.visible = false;
     }
-    this.moveProps(0, this.spot);
+    this.moveProps(0);
   }
 
   dispose() {
     this.root.removeFromParent();
-    for (const mesh of [this.quilt, this.cushion, this.pot, ...this.junks]) {
+    const built = [...this.statics, this.towel, this.seat, this.flap, this.pot, ...this.junks];
+    for (const mesh of built) {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
@@ -284,6 +289,8 @@ export class Nooks {
     const mesh = this.socks.sock(material),
       pivot = new THREE.Group();
     mesh.visible = false;
+    const size = TOE_SCALE * (spec.size ?? 1);
+    pivot.scale.setScalar(size);
     pivot.add(mesh);
     this.root.add(pivot);
     const phase = order * 1.7;
@@ -300,6 +307,7 @@ export class Nooks {
       shown: 0,
       phase,
       tug: 0,
+      poke: 0,
     };
   }
 
@@ -314,29 +322,34 @@ export class Nooks {
   }
 
   // 발끝 하나: 무늬가 바뀌면 쏙 들어갔다가 새 무늬로 나오고, 나와 있는 동안 꼼지락거린다
-  private wiggle(peeker: Peeker, dt: number) {
+  private wiggle(peeker: Peeker, dt: number, isRoped: boolean) {
     const isRight = peeker.kind === peeker.want,
       goal = isRight && peeker.want ? 1 : 0,
       rate = goal > peeker.shown ? 9 : 16,
       drawn = ease(rate, dt);
     peeker.shown += (goal - peeker.shown) * (REDUCED_MOTION ? 1 : drawn);
+    const fading = peeker.poke - dt / POKE_SECONDS;
+    peeker.poke = Math.max(0, fading);
     if (!isRight && peeker.shown < 0.04) {
       peeker.kind = peeker.want;
       peeker.shown = 0;
       if (peeker.kind) peeker.material.map = this.socks.materialOf(peeker.kind).map;
       peeker.material.needsUpdate = true;
     }
-    peeker.mesh.visible = peeker.kind !== null && peeker.shown > 0.02;
+    peeker.mesh.visible = peeker.kind !== null && peeker.shown > 0.02 && !isRoped;
     if (!peeker.mesh.visible) return;
     const still = REDUCED_MOTION ? 0 : 1,
       wavePhase = this.time * 5.2 + peeker.phase,
       wave = Math.sin(wavePhase) * PEEK_WAVE * still,
       wagPhase = this.time * 8.6 + peeker.phase * 2,
-      // 잡혀 끌려 나오면 길게 늘어나며 바르르 떤다
+      // 톡 눌리면 늘었다가 출렁이며 돌아온다
+      pokePhase = peeker.poke * Math.PI,
+      poked = Math.sin(pokePhase) * 0.7,
+      stretch = Math.max(peeker.tug, poked),
       shiverPhase = this.time * 38,
-      shiver = Math.sin(shiverPhase) * 0.1 * peeker.tug * still,
-      wag = Math.sin(wagPhase) * WAGGLE * still * (1 - peeker.tug) + shiver,
-      peek = (PEEK + wave + peeker.tug * TUG_REACH) * peeker.shown,
+      shiver = Math.sin(shiverPhase) * 0.1 * stretch * still,
+      wag = Math.sin(wagPhase) * WAGGLE * still * (1 - stretch) + shiver,
+      peek = (PEEK + wave + stretch * TUG_REACH) * peeker.shown,
       tip = TOE_REACH * SOCK_LENGTH,
       line = FOOT_LINE * SOCK_LENGTH;
     this.spin.setFromAxisAngle(this.axis, wag);
@@ -346,34 +359,33 @@ export class Nooks {
     peeker.mesh.position.z = -line;
   }
 
-  // 뒤지는 동안의 소품: 이불은 걷히고, 쿠션은 날고, 화분은 기울고, 바구니는 내 머리에 씌워진다
-  private moveProps(dt: number, crown: THREE.Vector3) {
-    const { digging } = this;
+  // 소품: 양말을 붙들고 힘을 줄 때는 바르르 떨고, 뽑히면 수건은 뒤집히고 쿠션은 튀고 바구니는 뛰고 러그는 들썩이고 화분은 기운다
+  private moveProps(dt: number) {
+    const { digging, gripping } = this;
     if (digging) digging.t += REDUCED_MOTION ? 1 : dt / RUMMAGE_SECONDS;
     if (digging && digging.t >= 1) this.digging = null;
     const active = this.digging,
       swing = (active?.t ?? 0) * Math.PI,
       bump = Math.sin(swing),
-      of = (nook: Nook) => (active?.nook === nook ? bump : 0);
-    const quilt = of("quilt"),
-      cushion = of("cushion"),
-      plant = of("plant"),
-      worn = of("basket"),
-      snug = worn * 1.6,
-      onHead = Math.min(1, snug);
-    this.quilt.position.copy(QUILT_AT);
-    this.quilt.position.y += quilt * 0.75;
-    this.quilt.rotation.x = -quilt * 0.9;
-    this.quilt.rotation.z = quilt * 0.25;
-    this.cushion.position.copy(CUSHION_AT);
-    this.cushion.position.y += cushion * 1.25;
-    this.cushion.rotation.x = cushion * 2.4;
-    this.cushion.rotation.z = cushion * 0.8;
+      shakePhase = this.time * 44,
+      shake = REDUCED_MOTION ? 0 : Math.sin(shakePhase) * 0.05,
+      popped = (nook: Nook) => (active?.nook === nook ? bump : 0),
+      held = (nook: Nook) => (gripping?.nook === nook ? gripping.tension * shake : 0);
+    this.towel.position.copy(TOWEL_AT);
+    this.towel.rotation.x = -popped("towel") * 2.2;
+    this.towel.rotation.z = held("towel") * 1.6;
+    this.seat.position.copy(SEAT_AT);
+    const seatShake = held("sofa"),
+      rugShake = held("rug");
+    this.seat.position.y += popped("sofa") * 0.7 + Math.abs(seatShake) * 0.6;
+    this.seat.rotation.z = popped("sofa") * 0.9 + held("sofa");
+    this.basket.position.copy(BASKET_AT);
+    this.basket.position.y += popped("basket") * 0.45;
+    this.basket.rotation.z = popped("basket") * 0.5 + held("basket") * 1.4;
+    this.flap.position.copy(RUG_FLAP_AT);
+    this.flap.scale.y = 1 + popped("rug") * 2.2 + Math.abs(rugShake) * 6;
     this.pot.position.copy(POT_AT);
-    this.pot.rotation.z = -plant * 0.75;
-    this.basket.position.lerpVectors(BASKET_AT, crown, onHead);
-    this.basket.position.y += onHead * 0.3 + worn * 0.1;
-    this.basket.rotation.z = onHead * Math.PI;
+    this.pot.rotation.z = -popped("plant") * 0.6 + held("plant") * 1.2;
   }
 
   private flyJunk(dt: number) {
@@ -402,34 +414,60 @@ export class Nooks {
 
 /* ─── 내부 ─────────────────────────── */
 
-type Built = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-
 function finish(solid: Solid, roughness: number): Built {
   const material = toyMaterial(roughness);
   return solid.mesh(material);
 }
 
-// 침대 발치에 덮인 이불: 윗면과 앞으로 늘어진 자락
-function buildQuilt(): Built {
+// 접이식 빨래 건조대: 가로대 둘과 엇갈린 다리, 걸어 둔 빨래 한 장
+function buildRack(): Built {
+  const solid = new Solid(),
+    lie = [0, 0, Math.PI / 2] as const;
+  for (const z of [0.13, -0.13])
+    solid.tube(0.028, 0.028, 0.86, CHEST_INSIDE, { at: [0, 1.04, z], turn: lie });
+  for (const x of [-0.4, 0.4]) {
+    solid.tube(0.026, 0.026, 1.1, CHEST_INSIDE, { at: [x, 0.52, 0], turn: [0.26, 0, 0] });
+    solid.tube(0.026, 0.026, 1.1, CHEST_INSIDE, { at: [x, 0.52, 0], turn: [-0.26, 0, 0] });
+  }
+  // 옆에 걸린 티셔츠 한 장(움직이지 않는다)
+  solid.box([0.3, 0.5, 0.03], POT, { at: [0.2, 0.8, 0.15] }, 0.012);
+  solid.box([0.3, 0.07, 0.035], TRIM, { at: [0.2, 0.62, 0.15] }, 0.012);
+  return finish(solid, 0.6);
+}
+
+// 건조대에 걸린 수건: 위쪽 가로대를 축으로 뒤집힌다(원점이 위 가장자리)
+function buildTowel(): Built {
   const solid = new Solid();
-  solid.box([0.84, 0.07, 1.04], QUILT, { at: [0, -0.01, 0] }, 0.033);
-  solid.box([0.84, 0.32, 0.07], QUILT, { at: [0, -0.13, 0.52] }, 0.033);
-  for (const [x, z] of [
-    [-0.22, -0.25],
-    [0.2, -0.05],
-    [-0.1, 0.28],
-    [0.26, 0.34],
-  ])
-    solid.tube(0.07, 0.07, 0.012, QUILT_DOT, { at: [x, 0.026, z] });
+  solid.box([0.4, 0.62, 0.035], LAMP, { at: [0, -0.31, 0] }, 0.014);
+  for (const y of [-0.12, -0.5]) solid.box([0.41, 0.06, 0.04], SOCK_TRIM, { at: [0, y, 0] }, 0.012);
+  return finish(solid, 0.92);
+}
+
+// 연보라 소파: 몸·등받이·팔걸이·왼쪽 방석과 분홍 쿠션(오른쪽 방석은 따로 움직인다)
+function buildSofa(): Built {
+  const solid = new Solid();
+  solid.box([1.5, 0.34, 0.9], QUILT, { at: [0, 0.23, 0] }, 0.06);
+  solid.box([1.5, 0.8, 0.26], QUILT, { at: [0, 0.6, -0.36] }, 0.09);
+  for (const x of [-0.8, 0.8]) solid.box([0.22, 0.58, 0.92], QUILT, { at: [x, 0.4, 0] }, 0.09);
+  solid.box([0.64, 0.18, 0.66], QUILT_DOT, { at: [-0.33, 0.48, 0.08] }, 0.07);
+  solid.ball(0.2, CUSHION, { at: [-0.45, 0.74, -0.1], size: [1, 0.9, 0.5] });
+  solid.ball(0.035, CUSHION_BUTTON, { at: [-0.45, 0.74, 0.0] });
+  for (const x of [-0.65, 0.65]) solid.tube(0.05, 0.04, 0.08, TRIM, { at: [x, 0.04, 0.3] });
   return finish(solid, 0.9);
 }
 
-// 러그에 놓인 둥근 쿠션
-function buildCushion(): Built {
+// 소파의 오른쪽 방석: 양말이 뽑히면 튄다
+function buildSeat(): Built {
   const solid = new Solid();
-  solid.ball(0.36, CUSHION, { size: [1, 0.42, 1] });
-  solid.ball(0.06, CUSHION_BUTTON, { at: [0, 0.14, 0], size: [1, 0.5, 1] });
-  return finish(solid, 0.85);
+  solid.box([0.64, 0.18, 0.66], QUILT_DOT, { at: [0, -0.02, 0.08] }, 0.07);
+  return finish(solid, 0.9);
+}
+
+// 러그의 들뜬 귀: 밑에 무언가 있어 불룩하다
+function buildFlap(): Built {
+  const solid = new Solid();
+  solid.ball(0.3, RUG, { size: [1, 0.28, 0.7] });
+  return finish(solid, 0.95);
 }
 
 // 화분: 뒤에 발끝이 숨을 만큼 통통하다

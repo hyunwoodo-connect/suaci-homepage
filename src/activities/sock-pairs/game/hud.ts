@@ -35,6 +35,8 @@ export class Hud {
   private readonly word: HTMLElement;
   private readonly marks: HTMLElement;
   private readonly finger: HTMLElement;
+  /** 지금 찾는 무늬(작게) — 두 손이 양말을 당기느라 든 한 짝이 안 보일 때도 여기 있다 */
+  private readonly wanted: HTMLCanvasElement;
   private wordLeft = 0;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
@@ -56,6 +58,17 @@ export class Hud {
       fontVariantNumeric: "tabular-nums",
     });
     pill.prepend(tally);
+    this.wanted = document.createElement("canvas");
+    this.wanted.width = this.wanted.height = 48;
+    Object.assign(this.wanted.style, {
+      width: "22px",
+      height: "22px",
+      marginRight: "7px",
+      borderRadius: "7px",
+      border: `1.5px solid ${INK}`,
+      flex: "none",
+    });
+    pill.prepend(this.wanted);
     this.word = add(root, "div", {
       position: "absolute",
       left: "0",
@@ -147,6 +160,12 @@ export class Hud {
       y = at.y + 10 - press * 9,
       size = 1 - press * 0.08;
     this.finger.style.transform = `translate(${x}px, ${y}px) scale(${size})`;
+  }
+
+  /** 지금 찾는 무늬를 알약에 그린다 */
+  setWanted(pattern: CanvasImageSource) {
+    const pen = this.wanted.getContext("2d");
+    pen?.drawImage(pattern, 0, 0, 48, 48);
   }
 
   /** 글자와 표시를 거둔다(새 판) */
