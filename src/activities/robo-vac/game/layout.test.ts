@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { makeLayout, PAR_MARKS, PAR_SPREAD_MS } from "./layout";
-import { distancesFrom } from "./room";
-import { GOAL, SOCKS_AT, WAVE_SIZE, WAVES } from "./rules";
+import { distancesFrom, gap } from "./room";
+import { BALL_CLEARANCE, BALL_WAVE, GOAL, SOCKS_AT, WAVE_SIZE, WAVES } from "./rules";
 
 const SEEDS = Array.from({ length: 40 }, (_, k) => k * 7919 + 1);
 const layouts = SEEDS.map((seed) => makeLayout(seed));
@@ -36,7 +36,18 @@ describe("배치", () => {
         const later = new Set(layout.waves.slice(Math.max(0, wave - 1)).flat());
         for (const sock of socks) expect(later.has(sock)).toBe(false);
       });
-      expect(layout.socks.flat().length).toBeGreaterThanOrEqual(4);
+      expect(layout.socks.flat().length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("공은 빈 바닥으로 굴러 들어온다 — 그때 청소기가 있을 수 있는 자리에서 네 칸은 떨어져서", () => {
+    for (const layout of layouts) {
+      const { cell } = layout.ball,
+        socks = layout.socks.flat();
+      expect(layout.room.blocked[cell]).toBe(false);
+      expect(socks.includes(cell)).toBe(false);
+      for (const spot of layout.waves[BALL_WAVE - 1])
+        expect(gap(cell, spot)).toBeGreaterThanOrEqual(BALL_CLEARANCE);
     }
   });
 

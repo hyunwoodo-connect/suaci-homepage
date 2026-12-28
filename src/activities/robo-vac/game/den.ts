@@ -1,0 +1,249 @@
+import * as THREE from "three";
+
+import { worldX, worldZ } from "./fit";
+import * as C from "./palette";
+import type { Room } from "./room";
+import { cellAt, COLS, ROWS, xOf, yOf } from "./room";
+import type { Lump } from "./solid";
+import { drawTexture, Solid, toyMaterial } from "./solid";
+
+// 거실: 나무 바닥과 러그, 방을 두른 낮은 턱, 판마다 바뀌는 낮은 가구와 충전대, 그리고 방 바깥의 소파 자리(단 위의 소파·창·스탠드).
+// 가구는 낮다 — 비스듬히 내려다보는 화면에서 뒤 칸의 먼지를 가리지 않게
+
+/** 소파 자리 안의 자리들(소파 자리 기준: 원점은 방의 가장자리 한가운데, −z 가 방 바깥) */
+export const SEAT_HEIGHT = 1.25,
+  SEAT_X = -1.1,
+  SEAT_Z = -2.0,
+  PERCH: readonly [number, number, number] = [3.25, 1.75, -1.9],
+  BOWL: readonly [number, number, number] = [1.15, SEAT_HEIGHT, -1.7];
+/** 가구의 키(칸) */
+const LOW = 0.42;
+
+/** 거실 */
+export class Den {
+  readonly root = new THREE.Group();
+  /** 소파 자리 — 눕힌 화면에서는 방의 긴 쪽으로 옮겨 앉는다 */
+  readonly lounge = new THREE.Group();
+  private readonly floorMap: THREE.CanvasTexture;
+  private readonly glossy = toyMaterial(0.4);
+  private readonly matte = toyMaterial(0.8);
+  private readonly fixed: Lump[] = [];
+  private furniture: Lump | null = null;
+
+  constructor() {
+    this.floorMap = planks();
+    const floorMaterial = new THREE.MeshStandardMaterial({ map: this.floorMap, roughness: 0.7 }),
+      floorShape = new THREE.PlaneGeometry(COLS, ROWS),
+      floor = new THREE.Mesh(floorShape, floorMaterial);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    this.root.add(floor);
+    const base = new Solid();
+    base.box([60, 0.4, 60], C.STEP, { at: [0, -0.22, 0] });
+    base.tube(2.7, 2.7, 0.03, C.RUG_RIM, { at: [0, 0.015, 0] });
+    base.tube(2.45, 2.45, 0.04, C.RUG, { at: [0, 0.02, 0] });
+    const wide = COLS + 0.6,
+      deep = ROWS + 0.6,
+      edgeX = COLS / 2 + 0.15,
+      edgeZ = ROWS / 2 + 0.15;
+    base.box([wide, 0.3, 0.3], C.CURB, { at: [0, 0.13, -edgeZ] });
+    base.box([wide, 0.3, 0.3], C.CURB, { at: [0, 0.13, edgeZ] });
+    base.box([0.3, 0.3, deep], C.CURB, { at: [-edgeX, 0.13, 0] });
+    base.box([0.3, 0.3, deep], C.CURB, { at: [edgeX, 0.13, 0] });
+    const ground = base.mesh(this.matte, false);
+    this.fixed.push(ground, buildLounge(this.glossy));
+    this.lounge.add(this.fixed[1]);
+    this.root.add(ground, this.lounge);
+    this.turn(false);
+  }
+
+  /** 소파 자리를 화면 뒤쪽으로 옮긴다: 세운 폰은 방의 위, 눕힌 화면은 방의 오른쪽 */
+  turn(isTurned: boolean) {
+    const edgeX = COLS / 2 + 0.3,
+      edgeZ = ROWS / 2 + 0.3;
+    if (isTurned) this.lounge.position.set(edgeX, 0, 0);
+    else this.lounge.position.set(0, 0, -edgeZ);
+    this.lounge.rotation.y = isTurned ? -Math.PI / 2 : 0;
+    this.lounge.updateMatrixWorld(true);
+  }
+
+  /** 이번 판의 방대로 가구와 충전대를 놓는다 */
+  furnish(room: Room) {
+    this.clearFurniture();
+    const solid = new Solid();
+    for (const block of blocksOf(room)) buildPiece(solid, block);
+    buildDock(solid, room.dock);
+    this.furniture = solid.mesh(this.glossy);
+    this.root.add(this.furniture);
+  }
+
+  /** 치운다 */
+  dispose() {
+    this.clearFurniture();
+    for (const lump of this.fixed) lump.geometry.dispose();
+    this.floorMap.dispose();
+    this.glossy.dispose();
+    this.matte.dispose();
+    this.root.removeFromParent();
+  }
+
+  /* ─── 내부 ─────────────────────────── */
+
+  private clearFurniture() {
+    this.furniture?.removeFromParent();
+    this.furniture?.geometry.dispose();
+    this.furniture = null;
+  }
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+/** 붙어 있는 가구 칸의 네모 하나(칸 단위) */
+interface Block {
+  x: number;
+  y: number;
+  wide: number;
+  tall: number;
+}
+
+// 나무 바닥: 세로로 긴 널과 엇갈린 이음매
+function planks(): THREE.CanvasTexture {
+  const map = drawTexture(288, 480, (pen) => {
+    pen.fillStyle = C.FLOOR;
+    pen.fillRect(0, 0, 288, 480);
+    pen.strokeStyle = C.FLOOR_SEAM;
+    pen.lineWidth = 2;
+    for (let lane = 0; lane <= 9; lane += 1) {
+      const x = lane * 32;
+      pen.beginPath();
+      pen.moveTo(x, 0);
+      pen.lineTo(x, 480);
+      pen.stroke();
+      for (let k = 0; k < 4; k += 1) {
+        const y = ((lane * 53) % 120) + k * 120;
+        pen.beginPath();
+        pen.moveTo(x, y);
+        pen.lineTo(x + 32, y);
+        pen.stroke();
+      }
+    }
+  });
+  map.anisotropy = 4;
+  return map;
+}
+
+// 가구 칸을 네모들로 묶는다: 오른쪽으로 늘이고, 그 너비 그대로 아래로 늘인다
+function blocksOf(room: Room): Block[] {
+  const seen = new Set<number>(),
+    blocks: Block[] = [];
+  const isFree = (x: number, y: number) => {
+    const cell = cellAt(x, y);
+    return x < COLS && y < ROWS && room.furniture[cell] && !seen.has(cell);
+  };
+  for (let cell = 0; cell < COLS * ROWS; cell += 1) {
+    const x = xOf(cell),
+      y = yOf(cell);
+    if (!isFree(x, y)) continue;
+    let wide = 1,
+      tall = 1;
+    while (isFree(x + wide, y)) wide += 1;
+    const isRowFree = (row: number) => {
+      for (let k = 0; k < wide; k += 1) if (!isFree(x + k, row)) return false;
+      return true;
+    };
+    while (isRowFree(y + tall)) tall += 1;
+    for (let dy = 0; dy < tall; dy += 1)
+      for (let dx = 0; dx < wide; dx += 1) {
+        const taken = cellAt(x + dx, y + dy);
+        seen.add(taken);
+      }
+    blocks.push({ x, y, wide, tall });
+  }
+  return blocks;
+}
+
+// 네모의 크기대로 가구 하나: 한 칸은 화분이나 방석, 긴 것은 낮은 책장, 두 칸 네모는 둥근 탁자, 더 큰 것은 넓은 평상
+function buildPiece(solid: Solid, { x, y, wide, tall }: Block) {
+  const cx = worldX(x) + (wide - 1) / 2,
+    cz = worldZ(y) + (tall - 1) / 2,
+    area = wide * tall;
+  if (area === 1 && (x + y) % 2 === 0) {
+    solid.tube(0.36, 0.26, 0.4, C.POT, { at: [cx, 0.2, cz] });
+    solid.ball(0.26, C.LEAF, { at: [cx - 0.12, 0.56, cz], size: [1, 1.2, 1] });
+    solid.ball(0.24, C.LEAF, { at: [cx + 0.15, 0.6, cz + 0.05], size: [1, 1.3, 1] });
+    solid.ball(0.2, C.LEAF, { at: [cx, 0.78, cz - 0.08], size: [1, 1.3, 1] });
+    return;
+  }
+  if (area === 1) {
+    solid.tube(0.4, 0.42, LOW - 0.06, C.POUF, { at: [cx, 0.18, cz] });
+    solid.tube(0.34, 0.4, 0.08, C.CUSHION, { at: [cx, LOW - 0.02, cz] });
+    return;
+  }
+  const width = wide - 0.16,
+    depth = tall - 0.16;
+  if (wide === 1 || tall === 1) {
+    solid.box([width, LOW, depth], C.CRATE, { at: [cx, LOW / 2, cz] }, 0.1);
+    const count = area * 2,
+      isAlong = wide > tall;
+    for (let k = 0; k < count; k += 1) {
+      const along = (k + 0.5) / count - 0.5,
+        height = 0.2 + ((k * 7) % 3) * 0.05,
+        bx = isAlong ? cx + along * (width - 0.2) : cx,
+        bz = isAlong ? cz : cz + along * (depth - 0.2),
+        size: [number, number, number] = isAlong ? [0.3, height, 0.5] : [0.5, height, 0.3];
+      solid.box(size, C.BOOKS[k % C.BOOKS.length], { at: [bx, LOW + height / 2, bz] }, 0.03);
+    }
+    return;
+  }
+  if (area === 4) {
+    solid.tube(0.3, 0.45, LOW - 0.1, C.TABLE, { at: [cx, 0.16, cz] });
+    solid.tube(0.92, 0.92, 0.12, C.TABLE_TOP, { at: [cx, LOW, cz] });
+    solid.tube(0.16, 0.13, 0.22, C.TRIM, { at: [cx + 0.3, LOW + 0.17, cz - 0.1] });
+    solid.tube(0.3, 0.3, 0.03, C.CUSHION, { at: [cx - 0.3, LOW + 0.07, cz + 0.25] });
+    return;
+  }
+  solid.box([width, LOW, depth], C.TABLE, { at: [cx, LOW / 2, cz] }, 0.14);
+  solid.box([width - 0.3, 0.1, depth - 0.3], C.TABLE_TOP, { at: [cx, LOW, cz] }, 0.05);
+  solid.box([0.7, 0.16, 0.7], C.CUSHION, {
+    at: [cx - width / 4, LOW + 0.1, cz],
+    turn: [0, 0.3, 0],
+  });
+  solid.box([0.6, 0.14, 0.6], C.SOFA, { at: [cx + width / 4, LOW + 0.1, cz], turn: [0, -0.4, 0] });
+}
+
+// 충전대: 청소기가 올라앉는 받침과 뒤판
+function buildDock(solid: Solid, cell: number) {
+  const x = worldX(xOf(cell)),
+    z = worldZ(yOf(cell));
+  solid.tube(0.5, 0.52, 0.05, C.DOCK, { at: [x, 0.025, z] });
+  solid.box([0.9, 0.5, 0.16], C.DOCK_DARK, { at: [x, 0.25, z + 0.44] }, 0.07);
+  solid.ball(0.06, C.BOT_LIGHT, { at: [x, 0.42, z + 0.35] });
+}
+
+// 소파 자리: 단, 소파, 벽과 창, 스탠드와 화분, 과자 그릇
+function buildLounge(material: THREE.MeshStandardMaterial): Lump {
+  const solid = new Solid();
+  solid.box([16, 0.3, 4.6], C.STEP, { at: [0, 0.15, -2.4] }, 0.1);
+  solid.box([20, 9, 0.4], C.WALL, { at: [0, 4.5, -4.8] });
+  solid.box([20, 1.6, 0.5], C.WALL_BAND, { at: [0, 1.1, -4.78] });
+  solid.box([4.2, 3.2, 0.2], C.TRIM, { at: [-2.6, 5.6, -4.6] });
+  solid.box([3.8, 2.8, 0.22], C.SKY, { at: [-2.6, 5.6, -4.58] });
+  solid.box([0.14, 2.8, 0.26], C.TRIM, { at: [-2.6, 5.6, -4.58] });
+  solid.box([3.8, 0.14, 0.26], C.TRIM, { at: [-2.6, 5.6, -4.58] });
+  solid.ball(0.5, C.CUSHION, { at: [-1.5, 6.3, -4.55], size: [1, 1, 0.2] });
+  solid.box([6.2, 0.95, 2.3], C.SOFA, { at: [0, 0.78, -2.1] }, 0.25);
+  solid.box([6.8, 2.3, 0.8], C.SOFA_DARK, { at: [0, 1.6, -3.3] }, 0.35);
+  solid.box([0.8, 1.45, 2.4], C.SOFA_DARK, { at: [-3.3, 1.02, -2.1] }, 0.3);
+  solid.box([0.8, 1.45, 2.4], C.SOFA_DARK, { at: [3.3, 1.02, -2.1] }, 0.3);
+  solid.box([1.3, 1.1, 0.4], C.CUSHION, { at: [-2.4, 1.9, -2.8], turn: [-0.3, 0.3, 0.1] }, 0.18);
+  solid.tube(0.4, 0.3, 0.26, C.TRIM, { at: [BOWL[0], BOWL[1] + 0.13, BOWL[2]] });
+  solid.ball(0.3, C.CRATE, { at: [BOWL[0], BOWL[1] + 0.26, BOWL[2]], size: [1, 0.5, 1] });
+  solid.tube(0.5, 0.6, 0.12, C.DOCK, { at: [5.4, 0.36, -2.6] });
+  solid.tube(0.06, 0.06, 4.6, C.DOCK, { at: [5.4, 2.6, -2.6] });
+  solid.cone(0.9, 1.1, C.CUSHION, { at: [5.4, 5.2, -2.6] });
+  solid.tube(0.6, 0.45, 0.9, C.POT, { at: [-5.4, 0.75, -2.8] });
+  solid.ball(0.7, C.LEAF, { at: [-5.6, 1.7, -2.8], size: [1, 1.3, 1] });
+  solid.ball(0.6, C.LEAF, { at: [-5.1, 2.1, -2.7], size: [1, 1.4, 1] });
+  solid.ball(0.5, C.LEAF, { at: [-5.5, 2.7, -2.9], size: [1, 1.4, 1] });
+  return solid.mesh(material);
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { newBall } from "./ball";
 import { makeLayout } from "./layout";
 import { stepFrom } from "./room";
 import {
@@ -292,6 +293,60 @@ describe("판정", () => {
     advance(run, CELL_MS);
     expect(run.socks.has(near)).toBe(true);
     expect(run.falling.size).toBe(0);
+  });
+
+  it("30개를 먹으면 공이 굴러 들어온다 — 그 전에는 없다", () => {
+    const run = fresh(3);
+    const seen: RunEvent[] = [];
+    const hand = skilled();
+    for (let ms = 0; ms < 120_000 && run.eaten < 30; ms += 16) {
+      expect(run.ball).toBeNull();
+      const dir = hand(run, ms);
+      if (dir) turn(run, dir);
+      seen.push(...advance(run, 16));
+    }
+    expect(types(seen).filter((type) => type === "ball")).toHaveLength(1);
+    expect(run.ball?.at).toBe(run.layout.ball.cell);
+  });
+
+  it("공이 있는 칸에 닿으면 멈칫하고, 공은 가던 쪽으로 차여 굴러간다", () => {
+    const run = seasoned();
+    const ahead = stepFrom(run.at, "right");
+    if (ahead === null) throw new Error("방이 좁다");
+    run.ball = newBall(ahead, "up");
+    // 구르지 않게 세워 둔다 — 닿는 순간만 본다
+    run.ball.speed = 0.001;
+    turn(run, "right");
+    const events = advance(run, CELL_MS + 1);
+    expect(types(events)).toEqual(["eat", "bump"]);
+    expect([run.stunMs > 0, run.dir, run.bumps, run.ball.dir]).toEqual([true, null, 1, "right"]);
+    expect(run.ball.speed).toBeGreaterThan(speedOf(run));
+  });
+
+  it("공은 길을 막지 않는다: 구석에 갇힌 공 밑의 먼지도 먹는다(한 번만 부딪힌다)", () => {
+    const run = seasoned();
+    const ahead = stepFrom(run.at, "right");
+    if (ahead === null) throw new Error("방이 좁다");
+    run.ball = newBall(ahead, "up");
+    for (const dir of ["up", "down", "right"] as const) {
+      const wall = stepFrom(ahead, dir);
+      if (wall !== null) run.socks.add(wall);
+    }
+    run.socks.add(run.at);
+    turn(run, "right");
+    const events = [...advance(run, CELL_MS + 1), ...advance(run, 3000)];
+    expect(types(events)).toEqual(["eat", "bump"]);
+    expect(run.dust.has(ahead)).toBe(false);
+  });
+
+  it("서 있는 청소기에 공이 굴러와 닿으면 멈칫하고 공은 되튄다", () => {
+    const run = seasoned();
+    const beside = stepFrom(run.at, "right");
+    if (beside === null) throw new Error("방이 좁다");
+    run.ball = newBall(beside, "left");
+    const events = advance(run, 1000);
+    expect(types(events)).toEqual(["bump"]);
+    expect(run.ball.dir).toBe("right");
   });
 
   it("50개째를 먹은 순간 깬다. 한 번만 알리고, 그 뒤의 손짓은 먹지 않는다", () => {

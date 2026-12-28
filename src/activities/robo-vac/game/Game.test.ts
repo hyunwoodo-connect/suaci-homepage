@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameHost } from "@/activities/game";
 
 import { Game } from "./Game";
+import type { OpenView } from "./Game";
 import type { Dir } from "./room";
 import { stride } from "./room";
 import type { Run } from "./run";
 import { skilled } from "./testing/player";
 
-// 게임과 틀 사이의 약속을 진짜 손짓(포인터 이벤트)과 프레임으로 지킨다. 그림은 그리지 않는다(jsdom 에는 캔버스가 없다)
+// 게임과 틀 사이의 약속을 진짜 손짓(포인터 이벤트)과 프레임으로 지킨다. 무대 자리에는 아무것도 그리지 않는 화면을 끼운다
 
 const FRAME = 1000 / 60;
 
@@ -48,6 +49,20 @@ function swipe(dir: Dir) {
   pointer("pointerup", 200 + dx * 30, 700 + dy * 30);
 }
 
+// 아무것도 그리지 않는 화면
+const openBlank: OpenView = () =>
+  Promise.resolve({
+    isTurned: false,
+    setMuted: () => {},
+    resize: () => {},
+    deal: () => {},
+    pushed: () => {},
+    react: () => {},
+    draw: () => {},
+    screenOf: () => ({ x: 0, y: 0 }),
+    dispose: () => {},
+  });
+
 const runOf = () => (game as unknown as { run: Run }).run;
 
 // 잘하는 손으로 깰 때까지 민다
@@ -60,7 +75,7 @@ function playToClear() {
   }
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   now = 1000;
   frames = [];
   vi.clearAllMocks();
@@ -74,7 +89,6 @@ beforeEach(() => {
       disconnect() {}
     },
   );
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   // jsdom 에는 움직임(animate)이 없다
   Object.defineProperty(Element.prototype, "animate", { value: () => ({}), configurable: true });
   parent = document.createElement("div");
@@ -82,7 +96,7 @@ beforeEach(() => {
   parent.append(canvas);
   document.body.append(parent);
   game = new Game(canvas, host as unknown as GameHost);
-  game.open();
+  await game.open(openBlank);
 });
 
 afterEach(() => {
@@ -93,7 +107,7 @@ afterEach(() => {
 });
 
 describe("게임과 틀의 약속", () => {
-  it("받을 것이 없으니 바로 준비됐다고 알린다", () => {
+  it("무대가 서면 준비됐다고 알린다", () => {
     expect(host.onProgress).toHaveBeenCalledWith(1);
   });
 
@@ -156,6 +170,20 @@ describe("게임과 틀의 약속", () => {
       frame();
     }
     expect(host.onFinished).not.toHaveBeenCalled();
+  });
+
+  it("끝 화면이 뜨면 이번 판의 숫자 한 줄이 같이 뜨고, 박스로 넘어가면 거둔다", () => {
+    const recap = () => [...parent.querySelectorAll("p")].find((p) => p.style.zIndex === "3");
+    swipe("right");
+    playToClear();
+    expect(recap()?.style.display).toBe("none");
+    // 충전대까지 길어야 1.4초, 누워서 1.9초 뒤에 끝 화면이다
+    for (let k = 0; k < 60 * 3.6; k += 1) frame();
+    expect(recap()?.style.display).toBe("block");
+    expect(recap()?.textContent).toMatch(/^박음 \d+번 · 양말 \d+짝/);
+    for (let k = 0; k < 60 * 3; k += 1) frame();
+    expect(host.onFinished).toHaveBeenCalledTimes(1);
+    expect(recap()?.style.display).toBe("none");
   });
 
   it("남은 먼지가 다섯 개부터는 남은 수를 크게 센다 — 깨면 내린다", () => {

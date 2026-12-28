@@ -10,7 +10,19 @@ export const WAVES = GOAL / WAVE_SIZE;
 /** 묶음마다 청소기의 빠르기(칸/초) — 뒤로 갈수록 빨라지고, 마지막 묶음은 터보다 */
 export const SPEEDS: readonly number[] = [2.6, 2.7, 2.9, 3.1, 3.9];
 /** 양말이 새로 떨어지는 묶음(0부터 센다)과 그때 떨어지는 수 */
-export const SOCKS_AT: Readonly<Record<number, number>> = { 1: 1, 2: 2, 3: 3 };
+export const SOCKS_AT: Readonly<Record<number, number>> = { 1: 1, 2: 2 };
+/** 이 묶음(0부터 센다)이 떨어질 때 공이 굴러 들어온다 — 서 있던 것만 피하던 판이 움직이는 것을 피하는 판으로 바뀐다 */
+export const BALL_WAVE = 3;
+/** 공이 혼자 구르는 빠르기(칸/초) — 청소기보다 한참 느려서 보고 피할 수 있다 */
+export const BALL_SPEED = 1.2;
+/** 청소기에 차인 공의 빠르기(칸/초) */
+export const KICK_SPEED = 7;
+/** 차인 공의 빠르기가 잦아드는 정도(칸/초²) */
+export const KICK_FADE = 9;
+/** 공에 부딪혀 멈칫하는 시간(ms) */
+export const BUMP_MS = 400;
+/** 공은 청소기가 있을 수 있는 자리에서 이만큼(칸) 떨어진 데로 굴러 들어온다 */
+export const BALL_CLEARANCE = 4;
 
 /** 가구·벽에 박고 멈칫하는 시간(ms) */
 export const BONK_MS = 400;

@@ -1,22 +1,27 @@
 import type { GameHost } from "@/activities/game";
 import { recordSeconds } from "@/lib/game-kit/frame";
+import { MUTED_KEY } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
 
+import { ballSpot } from "./ball";
 import { Controls } from "./controls";
-import { farewell, WAVE_LINES } from "./farewell";
-import { turned } from "./fit";
-import { Fx } from "./fx";
+import type { Probe } from "./debug";
+import { exposeProbe } from "./debug";
+import { farewell, recapLine, WAVE_LINES } from "./farewell";
+import type { Demo } from "./demo";
+import { demoAt } from "./demo";
+import { toRoom, toScreen } from "./fit";
 import { Homing } from "./homing";
 import { Hud } from "./hud";
 import { makeLayout } from "./layout";
-import { Painter } from "./paint";
 import type { Dir } from "./room";
 import { stride, xOf, yOf } from "./room";
 import type { Run, RunEvent } from "./run";
 import { advance, newRun, turn, wayOut } from "./run";
+import type { View } from "./view";
 
-// 청소는 얘가 해요: 청소기는 혼자 가고, 손은 방향만 꺾는다. 판정은 run, 그리기는 paint, 여기는 둘을 잇고 틀에 알린다
+// 청소는 얘가 해요: 청소기는 혼자 가고, 손은 방향만 꺾는다. 판정은 run, 그리기와 소리는 view(3D 무대), 여기는 둘을 잇고 틀에 알린다
 
 /** ready: 첫 손짓을 기다린다 · play: 도는 중 · home: 깨고 충전대로 돌아가 눕는 중(끝 화면까지) */
 type Phase = "ready" | "play" | "home";
@@ -27,9 +32,15 @@ const MAX_FRAME_MS = 100;
 const GLIDE = 38;
 /** 배우는 동안 이만큼(초) 서 있으면 어디로 밀지 귀띔한다 — 바로 미는 손에게는 뜨지 않는다 */
 const HINT_AFTER = 0.7;
-/** 박았을 때·양말을 먹었을 때 화면이 흔들리는 세기(px) */
-const BONK_SHAKE = 4;
-const SOCK_SHAKE = 6;
+/** 끝 화면의 라임이 번지기 시작하는 높이(화면 높이의 %) — 다가간 화면에서 소파가 있는 곳 */
+const ENDING_FROM = 45;
+
+/** 무대를 세우는 일: 받는 사이에 게임이 멈췄으면 null, 못 받으면 던진다 */
+export type OpenView = (
+  canvas: HTMLCanvasElement,
+  host: GameHost,
+  isStopped: () => boolean,
+) => Promise<View | null>;
 
 // 새 판: 판마다 다른 방과 먼지
 function deal(isEndless: boolean): Run {
@@ -38,13 +49,22 @@ function deal(isEndless: boolean): Run {
   return newRun(layout, isEndless);
 }
 
+// 소리 단추의 처음 모습: refresh 가 기억해 둔 끄기(소리판은 무대와 같이 나중에 선다)
+function wasMuted(): boolean {
+  try {
+    return localStorage.getItem(MUTED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 /** 게임 하나 */
 export class Game {
-  private readonly painter: Painter;
+  private view: View | null = null;
   private readonly hud: Hud;
   private readonly controls: Controls;
   private readonly sizer: ResizeObserver;
-  private readonly fx = new Fx();
+  private hideProbe: () => void = () => {};
   private run: Run = deal(false);
   private homing: Homing | null = null;
   private phase: Phase = "ready";
@@ -55,8 +75,8 @@ export class Game {
   /** 그려지는 청소기의 자리(칸 단위, 소수) */
   private robotX = 0;
   private robotY = 0;
-  private time = 0;
-  private waveAge = 0;
+  /** 첫 손짓을 기다린 시간(초) — 시연이 이 시계로 돈다 */
+  private waited = 0;
   /** 판이 도는 동안 청소기가 서 있은 시간(초) */
   private stoodFor = 0;
   private raf = 0;
@@ -67,10 +87,11 @@ export class Game {
     private readonly canvas: HTMLCanvasElement,
     private readonly host: GameHost,
   ) {
-    this.painter = new Painter(canvas);
     const parent = canvas.parentElement ?? document.body;
-    // 소리는 에셋 단계에서 붙인다(game-kit 의 Sounds) — 지금은 단추만 있다
-    this.hud = new Hud(parent, false, { onLeave: () => host.onLeave(), onMute: () => {} });
+    this.hud = new Hud(parent, wasMuted(), {
+      onLeave: () => host.onLeave(),
+      onMute: (isMuted) => this.view?.setMuted(isMuted),
+    });
     this.hud.frame.setClock(0);
     this.sizer = new ResizeObserver(() => this.resize());
     this.sizer.observe(canvas);
@@ -78,15 +99,28 @@ export class Game {
       onPress: () => this.press(),
       onSwipe: (dir) => this.push(dir),
     });
-    this.resize();
     this.place();
   }
 
-  /** 받을 것이 없으니 바로 돈다 */
-  open() {
-    this.last = performance.now();
-    this.raf = requestAnimationFrame(this.tick);
-    this.host.onProgress(1);
+  /** 내 아바타를 받아 무대를 세우고 돈다 */
+  async open(openView: OpenView) {
+    try {
+      const view = await openView(this.canvas, this.host, () => this.stopped);
+      if (!view || this.stopped) {
+        view?.dispose();
+        return;
+      }
+      this.view = view;
+      view.deal(this.run);
+      this.resize();
+      this.hideProbe = exposeProbe(() => this.probe());
+      this.last = performance.now();
+      this.raf = requestAnimationFrame(this.tick);
+      this.host.onProgress(1);
+    } catch (err) {
+      console.error("robo-vac", err);
+      if (!this.stopped) this.host.onFail();
+    }
   }
 
   /** 한 번 더: 새 방, 새 먼지 */
@@ -112,23 +146,26 @@ export class Game {
     this.sizer.disconnect();
     this.controls.dispose();
     this.hud.dispose();
+    this.hideProbe();
+    this.view?.dispose();
   }
 
   private redeal(isEndless: boolean) {
     this.hud.frame.clear();
+    this.hud.showRecap(null);
     this.hud.hush();
-    this.fx.clear();
     this.run = deal(isEndless);
     this.homing = null;
     this.startedAt = null;
-    this.waveAge = 0;
+    this.waited = 0;
     this.hud.setCount(0, !isEndless);
+    this.view?.deal(this.run);
     this.place();
   }
 
   private resize() {
-    this.painter.resize();
-    this.hud.stepAside(this.painter.isTurned);
+    this.view?.resize();
+    this.hud.stepAside(this.view?.isTurned ?? false);
   }
 
   // 그려지는 청소기를 판정의 자리에 바로 놓는다
@@ -151,11 +188,11 @@ export class Game {
       this.hud.frame.showTip(false);
     }
     if (this.phase !== "play") return;
-    // 눕힌 화면에서는 방도 누워 있다 — 화면에서 민 쪽을 방의 쪽으로 바꾼다
-    const inRoom = turned(dir, this.painter.isTurned),
+    // 눕힌 화면은 방을 옆에서 본다 — 화면에서 민 쪽을 방의 쪽으로 바꾼다
+    const inRoom = toRoom(dir, this.view?.isTurned ?? false),
       events = turn(this.run, inRoom);
-    // 민 쪽은 그 순간 화살표로 답한다: 예약됐으면 꺾일 때까지 떠 있다
-    this.fx.aimAt(inRoom, this.run.queued === inRoom);
+    // 민 쪽은 그 순간 화살표와 소파의 손가락으로 답한다: 예약됐으면 꺾일 때까지 떠 있다
+    this.view?.pushed(inRoom, this.run.queued === inRoom);
     this.react(events);
   }
 
@@ -167,8 +204,7 @@ export class Game {
       ms = Math.min(passed, MAX_FRAME_MS),
       dt = ms / 1000;
     this.last = now;
-    this.time += dt;
-    this.waveAge += dt;
+    this.waited = this.phase === "ready" ? this.waited + dt : 0;
     if (this.phase === "play") {
       const events = advance(this.run, ms);
       this.react(events);
@@ -180,20 +216,26 @@ export class Game {
     }
     if (this.phase === "home") this.goHome(dt);
     this.stoodFor = this.phase === "play" && this.run.dir === null ? this.stoodFor + dt : 0;
-    this.fx.step(dt);
     this.glide(dt);
-    this.painter.draw({
+    const demo = this.demo();
+    this.hud.showFinger(demo, this.view?.isTurned ?? false);
+    this.view?.draw({
+      dt,
       run: this.run,
       robotX: this.robotX,
       robotY: this.robotY,
-      time: this.time,
-      waveAge: this.waveAge,
-      isWaiting: this.phase === "ready",
+      demo,
       hint: this.hint(),
       sleep: this.homing?.sleep() ?? 0,
-      fx: this.fx,
+      zoom: REDUCED_MOTION ? 0 : (this.homing?.zoom() ?? 0),
     });
   };
+
+  // 첫 손짓을 기다리는 동안의 시연
+  private demo(): Demo | null {
+    if (this.phase !== "ready") return null;
+    return demoAt(this.run.layout.room, this.run.dust, this.waited);
+  }
 
   // 귀띔할 쪽: 첫 묶음에서 멈칫도 없이 한참 서 있을 때만
   private hint(): Dir | null {
@@ -205,29 +247,11 @@ export class Game {
   // 판정에서 일어난 일을 화면으로
   private react(events: RunEvent[]) {
     for (const event of events) {
-      if (event.type === "eat") {
-        this.fx.pop(event.cell);
-        this.hud.setCount(event.eaten, !this.run.isEndless);
-      }
-      if (event.type === "go") this.fx.settle(event.dir, "taken");
-      if (event.type === "drop") this.fx.settle(event.dir, "dropped");
-      if (event.type === "bonk") this.thud("쿵", BONK_SHAKE);
-      if (event.type === "sock") this.thud("켁", SOCK_SHAKE);
-      // 벽이 답했다 — 화살표는 내린다(다시 밀어야 간다)
-      if (event.type === "bonk" || event.type === "wall") this.fx.aim = null;
-      if (event.type === "wave") {
-        this.waveAge = 0;
-        this.hud.say(WAVE_LINES[event.wave]);
-      }
+      this.view?.react(event, this.run);
+      if (event.type === "eat") this.hud.setCount(event.eaten, !this.run.isEndless);
+      if (event.type === "wave") this.hud.say(WAVE_LINES[event.wave]);
       if (event.type === "clear") this.finish();
     }
-  }
-
-  private thud(word: string, shake: number) {
-    const x = xOf(this.run.at),
-      y = yOf(this.run.at);
-    this.fx.say(word, x, y);
-    if (!REDUCED_MOTION) this.fx.shake(shake);
   }
 
   // 50개째를 먹은 순간이 깬 순간이다. run 이 한 번만 알리므로 여기도 한 번만 온다
@@ -240,8 +264,6 @@ export class Game {
     this.bestBefore = this.host.best();
     this.hud.frame.setClock(this.record);
     this.hud.hush();
-    this.fx.aim = null;
-    if (!REDUCED_MOTION) this.fx.shine();
     this.homing = new Homing(this.run.layout.room, this.run.at);
     this.phase = "home";
     this.host.onClear({ seconds: this.record });
@@ -251,18 +273,44 @@ export class Game {
     const { homing } = this;
     if (!homing) return;
     for (const beat of homing.step(dt)) {
-      if (beat === "docked") this.run.facing = "up";
+      // 충전대에 들어가면 방 쪽으로 돌아앉아 잔다
+      if (beat === "docked") this.run.facing = toRoom("down", this.view?.isTurned ?? false);
       if (beat === "ending") this.showEnding();
-      if (beat === "finished") this.host.onFinished();
+      if (beat === "finished") {
+        // 틀이 박스 화면을 얹는다 — 그 위로 비치지 않게 거둔다
+        this.hud.showRecap(null);
+        this.host.onFinished();
+      }
     }
   }
 
   private showEnding() {
     const note = farewell(this.run),
       title = recordText(this.record),
-      extra = recordLine(this.record, this.bestBefore) ?? "",
-      fromY = this.painter.heightShare(this.run.layout.room.dock);
-    this.hud.frame.showEnding(note, title, fromY, extra);
+      extra = recordLine(this.record, this.bestBefore) ?? "";
+    this.hud.frame.showEnding(note, title, ENDING_FROM, extra);
+    const facts = recapLine(this.run);
+    this.hud.showRecap(facts);
+  }
+
+  // 화면에 보이는 것만 내준다(시험 창구)
+  private probe(): Probe {
+    const { run } = this,
+      ball = run.ball ? { ...ballSpot(run.ball), dir: run.ball.dir } : null;
+    const view = this.view,
+      cells = run.layout.room.blocked.map((_, cell) => view?.screenOf(xOf(cell), yOf(cell)));
+    return {
+      robot: { x: this.robotX, y: this.robotY },
+      blocked: run.layout.room.blocked,
+      dust: [...run.dust],
+      socks: [...run.socks, ...run.falling],
+      ball,
+      eaten: run.eaten,
+      isCleared: run.isCleared,
+      isTurned: view?.isTurned ?? false,
+      robotAt: view?.screenOf(this.robotX, this.robotY) ?? null,
+      cellAt: cells.map((spot) => spot ?? null),
+    };
   }
 
   // 그려지는 청소기가 판정의 자리를 따라붙는다. 끝 장면에서는 충전대로 가는 길을 따른다

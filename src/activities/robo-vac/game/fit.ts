@@ -1,70 +1,43 @@
 import type { Dir } from "./room";
 import { COLS, ROWS } from "./room";
 
-// 방을 화면에 앉히는 자리. 위에는 틀의 단추·판이, 세운 폰의 아래에는 엄지가 밀 자리가 있다.
-// 눕힌 화면에서는 방도 눕힌다(가로세로를 바꿔 그린다) — 세운 채로 넣으면 칸이 절반으로 줄어든다
+// 방의 칸 ↔ 3D 세계 ↔ 화면의 쪽. 칸 (x, y) 는 세계의 (x − 4, 0, y − 7) 이다(한 칸 = 1).
+// 세운 폰은 충전대 쪽에서 소파 쪽을 본다(방의 위가 화면의 위). 눕힌 화면은 방을 옆에서 본다 — 세운 채로 넣으면 방이 절반으로 줄어든다
 
-/** 방이 화면에 놓인 자리(px) */
-export interface Fit {
-  /** 한 칸의 크기 */
-  cell: number;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  /** 방을 눕혀 그렸는가(방의 세로가 화면의 가로) */
-  isTurned: boolean;
+/** 칸의 가로 자리 → 세계의 x */
+export function worldX(x: number): number {
+  return x - (COLS - 1) / 2;
 }
 
-/** 틀의 단추·판이 차지하는 위쪽(px) */
-const HEAD = 68;
-/** 세운 폰에서 엄지가 미는 아래쪽(px) — 손이 방을 가리지 않게 비운다 */
-const THUMB = 100;
-/** 눕힌 폰의 아래 여백과 옆 여백(px) */
-const EDGE = 12;
-/** 큰 화면에서도 칸은 이보다 커지지 않는다 */
-const MAX_CELL = 52;
-/** 방이 위로 붙지 않게 내리는 한도(px) */
-const MAX_DROP = 24;
-
-/** 가로 width·세로 height 화면에 방을 앉힌다 */
-export function fitRoom(width: number, height: number): Fit {
-  const isTurned = width > height,
-    across = isTurned ? ROWS : COLS,
-    down = isTurned ? COLS : ROWS,
-    foot = isTurned ? EDGE : THUMB,
-    roomWide = width - EDGE * 2,
-    roomTall = height - HEAD - foot,
-    byWide = roomWide / across,
-    byTall = roomTall / down,
-    loose = Math.min(byWide, byTall, MAX_CELL),
-    whole = Math.floor(loose),
-    cell = Math.max(8, whole);
-  const wide = cell * across,
-    tall = cell * down,
-    spare = roomTall - tall,
-    half = Math.max(0, spare) / 2,
-    drop = Math.min(half, MAX_DROP),
-    side = (width - wide) / 2,
-    head = HEAD + drop;
-  return {
-    cell,
-    left: Math.round(side),
-    top: Math.round(head),
-    width: wide,
-    height: tall,
-    isTurned,
-  };
+/** 칸의 세로 자리 → 세계의 z */
+export function worldZ(y: number): number {
+  return y - (ROWS - 1) / 2;
 }
 
-const TURNED: Readonly<Record<Dir, Dir>> = {
-  up: "left",
-  left: "up",
-  down: "right",
+/** 이 가로세로비의 화면은 방을 옆에서 보는가 */
+export function isTurnedFor(width: number, height: number): boolean {
+  return width > height;
+}
+
+const TO_ROOM: Readonly<Record<Dir, Dir>> = {
+  up: "right",
   right: "down",
+  down: "left",
+  left: "up",
+};
+const TO_SCREEN: Readonly<Record<Dir, Dir>> = {
+  right: "up",
+  down: "right",
+  left: "down",
+  up: "left",
 };
 
-/** 눕힌 방에서 화면의 쪽 ↔ 방의 쪽(가로세로를 바꾼 것이라 두 방향이 같은 표다). 세운 방은 그대로 */
-export function turned(dir: Dir, isTurned: boolean): Dir {
-  return isTurned ? TURNED[dir] : dir;
+/** 화면에서 민 쪽 → 방의 쪽. 세운 방은 그대로 */
+export function toRoom(dir: Dir, isTurned: boolean): Dir {
+  return isTurned ? TO_ROOM[dir] : dir;
+}
+
+/** 방의 쪽 → 화면에서 보이는 쪽. 세운 방은 그대로 */
+export function toScreen(dir: Dir, isTurned: boolean): Dir {
+  return isTurned ? TO_SCREEN[dir] : dir;
 }

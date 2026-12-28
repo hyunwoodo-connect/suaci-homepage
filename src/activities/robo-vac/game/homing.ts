@@ -9,10 +9,13 @@ export type Beat = "docked" | "ending" | "finished";
 /** 충전대까지 가는 빠르기(칸/초)와, 아무리 멀어도 이 시간(초) 안에는 닿는다 */
 const HOME_SPEED = 10;
 const HOME_MAX_SECONDS = 1.4;
-/** 누운 뒤 끝 화면까지(초) — 잠든 것을 볼 틈 */
-const NAP_SECONDS = 1.1;
-/** 끝 화면이 뜬 뒤 박스까지(초) */
-const READ_SECONDS = 2.4;
+/** 누운 뒤 끝 화면까지(초) — 청소기가 잠들고, 다가간 화면에서 소파의 사람이 이불을 덮는 것을 볼 틈 */
+const NAP_SECONDS = 1.9;
+/** 끝 화면이 뜬 뒤 박스까지(초) — 한 줄과 기록, 이번 판의 숫자를 읽을 틈 */
+const READ_SECONDS = 2.8;
+/** 충전대에 눕고 이만큼(초) 뒤에 화면이 소파 쪽으로 다가가기 시작한다 — 잠드는 청소기를 방 전체로 먼저 본다 — 와 다가가는 데 걸리는 시간(초) */
+const ZOOM_AFTER = 0.3;
+const ZOOM_SECONDS = 0.6;
 /** 깬 직후의 손짓은 넘기기가 아니다 — 이어서 밀던 손이다(초) */
 const SKIP_FROM = 0.6;
 /** 눕는 데 걸리는 시간(초) */
@@ -81,6 +84,14 @@ export class Homing {
       settled = since / SETTLE_SECONDS,
       floored = Math.max(0, settled);
     return Math.min(1, floored);
+  }
+
+  /** 화면이 소파 쪽으로 다가간 정도(0..1, 부드럽게) */
+  zoom(): number {
+    const since = (this.time - this.driveSeconds - ZOOM_AFTER) / ZOOM_SECONDS,
+      floored = Math.max(0, since),
+      t = Math.min(1, floored);
+    return t * t * (3 - 2 * t);
   }
 
   private get endingAt(): number {

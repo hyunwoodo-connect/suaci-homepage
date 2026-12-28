@@ -1,6 +1,27 @@
-import type { Room } from "./room";
-import { buildRoom, COLS, DIRS, distancesFrom, PLAN_COUNT, ROWS, stepFrom, xOf, yOf } from "./room";
-import { PAR_CELLS, SOCKS_AT, SPEEDS, TRAILS, WAVE_SIZE, WAVES } from "./rules";
+import type { Dir, Room } from "./room";
+import {
+  buildRoom,
+  COLS,
+  DIRS,
+  distancesFrom,
+  gap,
+  isOpen,
+  PLAN_COUNT,
+  ROWS,
+  stepFrom,
+  xOf,
+  yOf,
+} from "./room";
+import {
+  BALL_CLEARANCE,
+  BALL_WAVE,
+  PAR_CELLS,
+  SOCKS_AT,
+  SPEEDS,
+  TRAILS,
+  WAVE_SIZE,
+  WAVES,
+} from "./rules";
 import { seeded } from "./seeded";
 
 // 한 판의 배치: 방 하나, 먼지 다섯 묶음, 양말. 판마다 다르지만 "가장 잘 돌았을 때 걸리는 시간"은 늘 같게 맞춘다 —
@@ -13,6 +34,8 @@ export interface Layout {
   waves: readonly (readonly number[])[];
   /** 묶음마다 새로 떨어지는 양말의 칸(없는 묶음은 빈 배열) */
   socks: readonly (readonly number[])[];
+  /** 공이 굴러 들어오는 칸과 처음 구르는 쪽 */
+  ball: { cell: number; dir: Dir };
   /** 박지 않고 가장 짧은 길로 돌았을 때 걸리는 시간(ms) */
   parMs: number;
 }
@@ -68,7 +91,45 @@ export function makeLayout(seed: number): Layout {
     for (const sock of best.socks) avoid.add(sock);
     ends = best.ends;
   }
-  return { room, waves, socks, parMs: soonest(ends) };
+  const robotSpots = waves[BALL_WAVE - 1],
+    ball = ballEntry(room, random, robotSpots, avoid);
+  return { room, waves, socks, ball, parMs: soonest(ends) };
+}
+
+// 공이 들어올 자리: 그때 청소기가 있을 수 있는 칸(바로 앞 묶음의 먼지 자리)에서 가장 먼 빈 칸들 가운데 하나,
+// 거기서 가장 길게 트인 쪽으로 구른다
+function ballEntry(
+  room: Room,
+  random: () => number,
+  robotSpots: readonly number[],
+  socks: ReadonlySet<number>,
+): { cell: number; dir: Dir } {
+  const reach = (cell: number) => Math.min(...robotSpots.map((spot) => gap(cell, spot)));
+  const free = openCells(room).filter((cell) => !socks.has(cell)),
+    reaches = free.map(reach),
+    farthest = Math.max(...reaches),
+    enough = Math.min(BALL_CLEARANCE, farthest),
+    spots = free.filter((cell) => reach(cell) >= enough),
+    roll = random() * spots.length,
+    cell = spots[Math.floor(roll)];
+  let dir: Dir = "up",
+    longest = -1;
+  for (const way of DIRS) {
+    const run = openRun(room, cell, way, socks);
+    if (run > longest) [dir, longest] = [way, run];
+  }
+  return { cell, dir };
+}
+
+// cell 에서 dir 쪽으로 막히기 전까지 트인 칸의 수
+function openRun(room: Room, cell: number, dir: Dir, socks: ReadonlySet<number>): number {
+  let count = 0,
+    next = stepFrom(cell, dir);
+  while (isOpen(room, next) && !socks.has(next)) {
+    count += 1;
+    next = stepFrom(next, dir);
+  }
+  return count;
 }
 
 /** 깔아 본 묶음 하나 */

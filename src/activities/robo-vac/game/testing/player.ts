@@ -1,3 +1,4 @@
+import { ballCell } from "../ball";
 import type { Dir } from "../room";
 import { DIRS, distancesFrom, isOpen, stepFrom } from "../room";
 import { LATE_TURN } from "../rules";
@@ -38,9 +39,24 @@ function decisionCell(run: Run): number {
 
 /** 그 칸에서 가장 가까운 먼지로 가는 쪽(양말은 돌아간다). 그 칸에 먼지가 있으면 그다음 먼지로 */
 export function towardDust(run: Run, from: number): Dir | null {
-  const avoid = new Set([...run.socks, ...run.falling]);
+  const socks = new Set([...run.socks, ...run.falling]);
   // 떨어지려는 양말 자리에 서 있을 수 있다(청소기가 비켜야 놓인다) — 선 칸은 막힌 칸이 아니다
-  avoid.delete(from);
+  socks.delete(from);
+  // 공은 지금 있는 칸과 굴러갈 다음 칸을 피한다. 그래서 갈 데가 없어지면 공은 무시한다(공은 길을 막지 않는다)
+  const wary = new Set([...socks, ...ballCells(run)]);
+  wary.delete(from);
+  return wayToDust(run, from, wary) ?? wayToDust(run, from, socks);
+}
+
+function ballCells(run: Run): number[] {
+  const { ball } = run;
+  if (!ball) return [];
+  const here = ballCell(ball),
+    next = stepFrom(here, ball.dir);
+  return next === null ? [here] : [here, next];
+}
+
+function wayToDust(run: Run, from: number, avoid: ReadonlySet<number>): Dir | null {
   const far = distancesFrom(run.layout.room, from, avoid);
   let target = -1;
   for (const cell of run.dust) {

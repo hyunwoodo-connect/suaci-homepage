@@ -1,8 +1,12 @@
+import type { Ball } from "./ball";
+import { ballCell, kick, newBall, roll } from "./ball";
 import type { Layout } from "./layout";
 import type { Dir } from "./room";
 import { DIRS, gap, isOpen, opposite, stepFrom } from "./room";
 import {
+  BALL_WAVE,
   BONK_MS,
+  BUMP_MS,
   FIRST_BONK_MS,
   GOAL,
   GRACE_MS,
@@ -17,7 +21,8 @@ import {
 
 // 한 판의 판정. 그림을 모른다 — 민 쪽(turn)과 흐른 시간(advance)만 받아, 청소기가 어디 있고 무엇을 먹었는지를 낸다.
 // 청소기는 칸에서 칸으로 혼자 간다. 민 쪽은 다음 칸 한가운데에서 꺾이고(뒤로 돌기도), 그쪽이 막혀 있으면 박는다.
-// 박으면 멈칫했다가 선 채로 기다린다(다시 밀어야 간다) — 가만히 두면 벽 앞에서 시간만 간다
+// 박으면 멈칫했다가 선 채로 기다린다(다시 밀어야 간다) — 가만히 두면 벽 앞에서 시간만 간다.
+// 판의 뒤쪽에는 공이 굴러다닌다: 길을 막지는 않고, 같은 칸에서 만나면 멈칫한다(공은 차여 굴러간다)
 
 /** 판에서 일어난 일(화면이 받아서 그린다) */
 export type RunEvent =
@@ -27,6 +32,10 @@ export type RunEvent =
   /** 첫 벽: 박지 않고 그 앞에 서서 기다린다 */
   | { type: "wall"; cell: number; dir: Dir }
   | { type: "sock"; cell: number }
+  /** 공이 굴러 들어왔다 */
+  | { type: "ball"; cell: number }
+  /** 공과 부딪혔다 */
+  | { type: "bump"; cell: number }
   | { type: "wave"; wave: number }
   /** 민 쪽으로 끝내 길이 열리지 않아, 예약해 둔 손짓을 버렸다 */
   | { type: "drop"; dir: Dir }
@@ -63,9 +72,13 @@ export interface Run {
   socks: Set<number>;
   /** 떨어지려는 양말(청소기가 멀어지면 놓인다) */
   falling: Set<number>;
+  /** 굴러다니는 공(아직 안 들어왔으면 null) */
+  ball: Ball | null;
   eaten: number;
   bonks: number;
   socksEaten: number;
+  /** 공과 부딪힌 횟수 */
+  bumps: number;
   /** 마지막으로 뒷걸음쳐 돌아간 칸(없으면 null) — 같은 칸으로 두 번 끌려가지 않는다 */
   backedTo: number | null;
   /** 벽을 한 번 만나 봤다 — 첫 묶음의 첫 벽은 벌이 없다 */
@@ -90,9 +103,11 @@ export function newRun(layout: Layout, isEndless = false): Run {
     dust: new Set(layout.waves[0]),
     socks: new Set(),
     falling: new Set(),
+    ball: null,
     eaten: 0,
     bonks: 0,
     socksEaten: 0,
+    bumps: 0,
     backedTo: null,
     hasMetWall: false,
     isCleared: false,
@@ -217,6 +232,8 @@ export function advance(run: Run, ms: number): RunEvent[] {
       const spent = Math.min(left, run.stunMs);
       run.stunMs -= spent;
       left -= spent;
+      rollBall(run, spent);
+      meetBall(run, null, events);
       if (run.stunMs === 0) wake(run, events);
       continue;
     }
@@ -224,18 +241,26 @@ export function advance(run: Run, ms: number): RunEvent[] {
       const spent = Math.min(left, run.graceMs);
       run.graceMs -= spent;
       left -= spent;
+      rollBall(run, spent);
+      if (meetBall(run, null, events)) continue;
       if (run.graceMs === 0) thud(run, run.facing, events);
       continue;
     }
-    if (run.dir === null) break;
+    if (run.dir === null) {
+      rollBall(run, left);
+      meetBall(run, null, events);
+      break;
+    }
     const perCell = 1000 / speedOf(run),
       rest = 1 - run.progress,
       need = rest * perCell;
     if (left < need) {
       run.progress += left / perCell;
+      rollBall(run, left);
       break;
     }
     left -= need;
+    rollBall(run, need);
     const next = stepFrom(run.at, run.dir);
     if (next === null) break;
     run.at = next;
@@ -244,6 +269,34 @@ export function advance(run: Run, ms: number): RunEvent[] {
     settleSocks(run);
   }
   return events;
+}
+
+function rollBall(run: Run, ms: number) {
+  if (run.ball) roll(run.ball, run.layout.room, run.socks, ms);
+}
+
+// 청소기가 칸 한가운데에 있을 때(막 닿았거나 서 있다) 공이 그 칸에 있으면 부딪힌다: 멈칫하고, 공은 차여 굴러간다.
+// heading 은 청소기가 가던 쪽(서 있었으면 null — 굴러온 공이 되튄다). 부딪혔으면 true
+function meetBall(run: Run, heading: Dir | null, events: RunEvent[]): boolean {
+  const { ball } = run;
+  if (!ball) return false;
+  if (ballCell(ball) !== run.at) {
+    ball.isTouching = false;
+    return false;
+  }
+  const isNew = !ball.isTouching;
+  ball.isTouching = true;
+  // 이미 멈칫하는 중에 굴러온 공은 벌을 더하지 않는다
+  if (!isNew || run.stunMs > 0) return false;
+  const away = heading ?? opposite(ball.dir);
+  kick(ball, away);
+  run.dir = null;
+  run.progress = 0;
+  run.graceMs = 0;
+  run.stunMs = BUMP_MS;
+  run.bumps += 1;
+  events.push({ type: "bump", cell: run.at });
+  return true;
 }
 
 // 멈칫이 풀렸다: 그동안 민 쪽이 있으면 그리로 간다
@@ -296,6 +349,7 @@ function arrive(run: Run, events: RunEvent[]) {
     events.push({ type: "sock", cell: run.at });
     return;
   }
+  if (meetBall(run, heading, events)) return;
   const wanted = pickWay(run, heading, events);
   const next = stepFrom(run.at, wanted);
   if (!isOpen(run.layout.room, next)) {
@@ -349,6 +403,11 @@ function eat(run: Run, events: RunEvent[]) {
   const isFirstVisit = run.eaten <= GOAL;
   if (isFirstVisit) for (const sock of run.layout.socks[next]) run.falling.add(sock);
   events.push({ type: "wave", wave: next });
+  if (next >= BALL_WAVE && run.ball === null) {
+    const { cell, dir } = run.layout.ball;
+    run.ball = newBall(cell, dir);
+    events.push({ type: "ball", cell });
+  }
 }
 
 // 다음에 깔릴 묶음. 목표가 있는 판은 마지막 묶음 뒤가 없고, 끝없는 판은 둘째 묶음으로 돌아간다
