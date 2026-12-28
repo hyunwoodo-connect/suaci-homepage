@@ -4,7 +4,6 @@ import { paceOf, reachOf, roll, shove } from "./push";
 import type { Ground, Make } from "./rules";
 import {
   ARM,
-  BAY_HALF,
   BUMP_SPEED,
   BUMPS_TO_CALL,
   CALL_MAX_MS,
@@ -146,12 +145,12 @@ export class Round {
   /** 차의 가운데가 빈 칸 안에 있나 */
   get isOverBay(): boolean {
     const off = this.car.s - this.job.bay;
-    return Math.abs(off) <= BAY_HALF;
+    return Math.abs(off) <= this.job.half;
   }
 
   /** 넘친 차가 뒤차에 닿는 자리 */
   get wall(): number {
-    return this.job.bay + BAY_HALF + OVER;
+    return this.job.bay + this.job.half + OVER;
   }
 
   /** "지금 놓으면 여기까지": 밀고 있을 때만, 차의 가운데가 설 자리. 아니면 null */
@@ -371,6 +370,8 @@ export class Round {
   }
 
   private letGo() {
+    // 당기던 차는 놓으면 그 자리에 선다(평지 — 뒤로 더 굴러가지 않는다)
+    if (this.car.v < 0 && this.ground.slope === 0) this.car.v = 0;
     this.mode = "roll";
     this.events.push({ type: "let", speed: this.car.v });
   }

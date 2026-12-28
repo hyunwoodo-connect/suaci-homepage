@@ -9,10 +9,11 @@ import { BODY_CENTER } from "@/lib/game-kit/actor";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { PHONE, PHONE_SCREEN } from "./palette";
+import { BODY_SCALE } from "./rules";
 import type { Lump } from "./solid";
 import { scrap, Solid, toyMaterial } from "./solid";
 
-// 내 아바타: 차 꽁무니에 어깨를 대고 서 있다가, 손가락이 끄는 만큼 다리로 바닥을 차며 밀고, 굴러간 차를 쫓아 뛰고,
+// 내 아바타: 차 꽁무니에 두 손을 대고 서 있다가, 손가락이 끄는 만큼 두 발로 번갈아 땅을 디디며 밀고, 굴러간 차를 쫓아 뛰고,
 // 쿵 하면 놀라 엉덩방아를 찧고, 전화가 오면 받고, 길이 뚫리면 내 차 곁을 같이 뛰어 나가 손을 흔든다. 몸짓은 뼈를 직접 돌려 만든다
 
 /** 늘 하고 있는 몸짓: 서 있기 · 차에 어깨 대기 · 밀며 달리기 · 뒤로 당기기 · 뛰기 · 전화 받기 · 손 흔들기 */
@@ -24,6 +25,8 @@ type HeroAct = HeroBase | HeroPunch;
 /** 자세 하나(라디안). lean + 는 앞으로 숙이기, 팔다리의 + 는 앞으로 뻗기 */
 interface Pose {
   lean: number;
+  /** 허리를 앞으로 굽히는 각(다리는 그대로 선다) */
+  bend: number;
   /** 발밑을 축으로 기울이나(1) 몸 가운데를 축으로 기울이나(0) */
   pivot: number;
   /** 몸을 들거나 내리는 만큼(m) */
@@ -42,29 +45,35 @@ interface Pose {
 }
 
 const POSES: Readonly<Record<HeroAct, Pose>> = {
-  stand: { lean: 0, pivot: 1, lift: 0, thigh: 0, knee: 0, kick: 0, reach: 0.2, drop: 1.2, elbow: 0.3, head: 0.05, call: 0 }, // prettier-ignore
-  brace: { lean: 0.42, pivot: 1, lift: 0, thigh: 0.1, knee: -0.2, kick: 0, reach: 1.35, drop: 1.3, elbow: 0.35, head: 0.25, call: 0 }, // prettier-ignore
-  push: { lean: 0.52, pivot: 1, lift: 0, thigh: 0.2, knee: -0.35, kick: 0.9, reach: 1.52, drop: 1.32, elbow: 0.1, head: 0.3, call: 0 }, // prettier-ignore
-  pull: { lean: -0.28, pivot: 1, lift: 0, thigh: 0.1, knee: -0.25, kick: 0.4, reach: 1.4, drop: 1.3, elbow: 0.08, head: 0.05, call: 0 }, // prettier-ignore
-  jog: { lean: 0.3, pivot: 1, lift: 0, thigh: 0.15, knee: -0.45, kick: 0.85, reach: 0.6, drop: 1.2, elbow: 1, head: 0.15, call: 0 }, // prettier-ignore
-  kick: { lean: -0.15, pivot: 1, lift: 0, thigh: 0.75, knee: -0.2, kick: 0.5, reach: 0, drop: 0.8, elbow: 0.3, head: 0.3, call: 0 }, // prettier-ignore
-  flop: { lean: -0.2, pivot: 0, lift: -0.4, thigh: 1.45, knee: -0.05, kick: 0, reach: -0.5, drop: 0.85, elbow: 0.1, head: -0.2, call: 0 }, // prettier-ignore
-  phone: { lean: -0.05, pivot: 1, lift: 0, thigh: 0, knee: 0, kick: 0, reach: 0.1, drop: 1.15, elbow: 0.2, head: 0.1, call: 1 }, // prettier-ignore
-  wave: { lean: 0, pivot: 0, lift: 0, thigh: 0, knee: 0, kick: 0, reach: 0.1, drop: -1.1, elbow: 0.2, head: 0.12, call: 0 }, // prettier-ignore
+  stand: { lean: 0, bend: 0, pivot: 1, lift: 0, thigh: 0, knee: 0, kick: 0, reach: 0.2, drop: 1.2, elbow: 0.3, head: 0.05, call: 0 }, // prettier-ignore
+  brace: { lean: 0.1, bend: 0.45, pivot: 1, lift: 0, thigh: 0.14, knee: -0.24, kick: 0, reach: 1.45, drop: 1.34, elbow: 0.04, head: 0.55, call: 0 }, // prettier-ignore
+  push: { lean: 0.16, bend: 0.62, pivot: 1, lift: 0, thigh: 0.18, knee: -0.36, kick: 0.42, reach: 1.55, drop: 1.35, elbow: 0.02, head: 0.75, call: 0 }, // prettier-ignore
+  pull: { lean: -0.2, bend: 0, pivot: 1, lift: 0, thigh: 0.14, knee: -0.3, kick: 0.3, reach: 1.4, drop: 1.3, elbow: 0.08, head: 0.05, call: 0 }, // prettier-ignore
+  jog: { lean: 0.2, bend: 0.08, pivot: 1, lift: 0, thigh: 0.15, knee: -0.4, kick: 0.6, reach: 0.6, drop: 1.2, elbow: 1, head: 0.15, call: 0 }, // prettier-ignore
+  kick: { lean: -0.15, bend: 0, pivot: 1, lift: 0, thigh: 0.75, knee: -0.2, kick: 0.5, reach: 0, drop: 0.8, elbow: 0.3, head: 0.3, call: 0 }, // prettier-ignore
+  flop: { lean: -0.2, bend: 0, pivot: 0, lift: -0.4, thigh: 1.45, knee: -0.05, kick: 0, reach: -0.5, drop: 0.85, elbow: 0.1, head: -0.2, call: 0 }, // prettier-ignore
+  phone: { lean: -0.05, bend: 0, pivot: 1, lift: 0, thigh: 0, knee: 0, kick: 0, reach: 0.1, drop: 1.15, elbow: 0.2, head: 0.1, call: 1 }, // prettier-ignore
+  wave: { lean: 0, bend: 0, pivot: 0, lift: 0, thigh: 0, knee: 0, kick: 0, reach: 0.1, drop: -1.1, elbow: 0.2, head: 0.12, call: 0 }, // prettier-ignore
 };
 const PARTS = Object.keys(POSES.stand) as (keyof Pose)[];
 
 /** 귀에 전화를 댄 오른팔: 앞으로 든 각·옆으로 내린 각·팔꿈치 */
 const CALL_ARM = { reach: 0.2, drop: -0.8, elbow: 0.9 };
-/** 몸의 크기(장난감 차보다 머리 하나 큰 사람) */
-export const BODY_SCALE = 1.45;
 /** 출구 쪽을 보되 옆의 카메라로 어깨를 연 각(얼굴 옆선이 보인다) · 밀지 않을 때 몸을 더 여는 각(얼굴이 보인다) · 엉덩방아와 전화 때 카메라 쪽으로 돌아앉는 각 */
-const AHEAD = Math.PI - 0.5,
+const AHEAD = Math.PI - 0.3,
   OPEN = Math.PI - 1.05,
   TURNED = 1.25;
 /** 위에서 떨어져 놓일 때의 높이(m)와 빠르기(m/초²) */
 const DROP_FROM = 7,
   GRAVITY = 42;
+/** 걸음의 박자(라디안/초): 뛸 때 · 차를 밀고 당길 때(무거운 걸음) */
+const RUN_BEAT = 17,
+  PUSH_BEAT = 11;
+/** 키 큰 차를 밀 때 허리 굽힘을 이만큼 던다(0..1) */
+const TALL_BEND = 0.6;
+/** 손목에서 손바닥까지(m) — 손목을 차의 겉에서 이만큼 뒤에 둔다 · 손을 차에 맞추느라 몸이 옮겨 가는 끝(m) */
+const PALM = 0.06 * BODY_SCALE,
+  TOUCH_MOST = 0.7;
 
 /** 내 아바타 */
 export class Hero {
@@ -76,6 +85,15 @@ export class Hero {
   private readonly now: Pose = { ...POSES.stand };
   private readonly at = new THREE.Vector3();
   private readonly hand = new THREE.Vector3();
+  private readonly joint = new THREE.Vector3();
+  /** 손을 댈 차의 겉(마당 안의 z). null 이면 대지 않는다 */
+  private rear: number | null = null;
+  private grip = 0;
+  private isTall = false;
+  private upright = 0;
+  /** 가만히 섰을 때 발목의 높이(처음 한 번 잰다) */
+  private ankle: number | null = null;
+  private stride = 0;
   private base: HeroBase = "brace";
   private punched: HeroPunch | null = null;
   private punchLeft = 0;
@@ -111,6 +129,22 @@ export class Hero {
     this.at.set(x, y, z);
   }
 
+  /** 두 손을 댈 차 꽁무니의 겉(마당 안의 z). null 이면 손을 대지 않는다. 키 큰 차(버스)면 허리를 덜 굽힌다(머리가 차에 닿지 않게) */
+  touch(rear: number | null, isTall = false) {
+    this.rear = rear;
+    this.isTall = isTall;
+  }
+
+  /** 몸이 차지하는 네모(세계)를 box 에 — 보이는 살갗의 점을 하나하나 잰다(읽기 창이 쓴다, 느리다) */
+  measure(box: THREE.Box3): THREE.Box3 {
+    box.makeEmpty();
+    this.root.updateMatrixWorld(true);
+    this.root.traverseVisible((part) => {
+      if (part instanceof THREE.Mesh) box.expandByObject(part, true);
+    });
+    return box;
+  }
+
   /** 늘 하고 있을 몸짓 */
   setBase(base: HeroBase) {
     this.base = base;
@@ -140,6 +174,8 @@ export class Hero {
   /** 한 프레임 */
   update(dt: number) {
     this.time += dt;
+    const isHeavy = this.act === "push" || this.act === "pull" || this.act === "brace";
+    this.stride += dt * (isHeavy ? PUSH_BEAT : RUN_BEAT);
     this.punchLeft -= dt;
     if (this.punchLeft <= 0) this.punched = null;
     this.fall(dt);
@@ -161,7 +197,9 @@ export class Hero {
     this.actor.hideBoard();
     const { hand } = rig.worn;
     if (hand) hand.visible = false;
+    this.calibrate(rig);
     this.pose(rig);
+    this.settle(rig, dt);
     this.holdPhone(rig);
   }
 
@@ -215,12 +253,14 @@ export class Hero {
 
   private pose(rig: Rig) {
     const { now, time } = this,
-      beat = time * 19,
+      beat = this.stride,
       kick = Math.sin(beat) * now.kick,
       breathPhase = time * 2.4,
       breath = Math.sin(breathPhase) * 0.03;
     poseBone(rig, "Hips", 0, 0);
-    poseBone(rig, "Spine01", breath, 0);
+    const bent = now.bend * (1 - this.upright * TALL_BEND),
+      spine = breath - bent;
+    poseBone(rig, "Spine01", spine, 0);
     poseBone(rig, "neck", 0, 0);
     // 전화를 받으면 고개를 갸웃한다
     const tip = now.call * 0.22 * rig.leftDir,
@@ -239,8 +279,11 @@ export class Hero {
       rightKnee = now.knee - Math.max(0, -bend);
     poseBone(rig, "LeftLeg", leftKnee, 0);
     poseBone(rig, "RightLeg", rightKnee, 0);
-    poseBone(rig, "LeftFoot", 0, 0);
-    poseBone(rig, "RightFoot", 0, 0);
+    // 발바닥은 땅과 나란히 둔다(다리가 기운 만큼 발목을 되돌린다)
+    const leftSole = isSeated ? 0 : now.lean - leftThigh - leftKnee,
+      rightSole = isSeated ? 0 : now.lean - rightThigh - rightKnee;
+    poseBone(rig, "LeftFoot", leftSole, 0);
+    poseBone(rig, "RightFoot", rightSole, 0);
     const flapPhase = time * 15,
       flap = this.act === "wave" ? Math.sin(flapPhase) * 0.25 : 0,
       call = now.call,
@@ -249,11 +292,70 @@ export class Hero {
       rightElbow = now.elbow + (CALL_ARM.elbow - now.elbow) * call,
       leftSide = (now.drop + flap) * rig.leftDir,
       rightSide = -(rightDrop - flap) * rig.leftDir;
-    poseBone(rig, "LeftArm", now.reach, leftSide);
-    poseBone(rig, "RightArm", rightReach, rightSide);
+    const leftReach = now.reach - this.upright * TALL_BEND * now.bend,
+      rightReached = rightReach - this.upright * TALL_BEND * now.bend * (1 - call);
+    poseBone(rig, "LeftArm", leftReach, leftSide);
+    poseBone(rig, "RightArm", rightReached, rightSide);
     poseBone(rig, "LeftForeArm", now.elbow, 0);
     poseBone(rig, "RightForeArm", rightElbow, 0);
     followHand(rig);
+  }
+
+  // 가만히 선 몸의 발목 높이를 한 번 잰다(딛는 발을 그 높이에 맞추려고)
+  private calibrate(rig: Rig) {
+    if (this.ankle !== null) return;
+    const { root, tilt } = this;
+    for (const name of ["LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot"])
+      poseBone(rig, name, 0, 0);
+    const keptTurn = tilt.rotation.x,
+      keptY = tilt.position.y,
+      keptZ = tilt.position.z;
+    tilt.rotation.x = 0;
+    tilt.position.set(0, BODY_CENTER, 0);
+    this.ankle = this.lowFoot(rig) - root.position.y;
+    tilt.rotation.x = keptTurn;
+    tilt.position.set(0, keptY, keptZ);
+  }
+
+  // 두 발목 가운데 낮은 쪽의 높이(마당 안)
+  private lowFoot(rig: Rig): number {
+    const { root, joint } = this;
+    let low = Infinity;
+    root.updateMatrixWorld(true);
+    for (const name of ["LeftFoot", "RightFoot"]) {
+      const foot = rig.B[name];
+      if (!foot) continue;
+      foot.getWorldPosition(joint);
+      root.parent?.worldToLocal(joint);
+      low = Math.min(low, joint.y);
+    }
+    return low;
+  }
+
+  // 딛는 발을 땅에 붙이고(뜨지도 묻히지도 않게), 미는 손은 차의 겉에 댄다(묻히지 않게) — 몸을 통째로 옮겨 맞춘다
+  private settle(rig: Rig, dt: number) {
+    const { root, joint } = this,
+      isSeated = this.act === "flop",
+      isHolding = this.act === "push" || this.act === "brace" || this.act === "pull",
+      wanted = this.rear !== null && isHolding ? 1 : 0;
+    this.grip += (wanted - this.grip) * ease(12, dt);
+    this.upright += ((this.isTall ? 1 : 0) - this.upright) * ease(10, dt);
+    if (this.ankle === null || isSeated || !root.parent) return;
+    const low = this.lowFoot(rig);
+    if (Number.isFinite(low)) root.position.y += this.at.y + this.drop + this.ankle - low;
+    if (this.rear === null || this.grip < 0.01) return;
+    let front = Infinity;
+    for (const name of ["LeftHand", "RightHand"]) {
+      const palm = rig.B[name];
+      if (!palm) continue;
+      palm.getWorldPosition(joint);
+      root.parent.worldToLocal(joint);
+      front = Math.min(front, joint.z);
+    }
+    if (!Number.isFinite(front)) return;
+    const off = this.rear + PALM - front,
+      shift = THREE.MathUtils.clamp(off, -TOUCH_MOST, TOUCH_MOST);
+    root.position.z += shift * this.grip;
   }
 
   // 전화기는 오른손을 따라다닌다(받는 동안만 보인다)

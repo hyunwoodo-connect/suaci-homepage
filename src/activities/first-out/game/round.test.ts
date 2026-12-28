@@ -4,7 +4,7 @@ import { dealWeek } from "./deal";
 import type { Advice, Eye } from "./hands";
 import { advise } from "./hands";
 import { Round } from "./round";
-import { BAY_HALF, CAR_COUNT, DAYS, FLOP_MS, GATE_MS } from "./rules";
+import { CAR_COUNT, DAYS, FLOP_MS, GATE_MS } from "./rules";
 
 /** 씨앗으로 만드는 난수(판을 되풀이해 볼 수 있다) */
 function seeded(seed: number): () => number {
@@ -20,15 +20,16 @@ function seeded(seed: number): () => number {
 /** 손가락이 움직이는 한 박자(ms) — 화면의 한 프레임 */
 const FRAME = 16;
 
-/** 손의 솜씨: 무엇을 보나 · 보고 움직이기까지(ms) · 미는 빠르기의 들쭉날쭉 */
+/** 손의 솜씨: 무엇을 보나 · 보고 움직이기까지(ms) · 미는 빠르기의 들쭉날쭉 · 미는 세기(있는 힘의 몇 배) */
 interface Skill {
   eye: Eye;
   react: number;
   wobble: number;
+  pace: number;
 }
-const EXPERT: Skill = { eye: "know", react: 110, wobble: 0.04 },
-  CLUMSY: Skill = { eye: "know", react: 420, wobble: 0.25 },
-  WATCHER: Skill = { eye: "watch", react: 220, wobble: 0.1 };
+const EXPERT: Skill = { eye: "know", react: 110, wobble: 0.04, pace: 1 },
+  CLUMSY: Skill = { eye: "fling", react: 380, wobble: 0.25, pace: 0.56 },
+  WATCHER: Skill = { eye: "watch", react: 220, wobble: 0.1, pace: 0.55 };
 
 type Hand = (round: Round, now: number) => void;
 
@@ -41,7 +42,8 @@ function skilled(random: () => number, skill: Skill): Hand {
   let doing = "lift",
     next = "lift",
     switchAt = 0,
-    zeal = 1;
+    zeal = skill.pace,
+    pace = 0;
   return (round, now) => {
     const wanted = advise(round, now, skill.eye, zeal),
       kind = kindOf(wanted);
@@ -51,7 +53,7 @@ function skilled(random: () => number, skill: Skill): Hand {
     }
     if (kind === next && now >= switchAt && doing !== kind) {
       doing = kind;
-      zeal = 1 + (random() - 0.5) * 2 * skill.wobble;
+      zeal = skill.pace * (1 + (random() - 0.5) * 2 * skill.wobble);
       if (kind === "tap") {
         round.release(now);
         round.tap(now);
@@ -62,7 +64,11 @@ function skilled(random: () => number, skill: Skill): Hand {
       if (kind === "lift") round.release(now);
       else if (!round.isDown) round.grab(now);
     }
-    if (doing === kind && wanted.do === "drag") round.drag((wanted.speed * FRAME) / 1000, now);
+    if (doing === kind && wanted.do === "drag") {
+      pace = wanted.speed;
+      round.drag((pace * FRAME) / 1000, now);
+      // 늦는 동안에는 하던 대로 끈다(보고도 손이 바로 멈추지 않는다)
+    } else if (round.isDown && doing.startsWith("drag")) round.drag((pace * FRAME) / 1000, now);
     else if (round.isDown) round.drag(0, now);
   };
 }
@@ -107,7 +113,8 @@ function upTo(dayAt: number, jobAt = 0, seed = 5) {
     round = new Round(week),
     act = skilled(random, EXPERT);
   let now = 1000;
-  while (round.dayAt < dayAt || round.jobAt < jobAt || round.isScooting || round.isLeaving) {
+  const isBefore = () => round.dayAt < dayAt || round.jobAt < jobAt || round.isScooting || round.isLeaving; // prettier-ignore
+  while (isBefore() && now < 300_000) {
     now += FRAME;
     round.tick(now);
     act(round, now);
@@ -159,30 +166,38 @@ function ram(round: Round, from: number): number {
 const SEEDS = Array.from({ length: 12 }, (_, at) => at + 1);
 
 describe("round", () => {
-  it("잘하는 손 → 어느 판이든 50~70초에 닷새를 다 치운다", () => {
+  it("잘하는 손(빠르기를 맞춰 한 번에 밀어 세운다) → 어느 판이든 쿵 없이 38~46초", () => {
     for (const seed of SEEDS) {
       const { round, seconds } = play(seed, (random) => skilled(random, EXPERT), 150_000);
       expect(round.isCleared).toBe(true);
-      expect(seconds).toBeGreaterThan(50);
-      expect(seconds).toBeLessThan(70);
+      expect(round.bumps).toBe(0);
+      expect(seconds).toBeGreaterThan(38);
+      expect(seconds).toBeLessThan(46);
     }
   });
 
-  it("서툰 손(늦고 들쭉날쭉) → 2분 안에 깨고, 잘하는 손보다 느리다", () => {
+  it("서툰 손(힘껏 밀다 늦게 놓는다) → 2분 안에 깨지만 잘하는 손보다 25초 넘게 늦고, 평균은 80~100초", () => {
+    let total = 0;
     for (const seed of SEEDS) {
       const clumsy = play(seed, (random) => skilled(random, CLUMSY), 150_000),
         expert = play(seed, (random) => skilled(random, EXPERT), 150_000);
       expect(clumsy.round.isCleared).toBe(true);
       expect(clumsy.seconds).toBeLessThan(120);
-      expect(clumsy.seconds).toBeGreaterThan(expert.seconds);
+      expect(clumsy.seconds).toBeGreaterThan(expert.seconds + 25);
+      total += clumsy.seconds;
     }
+    const mean = total / SEEDS.length;
+    expect(mean).toBeGreaterThan(80);
+    expect(mean).toBeLessThan(100);
   });
 
-  it("화면의 표시만 보고 놓는 손 → 2분 안에 깬다", () => {
+  it("화면의 표시만 보고 놓는 손 → 2분 안에 깨지만, 표시가 옅어지는 날부터 잘하는 손보다 늦다", () => {
     for (const seed of SEEDS) {
-      const { round, seconds } = play(seed, (random) => skilled(random, WATCHER), 150_000);
-      expect(round.isCleared).toBe(true);
-      expect(seconds).toBeLessThan(120);
+      const watcher = play(seed, (random) => skilled(random, WATCHER), 150_000),
+        expert = play(seed, (random) => skilled(random, EXPERT), 150_000);
+      expect(watcher.round.isCleared).toBe(true);
+      expect(watcher.seconds).toBeLessThan(120);
+      expect(watcher.seconds).toBeGreaterThan(expert.seconds + 4);
     }
   });
 
@@ -264,8 +279,8 @@ describe("round", () => {
     const after = ram(round, now),
       past = round.car.s - round.job.bay;
     expect(round.bumps).toBe(1);
-    expect(past).toBeGreaterThan(BAY_HALF);
-    expect(past).toBeLessThan(BAY_HALF + 1);
+    expect(past).toBeGreaterThan(round.job.half);
+    expect(past).toBeLessThan(round.job.half + 1);
     expect(round.isTied(after)).toBe(true);
     const at = wait(round, after, FLOP_MS + 1200);
     pushFor(round, at, -4, 450);
@@ -290,7 +305,7 @@ describe("round", () => {
       from = round.car.s;
     let at = now;
     round.grab(at);
-    while (round.car.s < round.job.bay - 0.1) {
+    while (round.car.s < round.job.bay - 1) {
       at += FRAME;
       round.drag((5 * FRAME) / 1000, at);
     }
@@ -304,7 +319,7 @@ describe("round", () => {
     at = wait(round, at, 6000);
     expect(round.car.s).toBeCloseTo(from, 1);
     round.grab(at);
-    while (round.car.s < round.job.bay - 0.1) {
+    while (round.car.s < round.job.bay - 1) {
       at += FRAME;
       round.drag((5 * FRAME) / 1000, at);
     }
@@ -356,20 +371,5 @@ describe("round", () => {
       counts = week.map((shift) => shift.jobs.length);
     expect(counts).toEqual(DAYS.map((day) => day.count));
     expect(counts.reduce((sum, count) => sum + count, 0)).toBe(CAR_COUNT);
-  });
-});
-
-describe.skip("기록 재기(손으로 돌려 본다)", () => {
-  it("다섯 손", () => {
-    const span = (skill: Skill) => {
-      const all = SEEDS.map((seed) => play(seed, (random) => skilled(random, skill), 150_000));
-      return all.map((one) => `${one.seconds.toFixed(0)}/${one.round.bumps}`).join(" ");
-    };
-    console.log("expert", span(EXPERT));
-    console.log("clumsy", span(CLUMSY));
-    console.log("watcher", span(WATCHER));
-    const mash = Array.from({ length: 300 }, (_, at) => play(at + 1, (random) => masher(random, [0.8, 0.55, 0.4][at % 3]), 240_000)); // prettier-ignore
-    const done = mash.filter((one) => one.round.isCleared).map((one) => one.seconds);
-    console.log("mash cleared in 240s", done.length, Math.min(...done), "parked", mash.map((one) => one.round.parked).sort((a, b) => b - a).slice(0, 8).join(",")); // prettier-ignore
   });
 });

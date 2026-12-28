@@ -13,9 +13,9 @@ export interface Make {
 
 /** 차의 종류마다의 무게·길이·거리 */
 export const MAKES: Readonly<Record<Kind, Make>> = {
-  mini: { mass: 1, long: 2.1, near: 3.6, far: 6.2 },
-  sedan: { mass: 1.4, long: 2.5, near: 3.4, far: 5.6 },
-  bus: { mass: 3, long: 4.2, near: 3, far: 4 },
+  mini: { mass: 1, long: 2.1, near: 1.8, far: 2.7 },
+  sedan: { mass: 1.4, long: 2.5, near: 1.8, far: 2.5 },
+  bus: { mass: 2.4, long: 3, near: 1.6, far: 2.1 },
 };
 
 /** 그날의 바닥: 마찰(m/초²) · 오르막이 당기는 힘(m/초², 0 이면 평지) */
@@ -29,7 +29,8 @@ export type Stop = "tall" | "low" | "none";
 
 /**
  * 하루: 화면에 적는 이름 · 한 글자 · 그날 나올 수 있는 차들(pool 에서 count 대를 뽑는다, must 는 꼭 낀다) ·
- * 바닥 · 차례마다의 바퀴 턱 · 사이드가 풀려 굴러오는 차의 수 · 건네는 한 줄 · "여기까지" 표시의 진하기(0 이면 없다)
+ * 바닥 · 차례마다의 바퀴 턱 · 사이드가 풀려 굴러오는 차의 수 · 건네는 한 줄 · "여기까지" 표시의 진하기(0 이면 없다) ·
+ * 빈 칸의 너그러움(칸의 가운데에서 이만큼 안에 차의 가운데가 서면 주차다 — 날이 갈수록 좁아진다)
  */
 export interface Day {
   name: string;
@@ -42,6 +43,7 @@ export interface Day {
   runaways: number;
   says: string;
   hint: number;
+  bay: number;
 }
 
 const FLAT: Ground = { grip: 6, slope: 0 },
@@ -54,11 +56,11 @@ const FLAT: Ground = { grip: 6, slope: 0 },
  * 화요일의 첫 차에는 낮아진 턱이 남아 "살살"을 한 번 보여 준다
  */
 export const DAYS: readonly Day[] = [
-  { name: "월요일", mark: "월", pool: ["mini"], must: [], count: 2, ground: FLAT, stops: ["tall", "tall"], runaways: 0, says: "오른쪽으로 끌어 P 칸까지 밀어요", hint: 1 }, // prettier-ignore
-  { name: "화요일", mark: "화", pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: FLAT, stops: ["low"], runaways: 0, says: "턱이 낮아졌어요 — 칸 앞에서 살살 놓기", hint: 1 }, // prettier-ignore
-  { name: "수요일", mark: "수", pool: ["mini", "sedan"], must: [], count: 3, ground: HILL, stops: [], runaways: 0, says: "오르막! 칸에서 손 떼고 톡 — 고깔 괴기", hint: 0.5 }, // prettier-ignore
-  { name: "목요일", mark: "목", pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: WET, stops: [], runaways: 0, says: "빗길이라 놓으면 더 미끄러져요", hint: 0.5 }, // prettier-ignore
-  { name: "금요일", mark: "금", pool: ["sedan", "mini"], must: [], count: 3, ground: FLAT, stops: [], runaways: 2, says: "굴러오는 차는 마주 밀어요", hint: 0 }, // prettier-ignore
+  { name: "월요일", mark: "월", pool: ["mini"], must: [], count: 2, ground: FLAT, stops: ["tall", "tall"], runaways: 0, says: "끌어서 P 에 세워요", hint: 1, bay: 0.8 }, // prettier-ignore
+  { name: "화요일", mark: "화", pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: FLAT, stops: ["low"], runaways: 0, says: "턱이 낮아졌어요 — 칸 앞에서 살살 놓기", hint: 1, bay: 0.7 }, // prettier-ignore
+  { name: "수요일", mark: "수", pool: ["mini", "sedan"], must: [], count: 3, ground: HILL, stops: [], runaways: 0, says: "오르막! 칸에서 손 떼고 톡 — 고깔 괴기", hint: 0.5, bay: 0.65 }, // prettier-ignore
+  { name: "목요일", mark: "목", pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: WET, stops: [], runaways: 0, says: "빗길이라 놓으면 더 미끄러져요", hint: 0.5, bay: 0.6 }, // prettier-ignore
+  { name: "금요일", mark: "금", pool: ["sedan", "mini"], must: [], count: 3, ground: FLAT, stops: [], runaways: 2, says: "굴러오는 차는 마주 밀어요", hint: 0, bay: 0.55 }, // prettier-ignore
 ];
 
 /** 바닥이 건네는 한 줄: 오르막과 빗길은 수·목 사이에서 자리를 바꾸니, 그날의 바닥을 보고 고른다 */
@@ -81,8 +83,6 @@ export const PICKUP = 26;
 /** 손가락의 빠르기를 고르게 읽는 시간(ms) — 한 번 튄 값으로 차가 튀지 않는다 */
 export const HAND_SMOOTH_MS = 70;
 
-/** 빈 칸의 가운데에서 이만큼 안에 차의 가운데가 서면 주차다(바닥의 칸은 차 길이에 이만큼씩 더 길다) */
-export const BAY_HALF = 1;
 /** 칸을 넘친 차가 뒤차에 닿는 곳: 칸 끝에서 이만큼 지난 자리. 쿵 한 차는 거기 선다(되밀어 넣는다) */
 export const OVER = 0.55;
 /** 바퀴 턱: 빈 칸 가운데에서 이만큼 지난 곳 · 낮은 턱은 이보다 빠르면 타고 넘는다 */
@@ -114,7 +114,7 @@ export const STAND_OFF = 0.55,
 /** 고깔이 튕겨 나가면 이만큼 손이 묶인다 */
 export const CHOCK_MISS_MS = 700;
 /** 쿵 하면 놀라 엉덩방아를 찧는다 — 일어날 때까지 손이 묶인다 */
-export const FLOP_MS = 1300;
+export const FLOP_MS = 1500;
 /** 쿵이 쌓일수록 더 오래 주저앉는다(한 번에 이만큼씩, 이 끝까지) — 보지 않고 미는 손이 운으로 깨지 못하게 */
 export const FLOP_MORE_MS = 220,
   FLOP_MAX_MS = 2600;
@@ -129,9 +129,19 @@ export const CALL_MS = 2400,
   CALL_MAX_MS = 8000;
 
 /** 주차한 차가 옆 칸으로 비켜 들어가는 시간 · 내 차를 타고 차단기를 나가는 시간 · 마지막 날 주말 장면까지 */
-export const SCOOT_MS = 900,
-  LEAVE_MS = 2300,
+export const SCOOT_MS = 650,
+  LEAVE_MS = 1900,
   FINALE_MS = 2600;
 /** 차와 차 사이(앞차의 빈 칸 끝에서 다음 차의 꽁무니까지) · 첫 차 꽁무니의 자리 */
 export const CAR_GAP = 0.3,
   FIRST_REAR = 1.1;
+
+/** 아바타의 몸집(받은 몸의 배수) · 손을 흔들 때 몸 가운데에서 팔 끝까지(m) · 차 옆에 설 때 차와 팔 끝 사이에 두는 틈 */
+export const BODY_SCALE = 1.75,
+  HERO_HALF = 1.3,
+  BESIDE_GAP = 0.4;
+
+/** 그 너비의 차 옆(카메라 쪽)에 아바타가 서는 자리(차의 가운데에서, m) — 팔을 벌려도 차에 닿지 않는다 */
+export function besideOf(carWide: number): number {
+  return carWide / 2 + BESIDE_GAP + HERO_HALF;
+}

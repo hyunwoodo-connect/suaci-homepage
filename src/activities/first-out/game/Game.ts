@@ -13,14 +13,14 @@ import { dealWeek } from "./deal";
 import { farewell, lostLine } from "./farewell";
 import { buzz } from "./feel";
 import type { HeroBase } from "./hero";
-import { BODY_SCALE, Hero } from "./hero";
+import { Hero } from "./hero";
 import { DEMO_MS, Hud } from "./hud";
 import { Lane, SLOT_X } from "./lane";
 import { openProbe } from "./probe";
 import { scrapModel } from "./props";
 import type { RoundEvent } from "./round";
 import { Round } from "./round";
-import { BAY_HALF, DAYS, FINALE_MS, LEAVE_MS, saysOf } from "./rules";
+import { besideOf, BODY_SCALE, DAYS, FINALE_MS, LEAVE_MS, saysOf } from "./rules";
 import { Stage } from "./stage";
 import type { CarModels } from "./wagons";
 import { buildMine, colorOf, Wagon } from "./wagons";
@@ -35,8 +35,8 @@ const DRAG_RATIO = 0.2,
 const TAP_MOVE = 12,
   TAP_MS = 350;
 /** 나가는 길: 내 차가 뒤에서 와 서는 때 · 올라타는 때 · 다 깬 날 카메라가 앞으로 도는 때 · 끝 글이 뜨는 때(ms) */
-const ARRIVE_MS = 480,
-  HOP_ON_MS = 400,
+const ARRIVE_MS = 730,
+  HOP_ON_MS = 730,
   TURN_MS = 1500,
   BANNER_MS = 2400;
 /** 내 차가 오는 거리 · 차단기를 지나 달려 나가는 거리 · 다 깬 날 찻길에 서는 거리(m) */
@@ -45,10 +45,11 @@ const COME_FROM = 11,
   DRIVE_FINAL = 7.5;
 /** 주차한 차가 굴러 들어가는 자리(건너편 칸, x) */
 const SCOOT_X = -SLOT_X - 0.15;
-/** 미는 아바타가 판정의 자리보다 물러서는 거리(m) · 나갈 때 차 옆(카메라 쪽)에 서는 자리(x)와 비켜서는 시간(ms) · 끝 장면에서 카메라를 보는 각 · 나갈 때 카메라가 따라가는 끝(차단기에서, m) */
-const HERO_BACK = 0.3,
-  BESIDE_X = 1.5,
-  STEP_ASIDE_MS = 300,
+/** 마지막 차의 화면에 차단기까지 더 담는 길이(m) · 미는 아바타가 판정의 자리보다 물러서는 거리(m) · 주차한 차가 머리를 돌릴 때는 이만큼 물러선다(도는 차의 모서리가 몸을 스치지 않게) · 나갈 때 차 옆(카메라 쪽)으로 비켜서는 시간(ms) · 끝 장면에서 카메라를 보는 각 · 나갈 때 카메라가 따라가는 끝(차단기에서, m) */
+const GATE_ROOM = 2.4,
+  HERO_BACK = 0.3,
+  HERO_CLEAR = 1.15,
+  STEP_ASIDE_MS = 250,
   FINALE_FACING = 2.33,
   LOT_END = 2.5;
 /** 이어서 주차할 때마다 소리가 높아진다 */
@@ -78,6 +79,8 @@ export class Game {
   private readonly closeProbe: () => void;
   private readonly spot = new THREE.Vector3();
   private readonly feet = new THREE.Vector3();
+  private readonly heroBox = new THREE.Box3();
+  private readonly carBox = new THREE.Box3();
   private readonly models = new Map<ModelKey, THREE.Group>();
   private carModels: CarModels = { car: null, bus: null };
   private hero: Hero | null = null;
@@ -90,6 +93,7 @@ export class Game {
   /** 화면에 얹힌 손가락: 지금 자리와 누른 때, 그동안 움직인 길이 */
   private finger: { id: number; x: number; y: number; at: number; moved: number } | null = null;
   private lastHeroAt = 0;
+  private heroBack = HERO_BACK;
   private honkUntil = 0;
   private honkAt = new THREE.Vector3();
   private tellUntil = 0;
@@ -133,6 +137,7 @@ export class Game {
       round: () => this.round,
       pxPerM: () => this.pxPerM(),
       heroTall: () => this.heroTall(),
+      clash: () => this.clash(),
     });
   }
 
@@ -327,6 +332,24 @@ export class Game {
     return (bottom - top) / this.canvas.clientHeight;
   }
 
+  // 아바타의 몸과 차들이 겹친 깊이(m, 읽기 창): 0 보다 크면 몸이 차를 뚫었다. 지금 미는 차와 내 차를 잰다
+  private clash(): number {
+    const { hero, heroBox, carBox } = this;
+    if (!hero) return 0;
+    hero.measure(heroBox);
+    let deepest = -Infinity;
+    for (const wagon of [this.wagons[this.round.jobAt], this.mine]) {
+      if (!wagon?.root.visible) continue;
+      carBox.setFromObject(wagon.root);
+      const across = Math.min(heroBox.max.x, carBox.max.x) - Math.max(heroBox.min.x, carBox.min.x),
+        along = Math.min(heroBox.max.z, carBox.max.z) - Math.max(heroBox.min.z, carBox.min.z),
+        up = Math.min(heroBox.max.y, carBox.max.y) - Math.max(heroBox.min.y, carBox.min.y),
+        depth = Math.min(across, along, up);
+      deepest = Math.max(deepest, depth);
+    }
+    return deepest;
+  }
+
   // 판에서 일어난 일을 몸짓과 소리로
   private onEvent(event: RoundEvent, now: number) {
     const { round, hero, lane } = this,
@@ -504,9 +527,11 @@ export class Game {
   private frameShot(now: number, dt: number) {
     const { round } = this,
       isFinale = round.isCleared && round.leaving(now) * (LEAVE_MS + FINALE_MS) >= TURN_MS,
-      end = round.job.bay + BAY_HALF + round.make.long / 2,
+      end = round.job.bay + round.job.half + round.make.long / 2,
       ahead = end - round.heroAt,
-      span = round.isLeaving ? 7 : Math.max(4, ahead),
+      // 차단기가 내려오는 마지막 차는 칸 뒤의 차단기까지 담는다
+      reach = round.gateLeft(now) === null ? ahead : ahead + GATE_ROOM,
+      span = round.isLeaving ? 7 : Math.max(4, reach),
       edge = LOT_END - round.shift.gate;
     if (round.isLeaving && !isFinale) this.feet.z = Math.max(edge, this.feet.z);
     this.stage.follow(this.feet, span, dt, isFinale);
@@ -519,8 +544,17 @@ export class Game {
     const speed = (round.heroAt - this.lastHeroAt) / Math.max(dt, 0.001);
     this.lastHeroAt = round.heroAt;
     // 어깨가 차 꽁무니에 닿게 반 걸음 물러 세운다(몸이 차에 묻히지 않게)
-    const z = HERO_BACK - round.heroAt;
+    const wantBack = round.isScooting ? HERO_CLEAR : HERO_BACK,
+      quick = dt * 22,
+      mix = Math.min(1, quick);
+    this.heroBack += (wantBack - this.heroBack) * mix;
+    const z = this.heroBack - round.heroAt;
     hero.moveTo(0, 0, z);
+    // 손은 차 꽁무니의 겉에 닿는다(손이 닿는 동안만)
+    const isTouching = round.mode === "push" || (round.isInReach && !round.isScooting);
+    const rear = isTouching ? -round.rear : null,
+      isTall = round.job.kind === "bus";
+    hero.touch(rear, isTall);
     let base: HeroBase = round.isInReach && !round.isScooting ? "brace" : "stand";
     if (round.mode === "push" && round.car.v > 0.3) base = "push";
     if (round.mode !== "push" && speed > 0.8) base = "jog";
@@ -550,8 +584,9 @@ export class Game {
       progress = REDUCED_MOTION && !isFinal ? 1 : round.leaving(now),
       ms = progress * whole,
       stand = round.heroAt - 0.4,
-      come = ms / ARRIVE_MS,
-      coming = Math.min(1, come),
+      // 아바타가 먼저 옆으로 비켜선 뒤에 차가 들어온다(들어오는 차가 몸을 지나가지 않는다)
+      come = (ms - STEP_ASIDE_MS) / (ARRIVE_MS - STEP_ASIDE_MS),
+      coming = THREE.MathUtils.clamp(come, 0, 1),
       arrived = stand - COME_FROM * (1 - coming) * (1 - coming),
       raw = (ms - ARRIVE_MS) / (LEAVE_MS - ARRIVE_MS),
       t = THREE.MathUtils.clamp(raw, 0, 1),
@@ -571,11 +606,13 @@ export class Game {
     if (hero) {
       // 차에 타지 않는다(몸이 차와 겹쳐 보이지 않게): 옆으로 비켜섰다가 차 곁을 같이 뛰어 나가고, 다 깬 날은 차 옆에서 손을 흔든다
       const aside = ms / STEP_ASIDE_MS,
-        x = BESIDE_X * Math.min(1, aside),
+        // 차의 너비에 팔 길이와 틈을 더한 만큼 떨어져 선다 — 어느 차든, 어느 화면이든 몸이 차에 닿지 않는다
+        x = besideOf(mine.wide) * Math.min(1, aside),
         beside = Math.max(round.heroAt, at),
         isWaving = isFinal && ms >= TURN_MS,
         running = this.hasHoppedOn ? "jog" : "stand",
         base = isWaving ? "wave" : running;
+      hero.touch(null);
       hero.moveTo(x, 0, -beside);
       hero.setBase(base);
       if (isWaving) hero.look(FINALE_FACING);
@@ -612,7 +649,7 @@ export class Game {
       isHill = round.ground.slope > 0 && round.isOverBay,
       isChockable = isHill && (round.mode === "roll" || round.car.v === 0),
       isIdle = round.mode === "rest" && round.isInReach && !round.isTied(now),
-      isOver = isIdle && round.car.s > round.job.bay + BAY_HALF,
+      isOver = isIdle && round.car.s > round.job.bay + round.job.half,
       // 한참 손을 놓고 있으면 끌기를 다시 보여 준다
       isLost = isIdle && now - this.lastInputAt > LOST_MS;
     if (now > this.tellUntil && !isFirst) this.hud.tell("");
@@ -622,7 +659,20 @@ export class Game {
     if (isChockable && round.mode !== "chocked") demo = "tap";
     if (!isPlaying) demo = null;
     this.isShowingDrag = demo === "drag";
+    if (demo) this.aimDemo();
     this.hud.show(demo);
+  }
+
+  // 손 그림이 밀 차를 잡아 빈 칸까지 끌게, 화면에서의 두 자리를 일러 준다
+  private aimDemo() {
+    const { round, lane, stage, spot } = this;
+    spot.set(0, 0.5, -round.car.s);
+    lane.deck.localToWorld(spot);
+    const from = stage.project(spot);
+    spot.set(0, 0.5, -round.job.bay);
+    lane.deck.localToWorld(spot);
+    const to = stage.project(spot);
+    this.hud.aim(from.x, to.x, from.y);
   }
 
   // 지금 미는 차의 지붕 위(마당 안의 자리)를 spot 에

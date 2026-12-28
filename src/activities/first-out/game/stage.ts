@@ -5,7 +5,7 @@ import { ease } from "@/lib/avatar/motion";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 // 그리는 틀: 렌더러·장면·카메라·빛. 카메라는 통로의 옆(+x)에 서서 아바타와 미는 차, 빈 칸을 한 화면에 담고 따라간다 —
-// 통로는 화면을 왼쪽에서 오른쪽으로 가로지른다. 세운 폰은 폭이 좁아 조금 뒤에서 비스듬히, 눕힌 폰은 거의 옆에서 본다
+// 통로는 화면을 왼쪽에서 오른쪽으로 가로지른다. 세운 폰도 눕힌 폰도 옆에서 본다 — 세운 폰은 폭이 좁아 멀리 물러서서 본다
 
 /**
  * 옆에서 보는 자리(아바타의 발밑에서): 통로에서 떨어진 거리(보여 줄 길이의 배수와 그 범위) ·
@@ -22,11 +22,16 @@ interface Side {
   aimY: number;
   fov: number;
 }
-const TALL: Side = { perSpan: 0.4, least: 2.9, most: 3.8, behind: 1, yaw: 0.98, rise: 0.62, lift: 0.6, aimY: 1.8, fov: 66 }, // prettier-ignore
-  WIDE: Side = { perSpan: 0.8, least: 5.6, most: 8.5, behind: -0.16, yaw: 0.27, rise: 0.3, lift: 0.9, aimY: 1.1, fov: 40 }; // prettier-ignore
-/** 다 깬 뒤: 차 앞 옆에서 창문 밖으로 손 흔드는 아바타를 본다(차의 자리에서) */
+const WIDE: Side = { perSpan: 0.8, least: 7.6, most: 9.5, behind: -0.16, yaw: 0.27, rise: 0.3, lift: 0.9, aimY: 1.55, fov: 40 }; // prettier-ignore
+/**
+ * 세운 폰의 옆모습(아바타의 발밑에서): 화각 · 아바타 뒤와 빈 칸 끝 너머로 더 담는 길이(m) · 통로에서 떨어지는 거리의 범위 ·
+ * 아바타 쪽으로 살짝 물러선 각(가까운 아바타가 크고, 통로가 오른쪽 위로 뻗는다) · 눈높이(거리의 배수 + m) · 보는 높이
+ */
+const TALL = { fov: 50, back: 1, front: 0.2, least: 11.6, most: 17, behind: 0.25, rise: 0.3, lift: 0.4, aimY: 2 }; // prettier-ignore
+/** 다 깬 뒤: 내 차 곁에서 손 흔드는 아바타를 앞 옆에서 본다(아바타의 발밑에서). 세운 폰은 폭이 좁아 이 배수만큼 물러선다 */
 const FINALE_EYE = new THREE.Vector3(4.4, 2.5, -4.4),
-  FINALE_AIM = new THREE.Vector3(0, 1.7, 0);
+  FINALE_AIM = new THREE.Vector3(-0.7, 1.5, 0),
+  FINALE_TALL = 1.7;
 /** 해가 뜬 곳과 비추는 곳(아바타의 발밑에서) */
 const SUN_FROM = new THREE.Vector3(6.5, 13, 5.5),
   SUN_AT = new THREE.Vector3(0, 0, -3);
@@ -140,11 +145,14 @@ export class Stage {
   follow(target: THREE.Vector3, span: number, dt: number, isFinale: boolean) {
     this.time += dt;
     this.shake *= 1 - ease(9, dt);
+    const isWide = this.camera.aspect > 1.2;
     if (isFinale) {
-      this.wantEye.copy(target).add(FINALE_EYE);
+      const far = isWide ? 1 : FINALE_TALL;
+      this.wantEye.copy(FINALE_EYE).multiplyScalar(far).add(target).add(FINALE_AIM);
       this.wantAim.copy(target).add(FINALE_AIM);
-    } else {
-      const side = this.camera.aspect > 1.2 ? WIDE : TALL,
+    } else if (!isWide) this.profile(target, span);
+    else {
+      const side = WIDE,
         raw = span * side.perSpan,
         away = THREE.MathUtils.clamp(raw, side.least, side.most),
         back = away * side.behind,
@@ -165,6 +173,26 @@ export class Stage {
     this.camera.lookAt(this.aim);
     this.sun.position.copy(target).add(SUN_FROM);
     this.sun.target.position.copy(target).add(SUN_AT);
+  }
+
+  // 세운 폰: 아바타 뒤에서 빈 칸의 끝까지가 화면 너비에 꼭 차게 통로 옆으로 물러선다
+  private profile(target: THREE.Vector3, span: number) {
+    const halfAngle = this.camera.fov / 2,
+      halfFov = THREE.MathUtils.degToRad(halfAngle),
+      spread = Math.tan(halfFov) * this.camera.aspect,
+      cos = Math.cos(TALL.behind),
+      skew = spread * Math.sin(TALL.behind),
+      width = TALL.back + span + TALL.front,
+      // 비스듬히 보면 가까운 쪽이 넓게 잡힌다 — 두 끝이 화면의 두 끝에 오는 거리와 보는 자리
+      raw = (width * (cos * cos - skew * skew)) / (2 * cos * spread),
+      away = THREE.MathUtils.clamp(raw, TALL.least, TALL.most),
+      near = (spread * away) / (cos + skew),
+      middle = TALL.back - near,
+      height = away * TALL.rise + TALL.lift,
+      side = away * cos,
+      back = middle + away * Math.sin(TALL.behind);
+    this.wantEye.set(side, height, back).add(target);
+    this.wantAim.set(0, TALL.aimY, middle).add(target);
   }
 
   /** 카메라를 바로 그 자리로(새 날 — 미끄러져 가지 않는다) */

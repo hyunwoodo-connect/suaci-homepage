@@ -1,14 +1,15 @@
 import type { Ground, Kind, Stop } from "./rules";
-import { BAY_HALF, CAR_GAP, DAYS, FIRST_REAR, MAKES, OVER } from "./rules";
+import { CAR_GAP, DAYS, FIRST_REAR, MAKES, OVER } from "./rules";
 
 // 닷새 치 판을 짠다: 날마다 치울 차의 종류·차례와 빈 칸까지의 거리, 비 오는 날이 판마다 다르다.
 // 하루에 미는 거리의 합은 판마다 같다(기록이 운이 아니라 손으로 갈린다)
 
-/** 치울 차 한 대: 종류 · 처음 선 자리(차의 가운데, m) · 빈 칸의 가운데 · 바퀴 턱 · 사이드가 풀려 굴러오나 */
+/** 치울 차 한 대: 종류 · 처음 선 자리(차의 가운데, m) · 빈 칸의 가운데와 너그러움(가운데에서 이만큼 안에 서면 주차) · 바퀴 턱 · 사이드가 풀려 굴러오나 */
 export interface Job {
   kind: Kind;
   from: number;
   bay: number;
+  half: number;
   stop: Stop;
   isRunaway: boolean;
 }
@@ -42,8 +43,8 @@ export function dealWeek(random: () => number): Shift[] {
         stop = day.stops[at] ?? "none",
         // 굴러오는 차는 뒤쪽 차례에만 둔다(첫 차는 손에 닿아 있다)
         isRunaway = at >= kinds.length - day.runaways;
-      jobs.push({ kind, from, bay, stop, isRunaway });
-      rear = bay + BAY_HALF + OVER + make.long / 2 + CAR_GAP;
+      jobs.push({ kind, from, bay, half: day.bay, stop, isRunaway });
+      rear = bay + day.bay + OVER + make.long / 2 + CAR_GAP;
     }
     return { jobs, ground, gate: rear - CAR_GAP };
   });

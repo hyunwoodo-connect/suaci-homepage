@@ -17,7 +17,7 @@ import { scrap, Solid, toyMaterial } from "./solid";
 const SHAPES: Readonly<Record<Kind, { wide: number; tall: number }>> = {
   mini: { wide: 1.3, tall: 1.12 },
   sedan: { wide: 1.46, tall: 1.2 },
-  bus: { wide: 1.7, tall: 1.95 },
+  bus: { wide: 1.6, tall: 1.75 },
 };
 /** 받은 모델의 앞을 -z 로 돌리는 각: 승용차 · 버스 */
 const CAR_TURN = Math.PI / 2,
@@ -31,7 +31,7 @@ const HOP = 4.2,
   GRAVITY = 42,
   DROP_FROM = 8;
 /** 옆 칸으로 굴러 들어가는 시간(초) · 그 가운데 머리를 돌리는 데 쓰는 몫 */
-const SCOOT_SECONDS = 0.8,
+const SCOOT_SECONDS = 0.6,
   SCOOT_TURN = 0.45;
 
 /** 받은 장난감 차 모델(못 받았으면 도형으로 조립한다) */
@@ -44,6 +44,7 @@ export interface CarModels {
 export class Wagon {
   readonly root = new THREE.Group();
   readonly tall: number;
+  readonly wide: number;
   readonly long: number;
   private readonly body = new THREE.Group();
   private readonly face: Lump;
@@ -73,6 +74,7 @@ export class Wagon {
       source = kind === "bus" ? models.bus : models.car,
       turn = kind === "bus" ? BUS_TURN : CAR_TURN;
     this.tall = shape.tall;
+    this.wide = shape.wide;
     this.long = long;
     if (source) {
       const shell = fit(source, { ...shape, long }, turn);
@@ -209,7 +211,7 @@ function buildFace(kind: Kind): Lump {
     long = MAKES[kind].long,
     size = wide * 0.135,
     eyeY = tall + size * 0.35,
-    eyeZ = kind === "bus" ? long / 2 - 0.7 : long * 0.08;
+    eyeZ = kind === "bus" ? 0.6 - long / 2 : long * 0.08;
   const apart = wide * 0.23;
   addEyes(solid, apart, eyeY, eyeZ, size);
   const material = toyMaterial(0.36);

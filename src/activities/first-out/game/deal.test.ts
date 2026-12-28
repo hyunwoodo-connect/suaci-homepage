@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { dealWeek } from "./deal";
-import { BAY_HALF, DAYS, MAKES, OVER } from "./rules";
+import { DAYS, MAKES, OVER } from "./rules";
 
 function seeded(seed: number): () => number {
   let state = seed >>> 0;
@@ -28,7 +28,7 @@ describe("dealWeek", () => {
       for (const [at, job] of shift.jobs.entries()) {
         const next = shift.jobs[at + 1];
         if (!next) continue;
-        const reach = job.bay + BAY_HALF + OVER + MAKES[job.kind].long / 2,
+        const reach = job.bay + job.half + OVER + MAKES[job.kind].long / 2,
           rear = next.from - MAKES[next.kind].long / 2;
         expect(rear).toBeGreaterThan(reach);
       }

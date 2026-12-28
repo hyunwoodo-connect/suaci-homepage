@@ -6,7 +6,7 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import type { Shift } from "./deal";
 import * as C from "./palette";
 import { fit } from "./props";
-import { BAY_HALF, MAKES, STOP_AT } from "./rules";
+import { MAKES, STOP_AT } from "./rules";
 import type { Lump } from "./solid";
 import { drawTexture, scrap, Solid, toyMaterial } from "./solid";
 import type { CarModels } from "./wagons";
@@ -25,6 +25,8 @@ const AISLE = 3.8,
 export const SLOT_X = AISLE / 2 + SLOT_DEEP / 2;
 /** 오르막 날 주차 길의 기울기(라디안) — 길만 기운다(담과 건물은 그대로 선다) */
 const TILT = 0.07;
+/** 카메라가 서는 쪽 빈 마당의 너비(m) */
+const YARD = 34;
 /** 차단기 막대의 길이 · 높이 · 열리는 각 */
 const ARM_X = -AISLE / 2 - 0.3,
   MATE_X = -AISLE / 2 - 0.7,
@@ -129,7 +131,7 @@ export class Lane {
     this.cone.visible = false;
     this.rain.visible = ground.grip < 5;
     for (const job of jobs) {
-      const long = MAKES[job.kind].long + BAY_HALF * 2,
+      const long = MAKES[job.kind].long + job.half * 2,
         bay = buildBay(long);
       bay.position.set(0, 0.03, -job.bay);
       this.bays.push(bay);
@@ -347,6 +349,9 @@ function buildShell(): Lump {
     wallX = wide / 2 + 0.2;
   solid.box([wide, 0.06, whole], C.FLOOR_EDGE, { at: [0, -0.02, middle] }, 0.02);
   solid.box([AISLE, 0.07, whole], C.FLOOR, { at: [0, -0.02, middle] }, 0.02);
+  // 카메라가 서는 이쪽은 넓은 빈 마당이다(세운 폰의 아래쪽을 채운다)
+  const yardX = wide / 2 + YARD / 2;
+  solid.box([YARD, 0.05, whole], C.FLOOR, { at: [yardX, -0.025, middle] }, 0.02);
   for (let s = -LANE_BEHIND + 1; s < LANE_LONG; s += SLOT_PITCH) {
     const z = -s - SLOT_PITCH / 2;
     for (const side of [-1, 1]) {
@@ -468,6 +473,10 @@ function buildArm(): Lump {
     solid.box([0.28, 0.17, 0.14], C.ARM_BAND, { at: [x, 0, 0] }, 0.05);
   }
   solid.ball(0.16, C.ARM_BAND, { at: [0, 0, 0] });
+  // 막대 끝의 둥근 멈춤 표지: 옆의 카메라를 보고 있어, 막대가 내려오는 것이 옆에서도 보인다
+  solid.tube(0.62, 0.62, 0.1, C.ARM_BAND, { at: [ARM_LENGTH, 0, 0], turn: [0, 0, QUARTER] });
+  solid.tube(0.44, 0.44, 0.12, C.ARM, { at: [ARM_LENGTH, 0, 0], turn: [0, 0, QUARTER] });
+  solid.box([0.14, 0.16, 0.56], C.ARM_BAND, { at: [ARM_LENGTH, 0, 0] }, 0.04);
   const material = toyMaterial();
   return solid.mesh(material);
 }

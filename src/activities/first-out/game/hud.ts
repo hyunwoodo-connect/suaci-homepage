@@ -27,6 +27,9 @@ export class Hud {
   private handMove: Animation | null = null;
   private said = "";
   private demo: Demo = null;
+  private readonly goal: HTMLElement;
+  /** 끄는 시연의 길이(px). 자리를 받기 전에는 화면 너비로 어림한다 */
+  private reach: number | null = null;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
     this.frame = new GameFrame(parent, DAYS[0].says, isMuted, on);
@@ -104,6 +107,7 @@ export class Hud {
       fontWeight: "900",
     });
     goal.textContent = "P";
+    this.goal = goal;
     this.hand = add(this.frame.root, "div", {
       position: "absolute",
       left: "20%",
@@ -181,6 +185,23 @@ export class Hud {
     });
   }
 
+  /** 손 그림 시연이 놓일 자리(px): 밀 차(fromX)에서 빈 칸(toX)까지, 그 높이(y) — 손이 차를 잡아 칸까지 끈다 */
+  aim(fromX: number, toX: number, y: number) {
+    const long = toX - fromX,
+      reach = Math.max(48, long),
+      moved = reach - (this.reach ?? -99),
+      { hand, track } = this;
+    if (Math.abs(moved) < 3) return;
+    this.reach = reach;
+    this.goal.style.display = "none";
+    Object.assign(hand.style, { left: `${fromX}px`, top: `${y}px`, bottom: "auto" });
+    Object.assign(track.style, { left: `${fromX}px`, top: `${y - 4}px`, bottom: "auto", width: `${reach}px` }); // prettier-ignore
+    // 자리가 바뀌면 시연을 새 길이로 다시 튼다
+    const playing = this.demo;
+    this.demo = null;
+    this.show(playing);
+  }
+
   /** 손 그림 시연을 켜고 끈다 */
   show(demo: Demo) {
     if (demo === this.demo) return;
@@ -192,7 +213,7 @@ export class Hud {
     this.hand.style.opacity = demo && REDUCED_MOTION ? "0.95" : "0";
     this.track.style.opacity = demo === "drag" && REDUCED_MOTION ? "0.9" : "0";
     if (!demo || REDUCED_MOTION) return;
-    const reach = this.frame.root.clientWidth * 0.6,
+    const reach = this.reach ?? this.frame.root.clientWidth * 0.6,
       far = demo === "pull" ? -reach * 0.35 : reach,
       from = demo === "pull" ? reach * 0.6 : 0,
       to = from + far,
