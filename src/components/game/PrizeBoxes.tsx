@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import Image from "next/image";
 
 import { closetLabels } from "@/lib/avatar/closet-labels";
@@ -23,6 +24,8 @@ import { usePrizePicture } from "./usePrizePicture";
 
 /** 박스를 흔드는 시간(ms) — 그다음 펑 터지며 나온 것이 보인다 */
 export const SHAKE_MS = 700;
+/** 새 장면이 뜬 뒤 이만큼은 손가락을 받지 않는다 — 게임을 깨며 두드리던 손이 상자·기록을 그대로 지나치지 않게 */
+export const SETTLE_MS = 900;
 
 /** 끝 화면의 한 묶음 — 세운 화면에서는 풀려서 부모의 한 줄에 쌓이고, 낮은 화면에서는 반쪽 기둥이 된다 */
 const RESULT_HALF =
@@ -79,6 +82,24 @@ export default function PrizeBoxes({
     return () => clearTimeout(timer);
   }, [isShaking]);
 
+  // 장면이 바뀐 직후에 시작된 누름은 버린다(키보드는 그대로 받는다)
+  const scene = step.at === "open" ? `open-${step.index}-${step.isPopped}` : step.at;
+  const shownAt = useRef(0);
+  const isStrayTap = useRef(false);
+  useEffect(() => {
+    shownAt.current = performance.now();
+  }, [scene]);
+  const notePress = () => {
+    const sinceShown = performance.now() - shownAt.current;
+    isStrayTap.current = sinceShown < SETTLE_MS;
+  };
+  const dropStrayTap = (event: MouseEvent) => {
+    if (!isStrayTap.current) return;
+    isStrayTap.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   const openBox = (index: number) => setStep({ at: "open", index, isPopped: false });
   const goNext = (index: number) => {
     const next = index + 1;
@@ -92,6 +113,8 @@ export default function PrizeBoxes({
       aria-modal="true"
       aria-labelledby={titleId}
       className="fixed inset-0 z-50 overflow-hidden select-none"
+      onPointerDownCapture={notePress}
+      onClickCapture={dropStrayTap}
     >
       {step.at === "clear" ? (
         <ClearScene titleId={titleId} count={prizes.length} onOpen={() => openBox(0)} />

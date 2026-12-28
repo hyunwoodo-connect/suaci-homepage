@@ -11,7 +11,7 @@ vi.mock("@/lib/avatar/bundle", () => ({
   avatarAssetUrl: () => null,
 }));
 
-import PrizeBoxes, { SHAKE_MS } from "./PrizeBoxes";
+import PrizeBoxes, { SETTLE_MS, SHAKE_MS } from "./PrizeBoxes";
 
 const ITEM: BoxPrize = { kind: "item", item: "board" };
 const BONUS: BoxPrize = { kind: "points", points: 5 };
@@ -45,6 +45,20 @@ afterEach(() => {
 });
 
 describe("PrizeBoxes", () => {
+  it("장면이 뜬 직후에 시작된 누름 → 버린다, 잠깐 뒤의 누름은 받는다", () => {
+    mount([ITEM]);
+    const box = screen.getByRole("button", { name: "랜덤박스 1 열기" });
+    fireEvent.pointerDown(box);
+    fireEvent.click(box);
+    const early = screen.queryByRole("button", { name: "다음" });
+    act(() => {
+      vi.advanceTimersByTime(SETTLE_MS);
+    });
+    fireEvent.pointerDown(box);
+    fireEvent.click(box);
+    expect([early, !!screen.getByRole("button", { name: "다음" })]).toEqual([null, true]);
+  });
+
   it("처음 → clear! 와 박스 수만큼의 박스", () => {
     mount([ITEM, BONUS]);
     expect([
