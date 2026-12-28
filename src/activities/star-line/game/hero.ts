@@ -31,13 +31,13 @@ export interface HeroFrame {
   aim: HeroAim | null;
 }
 
-/** 앉은 몸의 크기 */
-const BODY_SCALE = 1.15;
-/** 앉았을 때·누웠을 때 몸 가운데의 높이(몸의 단위), 먼 별을 짚을 때 엉덩이가 뜨는 높이, 누울 때 몸이 발 쪽으로 밀리는 거리 */
-const SIT_Y = 0.3,
+/** 선 몸의 크기 */
+const BODY_SCALE = 0.9;
+/** 섰을 때·누웠을 때 몸 가운데의 높이(몸의 단위), 먼 별을 짚을 때 엉덩이가 뜨는 높이, 누울 때 몸이 발 쪽으로 밀리는 거리 */
+const SIT_Y = 0.62,
   LIE_Y = 0.2,
   RISE_Y = 0.12,
-  LIE_SLIDE = 0.42;
+  LIE_SLIDE = 0.12;
 /** 앉은 몸이 보는 쪽(크기): 옆에서 카메라 쪽으로 조금 돌아앉아 얼굴이 보인다. 세로 화면은 화면 왼쪽을 본다 — 지팡이를 든
  * 오른팔이 카메라에서 먼 쪽이라 머리 위의 별을 짚어도 얼굴을 안 가린다. 눕힌 화면은 별이 뜨는 오른쪽을 본다 */
 const YAW = 1.13;
@@ -67,8 +67,6 @@ const TIP_ALONG = 0.76;
 const SWING_SECONDS = 0.34,
   SWING_ARM = 0.7,
   SWING_WAND = 1.1;
-/** 앉았을 때 무릎을 세워 굽히는 각(라디안) — 발바닥이 카메라를 보지 않고 돗자리를 딛는다 */
-const KNEE_BEND = 0.8;
 /** 지팡이를 떨어뜨릴 뻔하는 시간(초)과 손에서 뜨는 높이(m) */
 const FUMBLE_SECONDS = 0.5,
   FUMBLE_HOP = 0.3;
@@ -166,11 +164,11 @@ const SLEEP: Partial<Pose> = {
   lean: 0,
   nod: 0,
   look: 0,
-  armDown: -0.3,
+  armDown: -0.85,
   armBack: 0,
   elbowUp: 0,
   elbowFront: 0,
-  offDown: -0.3,
+  offDown: -0.85,
   offBack: 0,
   offElbowUp: 0,
   offElbowFront: 0,
@@ -406,8 +404,9 @@ export class Hero {
     tilt.position.set(0, height, slide);
     tilt.rotation.set(fall, 0, 0);
     const hipSide = pose.side * leftDir;
-    poseBone(rig, "Hips", pose.lean, hipSide);
-    const spineLean = pose.lean * 0.4 + breath,
+    // 서 있다: 허리 위만 젖힌다(엉덩이를 젖히면 다리째 넘어간다)
+    poseBone(rig, "Hips", 0, hipSide);
+    const spineLean = pose.lean * 0.9 + breath,
       spineSide = hipSide * 0.6;
     poseBone(rig, "Spine01", spineLean, spineSide);
     poseBone(rig, "neck", 0, 0);
@@ -418,13 +417,13 @@ export class Hero {
     // 다리는 앞으로 뻗는다(누우면 펴서 벌린다). 지팡이를 번쩍 들 때는 발끝을 까딱인다
     const kickPhase = time * 11,
       kick = act === "cheer" ? Math.sin(kickPhase) * 0.18 : 0,
-      thigh = (Math.PI / 2 - pose.lean + pose.legs) * (1 - pose.lie),
-      spread = (0.14 + 0.3 * pose.lie) * leftDir;
+      thigh = pose.legs * 0.25 * (1 - pose.lie),
+      spread = (0.06 + 0.42 * pose.lie) * leftDir;
     const leftThigh = thigh + kick,
       rightThigh = thigh - kick;
     poseBone(rig, "LeftUpLeg", leftThigh, spread);
     poseBone(rig, "RightUpLeg", rightThigh, -spread);
-    const knee = -0.12 - KNEE_BEND * (1 - pose.lie);
+    const knee = -0.06;
     poseBone(rig, "LeftLeg", knee, 0);
     poseBone(rig, "RightLeg", knee, 0);
     poseBone(rig, "LeftFoot", 0.1, 0);

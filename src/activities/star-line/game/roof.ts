@@ -201,8 +201,9 @@ function buildProps(): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
     const stripeX = x + i * 0.46;
     solid.box([0.14, 0.045, 1.7], MAT_STRIPE, { at: [stripeX, 0.022, z] }, 0.015);
   }
-  const cushionX = x + 0.15,
-    cushionZ = z + 0.62;
+  // 방석은 서 있는 발 옆에 둔다(발밑에 두면 신발과 겹친다)
+  const cushionX = x - 0.78,
+    cushionZ = z + 0.3;
   solid.box([0.5, 0.12, 0.36], CUSHION, { at: [cushionX, 0.1, cushionZ] }, 0.06);
   const bowlX = x - 0.78,
     bowlZ = z - 0.5;
