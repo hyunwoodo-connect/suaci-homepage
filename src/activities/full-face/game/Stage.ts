@@ -1,0 +1,470 @@
+import type { FaceData } from "./faceData";
+import type { Makeup } from "./Makeup";
+import type { Painter, Style } from "./painter";
+import { studioLight } from "./painter";
+import { sheet } from "./paper";
+import type { ZoneName } from "./products";
+import type { Preset, View } from "./view";
+import { clampView, presetViews } from "./view";
+import type { FaceArt } from "./zones";
+import { HALF_H, HALF_W, LAYER_W, isInZone } from "./zones";
+
+// 얼굴이 보이는 무대. 한 손가락은 바르고, 두 손가락은 벌려서 키우고 끌어서 옮긴다.
+// 화면 아래는 화장대가 덮으므로 얼굴은 그 위 칸에만 그린다
+
+/** 무대가 알리는 것 */
+export interface StageEvents {
+  /** 획 하나가 끝났다(바른 양이 달라졌을 수 있다) */
+  onStroke(): void;
+  /** 처음으로 얼굴에 손을 댔다 */
+  onFirstTouch(): void;
+}
+
+/** 화면 배율의 위(폰의 3배 화면은 층을 그리기에 너무 크다) */
+const MAX_PIXEL_RATIO = 2;
+/** 이만큼(px) 안 움직이고 뗐으면 톡 누른 것 */
+const TAP_SLOP = 6;
+/** 자리를 비추는 시간(ms)과 밝기 */
+const HINT_MS = 700,
+  HINT_ALPHA = 0.42;
+/** 얼굴 전체가 자리인 제품은 비추지 않는다(얼굴이 통째로 번쩍인다) */
+const QUIET_ZONES: readonly ZoneName[] = ["skin", "glow", "any"];
+/** 반짝이가 숨 쉬는 동안 다시 그리는 간격(ms) */
+const TWINKLE_FRAME_MS = 70;
+/** 돋보기: 지름(px)과 키우는 배율 */
+const LOUPE = 112,
+  LOUPE_ZOOM = 2;
+/** 화면이 옮겨 가는 빠르기(프레임마다 남은 거리의 몇 분의 일) */
+const GLIDE = 0.24;
+/** 휠 한 칸에 키우는 정도 */
+const WHEEL_ZOOM = 0.0015;
+const FULL_TURN = Math.PI * 2;
+/** 완성 사진의 너비(px) */
+const PHOTO_W = 900;
+
+interface Finger {
+  x: number;
+  y: number;
+}
+
+interface Pinch {
+  distance: number;
+  width: number;
+  anchorX: number;
+  anchorY: number;
+}
+
+/** 얼굴 무대 */
+export class Stage {
+  /** 머리 모양과 렌즈 */
+  style: Style = { hair: null, lens: null };
+  /** 민낯 보기(누르고 있는 동안) */
+  isBare = false;
+  /** 잠그면 손가락을 받지 않는다(끝 화면) */
+  isLocked = false;
+  /** 지금 잡힌 자리(손으로 옮겼으면 free) */
+  preset: Preset | "free" = "full";
+
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly loupe: HTMLCanvasElement;
+  private readonly loupeCtx: CanvasRenderingContext2D;
+  private readonly hintPaper = sheet(HALF_W, HALF_H);
+  private readonly fingers = new Map<number, Finger>();
+  private readonly cleanups: (() => void)[] = [];
+  private view: View = { x: 0, y: 0, w: LAYER_W, h: LAYER_W };
+  private target: View = this.view;
+  private trayHeight = 0;
+  private pixelRatio = 1;
+  private pinch: Pinch | null = null;
+  private stroke: { startX: number; startY: number; hasMoved: boolean } | null = null;
+  private hintUntil = 0;
+  private isDirty = true;
+  private hasTouched = false;
+  private lastTwinkle = 0;
+  private frame = 0;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    parent: HTMLElement,
+    private readonly face: FaceData,
+    private readonly art: FaceArt,
+    private readonly makeup: Makeup,
+    private readonly painter: Painter,
+    private readonly on: StageEvents,
+  ) {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("2d canvas unavailable");
+    this.ctx = ctx;
+    this.loupe = document.createElement("canvas");
+    Object.assign(this.loupe.style, {
+      position: "absolute",
+      top: "calc(68px + env(safe-area-inset-top))",
+      left: "12px",
+      width: `${LOUPE}px`,
+      height: `${LOUPE}px`,
+      borderRadius: "50%",
+      border: "3px solid #fff",
+      boxShadow: "0 6px 20px rgba(0,0,0,.28)",
+      pointerEvents: "none",
+      display: "none",
+    });
+    parent.append(this.loupe);
+    const loupeCtx = this.loupe.getContext("2d");
+    if (!loupeCtx) throw new Error("2d canvas unavailable");
+    this.loupeCtx = loupeCtx;
+    this.listen();
+    this.resize();
+    this.frame = requestAnimationFrame(this.tick);
+  }
+
+  /** 화장대의 높이(px)를 알린다 — 얼굴은 그 위에만 그린다 */
+  setTrayHeight(height: number) {
+    this.trayHeight = height;
+    this.resize();
+  }
+
+  /** 미리 잡아 둔 자리로 옮겨 간다 */
+  goTo(preset: Preset) {
+    this.preset = preset;
+    this.target = presetViews(this.face, this.aspect)[preset];
+    this.isDirty = true;
+  }
+
+  /** 그 자리를 잠깐 비춘다(얼굴 전체가 자리면 비추지 않는다) */
+  hint(zone: ZoneName) {
+    if (QUIET_ZONES.includes(zone)) return;
+    const { ctx } = this.hintPaper;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, HALF_W, HALF_H);
+    ctx.drawImage(this.art.zones[zone], 0, 0, HALF_W, HALF_H);
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, HALF_W, HALF_H);
+    this.hintUntil = performance.now() + HINT_MS;
+    this.isDirty = true;
+  }
+
+  /** 지금 긋는 중인가 — 그동안은 화장대의 단추를 받지 않는다 */
+  get isPainting(): boolean {
+    return this.stroke !== null;
+  }
+
+  /** 새 판: 다음 첫 손길을 다시 알린다 */
+  rearm() {
+    this.hasTouched = false;
+  }
+
+  /** 다시 그리게 한다 */
+  refresh() {
+    this.isDirty = true;
+  }
+
+  /** 완성 사진: 얼굴 전체를 조명 아래에서(isBare 면 민낯 그대로) */
+  photo(isBare: boolean): HTMLCanvasElement {
+    const aspect = 4 / 3,
+      height = PHOTO_W * aspect,
+      paper = sheet(PHOTO_W, height),
+      view = presetViews(this.face, aspect).full,
+      now = performance.now();
+    this.painter.draw(paper.ctx, PHOTO_W, height, view, this.style, isBare, now);
+    if (!isBare) studioLight(paper.ctx, PHOTO_W, height);
+    return paper.canvas;
+  }
+
+  /** 치운다 */
+  dispose() {
+    cancelAnimationFrame(this.frame);
+    for (const cleanup of this.cleanups) cleanup();
+    this.loupe.remove();
+  }
+
+  /* ─── 내부 ─────────────────────────── */
+
+  private get stageHeight(): number {
+    const height = this.canvas.clientHeight - this.trayHeight;
+    return Math.max(120, height);
+  }
+
+  private get aspect(): number {
+    const width = Math.max(1, this.canvas.clientWidth);
+    return this.stageHeight / width;
+  }
+
+  private listen() {
+    const { canvas } = this;
+    const bind = <K extends keyof HTMLElementEventMap>(
+      type: K,
+      run: (event: HTMLElementEventMap[K]) => void,
+      options?: AddEventListenerOptions,
+    ) => {
+      canvas.addEventListener(type, run, options);
+      this.cleanups.push(() => canvas.removeEventListener(type, run));
+    };
+    bind("pointerdown", this.down);
+    bind("pointermove", this.move);
+    bind("pointerup", this.up);
+    bind("pointercancel", this.cancel);
+    bind("wheel", this.wheel, { passive: false });
+    const resize = () => this.resize();
+    window.addEventListener("resize", resize);
+    this.cleanups.push(() => window.removeEventListener("resize", resize));
+  }
+
+  private resize() {
+    const { canvas } = this,
+      ratio = window.devicePixelRatio || 1;
+    this.pixelRatio = Math.min(MAX_PIXEL_RATIO, ratio);
+    const wide = canvas.clientWidth * this.pixelRatio,
+      tall = canvas.clientHeight * this.pixelRatio;
+    canvas.width = Math.round(wide);
+    canvas.height = Math.round(tall);
+    this.loupe.width = LOUPE * this.pixelRatio;
+    this.loupe.height = LOUPE * this.pixelRatio;
+    const views = presetViews(this.face, this.aspect);
+    const next =
+      this.preset === "free"
+        ? clampView(this.view.x, this.view.y, this.view.w, this.aspect)
+        : views[this.preset];
+    this.view = next;
+    this.target = next;
+    this.isDirty = true;
+  }
+
+  // 화면의 점 → 층 좌표
+  private toLayer(event: PointerEvent | WheelEvent): Finger {
+    const box = this.canvas.getBoundingClientRect(),
+      shareX = (event.clientX - box.left) / box.width,
+      shareY = (event.clientY - box.top) / this.stageHeight;
+    return { x: this.view.x + shareX * this.view.w, y: this.view.y + shareY * this.view.h };
+  }
+
+  private readonly down = (event: PointerEvent) => {
+    if (this.isLocked) return;
+    this.canvas.setPointerCapture(event.pointerId);
+    this.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (this.fingers.size === 2) {
+      // 두 번째 손가락이 닿았다: 방금 시작한 획은 물리고 화면을 잡는다
+      if (this.stroke) {
+        this.makeup.cancel();
+        this.stroke = null;
+        this.showLoupe(false);
+        this.isDirty = true;
+        this.on.onStroke();
+      }
+      this.startPinch();
+      return;
+    }
+    if (this.fingers.size > 2) return;
+    const spot = this.toLayer(event);
+    if (!this.hasTouched) {
+      this.hasTouched = true;
+      this.on.onFirstTouch();
+    }
+    const { product, tool } = this.makeup;
+    if (tool === "apply" && !isInZone(this.art, product.zone, spot.x, spot.y)) {
+      this.hint(product.zone);
+    }
+    this.makeup.begin();
+    this.stroke = { startX: event.clientX, startY: event.clientY, hasMoved: false };
+    this.showLoupe(true);
+    this.drawLoupe(spot);
+  };
+
+  private readonly move = (event: PointerEvent) => {
+    const finger = this.fingers.get(event.pointerId);
+    if (!finger) return;
+    finger.x = event.clientX;
+    finger.y = event.clientY;
+    if (this.pinch && this.fingers.size >= 2) {
+      this.followPinch();
+      return;
+    }
+    const stroke = this.stroke;
+    if (!stroke || this.isLocked) return;
+    const dx = event.clientX - stroke.startX,
+      dy = event.clientY - stroke.startY,
+      travelled = Math.hypot(dx, dy);
+    if (!stroke.hasMoved && travelled < TAP_SLOP) return;
+    stroke.hasMoved = true;
+    // 브라우저가 한 프레임에 묶어 준 점들을 다 긋는다(빠른 손이 각지지 않게)
+    const batch = event.getCoalescedEvents?.() ?? [],
+      points = batch.length > 0 ? batch : [event];
+    let last = this.toLayer(event);
+    for (const point of points) {
+      last = this.toLayer(point);
+      this.makeup.strokeTo(last.x, last.y);
+    }
+    this.drawLoupe(last);
+    this.isDirty = true;
+  };
+
+  private readonly up = (event: PointerEvent) => {
+    if (!this.fingers.delete(event.pointerId)) return;
+    if (this.fingers.size < 2) this.pinch = null;
+    const stroke = this.stroke;
+    if (!stroke || this.fingers.size > 0) return;
+    if (!stroke.hasMoved) {
+      const spot = this.toLayer(event);
+      this.makeup.tap(spot.x, spot.y);
+    }
+    this.makeup.end();
+    this.stroke = null;
+    this.showLoupe(false);
+    this.isDirty = true;
+    this.on.onStroke();
+  };
+
+  // 브라우저가 손가락을 거둬 갔다(손바닥·시스템 손짓): 하던 획은 물린다
+  private readonly cancel = (event: PointerEvent) => {
+    if (!this.fingers.delete(event.pointerId)) return;
+    if (this.fingers.size < 2) this.pinch = null;
+    if (!this.stroke) return;
+    this.makeup.cancel();
+    this.stroke = null;
+    this.showLoupe(false);
+    this.isDirty = true;
+    this.on.onStroke();
+  };
+
+  private readonly wheel = (event: WheelEvent) => {
+    if (this.isLocked) return;
+    event.preventDefault();
+    const spot = this.toLayer(event),
+      shareX = (spot.x - this.view.x) / this.view.w,
+      shareY = (spot.y - this.view.y) / this.view.h,
+      turn = event.deltaY * WHEEL_ZOOM,
+      grow = Math.exp(turn),
+      width = this.view.w * grow;
+    this.freeView(spot, shareX, shareY, width);
+  };
+
+  private startPinch() {
+    const [first, second] = [...this.fingers.values()];
+    const middle = this.middleOf(first, second),
+      dx = first.x - second.x,
+      dy = first.y - second.y;
+    this.pinch = {
+      distance: Math.hypot(dx, dy),
+      width: this.view.w,
+      anchorX: this.view.x + middle.shareX * this.view.w,
+      anchorY: this.view.y + middle.shareY * this.view.h,
+    };
+  }
+
+  private followPinch() {
+    const pinch = this.pinch;
+    if (!pinch) return;
+    const [first, second] = [...this.fingers.values()];
+    const middle = this.middleOf(first, second),
+      dx = first.x - second.x,
+      dy = first.y - second.y,
+      distance = Math.hypot(dx, dy),
+      spread = Math.max(1, distance),
+      width = (pinch.width * pinch.distance) / spread,
+      anchor = { x: pinch.anchorX, y: pinch.anchorY };
+    this.freeView(anchor, middle.shareX, middle.shareY, width);
+  }
+
+  // 두 손가락의 가운데가 무대의 어디쯤인가(0~1)
+  private middleOf(first: Finger, second: Finger): { shareX: number; shareY: number } {
+    const box = this.canvas.getBoundingClientRect(),
+      x = (first.x + second.x) / 2 - box.left,
+      y = (first.y + second.y) / 2 - box.top;
+    return { shareX: x / box.width, shareY: y / this.stageHeight };
+  }
+
+  // 층의 점 anchor 가 무대의 (shareX, shareY) 에 오게, 너비 width 로 본다
+  private freeView(anchor: Finger, shareX: number, shareY: number, width: number) {
+    const sized = clampView(0, 0, width, this.aspect),
+      left = anchor.x - shareX * sized.w,
+      top = anchor.y - shareY * sized.h;
+    this.view = clampView(left, top, sized.w, this.aspect);
+    this.target = this.view;
+    this.preset = "free";
+    this.isDirty = true;
+  }
+
+  private showLoupe(isShown: boolean) {
+    this.loupe.style.display = isShown ? "block" : "none";
+  }
+
+  // 돋보기: 손가락에 가려진 자리를 키워 보여 준다. 손가락이 그 밑에 오면 반대쪽 구석으로 비킨다
+  private drawLoupe(spot: Finger) {
+    const { loupeCtx: ctx, view } = this,
+      size = this.loupe.width,
+      shareX = (spot.x - view.x) / view.w,
+      isLeft = shareX > 0.5;
+    this.loupe.style.left = isLeft ? "12px" : "";
+    this.loupe.style.right = isLeft ? "" : "12px";
+    const span = (view.w * LOUPE) / this.canvas.clientWidth / LOUPE_ZOOM,
+      half = span / 2,
+      around: View = { x: spot.x - half, y: spot.y - half, w: span, h: span },
+      now = performance.now();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.painter.draw(ctx, size, size, around, this.style, false, now);
+    const center = size / 2,
+      ring = (this.makeup.radius / span) * size;
+    ctx.strokeStyle = "rgba(255,255,255,.9)";
+    ctx.lineWidth = 2 * this.pixelRatio;
+    ctx.beginPath();
+    ctx.arc(center, center, ring, 0, FULL_TURN);
+    ctx.stroke();
+  }
+
+  private readonly tick = (now: number) => {
+    this.frame = requestAnimationFrame(this.tick);
+    this.glide();
+    const isTwinkling =
+        this.makeup.has.glitter === true && now - this.lastTwinkle > TWINKLE_FRAME_MS,
+      isHinting = now < this.hintUntil;
+    if (!this.isDirty && !isTwinkling && !isHinting) return;
+    this.isDirty = false;
+    this.lastTwinkle = now;
+    this.draw(now);
+  };
+
+  // 미리 잡아 둔 자리로 부드럽게 옮겨 간다
+  private glide() {
+    const { view, target } = this;
+    if (view === target) return;
+    const dx = target.x - view.x,
+      dy = target.y - view.y,
+      dw = target.w - view.w,
+      gap = Math.abs(dx) + Math.abs(dy) + Math.abs(dw);
+    if (gap < 0.5) {
+      this.view = target;
+    } else {
+      const step = (from: number, to: number) => from + (to - from) * GLIDE;
+      const w = step(view.w, target.w);
+      this.view = { x: step(view.x, target.x), y: step(view.y, target.y), w, h: w * this.aspect };
+    }
+    this.isDirty = true;
+  }
+
+  private draw(now: number) {
+    const { ctx, canvas, view } = this,
+      width = canvas.width,
+      tall = this.stageHeight * this.pixelRatio,
+      height = Math.round(tall);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.painter.draw(ctx, width, height, view, this.style, this.isBare, now);
+    const left = this.hintUntil - now;
+    if (left <= 0 || this.isBare) return;
+    // 자리 비추기: 켜졌다가 스르르 꺼진다
+    const fade = left / HINT_MS;
+    const swell = fade * Math.PI;
+    ctx.globalAlpha = HINT_ALPHA * Math.sin(swell);
+    ctx.drawImage(
+      this.hintPaper.canvas,
+      view.x / 2,
+      view.y / 2,
+      view.w / 2,
+      view.h / 2,
+      0,
+      0,
+      width,
+      height,
+    );
+    ctx.globalAlpha = 1;
+  }
+}
