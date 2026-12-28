@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
 
+import { sway, wrapAngle } from "./fit";
 import * as C from "./palette";
 import type { Dir } from "./room";
 import { stride } from "./room";
@@ -30,6 +31,9 @@ export interface BotFrame {
 
 /** 꿀꺽 부풀었다 돌아오는 시간(초) */
 export const GULP_SECONDS = 0.22;
+
+/** 몸의 크기(지름이 한 칸에 가깝게) */
+const SIZE = 1.18;
 
 /** 청소기 */
 export class Bot {
@@ -80,14 +84,18 @@ export class Bot {
   update({ dt, time, x, z, facing, gulp, isStunned, isTurbo, sleep }: BotFrame) {
     const [dx, dz] = stride(facing),
       want = Math.atan2(dx, dz),
-      turn = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
+      gap = want - this.yaw,
+      turn = wrapAngle(gap);
     this.yaw += turn * ease(18, dt);
-    const dizzy = isStunned ? Math.sin(time * 40) * 0.12 : 0,
-      breath = Math.sin(time * 2.2) * 0.03 * sleep,
-      wide = 1 + gulp * 0.2 + breath,
-      tall = 1 - gulp * 0.12 + breath;
+    const shiver = sway(time, 40) * 0.12,
+      dizzy = isStunned ? shiver : 0,
+      breath = sway(time, 2.2) * 0.03 * sleep,
+      spin = this.yaw + dizzy,
+      lean = dizzy * 0.5,
+      wide = SIZE * (1 + gulp * 0.2 + breath),
+      tall = SIZE * (1 - gulp * 0.12 + breath);
     this.root.position.set(x, 0, z);
-    this.root.rotation.set(0, this.yaw + dizzy, dizzy * 0.5);
+    this.root.rotation.set(0, spin, lean);
     this.root.scale.set(wide, tall, wide);
     // 깜빡임: 2.6초마다 한 번. 멈칫하면 질끈, 잠들면 감는다
     const blink = time % 2.6 < 0.1 ? 0.15 : 1,
@@ -96,8 +104,10 @@ export class Bot {
     this.stars.visible = isStunned;
     this.stars.rotation.y = time * 9;
     const isLit = isTurbo && time % 0.3 < 0.15;
-    this.siren.material.color.set(isLit ? C.SIREN : C.BOT_LIGHT);
-    this.siren.scale.setScalar(isLit ? 1.5 : 1);
+    const light = isLit ? C.SIREN : C.BOT_LIGHT,
+      size = isLit ? 1.5 : 1;
+    this.siren.material.color.set(light);
+    this.siren.scale.setScalar(size);
   }
 
   /** 비치는 몸의 흐린 정도(시연) */

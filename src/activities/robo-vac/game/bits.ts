@@ -2,10 +2,10 @@ import * as THREE from "three";
 
 import type { Ball } from "./ball";
 import { ballSpot } from "./ball";
-import { worldX, worldZ } from "./fit";
+import { cellX, cellZ, sway, worldX, worldZ } from "./fit";
 import * as C from "./palette";
 import type { Dir } from "./room";
-import { stride, xOf, yOf } from "./room";
+import { stride } from "./room";
 import type { Lump } from "./solid";
 import { Solid, toyMaterial, wordTexture } from "./solid";
 
@@ -27,6 +27,8 @@ const TAKEN_SECONDS = 0.3,
   DROPPED_SECONDS = 0.6;
 /** 다 치운 바닥을 빛의 띠가 훑는 시간(초) */
 const SHINE_SECONDS = 0.7;
+/** 바닥에 눕히는 각 */
+const FLAT = -Math.PI / 2;
 /** 박을 때·양말·공의 한 글자 */
 export type WordKey = "bonk" | "sock" | "bump" | "nap";
 const WORDS: Readonly<Record<WordKey, string>> = { bonk: "쿵", sock: "켁", bump: "통", nap: "z" };
@@ -109,9 +111,9 @@ export class Bits {
       this.spots.push(spot);
     }
     const ball = new Solid();
-    ball.ball(0.3, C.BALL);
-    ball.tube(0.305, 0.305, 0.12, C.BALL_BAND);
-    ball.ball(0.1, C.BALL_BAND, { at: [0, 0.24, 0] });
+    ball.ball(0.38, C.BALL);
+    ball.tube(0.385, 0.385, 0.14, C.BALL_BAND);
+    ball.ball(0.12, C.BALL_BAND, { at: [0, 0.31, 0] });
     this.ball = ball.mesh(this.toy);
     this.ball.visible = false;
     this.arrow = buildArrow();
@@ -121,9 +123,14 @@ export class Bits {
       bump: wordTexture(WORDS.bump, "#ffffff", C.EYE),
       nap: wordTexture(WORDS.nap, "#ffffff", C.DOCK),
     };
-    for (let k = 0; k < WORD_MAX; k += 1) this.words.push({ sprite: this.sprite(null), age: 9 });
-    for (let k = 0; k < SPARK_MAX; k += 1)
-      this.sparks.push({ sprite: this.sprite(this.sparkMap), age: 9 });
+    for (let k = 0; k < WORD_MAX; k += 1) {
+      const sprite = this.sprite(null);
+      this.words.push({ sprite, age: 9 });
+    }
+    for (let k = 0; k < SPARK_MAX; k += 1) {
+      const sprite = this.sprite(this.sparkMap);
+      this.sparks.push({ sprite, age: 9 });
+    }
     const bandShape = new THREE.PlaneGeometry(1, 1),
       bandLook = new THREE.MeshBasicMaterial({
         color: "#ffffff",
@@ -142,8 +149,8 @@ export class Bits {
   suck(cell: number) {
     const item = this.sucked.reduce((oldest, each) => (each.age > oldest.age ? each : oldest));
     item.age = 0;
-    item.x = worldX(xOf(cell));
-    item.z = worldZ(yOf(cell));
+    item.x = cellX(cell);
+    item.z = cellZ(cell);
   }
 
   /** (x, z) 위 height 에서 한 글자가 떠오른다 */
@@ -230,10 +237,13 @@ export class Bits {
         swing = grown * Math.PI,
         size = grown * (1 + Math.sin(swing) * 0.4),
         beat = time * 3 + cell,
-        bob = Math.abs(Math.sin(beat)) * 0.06;
+        hop = Math.sin(beat),
+        height = 0.2 + Math.abs(hop) * 0.06,
+        x = cellX(cell),
+        z = cellZ(cell);
       mesh.visible = grown > 0;
-      mesh.position.set(worldX(xOf(cell)), 0.2 + bob, worldZ(yOf(cell)));
-      mesh.rotation.y = Math.sin(beat * 0.5) * 0.4;
+      mesh.position.set(x, height, z);
+      mesh.rotation.y = sway(beat, 0.5) * 0.4;
       mesh.scale.setScalar(size);
     }
     for (let k = used; k < this.dust.length; k += 1) this.dust[k].visible = false;
@@ -242,8 +252,11 @@ export class Bits {
       const share = item.age / SUCK_SECONDS,
         done = Math.min(1, share);
       item.mesh.visible = share < 1;
-      item.mesh.position.set(item.x + (botX - item.x) * done, 0.2, item.z + (botZ - item.z) * done);
-      item.mesh.scale.setScalar(1 - done * 0.8);
+      const x = item.x + (botX - item.x) * done,
+        z = item.z + (botZ - item.z) * done,
+        size = 1 - done * 0.8;
+      item.mesh.position.set(x, 0.2, z);
+      item.mesh.scale.setScalar(size);
     }
     this.placeSpots(coming, 0, 0.9);
   }
@@ -254,7 +267,9 @@ export class Bits {
       const spot = this.spots[from + k];
       if (!spot) return;
       spot.visible = true;
-      spot.position.set(worldX(xOf(cell)), 0.05, worldZ(yOf(cell)));
+      const x = cellX(cell),
+        z = cellZ(cell);
+      spot.position.set(x, 0.05, z);
       spot.scale.setScalar(size);
     });
     const end = from === 0 ? 10 : this.spots.length;
@@ -269,12 +284,14 @@ export class Bits {
       if (!mesh) return;
       used += 1;
       mesh.visible = true;
-      mesh.position.set(worldX(xOf(cell)), lift, worldZ(yOf(cell)));
+      const x = cellX(cell),
+        z = cellZ(cell);
+      mesh.position.set(x, lift, z);
       mesh.rotation.y = cell * 1.7;
     };
     for (const cell of socks) put(cell, 0);
     // 떨어지려는 양말은 그 자리 위에 떠서 까딱거린다 — 청소기가 멀어지면 놓인다
-    const hover = 1 + Math.sin(time * 7) * 0.12;
+    const hover = 1 + sway(time, 7) * 0.12;
     for (const cell of dropping) put(cell, hover);
     for (let k = used; k < this.socks.length; k += 1) this.socks[k].visible = false;
     this.placeSpots(dropping, 10, 1.6);
@@ -289,9 +306,13 @@ export class Bits {
       grown = Math.min(1, since),
       swing = grown * Math.PI,
       size = grown * (1 + Math.sin(swing) * 0.4);
-    this.roll += (ball.speed * dt) / 0.3;
-    this.ball.position.set(worldX(x), 0.3, worldZ(y));
-    this.ball.rotation.set(dz * this.roll, 0, -dx * this.roll);
+    this.roll += (ball.speed * dt) / 0.38;
+    const bx = worldX(x),
+      bz = worldZ(y),
+      pitch = dz * this.roll,
+      bank = -dx * this.roll;
+    this.ball.position.set(bx, 0.38, bz);
+    this.ball.rotation.set(pitch, 0, bank);
     this.ball.scale.setScalar(size);
   }
 
@@ -306,14 +327,19 @@ export class Bits {
     if (dir === null) return;
     const [dx, dz] = stride(dir),
       gone = shown && shown.state !== "held" ? shown.age / lasts : 0,
-      pulse = Math.sin(time * 9) * 0.07,
+      pulse = sway(time, 9) * 0.07,
       // 먹힌 화살표는 그쪽으로 날아가며, 버려진 화살표는 제자리에서 흐려진다. 귀띔은 깜빡인다
       slide = shown?.state === "taken" ? gone * 0.7 : pulse,
       reach = 0.95 + slide,
-      blink = shown ? 1 : 0.55 + Math.sin(time * 6) * 0.35;
-    arrow.position.set(botX + dx * reach, 0.5, botZ + dz * reach);
-    arrow.rotation.set(-Math.PI / 2, 0, Math.atan2(-dx, -dz));
-    arrow.material.color.set(shown?.state === "dropped" ? C.ARROW_DROPPED : C.ARROW);
+      hinting = 0.55 + sway(time, 6) * 0.35,
+      blink = shown ? 1 : hinting,
+      x = botX + dx * reach,
+      z = botZ + dz * reach,
+      heading = Math.atan2(-dx, -dz),
+      color = shown?.state === "dropped" ? C.ARROW_DROPPED : C.ARROW;
+    arrow.position.set(x, 0.5, z);
+    arrow.rotation.set(FLAT, 0, heading);
+    arrow.material.color.set(color);
     arrow.material.opacity = blink * (1 - gone);
   }
 
@@ -321,11 +347,14 @@ export class Bits {
     for (const word of this.words) {
       word.age += dt;
       const share = word.age / WORD_SECONDS,
-        pop = Math.min(1, share * 5);
+        rising = share * 5,
+        pop = Math.min(1, rising),
+        fading = (1 - share) * 3,
+        size = 1.3 * pop;
       word.sprite.visible = share < 1;
       word.sprite.position.y += dt * 1.2;
-      word.sprite.scale.setScalar(1.3 * pop);
-      word.sprite.material.opacity = Math.min(1, (1 - share) * 3);
+      word.sprite.scale.setScalar(size);
+      word.sprite.material.opacity = Math.min(1, fading);
     }
   }
 
@@ -334,9 +363,10 @@ export class Bits {
     for (const spark of this.sparks) {
       spark.age += dt;
       const share = spark.age / SPARK_SECONDS,
-        swing = Math.min(1, share) * Math.PI;
+        swing = Math.min(1, share) * Math.PI,
+        size = Math.sin(swing) * 1.1;
       spark.sprite.visible = share < 1;
-      spark.sprite.scale.setScalar(Math.sin(swing) * 1.1);
+      spark.sprite.scale.setScalar(size);
     }
     if (this.shineAge === null) return;
     const before = this.shineAge / SHINE_SECONDS;
@@ -346,12 +376,17 @@ export class Bits {
     this.band.visible = share < 1;
     this.band.position.z = z;
     this.band.scale.set(9, 2.2, 1);
-    this.band.material.opacity = 0.5 * Math.sin(Math.min(1, share) * Math.PI);
-    const due = Math.floor(share * SPARK_MAX) - Math.floor(before * SPARK_MAX);
+    const swing = Math.min(1, share) * Math.PI,
+      made = share * SPARK_MAX,
+      madeBefore = before * SPARK_MAX,
+      due = Math.floor(made) - Math.floor(madeBefore);
+    this.band.material.opacity = 0.5 * Math.sin(swing);
     for (let k = 0; k < due; k += 1) {
       const spark = this.sparks.reduce((oldest, each) => (each.age > oldest.age ? each : oldest));
       spark.age = 0;
-      spark.sprite.position.set((Math.random() - 0.5) * 8, 0.5, z + Math.random());
+      const x = (Math.random() - 0.5) * 8,
+        depth = z + Math.random();
+      spark.sprite.position.set(x, 0.5, depth);
     }
     if (share >= 1) this.shineAge = null;
   }

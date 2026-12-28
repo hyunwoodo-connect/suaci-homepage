@@ -1,13 +1,28 @@
 import type { BundleAddress, Manifest } from "@/lib/asset-kit/manifest";
 import type { SoundSet } from "@/lib/game-kit/sound";
 
-// 이 게임의 에셋: 소품은 모두 도형으로 조립해서 받을 모델이 없고, 소리만 사이트와 같이 싣는다(public/events/robo-vac)
+// 이 게임의 에셋. 거실의 소품과 짝(양 인형)은 힉스필드에 만들어 둔 장난감 모델을 줄여서 쓴다 —
+// 모두 합쳐 1MB 가 안 되어 사이트와 같이 싣는다(public/events/robo-vac)
 
 /** 에셋 주소: /events/robo-vac/<파일> */
 export const BUNDLE: BundleAddress = { base: "/events", version: "robo-vac" };
 
-/** 받을 소품 모델은 없다 */
-export const MODELS: Manifest = { version: BUNDLE.version, assets: {} };
+/** 소품 모델(bytes 는 받는 동안의 진행 막대에 쓴다) */
+export const MODELS: Manifest = {
+  version: BUNDLE.version,
+  assets: {
+    sofa: { file: "sofa.glb", category: "den", bytes: 46584 },
+    sheep: { file: "sheep.glb", category: "den", bytes: 36116 },
+    macaron: { file: "macaron.glb", category: "den", bytes: 48352 },
+    teapot: { file: "teapot.glb", category: "den", bytes: 48168 },
+    teacup: { file: "teacup.glb", category: "den", bytes: 39728 },
+    flower: { file: "flower.glb", category: "den", bytes: 42860 },
+    mushroom: { file: "mushroom.glb", category: "den", bytes: 49160 },
+    dice: { file: "dice.glb", category: "den", bytes: 71564 },
+    top: { file: "top.glb", category: "den", bytes: 67588 },
+    gift: { file: "gift.glb", category: "den", bytes: 79728 },
+  },
+};
 
 /** 소리의 이름 */
 export type SoundKey = "go" | "eat" | "bonk" | "sock" | "bump" | "tick" | "turbo" | "win";

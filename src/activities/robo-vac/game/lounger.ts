@@ -13,7 +13,7 @@ import type { Dir } from "./room";
 import type { Lump } from "./solid";
 import { Solid, toyMaterial } from "./solid";
 
-// 소파에 앉은 내 아바타: 청소는 청소기가 하고 나는 손가락으로 시킨다. 가만있을 때는 과자를 집어 먹고, 밀면 그쪽으로 팔을 휙 뻗고,
+// 소파에 앉은 내 아바타: 청소는 청소기가 하고 나는 손가락으로 시킨다. 가만있을 때는 다리를 까딱이며 턱을 괴고, 밀면 그쪽으로 팔을 휙 뻗고,
 // 청소기가 박으면 "아이고" 두 손을 볼에 대고, 먼지를 연달아 먹으면 두 팔을 든다. 다 치우면 그대로 소파에 누워 이불을 덮는다
 
 /** 몸짓: 쉬기 · 가리키기 · 아이고 · 좋아하기 */
@@ -48,9 +48,9 @@ interface Pose {
 
 /** 소파에 기대앉아 있다 */
 const REST: Pose = {
-  lean: -0.1,
+  lean: -0.14,
   side: 0,
-  nod: 0.05,
+  nod: -0.32,
   look: 0,
   armDown: 0.5,
   armBack: -0.3,
@@ -61,14 +61,14 @@ const REST: Pose = {
   offElbowUp: 0.2,
   offElbowFront: 0.5,
 };
-/** 과자를 입으로 가져간다 */
-const MUNCH: Partial<Pose> = { offDown: 0.1, offBack: -0.7, offElbowUp: 1.7, nod: 0.12 };
+/** 턱을 괸다 */
+const MUNCH: Partial<Pose> = { offDown: 0.1, offBack: -0.7, offElbowUp: 1.7, nod: -0.05 };
 /** 화면의 쪽마다 가리키는 몸짓 */
 const POINT: Readonly<Record<Dir, Partial<Pose>>> = {
   left: { side: 0.22, look: 0.5, armDown: -0.62, armBack: 0, elbowUp: 0, elbowFront: 0 },
   right: { side: -0.22, look: -0.5, offDown: -0.62, offBack: 0, offElbowUp: 0, offElbowFront: 0 },
   up: { lean: -0.2, nod: -0.25, armDown: -1.4, armBack: 0, elbowUp: 0, elbowFront: 0 },
-  down: { lean: 0.1, nod: 0.12, armDown: -0.45, armBack: -1.25, elbowUp: 0, elbowFront: 0 },
+  down: { lean: 0.05, nod: 0, armDown: -0.45, armBack: -1.25, elbowUp: 0, elbowFront: 0 },
 };
 /** 아이고: 두 손을 볼에 대고 움찔한다 */
 const OUCH: Partial<Pose> = {
@@ -117,8 +117,11 @@ export class Lounger {
     actor.root.scale.setScalar(BODY_SCALE);
     const cover = new Solid();
     cover.box([3.9, 0.9, 2.1], BLANKET, { at: [0, 0, 0] }, 0.4);
-    this.blanket = cover.mesh(toyMaterial(0.9));
-    this.blanket.position.set(1, SEAT_HEIGHT + 0.5, SEAT_Z + 0.2);
+    const wool = toyMaterial(0.9),
+      coverY = SEAT_HEIGHT + 0.5,
+      coverZ = SEAT_Z + 0.2;
+    this.blanket = cover.mesh(wool);
+    this.blanket.position.set(1, coverY, coverZ);
     this.blanket.visible = false;
     this.root.add(actor.root, this.blanket);
     this.update(0, false, 0);
@@ -183,7 +186,7 @@ export class Lounger {
       Object.assign(want, ASLEEP);
       return;
     }
-    // 4초에 한 번 과자를 집어 먹는다
+    // 4초에 한 번 손을 턱에 가져간다
     const isMunching = this.time % 4 > 3;
     if (this.act === "rest" && isMunching) Object.assign(want, MUNCH);
     if (this.act === "point") Object.assign(want, POINT[this.pointing]);
@@ -213,7 +216,8 @@ export class Lounger {
       breathPhase = time * 2.1,
       breath = Math.sin(breathPhase) * 0.025,
       hopPhase = time * 11,
-      hop = Math.abs(Math.sin(hopPhase)) * 0.04 * thrill * upright;
+      hopWave = Math.sin(hopPhase),
+      hop = Math.abs(hopWave) * 0.04 * thrill * upright;
     const { tilt } = this.actor;
     // 앉으면 엉덩이가 소파에 닿는다. 누우면 선 몸 그대로 눕는다
     const seated = SEAT_HEIGHT / BODY_SCALE + 0.27 + hop,

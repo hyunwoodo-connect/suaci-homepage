@@ -22,9 +22,11 @@ const SIDE_TOP = "calc(72px + env(safe-area-inset-top))";
 const TIP_FOOT = "calc(8px + env(safe-area-inset-bottom))";
 /** 끝 화면 위에 얹는 것의 층 — 틀의 끝 화면(2)보다 위 */
 const OVER_ENDING = "3";
+/** 세운 폰에서 시연하는 손가락의 자리: 조작 안내 위 */
+const FINGER_FOOT = "calc(66px + env(safe-area-inset-bottom))";
 /** 시연하는 손가락의 크기와 미는 거리(px) */
 const FINGER = 44,
-  REACH = 34;
+  REACH = 26;
 /** 한 줄이 떠 있는 시간(ms) */
 const LINE_MS = 1500;
 
@@ -99,7 +101,7 @@ export class Hud {
     this.finger = add(this.frame.root, "div", {
       position: "absolute",
       left: "50%",
-      bottom: "calc(48px + env(safe-area-inset-bottom))",
+      bottom: FINGER_FOOT,
       width: `${FINGER}px`,
       height: `${FINGER}px`,
       marginLeft: `${-FINGER / 2}px`,
@@ -156,7 +158,8 @@ export class Hud {
       reach = (demo.slide * 2 - 1) * REACH,
       x = dx * reach,
       y = dy * reach;
-    this.finger.style.opacity = String(demo.fade * 0.85);
+    const shown = demo.fade * 0.85;
+    this.finger.style.opacity = String(shown);
     this.finger.style.transform = `translate(${x}px, ${y}px)`;
   }
 
@@ -192,7 +195,7 @@ export class Hud {
     Object.assign(this.finger.style, {
       left: isTurned ? "auto" : "50%",
       right: isTurned ? "48px" : "auto",
-      bottom: isTurned ? "96px" : "calc(48px + env(safe-area-inset-bottom))",
+      bottom: isTurned ? "96px" : FINGER_FOOT,
     });
     Object.assign(this.frame.tip.style, {
       left: isTurned ? "auto" : "50%",

@@ -11,7 +11,7 @@ import { exposeProbe } from "./debug";
 import { farewell, recapLine, WAVE_LINES } from "./farewell";
 import type { Demo } from "./demo";
 import { demoAt } from "./demo";
-import { toRoom, toScreen } from "./fit";
+import { toRoom } from "./fit";
 import { Homing } from "./homing";
 import { Hud } from "./hud";
 import { makeLayout } from "./layout";
@@ -88,7 +88,8 @@ export class Game {
     private readonly host: GameHost,
   ) {
     const parent = canvas.parentElement ?? document.body;
-    this.hud = new Hud(parent, wasMuted(), {
+    const isMuted = wasMuted();
+    this.hud = new Hud(parent, isMuted, {
       onLeave: () => host.onLeave(),
       onMute: (isMuted) => this.view?.setMuted(isMuted),
     });

@@ -13,11 +13,12 @@ import { WALL } from "./palette";
 /** 내려다보는 각(라디안): 세운 폰·눕힌 화면 */
 const TALL_TILT = 0.8,
   WIDE_TILT = 0.8;
-/** 화각 */
-const FOV = 30;
+/** 화각과, 화면 높이의 절반이 거리 1 에서 차지하는 길이 */
+const FOV = 30,
+  HALF_VIEW = 0.2679;
 /** 틀의 단추·판이 차지하는 위쪽(px), 세운 폰에서 엄지가 미는 아래쪽(px), 옆 여백(px) */
 const HEAD = 74,
-  THUMB = 104,
+  THUMB = 128,
   FOOT = 14,
   SIDE = 6;
 /** 그림자가 드는 네모의 반 크기 */
@@ -101,11 +102,12 @@ export class Stage {
       }
       this.far = far;
       const box = this.boxAt(far, all),
-        reach = far * Math.tan(THREE.MathUtils.degToRad(FOV / 2)),
+        reach = far * HALF_VIEW,
         off = ((box.centerY - middle) * reach) / Math.sin(this.tilt),
         side = box.centerX * reach * this.camera.aspect;
-      if (this.isTurned) this.aim.add(this.spot.set(off, 0, side));
-      else this.aim.add(this.spot.set(side, 0, -off));
+      if (this.isTurned) this.spot.set(off, 0, side);
+      else this.spot.set(side, 0, -off);
+      this.aim.add(this.spot);
     }
     this.place(this.aim, this.far);
   }
@@ -159,8 +161,10 @@ export class Stage {
   private place(at: THREE.Vector3, far: number) {
     const back = Math.cos(this.tilt) * far,
       up = Math.sin(this.tilt) * far;
-    if (this.isTurned) this.camera.position.set(at.x - back, at.y + up, at.z);
-    else this.camera.position.set(at.x, at.y + up, at.z + back);
+    this.camera.position.copy(at);
+    this.camera.position.y += up;
+    if (this.isTurned) this.camera.position.x -= back;
+    else this.camera.position.z += back;
     this.camera.lookAt(at);
     this.camera.updateMatrixWorld();
   }
