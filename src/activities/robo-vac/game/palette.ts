@@ -17,7 +17,7 @@ export const RUG = "#93dcc6",
 export const SOFA = "#ff8fa6",
   SOFA_DARK = "#f0718c",
   CUSHION = "#ffd75e",
-  BLANKET = "#7fb8ff";
+  BLANKET = "#fff1b8";
 /** 청소기: 몸·범퍼·뚜껑·눈·불빛 */
 export const BOT = "#ffcf3d",
   BOT_BUMPER = "#f29a2e",

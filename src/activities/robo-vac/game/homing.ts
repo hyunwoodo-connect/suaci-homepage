@@ -10,7 +10,7 @@ export type Beat = "docked" | "ending" | "finished";
 const HOME_SPEED = 10;
 const HOME_MAX_SECONDS = 1.4;
 /** 누운 뒤 끝 화면까지(초) — 청소기가 잠들고, 다가간 화면에서 소파의 사람이 이불을 덮는 것을 볼 틈 */
-const NAP_SECONDS = 1.9;
+const NAP_SECONDS = 3.1;
 /** 끝 화면이 뜬 뒤 박스까지(초) — 한 줄과 기록, 이번 판의 숫자를 읽을 틈 */
 const READ_SECONDS = 2.8;
 /** 충전대에 눕고 이만큼(초) 뒤에 화면이 소파 쪽으로 다가가기 시작한다 — 잠드는 청소기를 방 전체로 먼저 본다 — 와 다가가는 데 걸리는 시간(초) */

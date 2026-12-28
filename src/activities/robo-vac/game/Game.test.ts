@@ -177,8 +177,8 @@ describe("게임과 틀의 약속", () => {
     swipe("right");
     playToClear();
     expect(recap()?.style.display).toBe("none");
-    // 충전대까지 길어야 1.4초, 누워서 1.9초 뒤에 끝 화면이다
-    for (let k = 0; k < 60 * 3.6; k += 1) frame();
+    // 충전대까지 길어야 1.4초, 누워서 3.1초 뒤에 끝 화면이다
+    for (let k = 0; k < 60 * 4.8; k += 1) frame();
     expect(recap()?.style.display).toBe("block");
     expect(recap()?.textContent).toMatch(/^박음 \d+번 · 양말 \d+짝/);
     for (let k = 0; k < 60 * 3; k += 1) frame();

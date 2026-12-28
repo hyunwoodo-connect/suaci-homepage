@@ -113,8 +113,8 @@ const COVER_FOOT = 0.4,
   COVER_FRONT = 0.05;
 /** 이불의 길이(발치에서 가슴까지)·폭·두께 */
 const COVER_LONG = 2.15,
-  COVER_WIDE = 1.6,
-  COVER_THICK = 1.46;
+  COVER_WIDE = 1.8,
+  COVER_THICK = 1.1;
 
 const AX = new THREE.Vector3(1, 0, 0),
   AY = new THREE.Vector3(0, 1, 0),
@@ -351,7 +351,8 @@ export class Rider {
       x = bed.x + COVER_FOOT,
       y = bed.y - COVER_DROP,
       z = bed.z + COVER_FRONT;
-    cover.visible = this.tucked > 0.05;
+    // 이불은 덮지 않는다 — 둥근 덩어리가 몸 위에 얹혀 공처럼 읽혔다. 소파에 누운 몸이 그대로 보인다
+    cover.visible = false;
     cover.scale.setScalar(shown);
     cover.position.set(x, y, z);
   }

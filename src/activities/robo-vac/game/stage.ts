@@ -17,7 +17,7 @@ const TILT = 0.72;
 const FOLLOW_TALL = 10.5,
   FOLLOW_WIDE = 13;
 /** 따라가는 화면의 가운데가 방 한가운데에서 벗어날 수 있는 거리(칸): 옆벽 바깥은 조금만, 앞뒤로는 소파가 보일 만큼 */
-const REACH_X = COLS / 2 + 1.4,
+const REACH_X = COLS / 2 + 2.4,
   REACH_Z = 5.5;
 /** 따라가는 빠르기(1/초)와 바라보는 높이(탄 사람의 가슴께) */
 const CHASE = 4.5,
