@@ -2,15 +2,32 @@ import type { GameHost } from "@/activities/game";
 import { recordLine, recordText } from "@/lib/game-labels";
 import { GameFrame, recordSeconds } from "@/lib/game-kit/frame";
 import { MUTED_KEY } from "@/lib/game-kit/sound";
-import { LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-import { ENDING_NOTE, LOAD_WORDS, MISSED_WORDS, SWAP_WORD, SWIPE_WORD, TIP } from "./copy";
+import {
+  ENDING_NOTE,
+  LOAD_WORDS,
+  MISSED_WORDS,
+  SIT_WORD,
+  SWAP_WORD,
+  SWIPE_WORD,
+  TIP,
+} from "./copy";
 import type { Probe } from "./debug";
 import { devSeed, exposeProbe } from "./debug";
 import type { SockKind } from "./kinds";
 import { GOAL, seeded } from "./kinds";
-import type { Box, Layout } from "./layout";
-import { cellBox, closingBoxes, isInside, layoutFor, slotBox } from "./layout";
+import type { Box, Layout, Point } from "./layout";
+import {
+  cellBox,
+  closingBoxes,
+  isInside,
+  layoutFor,
+  slotBox,
+  swapArcs,
+  swapBox,
+  swapSwell,
+} from "./layout";
 import {
   paintCard,
   paintCat,
@@ -18,14 +35,18 @@ import {
   paintDrawerFront,
   paintFinger,
   paintHint,
+  paintLoaf,
+  paintMark,
   paintPaw,
   paintRest,
   paintRule,
+  paintSlotGlow,
   paintSock,
+  paintSwapSign,
   paintWord,
 } from "./paint";
 import type { Card, RoundEvent } from "./round";
-import { CAT_LIMIT, Round } from "./round";
+import { CAT_LIMIT, Round, SIT_NUDGES } from "./round";
 
 // 화면: 판정(round)이 알린 일을 도형으로 그리고, 손짓을 판정에 넘긴다. 시계·끝 화면·나가기는 틀의 것(game-kit)을 쓴다
 
@@ -33,16 +54,30 @@ import { CAT_LIMIT, Round } from "./round";
 const FLIP_MS = 130;
 /** 맞춘 켤레가 서랍으로 날아가는 시간(ms) */
 const FLY_MS = 360;
-/** 맞춘 둘을 열린 채로 잠깐 보여 주는 시간(ms) — 맞았다는 것을 눈으로 본 뒤에 날아간다 */
-const LINGER_MS = 150;
+/** 맞춘 둘이 제자리에서 크게 한 번 튕기는 시간(ms) — 맞았다는 것을 눈으로 본 뒤에 날아간다 */
+const POP_MS = 220;
+/** 켤레가 닿은 서랍 칸이 부풀었다 잦아드는 시간(ms) */
+const PUFF_MS = 340;
+/** 손이 묶인 동안 덮인 양말이 흐려지는 정도와, 흐려지고 돌아오는 시간(ms) */
+const DIM = 0.62;
+const DIM_MS = 140;
 /** 말 한 줄이 떠 있는 시간(ms) */
 const WORD_MS = 1300;
 /** 놓쳤을 때 양말이 떠는 시간(ms) */
 const SHAKE_MS = 320;
 /** 놓친 짝이 들썩이는 시간(ms) */
 const HOP_MS = 460;
-/** 고양이가 두 장의 자리를 바꾸는 시간(ms) */
-const SWAP_MS = 520;
+/** 고양이가 자리를 바꾸기 전에 두 장을 짚어 보이는 시간(ms) — 맞춘 켤레가 서랍에 닿을 즈음(SWAP_WAIT_MS 뒤)에 짚기 시작한다 */
+const SWAP_WAIT_MS = 480;
+const POINT_MS = 340;
+/** 고양이가 두 장의 자리를 바꾸는 시간(ms) — 눈이 두 장을 따로 따라갈 수 있는 빠르기 */
+const SWAP_MS = 750;
+/** 움직임을 줄였을 때 바뀐 두 장의 테두리와 화살표가 떠 있는 시간(ms) */
+const SWAP_SIGN_MS = 1000;
+/** 고양이가 양말 위로 뛰어내리고, 비켜서 제자리로 돌아가는 시간(ms) */
+const LEAP_MS = 420;
+/** 깔고 앉은 고양이가 톡 맞아 납작해졌다 돌아오는 시간(ms) */
+const NUDGE_MS = 220;
 /** 고양이 앞발이 서랍까지 뻗는 시간(ms) — 그 뒤에 양말이 끌려 나온다 */
 const PAW_MS = 260;
 /** 고양이가 올 때 규칙 그림(✕ 셋 → 서랍에서 한 켤레)이 떠 있는 시간(ms) */
@@ -50,12 +85,13 @@ const RULE_MS = 3600;
 /** 시작 시연(손가락이 두 장을 톡톡)의 한 바퀴(ms) */
 const DEMO_MS = 1900;
 /** 끝 장면(깬 뒤 ms): 큰 서랍이 가운데로 → 닫힌다 → 눕는다 → 끝 화면 → 랜덤박스 */
-const GROW_AT_MS = 560;
+const GROW_AT_MS = 620;
 const GROW_MS = 380;
 const SHUT_AT_MS = 1050;
 const SHUT_MS = 480;
 const REST_AT_MS = 1600;
 const REST_MS = 460;
+const DOZE_MS = 900;
 const ENDING_AT_MS = 3100;
 const FINISH_AFTER_MS = 2300;
 /** 끝 장면을 눌러 넘길 수 있게 되는 때(깬 뒤 ms) — 마지막 양말을 누르던 손이 그대로 넘기지 않게 */
@@ -71,10 +107,27 @@ interface Look {
   shakeUntil: number;
   /** 놓친 짝으로 들썩이기 시작한 때 */
   hopAt: number;
-  /** 고양이가 옮기는 중이면 떠난 자리와 떠난 때, 휘는 쪽(±1) */
-  slideFrom: Box | null;
-  slideAt: number;
-  bend: number;
+  /** 고양이가 옮기는 중이면 그 움직임 */
+  slide: Slide | null;
+  /** 손이 묶여 흐려진 정도(0..1) */
+  dim: number;
+}
+
+/** 고양이가 옮기는 양말 한 장: 떠난 자리와 떠나는 때, 옆으로 비켜서는 만큼, 띄워서 위로 지나가는 장인가 */
+interface Slide {
+  from: Box;
+  since: number;
+  arc: Point;
+  isLifted: boolean;
+}
+
+/** 양말을 깔고 앉은 고양이: 내려앉기 시작한 때, 더 쳐야 하는 수, 마지막으로 맞은 때, 비켜난 때(아직이면 null) */
+interface Perch {
+  id: number;
+  since: number;
+  left: number;
+  nudgedAt: number;
+  leftAt: number | null;
 }
 
 /** 서랍과 판 사이를 날아가는 양말 */
@@ -96,8 +149,16 @@ export class Game {
   private readonly hideProbe: () => void;
   private readonly looks = new Map<number, Look>();
   private ghosts: Ghost[] = [];
-  /** 방금 맞아 열린 채로 잠깐 남는 양말 */
-  private lingers: { box: Box; kind: SockKind; until: number }[] = [];
+  /** 방금 맞아 제자리에서 튕기는 양말 */
+  private lingers: { box: Box; kind: SockKind; since: number }[] = [];
+  /** 켤레가 닿아 부푸는 서랍 칸과 닿는 때 */
+  private puffs: { slot: number; at: number }[] = [];
+  /** 고양이가 자리를 바꾸는 두 장과 짚기 시작하는 때 */
+  private swapMark: { a: number; b: number; since: number } | null = null;
+  private perch: Perch | null = null;
+  /** 끝 화면 위에 눕는 그림을 이어 그리는 판(끝 화면은 게임 화면을 덮는다) */
+  private readonly restEl: HTMLCanvasElement;
+  private readonly restCtx: CanvasRenderingContext2D | null;
   private round: Round;
   private layout: Layout = layoutFor(1, 1);
   private word: { text: string; since: number } | null = null;
@@ -109,6 +170,8 @@ export class Game {
   private ruleSince = -Infinity;
   /** 고양이 앞발이 뻗기 시작한 때와 닿을 곳(서랍 칸이나 바꾸는 두 장의 사이) */
   private paw: { since: number; to: { x: number; y: number }; ms: number } | null = null;
+  /** 지금 손이 묶여 있나(이번 프레임) */
+  private isHeld = false;
   private isGoalOn = true;
   private startedAt: number | null = null;
   private clearedAt: number | null = null;
@@ -137,6 +200,11 @@ export class Game {
     this.countEl.style.fontSize = "15px";
     this.countEl.style.fontWeight = "600";
     this.frame.pill.prepend(this.countEl);
+    this.restEl = document.createElement("canvas");
+    this.restEl.style.cssText =
+      "position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:none";
+    this.frame.root.append(this.restEl);
+    this.restCtx = this.restEl.getContext("2d");
     this.round = this.newRound();
     this.hideProbe = exposeProbe(() => this.probe());
 
@@ -191,6 +259,10 @@ export class Game {
     this.paw = null;
     this.ghosts = [];
     this.lingers = [];
+    this.puffs = [];
+    this.swapMark = null;
+    this.perch = null;
+    this.restEl.style.display = "none";
     this.looks.clear();
     this.frame.clear();
     this.frame.showTip(true);
@@ -211,9 +283,12 @@ export class Game {
       ratio = Math.min(window.devicePixelRatio || 1, 3);
     const pixelsWide = width * ratio,
       pixelsHigh = height * ratio;
-    canvas.width = Math.round(pixelsWide);
-    canvas.height = Math.round(pixelsHigh);
+    for (const each of [canvas, this.restEl]) {
+      each.width = Math.round(pixelsWide);
+      each.height = Math.round(pixelsHigh);
+    }
     ctx?.setTransform(ratio, 0, 0, ratio, 0, 0);
+    this.restCtx?.setTransform(ratio, 0, 0, ratio, 0, 0);
     this.layout = layoutFor(width, height, SAFE_BOTTOM);
     // 안내 한 줄은 서랍과 양말 사이 띠에 둔다 — 아래에 두면 맨 아랫줄 양말을 가린다
     this.frame.tip.style.bottom = "auto";
@@ -259,34 +334,18 @@ export class Game {
 
   private boxOf(card: Card, now: number): Box {
     const box = cellBox(this.layout, card.cell),
-      look = this.lookOf(card.id),
-      from = look.slideFrom,
-      age = (now - look.slideAt) / SWAP_MS;
-    if (!from || age >= 1 || REDUCED_MOTION) return box;
-    const t = easeInOut(age),
-      halfTurn = t * Math.PI,
-      // 둘이 서로 다른 쪽으로 휘어 지나가 겹치지 않는다
-      arc = Math.sin(halfTurn) * box.w * 0.22 * look.bend;
-    return {
-      x: from.x + (box.x - from.x) * t + arc,
-      y: from.y + (box.y - from.y) * t + arc,
-      w: box.w,
-      h: box.h,
-    };
+      slide = this.lookOf(card.id).slide;
+    if (!slide) return box;
+    if (now < slide.since) return slide.from;
+    const age = (now - slide.since) / SWAP_MS;
+    if (age >= 1 || REDUCED_MOTION) return box;
+    return swapBox(slide.from, box, slide.arc, age);
   }
 
   private lookOf(id: number): Look {
     let look = this.looks.get(id);
     if (!look) {
-      look = {
-        turn: 0,
-        bornAt: -Infinity,
-        shakeUntil: 0,
-        hopAt: -Infinity,
-        slideFrom: null,
-        slideAt: 0,
-        bend: 1,
-      };
+      look = { turn: 0, bornAt: -Infinity, shakeUntil: 0, hopAt: -Infinity, slide: null, dim: 0 };
       this.looks.set(id, look);
     }
     return look;
@@ -306,6 +365,19 @@ export class Game {
         break;
       case "swap":
         this.trade(event.a, event.b, now);
+        break;
+      case "sit":
+        this.perch = {
+          id: event.id,
+          since: now + POP_MS,
+          left: SIT_NUDGES,
+          nudgedAt: -Infinity,
+          leftAt: null,
+        };
+        this.say(SIT_WORD, now);
+        break;
+      case "nudge":
+        this.shoo(event.id, event.left, now);
         break;
       case "blocked":
         this.alertAt = now;
@@ -335,6 +407,8 @@ export class Game {
     this.fly(b, kind, slot, now);
     this.looks.delete(a.id);
     this.looks.delete(b.id);
+    const at = now + POP_MS + FLY_MS;
+    this.puffs.push({ slot, at });
     this.showCount();
   }
 
@@ -346,8 +420,8 @@ export class Game {
   private fly(card: Card, kind: SockKind, slot: number, now: number) {
     const from = cellBox(this.layout, card.cell),
       to = slotBox(this.layout, slot),
-      since = now + LINGER_MS;
-    this.lingers.push({ box: from, kind, until: since });
+      since = now + POP_MS;
+    this.lingers.push({ box: from, kind, since: now });
     this.ghosts.push({ kind, from, to, since, slot });
   }
 
@@ -385,31 +459,48 @@ export class Game {
     this.say(SWIPE_WORD, now);
   }
 
-  // 고양이가 두 장의 자리를 바꾼다: 둘이 서로 휘어 지나가고, 앞발이 그 사이로 나왔다 들어간다
+  // 고양이가 두 장의 자리를 바꾼다: 먼저 두 장을 짚어 보이고, 한 장은 크게 떠서 한쪽으로·다른 장은 반대쪽으로 비켜 지나간다.
+  // 움직임을 줄였으면 두 장이 그 자리에서 바뀌고, 같은 테두리와 양쪽 화살표가 그 사실을 알린다
   private trade(a: number, b: number, now: number) {
     const first = this.round.cards.get(a),
       second = this.round.cards.get(b);
     if (!first || !second) return;
     const toFirst = cellBox(this.layout, first.cell),
       toSecond = cellBox(this.layout, second.cell),
-      since = now + LINGER_MS;
-    this.slide(a, toSecond, since, 1);
-    this.slide(b, toFirst, since, -1);
+      since = now + SWAP_WAIT_MS,
+      moveAt = REDUCED_MOTION ? since : since + POINT_MS,
+      top = this.layout.drawer.y + this.layout.drawer.h,
+      bounds: Box = {
+        x: 0,
+        y: top,
+        w: this.canvas.clientWidth,
+        h: this.canvas.clientHeight - top,
+      },
+      arcs = swapArcs(toSecond, toFirst, bounds);
+    this.lookOf(a).slide = { from: toSecond, since: moveAt, arc: arcs.a, isLifted: true };
+    this.lookOf(b).slide = { from: toFirst, since: moveAt, arc: arcs.b, isLifted: false };
+    this.swapMark = { a, b, since };
+    // 앞발은 짚는 동안에만 두 장 사이로 나왔다 들어간다 — 옮겨 가는 길을 가리지 않는다
     const to = {
       x: (toFirst.x + toSecond.x + toFirst.w) / 2,
       y: (toFirst.y + toSecond.y + toFirst.h) / 2,
     };
-    this.paw = { since, to, ms: SWAP_MS / 2 };
-    this.alertAt = now;
+    this.paw = { since, to, ms: POINT_MS / 2 };
+    this.alertAt = since;
     if (this.swaps === 0) this.say(SWAP_WORD, now);
     this.swaps += 1;
   }
 
-  private slide(id: number, from: Box, since: number, bend: number) {
-    const look = this.lookOf(id);
-    look.slideFrom = from;
-    look.slideAt = since;
-    look.bend = bend;
+  // 깔고 앉은 고양이가 톡 맞았다: 맞을 때마다 조금씩 비켜나고, 다 맞으면 제자리로 돌아간다
+  private shoo(id: number, left: number, now: number) {
+    const perch = this.perch;
+    if (!perch) return;
+    perch.left = left;
+    perch.nudgedAt = now;
+    if (left > 0) return;
+    perch.leftAt = now;
+    // 풀려난 양말이 '여기 있어' 하고 한 번 들썩인다
+    this.lookOf(id).hopAt = now + LEAP_MS / 2;
   }
 
   private say(text: string, now: number) {
@@ -440,6 +531,8 @@ export class Game {
     if (!result || this.isEndingShown) return;
     this.isEndingShown = true;
     this.frame.showEnding(ENDING_NOTE, result.title, 36, result.extra);
+    // 끝 화면이 게임 화면을 덮으므로, 눕는 그림은 그 위의 판에 이어 그린다 — 누운 채로 기록을 본다
+    this.restEl.style.display = "block";
     this.frame.after(finishAfter, () => this.host.onFinished());
   }
 
@@ -462,6 +555,7 @@ export class Game {
       this.frame.setClock(seconds);
     }
     this.draw(now, step);
+    if (this.isEndingShown) this.drawRestOver(now);
   }
 
   private draw(now: number, step: number) {
@@ -474,22 +568,25 @@ export class Game {
       this.drawClosing(ctx, sinceClear);
       return;
     }
-    this.drawDrawer(ctx);
-    if (this.round.isCatHere) this.drawCat(ctx, now);
+    this.drawDrawer(ctx, now);
+    const perch = this.perch,
+      isCatAway = perch !== null && now >= perch.since;
+    if (this.round.isCatHere && !isCatAway) this.drawCat(ctx, now);
+    this.isHeld = this.round.isBlocked(now);
     const cards = [...this.round.cards.values()],
-      moving = cards.filter((card) => this.isSliding(card.id, now)),
-      still = cards.filter((card) => !moving.includes(card));
+      // 짚은 두 장은 맨 위에 그린다 — 띄운 장이 가장 위다
+      marked = cards.filter((card) => this.isMarked(card.id, now)),
+      ordered = marked.sort((one, other) => this.liftOf(one.id) - this.liftOf(other.id)),
+      still = cards.filter((card) => !marked.includes(card));
     for (const card of still) this.drawCard(ctx, card, now, step);
-    this.lingers = this.lingers.filter((linger) => now < linger.until);
-    for (const linger of this.lingers) paintCard(ctx, linger.box, 1, linger.kind);
+    this.drawLingers(ctx, now);
     this.drawPaw(ctx, now);
-    // 옮겨지는 두 장은 맨 위에, 고리를 둘러 눈이 따라가게 한다
-    for (const card of moving) {
-      this.drawCard(ctx, card, now, step);
-      const box = this.boxOf(card, now),
-        ring = shrunk(box, 0.07);
-      paintHint(ctx, ring, 0);
+    for (const card of ordered) {
+      const box = this.drawCard(ctx, card, now, step);
+      paintMark(ctx, box, card.isUp);
     }
+    this.drawSwapSign(ctx, now);
+    this.drawPerch(ctx, now);
     this.drawDemo(ctx, now);
     this.drawGhosts(ctx, now);
     const word = this.word,
@@ -509,9 +606,114 @@ export class Game {
     }
   }
 
-  private isSliding(id: number, now: number): boolean {
-    const look = this.lookOf(id);
-    return look.slideFrom !== null && now >= look.slideAt && now - look.slideAt < SWAP_MS;
+  // 고양이가 짚고 옮기는 동안(움직임을 줄였으면 표시가 떠 있는 동안)의 두 장인가
+  private isMarked(id: number, now: number): boolean {
+    const mark = this.swapMark;
+    if (!mark || (id !== mark.a && id !== mark.b)) return false;
+    const lasts = REDUCED_MOTION ? SWAP_SIGN_MS : POINT_MS + SWAP_MS,
+      age = now - mark.since;
+    return age >= 0 && age < lasts;
+  }
+
+  private liftOf(id: number): number {
+    return this.lookOf(id).slide?.isLifted ? 1 : 0;
+  }
+
+  // 옮겨지는 양말의 배율: 짚일 때 한 번 볼록하고, 띄운 장은 건너가는 동안 커져 있다
+  private swellOf(id: number, now: number): number {
+    const mark = this.swapMark,
+      slide = this.lookOf(id).slide;
+    if (!mark || !slide || REDUCED_MOTION || !this.isMarked(id, now)) return 1;
+    const pointAge = (now - mark.since) / POINT_MS,
+      moveAge = (now - slide.since) / SWAP_MS;
+    if (pointAge < 1) return 1 + bell(pointAge) * 0.1;
+    return slide.isLifted ? swapSwell(moveAge) : 1;
+  }
+
+  // 움직임을 줄였을 때: 바뀐 두 자리를 양쪽 화살표로 잇는다(카드 가장자리에서 가장자리까지)
+  private drawSwapSign(ctx: CanvasRenderingContext2D, now: number) {
+    const mark = this.swapMark;
+    if (!mark || !REDUCED_MOTION || !this.isMarked(mark.a, now)) return;
+    const a = this.round.cards.get(mark.a),
+      b = this.round.cards.get(mark.b);
+    if (!a || !b) return;
+    const boxA = cellBox(this.layout, a.cell),
+      boxB = cellBox(this.layout, b.cell),
+      from = centerOf(boxA),
+      to = centerOf(boxB),
+      dx = to.x - from.x,
+      dy = to.y - from.y,
+      length = Math.hypot(dx, dy),
+      trim = (this.layout.cell * 0.36) / length,
+      start = { x: from.x + (to.x - from.x) * trim, y: from.y + (to.y - from.y) * trim },
+      end = { x: to.x + (from.x - to.x) * trim, y: to.y + (from.y - to.y) * trim },
+      left = (SWAP_SIGN_MS - (now - mark.since)) / 200,
+      fade = Math.min(1, left);
+    paintSwapSign(ctx, start, end, fade);
+  }
+
+  private drawLingers(ctx: CanvasRenderingContext2D, now: number) {
+    this.lingers = this.lingers.filter((linger) => now - linger.since < POP_MS);
+    for (const linger of this.lingers) {
+      const age = (now - linger.since) / POP_MS,
+        bump = REDUCED_MOTION ? 1 : 1 + bell(age) * 0.2,
+        box = scaled(linger.box, bump);
+      paintCard(ctx, box, 1, linger.kind);
+    }
+  }
+
+  // 양말을 깔고 앉은 고양이: 제자리에서 양말 위로 뛰어내리고, 맞을 때마다 옆으로 조금씩 밀려나다가, 다 맞으면 돌아간다
+  private drawPerch(ctx: CanvasRenderingContext2D, now: number) {
+    const perch = this.perch;
+    if (!perch || now < perch.since) return;
+    const card = this.round.cards.get(perch.id);
+    if (!card) return;
+    const { layout } = this,
+      seat = cellBox(layout, card.cell),
+      homeSide = layout.cat.r * 2.6,
+      home: Box = {
+        x: layout.cat.x - homeSide / 2,
+        y: layout.cat.y - homeSide * 0.45,
+        w: homeSide,
+        h: homeSide,
+      },
+      // 오른쪽 끝 칸이면 왼쪽으로, 아니면 오른쪽으로 밀려난다
+      isAtEdge = card.cell % layout.cols === layout.cols - 1,
+      toward = isAtEdge ? -1 : 1,
+      pushed = (SIT_NUDGES - perch.left) / SIT_NUDGES,
+      scoot = toward * pushed * seat.w * 0.34,
+      sat: Box = { x: seat.x + scoot, y: seat.y - seat.h * 0.08, w: seat.w, h: seat.h },
+      comeAge = (now - perch.since) / LEAP_MS,
+      goAge = perch.leftAt === null ? 0 : (now - perch.leftAt) / LEAP_MS;
+    if (goAge >= 1) {
+      this.perch = null;
+      return;
+    }
+    const going = REDUCED_MOTION ? Math.ceil(goAge) : easeInOut(goAge),
+      coming = REDUCED_MOTION ? 1 : easeInOut(comeAge),
+      // 0 = 제자리(서랍 옆), 1 = 양말 위
+      staying = 1 - going,
+      t = Math.min(coming, staying),
+      leap = REDUCED_MOTION ? 0 : bell(t) * seat.h * 0.5,
+      nudgeAge = (now - perch.nudgedAt) / NUDGE_MS,
+      isSquashed = nudgeAge >= 0 && nudgeAge < 1 && !REDUCED_MOTION,
+      squash = isSquashed ? bell(nudgeAge) : 0,
+      box: Box = {
+        x: home.x + (sat.x - home.x) * t,
+        y: home.y + (sat.y - home.y) * t - leap,
+        w: home.w + (sat.w - home.w) * t,
+        h: home.h + (sat.h - home.h) * t,
+      };
+    paintLoaf(ctx, box, squash);
+    // 앉아 있는 동안 손가락이 고양이를 톡톡 친다 — 무엇을 누를지 글 없이 알린다
+    if (perch.leftAt !== null || comeAge < 1) return;
+    // 한 바퀴(DEMO_MS 의 반)에 한 번 톡
+    const beat = DEMO_MS / 2,
+      phase = REDUCED_MOTION ? 0 : ((now % beat) / beat) * 0.4,
+      press = pressAt(phase),
+      size = layout.cell * 0.5,
+      tip = { x: box.x + box.w * 0.62, y: box.y + box.h * 0.6 };
+    paintFinger(ctx, tip, size, press);
   }
 
   private drawPaw(ctx: CanvasRenderingContext2D, now: number) {
@@ -525,22 +727,40 @@ export class Game {
     paintPaw(ctx, cat, paw.to, out);
   }
 
+  // 끝 화면이 뜬 뒤: 눕는 그림을 끝 화면 위의 판에 같은 자리로 이어 그린다
+  private drawRestOver(now: number) {
+    const ctx = this.restCtx;
+    if (!ctx || this.clearedAt === null) return;
+    const width = this.canvas.clientWidth,
+      height = this.canvas.clientHeight;
+    ctx.clearRect(0, 0, width, height);
+    const sinceClear = now - this.clearedAt;
+    this.drawRest(ctx, sinceClear);
+  }
+
+  private drawRest(ctx: CanvasRenderingContext2D, sinceClear: number) {
+    const { bed } = closingBoxes(this.canvas.clientWidth, this.canvas.clientHeight),
+      restAge = (sinceClear - REST_AT_MS) / REST_MS,
+      dozeAge = (sinceClear - REST_AT_MS - REST_MS) / DOZE_MS,
+      resting = clamp(restAge),
+      doze = clamp(dozeAge),
+      flop = REDUCED_MOTION ? Math.ceil(resting) : easeIn(resting);
+    if (resting <= 0) return;
+    const last = this.round.drawer.at(-1) ?? "stripes";
+    paintRest(ctx, bed, flop, doze, last);
+  }
+
   // 끝 장면: 큰 서랍이 화면 가운데로 나와 닫히고, 그 아래 침대에 풀썩 눕는다
   private drawClosing(ctx: CanvasRenderingContext2D, sinceClear: number) {
     const width = this.canvas.clientWidth,
       height = this.canvas.clientHeight,
-      { drawer, slots, bed } = closingBoxes(width, height),
+      { drawer, slots } = closingBoxes(width, height),
       growAge = (sinceClear - GROW_AT_MS) / GROW_MS,
-      restAge = (sinceClear - REST_AT_MS) / REST_MS,
-      dozeAge = (sinceClear - REST_AT_MS - REST_MS) / 900,
       grown = clamp(growAge),
       shutAge = (sinceClear - SHUT_AT_MS) / SHUT_MS,
       shutting = clamp(shutAge),
-      resting = clamp(restAge),
-      doze = clamp(dozeAge),
       grow = REDUCED_MOTION ? 1 : easeOut(grown),
       shut = REDUCED_MOTION ? Math.ceil(shutting) : easeOut(shutting),
-      flop = REDUCED_MOTION ? Math.ceil(resting) : easeIn(resting),
       centerX = drawer.x + drawer.w / 2,
       centerY = drawer.y + drawer.h / 2,
       scale = 0.7 + grow * 0.3,
@@ -562,20 +782,29 @@ export class Game {
     });
     if (shut > 0) paintDrawerFront(ctx, drawer, shut);
     ctx.restore();
-    if (resting <= 0) return;
-    const last = this.round.drawer.at(-1) ?? "stripes";
-    paintRest(ctx, bed, flop, doze, last);
+    this.drawRest(ctx, sinceClear);
   }
 
-  private drawDrawer(ctx: CanvasRenderingContext2D) {
+  private drawDrawer(ctx: CanvasRenderingContext2D, now: number) {
     const { layout } = this,
       slots = Array.from({ length: GOAL }, (_, index) => slotBox(layout, index)),
       flying = new Set(this.ghosts.map((ghost) => ghost.slot));
     paintDrawer(ctx, layout.drawer, slots);
+    this.puffs = this.puffs.filter((puff) => now - puff.at < PUFF_MS);
     this.round.drawer.forEach((kind, index) => {
       if (flying.has(index)) return;
-      const box = shrunk(slots[index], 0.16);
-      paintSock(ctx, kind, box, LIME, "transparent");
+      // 막 닿은 칸은 번쩍이며 양말이 부풀었다 잦아든다
+      const puff = this.puffs.find((each) => each.slot === index && now >= each.at),
+        age = puff ? (now - puff.at) / PUFF_MS : 1,
+        isPuffing = age < 1,
+        swell = REDUCED_MOTION ? 1 : 1 + bell(age) * 0.7,
+        inner = shrunk(slots[index], 0.16),
+        box = scaled(inner, swell),
+        glow = 1 - age,
+        // 번쩍이는 라임 위에서도 양말이 보이게 그동안은 속을 짙게 채운다
+        paper = isPuffing ? INK : "transparent";
+      if (isPuffing) paintSlotGlow(ctx, slots[index], glow);
+      paintSock(ctx, kind, box, LIME, paper);
     });
   }
 
@@ -592,7 +821,8 @@ export class Game {
     paintCat(ctx, cat, this.round.catStrikes, CAT_LIMIT, alert);
   }
 
-  private drawCard(ctx: CanvasRenderingContext2D, card: Card, now: number, step: number) {
+  // 양말 한 장을 그리고, 그린 자리를 돌려준다
+  private drawCard(ctx: CanvasRenderingContext2D, card: Card, now: number, step: number): Box {
     const look = this.lookOf(card.id),
       target = card.isUp ? 1 : 0,
       move = REDUCED_MOTION ? 1 : step / FLIP_MS,
@@ -600,9 +830,18 @@ export class Game {
       far = Math.abs(delta),
       moved = Math.min(far, move);
     look.turn += Math.sign(delta) * moved;
-    if (now < look.bornAt) return;
-    const box = this.boxOf(card, now),
-      sinceBorn = (now - look.bornAt) / 260,
+    // 손이 묶인 동안 덮인 양말은 흐려진다 — 지금은 눌러도 안 먹는다는 것이 보인다
+    const dimTo = this.isHeld && !card.isUp ? 1 : 0,
+      dimStep = step / DIM_MS,
+      dimFar = dimTo - look.dim,
+      dimGap = Math.abs(dimFar),
+      dimMoved = Math.min(dimGap, dimStep);
+    look.dim += Math.sign(dimFar) * dimMoved;
+    const cell = this.boxOf(card, now),
+      swell = this.swellOf(card.id, now),
+      box = scaled(cell, swell);
+    if (now < look.bornAt) return box;
+    const sinceBorn = (now - look.bornAt) / 260,
       born = clamp(sinceBorn),
       fall = REDUCED_MOTION ? 0 : (1 - easeOut(born)) * -40,
       shaking = now < look.shakeUntil && !REDUCED_MOTION,
@@ -613,12 +852,13 @@ export class Game {
       hopTurn = hopAge * Math.PI,
       hop = isHopping && !REDUCED_MOTION ? Math.sin(hopTurn) * box.h * 0.16 : 0,
       placed: Box = { x: box.x + wobble, y: box.y + fall - hop, w: box.w, h: box.h };
-    ctx.globalAlpha = born;
+    ctx.globalAlpha = born * (1 - look.dim * DIM);
     paintCard(ctx, placed, look.turn, card.kind);
     ctx.globalAlpha = 1;
-    if (!isHopping) return;
+    if (!isHopping) return placed;
     const ring = shrunk(placed, 0.07);
     paintHint(ctx, ring, hopAge);
+    return placed;
   }
 
   // 첫 짝을 맞추기 전까지만 손가락이 시연한다: 시작 전에는 맨 아래 두 장을 차례로 톡, 톡. 한 장을 열었으면 다음 한 장을 톡
@@ -682,6 +922,7 @@ export class Game {
       strikes: this.round.catStrikes,
       isCleared: this.round.isCleared,
       isBlocked: this.round.isBlocked(now),
+      sat: this.round.sitId,
       cards,
     };
   }
@@ -729,6 +970,23 @@ function glideAt(phase: number, isSecond: boolean): number {
   }
   const returning = (phase - 0.8) / 0.2;
   return phase > 0.8 ? easeInOut(returning) : 0;
+}
+
+// 네모를 가운데를 붙들고 scale 배로
+function scaled(box: Box, scale: number): Box {
+  const w = box.w * scale,
+    h = box.h * scale;
+  return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
+}
+
+// 0 → 1 → 0 으로 한 번 솟는 값(age 0..1)
+function bell(age: number): number {
+  const halfTurn = clamp(age) * Math.PI;
+  return Math.sin(halfTurn);
+}
+
+function centerOf(box: Box): Point {
+  return { x: box.x + box.w / 2, y: box.y + box.h / 2 };
 }
 
 // 네모를 가운데로 ratio 만큼 줄인다

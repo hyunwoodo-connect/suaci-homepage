@@ -1,7 +1,7 @@
 import { INK, LIME } from "@/lib/game-kit/theme";
 
 import type { SockKind } from "./kinds";
-import type { Box } from "./layout";
+import type { Box, Point } from "./layout";
 
 // 도형으로 그리는 양말·카드·서랍·고양이(그림 에셋이 오기 전의 모습). 색은 사이트의 두 색뿐이다.
 // 양말은 한 변이 1 인 칸 안에 그린다 — 그리기 전에 자리와 크기를 옮겨 두면 좌표가 글자 그대로 읽힌다
@@ -90,6 +90,71 @@ export function paintHint(ctx: CanvasRenderingContext2D, box: Box, pulse: number
   ctx.restore();
 }
 
+/** 고양이가 건드리는 카드라는 표시: 카드 안쪽을 두르는 굵은 테두리(덮인 면에는 라임, 열린 면에는 짙은 초록) */
+export function paintMark(ctx: CanvasRenderingContext2D, box: Box, isFace: boolean) {
+  const pad = box.w * 0.07 + 7,
+    side = box.w - pad * 2,
+    corner = side * 0.14,
+    x = box.x + pad,
+    y = box.y + pad;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, side, side, corner);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = isFace ? INK : LIME;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** 두 자리가 서로 바뀌었다는 표시: from 과 to 를 잇는 양쪽 화살표(어느 바탕 위에서도 보이게 라임을 두른 짙은 초록) */
+export function paintSwapSign(
+  ctx: CanvasRenderingContext2D,
+  from: Point,
+  to: Point,
+  alpha: number,
+) {
+  const dx = to.x - from.x,
+    dy = to.y - from.y,
+    angle = Math.atan2(dy, dx),
+    length = Math.hypot(dx, dy),
+    head = 13;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(from.x, from.y);
+  ctx.rotate(angle);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(length, 0);
+  for (const [tip, back] of [
+    [0, head],
+    [length, length - head],
+  ]) {
+    ctx.moveTo(back, -head);
+    ctx.lineTo(tip, 0);
+    ctx.lineTo(back, head);
+  }
+  ctx.lineWidth = 13;
+  ctx.strokeStyle = LIME;
+  ctx.stroke();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** 서랍 칸에 켤레가 막 들어왔다는 표시: 칸이 라임으로 번쩍였다 잦아든다(glow 1..0) */
+export function paintSlotGlow(ctx: CanvasRenderingContext2D, slot: Box, glow: number) {
+  ctx.save();
+  ctx.globalAlpha = glow;
+  ctx.beginPath();
+  ctx.roundRect(slot.x, slot.y, slot.w, slot.h, 6);
+  ctx.fillStyle = LIME;
+  ctx.fill();
+  ctx.restore();
+}
+
 /** 서랍 통(짙은 초록 통에 칸마다 옅은 자국) */
 export function paintDrawer(ctx: CanvasRenderingContext2D, box: Box, slots: readonly Box[]) {
   ctx.save();
@@ -170,6 +235,62 @@ export function paintCat(
   }
   ctx.restore();
   paintStrikes(ctx, cat, strikes, limit);
+}
+
+/**
+ * 양말을 깔고 앉은 고양이(box 안에). 짙은 카드 위에서도 보이게 라임 테를 두른다.
+ * squash 0..1 = 톡 맞아 납작해진 정도(이때 눈을 찡그린다)
+ */
+export function paintLoaf(ctx: CanvasRenderingContext2D, box: Box, squash: number) {
+  const wide = box.w * (1 + squash * 0.12),
+    high = box.h * (1 - squash * 0.16),
+    floorX = box.x + box.w / 2,
+    floorY = box.y + box.h,
+    ears = [-1, 1].map((side) => ({
+      outer: 0.5 + side * 0.21,
+      tip: 0.5 + side * 0.19,
+      inner: 0.5 + side * 0.05,
+    }));
+  ctx.save();
+  // 바닥(아래 가운데)을 붙들고 눌린다
+  ctx.translate(floorX, floorY);
+  ctx.scale(wide, high);
+  ctx.translate(-0.5, -1);
+  ctx.beginPath();
+  ctx.ellipse(0.5, 0.7, 0.42, 0.25, 0, 0, FULL_TURN);
+  ctx.moveTo(0.74, 0.36);
+  ctx.arc(0.5, 0.36, 0.24, 0, FULL_TURN);
+  for (const ear of ears) {
+    ctx.moveTo(ear.outer, 0.28);
+    ctx.lineTo(ear.tip, 0.03);
+    ctx.lineTo(ear.inner, 0.15);
+    ctx.closePath();
+  }
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 0.07;
+  ctx.strokeStyle = LIME;
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.fill();
+  ctx.fillStyle = LIME;
+  ctx.strokeStyle = LIME;
+  ctx.lineWidth = 0.03;
+  ctx.lineCap = "round";
+  for (const side of [-1, 1]) {
+    const eyeX = 0.5 + side * 0.1,
+      lidLeft = eyeX - 0.045,
+      lidRight = eyeX + 0.045;
+    ctx.beginPath();
+    if (squash > 0.15) {
+      ctx.moveTo(lidLeft, 0.34);
+      ctx.lineTo(lidRight, 0.34);
+      ctx.stroke();
+    } else {
+      ctx.arc(eyeX, 0.34, 0.042, 0, FULL_TURN);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 /** 말 한 줄(짙은 초록 알약에 라임 글씨) — 가운데가 (x, y) */
@@ -491,12 +612,13 @@ function paintStrikes(
   strikes: number,
   limit: number,
 ) {
-  const gap = cat.r * 0.62,
-    dot = cat.r * 0.2,
+  // 점은 눈에 띄게 크게 — 고양이 머리 폭을 꽉 채운다
+  const gap = cat.r * 0.96,
+    dot = cat.r * 0.4,
     left = cat.x - (gap * (limit - 1)) / 2,
-    y = cat.y + cat.r + dot * 2.2;
+    y = cat.y + cat.r + dot * 1.5;
   ctx.save();
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.5;
   ctx.strokeStyle = INK;
   ctx.fillStyle = INK;
   for (let k = 0; k < limit; k += 1) {

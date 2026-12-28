@@ -16,16 +16,27 @@ export interface Played {
   ms: number;
 }
 
-/** 손의 모양: 본 양말을 기억할 확률(0..1)과 한 번 누르는 데 드는 시간(ms) */
+/**
+ * 손의 모양: 본 양말을 기억할 확률(0..1)과 한 번 누르는 데 드는 시간(ms).
+ * span 이 있으면 가장 최근에 본 그만큼의 양말만 기억한다. slip 은 엉뚱한 양말을 누를 확률(0..1)
+ */
 export interface Hand {
   recall: number;
   tapMs: number;
+  span?: number;
+  slip?: number;
+  /** 들썩여 알려 주는 짝도, 고양이가 바꾸는 자리도 보지 않고, 모르는 양말은 아무거나 집는다 */
+  isScattered?: boolean;
 }
 
 /** 하나도 안 잊는 빠른 사람 손(추정): 양말을 찾아 누르는 데 0.8초 */
 export const SHARP: Hand = { recall: 1, tapMs: 800 };
 /** 반쯤 잊는 느린 손 */
 export const CLUMSY: Hand = { recall: 0.55, tapMs: 1300 };
+/** 아주 서툰 손: 방금 본 여섯 장만 기억하고, 백 번에 일곱 번 헛누르며, 느리고, 화면이 알려 주는 것도 안 본다 */
+export const FUMBLING: Hand = { recall: 1, tapMs: 1500, span: 6, slip: 0.07, isScattered: true };
+/** 고양이가 자리를 바꾸는 것을 끝까지 지켜보느라 손이 서는 시간(ms) */
+export const SWAP_WATCH_MS = 900;
 /** 훑는 손이 한 번 누르는 데 드는 시간(ms) — 보지 않으니 빠르다 */
 export const SWEEP_TAP_MS = 300;
 
@@ -37,11 +48,30 @@ const down = (round: Round): Card[] => [...round.cards.values()].filter((card) =
  */
 export function play(round: Round, hand: Hand, rng: Rng, maxTaps = 600, fromMs = 0): Played {
   const out: Played = { round, turns: 0, taps: 0, events: [], ms: fromMs };
+  // 가장 최근에 본 양말부터(span 이 있을 때만 쓴다)
+  const recent: number[] = [];
+  const note = (events: RoundEvent[]) => {
+    for (const event of events) {
+      if (event.type !== "flip") continue;
+      const at = recent.indexOf(event.id);
+      if (at >= 0) recent.splice(at, 1);
+      recent.unshift(event.id);
+    }
+    recent.length = Math.min(recent.length, hand.span ?? recent.length);
+  };
+  const knows = (card: Card) =>
+    card.kind !== null && (hand.span === undefined || recent.includes(card.id));
+  const slipped = (card: Card): Card => {
+    if (hand.slip === undefined || rng() >= hand.slip) return card;
+    const others = down(round);
+    return others[pickIndex(others.length, rng)] ?? card;
+  };
   const tap = (card: Card) => {
     out.ms += hand.tapMs;
     while (round.isBlocked(out.ms)) out.ms += 50;
     out.taps += 1;
-    const events = round.tap(card.id, out.ms);
+    const events = round.tap(slipped(card).id, out.ms);
+    note(events);
     out.events.push(...events);
   };
   const remembers = () => rng() < hand.recall;
@@ -59,20 +89,26 @@ export function play(round: Round, hand: Hand, rng: Rng, maxTaps = 600, fromMs =
   const watch = (events: RoundEvent[]) => {
     shown.pair = [];
     for (const event of events) {
-      if (event.type === "miss" && event.isMissed && event.mate !== null)
+      if (event.type === "miss" && event.isMissed && event.mate !== null && !hand.isScattered)
         shown.pair = [event.a, event.mate];
       if (event.type !== "swap") continue;
       // 자리가 바뀌는 것을 지켜보느라 손이 잠깐 선다
-      out.ms += hand.tapMs / 2;
-      if (remembers()) continue;
+      if (!hand.isScattered) out.ms += SWAP_WATCH_MS;
+      if (!hand.isScattered && remembers()) continue;
       mixedUp.set(event.a, event.b);
       mixedUp.set(event.b, event.a);
     }
   };
   while (!round.isCleared && out.taps < maxTaps) {
+    // 고양이가 깔고 앉았으면 비킬 때까지 친다
+    const sat = round.sitId === null ? undefined : round.cards.get(round.sitId);
+    if (sat) {
+      tap(sat);
+      continue;
+    }
     const cards = down(round),
-      seen = cards.filter((card) => card.kind !== null),
-      unseen = cards.filter((card) => card.kind === null);
+      seen = cards.filter(knows),
+      unseen = cards.filter((card) => !knows(card));
     const known = seen.find((card) =>
       seen.some((other) => other !== card && other.kind === card.kind),
     );
@@ -86,14 +122,19 @@ export function play(round: Round, hand: Hand, rng: Rng, maxTaps = 600, fromMs =
       watch(seenNow);
       continue;
     }
-    const picked = known && remembers() ? aimed(known) : (unseen[0] ?? seen[0]);
+    const blind = hand.isScattered ? unseen[pickIndex(unseen.length, rng)] : unseen[0],
+      picked = known && remembers() ? aimed(known) : (blind ?? seen[0]);
     tap(picked);
-    const first = picked,
-      rest = down(round),
-      mate = rest.find((card) => card.kind === first.kind),
-      fresh = rest.filter((card) => card.kind === null),
+    // 헛눌렀으면 실제로 열린 양말이 첫 장이다
+    const first = round.openId === null ? undefined : round.cards.get(round.openId);
+    // 헛눌러 아무것도 열리지 않았으면(깔고 앉은 고양이를 쳤다) 다시 고른다
+    if (!first) continue;
+    const rest = down(round),
+      mate = rest.find((card) => knows(card) && card.kind === first.kind),
+      fresh = rest.filter((card) => !knows(card)),
       // 기억이 안 나면 안 본 것을, 그것도 없으면 아무거나 누른다
-      guess = fresh[0] ?? rest[pickIndex(rest.length, rng)];
+      wild = hand.isScattered ? fresh[pickIndex(fresh.length, rng)] : fresh[0],
+      guess = wild ?? rest[pickIndex(rest.length, rng)];
     const second = mate && remembers() ? aimed(mate) : guess;
     // 잘못 짚어 첫 장이 이미 열려 있으면(뒤바꿔 안 것) 다른 것을 누른다
     tap(second === first ? guess : second);

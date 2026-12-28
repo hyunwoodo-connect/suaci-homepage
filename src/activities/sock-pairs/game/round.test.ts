@@ -11,10 +11,11 @@ import {
   PEEK_MS,
   Round,
   SCOLD_MS,
+  SIT_NUDGES,
   SWAP_CARDS,
 } from "./round";
 import type { Card, RoundEvent } from "./round";
-import { CLUMSY, SHARP, afterHold, mash, play, sweep } from "./testing/player";
+import { CLUMSY, FUMBLING, SHARP, afterHold, mash, play, sweep } from "./testing/player";
 
 /** 하나도 안 틀리는 손이 한 판에 뒤집는 판의 수: (거저 1 + 2×2−1) + (4×2−1) + (5×2−2) + (5×2−2) */
 const PAR_TURNS = 27;
@@ -48,6 +49,38 @@ function missOnce(round: Round, now: number) {
     second = seen.find((card) => card.kind !== first.kind)!;
   round.tap(first.id, now);
   return round.tap(second.id, now + 1);
+}
+
+/** 서툰 손 스무 판에서 맞춘 것마다: 고양이가 센 수의 앞뒤와, 바로 앞 판에서 혼났는가 */
+function matchesOfClumsyHands() {
+  const out: { before: number; after: number; wasScolded: boolean }[] = [];
+  for (let seed = 0; seed < 20; seed += 1) {
+    const played = play(new Round(seeded(seed)), CLUMSY, seeded(seed + 1));
+    let strikes = 0,
+      wasScolded = false;
+    for (const event of played.events) {
+      if (event.type === "swipe") strikes = 0;
+      if (event.type === "miss") {
+        strikes = event.strikes;
+        wasScolded = event.isMissed;
+      }
+      if (event.type !== "match") continue;
+      out.push({ before: strikes, after: event.strikes, wasScolded });
+      strikes = event.strikes;
+      wasScolded = false;
+    }
+  }
+  return out;
+}
+
+/** 마지막 한 켤레만 남을 때까지 안 틀리고 갠 판과 고양이가 깔고 앉은 양말 */
+function untilSit(seed: number) {
+  const round = new Round(seeded(seed));
+  let now = 0;
+  while (round.sitId === null) now = play(round, SHARP, seeded(1), 2, now).ms;
+  const sat = round.cards.get(round.sitId)!,
+    free = [...round.cards.values()].find((card) => card !== sat)!;
+  return { round, now: afterHold(now), sat, free };
 }
 
 /** 무늬가 다른 본 양말이 둘 이상 깔릴 때까지 안 틀리고 갠다(고양이가 세는 것 없이) */
@@ -222,23 +255,22 @@ describe("round", () => {
     expect(back).toEqual([swipe.kind, swipe.kind]);
   });
 
-  it("맞춰도 고양이가 센 수는 줄지 않는다(우연히 맞아도 벌이 털리지 않는다)", () => {
-    const { round, now: start } = untilCat(5);
-    let now = explore(round, start);
-    missOnce(round, now);
-    missOnce(round, afterHold(now));
-    expect(round.catStrikes).toBe(2);
-    const before = round.count,
-      rng = seeded(1);
-    now = afterHold(afterHold(now));
-    while (round.count === before) now = play(round, SHARP, rng, 2, now).ms;
-    expect(round.catStrikes).toBe(2);
+  it("맞추면 고양이가 센 수가 하나 준다(0 아래로는 안 간다)", () => {
+    const paid = matchesOfClumsyHands().filter((match) => !match.wasScolded);
+    expect(paid.some((match) => match.before > 0)).toBe(true);
+    for (const match of paid) expect(match.after).toBe(Math.max(0, match.before - 1));
   });
 
-  it("훑기(한 장을 쥐고 나머지를 차례로 누르기): 열 판을 3분씩 해도 한 판도 못 깬다", () => {
+  it("혼난 바로 다음에 맞춘 것은 갚은 것으로 치지 않는다(혼나고 맞추기를 번갈아 하는 손이 벌을 못 턴다)", () => {
+    const unpaid = matchesOfClumsyHands().filter((match) => match.wasScolded);
+    expect(unpaid.length).toBeGreaterThan(0);
+    for (const match of unpaid) expect(match.after).toBe(match.before);
+  });
+
+  it("훑기(한 장을 쥐고 나머지를 차례로 누르기): 삼백 판을 3분씩 해도 한 판도 못 깬다", () => {
     let cleared = 0,
       best = 0;
-    for (let seed = 1; seed <= 10; seed += 1) {
+    for (let seed = 1; seed <= 300; seed += 1) {
       const played = sweep(new Round(seeded(seed)), 180_000);
       if (played.round.isCleared) cleared += 1;
       best = Math.max(best, played.round.count);
@@ -274,6 +306,28 @@ describe("round", () => {
     }
     // 한 판에 한 번은 넘게 온다
     expect(swaps).toBeGreaterThan(50);
+  });
+
+  it("마지막 한 켤레가 남으면 고양이가 그중 한 짝을 깔고 앉는다 — 남은 한 장만 눌러서는 끝나지 않는다", () => {
+    const { round, now, sat, free } = untilSit(3);
+    expect(round.count).toBe(GOAL - 1);
+    expect(round.cards.size).toBe(2);
+    expect(types(round.tap(free.id, now))).toEqual(["flip"]);
+    expect(round.tap(free.id, now + 500)).toEqual([]);
+    expect(round.settle(now + 10 * 60 * 1000)).toEqual([]);
+    expect(round.isCleared).toBe(false);
+    expect(sat.isUp).toBe(false);
+  });
+
+  it("깔고 앉은 고양이는 SIT_NUDGES 번 쳐야 비킨다 — 그 뒤에야 양말이 뒤집히고 판이 끝난다", () => {
+    const { round, now, sat, free } = untilSit(3);
+    for (let left = SIT_NUDGES - 1; left >= 0; left -= 1) {
+      const at = now + (SIT_NUDGES - left) * 200;
+      expect(round.tap(sat.id, at)).toEqual([{ type: "nudge", id: sat.id, left }]);
+    }
+    expect(round.sitId).toBeNull();
+    round.tap(sat.id, now + 2000);
+    expect(types(round.tap(free.id, now + 2500))).toEqual(["flip", "match", "clear"]);
   });
 
   it("찾는 중에 안 맞은 둘은 다음 양말을 누르면 바로 덮인다 — 단, 볼 틈(MIN_VIEW_MS)은 준다", () => {
@@ -354,5 +408,13 @@ describe("round", () => {
     expect(worstSharp).toBeLessThan(60_000);
     expect(bestClumsy).toBeGreaterThan(worstSharp);
     expect(typicalClumsy).toBeLessThan(120_000);
+  });
+
+  it("아주 서툰 손(여섯 장만 기억, 헛누름, 1.5초)도 열에 아홉은 2분 30초 안에 깬다", () => {
+    const times: number[] = [];
+    for (let seed = 0; seed < 100; seed += 1)
+      times.push(play(new Round(seeded(seed)), FUMBLING, seeded(seed + 1), 2000).ms);
+    const sorted = [...times].sort((x, y) => x - y);
+    expect(sorted[90]).toBeLessThan(150_000);
   });
 });

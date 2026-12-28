@@ -16,8 +16,10 @@ import {
 //   틀림은 둘로 가른다. 처음 보는 양말끼리 안 맞은 것은 틀린 게 아니라 찾는 중이라 벌이 없다.
 //   아까 본 양말을 두고 틀린 것(짝의 자리를 이미 봤다, 이미 본 양말을 또 뒤집었다, 이미 본 양말을 첫 장으로 다시 열고 틀렸다)만 '놓친 것'이다.
 //   고양이가 온 뒤(세 켤레를 넣은 뒤)로는 놓친 것이 셋 쌓이면 고양이가 서랍에서 한 켤레를 도로 꺼내 흩는다.
-//   맞춰도 쌓인 것은 줄지 않는다 — 줄면 한 장을 쥐고 나머지를 차례로 눌러 보는 손(훑기)이 우연히 맞을 때마다 벌을 털어 낸다.
+//   맞추면 놓친 것이 하나 지워진다. 다만 방금 혼나고 바로 맞춘 것은 치지 않는다 — 치면 한 장을 쥐고 나머지를 차례로 눌러 보는 손(훑기)이
+//   혼나고 맞추기를 번갈아 하며 벌을 털어 낸다(그 손은 맞추기 직전에 늘 혼난다). 들썩여 알려 준 짝을 받아 맞춘 것도 같은 까닭으로 치지 않는다.
 //   마지막 빨래의 끝(세 켤레·두 켤레 남았을 때)에는 맞출 때마다 고양이가 덮인 양말 두 장의 자리를 바꾼다 — 눈으로 따라가야 한다.
+//   마지막 한 켤레가 남으면 고양이가 그중 한 짝을 깔고 앉는다 — 고양이를 톡톡 쳐서 비키게 해야 꺼낸다(남은 두 장을 그냥 누르면 끝나지 않게).
 //   보지 않고 누르는 손은 놓치는 일이 훨씬 많아 서랍이 차지 않는다 — 마구 눌러서는 깨지지 않는다.
 
 /** 양말을 놓을 자리의 수. 번호가 작을수록 엄지에 가깝다(그리는 쪽이 아래부터 채운다) */
@@ -28,6 +30,8 @@ export const CAT_LIMIT = 3;
 export const CAT_AFTER = 3;
 /** 고양이는 덮인 양말이 이만큼 남았을 때(마지막 세 켤레·두 켤레)에만 자리를 바꾼다 — 두 장만 남으면 바꿔도 달라질 것이 없다 */
 export const SWAP_CARDS = { min: 4, max: 6 } as const;
+/** 마지막 한 켤레의 한 짝을 깔고 앉은 고양이는 이만큼 쳐야 비킨다 */
+export const SIT_NUDGES = 3;
 /** 찾는 중에 안 맞은 둘이 도로 덮이기까지(ms). 그 전에 다음 양말을 누르면 바로 덮인다 */
 export const PEEK_MS = 700;
 /** 안 맞은 둘을 적어도 이만큼은 보여 준다(ms) — 그 전의 손은 받지 않는다 */
@@ -51,7 +55,8 @@ export interface Card {
 /** 판정이 그리는 쪽에 알리는 일 */
 export type RoundEvent =
   | { type: "flip"; id: number; kind: SockKind }
-  | { type: "match"; a: Card; b: Card; kind: SockKind; count: number }
+  /** strikes: 맞춘 뒤 고양이가 센 수 */
+  | { type: "match"; a: Card; b: Card; kind: SockKind; count: number; strikes: number }
   /** isMissed: 아까 본 것을 두고 틀렸다(찾는 중이면 false). strikes: 고양이가 센 수. mate: 놓친 짝(a 의 짝을 이미 봤으면 그 양말) */
   | { type: "miss"; a: number; b: number; isMissed: boolean; strikes: number; mate: number | null }
   | { type: "close"; a: number; b: number }
@@ -61,6 +66,10 @@ export type RoundEvent =
   | { type: "swipe"; kind: SockKind; ids: number[]; count: number }
   /** 고양이가 덮인 양말 a 와 b 의 자리를 바꿨다 */
   | { type: "swap"; a: number; b: number }
+  /** 고양이가 마지막 켤레의 한 짝(id)을 깔고 앉았다 */
+  | { type: "sit"; id: number }
+  /** 깔고 앉은 고양이를 쳤다. left: 더 쳐야 하는 수(0 이면 비켰다) */
+  | { type: "nudge"; id: number; left: number }
   | { type: "clear" };
 
 interface Hold {
@@ -90,6 +99,10 @@ export class Round {
   private openWasSeen = false;
   private hold: Hold | null = null;
   private strikes = 0;
+  /** 바로 앞 판에서 혼났나(놓친 것으로 세었나) */
+  private wasScolded = false;
+  /** 고양이가 깔고 앉은 양말과 더 쳐야 하는 수 */
+  private sat: { id: number; left: number } | null = null;
   private catHere = false;
   private cleared = false;
 
@@ -120,7 +133,7 @@ export class Round {
     return this.catHere;
   }
 
-  /** 고양이가 센, 이어서 놓친 수 */
+  /** 고양이가 센 놓친 수(맞추면 하나씩 지워진다) */
   get catStrikes(): number {
     return this.strikes;
   }
@@ -128,6 +141,11 @@ export class Round {
   /** 다 갰나 */
   get isCleared(): boolean {
     return this.cleared;
+  }
+
+  /** 고양이가 깔고 앉은 양말(없으면 null) */
+  get sitId(): number | null {
+    return this.sat?.id ?? null;
   }
 
   /** 지금 열려 짝을 기다리는 양말(없으면 null) */
@@ -162,6 +180,7 @@ export class Round {
     }
     const card = this.cards.get(id);
     if (!card || card.isUp) return events;
+    if (this.sat?.id === id) return [...events, this.nudge(this.sat)];
 
     const first = this.open === null ? null : (this.cards.get(this.open) ?? null),
       wasSeen = card.kind !== null,
@@ -190,12 +209,18 @@ export class Round {
     this.cards.delete(a.id);
     this.cards.delete(b.id);
     this.drawer.push(kind);
-    const events: RoundEvent[] = [{ type: "match", a, b, kind, count: this.count }];
+    // 혼난 바로 다음에 맞춘 것은 갚은 것으로 치지 않는다
+    if (!this.wasScolded && this.strikes > 0) this.strikes -= 1;
+    this.wasScolded = false;
+    const events: RoundEvent[] = [
+      { type: "match", a, b, kind, count: this.count, strikes: this.strikes },
+    ];
     if (this.count === GOAL) {
       this.cleared = true;
       events.push({ type: "clear" });
       return events;
     }
+    if (this.count === GOAL - 1) return [...events, this.sit()];
     const isLastLoad = this.nextLoad >= this.loads.length,
       poured = this.pourIfDue(),
       swapped = isLastLoad ? this.swap() : [];
@@ -210,6 +235,7 @@ export class Round {
     // 놓친 것: a 의 짝이 어디 있는지 이미 봤거나, 이미 본 양말(b)을 또 뒤집었다
     const mate = this.seenMate(a, b),
       isMissed = this.catHere && (mate !== null || wasSeen || this.openWasSeen);
+    this.wasScolded = isMissed;
     if (!isMissed) {
       this.hold = { a: a.id, b: b.id, since: now, until: now + PEEK_MS, isSkippable: true };
       return [{ type: "miss", a: a.id, b: b.id, isMissed, strikes: this.strikes, mate }];
@@ -257,6 +283,20 @@ export class Round {
     a.cell = b.cell;
     b.cell = cell;
     return [{ type: "swap", a: a.id, b: b.id }];
+  }
+
+  // 남은 두 장 가운데 한 장을 고양이가 깔고 앉는다
+  private sit(): RoundEvent {
+    const left = [...this.cards.values()],
+      card = left[pickIndex(left.length, this.rng)];
+    this.sat = { id: card.id, left: SIT_NUDGES };
+    return { type: "sit", id: card.id };
+  }
+
+  private nudge(sat: { id: number; left: number }): RoundEvent {
+    sat.left -= 1;
+    if (sat.left === 0) this.sat = null;
+    return { type: "nudge", id: sat.id, left: sat.left };
   }
 
   // 고양이가 서랍에서 가장 나중에 넣은 켤레를 꺼내 판에 도로 흩는다. 무늬는 그대로다 — 날아가는 것을 본 손은 바로 다시 맞춘다

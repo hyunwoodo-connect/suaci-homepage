@@ -10,5 +10,7 @@ export const MISSED_WORDS = ["아까 봤는데", "거기 아닌데", "아 헷갈
 export const SWIPE_WORD = "야 그걸 왜 꺼내";
 /** 고양이가 양말 두 장의 자리를 바꿀 때 */
 export const SWAP_WORD = "어, 쟤 자리 바꿨다";
+/** 마지막 한 짝을 고양이가 깔고 앉았을 때 */
+export const SIT_WORD = "야, 그거 깔고 앉지 마";
 /** 끝 화면의 한 줄 */
 export const ENDING_NOTE = "짝짝이 없음. 이제 눕자";
