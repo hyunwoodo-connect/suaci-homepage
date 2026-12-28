@@ -1,5 +1,5 @@
 import type { Line } from "./graph";
-import { isOneStroke, lineKey, luck, oddStars, startStars } from "./graph";
+import { chances, isOneStroke, lineKey, oddStars } from "./graph";
 import type { Rng } from "./rng";
 import { pick, seeded } from "./rng";
 
@@ -16,6 +16,8 @@ export interface Point {
 export interface Sky {
   stars: readonly Point[];
   lines: readonly Line[];
+  /** 선마다 일방통행인가 — 참이면 그 선은 앞 별에서 뒤 별로만 간다 */
+  oneWay: readonly boolean[];
   /** 첫 손을 댈 수 있는 별 */
   starts: readonly number[];
 }
@@ -28,6 +30,10 @@ export interface StageSpec {
   stars: number;
   /** 홀수 별의 수: 0 이면 어디서 시작해도 되고, 2 면 그 둘 중 하나에서 시작해야 한다 */
   odd: 0 | 2;
+  /** 일방통행 선의 수 */
+  oneWay: number;
+  /** 배우는 별자리인가 — 손을 떼도 그은 선이 남고, 틀릴 일이 없다 */
+  isForgiving: boolean;
   /** 시작할 별을 처음부터 알려 주나 */
   isHinted: boolean;
   /** 하늘이 도는 빠르기(도/초, 음수는 반대쪽) */
@@ -37,18 +43,91 @@ export interface StageSpec {
 }
 
 /**
- * 한 판의 여덟 별자리. 굴곡: 1 은 실패할 수 없고 2~4 는 시작 별을 알려 준다(배우는 구간),
- * 5 부터 시작 별을 스스로 찾고, 6 부터 하늘이 돈다. 선은 3 → 12 로 는다
+ * 한 판의 여덟 별자리. 굴곡: 1·2 는 배우는 별자리(틀릴 일이 없다), 3 부터 막히면 처음부터,
+ * 4 부터 일방통행 선이 나오고, 5 부터 시작 별을 스스로 찾고, 7·8 은 하늘이 돈다.
+ * 운은 5 부터 0.25 아래 — 갈림길을 아무렇게나 고르면 넷에 셋은 막힌다(모눈 걷기만으로는 0.4 아래가 안 나와 일방통행을 넣었다)
  */
 export const STAGES: readonly StageSpec[] = [
-  { lines: 3, stars: 3, odd: 0, isHinted: true, spin: 0, luck: [1, 1] },
-  { lines: 5, stars: 4, odd: 2, isHinted: true, spin: 0, luck: [1, 1] },
-  { lines: 6, stars: 5, odd: 2, isHinted: true, spin: 0, luck: [0.8, 1] },
-  { lines: 7, stars: 5, odd: 2, isHinted: true, spin: 0, luck: [0.85, 0.95] },
-  { lines: 8, stars: 6, odd: 2, isHinted: false, spin: 0, luck: [0.65, 0.9] },
-  { lines: 9, stars: 6, odd: 2, isHinted: false, spin: 7, luck: [0.65, 0.85] },
-  { lines: 10, stars: 7, odd: 2, isHinted: false, spin: -10, luck: [0.65, 0.85] },
-  { lines: 12, stars: 8, odd: 2, isHinted: false, spin: 13, luck: [0.6, 0.82] },
+  {
+    lines: 3,
+    stars: 3,
+    odd: 0,
+    oneWay: 0,
+    isForgiving: true,
+    isHinted: true,
+    spin: 0,
+    luck: [1, 1],
+  },
+  {
+    lines: 5,
+    stars: 4,
+    odd: 2,
+    oneWay: 0,
+    isForgiving: true,
+    isHinted: true,
+    spin: 0,
+    luck: [1, 1],
+  },
+  {
+    lines: 8,
+    stars: 6,
+    odd: 2,
+    oneWay: 0,
+    isForgiving: false,
+    isHinted: true,
+    spin: 0,
+    luck: [0.5, 0.68],
+  },
+  {
+    lines: 9,
+    stars: 7,
+    odd: 2,
+    oneWay: 1,
+    isForgiving: false,
+    isHinted: true,
+    spin: 0,
+    luck: [0.28, 0.45],
+  },
+  {
+    lines: 9,
+    stars: 7,
+    odd: 2,
+    oneWay: 2,
+    isForgiving: false,
+    isHinted: false,
+    spin: 0,
+    luck: [0.12, 0.25],
+  },
+  {
+    lines: 10,
+    stars: 7,
+    odd: 2,
+    oneWay: 3,
+    isForgiving: false,
+    isHinted: false,
+    spin: 0,
+    luck: [0.1, 0.2],
+  },
+  {
+    lines: 10,
+    stars: 7,
+    odd: 2,
+    oneWay: 4,
+    isForgiving: false,
+    isHinted: false,
+    spin: 8,
+    luck: [0.08, 0.2],
+  },
+  {
+    lines: 11,
+    stars: 8,
+    odd: 2,
+    oneWay: 4,
+    isForgiving: false,
+    isHinted: false,
+    spin: -11,
+    luck: [0.08, 0.18],
+  },
 ];
 
 /** 손가락이 별에 닿았다고 치는 거리(별자리 단위) */
@@ -85,13 +164,21 @@ export function drawSky(spec: StageSpec, rng: Rng): Sky {
 
 /** 틀에 맞는 별자리인가(테스트와 짓는 쪽이 같은 자로 잰다) */
 export function fits(sky: Sky, spec: StageSpec): boolean {
-  const { stars, lines } = sky;
+  const { stars, lines, oneWay } = sky;
   if (stars.length !== spec.stars || lines.length !== spec.lines) return false;
-  if (!isOneStroke(stars.length, lines)) return false;
+  if (oneWay.filter(Boolean).length !== spec.oneWay) return false;
   if (oddStars(stars.length, lines).length !== spec.odd) return false;
-  const chance = luck(stars.length, lines),
+  if (!isOneStroke(stars.length, lines, oneWay)) return false;
+  const chance = skyLuck(sky),
     [low, high] = spec.luck;
   return chance >= low - 1e-9 && chance <= high + 1e-9;
+}
+
+/** 이 별자리의 운: 맞는 별에서 시작해 갈 수 있는 선을 아무거나 골라 끝까지 갈 확률 */
+export function skyLuck(sky: Sky): number {
+  const open = chances(sky.stars.length, sky.lines, sky.oneWay).filter((chance) => chance > 0);
+  if (open.length === 0) return 0;
+  return open.reduce((acc, chance) => acc + chance, 0) / open.length;
 }
 
 /** 점 p 에서 선분 a–b 까지의 거리 */
@@ -110,8 +197,15 @@ function attempt(spec: StageSpec, rng: Rng): Sky | null {
   for (let i = 0; i < TRIES; i += 1) {
     const walked = walk(spec, rng);
     if (!walked) continue;
-    const sky = frame(walked.points, walked.lines);
-    if (isTidy(sky) && fits(sky, spec)) return sky;
+    // 싼 것부터 거른다: 보기에 헷갈리는 모양과 홀수 별의 수를 먼저 보고, 운은 남은 것만 잰다
+    const stars = frame(walked.points),
+      { lines } = walked;
+    if (!isTidy(stars, lines) || oddStars(stars.length, lines).length !== spec.odd) continue;
+    const oneWay = pickOneWay(spec, rng),
+      open = chances(stars.length, lines, oneWay),
+      starts = open.flatMap((chance, star) => (chance > 0 ? [star] : [])),
+      sky = { stars, lines, oneWay, starts };
+    if (fits(sky, spec)) return sky;
   }
   return null;
 }
@@ -153,6 +247,19 @@ function walk(spec: StageSpec, rng: Rng): { points: Point[]; lines: Line[] } | n
   return { points, lines };
 }
 
+// 걸은 방향 그대로 일방통행을 건다 — 걸은 길이 곧 답이라 늘 그려진다
+function pickOneWay(spec: StageSpec, rng: Rng): boolean[] {
+  const oneWay = new Array<boolean>(spec.lines).fill(false);
+  for (let left = spec.oneWay; left > 0;) {
+    const scaled = rng() * spec.lines,
+      index = Math.floor(scaled);
+    if (oneWay[index]) continue;
+    oneWay[index] = true;
+    left -= 1;
+  }
+  return oneWay;
+}
+
 function scatter(rng: Rng): Point[] {
   const spots: Point[] = [];
   for (let row = 0; row < GRID; row += 1)
@@ -166,7 +273,7 @@ function scatter(rng: Rng): Point[] {
 }
 
 // 가운데로 옮기고, 작으면 키운다(가운데에서 가장 먼 별이 SKY_RADIUS 를 넘지 않게)
-function frame(points: readonly Point[], lines: readonly Line[]): Sky {
+function frame(points: readonly Point[]): Point[] {
   const xs = points.map((p) => p.x),
     ys = points.map((p) => p.y);
   const midX = (Math.min(...xs) + Math.max(...xs)) / 2,
@@ -174,13 +281,11 @@ function frame(points: readonly Point[], lines: readonly Line[]): Sky {
   const farthest = Math.max(...points.map((p) => Math.hypot(p.x - midX, p.y - midY)));
   const fit = SKY_RADIUS / farthest,
     zoom = Math.min(MAX_ZOOM, fit);
-  const stars = points.map((p) => ({ x: (p.x - midX) * zoom, y: (p.y - midY) * zoom }));
-  return { stars, lines, starts: startStars(stars.length, lines) };
+  return points.map((p) => ({ x: (p.x - midX) * zoom, y: (p.y - midY) * zoom }));
 }
 
 // 보기에 헷갈리지 않나: 선이 남의 별을 스치지 않고, 한 별에서 나가는 선끼리 너무 붙지 않는다
-function isTidy(sky: Sky): boolean {
-  const { stars, lines } = sky;
+function isTidy(stars: readonly Point[], lines: readonly Line[]): boolean {
   for (const [a, b] of lines) {
     const isGrazing = stars.some((star, index) => {
       if (index === a || index === b) return false;

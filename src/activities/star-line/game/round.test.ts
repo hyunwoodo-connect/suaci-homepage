@@ -5,15 +5,20 @@ import { seeded } from "./rng";
 import type { Round } from "./round";
 import {
   GOAL,
-  HINT_AFTER,
+  HELP_MS,
   NEXT_MS,
   SLIP_MS,
   drag,
+  freeLines,
   goOn,
+  guideLine,
   isCleared,
+  isGuiding,
   isHinting,
   lift,
+  prepare,
   press,
+  ringStars,
   startRound,
 } from "./round";
 import type { Point } from "./sky";
@@ -40,6 +45,17 @@ function roundAt(stage: number, seed = 3): { round: Round; now: number } {
     now += NEXT_MS;
   }
   return { round, now };
+}
+
+/** 틀리면 처음부터인 첫 별자리(배우는 둘 다음)와, 시작 별을 안 알려 주는 첫 별자리의 자리 */
+const STRICT = STAGES.findIndex((spec) => !spec.isForgiving),
+  UNHINTED = STAGES.findIndex((spec) => !spec.isHinted);
+
+/** 일방통행 선 하나와 그 두 별: from 에서 to 로만 간다 */
+function oneWayLine(round: Round): { from: number; to: number } {
+  const index = round.sky.oneWay.findIndex(Boolean),
+    [from, to] = round.sky.lines[index];
+  return { from, to };
 }
 
 /** 선이 없는 두 별(a 에서 b 로 건너뛸 수 없다) */
@@ -120,24 +136,76 @@ describe("긋기", () => {
     expect(round.done).toBe(GOAL + 1);
     expect(isCleared(round)).toBe(false);
   });
+
+  it("다음 별자리를 미리 지어 두면 넘어갈 때 그 별자리가 뜬다(마지막 별자리 뒤에는 지을 것이 없다)", () => {
+    const { round, now } = roundAt(2);
+    prepare(round);
+    const made = round.upcoming;
+    expect(made).not.toBeNull();
+    solve(round, now);
+    expect(round.sky).toBe(made);
+    expect(round.upcoming).toBeNull();
+    const last = roundAt(GOAL - 1).round;
+    prepare(last);
+    expect(last.upcoming).toBeNull();
+  });
 });
 
-describe("틀리면 그 별자리를 처음부터", () => {
-  it("다 긋기 전에 손을 떼면 그은 선이 지워지고 잠깐 못 누른다", () => {
+describe("배우는 별자리(처음 둘)는 벌이 없다", () => {
+  it("긋다 손을 떼도 그은 선이 남고, 못 누르는 틈도 없다 → 뗀 별에서 이어 그어 끝낸다", () => {
     const { round, now } = roundAt(1);
+    const route = readRoute(round.sky);
+    const { stars } = round.sky;
+    press(round, FINGER, stars[route[0]], now);
+    drag(round, FINGER, stars[route[0]], stars[route[1]], now);
+    expect(lift(round, FINGER, now)).toBeNull();
+    expect(round.taken.filter(Boolean)).toHaveLength(1);
+    expect(ringStars(round, now)).toEqual([route[1]]);
+    expect(press(round, FINGER, stars[route[0]], now)).toBe("refused");
+    expect(press(round, FINGER, stars[route[1]], now)).toBe("start");
+    for (let step = 2; step < route.length; step += 1)
+      drag(round, FINGER, stars[route[step - 1]], stars[route[step]], now);
+    expect(round.done).toBe(2);
+  });
+
+  it("선이 없는 별을 밟아도 아무 일이 없다", () => {
+    const { round, now } = roundAt(1);
+    const [a, b] = unlinked(round);
+    const { stars } = round.sky;
+    // 뗀 자리에서 이어 긋는 것처럼 a 에 서 있게 한다(a 가 시작 별이 아닐 수 있다)
+    round.trail = [a];
+    expect(press(round, FINGER, stars[a], now)).toBe("start");
+    const outside: Point = { x: stars[b].x + 50, y: stars[b].y + 50 };
+    expect(drag(round, FINGER, outside, stars[b], now)).toMatchObject({ lines: [], slip: null });
+    expect(round.finger).toBe(FINGER);
+  });
+
+  it("배우는 별자리는 처음 둘뿐이고, 둘 다 시작할 별을 알려 준다", () => {
+    expect(STRICT).toBe(2);
+    for (const spec of STAGES.slice(0, STRICT)) expect(spec).toMatchObject({ isHinted: true });
+  });
+});
+
+describe("틀리면 그 별자리를 처음부터(3번째부터)", () => {
+  it("다 긋기 전에 손을 떼면 그은 선이 지워지고 SLIP_MS 동안 못 누른다", () => {
+    const { round, now } = roundAt(STRICT);
     const route = readRoute(round.sky);
     const { stars } = round.sky;
     press(round, FINGER, stars[route[0]], now);
     drag(round, FINGER, stars[route[0]], stars[route[1]], now);
     expect(lift(round, FINGER, now)).toBe("dropped");
     expect(round.taken.some(Boolean)).toBe(false);
-    expect(round.done).toBe(1);
+    expect(round.done).toBe(STRICT);
     expect(press(round, FINGER, stars[route[0]], now + SLIP_MS - 1)).toBe("locked");
     expect(press(round, FINGER, stars[route[0]], now + SLIP_MS)).toBe("start");
   });
 
+  it("틀린 값은 1초가 넘는다(길을 안 읽고 긋는 손이 치르는 값)", () => {
+    expect(SLIP_MS).toBeGreaterThanOrEqual(1200);
+  });
+
   it("별만 눌렀다 떼면(선을 안 그었으면) 벌이 없다", () => {
-    const { round, now } = roundAt(1);
+    const { round, now } = roundAt(STRICT);
     const spot = round.sky.stars[round.sky.starts[0]];
     press(round, FINGER, spot, now);
     expect(lift(round, FINGER, now)).toBeNull();
@@ -145,7 +213,7 @@ describe("틀리면 그 별자리를 처음부터", () => {
   });
 
   it("그은 선을 되밟는 것은 봐준다 — 선이 두 번 그어지지도, 틀리지도 않는다", () => {
-    const { round, now } = roundAt(1);
+    const { round, now } = roundAt(STRICT);
     const route = readRoute(round.sky);
     const { stars } = round.sky;
     press(round, FINGER, stars[route[0]], now);
@@ -157,59 +225,139 @@ describe("틀리면 그 별자리를 처음부터", () => {
   });
 
   it("알려 준 별이 아닌 데서는 시작할 수 없다(벌은 없다)", () => {
-    const { round, now } = roundAt(1);
+    const { round, now } = roundAt(STRICT);
     const wrong = round.sky.stars.findIndex((_, star) => !round.sky.starts.includes(star));
-    expect(isHinting(round)).toBe(true);
+    expect(isHinting(round, now)).toBe(true);
     expect(press(round, FINGER, round.sky.stars[wrong], now)).toBe("refused");
-    expect(round.fails).toBe(0);
     expect(round.lockedUntil).toBeLessThanOrEqual(now);
   });
 
-  it("5번째부터: 홀수 별이 아닌 데서 시작하면 끝까지 못 가고 갇힌다(stuck)", () => {
-    const { round, now } = roundAt(4);
-    expect(isHinting(round)).toBe(false);
+  it("시작 별을 안 알려 주는 별자리: 틀린 별에서 시작하면 끝까지 못 가고 갇힌다(stuck)", () => {
+    const { round, now } = roundAt(UNHINTED);
+    expect(isHinting(round, now)).toBe(false);
     const { stars, lines, starts } = round.sky;
-    const wrong = stars.findIndex((_, star) => !starts.includes(star));
+    const wrong = stars.findIndex(
+      (_, star) => !starts.includes(star) && freeLines(round, star).length > 0,
+    );
     expect(press(round, FINGER, stars[wrong], now)).toBe("start");
     let at = wrong,
       slip: string | null = null;
     while (slip === null) {
-      const index = lines.findIndex(([a, b], k) => !round.taken[k] && (a === at || b === at));
-      const [a, b] = lines[index],
+      const [a, b] = lines[freeLines(round, at)[0]],
         next = a === at ? b : a;
       slip = drag(round, FINGER, stars[at], stars[next], now).slip;
       at = next;
     }
     expect(slip).toBe("stuck");
-    expect(round.done).toBe(4);
-    expect(round.fails).toBe(1);
+    expect(round.done).toBe(UNHINTED);
     expect(round.finger).toBeNull();
   });
+});
 
-  it(`${HINT_AFTER}번 틀리면 시작할 별을 알려 준다(서툰 손이 헤매지 않게)`, () => {
-    const { round, now } = roundAt(4);
+describe("일방통행", () => {
+  it("화살표대로 가면 그어진다", () => {
+    const { round, now } = roundAt(UNHINTED);
+    const { from, to } = oneWayLine(round);
+    const { stars } = round.sky;
+    press(round, FINGER, stars[from], now);
+    expect(drag(round, FINGER, stars[from], stars[to], now).lines).toHaveLength(1);
+  });
+
+  it("화살표를 거슬러 가면 그어지지 않고 처음부터다(against)", () => {
+    const { round, now } = roundAt(UNHINTED);
+    const { from, to } = oneWayLine(round);
+    const { stars } = round.sky;
+    expect(press(round, FINGER, stars[to], now)).toBe("start");
+    const stroke = drag(round, FINGER, stars[to], stars[from], now);
+    expect(stroke).toMatchObject({ lines: [], slip: "against", slipStar: from });
+    expect(press(round, FINGER, stars[to], now + SLIP_MS - 1)).toBe("locked");
+  });
+
+  it("거슬러 갈 별의 가장자리를 스친 것은 봐준다", () => {
+    const { round, now } = roundAt(UNHINTED);
+    const { from, to } = oneWayLine(round);
+    const { stars } = round.sky;
+    press(round, FINGER, stars[to], now);
+    const dx = stars[to].x - stars[from].x,
+      dy = stars[to].y - stars[from].y,
+      length = Math.hypot(dx, dy),
+      edge: Point = {
+        x: stars[from].x + (dx / length) * REACH * 0.9,
+        y: stars[from].y + (dy / length) * REACH * 0.9,
+      };
+    expect(drag(round, FINGER, stars[to], edge, now).slip).toBeNull();
+  });
+
+  it("이미 그은 일방통행 선을 되밟는 것은 봐준다", () => {
+    const { round, now } = roundAt(UNHINTED);
+    const { from, to } = oneWayLine(round);
+    const { stars } = round.sky;
+    press(round, FINGER, stars[from], now);
+    drag(round, FINGER, stars[from], stars[to], now);
+    if (round.finger === null) return;
+    expect(drag(round, FINGER, stars[to], stars[from], now)).toMatchObject({
+      lines: [],
+      slip: null,
+    });
+  });
+});
+
+describe("오래 헤매면 길을 짚어 준다", () => {
+  it("여러 번 틀려도 HELP_MS 전에는 안 알려 준다(빨리 틀려서 앞당길 수 없다)", () => {
+    const { round, now } = roundAt(UNHINTED);
     const route = readRoute(round.sky);
     const { stars } = round.sky;
     let at = now;
-    for (let fail = 0; fail < HINT_AFTER; fail += 1) {
-      expect(isHinting(round)).toBe(false);
+    for (let fail = 0; fail < 6; fail += 1) {
       press(round, FINGER, stars[route[0]], at);
       drag(round, FINGER, stars[route[0]], stars[route[1]], at);
-      lift(round, FINGER, at);
+      expect(lift(round, FINGER, at)).toBe("dropped");
       at += SLIP_MS;
     }
-    expect(isHinting(round)).toBe(true);
+    expect(at).toBeLessThan(round.openedAt + HELP_MS);
+    expect(isHinting(round, at)).toBe(false);
+    expect(ringStars(round, at)).toEqual([]);
+  });
+
+  it("HELP_MS 가 지나면 시작 별에 고리가 뜨고, 긋는 동안 다음 선을 짚어 준다 → 따라가면 다 그려진다", () => {
+    const { round, now } = roundAt(UNHINTED);
+    const late = round.openedAt + HELP_MS;
+    expect(isGuiding(round, late - 1)).toBe(false);
+    expect(isGuiding(round, late)).toBe(true);
+    expect(ringStars(round, late)).toEqual(round.sky.starts);
+    const { stars, lines } = round.sky;
+    let at = round.sky.starts[0];
+    expect(now).toBeLessThan(late);
+    press(round, FINGER, stars[at], late);
+    while (round.done === UNHINTED) {
+      const line = guideLine(round, late);
+      if (line === null) throw new Error("짚어 줄 선이 없다");
+      const [a, b] = lines[line],
+        next = a === at ? b : a;
+      expect(drag(round, FINGER, stars[at], stars[next], late).slip).toBeNull();
+      at = next;
+    }
+    expect(round.done).toBe(UNHINTED + 1);
+  });
+
+  it("도움은 값이 싸지 않다: 기다리는 시간이 읽는 손이 한 별자리에 쓰는 시간보다 길다", () => {
+    expect(HELP_MS).toBeGreaterThanOrEqual(8000);
+  });
+
+  it("배우는 별자리에서는 짚어 줄 것이 없다", () => {
+    const round = startRound(seeded(1), 0);
+    expect(isGuiding(round, HELP_MS * 3)).toBe(false);
   });
 });
 
 describe("꼼수", () => {
   it("선이 없는 별로 건너뛰면 그어지지 않고 처음부터다(astray)", () => {
-    const { round, now } = roundAt(4);
+    const { round, now } = roundAt(STRICT);
     const [a, b] = unlinked(round);
     const { stars } = round.sky;
-    expect(press(round, FINGER, stars[a], now)).toBe("start");
     // 사이의 다른 별을 피해 크게 돌아서 b 의 한가운데로 들어간다
     const outside: Point = { x: stars[b].x + 50, y: stars[b].y + 50 };
+    round.finger = FINGER;
     round.trail = [a];
     const stroke = drag(round, FINGER, outside, stars[b], now);
     expect(stroke).toMatchObject({ lines: [], slip: "astray", slipStar: b });
@@ -218,17 +366,18 @@ describe("꼼수", () => {
   });
 
   it("선이 없는 별의 가장자리를 스친 것은 봐준다(한가운데를 밟아야 틀린 것이다)", () => {
-    const { round, now } = roundAt(4);
+    const { round, now } = roundAt(STRICT);
     const [a, b] = unlinked(round);
     const { stars } = round.sky;
-    press(round, FINGER, stars[a], now);
+    round.finger = FINGER;
+    round.trail = [a];
     const edge: Point = { x: stars[b].x + REACH * 0.9, y: stars[b].y },
       away: Point = { x: stars[b].x + 50, y: stars[b].y };
     expect(drag(round, FINGER, away, edge, now).slip).toBeNull();
   });
 
   it("두 손가락: 둘째 손가락은 누르지도, 긋지도, 떼어서 지우지도 못한다", () => {
-    const { round, now } = roundAt(1);
+    const { round, now } = roundAt(STRICT);
     const route = readRoute(round.sky);
     const { stars } = round.sky;
     press(round, FINGER, stars[route[0]], now);
@@ -240,7 +389,7 @@ describe("꼼수", () => {
   });
 
   it("한 손가락이 긋는 동안 다른 손가락으로 멀리 있는 별을 찍어 건너뛸 수 없다", () => {
-    const { round, now } = roundAt(4);
+    const { round, now } = roundAt(UNHINTED);
     const route = readRoute(round.sky);
     const { stars } = round.sky;
     press(round, FINGER, stars[route[0]], now);
@@ -252,7 +401,7 @@ describe("꼼수", () => {
   });
 
   it("틀린 뒤 누른 채 버티거나 바로 다시 눌러도 SLIP_MS 동안은 안 그어진다", () => {
-    const { round, now } = roundAt(1);
+    const { round, now } = roundAt(STRICT);
     const route = readRoute(round.sky);
     const { stars } = round.sky;
     press(round, FINGER, stars[route[0]], now);

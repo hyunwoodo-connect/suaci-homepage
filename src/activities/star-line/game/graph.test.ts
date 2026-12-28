@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Line } from "./graph";
-import { isOneStroke, luck, oddStars, startStars } from "./graph";
+import { farEnd, isOneStroke, luck, nextOnRoute, oddStars, startStars } from "./graph";
 
 const TRIANGLE: Line[] = [
   [0, 1],
@@ -66,5 +66,49 @@ describe("운(아무렇게나 그어 끝까지 갈 확률)", () => {
     const chance = luck(6, kite);
     expect(chance).toBeGreaterThan(0.5);
     expect(chance).toBeLessThan(1);
+  });
+});
+
+describe("일방통행", () => {
+  /** 세모의 첫 선(0→1)만 일방통행 */
+  const FIRST_ONLY = [true, false, false];
+
+  it("farEnd: 일방통행은 앞 별에서 뒤 별로만 간다. 안 닿은 별에서는 못 탄다", () => {
+    expect(farEnd([0, 1], true, 0)).toBe(1);
+    expect(farEnd([0, 1], true, 1)).toBeNull();
+    expect(farEnd([0, 1], false, 1)).toBe(0);
+    expect(farEnd([0, 1], false, 2)).toBeNull();
+  });
+
+  it("일방통행이 낀 외길: 화살표가 나가는 쪽 끝에서만 시작한다", () => {
+    const path: Line[] = [
+      [0, 1],
+      [1, 2],
+    ];
+    expect(startStars(3, path)).toEqual([0, 2]);
+    expect(startStars(3, path, [true, false])).toEqual([0]);
+    expect(isOneStroke(3, path, [true, false])).toBe(true);
+  });
+
+  it("마주 보는 일방통행 둘뿐인 외길 → 못 그린다", () => {
+    const facing: Line[] = [
+      [0, 1],
+      [2, 1],
+    ];
+    expect(isOneStroke(3, facing, [true, true])).toBe(false);
+    expect(luck(3, facing, [true, true])).toBe(0);
+  });
+
+  it("세모에 일방통행 하나: 거스르는 쪽으로 돌면 막힌다 → 운이 1 에서 2/3 로 떨어진다", () => {
+    expect(luck(3, TRIANGLE)).toBe(1);
+    expect(luck(3, TRIANGLE, FIRST_ONLY)).toBeCloseTo(2 / 3);
+  });
+
+  it("nextOnRoute: 끝까지 갈 수 있는 선을 짚는다(막히는 쪽은 안 짚는다). 길이 없으면 null", () => {
+    const none = [false, false, false];
+    expect(nextOnRoute(TRIANGLE, FIRST_ONLY, none, 0)).toBe(0);
+    // 2 에서 1 로 먼저 가면 0→1 을 거슬러야 해서 막힌다 → 0 으로 가는 선(셋째)을 짚는다
+    expect(nextOnRoute(TRIANGLE, FIRST_ONLY, none, 2)).toBe(2);
+    expect(nextOnRoute(TRIANGLE, FIRST_ONLY, [false, true, false], 1)).toBeNull();
   });
 });

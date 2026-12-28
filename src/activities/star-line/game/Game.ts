@@ -11,26 +11,31 @@ import type { Dust } from "./paint";
 import {
   paintBed,
   paintCross,
-  paintGhost,
+  paintFinger,
+  paintGuide,
+  paintLeft,
   paintNight,
+  paintRipple,
   paintRubber,
   paintSky,
   paintStreak,
   scatterDust,
 } from "./paint";
 import { pick } from "./rng";
-import type { Round, Stroke } from "./round";
+import type { Round, Slip, Stroke } from "./round";
 import {
   GOAL,
-  HINT_AFTER,
   NEXT_MS,
   SLIP_MS,
   drag,
   goOn,
+  guideLine,
   isCleared,
-  isHinting,
+  isGuiding,
   lift,
+  prepare,
   press,
+  ringStars,
   startRound,
 } from "./round";
 import type { Point, Sky } from "./sky";
@@ -38,17 +43,21 @@ import { STAGES } from "./sky";
 import type { View } from "./view";
 import { fitView, skyAngle, toScreen, toSky } from "./view";
 import {
-  HINT_WORD,
+  GUIDE_WORD,
   NO_HINT_WORD,
+  ONE_WAY_WORD,
   REFUSED_WORD,
+  RESUME_WORD,
   SLIP_WORDS,
   SPIN_WORD,
+  THINK_WORD,
   farewell,
   namedWord,
   shuffleNames,
 } from "./words";
 
 // 별 보러 갈래: 별을 누른 채 선을 따라 이어 별자리를 한 번에 그린다. 여덟을 그리면 깬다.
+// 굴곡은 sky 의 STAGES 가 정한다: 배우는 둘 → 막힐 수 있다 → 일방통행 → 시작 별 찾기 → 도는 하늘
 // 판정은 round, 별자리 짓기는 sky, 그리기는 paint, 글자는 hud 가 한다. 여기서는 손가락을 받아 한 판의 흐름을 잡는다
 
 /** 시연 한 바퀴의 길이(ms)와 그 안의 때(0..1): 누른다 · 다 그었다 */
@@ -57,6 +66,12 @@ const DEMO_MS = 2600,
   DEMO_DONE = 0.8;
 /** 다 그린 별자리가 번쩍이며 퍼지는 시간(ms) */
 const FLASH_MS = 520;
+/** 별이 아닌 데를 눌렀을 때 물결이 퍼지는 시간(ms) */
+const RIPPLE_MS = 320;
+/** 별자리 이름을 말하고 나서, 판이 바뀐다는 말을 잇기까지(ms) */
+const TURN_WORD_MS = 950;
+/** 별자리가 뜨고 이만큼(ms) 지나 손이 쉬고 있으면 다음 별자리를 미리 짓는다 */
+const PREPARE_MS = 700;
 /** 끝 연출(초): 돗자리가 올라오고(BED) 별똥별이 지나가고(STREAK) 끝 화면이 뜨고(SHOW) 박스로 넘어간다(SHOWN 뒤) */
 const BED_AT = 0.25,
   BED_SECONDS = 0.7,
@@ -79,8 +94,19 @@ type Phase = "ready" | "play" | "ending";
 
 /** 틀려서 떨어지는 선들 */
 interface Fall {
+  slip: Slip;
   taken: boolean[];
   star: number | null;
+  at: number;
+}
+
+/** 때를 기다리는 것: 별이 아닌 데를 누른 자리의 물결, 조금 뒤에 할 말 */
+interface Ripple {
+  spot: Point;
+  at: number;
+}
+interface Later {
+  word: string;
   at: number;
 }
 
@@ -112,6 +138,10 @@ export class Game {
   private lastSky: Point | null = null;
   private fall: Fall | null = null;
   private flash: Flash | null = null;
+  private ripple: Ripple | null = null;
+  private later: Later | null = null;
+  /** 길을 짚어 준다고 이미 말한 별자리 */
+  private guided: Sky | null = null;
   private clearedAt = 0;
   /** 끝 연출의 어디까지 왔나: 0 장면 · 1 끝 화면 · 2 넘어갔다 */
   private endStep = 0;
@@ -190,6 +220,9 @@ export class Game {
     this.lastSky = null;
     this.fall = null;
     this.flash = null;
+    this.ripple = null;
+    this.later = null;
+    this.guided = null;
     this.endStep = 0;
     this.hud.quiet();
     this.hud.frame.setClock(0);
@@ -239,6 +272,8 @@ export class Game {
       sky = toSky(view, at.x, at.y),
       result = press(this.round, e.pointerId, sky, now);
     if (result === "refused") this.hud.say(REFUSED_WORD);
+    // 별이 아닌 데·아직 못 누르는 때에도 눌린 것은 보여 준다
+    if (result === "miss" || result === "locked") this.ripple = { spot: at, at: now };
     if (result !== "start") return;
     this.canvas.setPointerCapture(e.pointerId);
     this.fingerAt = at;
@@ -262,6 +297,7 @@ export class Game {
     this.fingerAt = null;
     this.lastSky = null;
     if (slip) this.slipped(slip, taken, null, now);
+    else if (this.round.trail.length > 1) this.hud.say(RESUME_WORD);
   };
 
   // 첫 별을 눌렀다: 시계를 켜고 틀에 판이 시작됐다고 알린다(목표 없이 놀 때는 시계가 없다)
@@ -291,10 +327,11 @@ export class Game {
   private slipped(slip: Stroke["slip"], taken: boolean[], star: number | null, now: number) {
     if (!slip) return;
     this.fingerAt = null;
-    this.fall = { taken, star, at: now };
+    this.fall = { slip, taken, star, at: now };
+    // 틀린 까닭이 먼저다 — 미뤄 둔 말이 그 위를 덮지 않게
+    this.later = null;
     buzz(BUZZ_SLIP);
-    const isHintNew = this.round.fails === HINT_AFTER && !STAGES[this.round.stage].isHinted;
-    const word = isHintNew ? HINT_WORD : pick(SLIP_WORDS[slip], Math.random);
+    const word = pick(SLIP_WORDS[slip], Math.random);
     this.hud.say(word);
   }
 
@@ -306,9 +343,27 @@ export class Game {
     const goal = this.isGoalOn ? GOAL : null;
     hud.setDone(round.done, goal);
     if (isCleared(round)) return this.win(now);
-    const name = this.names[(round.done - 1) % this.names.length];
-    const word = turnWord(stage, round.stage) ?? namedWord(name);
+    const name = this.names[(round.done - 1) % this.names.length],
+      word = namedWord(name),
+      turn = turnWord(stage, round.stage);
     hud.say(word);
+    this.later = turn ? { word: turn, at: now + TURN_WORD_MS } : null;
+  }
+
+  // 때가 된 말을 하고, 오래 헤맨 별자리는 길을 짚어 준다고 한 번 말하고, 손이 쉬는 틈에 다음 별자리를 지어 둔다
+  private attend(now: number) {
+    const { round, later } = this;
+    if (later && now >= later.at) {
+      this.later = null;
+      this.hud.say(later.word);
+    }
+    if (this.phase !== "play") return;
+    if (isGuiding(round, now) && this.guided !== round.sky) {
+      this.guided = round.sky;
+      this.later = null;
+      this.hud.say(GUIDE_WORD);
+    }
+    if (round.finger === null && now - round.openedAt >= PREPARE_MS) prepare(round);
   }
 
   // 깼다: 기록을 틀에 알리고(그 전에 지난 최고를 읽어 둔다) 끝 연출로
@@ -359,6 +414,7 @@ export class Game {
       this.hud.frame.setClock(elapsed);
     }
     if (this.phase === "ending" && now - this.clearedAt >= SHOW_AT * 1000) this.showEnding();
+    this.attend(now);
     this.paint(now);
   };
 
@@ -370,7 +426,7 @@ export class Game {
       opened = (now - round.openedAt) / NEXT_MS,
       alpha = round.done === 0 ? 1 : Math.min(1, opened),
       isLocked = now < round.lockedUntil,
-      ringed = isHinting(round) && round.trail.length === 0 && !isLocked ? round.sky.starts : [],
+      ringed = isLocked ? [] : ringStars(round, now),
       beat = (now % 1100) / 1100;
     paintSky(ctx, view, round.sky, {
       taken: round.taken,
@@ -384,14 +440,30 @@ export class Game {
     this.paintFlash(ctx, now);
     const here = round.trail[round.trail.length - 1];
     if (round.finger !== null && this.fingerAt && here !== undefined) {
-      const from = toScreen(view, round.sky.stars[here]);
+      const from = toScreen(view, round.sky.stars[here]),
+        guide = guideLine(round, now);
+      if (guide !== null) {
+        const [a, b] = round.sky.lines[guide],
+          next = a === here ? b : a,
+          to = toScreen(view, round.sky.stars[next]);
+        paintGuide(ctx, from, to, beat);
+      }
       paintRubber(ctx, from, this.fingerAt);
     }
+    this.paintRipple(ctx, now);
     if (this.phase === "ready" && round.finger === null) this.paintDemo(ctx, view, now);
     if (this.phase === "ending") this.paintEnding(ctx, now);
   }
 
-  // 틀렸다: 그었던 선이 옅어지며 떨어지고, 틀린 별에 가위표가 뜬다
+  private paintRipple(ctx: CanvasRenderingContext2D, now: number) {
+    const { ripple } = this;
+    if (!ripple) return;
+    const along = (now - ripple.at) / RIPPLE_MS;
+    if (along >= 1) this.ripple = null;
+    else paintRipple(ctx, ripple.spot, along);
+  }
+
+  // 틀렸다: 그었던 선이 옅어지며 떨어지고, 틀린 별에 큰 가위표가 뜬다. 막힌 것이면 못 그은 선이 깜빡인다
   private paintFall(ctx: CanvasRenderingContext2D, view: View, now: number) {
     const { fall, round } = this;
     if (!fall) return;
@@ -409,10 +481,10 @@ export class Game {
       alpha: 1 - along,
       drop,
     });
+    if (fall.slip === "stuck") paintLeft(ctx, view, round.sky, fall.taken, along);
     if (fall.star === null) return;
     const at = toScreen(view, round.sky.stars[fall.star]);
-    const alpha = 1 - along;
-    paintCross(ctx, at, alpha);
+    paintCross(ctx, at, along);
   }
 
   // 다 그렸다: 그 별자리가 환하게 퍼지며 사라진다
@@ -437,7 +509,7 @@ export class Game {
     });
   }
 
-  // 시연: 동그란 손가락이 첫 별자리를 실제 손짓대로 한 번에 긋는다(되풀이)
+  // 시연: 손 모양이 첫 별을 누르고, 누른 채 끌어 첫 별자리를 실제 손짓대로 한 번에 긋는다(되풀이). 선 끝에 늘 손끝이 붙어 있다
   private paintDemo(ctx: CanvasRenderingContext2D, view: View, now: number) {
     const { sky } = this.round;
     const turn = (now % DEMO_MS) / DEMO_MS,
@@ -461,7 +533,7 @@ export class Game {
     paintSky(ctx, view, sky, { taken, trail: [], ringed: [], beat: 0, alpha, drop: 0 });
     ctx.globalAlpha = fade;
     if (raw > 0) paintRubber(ctx, from, at);
-    paintGhost(ctx, at, press);
+    paintFinger(ctx, at, press, fade);
   }
 
   private paintEnding(ctx: CanvasRenderingContext2D, now: number) {
@@ -483,10 +555,12 @@ function mark(before: boolean[], stroke: Stroke): boolean[] {
   return before;
 }
 
-// 판이 바뀌는 자리의 한마디: 시작 별을 안 알려 주기 시작할 때, 하늘이 돌기 시작할 때
+// 판이 바뀌는 자리의 한마디: 틀리면 처음부터가 될 때, 일방통행이 나올 때, 시작 별을 안 알려 주기 시작할 때, 하늘이 돌기 시작할 때
 function turnWord(from: number, to: number): string | null {
   const was = STAGES[from],
     next = STAGES[to];
+  if (was.isForgiving && !next.isForgiving) return THINK_WORD;
+  if (was.oneWay === 0 && next.oneWay > 0) return ONE_WAY_WORD;
   if (was.isHinted && !next.isHinted) return NO_HINT_WORD;
   if (was.spin === 0 && next.spin !== 0) return SPIN_WORD;
   return null;

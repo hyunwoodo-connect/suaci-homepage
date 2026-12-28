@@ -10,13 +10,20 @@ export const TIP = "손 떼지 말고 한 번에 이어 봐";
 export const SLIP_WORDS: Readonly<Record<Slip, readonly string[]>> = {
   stuck: ["아 막혔다", "어 갈 데가 없네", "여기 막다른 길이네"],
   astray: ["거긴 선 없어", "선 따라가야지"],
+  against: ["거긴 일방통행이야", "화살표 반대로는 못 가"],
   dropped: ["어 손 뗐다", "떼면 처음부터야"],
 };
 
 /** 알려 준 별이 아닌 데를 눌렀을 때 */
 export const REFUSED_WORD = "반짝이는 별부터";
-/** 여러 번 틀려서 시작 별을 알려 줄 때 */
-export const HINT_WORD = "반짝이는 별에서 시작해 봐";
+/** 배우는 별자리에서 긋다 손을 뗐을 때 */
+export const RESUME_WORD = "괜찮아, 거기서 이어 그어";
+/** 배우는 별자리가 끝나고, 틀리면 처음부터인 별자리가 떴을 때 */
+export const THINK_WORD = "이제 막히면 처음부터야";
+/** 일방통행 선이 처음 나올 때 */
+export const ONE_WAY_WORD = "화살표 선은 그쪽으로만 가";
+/** 오래 헤매서 길을 짚어 줄 때 */
+export const GUIDE_WORD = "같이 가자, 밝은 선 따라와";
 /** 시작 별을 더는 안 알려 주는 별자리가 떴을 때 */
 export const NO_HINT_WORD = "이제 어디서 시작할지는 네가 찾아";
 /** 하늘이 돌기 시작할 때 */
@@ -56,7 +63,7 @@ export function namedWord(name: string): string {
 
 /** 끝 화면의 한 줄(기록에 따라) */
 export function farewell(seconds: number): string {
-  if (seconds < 45) return "별자리 박사네. 이제 눕자";
-  if (seconds < 90) return "별 다 이었다. 이제 눕자";
+  if (seconds < 60) return "별자리 박사네. 이제 눕자";
+  if (seconds < 105) return "별 다 이었다. 이제 눕자";
   return "오래도 봤다. 이제 진짜 눕자";
 }
