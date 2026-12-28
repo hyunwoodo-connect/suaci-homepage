@@ -124,6 +124,8 @@ export class Game {
   private readonly demoed = new Set<ProductId>();
   /** 사정이 바뀌는 동안 누른 칸 */
   private waitingChip: ProductId | null = null;
+  /** 사정이 바뀌어 손을 잡아 둔 동안인가(마감·실패의 잠금과 가른다) */
+  private isNews = false;
   private strokes = 0;
   private readonly hairArt = new Map<string, HTMLImageElement>();
   private hair: string | null = null;
@@ -271,6 +273,8 @@ export class Game {
   private startRound() {
     const { makeup, vanity, ticket } = this;
     if (!makeup || !vanity || !ticket) return;
+    this.waitingChip = null;
+    this.isNews = false;
     const roll = Math.random(),
       order = this.nextOrder ?? pickOrder(this.lastOrder, roll);
     this.nextOrder = null;
@@ -341,7 +345,6 @@ export class Game {
       width,
       onProgress: (share) => {
         this.demoShare = share;
-        this.showGuide();
       },
       onDone: () => this.ticket?.pop(id),
     });
@@ -512,7 +515,7 @@ export class Game {
     const { makeup, vanity, stage, round, ticket } = this;
     if (!makeup || !vanity || !stage || !round || !ticket) return;
     // 사정이 바뀌는 동안 누른 칸은 버리지 않고 기억했다가 풀리면 집는다
-    if (stage.isLocked) this.waitingChip = id;
+    if (stage.isLocked && this.isNews) this.waitingChip = id;
     if (stage.isPainting || stage.isLocked) return;
     if (!this.isCrooked(id)) return vanity.choose(id);
     const name = makeup.products.find((each) => each.id === id)?.name ?? "";
@@ -544,7 +547,9 @@ export class Game {
     const stage = this.stage;
     if (!stage) return;
     stage.isLocked = true;
+    this.isNews = true;
     this.frame.after(NEWS_MS, () => {
+      this.isNews = false;
       // 그 사이 마감이 됐으면 잠근 채로 둔다
       if (!this.isLeaving) stage.isLocked = false;
       this.ticket?.pop(added);

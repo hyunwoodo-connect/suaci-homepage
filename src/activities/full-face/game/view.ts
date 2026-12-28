@@ -47,6 +47,8 @@ const EYE_ABOVE = 1.1,
 const ROOMY_WIDTH = 880;
 /** 눈에서 이마 끝(헤어라인)까지의 높이 — 눈에서 입술까지 거리의 몇 배인가 */
 const FOREHEAD = 1.2;
+/** 낮은 화면에서 물러나는 한도(그림 폭의 배) */
+const BACK_MOST = 1.35;
 
 /**
  * 미리 잡아 둔 자리들. head 는 무대 위쪽을 주문표가 덮은 몫(0~1) — 한쪽 눈을 볼 때 눈썹이 그 밑에 깔리지 않게 내려 잡는다.
@@ -93,7 +95,10 @@ export function presetViews(
     // 낮은 화면: 이마가 주문표 밑에 깔리지 않을 만큼 물러난다(그림 아래쪽에 맞춘다)
     brow = eyesY - (lipY - eyesY) * FOREHEAD,
     below = aspect * (1 - head),
-    needed = (LAYER_H - brow) / Math.max(0.2, below),
+    wanted = (LAYER_H - brow) / Math.max(0.2, below),
+    // 너무 물러나면 얼굴이 작아져 바르기 어렵다 — 그림 폭의 1.35배까지만
+    most = LAYER_W * BACK_MOST,
+    needed = Math.min(wanted, most),
     back: View = {
       x: middleX - needed / 2,
       y: LAYER_H - needed * aspect,
