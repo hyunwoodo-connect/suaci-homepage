@@ -23,15 +23,15 @@ const TALL: View = {
     aim: new THREE.Vector3(0, 0.4, 0.45),
   },
   WIDE: View = {
-    fov: 25,
-    eye: new THREE.Vector3(0.8, 4.6, 5.4),
-    aim: new THREE.Vector3(0.8, 0.3, -0.2),
+    fov: 27,
+    eye: new THREE.Vector3(0.75, 3.9, 7),
+    aim: new THREE.Vector3(0.75, 0.85, -0.5),
   };
 /** 끝 장면: 침대 쪽으로 다가가 본다 */
 const REST: View = {
   fov: 40,
-  eye: new THREE.Vector3(-0.55, 3.4, 4.2),
-  aim: new THREE.Vector3(-0.55, 0.6, -2),
+  eye: new THREE.Vector3(-0.75, 3.5, 4.5),
+  aim: new THREE.Vector3(-0.75, 0.6, -2),
 };
 /** 이 가로세로비부터 눕힌 화면의 카메라로 바뀌기 시작해, 여기서 다 바뀐다 */
 const TALL_ASPECT = 0.7,

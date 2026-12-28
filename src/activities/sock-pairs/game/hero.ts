@@ -27,13 +27,14 @@ interface Pose {
   nod: number;
   look: number;
   cock: number;
-  /** 팔: 앞으로 듦·내림(음수면 머리 위로), 팔꿈치 접음 */
+  /** 팔: 앞으로 듦·내림(음수면 머리 위로), 팔꿈치를 앞으로 접음. rightFold 는 든 오른팔의 팔꿈치를 머리 쪽으로 접음 */
   leftFront: number;
   leftDown: number;
   leftElbow: number;
   rightFront: number;
   rightDown: number;
   rightElbow: number;
+  rightFold: number;
   /** 다리를 앞으로 뻗음(0 이면 몸과 한 줄)·벌림 */
   legs: number;
   split: number;
@@ -53,6 +54,7 @@ const SIT: Pose = {
   rightFront: 0.75,
   rightDown: 1.2,
   rightElbow: 0.25,
+  rightFold: 0,
   legs: 1.5,
   split: 0.6,
 };
@@ -83,9 +85,10 @@ const SCRATCH: Partial<Pose> = {
   lean: 0,
   nod: 0.05,
   cock: 0.3,
-  rightFront: 0.9,
-  rightDown: -0.2,
-  rightElbow: 2.2,
+  rightFront: 0,
+  rightDown: -0.72,
+  rightElbow: 0,
+  rightFold: 1.9,
 };
 /** 어라: 고개만 갸웃 */
 const PUZZLED: Partial<Pose> = { lean: 0.05, nod: 0.1, cock: -0.25 };
@@ -271,7 +274,7 @@ export class Hero {
     if (act === "scratch") {
       Object.assign(want, SCRATCH);
       const rubPhase = time * 22;
-      want.rightElbow += Math.sin(rubPhase) * 0.16;
+      want.rightFold += Math.sin(rubPhase) * 0.14;
     }
     if (act !== "reach" && act !== "shoo") return;
     // 누른 쪽 손을 그 양말로 뻗는다: 멀수록 더 숙이고, 옆이면 몸을 튼다
@@ -358,7 +361,8 @@ export class Hero {
     poseBone(rig, "LeftArm", pose.leftFront, leftSide);
     poseBone(rig, "RightArm", pose.rightFront, rightSide);
     poseBone(rig, "LeftForeArm", pose.leftElbow, 0);
-    poseBone(rig, "RightForeArm", pose.rightElbow, 0);
+    const rightFold = pose.rightFold * leftDir;
+    poseBone(rig, "RightForeArm", pose.rightElbow, rightFold);
     followHand(rig);
   }
 

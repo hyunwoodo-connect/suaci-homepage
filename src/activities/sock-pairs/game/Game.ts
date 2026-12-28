@@ -220,7 +220,7 @@ export class Game {
     this.stage.resize();
     this.isWide = this.stage.isWide;
     this.room.fit(this.isWide);
-    const yaw = this.isWide ? 0.72 : 0;
+    const yaw = this.isWide ? 0.4 : 0;
     this.hero?.face(yaw);
     for (const card of this.round.cards.values()) this.seat(card);
     // 안내 한 줄은 내 발치(양말 더미의 위)에 둔다 — 아래에 두면 맨 앞줄 양말을 가린다

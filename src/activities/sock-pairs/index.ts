@@ -6,6 +6,7 @@ import { SOCK_PAIRS_GOAL } from "./goal";
 export const SOCK_PAIRS: GameModule = {
   id: "sock-pairs",
   goal: SOCK_PAIRS_GOAL,
+  thumbnail: "/events/sock-pairs/thumb.webp",
   async load() {
     // 게임 코드는 여기서 따로 받는다 — 목록 화면의 묶음에 섞이지 않는다
     return import("./game");
