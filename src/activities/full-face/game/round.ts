@@ -1,4 +1,4 @@
-import { roundScore } from "./grade";
+import { RUSH_BONUS, roundScore } from "./grade";
 import type { Order, Step } from "./orders";
 import { RUSH_SECONDS, TWIST_AFTER, twisted } from "./orders";
 import type { ProductId } from "./products";
@@ -61,13 +61,23 @@ export class Round {
     return this.order.avoid.filter((id) => applied.includes(id));
   }
 
+  /** 막판을 제시간에 끝낸 몫(0~1): 반 넘게 남기고 끝냈으면 다 받고, 시간을 넘겼으면 못 받는다 */
+  rushShare(now: number): number {
+    const left = this.rushLeft(now),
+      doubled = (left ?? 0) * 2;
+    return Math.min(1, doubled);
+  }
+
+  /** 막판을 제시간에 끝내 얹는 점수(끝 카드에 찍는다) */
+  rushBonus(now: number): number {
+    const points = this.rushShare(now) * RUSH_BONUS;
+    return Math.round(points);
+  }
+
   /** 이번 판의 점수(0~100). scoreOf 는 제품 하나를 얼마나 잘 발랐나 */
   score(applied: readonly ProductId[], scoreOf: (id: ProductId) => number, now: number): number {
     const steps = this.steps.map((step) => scoreOf(step.product)),
-      left = this.rushLeft(now),
-      // 막판을 반 넘게 남기고 끝냈으면 다 받고, 시간을 넘겼으면 못 받는다
-      doubled = (left ?? 0) * 2,
-      rush = Math.min(1, doubled),
+      rush = this.rushShare(now),
       avoided = this.avoided(applied).length;
     return roundScore(steps, rush, avoided);
   }

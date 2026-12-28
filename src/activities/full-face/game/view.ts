@@ -39,8 +39,12 @@ export function viewAround(cx: number, cy: number, width: number, aspect: number
   return clampView(left, top, sized.w, aspect);
 }
 
-/** 미리 잡아 둔 자리들 */
-export function presetViews(face: FaceData, aspect: number): Record<Preset, View> {
+/** 한쪽 눈을 볼 때 화면에 담는 자리: 눈 가운데에서 눈 너비의 이만큼 위(눈썹 위)부터 이만큼 아래(눈 밑)까지 */
+const EYE_ABOVE = 1.1,
+  EYE_BELOW = 0.5;
+
+/** 미리 잡아 둔 자리들. head 는 무대 위쪽을 주문표가 덮은 몫(0~1) — 한쪽 눈을 볼 때 눈썹이 그 밑에 깔리지 않게 내려 잡는다 */
+export function presetViews(face: FaceData, aspect: number, head = 0): Record<Preset, View> {
   const [left, right] = face.eyes,
     [lipLeft, lipTop, lipRight, lipBottom] = face.lipBox;
   const eyesX = (left.center[0] + right.center[0]) / 2,
@@ -54,9 +58,12 @@ export function presetViews(face: FaceData, aspect: number): Record<Preset, View
     lipWidth = (lipRight - lipLeft) * 1.7;
   const oneEye = (index: 0 | 1) => {
     const eye = face.eyes[index],
-      liftedY = eye.center[1] - eye.width * 0.12,
-      width = eye.width * 2.1;
-    return viewAround(eye.center[0], liftedY, width, aspect);
+      width = eye.width * 2.1,
+      tall = clampView(0, 0, width, aspect).h,
+      // 눈썹에서 눈 밑까지의 한가운데를, 주문표 아래 남은 칸의 한가운데에 둔다
+      middle = eye.center[1] + (eye.width * (EYE_BELOW - EYE_ABOVE)) / 2,
+      centreY = middle - (tall * head) / 2;
+    return viewAround(eye.center[0], centreY, width, aspect);
   };
   const eyesLiftedY = eyesY - left.width * 0.1,
     middleX = LAYER_W / 2;

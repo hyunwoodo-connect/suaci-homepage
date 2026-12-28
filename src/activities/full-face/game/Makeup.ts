@@ -3,19 +3,19 @@ import { WHITE, hexToRgb, mixPaint, rgba } from "./color";
 import type { FaceData } from "./faceData";
 import type { Sheet } from "./paper";
 import { sheet } from "./paper";
-import type { Ledger, Reading } from "./grade";
+import { brushesOf, enoughOf } from "./brush";
+import type { Flaw, Ledger, Reading, Target } from "./grade";
 import {
   copyLedger,
-  forgive,
+  flawOf,
   isApplied,
   newLedger,
   pour,
   read,
+  spiltCells,
   stepScore,
-  weakestOf,
   wipe,
 } from "./grade";
-import type { Marks } from "./grade";
 import type { LayerName, Pigment, Product, ProductId, Tip } from "./products";
 import { LAYERS, UNDER_EYE_SHARE } from "./products";
 import { targetsFor } from "./targets";
@@ -23,14 +23,13 @@ import type { FaceArt, ZoneArt } from "./zones";
 import {
   HALF_H,
   HALF_W,
+  GRADE_CELL,
+  GRADE_H,
+  GRADE_W,
   HIT_ALPHA,
-  HIT_CELL,
-  HIT_H,
-  HIT_W,
   LAYER_H,
   LAYER_W,
   SCALE,
-  isInZone,
 } from "./zones";
 
 // 얼굴 위의 화장: 층마다 종이 한 장. 붓은 도장(둥근 그러데이션)을 자리 그림으로 오려 층에 찍는다.
@@ -61,9 +60,7 @@ const SMUDGE_SHARE = 0.34;
 /** 되돌릴 수 있는 획 수(층 한 장씩 기억한다 — 메모리) */
 const UNDO_DEPTH = 6;
 /** 성긴 표(채점용) */
-const GRID = { w: HIT_W, h: HIT_H, cell: HIT_CELL };
-/** 한 칸이 발렸다고 치려면 붓 한 번의 양이 몇 번 쌓여야 하나 */
-const PASSES = 2.5;
+const GRID = { w: GRADE_W, h: GRADE_H, cell: GRADE_CELL };
 /** 주문한 색과 이만큼(rgb 거리) 안이면 그 색으로 친다 */
 const TONE_REACH = 70;
 /** 접시에 담기는 방울 수 */
@@ -139,8 +136,9 @@ export class Makeup {
     const papers = LAYERS.map((name) => [name, sheet(LAYER_W, LAYER_H)] as const);
     this.layers = Object.fromEntries(papers) as Record<LayerName, Sheet>;
     this.product = products[0];
-    const zones = { tables: art.hit, above: HIT_ALPHA };
-    this.targets = targetsFor(face, zones, GRID);
+    const zones = { tables: art.fine, above: HIT_ALPHA },
+      brushes = brushesOf(products);
+    this.targets = targetsFor(face, zones, GRID, brushes);
     this.fillDish();
   }
 
@@ -162,6 +160,11 @@ export class Makeup {
     return mixPaint(parts);
   }
 
+  /** 이번 획이 닿은 자리(반 크기 종이) */
+  get touched(): HTMLCanvasElement {
+    return this.touch.canvas;
+  }
+
   /** 되돌릴 획이 있나 */
   get canUndo(): boolean {
     return this.undoStack.length > 0;
@@ -172,12 +175,20 @@ export class Makeup {
     const product = this.products.find((each) => each.id === id) ?? this.product,
       ledger = this.ledgerOf(id),
       enough = enoughOf(product);
-    return read(ledger, GRID, this.targets[id], product.need, enough);
+    return read(ledger, this.targets[id], product.need, enough);
   }
 
-  /** 그 제품이 올라가야 하는 자리(성긴 표) */
-  targetCells(id: ProductId): Uint8Array {
-    return this.targets[id].cells;
+  /** 그 제품의 밑그림 */
+  target(id: ProductId): Target {
+    return this.targets[id];
+  }
+
+  /** 그 제품이 밑그림 밖에 묻은 칸들(채점 표의 번호) */
+  spilt(id: ProductId): number[] {
+    const product = this.products.find((each) => each.id === id) ?? this.product,
+      ledger = this.ledgerOf(id),
+      enough = enoughOf(product);
+    return spiltCells(ledger, this.targets[id], enough);
   }
 
   /** 넉넉히, 제자리에 발랐나 */
@@ -193,11 +204,11 @@ export class Makeup {
     return stepScore(reading, hasTone);
   }
 
-  /** 그 제품에서 가장 모자랐던 것 */
-  weakest(id: ProductId): keyof Marks {
+  /** 그 제품에서 가장 아쉬웠던 것(흠잡을 데 없으면 null) */
+  flaw(id: ProductId): Flaw {
     const reading = this.reading(id),
       hasTone = this.wanted[id] !== undefined;
-    return weakestOf(reading, hasTone);
+    return flawOf(reading, hasTone);
   }
 
   /** 제품을 든다(바르기로 돌아간다) */
@@ -225,10 +236,6 @@ export class Makeup {
   /** 획을 시작한다 — 되돌릴 수 있게 그 층을 기억해 둔다 */
   begin() {
     this.remember();
-    if (this.tool === "apply") {
-      const ledger = this.ledgerOf(this.product.id);
-      forgive(ledger);
-    }
     this.last = null;
     this.width = 1;
     this.stamps = 0;
@@ -426,14 +433,12 @@ export class Makeup {
       this.stamp(spec);
     }
     this.has[product.layer] = true;
-    // 자리 그림 밖에는 색이 안 올라가니 양도 쌓지 않는다(허공에 문질러서 깨지 않게). 엉뚱한 데 댄 것은 따로 센다
-    const isOnZone = isInZone(this.art, product.zone, x, y),
-      wanted = this.wanted[product.id],
+    // 장부에는 붓이 지나간 대로 적는다. 자리 그림 밖이라 색이 안 올라가도 밑그림 밖을 문지른 것은 문지른 것이다
+    const wanted = this.wanted[product.id],
       isToned = !wanted || isClose(color, wanted),
       ledger = this.ledgerOf(product.id),
       reach = radius * scale;
-    const poured = isOnZone ? amount : 0;
-    pour(ledger, GRID, this.targets[product.id], { x, y, radius: reach, amount: poured, isToned });
+    pour(ledger, GRID, { x, y, radius: reach, amount, isToned });
   }
 
   // 반짝이 한 알: 붓 자리 안 아무 데나, 가끔 큰 알
@@ -465,8 +470,7 @@ export class Makeup {
     // 지운 만큼 바른 양도 준다(다 지우고도 '발랐다'로 남지 않게)
     for (const product of this.sharing(this.product.layer)) {
       const ledger = this.ledgerOf(product.id);
-      const target = this.targets[product.id];
-      wipe(ledger, GRID, target, { x, y, radius });
+      wipe(ledger, GRID, { x, y, radius });
     }
     const spec: StampSpec = {
       layer: this.product.layer,
@@ -658,11 +662,6 @@ export class Makeup {
 }
 
 /* ─── 내부 ─────────────────────────── */
-
-// 한 칸이 '발렸다'고 칠 양: 붓이 두세 번 지나가야 찬다(알갱이는 한 알이면 된다)
-function enoughOf(product: Product): number {
-  return product.grains ? 1 : product.flow * PASSES;
-}
 
 // 주문한 색에 가까운가(접시에서 섞은 색도 가까우면 친다)
 function isClose(color: Rgb, wanted: Rgb): boolean {

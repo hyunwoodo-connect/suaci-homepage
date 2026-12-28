@@ -1,5 +1,6 @@
-// 채점: 제품마다 '어디에 얼마나' 발랐는지를 성긴 표에 쌓아 두고, 제자리를 고르게 덮었는지를 본다.
-// 붓질 수가 아니라 색이 넉넉히 쌓인 칸의 넓이를 세므로 한 자리를 두드리거나 얼굴 전체를 휘저어서는 깨지 않는다
+// 채점: 제품마다 밑그림(올라가야 하는 자리의 윤곽)이 있고, 밑그림은 조각으로 나뉜다.
+// 붓이 지나간 자리를 성긴 표에 쌓아 두고 '조각마다 얼마나 덮었나'와 '밑그림 밖에 얼마나 묻었나'를 넓이로 센다.
+// 덧칠한 횟수는 세지 않는다 — 한 번 곱게 채운 것과 열 번 덧칠한 것은 덮은 넓이가 같으면 같은 점수다
 
 /** 성긴 표의 크기: 가로·세로 칸 수와 한 칸의 한 변(층 px) */
 export interface Grid {
@@ -8,32 +9,52 @@ export interface Grid {
   cell: number;
 }
 
-/** 제품 하나의 장부: 칸마다 쌓인 양, 제자리 근처에 댄 붓질 수와 엉뚱한 데 댄 붓질 수, 주문한 색으로 댄 붓질 수 */
+/** 제품 하나의 장부: 칸마다 쌓인 양(밑그림 안팎 모두), 찍은 도장 수와 그중 주문한 색으로 찍은 수 */
 export interface Ledger {
   dose: Float32Array;
-  hits: number;
-  misses: number;
+  stamps: number;
   toned: number;
-  /** 제자리 안에 쌓인 양과 밖으로 샌 양 */
-  kept: number;
-  spilt: number;
-  /** 엉뚱한 데 댄 붓질로 흘린 양(제자리 둘레 밖이라 칸에는 안 쌓인다) */
-  stray: number;
 }
 
-/** 제품이 올라가야 하는 자리: cells 는 제자리, near 는 그 둘레까지(여기 밖에 대면 엉뚱한 데) */
+/** 밑그림의 조각 하나: 얼굴의 어느 쪽(0 왼쪽·1 오른쪽), 긴 쪽으로 몇 번째 토막, 짧은 쪽으로 몇 번째 토막인가 */
+export interface Part {
+  side: 0 | 1;
+  /** 긴 쪽으로 몇 번째(가로로 긴 것은 화면 왼쪽부터, 세로로 긴 것은 위부터)와 모두 몇 토막 */
+  column: number;
+  columns: number;
+  /** 짧은 쪽으로 몇 번째(위·바깥부터)와 모두 몇 토막 */
+  row: number;
+  rows: number;
+  /** 세로로 긴 자리인가(콧대·쉐딩) */
+  isTall: boolean;
+  /** 이 조각의 칸 수 */
+  size: number;
+}
+
+/** 제품이 올라가야 하는 자리 */
 export interface Target {
+  /** 밑그림: 채워야 하는 칸 */
   cells: Uint8Array;
-  near: Uint8Array;
-  /** 얼굴 왼쪽·오른쪽을 따로 채워야 하나 */
+  /** 칸마다 '밖'으로 세는 무게(0~100): 밑그림과 그 둘레는 0, 멀어질수록 커지고, 눈알처럼 묻으면 안 되는 곳은 100 */
+  cost: Uint8Array;
+  /** 칸마다 조각 번호 + 1(밑그림 밖은 0) */
+  part: Uint8Array;
+  parts: readonly Part[];
+  /** 얼굴 왼쪽·오른쪽을 따로 채우는 자리인가 */
   isSided: boolean;
+  /** 표의 가로 칸 수 */
+  width: number;
 }
 
-/** 발랐다고 치는 넓이: 제자리의 몇 분의 일(share) 또는 칸 수(cells) */
-export type Need = ({ share: number } | { cells: number }) & {
-  /** 제자리의 이만큼을 덮으면 모양 점수가 가득 찬다(가는 선처럼 다 덮기 어려운 것은 낮춘다) */
+/** 제품마다 다른 문턱: 조각 하나를 이만큼 덮어야 발랐다고 치고(pass), 이만큼 덮으면 그 조각의 모양 점수가 가득 찬다(top) */
+export interface Need {
+  pass?: number;
   top?: number;
-};
+  /** 짧은 쪽 토막 수를 정해 둔다(없으면 붓 굵기를 보고 정한다) */
+  rows?: 1 | 2;
+  /** 긴 쪽 토막 수를 정해 둔다(없으면 길이를 보고 3이나 4) */
+  columns?: number;
+}
 
 /** 붓 한 번: 가운데(층 px), 반지름, 올라오는 양, 주문한 색인가 */
 export interface Dab {
@@ -44,42 +65,61 @@ export interface Dab {
   isToned: boolean;
 }
 
+/** 밖에 묻은 것이 어느 쪽 밑그림의 어디에 몰렸나 */
+export interface SpillSpot {
+  side: 0 | 1;
+  where: "above" | "below" | "inner" | "outer";
+}
+
 /** 지금까지 바른 것을 읽은 값 */
 export interface Reading {
-  /** 왼쪽·오른쪽이 채워진 정도(1 이면 넉넉하다) */
+  /** 조각마다 덮은 몫(0~1) */
+  fills: readonly number[];
+  parts: readonly Part[];
+  /** 왼쪽·오른쪽을 채운 정도(0~1): 조각마다 가득 찬 데까지를 1 로 본 평균 — 고리가 이것을 보인다 */
   sides: readonly [number, number];
-  /** 엉뚱한 데 댄 붓질의 몫(0~1) */
-  off: number;
+  /** 밑그림 전체에서 덮은 몫(0~1) */
+  cover: number;
+  /** 밖에 묻은 넓이 ÷ 밑그림 넓이 */
+  spill: number;
+  /** 밖에 묻은 것이 몰린 곳(안 묻었으면 null) */
+  spillAt: SpillSpot | null;
   /** 주문한 색으로 댄 붓질의 몫(0~1) */
   tone: number;
   /** 붓을 대 보기는 했나 */
   isTouched: boolean;
-  /** 제자리 모양을 얼마나 덮었나(0~1): 발랐다고 치는 넓이에서 0, 거의 다 덮으면 1 */
-  depth: number;
-  /** 올린 양 가운데 제자리 밖으로 샌 몫(0~1) */
-  spill: number;
+  /** 조각 하나를 이만큼 덮어야 발랐다고 친다 · 이만큼이면 가득 */
+  pass: number;
+  top: number;
 }
 
-/** 엉뚱한 데 댄 붓질이 이 몫을 넘으면 발랐다고 치지 않는다 */
-export const OFF_LIMIT = 0.25;
-/** 올린 양 가운데 제자리 밖으로 샌 몫이 이만큼을 넘어도 발랐다고 치지 않는다(문질러서 덮는 것을 막는다) */
-export const SPILL_LIMIT = 0.55;
-/** 새 획·지우개 한 번이 앞서 흘린 것을 이만큼 남긴다 */
-const FORGIVE_KEEPS = 0.75,
-  WIPE_KEEPS = 0.9;
-/** 제자리의 이만큼을 덮으면 모양 점수가 가득 찬다 */
-const COVER_TOP = 0.82;
-/** 샌 몫이 이만큼까지는 붓이 커서 생기는 것으로 보고, 이만큼을 넘으면 깔끔함이 0 이다 */
-const SPILL_FREE = 0.3,
-  SPILL_WORST = 0.75;
+/** 조각 하나를 이만큼 덮어야 발랐다고 친다 */
+export const PART_PASS = 0.5;
+/** 조각 하나를 이만큼 덮으면 그 조각은 가득 찬 것이다 */
+export const PART_TOP = 0.8;
+/** 밖에 묻은 넓이가 밑그림의 이만큼을 넘으면 발랐다고 치지 않는다(면봉으로 지우면 풀린다) */
+export const SPILL_LIMIT = 0.3;
+/** 밖에 묻은 것이 이만큼까지는 손이 떨린 것으로 보고, 이만큼이면 깔끔함이 0 이다 */
+const SPILL_FREE = 0.04,
+  SPILL_WORST = 0.4;
+/** 밖으로 세는 무게의 가장 큰 값 */
+export const FULL_COST = 100;
+/** 조각을 이만큼도 못 덮었으면 그 조각의 모양 점수는 0 이다 */
+const PART_FLOOR = 0.3;
+/** 가는 펜도 장부에서는 이 반지름(층 px)으로 본다 — 선을 살짝 비껴 그은 손을 봐준다 */
+const MIN_REACH = 10;
 /** 주문한 색으로 친 붓질이 이 몫을 넘어야 색을 맞춘 것이다 */
 export const TONE_SHARE = 0.6;
+/** 색을 못 맞추면 그 가지의 점수에서 이만큼이 빠진다 */
+const TONE_WEIGHT = 0.15;
+/** 이 점수부터는 흠을 짚지 않는다 */
+export const FLAWLESS = 90;
 
 /** 빈 장부 */
 export function newLedger(grid: Grid): Ledger {
   const cells = grid.w * grid.h;
   const dose = new Float32Array(cells);
-  return { dose, hits: 0, misses: 0, toned: 0, kept: 0, spilt: 0, stray: 0 };
+  return { dose, stamps: 0, toned: 0 };
 }
 
 /** 장부의 사본(되돌리기용) */
@@ -87,163 +127,146 @@ export function copyLedger(ledger: Ledger): Ledger {
   return { ...ledger, dose: ledger.dose.slice() };
 }
 
-/** 붓 한 번을 장부에 적는다. 가운데에 많이, 가장자리로 갈수록 적게 쌓인다 */
-export function pour(ledger: Ledger, grid: Grid, target: Target, dab: Dab) {
-  const acrossCells = dab.x / grid.cell,
-    downCells = dab.y / grid.cell,
-    column = Math.floor(acrossCells),
-    row = Math.floor(downCells);
-  const isInside = column >= 0 && row >= 0 && column < grid.w && row < grid.h,
-    isNear = isInside && target.near[row * grid.w + column] > 0;
-  if (!isNear) {
-    ledger.misses += 1;
-    eachCell(grid, dab, (_index, closeness) => {
-      ledger.stray += dab.amount * closeness;
-    });
-    return;
-  }
-  ledger.hits += 1;
+/** 붓 한 번을 장부에 적는다. 가운데에 많이, 가장자리로 갈수록 적게 쌓인다. 밑그림 밖이어도 묻은 대로 적는다 */
+export function pour(ledger: Ledger, grid: Grid, dab: Dab) {
+  ledger.stamps += 1;
   if (dab.isToned) ledger.toned += 1;
   eachCell(grid, dab, (index, closeness) => {
-    const amount = dab.amount * closeness;
-    ledger.dose[index] += amount;
-    if (target.cells[index] > 0) ledger.kept += amount;
-    else ledger.spilt += amount;
+    ledger.dose[index] += dab.amount * closeness;
   });
 }
 
-/** 지우개가 지나간 자리의 양을 비운다. 샌 것을 지우면 그만큼 만회된다 */
-export function wipe(
-  ledger: Ledger,
-  grid: Grid,
-  target: Target,
-  dab: Pick<Dab, "x" | "y" | "radius">,
-) {
+/** 지우개(면봉)가 지나간 자리의 양을 비운다 */
+export function wipe(ledger: Ledger, grid: Grid, dab: Pick<Dab, "x" | "y" | "radius">) {
   eachCell(grid, dab, (index) => {
-    const gone = ledger.dose[index];
-    const isKept = target.cells[index] > 0,
-      keptLeft = ledger.kept - gone,
-      spiltLeft = ledger.spilt - gone;
-    if (isKept) ledger.kept = Math.max(0, keptLeft);
-    else ledger.spilt = Math.max(0, spiltLeft);
     ledger.dose[index] = 0;
   });
-  fade(ledger, WIPE_KEEPS);
 }
 
-/** 새 획을 시작할 때: 앞서 엉뚱한 데 댄 것을 조금 잊는다(제대로 여러 번 다시 바르면 만회되게) */
-export function forgive(ledger: Ledger) {
-  fade(ledger, FORGIVE_KEEPS);
-}
-
-/** 장부를 읽는다. enough 는 한 칸이 '발렸다'고 칠 양 */
-export function read(
-  ledger: Ledger,
-  grid: Grid,
-  target: Target,
-  need: Need,
-  enough: number,
-): Reading {
-  const middle = grid.w / 2;
-  const applied = [0, 0],
-    total = [0, 0];
-  for (let index = 0; index < target.cells.length; index += 1) {
-    if (target.cells[index] === 0) continue;
-    const side = index % grid.w < middle ? 0 : 1;
-    total[side] += 1;
-    if (ledger.dose[index] >= enough) applied[side] += 1;
+/** 장부를 읽는다. enough 는 한 칸이 '덮였다'고 칠 양 */
+export function read(ledger: Ledger, target: Target, need: Need, enough: number): Reading {
+  const { parts } = target,
+    filled = parts.map(() => 0);
+  let out = 0;
+  for (let index = 0; index < ledger.dose.length; index += 1) {
+    if (ledger.dose[index] < enough) continue;
+    const part = target.part[index];
+    if (part > 0) filled[part - 1] += 1;
+    else out += target.cost[index] / FULL_COST;
   }
-  const stamps = ledger.hits + ledger.misses,
-    off = stamps > 0 ? ledger.misses / stamps : 0,
-    tone = ledger.hits > 0 ? ledger.toned / ledger.hits : 0;
-  const isTouched = ledger.hits > 0;
-  const all = applied[0] + applied[1],
-    whole = total[0] + total[1],
-    wantedAll = "share" in need ? whole * need.share : need.cells,
-    lost = ledger.spilt + ledger.stray,
-    poured = ledger.kept + lost,
-    spill = poured > 0 ? lost / poured : 0,
-    top = need.top ?? COVER_TOP,
-    // 모양 점수: 겨우 발랐다고 쳐 주는 넓이가 0, 제자리를 거의 다 덮으면 1
-    cover = whole > 0 ? all / whole : 0,
-    floor = whole > 0 ? wantedAll / whole : 0,
-    gap = top - floor,
-    room = Math.max(0.05, gap),
-    above = (cover - floor) / room,
-    capped = Math.min(1, above),
-    depth = Math.max(0, capped);
-  const rest = { off, tone, isTouched, depth, spill };
-  if (!target.isSided) {
-    const filled = wantedAll > 0 ? all / wantedAll : 0;
-    return { sides: [filled, filled], ...rest };
-  }
-  const fill = (side: 0 | 1) => {
-    const wanted = "share" in need ? total[side] * need.share : need.cells / 2;
-    return wanted > 0 ? applied[side] / wanted : 0;
+  const pass = need.pass ?? PART_PASS,
+    top = need.top ?? PART_TOP;
+  const fills = parts.map((part, index) => filled[index] / Math.max(1, part.size)),
+    whole = parts.reduce((sum, part) => sum + part.size, 0),
+    covered = filled.reduce((sum, count) => sum + count, 0),
+    area = Math.max(1, whole);
+  const sideShare = (side: 0 | 1): number => {
+    const mine = fills.filter((_fill, index) => !target.isSided || parts[index].side === side),
+      shares = mine.map((fill) => Math.min(1, fill / top)),
+      sum = shares.reduce((total, share) => total + share, 0);
+    return mine.length > 0 ? sum / mine.length : 0;
   };
-  return { sides: [fill(0), fill(1)], ...rest };
+  const sides = [sideShare(0), sideShare(1)] as const;
+  const tone = ledger.stamps > 0 ? ledger.toned / ledger.stamps : 0,
+    spillAt = out > 0 ? spillSpot(ledger, target, enough) : null;
+  return {
+    fills,
+    parts,
+    sides,
+    cover: covered / area,
+    spill: out / area,
+    spillAt,
+    tone,
+    isTouched: ledger.stamps > 0,
+    pass,
+    top,
+  };
 }
 
-/** 넉넉히, 제자리에 발랐나 */
+/** 밖에 묻은 칸들(밖으로 세는 자리에서 덮인 칸) — 화면이 그 자리를 짚어 보여 준다 */
+export function spiltCells(ledger: Ledger, target: Target, enough: number): number[] {
+  const found: number[] = [];
+  for (let index = 0; index < ledger.dose.length; index += 1) {
+    if (ledger.dose[index] >= enough && target.cost[index] > 0) found.push(index);
+  }
+  return found;
+}
+
+/** 조각마다 발랐다고 칠 만큼 덮었고, 밖에 너무 묻히지 않았나 */
 export function isApplied(reading: Reading): boolean {
-  return reading.sides[0] >= 1 && reading.sides[1] >= 1 && !isMessy(reading);
+  const isFilled = reading.fills.every((fill) => fill >= reading.pass);
+  return reading.fills.length > 0 && isFilled && !isMessy(reading);
 }
 
-/** 엉뚱한 데 너무 많이 댔거나 제자리 밖으로 너무 많이 샜나(지우거나 제대로 덧발라야 풀린다) */
+/** 그쪽(0 왼쪽·1 오른쪽) 조각은 다 발랐다고 칠 만큼 덮었나 */
+export function isSideFilled(reading: Reading, side: 0 | 1): boolean {
+  const mine = reading.fills.filter((_fill, index) => reading.parts[index].side === side);
+  return mine.length > 0 && mine.every((fill) => fill >= reading.pass);
+}
+
+/** 밑그림 밖에 너무 많이 묻었나(면봉으로 지워야 풀린다) */
 export function isMessy(reading: Reading): boolean {
-  return reading.off > OFF_LIMIT || reading.spill > SPILL_LIMIT;
+  return reading.spill > SPILL_LIMIT;
 }
 
-/** 한 가지의 점수를 이루는 것(각 0~1): 모양을 덮은 정도 · 좌우 고름 · 깔끔함 · 색 */
+/** 한 가지의 점수를 이루는 것(각 0~1): 밑그림을 덮은 정도 · 깔끔함 · 색 */
 export interface Marks {
   shape: number;
-  even: number;
   neat: number;
   tone: number;
 }
 
-/** 한 가지를 어떻게 발랐나를 넷으로 나눠 본다 */
+/** 한 가지를 어떻게 발랐나를 셋으로 나눠 본다 */
 export function marksOf(reading: Reading): Marks {
-  const [left, right] = reading.sides,
-    low = Math.min(left, right),
-    high = Math.max(left, right);
-  if (high <= 0) return { shape: 0, even: 0, neat: 0, tone: 0 };
+  if (!reading.isTouched || reading.fills.length === 0) return { shape: 0, neat: 0, tone: 0 };
+  const room = reading.top - PART_FLOOR,
+    shares = reading.fills.map((fill) => clamp01((fill - PART_FLOOR) / room)),
+    sum = shares.reduce((total, share) => total + share, 0),
+    shape = sum / shares.length;
   const span = SPILL_WORST - SPILL_FREE,
     over = (reading.spill - SPILL_FREE) / span,
-    cappedOver = Math.min(1, over),
-    spilt = Math.max(0, cappedOver),
-    neat = (1 - spilt) * (1 - reading.off);
+    neat = 1 - clamp01(over);
   const isToned = reading.tone >= TONE_SHARE,
     tone = isToned ? 1 : reading.tone;
-  return { shape: reading.depth, even: low / high, neat, tone };
+  return { shape, neat, tone };
 }
 
-/** 넷 가운데 점수를 가장 많이 깎은 것(끝 카드가 이유를 한마디로 말한다) */
-export function weakestOf(reading: Reading, hasTone: boolean): keyof Marks {
-  const marks = marksOf(reading);
-  const keys: (keyof Marks)[] = hasTone
-    ? ["shape", "neat", "even", "tone"]
-    : ["shape", "neat", "even"];
-  return keys.reduce((worst, key) => (marks[key] < marks[worst] ? key : worst));
-}
-
-/** 한 가지를 얼마나 잘 발랐나(0~100). 발랐다고 치는 최소만 채우면 35점쯤에서 시작한다 */
+/** 한 가지를 얼마나 잘 발랐나(0~100): 밑그림을 덮은 만큼에서, 밖에 묻은 만큼과 틀린 색만큼을 깎는다 */
 export function stepScore(reading: Reading, hasTone: boolean): number {
-  const marks = marksOf(reading);
-  if (marks.even <= 0 && marks.shape <= 0 && marks.neat <= 0) return 0;
-  const plain = marks.shape * 0.5 + marks.even * 0.15 + marks.neat * 0.35,
-    withTone = marks.shape * 0.45 + marks.even * 0.1 + marks.neat * 0.3 + marks.tone * 0.15,
-    score = hasTone ? withTone : plain;
+  const marks = marksOf(reading),
+    toneLoss = hasTone ? (1 - marks.tone) * TONE_WEIGHT : 0,
+    score = marks.shape * marks.neat * (1 - toneLoss);
   const outOf100 = score * 100;
   return Math.round(outOf100);
 }
+
+/** 한 가지에서 가장 아쉬웠던 것: 덜 덮은 조각 · 밖에 묻은 자리 · 색. 흠잡을 데 없으면 null */
+export type Flaw =
+  { kind: "gap"; part: Part } | { kind: "spill"; at: SpillSpot } | { kind: "tone" } | null;
+
+/** 점수를 가장 많이 깎은 것을 짚는다(끝 카드가 품목과 자리로 말한다) */
+export function flawOf(reading: Reading, hasTone: boolean): Flaw {
+  if (stepScore(reading, hasTone) >= FLAWLESS) return null;
+  const marks = marksOf(reading),
+    toneLoss = hasTone ? (1 - marks.tone) * TONE_WEIGHT : 0,
+    shapeLoss = 1 - marks.shape,
+    neatLoss = 1 - marks.neat;
+  if (toneLoss > shapeLoss && toneLoss > neatLoss) return { kind: "tone" };
+  if (neatLoss > shapeLoss && reading.spillAt) return { kind: "spill", at: reading.spillAt };
+  const lowest = Math.min(...reading.fills),
+    at = reading.fills.indexOf(lowest);
+  return { kind: "gap", part: reading.parts[at] };
+}
+
+/** 막판을 제때 끝내면 얹는 점수 */
+export const RUSH_BONUS = 10;
 
 /** 한 판의 점수(0~100): 가지마다의 점수 평균에, 막판을 제때 끝낸 몫을 얹고, 하지 말라는 것을 한 만큼 깎는다 */
 export function roundScore(steps: readonly number[], rush: number, avoided: number): number {
   if (steps.length === 0) return 0;
   const sum = steps.reduce((total, score) => total + score, 0),
     mean = sum / steps.length,
-    raw = mean * 0.9 + rush * 10 - avoided * 8,
+    raw = mean * 0.9 + rush * RUSH_BONUS - avoided * 8,
     rounded = Math.round(raw),
     floored = Math.max(0, rounded);
   return Math.min(100, floored);
@@ -251,11 +274,62 @@ export function roundScore(steps: readonly number[], rush: number, avoided: numb
 
 /* ─── 내부 ─────────────────────────── */
 
-// 엉뚱한 데 댄 붓질 수와 흘린 양을 keeps 만큼만 남긴다
-function fade(ledger: Ledger, keeps: number) {
-  const left = ledger.misses * keeps;
-  ledger.misses = Math.floor(left);
-  ledger.stray *= keeps;
+function clamp01(value: number): number {
+  const floored = Math.max(0, value);
+  return Math.min(1, floored);
+}
+
+// 밖에 묻은 칸들의 가운데가, 가까운 쪽 밑그림에서 보아 어느 쪽인가
+function spillSpot(ledger: Ledger, target: Target, enough: number): SpillSpot | null {
+  const grid = { w: target.width };
+  const spilt = spiltCells(ledger, target, enough);
+  if (spilt.length === 0) return null;
+  const out = centreOf(spilt, grid.w),
+    middle = grid.w / 2,
+    side = !target.isSided || out.x < middle ? 0 : 1;
+  const mine: number[] = [];
+  for (let index = 0; index < target.cells.length; index += 1) {
+    if (target.cells[index] === 0) continue;
+    const isMine = !target.isSided || (index % grid.w < middle ? 0 : 1) === side;
+    if (isMine) mine.push(index);
+  }
+  if (mine.length === 0) return null;
+  const core = centreOf(mine, grid.w),
+    dx = (out.x - core.x) / Math.max(1, core.spanX),
+    dy = (out.y - core.y) / Math.max(1, core.spanY);
+  if (Math.abs(dy) >= Math.abs(dx)) return { side, where: dy < 0 ? "above" : "below" };
+  // 얼굴 한가운데 쪽이 안쪽이다
+  const isTowardMiddle = out.x < middle ? dx > 0 : dx < 0;
+  return { side, where: isTowardMiddle ? "inner" : "outer" };
+}
+
+function centreOf(
+  cells: readonly number[],
+  width: number,
+): { x: number; y: number; spanX: number; spanY: number } {
+  let sumX = 0,
+    sumY = 0,
+    minX = Infinity,
+    maxX = -Infinity,
+    minY = Infinity,
+    maxY = -Infinity;
+  for (const index of cells) {
+    const column = index % width,
+      row = (index - column) / width;
+    sumX += column;
+    sumY += row;
+    minX = Math.min(minX, column);
+    maxX = Math.max(maxX, column);
+    minY = Math.min(minY, row);
+    maxY = Math.max(maxY, row);
+  }
+  const count = Math.max(1, cells.length);
+  return {
+    x: sumX / count,
+    y: sumY / count,
+    spanX: (maxX - minX + 1) / 2,
+    spanY: (maxY - minY + 1) / 2,
+  };
 }
 
 // 붓이 닿는 칸마다 부른다. closeness 는 가운데 1 → 가장자리 0
@@ -264,7 +338,7 @@ function eachCell(
   dab: Pick<Dab, "x" | "y" | "radius">,
   run: (index: number, closeness: number) => void,
 ) {
-  const reach = Math.max(grid.cell, dab.radius),
+  const reach = Math.max(MIN_REACH, grid.cell, dab.radius),
     lastColumn = grid.w - 1,
     lastRow = grid.h - 1,
     minX = dab.x - reach,

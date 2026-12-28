@@ -80,7 +80,7 @@ export interface Product {
   pigments: readonly Pigment[];
   /** 처음 접시에 담겨 있는 색 */
   first: number;
-  /** 이만큼 덮어야 '발랐다'고 친다: 제자리 넓이의 몇 분의 일(share) 또는 칸 수(cells, 한 칸은 10×10px) */
+  /** 이 제품만의 문턱(없으면 채점의 기본값): 조각을 얼마나 덮어야 발랐다고 치나 */
   need: Need;
 }
 
@@ -119,7 +119,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tap: 4,
       pigments: basePigments,
       first: 1,
-      need: { share: 0.3 },
+      need: { pass: 0.3, top: 0.6, rows: 1, columns: 2 },
     },
     // 크림: 톡톡 두드리면 잘 가려진다
     {
@@ -133,7 +133,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tap: 8,
       pigments: coverPigments,
       first: 2,
-      need: { share: 0.5 },
+      need: {},
     },
     // 눈썹 펜슬: 결 방향으로 짧게 그어 채운다
     {
@@ -151,7 +151,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "블랙", hex: "#2A2220" },
       ],
       first: 1,
-      need: { share: 0.25, top: 0.6 },
+      need: {},
     },
     // 납작한 붓: 눈두덩 모양대로 옆으로 넓게
     {
@@ -180,7 +180,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "블랙", hex: "#241E20" },
       ],
       first: 7,
-      need: { share: 0.4, top: 0.7 },
+      need: {},
     },
     // 펜: 또렷한 선, 빨리 빼면 가늘어진다
     {
@@ -199,7 +199,8 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "네이비", hex: "#1C2550" },
       ],
       first: 0,
-      need: { cells: 24, top: 0.45 },
+      // 가는 선은 손이 조금만 비껴도 칸을 놓친다 — 문턱을 낮춘다
+      need: { pass: 0.4 },
     },
     // 솔: 쓸어 올릴수록 속눈썹이 짙어진다
     {
@@ -211,7 +212,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       flow: 0.34,
       pigments: [],
       first: 0,
-      need: { share: 0.4 },
+      need: {},
     },
     // 가루, 큰 붓: 넓고 옅게, 가루가 흩어지듯
     {
@@ -232,7 +233,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "브릭", hex: "#B8553F" },
       ],
       first: 0,
-      need: { share: 0.5 },
+      need: {},
     },
     // 사선 붓: 쓸어 가는 방향으로 길쭉하게
     {
@@ -250,7 +251,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "딥", hex: "#9C7B66" },
       ],
       first: 0,
-      need: { share: 0.4, top: 0.65 },
+      need: { top: 0.7 },
     },
     // 손끝으로 얹는 빛
     {
@@ -268,7 +269,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "골드", hex: "#F5D58A" },
       ],
       first: 0,
-      need: { share: 0.5 },
+      need: {},
     },
     // 알갱이: 번지지 않고 톡톡 박힌다
     {
@@ -282,7 +283,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tap: 3,
       pigments: [],
       first: 0,
-      need: { share: 0.2 },
+      need: {},
     },
     // 물: 옅게 스며든다. 여러 번 덧발라야 진해진다
     {
@@ -302,7 +303,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "핑크", hex: "#F0709A" },
       ],
       first: 0,
-      need: { share: 0.5 },
+      need: {},
     },
     // 납작한 단면: 한 번에 색이 올라오고 가장자리가 또렷하다
     {
@@ -327,7 +328,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "플럼", hex: "#6B2A5A" },
       ],
       first: 2,
-      need: { share: 0.55 },
+      need: {},
     },
     // 투명한 막: 색은 그대로 두고 빛만 얹는다
     {
@@ -340,7 +341,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tip: { flat: 0.6 },
       pigments: [],
       first: 0,
-      need: { share: 0.4 },
+      need: {},
     },
   ];
 }
