@@ -203,7 +203,7 @@ export class Seeds implements Thing, Tappable {
       if (n.angleTo(f.v) * S.R < f.r) {
         const ground = this.s.terrain.groundAt(n);
         this.sprout(n, ground, 0, 0);
-        this.s.hud.sayOnce("seed", "칙 씨앗밭 — 칙 한 자리에 구름 싹이 솟습니다");
+        this.s.hud.sayOnce("seed", "씨앗밭이에요. 칙 한 자리에 구름 싹이 나요");
         break;
       }
   }
@@ -232,7 +232,7 @@ export class Seeds implements Thing, Tappable {
           const budR = S.R + d.g + 0.55;
           ps.copy(d.v).multiplyScalar(budR);
           fx.burst(ps, 5, 7);
-          hud.sayOnce("seed", "봉오리 밭 — 스치면 퐁 터지며 구름 싹이 솟습니다");
+          hud.sayOnce("seed", "봉오리는 스치면 퐁, 구름 싹이 나요");
         }
       }
     }

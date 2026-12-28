@@ -146,7 +146,7 @@ export class Rails implements Thing, Tappable {
       this.railSp = Math.max(1.3, slowerSp);
     }
     if (onRail && !this.wasOn) {
-      hud.say("무지개 레일 — 미끄러지다 칙 하면 뛰어오릅니다");
+      hud.say("무지개 레일이에요. 칙 하면 뛰어올라요");
       this.s.events.emit("railed", {});
     }
     this.wasOn = onRail;

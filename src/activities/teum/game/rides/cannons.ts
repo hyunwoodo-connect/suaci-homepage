@@ -134,7 +134,7 @@ export class Cannons implements Thing, Holder {
       else if (!this.ride && isTouching(player, c.v, 2, 3.4)) {
         if (player.grab(this)) {
           this.ride = { c, t: 0 };
-          hud.say("대포 — 멀리 쏘아 올려집니다");
+          hud.say("대포다. 멀리 날아가요");
         }
       }
       const dimmed = c.lit - dt;
