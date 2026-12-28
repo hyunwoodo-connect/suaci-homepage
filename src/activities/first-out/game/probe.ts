@@ -30,6 +30,9 @@ export interface Probed {
   pxPerM: number;
   /** 아바타의 키가 화면 높이에서 차지하는 비율 */
   heroTall: number;
+  /** 아바타의 허리가 화면에 놓인 자리(px) */
+  heroX: number;
+  heroY: number;
   /** 아바타의 몸과 차가 겹친 깊이(m). 0 보다 크면 뚫었다 */
   clash: number;
   bumps: number;
@@ -43,12 +46,15 @@ export interface ProbeSource {
   round(): Round;
   pxPerM(): number;
   heroTall(): number;
+  heroSpot(): { x: number; y: number };
   clash(): number;
+  /** 아바타의 몸짓을 붙박는다(자세를 확대해 찍을 때). null 이면 푼다 */
+  pin(act: string | null): void;
 }
 
 declare global {
   interface Window {
-    __firstOut?: { read(): Probed };
+    __firstOut?: { read(): Probed; pin(act: string | null): void };
   }
 }
 
@@ -56,7 +62,7 @@ declare global {
 export function openProbe(source: ProbeSource): () => void {
   if (process.env.NODE_ENV === "production") return () => {};
   if (!new URLSearchParams(location.search).has("probe")) return () => {};
-  window.__firstOut = { read: () => readProbe(source) };
+  window.__firstOut = { read: () => readProbe(source), pin: (act) => source.pin(act) };
   return () => {
     delete window.__firstOut;
   };
@@ -66,7 +72,8 @@ export function openProbe(source: ProbeSource): () => void {
 
 function readProbe(source: ProbeSource): Probed {
   const round = source.round(),
-    now = performance.now();
+    now = performance.now(),
+    spot = source.heroSpot();
   return {
     day: round.dayAt,
     job: round.jobAt,
@@ -86,6 +93,8 @@ function readProbe(source: ProbeSource): Probed {
     hand: round.hand,
     pxPerM: source.pxPerM(),
     heroTall: source.heroTall(),
+    heroX: spot.x,
+    heroY: spot.y,
     clash: source.clash(),
     bumps: round.bumps,
     calls: round.calls,

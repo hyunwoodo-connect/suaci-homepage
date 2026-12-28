@@ -23,6 +23,7 @@ export class Hud {
   private readonly dots: HTMLElement;
   private readonly veil: HTMLElement;
   private readonly banner: HTMLElement;
+  private readonly alarm: HTMLElement;
   private trackMove: Animation | null = null;
   private handMove: Animation | null = null;
   private said = "";
@@ -126,6 +127,23 @@ export class Hud {
       pointerEvents: "none",
       opacity: "0",
     });
+    this.alarm = add(this.frame.root, "div", {
+      position: "absolute",
+      left: "50%",
+      top: "30%",
+      transform: "translate(-50%, -50%)",
+      padding: "10px 20px",
+      borderRadius: "20px",
+      background: INK,
+      color: LIME,
+      fontSize: "30px",
+      fontWeight: "900",
+      letterSpacing: "-0.03em",
+      whiteSpace: "nowrap",
+      pointerEvents: "none",
+      opacity: "0",
+      transition: "opacity .15s",
+    });
     this.banner = add(this.frame.root, "div", {
       position: "absolute",
       left: "0",
@@ -165,9 +183,9 @@ export class Hud {
     while (this.dots.children.length > total) this.dots.lastChild?.remove();
     while (this.dots.children.length < total)
       add(this.dots, "span", {
-        width: "8px",
-        height: "8px",
-        borderRadius: "3px",
+        width: "16px",
+        height: "12px",
+        borderRadius: "4px",
         border: `2px solid ${INK}`,
         boxSizing: "border-box",
       });
@@ -175,12 +193,18 @@ export class Hud {
       (dot as HTMLElement).style.background = at < parked ? INK : "transparent";
   }
 
+  /** 화면 가운데에 크게 알린다(차단기가 내려온다). 빈 글이면 거둔다 */
+  warn(text: string) {
+    if (text) this.alarm.textContent = text;
+    this.alarm.style.opacity = text ? "1" : "0";
+  }
+
   /** 요일을 넘긴다: 그 하늘색으로 화면을 덮었다가 걷는다(카메라가 날아가지 않는다) */
   wipe(color: string) {
     if (REDUCED_MOTION) return;
     this.veil.style.background = color;
-    this.veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], {
-      duration: 520,
+    this.veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], {
+      duration: 640,
       easing: "ease-out",
     });
   }

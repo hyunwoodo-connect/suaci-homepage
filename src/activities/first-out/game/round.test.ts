@@ -4,7 +4,7 @@ import { dealWeek } from "./deal";
 import type { Advice, Eye } from "./hands";
 import { advise } from "./hands";
 import { Round } from "./round";
-import { CAR_COUNT, DAYS, FLOP_MS, GATE_MS } from "./rules";
+import { BUMPS_TO_CALL, CAR_COUNT, DAYS, FLOP_MS, GATE_MS } from "./rules";
 
 /** 씨앗으로 만드는 난수(판을 되풀이해 볼 수 있다) */
 function seeded(seed: number): () => number {
@@ -176,19 +176,19 @@ describe("round", () => {
     }
   });
 
-  it("서툰 손(힘껏 밀다 늦게 놓는다) → 2분 안에 깨지만 잘하는 손보다 25초 넘게 늦고, 평균은 80~100초", () => {
+  it("서툰 손(힘껏 밀다 늦게 놓는다) → 100초 안에 깨지만 잘하는 손보다 20초 넘게 늦고, 평균은 65~85초", () => {
     let total = 0;
     for (const seed of SEEDS) {
       const clumsy = play(seed, (random) => skilled(random, CLUMSY), 150_000),
         expert = play(seed, (random) => skilled(random, EXPERT), 150_000);
       expect(clumsy.round.isCleared).toBe(true);
-      expect(clumsy.seconds).toBeLessThan(120);
-      expect(clumsy.seconds).toBeGreaterThan(expert.seconds + 25);
+      expect(clumsy.seconds).toBeLessThan(100);
+      expect(clumsy.seconds).toBeGreaterThan(expert.seconds + 20);
       total += clumsy.seconds;
     }
     const mean = total / SEEDS.length;
-    expect(mean).toBeGreaterThan(80);
-    expect(mean).toBeLessThan(100);
+    expect(mean).toBeGreaterThan(65);
+    expect(mean).toBeLessThan(85);
   });
 
   it("화면의 표시만 보고 놓는 손 → 2분 안에 깨지만, 표시가 옅어지는 날부터 잘하는 손보다 늦다", () => {
@@ -274,7 +274,7 @@ describe("round", () => {
     expect(hard.round.bumps).toBe(1);
   });
 
-  it("쿵 → 차는 칸을 조금 지난 자리에 서고, 엉덩방아 뒤 살살 당겨 넣으면 주차", () => {
+  it("쿵 → 차는 칸을 조금 지난 자리에 서고, 휘청한 뒤 살살 당겨 넣으면 주차", () => {
     const { round, now } = upTo(1, 1);
     const after = ram(round, now),
       past = round.car.s - round.job.bay;
@@ -287,10 +287,10 @@ describe("round", () => {
     expect(round.parked).toBe(round.jobAt === 2 ? 4 : 3);
   });
 
-  it("쿵 세 번 → 전화", () => {
+  it("쿵 다섯 번 → 전화", () => {
     const { round, now } = upTo(1, 1);
     let at = now;
-    for (let k = 0; k < 3; k += 1) {
+    for (let k = 0; k < BUMPS_TO_CALL; k += 1) {
       at = ram(round, at);
       at = wait(round, at, 3200);
       at = pushFor(round, at, -0.5, 300);
@@ -334,7 +334,7 @@ describe("round", () => {
     expect(round.parked).toBe(before + 1);
   });
 
-  it("금요일 → 굴러오는 차를 그냥 두면 받혀 엉덩방아, 닿을 때 밀고 있으면 선다", () => {
+  it("금요일 → 굴러오는 차를 그냥 두면 받혀 휘청, 닿을 때 밀고 있으면 선다", () => {
     const idle = upTo(4, 1),
       ready = upTo(4, 1);
     wait(idle.round, idle.now, 5000);

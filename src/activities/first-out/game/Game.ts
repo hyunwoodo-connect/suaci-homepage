@@ -12,7 +12,7 @@ import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { dealWeek } from "./deal";
 import { farewell, lostLine } from "./farewell";
 import { buzz } from "./feel";
-import type { HeroBase } from "./hero";
+import type { HeroAct, HeroBase } from "./hero";
 import { Hero } from "./hero";
 import { DEMO_MS, Hud } from "./hud";
 import { Lane, SLOT_X } from "./lane";
@@ -37,12 +37,15 @@ const TAP_MOVE = 12,
 /** 나가는 길: 내 차가 뒤에서 와 서는 때 · 올라타는 때 · 다 깬 날 카메라가 앞으로 도는 때 · 끝 글이 뜨는 때(ms) */
 const ARRIVE_MS = 730,
   HOP_ON_MS = 730,
-  TURN_MS = 1500,
-  BANNER_MS = 2400;
-/** 내 차가 오는 거리 · 차단기를 지나 달려 나가는 거리 · 다 깬 날 찻길에 서는 거리(m) */
-const COME_FROM = 11,
-  DRIVE_AWAY = 18,
-  DRIVE_FINAL = 7.5;
+  TURN_MS = 2100,
+  BANNER_MS = 2900;
+/** 갇힌 내 차가 서 있는 자리(아바타의 첫 자리에서 뒤로, m) · 차단기를 지나 달려 나가는 거리(m) */
+const MINE_BEHIND = 3.1,
+  DRIVE_AWAY = 18;
+/** 판의 첫머리에 갇힌 내 차까지 한 화면에 담는 시간(ms) · 그때 뒤로 더 담는 길이(m) · 내 차 위의 말 */
+const INTRO_MS = 2400,
+  INTRO_ROOM = 3.6,
+  MINE_SAYS = "내 차";
 /** 주차한 차가 굴러 들어가는 자리(건너편 칸, x) */
 const SCOOT_X = -SLOT_X - 0.15;
 /** 마지막 차의 화면에 차단기까지 더 담는 길이(m) · 미는 아바타가 판정의 자리보다 물러서는 거리(m) · 주차한 차가 머리를 돌릴 때는 이만큼 물러선다(도는 차의 모서리가 몸을 스치지 않게) · 나갈 때 차 옆(카메라 쪽)으로 비켜서는 시간(ms) · 끝 장면에서 카메라를 보는 각 · 나갈 때 카메라가 따라가는 끝(차단기에서, m) */
@@ -104,6 +107,9 @@ export class Game {
   private hasMorning = false;
   private isShowingDrag = false;
   private gateSaysUntil = 0;
+  private mineAt = 0;
+  /** 판의 첫머리가 남은 시간(ms) — 아바타가 놓인 뒤부터 센다 */
+  private introLeft = 0;
   /** 이번 판을 깨기 전의 내 최고(끝 글이 이것과 견준다) */
   private bestBefore: number | undefined;
   private raf = 0;
@@ -137,7 +143,9 @@ export class Game {
       round: () => this.round,
       pxPerM: () => this.pxPerM(),
       heroTall: () => this.heroTall(),
+      heroSpot: () => this.heroSpot(),
       clash: () => this.clash(),
+      pin: (act) => this.hero?.pin(act as HeroAct | null),
     });
   }
 
@@ -239,9 +247,12 @@ export class Game {
       this.lane.deck.add(wagon.root);
       return wagon;
     });
+    // 내 차는 막은 차들 뒤에 갇혀 서 있다(길이 뚫리면 거기서 나온다)
+    this.mineAt = round.heroAt - MINE_BEHIND;
     this.mine = buildMine(this.carModels);
-    this.mine.hide(true);
+    this.mine.place(this.mineAt);
     this.lane.deck.add(this.mine.root);
+    this.introLeft = dayAt === 0 && !REDUCED_MOTION ? INTRO_MS : 0;
     this.finger = null;
     this.hasHoppedOn = false;
     this.hasBanner = false;
@@ -330,6 +341,14 @@ export class Game {
     const top = this.stage.project(this.spot).y,
       bottom = this.stage.project(this.feet).y;
     return (bottom - top) / this.canvas.clientHeight;
+  }
+
+  // 아바타의 허리가 화면에 놓인 자리(px, 읽기 창)
+  private heroSpot(): { x: number; y: number } {
+    if (!this.hero) return { x: 0, y: 0 };
+    this.hero.root.getWorldPosition(this.spot);
+    this.spot.y += 0.8 * BODY_SCALE;
+    return this.stage.project(this.spot);
   }
 
   // 아바타의 몸과 차들이 겹친 깊이(m, 읽기 창): 0 보다 크면 몸이 차를 뚫었다. 지금 미는 차와 내 차를 잰다
@@ -423,7 +442,8 @@ export class Game {
         this.sounds.play("vroom");
         break;
       case "day":
-        this.layDay(true);
+        // 막이 화면을 다 덮은 채로 새 날을 깐다(떨어져 놓이는 것이 막에 비치지 않게, 차도 아바타도 제자리에 선 채로)
+        this.layDay(false);
         this.hud.wipe(this.stage.skyColor);
         break;
       case "done":
@@ -462,14 +482,14 @@ export class Game {
     this.host.onClear({ seconds: record });
   }
 
-  // 쿵: 뒤차(나 차단기)가 폴짝 뛰며 빵 하고, 아바타는 놀라 엉덩방아를 찧는다
+  // 쿵: 뒤차(나 차단기)가 폴짝 뛰며 빵 하고, 아바타는 선 채로 뒤로 휘청한다
   private onBump(isAhead: boolean, now: number) {
     const { round } = this,
       struck = isAhead ? this.wagons[round.jobAt + 1] : this.wagons[round.jobAt],
-      tied = isAhead ? 1.1 : 1.2;
+      tied = isAhead ? 0.85 : 0.9;
     struck?.jump(true);
     this.wagons[round.jobAt]?.press(1);
-    this.hero?.punch("flop", tied);
+    this.hero?.punch("reel", tied);
     this.lane.cheer(0.7);
     this.sounds.play("thunk", 0.6);
     this.sounds.play("flop");
@@ -495,6 +515,7 @@ export class Game {
     if (!round.isScooting && !round.isLeaving) wagon?.place(round.car.s);
     if (round.mode === "warn") wagon?.shiver(0.6);
     for (const each of this.wagons) each.update(dt);
+    if (this.hero) this.introLeft -= dt * 1000;
     this.followCall(now);
     this.moveHero(now, dt);
     this.followLeaving(now);
@@ -531,9 +552,13 @@ export class Game {
       ahead = end - round.heroAt,
       // 차단기가 내려오는 마지막 차는 칸 뒤의 차단기까지 담는다
       reach = round.gateLeft(now) === null ? ahead : ahead + GATE_ROOM,
-      span = round.isLeaving ? 7 : Math.max(4, reach),
+      // 판의 첫머리에는 뒤에 갇힌 내 차까지 담는다(첫 손짓이 닿으면 바로 푼다)
+      isIntro = this.introLeft > 0 && round.startedAt === null,
+      room = isIntro ? INTRO_ROOM : 0,
+      span = round.isLeaving ? 7 : Math.max(4, reach) + room,
       edge = LOT_END - round.shift.gate;
     if (round.isLeaving && !isFinale) this.feet.z = Math.max(edge, this.feet.z);
+    this.feet.z += room;
     this.stage.follow(this.feet, span, dt, isFinale);
   }
 
@@ -554,7 +579,7 @@ export class Game {
     const isTouching = round.mode === "push" || (round.isInReach && !round.isScooting);
     const rear = isTouching ? -round.rear : null,
       isTall = round.job.kind === "bus";
-    hero.touch(rear, isTall);
+    hero.touch(rear, isTall, this.wagons[round.jobAt] ?? null);
     let base: HeroBase = round.isInReach && !round.isScooting ? "brace" : "stand";
     if (round.mode === "push" && round.car.v > 0.3) base = "push";
     if (round.mode !== "push" && speed > 0.8) base = "jog";
@@ -584,19 +609,15 @@ export class Game {
       progress = REDUCED_MOTION && !isFinal ? 1 : round.leaving(now),
       ms = progress * whole,
       stand = round.heroAt - 0.4,
-      // 아바타가 먼저 옆으로 비켜선 뒤에 차가 들어온다(들어오는 차가 몸을 지나가지 않는다)
+      // 아바타가 먼저 옆으로 비켜선 뒤에 차가 온다(오는 차가 몸을 지나가지 않는다)
       come = (ms - STEP_ASIDE_MS) / (ARRIVE_MS - STEP_ASIDE_MS),
       coming = THREE.MathUtils.clamp(come, 0, 1),
-      arrived = stand - COME_FROM * (1 - coming) * (1 - coming),
+      arrived = this.mineAt + (stand - this.mineAt) * coming * (2 - coming),
       raw = (ms - ARRIVE_MS) / (LEAVE_MS - ARRIVE_MS),
       t = THREE.MathUtils.clamp(raw, 0, 1),
-      // 다 깬 날은 찻길에 멈춰 선다(끝이 느려진다)
-      eased = isFinal ? t * (2 - t) : t * t,
-      far = isFinal
-        ? round.shift.gate - stand + DRIVE_FINAL
-        : round.shift.gate - stand + DRIVE_AWAY,
-      at = arrived + eased * far;
-    mine.hide(false);
+      // 열린 차단기를 지나 달려 나간다(다 깬 날도 — 아바타는 남아서 손을 흔든다)
+      far = round.shift.gate - stand + DRIVE_AWAY,
+      at = arrived + t * t * far;
     mine.place(at);
     if (ms >= HOP_ON_MS && !this.hasHoppedOn) {
       this.hasHoppedOn = true;
@@ -604,18 +625,18 @@ export class Game {
       this.sounds.play("pop", 1.2);
     }
     if (hero) {
-      // 차에 타지 않는다(몸이 차와 겹쳐 보이지 않게): 옆으로 비켜섰다가 차 곁을 같이 뛰어 나가고, 다 깬 날은 차 옆에서 손을 흔든다
+      // 차에 타지 않는다(몸이 차와 겹쳐 보이지 않게): 옆으로 비켜섰다가 차 곁을 같이 뛰어 나간다.
+      // 다 깬 날은 그 자리에 서서 나가는 차에 한 손을 흔들고, 카메라가 돌아오면 카메라를 본다
       const aside = ms / STEP_ASIDE_MS,
         // 차의 너비에 팔 길이와 틈을 더한 만큼 떨어져 선다 — 어느 차든, 어느 화면이든 몸이 차에 닿지 않는다
         x = besideOf(mine.wide) * Math.min(1, aside),
-        beside = Math.max(round.heroAt, at),
-        isWaving = isFinal && ms >= TURN_MS,
-        running = this.hasHoppedOn ? "jog" : "stand",
-        base = isWaving ? "wave" : running;
+        beside = isFinal ? round.heroAt : Math.max(round.heroAt, at),
+        running = this.hasHoppedOn && !isFinal ? "jog" : "stand",
+        base = isFinal && this.hasHoppedOn ? "wave" : running;
       hero.touch(null);
       hero.moveTo(x, 0, -beside);
       hero.setBase(base);
-      if (isWaving) hero.look(FINALE_FACING);
+      if (isFinal && ms >= TURN_MS) hero.look(FINALE_FACING);
     }
     // 차단기를 나서면 하늘이 주말 아침으로 밝는다
     if (isFinal && ms >= TURN_MS && !this.hasMorning) {
@@ -678,7 +699,7 @@ export class Game {
   // 지금 미는 차의 지붕 위(마당 안의 자리)를 spot 에
   private aboveCar(wagon: Wagon) {
     const y = wagon.tall + 0.9,
-      z = -this.round.car.s;
+      { z } = wagon.root.position;
     this.spot.set(0, y, z);
   }
 
@@ -691,11 +712,12 @@ export class Game {
       text = ROLL_SAYS;
       this.aboveCar(wagon);
     }
-    if (now < this.gateSaysUntil) {
-      const y = 2.6,
-        z = -round.shift.gate;
-      text = GATE_SAYS;
-      this.spot.set(0, y, z);
+    // 차단기가 내려오기 시작하면 화면 가운데에 크게 알린다
+    const gateSays = now < this.gateSaysUntil ? GATE_SAYS : "";
+    this.hud.warn(gateSays);
+    if (this.mine && this.introLeft > 0 && round.startedAt === null) {
+      text = MINE_SAYS;
+      this.aboveCar(this.mine);
     }
     if (now < this.honkUntil) {
       text = HONK_SAYS;

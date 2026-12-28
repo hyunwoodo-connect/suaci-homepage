@@ -162,7 +162,7 @@ export class Round {
     return Math.min(end, there);
   }
 
-  /** 손이 묶여 있나(엉덩방아·전화) */
+  /** 손이 묶여 있나(휘청·전화) */
   isTied(now: number): boolean {
     return now < this.tiedUntil;
   }
@@ -418,7 +418,7 @@ export class Round {
     else this.events.push({ type: "settled" });
   }
 
-  // 쿵: 뒤차를 들이받았거나(bump) 굴러온 차에 받혔다(hit). 차는 그 자리에 서고, 놀라 엉덩방아를 찧고, 쌓이면 전화가 온다
+  // 쿵: 뒤차를 들이받았거나(bump) 굴러온 차에 받혔다(hit). 차는 그 자리에 서고, 놀라 선 채로 휘청하고, 쌓이면 전화가 온다
   private crash(now: number, type: "bump" | "hit") {
     const { car } = this;
     car.v = 0;

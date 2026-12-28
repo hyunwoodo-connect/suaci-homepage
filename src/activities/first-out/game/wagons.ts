@@ -34,6 +34,14 @@ const HOP = 4.2,
 const SCOOT_SECONDS = 0.6,
   SCOOT_TURN = 0.45;
 
+/** 꽁무니의 생김새를 재는 높이의 간격(m) · 재는 줄(차 너비의 이만큼 옆) · 겉이 없는 높이에서 치는 깊이(m) */
+const SCAN_STEP = 0.1,
+  SCAN_SIDE = 0.22,
+  SCAN_MISS = 0.8;
+const RAY = new THREE.Raycaster(),
+  RAY_FROM = new THREE.Vector3(),
+  RAY_TO = new THREE.Vector3(0, 0, -1);
+
 /** 받은 장난감 차 모델(못 받았으면 도형으로 조립한다) */
 export interface CarModels {
   car: THREE.Object3D | null;
@@ -48,6 +56,8 @@ export class Wagon {
   readonly long: number;
   private readonly body = new THREE.Group();
   private readonly face: Lump;
+  /** 높이마다(SCAN_STEP 간격) 꽁무니의 겉이 끝보다 들어간 깊이(m) */
+  private readonly insets: number[] = [];
   private readonly paints: THREE.MeshStandardMaterial[] = [];
   private hop = 0;
   private hopSpeed = 0;
@@ -84,6 +94,40 @@ export class Wagon {
     } else this.face = buildBlock(kind, color, isMine);
     this.body.add(this.face);
     this.root.add(this.body);
+    if (source) this.scanRear();
+  }
+
+  /** 그 높이(m)에서 꽁무니의 겉이 끝보다 들어간 깊이(m) — 손바닥이 겉에 닿는 자리 */
+  inset(height: number): number {
+    const { insets } = this,
+      last = insets.length - 1;
+    if (last < 0) return 0;
+    const steps = height / SCAN_STEP,
+      at = THREE.MathUtils.clamp(steps, 0, last),
+      below = Math.floor(at),
+      next = below + 1,
+      above = Math.min(last, next),
+      between = at - below;
+    return THREE.MathUtils.lerp(insets[below], insets[above], between);
+  }
+
+  // 꽁무니를 뒤에서 높이마다 쏘아 본다(처음 한 번): 두 손이 놓일 두 줄 가운데 덜 들어간 쪽
+  private scanRear() {
+    const { body, wide, long, tall, insets } = this;
+    body.updateMatrixWorld(true);
+    for (let height = 0; height <= tall; height += SCAN_STEP) {
+      let least = SCAN_MISS;
+      for (const side of [-1, 1]) {
+        const x = side * wide * SCAN_SIDE;
+        RAY_FROM.set(x, height, long);
+        RAY.set(RAY_FROM, RAY_TO);
+        const [hit] = RAY.intersectObject(body, true);
+        const deep = hit ? long / 2 - hit.point.z : SCAN_MISS;
+        least = Math.min(least, deep);
+      }
+      const inset = Math.max(0, least);
+      insets.push(inset);
+    }
   }
 
   /** 통로의 그 자리(m, 출구 쪽이 +)에 놓는다 */

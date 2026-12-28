@@ -35,6 +35,8 @@ const ARM_X = -AISLE / 2 - 0.3,
   ARM_OPEN = 1.35;
 /** 양(짝)의 키와, 통로 쪽(카메라 쪽)을 보게 돌리는 각 */
 const SHEEP_TALL = 0.95,
+  /** 양은 빈 칸의 들머리 쪽으로 이만큼 비켜 선다(주차한 차가 굴러 들어가는 길을 막지 않는다) */
+  MATE_ASIDE = 1.5,
   SHEEP_TURN = 1.2;
 /** "여기까지" 표시가 놓이는 줄(차 옆, 카메라 쪽 x) · 괸 고깔의 크기 */
 const FLAG_X = 1.3,
@@ -154,7 +156,7 @@ export class Lane {
     this.activeBay = jobAt;
     const job = shift.jobs[jobAt];
     if (!job) return;
-    const z = -job.bay;
+    const z = MATE_ASIDE - job.bay;
     this.mate.position.set(MATE_X, 0, z);
     this.cone.visible = false;
   }

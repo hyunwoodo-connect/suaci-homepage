@@ -21,7 +21,7 @@ export const MODELS: Manifest = {
 /** 소품 모델의 이름 */
 export type ModelKey = "car" | "bus" | "sheep" | "stop" | "flower";
 
-/** 소리: 밀기 · 차가 서는 통 · 엉덩방아 · 전화벨 · 굴러온다 · 붙잡기 · 떨어져 놓이는 톡 · 부릉 · 깼다 */
+/** 소리: 밀기 · 차가 서는 통 · 쿵 하고 휘청 · 전화벨 · 굴러온다 · 붙잡기 · 떨어져 놓이는 톡 · 부릉 · 깼다 */
 export const SOUNDS: SoundSet<
   "push" | "thunk" | "flop" | "ring" | "uhoh" | "catch" | "pop" | "vroom" | "win"
 > = {

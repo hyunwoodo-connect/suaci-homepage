@@ -58,9 +58,9 @@ const FLAT: Ground = { grip: 6, slope: 0 },
 export const DAYS: readonly Day[] = [
   { name: "월요일", mark: "월", pool: ["mini"], must: [], count: 2, ground: FLAT, stops: ["tall", "tall"], runaways: 0, says: "끌어서 P 에 세워요", hint: 1, bay: 0.8 }, // prettier-ignore
   { name: "화요일", mark: "화", pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: FLAT, stops: ["low"], runaways: 0, says: "턱이 낮아졌어요 — 칸 앞에서 살살 놓기", hint: 1, bay: 0.7 }, // prettier-ignore
-  { name: "수요일", mark: "수", pool: ["mini", "sedan"], must: [], count: 3, ground: HILL, stops: [], runaways: 0, says: "오르막! 칸에서 손 떼고 톡 — 고깔 괴기", hint: 0.5, bay: 0.65 }, // prettier-ignore
-  { name: "목요일", mark: "목", pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: WET, stops: [], runaways: 0, says: "빗길이라 놓으면 더 미끄러져요", hint: 0.5, bay: 0.6 }, // prettier-ignore
-  { name: "금요일", mark: "금", pool: ["sedan", "mini"], must: [], count: 3, ground: FLAT, stops: [], runaways: 2, says: "굴러오는 차는 마주 밀어요", hint: 0, bay: 0.55 }, // prettier-ignore
+  { name: "수요일", mark: "수", pool: ["mini", "sedan"], must: [], count: 3, ground: HILL, stops: [], runaways: 0, says: "오르막! 칸에서 손 떼고 톡 — 고깔 괴기", hint: 0.8, bay: 0.72 }, // prettier-ignore
+  { name: "목요일", mark: "목", pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: WET, stops: [], runaways: 0, says: "빗길이라 놓으면 더 미끄러져요", hint: 0.8, bay: 0.72 }, // prettier-ignore
+  { name: "금요일", mark: "금", pool: ["sedan", "mini"], must: [], count: 3, ground: FLAT, stops: [], runaways: 2, says: "굴러오는 차는 마주 밀어요", hint: 0, bay: 0.7 }, // prettier-ignore
 ];
 
 /** 바닥이 건네는 한 줄: 오르막과 빗길은 수·목 사이에서 자리를 바꾸니, 그날의 바닥을 보고 고른다 */
@@ -113,19 +113,19 @@ export const STAND_OFF = 0.55,
 
 /** 고깔이 튕겨 나가면 이만큼 손이 묶인다 */
 export const CHOCK_MISS_MS = 700;
-/** 쿵 하면 놀라 엉덩방아를 찧는다 — 일어날 때까지 손이 묶인다 */
-export const FLOP_MS = 1500;
+/** 쿵 하면 놀라 뒤로 휘청한다 — 바로 설 때까지 손이 묶인다 */
+export const FLOP_MS = 900;
 /** 쿵이 쌓일수록 더 오래 주저앉는다(한 번에 이만큼씩, 이 끝까지) — 보지 않고 미는 손이 운으로 깨지 못하게 */
-export const FLOP_MORE_MS = 220,
-  FLOP_MAX_MS = 2600;
+export const FLOP_MORE_MS = 100,
+  FLOP_MAX_MS = 1600;
 /**
  * 쿵이 이만큼 쌓이면 전화가 온다("차 좀 빼 주세요") — 받는 동안 손이 묶인다. 시계는 계속 간다.
  * 전화는 받을 때마다 길어진다: 보지 않고 마구 미는 손은 쿵과 전화로 시간을 다 쓴다
  */
-export const BUMPS_TO_CALL = 3;
+export const BUMPS_TO_CALL = 5;
 /** 전화 한 통의 길이 · 받을 때마다 늘어나는 만큼 · 그 끝 */
-export const CALL_MS = 2400,
-  CALL_MORE_MS = 1200,
+export const CALL_MS = 2000,
+  CALL_MORE_MS = 1000,
   CALL_MAX_MS = 8000;
 
 /** 주차한 차가 옆 칸으로 비켜 들어가는 시간 · 내 차를 타고 차단기를 나가는 시간 · 마지막 날 주말 장면까지 */
