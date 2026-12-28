@@ -4,7 +4,18 @@ import type { FaceData } from "./faceData";
 import type { Sheet } from "./paper";
 import { sheet } from "./paper";
 import type { Ledger, Reading } from "./grade";
-import { copyLedger, forgive, isApplied, newLedger, pour, read, stepScore, wipe } from "./grade";
+import {
+  copyLedger,
+  forgive,
+  isApplied,
+  newLedger,
+  pour,
+  read,
+  stepScore,
+  weakestOf,
+  wipe,
+} from "./grade";
+import type { Marks } from "./grade";
 import type { LayerName, Pigment, Product, ProductId, Tip } from "./products";
 import { LAYERS, UNDER_EYE_SHARE } from "./products";
 import { targetsFor } from "./targets";
@@ -180,6 +191,13 @@ export class Makeup {
     const reading = this.reading(id),
       hasTone = this.wanted[id] !== undefined;
     return stepScore(reading, hasTone);
+  }
+
+  /** 그 제품에서 가장 모자랐던 것 */
+  weakest(id: ProductId): keyof Marks {
+    const reading = this.reading(id),
+      hasTone = this.wanted[id] !== undefined;
+    return weakestOf(reading, hasTone);
   }
 
   /** 제품을 든다(바르기로 돌아간다) */
@@ -447,7 +465,8 @@ export class Makeup {
     // 지운 만큼 바른 양도 준다(다 지우고도 '발랐다'로 남지 않게)
     for (const product of this.sharing(this.product.layer)) {
       const ledger = this.ledgerOf(product.id);
-      wipe(ledger, GRID, { x, y, radius });
+      const target = this.targets[product.id];
+      wipe(ledger, GRID, target, { x, y, radius });
     }
     const spec: StampSpec = {
       layer: this.product.layer,

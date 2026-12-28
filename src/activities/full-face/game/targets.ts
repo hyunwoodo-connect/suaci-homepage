@@ -22,6 +22,9 @@ interface Oval {
 const NEAR_TIGHT = 3,
   NEAR_LOOSE = 6;
 
+/** 눈두덩의 높이: 눈 가운데에서 눈 너비의 이만큼 위까지 */
+const LID_HEIGHT = 0.42;
+
 /** 얼굴 하나의 제품별 제자리 */
 export function targetsFor(
   face: FaceData,
@@ -116,13 +119,15 @@ function centreOf(index: number, grid: Grid): Point {
   return [(column + 0.5) * grid.cell, (row + 0.5) * grid.cell];
 }
 
-// 눈 가운데보다 위쪽(눈두덩)만 남긴다. 눈 밑은 섀도·글리터의 제자리가 아니다
+// 눈 가운데보다 위쪽에서 눈썹뼈 아래까지(사람이 실제로 섀도를 올리는 눈두덩)만 남긴다. 눈 밑은 섀도·글리터의 제자리가 아니다
 function upperHalf(eye: Uint8Array, face: FaceData, grid: Grid): Uint8Array {
   const middle = grid.w / 2;
   return eye.map((value, index) => {
     const side = index % grid.w < middle ? 0 : 1,
       y = centreOf(index, grid)[1];
-    return value > 0 && y < face.eyes[side].center[1] ? 1 : 0;
+    const eye = face.eyes[side],
+      top = eye.center[1] - eye.width * LID_HEIGHT;
+    return value > 0 && y < eye.center[1] && y > top ? 1 : 0;
   });
 }
 

@@ -13,7 +13,9 @@ export interface CardSpec {
   /** 이번 판의 점수(0~100) */
   score: number;
   /** 주문받은 가지마다의 점수(바른 순서대로) */
-  steps: readonly { product: string; score: number }[];
+  steps: readonly { product: string; score: number; why: string }[];
+  /** 이 판 전까지 이 기기에서 낸 가장 높은 점수(처음이면 없다) */
+  best?: number;
   /** 한 줄 평 */
   line: string;
   /** 단추의 글자 */
@@ -131,6 +133,18 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     mark.innerHTML = `<img src="${ART}/item/${step.product}.webp" width="26" height="26" alt="" draggable="false">${step.score}`;
     mark.setAttribute("aria-label", `${step.product} ${step.score}점`);
   }
+  // 가장 낮은 칸이 왜 낮은지 한마디, 그리고 넘을 점수
+  const weak = spec.steps.find((step) => step.score === lowest),
+    reason = weak && lowest < 90 ? weak.why : "흠잡을 데가 없어요",
+    record = spec.best === undefined ? "" : ` · 지난 최고 ${spec.best}점`;
+  const note = add(side, "p", {
+    margin: "0",
+    fontSize: "13px",
+    fontWeight: "600",
+    textAlign: "center",
+    wordBreak: "keep-all",
+  });
+  note.textContent = `${reason}${record}`;
   const next = add(side, "button", {
     minWidth: "180px",
     minHeight: "48px",

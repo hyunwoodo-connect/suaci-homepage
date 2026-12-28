@@ -17,6 +17,8 @@ export interface Ledger {
   /** 제자리 안에 쌓인 양과 밖으로 샌 양 */
   kept: number;
   spilt: number;
+  /** 엉뚱한 데 댄 붓질로 흘린 양(제자리 둘레 밖이라 칸에는 안 쌓인다) */
+  stray: number;
 }
 
 /** 제품이 올라가야 하는 자리: cells 는 제자리, near 는 그 둘레까지(여기 밖에 대면 엉뚱한 데) */
@@ -28,7 +30,10 @@ export interface Target {
 }
 
 /** 발랐다고 치는 넓이: 제자리의 몇 분의 일(share) 또는 칸 수(cells) */
-export type Need = { share: number } | { cells: number };
+export type Need = ({ share: number } | { cells: number }) & {
+  /** 제자리의 이만큼을 덮으면 모양 점수가 가득 찬다(가는 선처럼 다 덮기 어려운 것은 낮춘다) */
+  top?: number;
+};
 
 /** 붓 한 번: 가운데(층 px), 반지름, 올라오는 양, 주문한 색인가 */
 export interface Dab {
@@ -56,7 +61,12 @@ export interface Reading {
 }
 
 /** 엉뚱한 데 댄 붓질이 이 몫을 넘으면 발랐다고 치지 않는다 */
-export const OFF_LIMIT = 0.55;
+export const OFF_LIMIT = 0.25;
+/** 올린 양 가운데 제자리 밖으로 샌 몫이 이만큼을 넘어도 발랐다고 치지 않는다(문질러서 덮는 것을 막는다) */
+export const SPILL_LIMIT = 0.55;
+/** 새 획·지우개 한 번이 앞서 흘린 것을 이만큼 남긴다 */
+const FORGIVE_KEEPS = 0.75,
+  WIPE_KEEPS = 0.9;
 /** 제자리의 이만큼을 덮으면 모양 점수가 가득 찬다 */
 const COVER_TOP = 0.82;
 /** 샌 몫이 이만큼까지는 붓이 커서 생기는 것으로 보고, 이만큼을 넘으면 깔끔함이 0 이다 */
@@ -68,7 +78,8 @@ export const TONE_SHARE = 0.6;
 /** 빈 장부 */
 export function newLedger(grid: Grid): Ledger {
   const cells = grid.w * grid.h;
-  return { dose: new Float32Array(cells), hits: 0, misses: 0, toned: 0, kept: 0, spilt: 0 };
+  const dose = new Float32Array(cells);
+  return { dose, hits: 0, misses: 0, toned: 0, kept: 0, spilt: 0, stray: 0 };
 }
 
 /** 장부의 사본(되돌리기용) */
@@ -86,6 +97,9 @@ export function pour(ledger: Ledger, grid: Grid, target: Target, dab: Dab) {
     isNear = isInside && target.near[row * grid.w + column] > 0;
   if (!isNear) {
     ledger.misses += 1;
+    eachCell(grid, dab, (_index, closeness) => {
+      ledger.stray += dab.amount * closeness;
+    });
     return;
   }
   ledger.hits += 1;
@@ -98,17 +112,28 @@ export function pour(ledger: Ledger, grid: Grid, target: Target, dab: Dab) {
   });
 }
 
-/** 지우개가 지나간 자리의 양을 비운다 */
-export function wipe(ledger: Ledger, grid: Grid, dab: Pick<Dab, "x" | "y" | "radius">) {
+/** 지우개가 지나간 자리의 양을 비운다. 샌 것을 지우면 그만큼 만회된다 */
+export function wipe(
+  ledger: Ledger,
+  grid: Grid,
+  target: Target,
+  dab: Pick<Dab, "x" | "y" | "radius">,
+) {
   eachCell(grid, dab, (index) => {
+    const gone = ledger.dose[index];
+    const isKept = target.cells[index] > 0,
+      keptLeft = ledger.kept - gone,
+      spiltLeft = ledger.spilt - gone;
+    if (isKept) ledger.kept = Math.max(0, keptLeft);
+    else ledger.spilt = Math.max(0, spiltLeft);
     ledger.dose[index] = 0;
   });
+  fade(ledger, WIPE_KEEPS);
 }
 
-/** 새 획을 시작할 때: 앞서 엉뚱한 데 댄 것은 반쯤 잊는다(제대로 다시 바르면 만회되게) */
+/** 새 획을 시작할 때: 앞서 엉뚱한 데 댄 것을 조금 잊는다(제대로 여러 번 다시 바르면 만회되게) */
 export function forgive(ledger: Ledger) {
-  const half = ledger.misses / 2;
-  ledger.misses = Math.floor(half);
+  fade(ledger, FORGIVE_KEEPS);
 }
 
 /** 장부를 읽는다. enough 는 한 칸이 '발렸다'고 칠 양 */
@@ -135,12 +160,14 @@ export function read(
   const all = applied[0] + applied[1],
     whole = total[0] + total[1],
     wantedAll = "share" in need ? whole * need.share : need.cells,
-    poured = ledger.kept + ledger.spilt,
-    spill = poured > 0 ? ledger.spilt / poured : 0,
+    lost = ledger.spilt + ledger.stray,
+    poured = ledger.kept + lost,
+    spill = poured > 0 ? lost / poured : 0,
+    top = need.top ?? COVER_TOP,
     // 모양 점수: 겨우 발랐다고 쳐 주는 넓이가 0, 제자리를 거의 다 덮으면 1
     cover = whole > 0 ? all / whole : 0,
     floor = whole > 0 ? wantedAll / whole : 0,
-    gap = COVER_TOP - floor,
+    gap = top - floor,
     room = Math.max(0.05, gap),
     above = (cover - floor) / room,
     capped = Math.min(1, above),
@@ -159,7 +186,12 @@ export function read(
 
 /** 넉넉히, 제자리에 발랐나 */
 export function isApplied(reading: Reading): boolean {
-  return reading.sides[0] >= 1 && reading.sides[1] >= 1 && reading.off <= OFF_LIMIT;
+  return reading.sides[0] >= 1 && reading.sides[1] >= 1 && !isMessy(reading);
+}
+
+/** 엉뚱한 데 너무 많이 댔거나 제자리 밖으로 너무 많이 샜나(지우거나 제대로 덧발라야 풀린다) */
+export function isMessy(reading: Reading): boolean {
+  return reading.off > OFF_LIMIT || reading.spill > SPILL_LIMIT;
 }
 
 /** 한 가지의 점수를 이루는 것(각 0~1): 모양을 덮은 정도 · 좌우 고름 · 깔끔함 · 색 */
@@ -186,6 +218,15 @@ export function marksOf(reading: Reading): Marks {
   return { shape: reading.depth, even: low / high, neat, tone };
 }
 
+/** 넷 가운데 점수를 가장 많이 깎은 것(끝 카드가 이유를 한마디로 말한다) */
+export function weakestOf(reading: Reading, hasTone: boolean): keyof Marks {
+  const marks = marksOf(reading);
+  const keys: (keyof Marks)[] = hasTone
+    ? ["shape", "neat", "even", "tone"]
+    : ["shape", "neat", "even"];
+  return keys.reduce((worst, key) => (marks[key] < marks[worst] ? key : worst));
+}
+
 /** 한 가지를 얼마나 잘 발랐나(0~100). 발랐다고 치는 최소만 채우면 35점쯤에서 시작한다 */
 export function stepScore(reading: Reading, hasTone: boolean): number {
   const marks = marksOf(reading);
@@ -209,6 +250,13 @@ export function roundScore(steps: readonly number[], rush: number, avoided: numb
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 엉뚱한 데 댄 붓질 수와 흘린 양을 keeps 만큼만 남긴다
+function fade(ledger: Ledger, keeps: number) {
+  const left = ledger.misses * keeps;
+  ledger.misses = Math.floor(left);
+  ledger.stray *= keeps;
+}
 
 // 붓이 닿는 칸마다 부른다. closeness 는 가운데 1 → 가장자리 0
 function eachCell(

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { ORDERS } from "./orders";
+import { ORDERS, RUSH_SECONDS } from "./orders";
 import type { ProductId } from "./products";
 import { Round } from "./round";
 
 const ORDER = ORDERS[0],
-  ALL = ORDER.steps.map((step) => step.product);
+  ALL = ORDER.steps.map((step) => step.product),
+  RUSH_MS = RUSH_SECONDS * 1000;
 
 describe("Round", () => {
   it("네 가지를 바르면 → 사정이 한 번 바뀐다", () => {
@@ -29,10 +30,10 @@ describe("Round", () => {
     const round = new Round(ORDER);
     expect(round.rushLeft(0)).toBeNull();
     round.update(ALL.slice(0, 4), 0);
-    expect(round.rushLeft(10_000)).toBeCloseTo(0.75);
+    expect(round.rushLeft(RUSH_MS / 4)).toBeCloseTo(0.75);
     const after = round.steps.map((step) => step.product);
-    round.update(after, 20_000);
-    expect(round.rushLeft(90_000)).toBeCloseTo(0.5);
+    round.update(after, RUSH_MS / 2);
+    expect(round.rushLeft(RUSH_MS * 3)).toBeCloseTo(0.5);
   });
 
   it("하지 말라는 것을 바르면 → 점수가 깎인다", () => {
@@ -47,7 +48,7 @@ describe("Round", () => {
     const round = new Round(ORDER);
     round.update(ALL.slice(0, 4), 0);
     const after = round.steps.map((step) => step.product);
-    round.update(after, 15_000);
-    expect(round.score(after, () => 100, 99_000)).toBe(100);
+    round.update(after, RUSH_MS / 4);
+    expect(round.score(after, () => 100, RUSH_MS * 3)).toBe(100);
   });
 });

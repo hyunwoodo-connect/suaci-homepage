@@ -11,7 +11,7 @@ import { showDemo } from "./demo";
 import { demoPath } from "./demoPaths";
 import { FACE } from "./face";
 import type { Reading } from "./grade";
-import { OFF_LIMIT } from "./grade";
+import { isMessy } from "./grade";
 import { Makeup } from "./Makeup";
 import { pickOrder } from "./orders";
 import { Painter, lensSheet } from "./painter";
@@ -57,6 +57,14 @@ const WIDE_FROM = 0.9;
 const WIDE_STAGE = 0.8,
   WIDE_SHARE = 0.5;
 
+/** 끝 카드가 가장 낮은 칸에 붙이는 한마디 */
+const WHY = {
+  shape: "모양을 덜 덮었어요",
+  neat: "밖으로 삐져나갔어요",
+  even: "양쪽이 짝짝이예요",
+  tone: "주문한 색이 아니에요",
+} as const;
+
 /** 게임 한 판 */
 export class Game {
   private readonly parent: HTMLElement;
@@ -79,6 +87,8 @@ export class Game {
   private doneCount = 0;
   private hasCleared = false;
   private hasFinished = false;
+  // 이 판을 시작할 때의 내 최고 점수(끝 카드가 넘을 점수로 보여 준다)
+  private bestBefore: number | undefined;
   private isWide = false;
   private stopped = false;
   private readonly onResize = () => this.layout();
@@ -243,6 +253,7 @@ export class Game {
     this.stopDemo = null;
     if (this.startedAt !== null) return;
     this.startedAt = performance.now();
+    this.bestBefore = this.host.bestScore();
     this.host.onRound();
   }
 
@@ -265,7 +276,8 @@ export class Game {
         sides: reading.sides,
         isDone: applied.includes(step.product),
         isPicked: makeup.product.id === step.product,
-        isOff: reading.sides[0] >= 1 && reading.sides[1] >= 1 && reading.off > OFF_LIMIT,
+        isOff: reading.isTouched && isMessy(reading),
+        depth: reading.depth,
       };
     });
     this.ticket?.show(chips);
@@ -334,7 +346,7 @@ export class Game {
     if (!makeup || !stage) return;
     const id = makeup.product.id,
       [left, right] = reading.sides;
-    if (reading.off > OFF_LIMIT) return this.hintTarget(id);
+    if (isMessy(reading)) return this.hintTarget(id);
     if (stage.preset === "eye0" && left >= 1 && right < 1) this.goTo("eye1");
     else if (stage.preset === "eye1" && right >= 1 && left < 1) this.goTo("eye0");
   }
@@ -487,7 +499,9 @@ export class Game {
       steps: round.steps.map((step) => ({
         product: step.product,
         score: makeup.score(step.product),
+        why: WHY[makeup.weakest(step.product)],
       })),
+      best: this.bestBefore,
       line,
       action: isFirst ? "선물 받으러 가기" : "계속 꾸미기",
       isWide: this.isWide,

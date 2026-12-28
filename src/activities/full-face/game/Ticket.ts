@@ -17,6 +17,8 @@ export interface ChipState {
   isPicked: boolean;
   /** 고리는 찼는데 삐져나가서 아직인가 */
   isOff: boolean;
+  /** 제자리 모양을 덮은 정도(0~1). 다 바른 뒤에는 고리가 이것으로 한 바퀴 더 찬다 */
+  depth: number;
 }
 
 /** 칸의 한 변(px) */
@@ -145,8 +147,11 @@ export class Ticket {
           length = capped * HALF_TURN;
         return `${length} ${HALF_TURN + 1}`;
       };
-      const leftDash = dash(state.sides[0]),
-        rightDash = dash(state.sides[1]);
+      // 다 바른 칸은 고리가 '얼마나 꼼꼼히 덮었나'로 한 바퀴 더 찬다 — 조금 더 바를 이유가 보인다
+      const leftShare = state.isDone ? state.depth : state.sides[0],
+        rightShare = state.isDone ? state.depth : state.sides[1];
+      const leftDash = dash(leftShare),
+        rightDash = dash(rightShare);
       left.setAttribute("stroke-dasharray", leftDash);
       right.setAttribute("stroke-dasharray", rightDash);
       const calm = state.isDone ? LIME : INK,
@@ -154,7 +159,7 @@ export class Ticket {
       left.setAttribute("stroke", stroke);
       right.setAttribute("stroke", stroke);
       chip.el.style.background = state.isDone ? INK : CREAM;
-      chip.el.style.transform = state.isPicked ? "translateY(4px) scale(1.14)" : "none";
+      chip.el.style.transform = state.isPicked ? "translateY(-3px) scale(1.1)" : "none";
       chip.el.style.outline = state.isPicked ? `2px solid ${INK}` : "none";
       const value = state.isDone ? "true" : "false";
       chip.el.setAttribute("aria-checked", value);
@@ -163,7 +168,8 @@ export class Ticket {
 
   /** 막판에 남은 시간의 몫(1 → 0). null 이면 감춘다 */
   setRush(left: number | null) {
-    this.rush.style.opacity = left === null ? "0" : "1";
+    const isRunning = left !== null && left > 0;
+    this.rush.style.opacity = isRunning ? "1" : "0";
     if (left !== null) this.rushFill.style.transform = `scaleX(${left})`;
   }
 

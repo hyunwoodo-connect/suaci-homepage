@@ -119,7 +119,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tap: 4,
       pigments: basePigments,
       first: 1,
-      need: { share: 0.5 },
+      need: { share: 0.3 },
     },
     // 크림: 톡톡 두드리면 잘 가려진다
     {
@@ -151,7 +151,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "블랙", hex: "#2A2220" },
       ],
       first: 1,
-      need: { share: 0.25 },
+      need: { share: 0.25, top: 0.6 },
     },
     // 납작한 붓: 눈두덩 모양대로 옆으로 넓게
     {
@@ -180,7 +180,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "블랙", hex: "#241E20" },
       ],
       first: 7,
-      need: { share: 0.4 },
+      need: { share: 0.4, top: 0.7 },
     },
     // 펜: 또렷한 선, 빨리 빼면 가늘어진다
     {
@@ -199,7 +199,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "네이비", hex: "#1C2550" },
       ],
       first: 0,
-      need: { cells: 24 },
+      need: { cells: 24, top: 0.45 },
     },
     // 솔: 쓸어 올릴수록 속눈썹이 짙어진다
     {
@@ -250,7 +250,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "딥", hex: "#9C7B66" },
       ],
       first: 0,
-      need: { share: 0.4 },
+      need: { share: 0.4, top: 0.65 },
     },
     // 손끝으로 얹는 빛
     {

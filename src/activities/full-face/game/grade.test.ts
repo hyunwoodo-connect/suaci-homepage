@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import type { Dab, Grid, Reading, Target } from "./grade";
-import { forgive, isApplied, newLedger, pour, read, roundScore, stepScore, wipe } from "./grade";
+import {
+  SPILL_LIMIT,
+  forgive,
+  isApplied,
+  newLedger,
+  pour,
+  read,
+  roundScore,
+  stepScore,
+  wipe,
+} from "./grade";
 
 // 20×10 칸(한 칸 10px). 제자리는 왼쪽 볼(2~5열, 3~6행)과 오른쪽 볼(14~17열, 3~6행), 둘레는 한 칸 더
 const GRID: Grid = { w: 20, h: 10, cell: 10 };
@@ -93,16 +103,31 @@ describe("grade", () => {
   it("지우면 → 채운 것이 줄어든다", () => {
     const target = cheeks(),
       ledger = sweep(target);
-    wipe(ledger, GRID, { x: 40, y: 50, radius: 60 });
+    wipe(ledger, GRID, target, { x: 40, y: 50, radius: 60 });
     const reading = read(ledger, GRID, target, NEED, ENOUGH);
     expect(reading.sides[0]).toBe(0);
   });
 
-  it("새 획마다 엉뚱한 데 댄 것을 반쯤 잊는다", () => {
+  it("새 획마다 엉뚱한 데 댄 것을 조금만 잊는다", () => {
     const ledger = newLedger(GRID);
     ledger.misses = 9;
+    ledger.stray = 8;
     forgive(ledger);
-    expect(ledger.misses).toBe(4);
+    expect(ledger.misses).toBe(6);
+    expect(ledger.stray).toBe(6);
+  });
+
+  it("제자리 둘레 밖을 문질러 흘린 양이 많으면 → 다 덮어도 발랐다고 치지 않는다", () => {
+    const target = cheeks(),
+      ledger = sweep(target);
+    sweep(target, ledger, 140, 180);
+    const before = read(ledger, GRID, target, NEED, ENOUGH);
+    expect(isApplied(before)).toBe(true);
+    // 두 볼 사이(둘레 밖)를 한참 문지른다
+    for (let count = 0; count < 400; count += 1) pour(ledger, GRID, target, dab(100, 50));
+    const reading = read(ledger, GRID, target, NEED, ENOUGH);
+    expect(reading.spill).toBeGreaterThan(SPILL_LIMIT);
+    expect(isApplied(reading)).toBe(false);
   });
 
   const made = (more: Partial<Reading>): Reading => ({
