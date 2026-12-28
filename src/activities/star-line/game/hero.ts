@@ -164,11 +164,11 @@ const SLEEP: Partial<Pose> = {
   lean: 0,
   nod: 0,
   look: 0,
-  armDown: -0.85,
+  armDown: 0.42,
   armBack: 0,
   elbowUp: 0,
   elbowFront: 0,
-  offDown: -0.85,
+  offDown: 0.42,
   offBack: 0,
   offElbowUp: 0,
   offElbowFront: 0,
@@ -418,7 +418,7 @@ export class Hero {
     const kickPhase = time * 11,
       kick = act === "cheer" ? Math.sin(kickPhase) * 0.18 : 0,
       thigh = pose.legs * 0.25 * (1 - pose.lie),
-      spread = (0.06 + 0.42 * pose.lie) * leftDir;
+      spread = -(0.04 + 0.2 * pose.lie) * leftDir;
     const leftThigh = thigh + kick,
       rightThigh = thigh - kick;
     poseBone(rig, "LeftUpLeg", leftThigh, spread);
