@@ -15,8 +15,8 @@ const FLAP_THICK = 0.012,
 /** 새 상자가 떨어져 놓이는 높이(m) · 빈 상자가 날아가며 솟는 높이(m) */
 const DROP_FROM = 0.5,
   FLY_HIGH = 0.45;
-/** 빈 상자가 날아가며 왼쪽으로 비키는 폭(m) — 사람 얼굴 앞을 지나지 않는다 */
-const FLY_ASIDE = 0.3;
+/** 뜯긴 상자가 제자리에서 줄어드는 데 쓰는 몫(0..1) — 나머지는 빈 상자 자리에서 자라난다 */
+const FOLD_UNTIL = 0.4;
 /** 빈 상자의 크기(배) — 뒤에 놓이면 작아 보이게 */
 export const EMPTY_SCALE = 0.62;
 
@@ -91,15 +91,21 @@ export class Parcel {
     if (this.flight < 1) {
       const flown = this.flight + dt / 0.42;
       this.flight = Math.min(1, flown);
+      // 사람 몸을 가로질러 날지 않는다: 제자리에서 쏙 줄어든 뒤, 빈 상자 자리에서 톡 자라난다
       const along = this.flight,
-        swing = along * Math.PI,
-        arc = Math.sin(swing) * FLY_HIGH,
-        size = 1 + (EMPTY_SCALE - 1) * along;
-      root.position.lerpVectors(from, to, along);
-      root.position.y += arc;
-      root.position.x -= Math.sin(swing) * FLY_ASIDE;
-      root.rotation.y = along * Math.PI * 2 + to.x;
-      root.scale.setScalar(size);
+        isGone = along >= FOLD_UNTIL,
+        fold = along / FOLD_UNTIL,
+        grown = (along - FOLD_UNTIL) / (1 - FOLD_UNTIL),
+        size = isGone ? EMPTY_SCALE * grown : 1 - fold * 0.96,
+        swing = grown * Math.PI,
+        bump = Math.sin(swing) * FLY_HIGH * 0.3,
+        hop = isGone ? bump : 0;
+      const spot = isGone ? to : from;
+      root.position.copy(spot);
+      root.position.y += hop;
+      root.rotation.y = isGone ? to.x : 0;
+      const shown = Math.max(0.02, size);
+      root.scale.setScalar(shown);
       return;
     }
     const phase = this.time * 70,

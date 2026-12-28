@@ -66,7 +66,8 @@ type Arm = [number, number, number, number];
 const ARM_MIN: Arm = [-0.6, -1.3, -1, 0.05],
   ARM_MAX: Arm = [2.3, 1.4, 1.6, 2.4];
 /** 몸짓마다의 두 팔: 주먹 들고 좋아하기 · 앗 · 누워서 옆에 툭 내린 팔 · 누워서 배 위에 얹은 팔 · 왼손은 무릎에 */
-const YAY: Arm = [0.55, -0.55, 0.1, 1.75],
+// 팔을 어깨 위로 들지 않는다 — 소매가 날개처럼 늘어난다. 팔꿈치를 접어 주먹만 올린다
+const YAY: Arm = [0.45, 0.5, 0.1, 1.9],
   SHOOK: Arm = [1.1, 0.25, 0.5, 1.7],
   LAID: Arm = [0, 1.05, 0, 0.12],
   BELLY: Arm = [0.5, 1.05, 0.85, 1.5],
@@ -467,7 +468,7 @@ export class Hero {
     const shake = this.time * 26,
       wave = Math.sin(shake) * 0.35 * this.flinch,
       beat = this.time * 14,
-      pump = Math.sin(beat) * 0.22 * this.cheer,
+      pump = Math.sin(beat) * 0.12 * this.cheer,
       pull = ease(16, dt),
       isLaid = act === "flop",
       raised = isLaid ? LAID : YAY,
