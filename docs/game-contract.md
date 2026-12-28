@@ -35,7 +35,9 @@ API 와 관리 툴의 코드는 고치지 않는다.
 
 **최고 기록은 틀이 든다.** 게임은 `suaci.<id>.best` 같은 칸을 만들지 않는다. 이 놀거리에서 가장 빨랐던 초는 `host.best()`(깬 적이 없으면 `undefined`)로 읽는다 — `onClear` 가 이번 기록을 적으므로 **`onClear` 를 부르기 전에** 읽어 둔다. "깬 적 있는 사람"을 가릴 때도 `host.best() !== undefined`.
 
-**끝 화면의 자리**(`frame.showEnding(note, title, fromY, extra)`): `note` = 게임의 재치 한 줄, `title` = 걸린 시간 `recordText(seconds)`(가장 크게), `extra` = 내 최고와 견준 줄 `recordLine(seconds, before) ?? ""`(둘 다 `lib/game-labels` — 처음이면 줄 없음, 더 빨랐으면 "내 최고 기록!", 아니면 "내 최고 49.4초"). 게임마다 "신기록!" 같은 자기 말을 만들지 않는다.
+**끝 화면의 자리**(`frame.showEnding(note, title, fromY, extra)`): `note` = 게임의 재치 한 줄, `title` = 걸린 시간 `recordText(seconds)`(가장 크게), `extra` = 내 최고와 견준 줄 `recordLine(seconds, before) ?? ""`(둘 다 `lib/game-labels` — 처음이면 줄 없음, 더 빨랐으면 "내 최고 기록! 2.2초 줄였어요", 아니면 "내 최고 49.4초까지 2.6초"). 게임마다 "신기록!" 같은 자기 말을 만들지 않는다.
+
+**점수로 겨루는 게임**은 깬 순간 점수를 같이 싣는다: `host.onClear({ seconds, score })`(`score` 는 0 이상의 정수, `seconds` 도 늘 같이 — 서버가 판의 시간을 대어 본다). 그러면 틀의 끝 화면이 초 대신 점수로 내 최고와 견주고("150점 올렸어요"), 이 기기의 최고 점수는 `host.bestScore()` 로 읽는다. 주간 랭킹에 점수로 오르려면 어드민의 놀거리 `게임 규칙`에서 줄 세우기를 `score` 로, 받는 가장 큰 점수(`scoreMax`)를 정한다 — API 코드는 고치지 않는다.
 
 게임이 하지 않는 것: `localStorage` 에 기록 쓰기, 보상 뽑기, 주소 옮기기, 다른 게임 import. 여러 게임이 같이 쓸 코드는 `src/lib/`(아바타 `lib/avatar`, 에셋 받기 `lib/asset-kit`)로 올린다.
 
@@ -53,6 +55,7 @@ API 와 관리 툴의 코드는 고치지 않는다.
 - 시작 화면 `components/game/GameIntro` — 이름, 목표, 시작.
 - 랜덤박스 `components/game/PrizeBoxes` — 포인트·박스 수·박스 속은 어드민의 놀거리 기록 `게임 규칙`에 적고 **서버가 뽑는다**(하루 첫 판에만). 틀은 서버의 답(`lib/play-session`)을 보여 줄 뿐이라 게임 코드에는 보상이 없다. 손님이 받은 것은 그 기기의 식별값에 묶여 있다가 로그인하면 계정으로 옮겨진다. **게임마다 그 게임에서만 나오는 옷이 한 벌 있다** — 새 게임을 열 때는 옷장 무늬 하나(`src/lib/avatar/outfit.ts` 의 `PRINTS`·`STUDIO_BG`, 이름은 `closet-labels.ts`, 그림은 아바타 묶음의 `avatar/prints`)를 더하고, 그 옷을 잠긴 옷 목록(받는 곳 = 게임 이름)과 그 게임의 박스 풀에 넣는다. 같은 옷을 여러 게임에 넣으면 금방 바닥난다.
 - 깬 기록 `lib/play-record` — 목록의 "깼어요" 표시.
+- 경쟁 `lib/compete`(판정) · `components/game/useRivals`(서버 값) — 시작 화면에 내 최고와 넘을 기록(이번 주 내 바로 위 사람, 순위가 없으면 1위), 끝 화면에 내 최고와 견준 말(깼으면 "내 최고 기록!" 도장)과 이번 주 내 순위·바로 위아래 사람·"○○님을 넘었어요". 순위와 남의 이름·기록은 서버(`GET /me/ranking`·`GET /events/{slug}/ranking`)가 준 값만 쓴다. 손님은 이 기기의 내 최고만 견주고 순위는 로그인하면 오른다고 알린다. 게임은 할 일이 없다 — 깬 기록만 제대로 알리면 된다.
 - 틀 전체 `components/game/GameShell`, 입구 `components/game/GameEntrance`(열리기 전·끝난 뒤의 문구).
 
 ## 색과 글

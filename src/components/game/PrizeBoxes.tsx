@@ -5,7 +5,15 @@ import Image from "next/image";
 
 import { closetLabels } from "@/lib/avatar/closet-labels";
 import { LOGIN_PATH, REFRESH_PATH } from "@/constants/site";
-import { GAME_LABELS, fillLabel, recordLine, recordText } from "@/lib/game-labels";
+import type { PlayRecord, Rival, Standing, Target } from "@/lib/compete";
+import {
+  GAME_LABELS,
+  fillLabel,
+  selfLine,
+  standingLine,
+  targetLine,
+  valueText,
+} from "@/lib/game-labels";
 import type { NextGame } from "@/lib/next-game";
 import type { PlayOutcome } from "@/lib/play-session";
 import type { BoxPrize } from "@/types";
@@ -19,8 +27,12 @@ export const SHAKE_MS = 700;
 interface PrizeBoxesProps {
   /** 이번에 깬 판의 결과: 보상이 있으면 박스의 속(서버가 깬 순간 뽑았다 — 여기서는 하나씩 열어 보인다), 없으면 그 까닭 */
   outcome: PlayOutcome;
-  /** 이번 판의 기록 — 시간을 재지 않는 게임에는 없다 */
+  /** 이번 판의 기록(초나 점수)과 그 전의 내 최고 */
   record?: PlayRecord;
+  /** 이번 주 내 자리(회원. 서버의 답이 늦으면 나중에 붙는다) */
+  standing?: Standing | null;
+  /** 손님에게 보일 이번 주 1위(서버가 준 값) */
+  target?: Target | null;
   /** 다시 하기 */
   onAgain(): void;
   /** 이어서 권할 게임(없으면 그 줄을 그리지 않는다) */
@@ -31,23 +43,19 @@ interface PrizeBoxesProps {
   onClose(): void;
 }
 
-/** 이번 판에 걸린 시간(초)과, 그 전까지 이 기기에서 가장 빨랐던 기록(처음 깼으면 없다) */
-export interface PlayRecord {
-  seconds: number;
-  before?: number;
-}
-
 /** 지금 보이는 장면: 해결(clear! + 박스들) → 박스 하나 열기(흔들 → 펑) → 다 연 뒤 */
 type Step = { at: "clear" } | { at: "open"; index: number; isPopped: boolean } | { at: "end" };
 
 /**
  * 게임 틀의 끝: 해결 → 랜덤박스 × N. 모든 게임이 깬 뒤에 같은 이 화면을 게임 위에 얹는다.
- * 글은 적게 — 박스를 누르면 흔들리다 펑 터지고 나온 것이 크게 뜬다(옷은 그림, 덤 포인트는 숫자). 다 열면 오늘 받은 포인트와 옷을 모아 보인다.
+ * 글은 적게 — 박스를 누르면 흔들리다 펑 터지고 나온 것이 크게 뜬다(옷은 그림, 덤 포인트는 숫자). 다 열면 이번 기록을 내 최고·이번 주 순위와 견주고, 오늘 받은 포인트와 옷을 모아 보인다.
  * 보상이 없는 판(오늘 이미 받음·기록을 남기지 못함)은 박스 없이 끝 화면에 그 까닭 한 줄만 보인다
  */
 export default function PrizeBoxes({
   outcome,
   record,
+  standing = null,
+  target = null,
   next = null,
   onAgain,
   onLeave,
@@ -99,6 +107,8 @@ export default function PrizeBoxes({
           titleId={titleId}
           outcome={outcome}
           record={record}
+          standing={standing}
+          target={target}
           next={next}
           onAgain={onAgain}
           onLeave={onLeave}
@@ -297,18 +307,35 @@ interface EndSceneProps {
   titleId: string;
   outcome: PlayOutcome;
   record?: PlayRecord;
+  standing: Standing | null;
+  target: Target | null;
   next: NextGame | null;
   onAgain(): void;
   onLeave(): void;
   onClose(): void;
 }
 
-/** 다 연 뒤: 오늘 받은 포인트와 옷(없으면 그 까닭 한 줄), 다시 하기 · 다음 게임 · 나가기. 왼쪽 위 닫기는 게임으로 돌아간다. 눕힌 폰처럼 낮은 화면에서는 스크롤된다(단추가 잘리지 않게) */
-function EndScene({ titleId, outcome, record, next, onAgain, onLeave, onClose }: EndSceneProps) {
+/**
+ * 다 연 뒤: 이번 기록(가장 크게)과 내 최고와 견준 말, 이번 주 내 순위와 바로 위아래 사람, 오늘 받은 포인트와 옷(없으면 그 까닭 한 줄),
+ * 다시 하기 · 다음 게임 · 나가기. 왼쪽 위 닫기는 게임으로 돌아간다. 눕힌 폰처럼 낮은 화면에서는 스크롤된다(단추가 잘리지 않게)
+ */
+function EndScene({
+  titleId,
+  outcome,
+  record,
+  standing,
+  target,
+  next,
+  onAgain,
+  onLeave,
+  onClose,
+}: EndSceneProps) {
   const items = outcome.prizes.filter((prize) => prize.kind === "item");
   const earned = earnedPoints(outcome);
   const note = outcomeNote(outcome);
-  const isGuestReward = outcome.status === "rewarded" && !outcome.isMember;
+  const guest = guestNote(outcome, target);
+  // 기록이 있으면 숫자가 주인공이다 — clear! 는 작게 물러난다
+  const headingSize = record ? "text-[22px] tracking-[-0.03em]" : "text-[56px] tracking-[-0.05em]";
   return (
     <div className="absolute inset-0 flex flex-col overflow-y-auto bg-paper text-ink">
       <div className="flex h-[50px] shrink-0 items-center px-[4px] pt-[6px]">
@@ -332,11 +359,12 @@ function EndScene({ titleId, outcome, record, next, onAgain, onLeave, onClose }:
           </svg>
         </button>
       </div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-[24px] px-[16px] py-[12px]">
-        <h2 id={titleId} className="m-0 text-[56px] leading-none font-medium tracking-[-0.05em]">
+      <div className="flex flex-1 flex-col items-center justify-center gap-[22px] px-[16px] py-[12px]">
+        <h2 id={titleId} className={`m-0 leading-none font-medium ${headingSize}`}>
           {GAME_LABELS.cleared}
         </h2>
-        {record ? <RecordLine record={record} /> : null}
+        {record ? <RecordHero record={record} /> : null}
+        {standing ? <WeekLadder standing={standing} /> : null}
         {earned > 0 ? (
           <p className="m-0 flex flex-col items-center gap-[6px]">
             <span className="num text-[40px] leading-none font-medium tracking-[-0.04em]">
@@ -366,9 +394,10 @@ function EndScene({ titleId, outcome, record, next, onAgain, onLeave, onClose }:
             {note}
           </p>
         ) : null}
-        {isGuestReward ? (
+        {guest ? (
           <p className="m-0 flex flex-col items-center gap-[2px] text-center text-[14px] leading-[1.4] text-grey">
-            {GAME_LABELS.guest}
+            {guest.top ? <span className="num text-[16px] text-ink">{guest.top}</span> : null}
+            {guest.text}
             <a
               href={`${LOGIN_PATH}?next=${REFRESH_PATH}`}
               className="flex min-h-[44px] items-center text-[15px] font-medium text-ink underline underline-offset-[4px]"
@@ -410,21 +439,98 @@ function EndScene({ titleId, outcome, record, next, onAgain, onLeave, onClose }:
   );
 }
 
-interface RecordLineProps {
+interface RecordHeroProps {
   record: PlayRecord;
 }
 
-/** 이번 기록을 가장 크게 — 다시 하게 만드는 것은 숫자다. 아래에 내 최고와의 비교 한 줄 */
-function RecordLine({ record }: RecordLineProps) {
-  const { seconds, before } = record;
-  const bestLine = recordLine(seconds, before);
+/**
+ * 이번 기록을 가장 크게 — 다시 하게 만드는 것은 숫자다. 내 최고를 깬 판은 숫자 뒤에서 펑이 돌고 "내 최고 기록!" 도장이 찍힌다.
+ * 아래 한 줄은 얼마나 줄였는지(못 깼으면 최고까지 얼마 남았는지)
+ */
+function RecordHero({ record }: RecordHeroProps) {
+  const { stamp, text } = selfLine(record);
+  const value = valueText(record.kind, record.value);
+  // "1분 12.3초"처럼 긴 기록은 펑 밖으로 나가지 않게 줄인다
+  const heroSize = value.length > LONG_RECORD ? "text-[min(38px,10vw)]" : "text-[min(52px,13vw)]";
+  if (!stamp) {
+    return (
+      <p className="m-0 flex flex-col items-center gap-[8px]">
+        <span className="num text-[48px] leading-none font-medium tracking-[-0.04em]">{value}</span>
+        <span className="num text-[16px] font-medium">{text}</span>
+      </p>
+    );
+  }
   return (
-    <p className="m-0 flex flex-col items-center gap-[6px]">
-      <span className="num text-[48px] leading-none font-medium tracking-[-0.04em]">
-        {recordText(seconds)}
+    <p className="m-0 flex flex-col items-center gap-[4px]">
+      <span className="relative flex size-[min(64vw,248px,30dvh)] items-center justify-center">
+        {/* 도는 것은 바깥 칸, 두 색으로 찍는 것은 그림(ClearScene 과 같다) */}
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 animate-[game-spin_24s_linear_infinite] motion-reduce:animate-none"
+        >
+          <Image
+            src={BURST_PICTURE}
+            width={720}
+            height={720}
+            alt=""
+            className="game-duo size-full"
+          />
+        </span>
+        <span
+          className={`num relative animate-[game-pop_0.5s_cubic-bezier(.3,1.6,.5,1)_both] leading-none font-medium tracking-[-0.05em] motion-reduce:animate-none ${heroSize}`}
+        >
+          {value}
+        </span>
+        <span className="absolute top-[12%] left-1/2 -translate-x-1/2">
+          <span className="block -rotate-6 animate-[game-pop_0.45s_0.35s_cubic-bezier(.3,1.6,.5,1)_both] rounded-[2px] bg-ink px-[12px] py-[7px] text-[16px] leading-none font-medium whitespace-nowrap text-paper motion-reduce:animate-none">
+            {stamp}
+          </span>
+        </span>
       </span>
-      {bestLine ? <span className="num text-[15px] font-medium">{bestLine}</span> : null}
+      <span className="num text-[19px] font-medium">{text}</span>
     </p>
+  );
+}
+
+interface WeekLadderProps {
+  standing: Standing;
+}
+
+/**
+ * 이번 주 내 자리: 바로 위 사람 · 나(뒤집은 색) · 바로 아래 사람 세 줄과, 그 아래 한 줄 — 넘었으면 "○○님을 넘었어요", 아니면 "○○님까지 1.5초".
+ * 이름·기록·등수는 서버가 준 것이다. 1,000위 밖이면 줄 없이 그 말만
+ */
+function WeekLadder({ standing }: WeekLadderProps) {
+  const line = standingLine(standing);
+  const rows = ladderRows(standing);
+  const lineTone = standing.passed
+    ? "animate-[game-pop_0.5s_0.2s_cubic-bezier(.3,1.6,.5,1)_both] text-[20px] motion-reduce:animate-none"
+    : "text-[17px]";
+  return (
+    <section
+      aria-label={GAME_LABELS.week}
+      className="flex w-full max-w-[420px] animate-[game-rise_0.4s_ease-out_both] flex-col gap-[10px] motion-reduce:animate-none"
+    >
+      <p aria-hidden="true" className="m-0 text-[13px] leading-none text-grey">
+        {GAME_LABELS.week}
+      </p>
+      {rows.length > 0 ? (
+        <ol className="m-0 flex list-none flex-col p-0">
+          {rows.map((row) => (
+            <li
+              key={row.rank}
+              aria-current={row.isMe ? "true" : undefined}
+              className={`num grid h-[40px] grid-cols-[44px_1fr_auto] items-center gap-[8px] px-[12px] text-[16px] ${row.isMe ? "rounded-[2px] bg-ink font-medium text-paper" : ""}`}
+            >
+              <span className="text-[14px]">{fillLabel(GAME_LABELS.rank, { rank: row.rank })}</span>
+              <span className="min-w-0 truncate">{row.name}</span>
+              <span>{row.value}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      <p className={`m-0 text-center leading-[1.35] font-medium ${lineTone}`}>{line}</p>
+    </section>
   );
 }
 
@@ -461,6 +567,42 @@ function earnedPoints(outcome: PlayOutcome): number {
   let total = outcome.points;
   for (const prize of outcome.prizes) if (prize.kind === "points") total += prize.points;
   return total;
+}
+
+/** 이보다 긴 기록 글자는 작게 그린다(펑 안에 들어가게) */
+const LONG_RECORD = 5;
+
+interface LadderRow {
+  rank: number;
+  name: string;
+  value: string;
+  isMe: boolean;
+}
+
+// 순위 세 줄: 바로 위 · 나 · 바로 아래(없는 줄은 뺀다). 등수가 없으면(1,000위 밖) 빈 목록
+function ladderRows({ kind, value, rank, above, below }: Standing): LadderRow[] {
+  if (rank === undefined) return [];
+  const toRow = (rival: Rival): LadderRow => {
+    const text = valueText(kind, rival.value);
+    return { rank: rival.rank, name: rival.name, value: text, isMe: false };
+  };
+  const mine = valueText(kind, value);
+  const me: LadderRow = { rank, name: GAME_LABELS.me, value: mine, isMe: true };
+  const upper = above ? [above].map(toRow) : [];
+  const lower = below ? [below].map(toRow) : [];
+  return [...upper, me, ...lower];
+}
+
+// 손님에게: 이번 주 1위(있으면)와 로그인하면 되는 것. 회원이거나 알릴 것이 없으면 null
+function guestNote(
+  outcome: PlayOutcome,
+  target: Target | null,
+): { top: string | null; text: string } | null {
+  if (outcome.isMember) return null;
+  const isRewarded = outcome.status === "rewarded";
+  const top = target?.is === "top" ? targetLine(target) : null;
+  if (top === null) return isRewarded ? { top, text: GAME_LABELS.guest } : null;
+  return { top, text: isRewarded ? GAME_LABELS.guestBoth : GAME_LABELS.guestRank };
 }
 
 // 보상이 없는 판의 까닭 한 줄(보상을 받았으면 없다)
