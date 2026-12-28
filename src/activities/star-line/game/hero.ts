@@ -32,6 +32,8 @@ export interface HeroFrame {
 }
 
 /** 선 몸의 크기 */
+/** 겨누는 팔이 올라가는 한도(라디안, 음수가 위) */
+const ARM_HIGHEST = -0.3;
 const BODY_SCALE = 0.9;
 /** 섰을 때·누웠을 때 몸 가운데의 높이(몸의 단위), 먼 별을 짚을 때 엉덩이가 뜨는 높이, 누울 때 몸이 발 쪽으로 밀리는 거리 */
 const SIT_Y = 0.62,
@@ -362,7 +364,8 @@ export class Hero {
       offset = this.isLefty ? this.offsets.left : this.offsets.right;
     const down = -Math.asin(toward.y) - offset.pitch - this.trim.pitch,
       back = this.yawOf(toward) - offset.yaw + this.trim.yaw;
-    reach.down = THREE.MathUtils.clamp(down, -2.6, 0.6);
+    // 팔을 어깨 위로 들지 않는다(소매 밑이 부채처럼 늘어난다) — 높은 별은 지팡이를 세워 가리킨다
+    reach.down = THREE.MathUtils.clamp(down, ARM_HIGHEST, 0.6);
     reach.back = THREE.MathUtils.clamp(back, -3.3, 0.9);
   }
 
