@@ -211,6 +211,8 @@ export class Game {
     const trayHeight = left === null ? vanity.height : 0,
       trayWidth = left === null ? 0 : width - left;
     stage.setTray(trayHeight, trayWidth);
+    const head = left === null ? ticket.bottom : 0;
+    stage.setHead(head);
     vanity.placeRails();
   }
 

@@ -34,11 +34,11 @@ interface Oval {
 }
 
 /** 밑그림 둘레를 봐주는 너비: 붓 반지름의 이 몫, 이 사이(층 px)에서 */
-const FRINGE_SHARE = 0.45,
-  FRINGE_MIN = 10;
+const FRINGE_SHARE = 0.35,
+  FRINGE_MIN = 14;
 /** 둘레를 벗어나 이만큼(붓 반지름의 몫, 적어도 RAMP_MIN px) 더 가면 온전히 밖이다 — 가까이 삐져나온 것은 덜 센다 */
-const RAMP_SHARE = 0.6,
-  RAMP_MIN = 20;
+const RAMP_SHARE = 0.5,
+  RAMP_MIN = 24;
 /** 붓 한 번이 덮는 띠의 너비: 붓 반지름의 이 배 */
 const BAND = 1.4;
 /** 밑그림의 굵기가 붓 띠의 이 배를 넘으면 짧은 쪽으로도 둘로 나눈다(가로줄 한 번으로 못 채우게) */
@@ -151,7 +151,12 @@ export function targetOf(
     cost = how.isAnywhere ? nowhere : costOf(cells, grid, { fringe, ramp, ...how });
   const band = reach * BAND,
     { isSided } = how,
-    { part, parts } = partition(cells, grid, { isSided, band, rows: brush.need.rows });
+    { part, parts } = partition(cells, grid, {
+      isSided,
+      band,
+      rows: brush.need.rows,
+      columns: brush.need.columns,
+    });
   return { cells, cost, part, parts, isSided, width: grid.w };
 }
 
@@ -164,7 +169,7 @@ export function bandOf(radius: number): number {
 export function partition(
   cells: Uint8Array,
   grid: Grid,
-  how: { isSided: boolean; band: number; rows?: 1 | 2 },
+  how: { isSided: boolean; band: number; rows?: 1 | 2; columns?: number },
 ): { part: Uint8Array; parts: Part[] } {
   const part = new Uint8Array(cells.length),
     parts: Part[] = [],
@@ -207,13 +212,15 @@ export function spineOf(target: Target, grid: Grid, band: number): Point[][] {
     const order = [...spans.keys()].sort((a, b) => a - b);
     if (order.length === 0) return [];
     const thickness = (count / order.length) * grid.cell,
-      layers = Math.ceil(thickness / band - LANE_SLACK),
+      thick = thickness / band - LANE_SLACK,
+      layers = Math.ceil(thick),
       lanes = Math.max(1, layers),
       quarter = order.length / 4,
       margin = (band * INSET) / grid.cell,
       inset = Math.min(quarter, margin),
       skip = Math.floor(inset),
-      halfBand = Math.round(band / 2 / grid.cell),
+      halfCells = band / 2 / grid.cell,
+      halfBand = Math.round(halfCells),
       stride = Math.max(1, halfBand),
       end = order.length - skip,
       inner = order.slice(skip, end),
@@ -272,7 +279,7 @@ function cut(
   mine: readonly number[],
   side: 0 | 1,
   grid: Grid,
-  how: { band: number; rows?: 1 | 2 },
+  how: { band: number; rows?: 1 | 2; columns?: number },
   part: Uint8Array,
   parts: Part[],
 ) {
@@ -295,7 +302,8 @@ function cut(
   }
   const order = [...lines.keys()].sort((a, b) => a - b),
     long = Math.max(wide, tall) * grid.cell,
-    wanted = long >= FOUR_FROM ? 4 : 3,
+    byLength = long >= FOUR_FROM ? 4 : 3,
+    wanted = how.columns ?? byLength,
     columns = Math.min(wanted, order.length),
     thickness = (mine.length / order.length) * grid.cell,
     rows = how.rows ?? (thickness > how.band * TWO_ROWS_FROM ? 2 : 1);
@@ -310,7 +318,8 @@ function cut(
     const line = lines.get(at) ?? [],
       centre = seen + line.length / 2,
       share = centre / mine.length,
-      slot = Math.floor(share * columns),
+      scaled = share * columns,
+      slot = Math.floor(scaled),
       lastColumn = columns - 1,
       column = Math.min(lastColumn, slot);
     seen += line.length;
@@ -417,7 +426,8 @@ function costOf(
       share = Math.max(0, capped),
       isSpared = how.also !== undefined && how.also[index] > 0,
       isBanned = how.never !== undefined && how.never[index] > 0 && cells[index] === 0;
-    const weight = Math.round(share * FULL_COST);
+    const scaled = share * FULL_COST,
+      weight = Math.round(scaled);
     if (isBanned) cost[index] = FULL_COST;
     else if (!isSpared) cost[index] = weight;
   }

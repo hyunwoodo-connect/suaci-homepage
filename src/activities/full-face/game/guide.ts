@@ -5,10 +5,14 @@ import type { View } from "./view";
 // 덜 채운 조각은 또렷한 점선, 발랐다고 칠 만큼 채운 조각은 옅은 선, 가득 채운 조각은 거의 안 보인다.
 // 밑그림 밖에 묻은 자리는 다른 색 점으로 짚는다(자리 그림 밖이라 색이 안 올라가도 묻힌 것은 보여야 한다)
 
-/** 윤곽의 점 하나(층 px)와 그 점이 속한 조각 */
-export interface OutlineDot {
+/** 층 위의 점(px) */
+interface Spot {
   x: number;
   y: number;
+}
+
+/** 윤곽의 점 하나(층 px)와 그 점이 속한 조각 */
+export interface OutlineDot extends Spot {
   part: number;
 }
 
@@ -18,7 +22,7 @@ export interface GuideSpec {
   /** 조각마다 덮은 몫과 문턱 */
   reading: Pick<Reading, "fills" | "pass" | "top">;
   /** 밖에 묻은 자리들(층 px) */
-  spilt: readonly { x: number; y: number }[];
+  spilt: readonly Spot[];
   /** 틀렸다고 깜빡이는 세기(0~1) */
   blink: number;
 }
@@ -115,7 +119,7 @@ export function drawGuide(
   ctx.fill();
   ctx.fillStyle = MESS;
   ctx.beginPath();
-  for (const spot of spec.spilt) put(spot.x, spot.y, speck);
+  for (const spot of thinned(spec.spilt, gap)) put(spot.x, spot.y, speck);
   ctx.fill();
 }
 
@@ -141,16 +145,16 @@ function smoothed(dots: readonly OutlineDot[], reach: number): OutlineDot[] {
 }
 
 /** 솎은 점들을 기억해 둔다(같은 배율로 다시 그릴 때 다시 솎지 않게) */
-const THINNED = new WeakMap<readonly OutlineDot[], Map<number, OutlineDot[]>>();
+const THINNED = new WeakMap<readonly Spot[], Map<number, Spot[]>>();
 
 // 서로 gap 보다 가까운 점은 하나만 남긴다
-function thinned(dots: readonly OutlineDot[], gap: number): OutlineDot[] {
+function thinned<T extends Spot>(dots: readonly T[], gap: number): T[] {
   const key = Math.round(gap),
-    known = THINNED.get(dots) ?? new Map<number, OutlineDot[]>();
+    known = THINNED.get(dots) ?? new Map<number, Spot[]>();
   THINNED.set(dots, known);
   const cached = known.get(key);
-  if (cached) return cached;
-  const kept: OutlineDot[] = [],
+  if (cached) return cached as T[];
+  const kept: T[] = [],
     reach = Math.max(1, key);
   for (const dot of dots) {
     const isCrowded = kept.some((other) => {
@@ -167,11 +171,8 @@ function thinned(dots: readonly OutlineDot[], gap: number): OutlineDot[] {
 // 점들을 size 칸에 나눠 담고, 한 점 둘레 아홉 칸의 점을 돌려주는 함수를 만든다
 function bucketsOf(dots: readonly OutlineDot[], size: number) {
   const cells = new Map<string, OutlineDot[]>();
-  const spotOf = (x: number, y: number) => {
-    const column = Math.floor(x / size),
-      row = Math.floor(y / size);
-    return `${column},${row}`;
-  };
+  const cellOf = (at: number) => Math.floor(at / size);
+  const spotOf = (x: number, y: number) => `${cellOf(x)},${cellOf(y)}`;
   for (const dot of dots) {
     const spot = spotOf(dot.x, dot.y),
       here = cells.get(spot) ?? [];
@@ -182,7 +183,9 @@ function bucketsOf(dots: readonly OutlineDot[], size: number) {
     const found: OutlineDot[] = [];
     for (const dy of [-size, 0, size]) {
       for (const dx of [-size, 0, size]) {
-        const spot = spotOf(x + dx, y + dy),
+        const beside = x + dx,
+          below = y + dy,
+          spot = spotOf(beside, below),
           here = cells.get(spot) ?? [];
         found.push(...here);
       }

@@ -119,7 +119,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tap: 4,
       pigments: basePigments,
       first: 1,
-      need: { pass: 0.3, top: 0.6 },
+      need: { pass: 0.3, top: 0.6, rows: 1, columns: 2 },
     },
     // 크림: 톡톡 두드리면 잘 가려진다
     {

@@ -26,8 +26,9 @@ export interface StageEvents {
 const MAX_PIXEL_RATIO = 2;
 /** 이만큼(px) 안 움직이고 뗐으면 톡 누른 것 */
 const TAP_SLOP = 6;
-/** 끝 사진에서 화장을 얼마나 더 또렷하게 찍나 */
-const PHOTO_BOOST = 1.5;
+/** 끝 사진에서 화장을 얼마나 더 또렷하게 찍나. 눈썹과 눈두덩은 자리가 작고 색이 옅어 작은 사진에서 묻힌다 — 그 자리만 더 올린다 */
+const PHOTO_BOOST = 1.5,
+  EYE_BOOST = 2.4;
 /** 밑그림이 틀렸다고 깜빡이는 시간(ms) */
 const BLINK_MS = 520;
 /** 방금 바른 자리가 반짝이는 시간(ms)과 밝기 */
@@ -86,6 +87,7 @@ export class Stage {
   private view: View = { x: 0, y: 0, w: LAYER_W, h: LAYER_W };
   private target: View = this.view;
   private trayHeight = 0;
+  private headHeight = 0;
   private trayWidth = 0;
   private pixelRatio = 1;
   private pinch: Pinch | null = null;
@@ -133,6 +135,12 @@ export class Stage {
   setTray(height: number, width: number) {
     this.trayHeight = height;
     this.trayWidth = width;
+    this.resize();
+  }
+
+  /** 주문표가 무대 위쪽을 덮은 높이(px)를 알린다 — 한쪽 눈을 볼 때 눈썹이 그 밑에 깔리지 않게 */
+  setHead(height: number) {
+    this.headHeight = height;
     this.resize();
   }
 
@@ -195,7 +203,7 @@ export class Stage {
   /** 미리 잡아 둔 자리로 옮겨 간다 */
   goTo(preset: Preset) {
     this.preset = preset;
-    this.target = presetViews(this.face, this.aspect)[preset];
+    this.target = presetViews(this.face, this.aspect, this.head)[preset];
     this.isDirty = true;
   }
 
@@ -227,8 +235,9 @@ export class Stage {
     const bare = sheet(PHOTO_W, height);
     this.painter.draw(bare.ctx, PHOTO_W, height, view, this.style, true, now);
     const made = paper.ctx.getImageData(0, 0, PHOTO_W, height),
-      plain = bare.ctx.getImageData(0, 0, PHOTO_W, height);
-    deepen(made.data, plain.data);
+      plain = bare.ctx.getImageData(0, 0, PHOTO_W, height),
+      eyes = this.eyeArea(view, height);
+    deepen(made.data, plain.data, eyes);
     paper.ctx.putImageData(made, 0, 0);
     bare.canvas.width = 0;
     studioLight(paper.ctx, PHOTO_W, height);
@@ -244,9 +253,30 @@ export class Stage {
 
   /* ─── 내부 ─────────────────────────── */
 
+  // 사진에서 눈썹과 눈 자리가 어디인가(픽셀마다 알파)
+  private eyeArea(view: View, height: number): Uint8ClampedArray {
+    const mask = sheet(PHOTO_W, height),
+      { zones } = this.art;
+    for (const zone of [zones.brow, zones.eye]) {
+      const scale = zone.width / LAYER_W,
+        x = view.x * scale,
+        y = view.y * scale,
+        w = view.w * scale,
+        h = view.h * scale;
+      mask.ctx.drawImage(zone, x, y, w, h, 0, 0, PHOTO_W, height);
+    }
+    const { data } = mask.ctx.getImageData(0, 0, PHOTO_W, height);
+    mask.canvas.width = 0;
+    return data;
+  }
+
   private get stageHeight(): number {
     const height = this.canvas.clientHeight - this.trayHeight;
     return Math.max(120, height);
+  }
+
+  private get head(): number {
+    return this.headHeight / this.stageHeight;
   }
 
   private get aspect(): number {
@@ -283,7 +313,7 @@ export class Stage {
     canvas.height = Math.round(tall);
     this.loupe.width = LOUPE * this.pixelRatio;
     this.loupe.height = LOUPE * this.pixelRatio;
-    const views = presetViews(this.face, this.aspect);
+    const views = presetViews(this.face, this.aspect, this.head);
     const next =
       this.preset === "free"
         ? clampView(this.view.x, this.view.y, this.view.w, this.aspect)
@@ -529,7 +559,13 @@ export class Stage {
       turn = left * Math.PI * 2,
       wave = Math.sin(turn),
       blink = left > 0 ? Math.abs(wave) : 0;
+    // 눕힌 폰에서는 얼굴 칸 오른쪽이 화장대다 — 밑그림이 그 위로 넘어가지 않게 얼굴 칸으로 오린다
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, width, height);
+    ctx.clip();
     drawGuide(ctx, view, width, this.pixelRatio, { ...guide, blink });
+    ctx.restore();
   }
 
   // 반 크기 종이에서 지금 보는 자리를 화면에 옮긴다
@@ -545,13 +581,15 @@ export class Stage {
 
 /* ─── 파일 안 도움 함수 ─────────────────────────── */
 
-// 화장한 그림에서 민낯과 다른 만큼을 PHOTO_BOOST 배로 벌린다(색 값은 0~255 로 알아서 잘린다)
-function deepen(made: Uint8ClampedArray, plain: Uint8ClampedArray) {
+// 화장한 그림에서 민낯과 다른 만큼을 벌린다(색 값은 0~255 로 알아서 잘린다). eyes 의 알파가 진한 곳은 더 벌린다
+function deepen(made: Uint8ClampedArray, plain: Uint8ClampedArray, eyes: Uint8ClampedArray) {
+  const extra = EYE_BOOST - PHOTO_BOOST;
   for (let index = 0; index < made.length; index += 4) {
+    const boost = PHOTO_BOOST + (extra * eyes[index + 3]) / 255;
     for (let channel = 0; channel < 3; channel += 1) {
       const at = index + channel,
         change = made[at] - plain[at];
-      made[at] = plain[at] + change * PHOTO_BOOST;
+      made[at] = plain[at] + change * boost;
     }
   }
 }
