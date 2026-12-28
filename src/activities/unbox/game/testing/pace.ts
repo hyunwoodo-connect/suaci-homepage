@@ -1,8 +1,9 @@
+import { GENTLE_SPEED } from "../gentle";
 import { layOut } from "../layout";
 import type { Point } from "../path";
 import { pointAt } from "../path";
 import type { Round } from "../round";
-import { drag, lift, press, startRound } from "../round";
+import { drag, lift, press, reachOf, startRound } from "../round";
 import { seeded } from "../seeded";
 import { GOAL } from "../tapes";
 
@@ -17,6 +18,8 @@ export interface Pacer {
   speed?: number;
   /** 테이프 굵기만큼 가는 데 걸리는 시간(초) — 작을수록 잘하는 손 */
   lane?: number;
+  /** "살살" 구간에서 내는 빠르기 — 한계의 몇 배까지 붙여 긋나(느린 손은 제 빠르기 그대로) */
+  gentle: number;
   /** 모서리 근처(cornerZone px 안)에서 느려지는 비율 */
   corner: number;
   cornerZone: number;
@@ -44,6 +47,7 @@ export interface Pace {
 /** 아주 천천히 정확히 긋는 손: 초당 80px, 흔들림 없음 */
 export const SLOW_EXACT: Pacer = {
   speed: 80,
+  gentle: 0.8,
   corner: 1,
   cornerZone: 0,
   wobble: 0,
@@ -59,6 +63,7 @@ export const SLOW_EXACT: Pacer = {
 /** 잘하는 손 */
 export const EXPERT: Pacer = {
   lane: 0.12,
+  gentle: 0.85,
   corner: 0.45,
   cornerZone: 26,
   wobble: 2,
@@ -74,6 +79,7 @@ export const EXPERT: Pacer = {
 /** 서툰 손: 느리고, 출렁이고, 가끔 손이 튄다 */
 export const CLUMSY: Pacer = {
   lane: 0.3,
+  gentle: 0.7,
   corner: 0.5,
   cornerZone: 30,
   wobble: 6,
@@ -89,7 +95,19 @@ export const CLUMSY: Pacer = {
 /** 많이 서툰 손: 서툰 손보다 더 출렁이고 더 자주 튄다 */
 export const VERY_CLUMSY: Pacer = { ...CLUMSY, wobble: 8, jitter: 5, jerkRate: 0.4, jerk: 18 };
 
+/** 늘 같은 빠르기(px/초)로 흔들림 없이 긋는 손 — 게임 디렉터가 화면에서 재는 손(초당 420·700px, 쉬는 틈 0.35초)과 같다 */
+export function steady(speed: number): Pacer {
+  return { ...SLOW_EXACT, speed, gentle: 0.85, slipPause: 0.6, nextPause: 0.35, hopPause: 0.35 };
+}
+
+/** "살살" 구간을 모르고 제 빠르기로 긋는 손 */
+export function heedless(hand: Pacer): Pacer {
+  return { ...hand, gentle: Infinity };
+}
+
 const TICK = 0.008;
+/** "살살" 구간에 이만큼(상자 칸) 못 미친 데서부터 손이 느려진다 — 빗금을 보고 미리 줄인다 */
+const BRAKE = 12;
 /** 이만큼(초) 지나도 못 깨면 그만둔다 */
 const GIVE_UP = 600;
 
@@ -112,13 +130,22 @@ export function playRound(seed: number, hand: Pacer, handSeed = 1): Pace {
   return { seconds, slips: round.slips, boxes };
 }
 
+/** 한 번 대고 긋는다(폰 390×844, 손의 씨앗 1). 그은 뒤 그 판의 마지막 일(삐끗했으면 "slip")을 돌려준다 */
+export function strokeOnce(round: Round, hand: Pacer): "slip" | "moved" {
+  const { scale } = layOut(390, 844),
+    before = round.slips;
+  stroke(round, hand, seeded(1), scale);
+  return round.slips > before ? "slip" : "moved";
+}
+
 // 한 번 대고 긋는다: 삐끗하거나, 스티커 앞에서 떼거나, 상자가 뜯길 때까지. 걸린 시간(초)을 돌려준다
 function stroke(round: Round, hand: Pacer, random: () => number, scale: number): number {
-  const { line, reach } = round.tape,
-    lanePx = reach * 2 * scale,
+  const { line, gentle } = round.tape,
+    lanePx = reachOf(round) * 2 * scale,
+    careful = GENTLE_SPEED * scale * hand.gentle,
     cruise = hand.lane ? lanePx / hand.lane : (hand.speed ?? 100),
     corners = line.marks.slice(1, -1);
-  press(round, 1);
+  press(round, 1, 0);
   let along = round.cut,
     finger = pointAt(line, along),
     phase = random() * 6.28,
@@ -131,7 +158,9 @@ function stroke(round: Round, hand: Pacer, random: () => number, scale: number):
     }
     spent += TICK;
     const isTurning = corners.some((mark) => Math.abs(mark - along) * scale < hand.cornerZone),
-      pace = isTurning ? cruise * hand.corner : cruise,
+      isGentle = gentle !== null && along >= gentle.from - BRAKE && along < gentle.to,
+      turning = isTurning ? cruise * hand.corner : cruise,
+      pace = isGentle ? Math.min(turning, careful) : turning,
       ahead = along + (pace * TICK) / scale,
       capped = Math.min(ahead, stop);
     along = Math.min(capped, line.total);
@@ -139,7 +168,7 @@ function stroke(round: Round, hand: Pacer, random: () => number, scale: number):
     const jerked = random() < hand.jerkRate * TICK ? sign(random) * hand.jerk : 0,
       sway = Math.sin(phase) * hand.wobble + (random() - 0.5) * hand.jitter + jerked,
       next = aside(round, along, sway / scale),
-      out = drag(round, 1, next.x - finger.x, next.y - finger.y);
+      out = drag(round, 1, next.x - finger.x, next.y - finger.y, spent);
     finger = next;
     if (out === "slip") {
       lift(round, 1);

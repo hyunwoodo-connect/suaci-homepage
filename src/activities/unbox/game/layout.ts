@@ -116,14 +116,14 @@ export function wordAt(layout: Layout, width: number): WordSpot {
 }
 
 /** 손짓 시연의 손끝이 움직이는 높이(px): 세운 폰은 상자 아래(뜯은 것 줄과 조작 안내 사이), 눕힌 폰은 상자 안 아래쪽.
- * height 는 화면의 높이 — 낮은 폰에서는 손이 조작 안내에 가리지 않게 위로 붙는다 */
+ * height 는 화면의 높이 — 줄과 조작 안내 사이에 손이 설 틈이 없는 낮은 폰도 눕힌 폰처럼 상자 안 아래쪽에 둔다 */
 export function demoHandY(layout: Layout, height: number): number {
   const { boxY, size, scale, slotY, isLow } = layout,
     tall = HAND * scale;
-  if (isLow) return boxY + size - tall - 16 * scale;
-  const under = slotY + 26,
+  const inside = boxY + size - tall - 16 * scale,
+    under = slotY + 26,
     aboveTip = height - TIP_TOP - tall - 8;
-  return Math.min(under, aboveTip);
+  return isLow || under > aboveTip ? inside : under;
 }
 
 /** 끝 화면에 늘어선 물건 하나: 가운데(px)와 크기(반지름 px) */

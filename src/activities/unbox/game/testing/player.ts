@@ -1,6 +1,6 @@
 import { pointAt } from "../path";
 import type { Outcome, Round } from "../round";
-import { drag, lift, press } from "../round";
+import { drag, lift, nextSticker, press } from "../round";
 import { LAND } from "../tapes";
 
 // 테스트가 쓰는 손: 테이프를 따라 긋는 손과 마구 휘젓는 손
@@ -40,8 +40,8 @@ export function traceBox(round: Round, hand: Hand, finger = 1): Outcome {
 
 /** 아직 안 넘은 스티커가 있으면 손을 뗄 자리(건너뛰는 자리의 한가운데, 길이). 없으면 끝없이 멀다 */
 export function stopBefore(round: Round): number {
-  const { sticker } = round.tape;
-  if (!sticker || round.cut >= sticker.to) return Infinity;
+  const sticker = nextSticker(round.tape, round.cut);
+  if (!sticker) return Infinity;
   return sticker.from - LAND / 2;
 }
 

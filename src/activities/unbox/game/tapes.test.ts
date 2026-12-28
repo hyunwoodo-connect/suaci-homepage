@@ -5,6 +5,7 @@ import { turnsOf } from "./path";
 import { HOLD } from "./round";
 import {
   FIELD,
+  FRAGILE_FROM,
   GOAL,
   LAND,
   LAST,
@@ -13,7 +14,6 @@ import {
   shapeCount,
   STICKER,
   THIN_FROM,
-  WOUND_FROM,
 } from "./tapes";
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i * 977 + 3);
@@ -101,17 +101,16 @@ describe("tapes", () => {
     }
   });
 
-  it("굴곡: 처음 둘만 배우는 상자, 뒤로 갈수록 길고, 여섯째부터 얇고, 마지막이 가장 길다", () => {
+  it("굴곡: 처음 둘만 배우는 상자, 뒤로 갈수록 길고, 여섯째부터 얇고, 마지막이 가장 길고 가장 얇다", () => {
     const tapes = BOXES.map((index) => layTape(index, 7));
     expect(tapes.map((t) => t.isGuided)).toEqual([true, true, ...Array(GOAL - 2).fill(false)]);
     for (let i = 1; i < GOAL; i += 1)
       expect(tapes[i].line.total).toBeGreaterThan(tapes[i - 1].line.total);
-    for (let i = 1; i < WOUND_FROM; i += 1)
+    // 끝으로 갈수록 굵어지는 데가 없다 — 마지막이 가장 얇다
+    for (let i = 1; i < GOAL; i += 1)
       expect(tapes[i].reach).toBeLessThanOrEqual(tapes[i - 1].reach);
     expect(tapes[THIN_FROM].reach).toBeLessThan(tapes[THIN_FROM - 1].reach);
-    // 칭칭 감긴 두 상자는 길어서 얇은 상자보다 조금 굵다 — 그래도 처음의 굵은 테이프보다는 얇다
-    expect(tapes[WOUND_FROM].reach).toBeLessThan(tapes[THIN_FROM - 1].reach);
-    expect(tapes[LAST].reach).toBe(tapes[WOUND_FROM].reach);
+    expect(tapes[LAST].reach).toBeLessThan(tapes[LAST - 1].reach);
   });
 
   it("긴 숙제가 없다: 폰(390폭)에서 가장 긴 테이프도 1,200px 을 넘지 않는다", () => {
@@ -132,24 +131,52 @@ describe("tapes", () => {
       }
   });
 
-  it("파손주의 스티커는 마지막 상자에만, 어느 모양이든 같은 길이로 붙는다", () => {
+  it("파손주의 스티커는 마지막 상자에만 둘, 어느 모양이든 같은 길이로 같은 데에 붙는다", () => {
     for (const seed of SEEDS)
       for (const index of BOXES) {
-        const { sticker } = layTape(index, seed);
-        if (index !== LAST) expect(sticker).toBeNull();
-        else expect((sticker?.to ?? 0) - (sticker?.from ?? 0)).toBe(STICKER);
+        const { stickers } = layTape(index, seed);
+        if (index !== LAST) expect(stickers).toEqual([]);
+        else expect(stickers).toEqual(layTape(LAST, 7).stickers);
       }
+    const [first, second] = layTape(LAST, 7).stickers;
+    expect(first.to - first.from).toBe(STICKER);
+    expect(second.to - second.from).toBe(STICKER);
+    expect(second.from).toBeGreaterThan(first.to);
   });
 
   it("스티커와 그 앞의 건너뛰는 자리는 곧은 한 줄 위에 있다 — 모서리에서 떨어져 있어 멈출 틈이 있다", () => {
     for (const seed of SEEDS) {
-      const { line, sticker } = layTape(LAST, seed),
-        from = sticker?.from ?? 0,
-        to = sticker?.to ?? 0,
-        before = Math.max(...line.marks.filter((mark) => mark <= from)),
-        after = Math.min(...line.marks.filter((mark) => mark >= to));
-      expect(from - LAND - before).toBeGreaterThanOrEqual(HOLD);
-      expect(after - to).toBeGreaterThanOrEqual(HOLD);
+      const { line, stickers } = layTape(LAST, seed);
+      for (const { from, to } of stickers) {
+        const before = Math.max(...line.marks.filter((mark) => mark <= from)),
+          after = Math.min(...line.marks.filter((mark) => mark >= to));
+        expect(from - LAND - before).toBeGreaterThanOrEqual(HOLD);
+        expect(after - to).toBeGreaterThanOrEqual(HOLD);
+      }
+    }
+  });
+
+  it("살살 구간은 아홉째부터: 아홉째는 곧은 한 줄만, 마지막은 둘째 스티커 너머에서 끝까지", () => {
+    for (const seed of SEEDS) {
+      for (const index of BOXES.slice(0, FRAGILE_FROM))
+        expect(layTape(index, seed).gentle).toBeNull();
+      const ninth = layTape(FRAGILE_FROM, seed),
+        last = layTape(LAST, seed),
+        zone = ninth.gentle ?? { from: 0, to: 0 };
+      expect(ninth.line.marks).toContain(zone.from);
+      expect(ninth.line.marks.indexOf(zone.to)).toBe(ninth.line.marks.indexOf(zone.from) + 1);
+      expect(last.gentle).toEqual({ from: last.stickers[1].to, to: last.line.total });
+    }
+  });
+
+  it("공정: 살살 구간의 길이는 어느 판이든 같다", () => {
+    for (const index of [FRAGILE_FROM, LAST]) {
+      const lengths = SEEDS.map((seed) => {
+        const { gentle } = layTape(index, seed);
+        return (gentle?.to ?? 0) - (gentle?.from ?? 0);
+      });
+      expect(new Set(lengths).size).toBe(1);
+      expect(lengths[0]).toBeGreaterThan(0);
     }
   });
 

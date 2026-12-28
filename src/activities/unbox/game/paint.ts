@@ -1,18 +1,25 @@
 import { INK, LIME } from "@/lib/game-kit/theme";
 
-import type { Burst, Fx } from "./fx";
-import { BURST_SECONDS, HINT_SECONDS, POP_SECONDS, scratchAlpha, SHAKE_SECONDS } from "./fx";
+import type { Burst, Fx, Restick } from "./fx";
+import {
+  BURST_SECONDS,
+  HINT_SECONDS,
+  POP_SECONDS,
+  restickEnd,
+  scratchAlpha,
+  SHAKE_SECONDS,
+} from "./fx";
 import type { Layout } from "./layout";
 import { demoHandY, HAND, shelfAt, slotAt, toScreen } from "./layout";
 import type { Line, Point } from "./path";
 import { pointAt } from "./path";
 import type { Round } from "./round";
-import { heldAt, isAtSticker } from "./round";
+import { heldAt, hoppedTo, isAtSticker, nextSticker, reachOf } from "./round";
 import type { Span } from "./tapes";
 import { FIELD, GOAL, LAND, STICKER, STICKER_CLEAR } from "./tapes";
 
 // 그리기(2D 캔버스). 두 색만 쓴다: 라임 바탕에 짙은 초록 상자, 그 위에 라임 테이프.
-// 테이프의 굵기가 곧 판정이다 — 보이는 띠 밖으로 칼이 나가면 삐끗이다.
+// 테이프의 굵기가 곧 판정이다 — 보이는 띠 밖으로 칼이 나가면 삐끗이다. 빗금 친 토막은 "살살" 구간(빨리 그으면 삐끗)이다.
 // 끝 화면(공용 틀의 라임 판)이 덮여도 꺼낸 물건은 남아야 하므로, 그것만 그 위에 얹힌 둘째 캔버스에 그린다
 
 const TURN = Math.PI * 2;
@@ -129,10 +136,11 @@ export class Painter {
     ctx.fill();
   }
 
-  // 테이프(라임 띠) · 자를 선(점선) · 뜯은 데(굵은 실선) · 끝(고리). 스티커가 덮은 토막에는 선을 긋지 않는다
+  // 테이프(라임 띠) · "살살" 구간(빗금) · 자를 선(점선) · 뜯은 데(굵은 실선) · 끝(고리). 스티커가 덮은 토막에는 선을 긋지 않는다
   private drawTape(ctx: CanvasRenderingContext2D, scene: Scene) {
     const { round, layout, fx, demo } = scene,
-      { line, reach, sticker } = round.tape,
+      { line, stickers, gentle } = round.tape,
+      reach = reachOf(round),
       { scale } = layout,
       cut = demo ?? round.cut;
     ctx.lineCap = "round";
@@ -142,20 +150,22 @@ export class Painter {
     this.trace(ctx, layout, line, 0, line.total);
     ctx.stroke();
     if (fx.close > 0.05) this.drawFlare(ctx, scene);
+    if (gentle) this.drawGentle(ctx, scene, gentle);
 
     const dash = 7 * scale;
     ctx.strokeStyle = INK;
     ctx.globalAlpha = 0.4;
     ctx.lineWidth = 2 * scale;
     ctx.setLineDash([dash, dash]);
-    this.strokeRuns(ctx, layout, line, { from: cut, to: line.total }, sticker);
+    this.strokeRuns(ctx, layout, line, { from: cut, to: line.total }, stickers);
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
 
     ctx.lineWidth = 6 * scale;
-    if (cut > 0) this.strokeRuns(ctx, layout, line, { from: 0, to: cut }, sticker);
+    if (cut > 0) this.strokeRuns(ctx, layout, line, { from: 0, to: cut }, stickers);
+    if (fx.restick) this.drawRestick(ctx, scene, fx.restick);
     this.drawPins(ctx, layout, line, cut);
-    if (sticker) this.drawSticker(ctx, scene, sticker);
+    for (const sticker of stickers) this.drawSticker(ctx, scene, sticker);
     const tail = pointAt(line, line.total),
       end = toScreen(layout, tail),
       endRadius = 6 * scale;
@@ -166,10 +176,48 @@ export class Painter {
     ctx.stroke();
   }
 
+  // "살살" 구간: 테이프를 가로지르는 빗금(사다리 무늬)
+  private drawGentle(ctx: CanvasRenderingContext2D, scene: Scene, gentle: Span) {
+    const { round, layout } = scene,
+      { scale } = layout,
+      plain = ctx.lineWidth,
+      bar = 3 * scale,
+      gap = 7 * scale;
+    ctx.save();
+    ctx.lineCap = "butt";
+    ctx.strokeStyle = INK;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = plain - 6 * scale;
+    ctx.setLineDash([bar, gap]);
+    this.trace(ctx, layout, round.tape.line, gentle.from, gentle.to);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 손을 떼어 다시 붙는 토막: 뜯었던 선이 번쩍이며 붙는 데까지 줄어든다
+  private drawRestick(ctx: CanvasRenderingContext2D, scene: Scene, restick: Restick) {
+    const { round, layout, isCalm } = scene,
+      { scale } = layout,
+      end = restickEnd(restick),
+      beat = restick.age * 50,
+      isLit = Math.sin(beat) > 0 || isCalm,
+      plain = ctx.lineWidth;
+    this.trace(ctx, layout, round.tape.line, restick.from, end);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = (isLit ? 12 : 6) * scale;
+    ctx.stroke();
+    ctx.strokeStyle = LIME;
+    ctx.lineWidth = 4 * scale;
+    if (isLit) ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = plain;
+  }
+
   // 아슬아슬: 칼 언저리의 테이프 가장자리가 번쩍인다(띠가 잠깐 부풀어 보인다)
   private drawFlare(ctx: CanvasRenderingContext2D, scene: Scene) {
     const { round, layout, fx } = scene,
-      { line, reach } = round.tape,
+      { line } = round.tape,
+      reach = reachOf(round),
       behind = round.cut - 24,
       ahead = round.cut + 24,
       from = Math.max(0, behind),
@@ -183,35 +231,33 @@ export class Painter {
     ctx.lineWidth = plain;
   }
 
-  // 선의 run 을 긋되 gap(스티커가 덮은 토막)은 건너뛴다
+  // 선의 run 을 긋되 gaps(스티커가 덮은 토막들, 긋는 차례대로)는 건너뛴다
   private strokeRuns(
     ctx: CanvasRenderingContext2D,
     layout: Layout,
     line: Line,
     run: Span,
-    gap: Span | null,
+    gaps: readonly Span[],
   ) {
-    const { from, to } = run;
-    if (!gap || to <= gap.from || from >= gap.to) {
-      this.trace(ctx, layout, line, from, to);
-      ctx.stroke();
-      return;
+    let from = run.from;
+    for (const gap of gaps) {
+      const until = Math.min(run.to, gap.from);
+      if (until > from) {
+        this.trace(ctx, layout, line, from, until);
+        ctx.stroke();
+      }
+      from = Math.max(from, gap.to);
     }
-    if (from < gap.from) {
-      this.trace(ctx, layout, line, from, gap.from);
-      ctx.stroke();
-    }
-    if (to > gap.to) {
-      const start = Math.max(from, gap.to);
-      this.trace(ctx, layout, line, start, to);
-      ctx.stroke();
-    }
+    if (run.to <= from) return;
+    this.trace(ctx, layout, line, from, run.to);
+    ctx.stroke();
   }
 
-  // 파손주의 스티커(짙은 딱지에 느낌표 세모)와, 그 앞의 건너뛰는 자리(고리)·넘어가는 길(점선 화살)
+  // 파손주의 스티커("파손주의"라고 적힌 짙은 딱지)와, 그 앞의 건너뛰는 자리(고리)·넘어가는 길(점선 화살)
   private drawSticker(ctx: CanvasRenderingContext2D, scene: Scene, sticker: Span) {
     const { round, layout, fx } = scene,
-      { line, reach } = round.tape,
+      { line } = round.tape,
+      reach = reachOf(round),
       { scale } = layout,
       edge = sticker.to - STICKER_CLEAR,
       head = pointAt(line, sticker.from),
@@ -239,17 +285,20 @@ export class Painter {
     ctx.roundRect(left, top, w, h, corner);
     ctx.fill();
     ctx.stroke();
-    const mark = 13 * scale;
-    drawWarning(ctx, midX, midY, mark);
+    const letter = 15 * scale;
+    drawFragile(ctx, midX, midY, letter);
     ctx.globalAlpha = 1;
-    if (isPassed && fx.hop <= 0) return;
+    // 건너뛴 자취는 방금 건너뛴 스티커에만 남는다
+    const isJustHopped = fx.hop > 0 && sticker.to === hoppedTo(round.tape, round.cut);
+    if (isPassed && !isJustHopped) return;
     this.drawHop(ctx, scene, sticker, isPassed);
   }
 
   // 건너뛰는 자리: 고리 안에서 손을 떼면 점선 화살을 따라 스티커 너머로 간다. 칼이 고리에 들어오면 고리가 차고 깜빡인다
   private drawHop(ctx: CanvasRenderingContext2D, scene: Scene, sticker: Span, isPassed: boolean) {
     const { round, layout, time, isCalm } = scene,
-      { line, reach } = round.tape,
+      { line } = round.tape,
+      reach = reachOf(round),
       { scale, boxX, boxY, size } = layout,
       wait = sticker.from - LAND / 2,
       pad = pointAt(line, wait),
@@ -269,7 +318,8 @@ export class Painter {
       bulge = (reach + 46) * scale * side,
       bendX = midX + nx * bulge,
       bendY = midY + ny * bulge,
-      isReady = !isPassed && round.knife !== null && isAtSticker(round.tape, round.cut),
+      isNext = nextSticker(round.tape, round.cut) === sticker,
+      isReady = isNext && round.knife !== null && isAtSticker(round.tape, round.cut),
       beat = time * 16,
       blink = Math.sin(beat) > 0 || isCalm,
       radius = (LAND / 2 - 2) * scale,
@@ -377,14 +427,20 @@ export class Painter {
     ctx.globalAlpha = 1;
   }
 
-  // 칼(짙은 초록 점). 쥐기 전에는 고리가 숨 쉬고, 가장자리를 스치면 고리가 커진다.
+  // 칼(짙은 초록 점). 쥐기 전에는 고리가 숨 쉬고, 가장자리를 스치면(또는 "살살" 구간에서 빠르면) 고리가 커지며 칼째로 떤다.
   // 삐끗한 뒤에는 돌아간 자리에서 고리가 크게 깜빡이고, 손 그림이 "떼고 다시 대라"를 보여 준다
   private drawKnife(ctx: CanvasRenderingContext2D, scene: Scene) {
     const { round, layout, fx, demo, time, isCalm } = scene,
       { scale } = layout,
       { line } = round.tape,
-      resting = pointAt(line, demo ?? round.cut),
-      at = toScreen(layout, round.knife ?? resting),
+      // 손을 떼어 다시 붙는 동안에는 칼도 붙는 데까지 같이 밀려 온다 — 얼마나 다시 붙었는지 눈에 보인다
+      settled = fx.restick ? restickEnd(fx.restick) : round.cut,
+      resting = pointAt(line, demo ?? settled),
+      still = toScreen(layout, round.knife ?? resting),
+      quiver = time * 70,
+      shiver = time * 91,
+      tremble = isCalm ? 0 : fx.close * 2.5 * scale,
+      at = { x: still.x + Math.sin(quiver) * tremble, y: still.y + Math.cos(shiver) * tremble },
       beat = time * 5,
       pulse = Math.sin(beat) * 2.5,
       breath = isCalm ? 0 : pulse,
@@ -573,33 +629,16 @@ function drawCrate(ctx: CanvasRenderingContext2D, at: Point, isNow: boolean) {
   ctx.globalAlpha = 1;
 }
 
-// 파손주의 딱지의 느낌표 세모
-function drawWarning(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
-  const peak = y - r,
-    base = y + r * 0.8,
-    left = x - r,
-    right = x + r,
-    barTop = y - r * 0.3,
-    barFoot = y + r * 0.2,
-    dotY = y + r * 0.52,
-    dot = r * 0.13;
+// 파손주의 딱지의 글자: 두 줄로 "파손 / 주의"(size: 글자 크기 px)
+function drawFragile(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  const upper = y - size * 0.52,
+    lower = y + size * 0.6;
   ctx.fillStyle = LIME;
-  ctx.beginPath();
-  ctx.moveTo(x, peak);
-  ctx.lineTo(right, base);
-  ctx.lineTo(left, base);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.fillStyle = INK;
-  ctx.lineWidth = r * 0.2;
-  ctx.beginPath();
-  ctx.moveTo(x, barTop);
-  ctx.lineTo(x, barFoot);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(x, dotY, dot, 0, TURN);
-  ctx.fill();
+  ctx.font = `800 ${size}px Pretendard, system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("파손", x, upper);
+  ctx.fillText("주의", x, lower);
 }
 
 // 화살촉: from 쪽에서 날아와 tip 에 닿는다

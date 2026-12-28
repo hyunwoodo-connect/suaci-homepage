@@ -6,15 +6,15 @@ import { recordLine, recordText } from "@/lib/game-labels";
 
 import { SOUNDS } from "./assets";
 import type { Fx } from "./fx";
-import { burstOpen, freshFx, hopOver, regrip, scratch, stepFx } from "./fx";
+import { burstOpen, freshFx, hopOver, regrip, scratch, stepFx, stickBack } from "./fx";
 import { Hud } from "./hud";
 import type { Layout } from "./layout";
 import { layOut, wordAt } from "./layout";
 import { Painter } from "./paint";
 import type { Outcome, Round } from "./round";
-import { drag, lift, press, startRound } from "./round";
+import { drag, isShortOfSticker, lift, press, startRound } from "./round";
 import { GOAL } from "./tapes";
-import { boxWord, OPENING, punchline, slipWord, STICKER_SLIP } from "./words";
+import { boxWord, OPENING, punchline, RING_TIP, RUSH_SLIP, slipWord, STICKER_SLIP } from "./words";
 
 // 택배 왔다: 테이프를 선 따라 그어 상자 열 개를 뜯는다.
 // 판정은 round, 자리는 layout, 그리기는 paint, 흔적은 fx, 글자는 hud 가 한다. 여기서는 손과 한 판의 흐름을 잡는다
@@ -60,6 +60,8 @@ export class Game {
   private lastX = 0;
   private lastY = 0;
   private isEndingShown = false;
+  /** "고리까지 가서 떼"를 이 판에 이미 말했나 — 한 번만 말한다 */
+  private hasToldRing = false;
   /** 끝 화면이 뜬 때(끝 연출이 시작되고 지난 초) */
   private shownAt = 0;
   private endNote = "";
@@ -141,6 +143,7 @@ export class Game {
     this.fx = freshFx();
     this.startedAt = null;
     this.isEndingShown = false;
+    this.hasToldRing = false;
     this.hud.frame.clear();
     this.go("ready");
     this.greet();
@@ -188,7 +191,8 @@ export class Game {
       this.skip();
       return;
     }
-    if (!press(this.round, e.pointerId)) return;
+    const at = e.timeStamp / 1000;
+    if (!press(this.round, e.pointerId, at)) return;
     regrip(this.fx);
     this.lastX = e.clientX;
     this.lastY = e.clientY;
@@ -204,21 +208,32 @@ export class Game {
       moves = packed.length > 0 ? packed : [e];
     for (const move of moves) {
       const dx = (move.clientX - this.lastX) / this.layout.scale,
-        dy = (move.clientY - this.lastY) / this.layout.scale;
+        dy = (move.clientY - this.lastY) / this.layout.scale,
+        // 손길이 온 때로 빠르기를 잰다 — 화면이 끊겨 늦게 받아도 손이 움직인 때 그대로다
+        at = move.timeStamp / 1000;
       this.lastX = move.clientX;
       this.lastY = move.clientY;
       const before = this.round.tape,
-        out = drag(this.round, e.pointerId, dx, dy);
+        out = drag(this.round, e.pointerId, dx, dy, at);
       this.react(out, before);
       if (out === "slip" || out === "open" || out === "clear") break;
     }
   };
 
   private readonly onUp = (e: PointerEvent) => {
-    const isHop = lift(this.round, e.pointerId);
-    if (!isHop) return;
-    hopOver(this.fx);
-    buzz(10);
+    const { round, fx } = this,
+      { tape, cut } = round,
+      isShort = round.knife !== null && isShortOfSticker(tape, cut),
+      isHop = lift(round, e.pointerId);
+    if (isHop) {
+      hopOver(fx);
+      buzz(10);
+      return;
+    }
+    if (round.cut < cut) stickBack(fx, round.cut, cut);
+    if (!isShort || this.hasToldRing || this.phase !== "play") return;
+    this.hasToldRing = true;
+    this.sayAbove(RING_TIP);
   };
 
   // 처음 칼을 쥐었다: 시계를 켠다
@@ -236,7 +251,9 @@ export class Game {
     if (out === "close") fx.close = 1;
     if (out === "slip") {
       const spot = round.slipAt ?? { x: 0, y: 0 },
-        word = round.slipCause === "sticker" ? STICKER_SLIP : slipWord(round.slips);
+        said = { sticker: STICKER_SLIP, rush: RUSH_SLIP, edge: slipWord(round.slips) },
+        word = said[round.slipCause ?? "edge"];
+      fx.restick = null;
       scratch(fx, spot, !REDUCED_MOTION);
       buzz([30, 40, 30]);
       this.sayAbove(word);
@@ -266,7 +283,7 @@ export class Game {
       before = this.host.best();
     this.startedAt = null;
     this.go("ending");
-    this.endNote = punchline(this.round.slips);
+    this.endNote = punchline(this.round.slips, this.round.slipsBy);
     this.endTitle = recordText(seconds);
     this.endExtra = recordLine(seconds, before) ?? "";
     this.hud.frame.setClock(seconds);

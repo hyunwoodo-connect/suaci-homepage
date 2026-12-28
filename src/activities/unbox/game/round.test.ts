@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { GENTLE_SPEED } from "./gentle";
 import { pointAt } from "./path";
 import type { Round } from "./round";
-import { backTo, drag, HOLD, lift, press, startRound } from "./round";
+import { backTo, drag, HOLD, isShortOfSticker, lift, press, reachOf, startRound } from "./round";
 import { seeded } from "./seeded";
-import { GOAL, LAND, LAST } from "./tapes";
+import { FRAGILE_FROM, GOAL, LAND, LAST } from "./tapes";
 import { scribble, STEADY, traceBox } from "./testing/player";
 
 const SEEDS = [1, 7, 42, 1234, 99991];
@@ -217,9 +218,9 @@ describe("round — 꼼수는 안 통한다", () => {
     const round = roundAt(LAST),
       { line } = round.tape;
     press(round, 1);
-    traceTo(round, 120);
-    // 첫 줄의 가운데에서 바로 옆줄(되돌아오는 줄)의 가운데로
-    const here = pointAt(line, 120),
+    traceTo(round, 60);
+    // 첫 줄에서 바로 옆줄(되돌아오는 줄)의 가운데로
+    const here = pointAt(line, 60),
       there = pointAt(line, line.marks[2] + 120),
       out = drag(round, 1, there.x - here.x, there.y - here.y);
     expect(out).toBe("slip");
@@ -314,7 +315,7 @@ describe("round — 파손주의 스티커", () => {
   // 마지막 상자를 스티커 앞 건너뛰는 자리의 한가운데까지 그어 놓는다(손은 누른 채)
   function atSticker(seed = 7) {
     const round = roundAt(LAST, seed),
-      sticker = round.tape.sticker ?? { from: 0, to: 0 };
+      sticker = round.tape.stickers[0];
     press(round, 1);
     traceTo(round, sticker.from - LAND / 2);
     return { round, sticker };
@@ -345,7 +346,7 @@ describe("round — 파손주의 스티커", () => {
 
   it("건너뛰는 자리에 못 미쳐 떼면 건너뛰지 않는다(여느 때처럼 끝이 조금 다시 붙는다)", () => {
     const round = roundAt(LAST),
-      short = (round.tape.sticker?.from ?? 0) - LAND - 10;
+      short = round.tape.stickers[0].from - LAND - 10;
     press(round, 1);
     traceTo(round, short);
     expect(lift(round, 1)).toBe(false);
@@ -381,10 +382,199 @@ describe("round — 파손주의 스티커", () => {
   it("건너뛰고 끝까지 그으면 열 번째 상자가 뜯긴다", () => {
     const { round, sticker } = atSticker();
     lift(round, 1);
-    press(round, 2);
-    traceTo(round, round.tape.line.total, 2);
-    expect(sticker.to).toBeGreaterThan(0);
+    expect(round.cut).toBe(sticker.to);
+    expect(traceBox(round, STEADY, 2)).toBe("clear");
     expect(round.opened).toBe(GOAL);
+  });
+});
+
+describe("round — 스티커 둘", () => {
+  it("마지막 상자는 스티커를 둘 다 건너뛰어야 한다: 첫째를 넘은 손이 둘째를 그으면 삐끗하고 첫째 너머로 돌아간다", () => {
+    const round = roundAt(LAST),
+      [first, second] = round.tape.stickers;
+    press(round, 1);
+    traceTo(round, first.from - LAND / 2);
+    lift(round, 1);
+    press(round, 2);
+    traceTo(round, second.to, 2);
+    expect(round.slipCause).toBe("sticker");
+    expect(round.cut).toBe(backTo(round.tape, second.from));
+    expect(round.cut).toBeGreaterThanOrEqual(first.to);
+  });
+
+  it("고리에 조금 못 미친 데는 '거의 다 온 데'다 — 고리 안이나 한참 앞은 아니다", () => {
+    const { tape } = roundAt(LAST),
+      land = tape.stickers[0].from - LAND;
+    expect(isShortOfSticker(tape, land - 10)).toBe(true);
+    expect(isShortOfSticker(tape, land + 5)).toBe(false);
+    expect(isShortOfSticker(tape, tape.stickers[0].to + 10)).toBe(false);
+    expect(isShortOfSticker(roundAt(2).tape, 50)).toBe(false);
+  });
+});
+
+describe("round — 톡 건드리기", () => {
+  it("누르고 움직이지 않은 채 떼면 테이프가 다시 붙지 않는다", () => {
+    const round = roundAt(2);
+    press(round, 1);
+    traceTo(round, 100);
+    lift(round, 1);
+    const kept = round.cut;
+    press(round, 2);
+    lift(round, 2);
+    press(round, 3);
+    drag(round, 3, 1, 1);
+    lift(round, 3);
+    expect(round.cut).toBe(kept);
+  });
+
+  it("톡톡 조금씩 밀기: 조금 움직이고 떼기를 되풀이해도 한 칸도 얻지 못한다", () => {
+    const round = roundAt(2),
+      { line } = round.tape,
+      a = pointAt(line, 0),
+      b = pointAt(line, 1);
+    for (let finger = 1; finger < 500; finger += 1) {
+      press(round, finger);
+      drag(round, finger, (b.x - a.x) * 2.5, (b.y - a.y) * 2.5);
+      lift(round, finger);
+    }
+    expect(round.cut).toBe(0);
+  });
+});
+
+describe("round — 한 모서리에 갇히지 않는다", () => {
+  // 처음부터 40 까지 긋고 벗어난다(잡은 모서리가 없어 늘 처음으로 돌아간다)
+  function slipOnce(round: Round, finger: number) {
+    press(round, finger);
+    traceTo(round, 40, finger);
+    veer(round, finger);
+    lift(round, finger);
+  }
+
+  it("같은 데로 두 번 연달아 돌아가면 그 상자의 테이프가 3 굵어지고, 네 번이면 6(거기까지)", () => {
+    const round = roundAt(5),
+      { reach } = round.tape;
+    slipOnce(round, 1);
+    expect(reachOf(round)).toBe(reach);
+    slipOnce(round, 2);
+    expect(reachOf(round)).toBe(reach + 3);
+    slipOnce(round, 3);
+    slipOnce(round, 4);
+    slipOnce(round, 5);
+    slipOnce(round, 6);
+    expect(reachOf(round)).toBe(reach + 6);
+  });
+
+  it("굵어진 것은 그 상자뿐이다: 뜯으면 다음 상자는 제 굵기다", () => {
+    const round = roundAt(5);
+    slipOnce(round, 1);
+    slipOnce(round, 2);
+    traceBox(round, STEADY, 3);
+    expect(round.opened).toBe(6);
+    expect(reachOf(round)).toBe(round.tape.reach);
+  });
+
+  it("삐끗한 수는 상자마다 따로 센다", () => {
+    const round = roundAt(5);
+    slipOnce(round, 1);
+    slipOnce(round, 2);
+    expect(round.slipsBy[5]).toBe(2);
+    expect(round.slips).toBe(2);
+  });
+});
+
+describe("round — 살살 구간", () => {
+  // 지금 자리에서 along 까지 초당 speed(상자 칸)로 긋는다. 마지막 결과와 흐른 시계를 돌려준다
+  function glide(round: Round, along: number, speed: number, clock: number, every = 0.016) {
+    let at = clock,
+      out = "none";
+    while (round.knife && round.cut < along - 0.01 && out !== "open" && out !== "clear") {
+      const next = Math.min(along, round.cut + speed * every),
+        aim = pointAt(round.tape.line, next);
+      at += every;
+      out = drag(round, 1, aim.x - round.knife.x, aim.y - round.knife.y, at);
+    }
+    return { out, at };
+  }
+
+  // 아홉째 상자를 살살 구간 바로 앞까지 빠르게 그어 놓는다(손은 누른 채)
+  function atGentle(seed = 7) {
+    const round = roundAt(FRAGILE_FROM, seed),
+      zone = round.tape.gentle ?? { from: 0, to: 0 };
+    press(round, 1, 0);
+    const { at } = glide(round, zone.from, GENTLE_SPEED * 2, 0);
+    return { round, zone, at };
+  }
+
+  it("구간 밖에서는 아무리 빨라도 삐끗하지 않는다", () => {
+    for (const seed of SEEDS) {
+      const { round, zone } = atGentle(seed);
+      expect(round.slips).toBe(0);
+      expect(round.cut).toBeCloseTo(zone.from, 6);
+    }
+  });
+
+  it("구간을 천천히 그으면 지나간다", () => {
+    for (const seed of SEEDS) {
+      const { round, zone, at } = atGentle(seed);
+      glide(round, zone.to, GENTLE_SPEED * 0.7, at);
+      const isPast = round.opened > FRAGILE_FROM || round.cut >= zone.to - 0.01;
+      expect(round.slips).toBe(0);
+      expect(isPast).toBe(true);
+    }
+  });
+
+  it("구간을 빨리 그으면 삐끗한다 — 까닭은 '빨랐다'이고, 잡아 둔 모서리로 돌아간다", () => {
+    for (const seed of SEEDS) {
+      const { round, zone, at } = atGentle(seed),
+        { tape } = round;
+      const { out } = glide(round, zone.to, GENTLE_SPEED * 1.5, at);
+      expect(out).toBe("slip");
+      expect(round.slipCause).toBe("rush");
+      expect(round.cut).toBeLessThanOrEqual(backTo(tape, zone.from + 60));
+      expect(round.knife).toBeNull();
+    }
+  });
+
+  it("한계에 가까우면 아슬아슬(close)이다", () => {
+    const { round, zone, at } = atGentle(),
+      { out } = glide(round, zone.from + 120, GENTLE_SPEED * 0.9, at + 1);
+    expect(out).toBe("close");
+  });
+
+  it("화면이 끊겨 움직임이 몰려 와도(0.25초에 한 번) 천천히 그은 손은 삐끗하지 않는다", () => {
+    const { round, zone, at } = atGentle();
+    glide(round, zone.to, GENTLE_SPEED * 0.7, at, 0.25);
+    expect(round.slips).toBe(0);
+  });
+
+  it("마지막 상자: 둘째 스티커를 넘은 뒤 끝까지 휙 그으면 뜯기지 않고 삐끗한다", () => {
+    const round = roundAt(LAST),
+      [first, second] = round.tape.stickers;
+    press(round, 1, 0);
+    const reached = glide(round, first.from - LAND / 2, 100, 0);
+    lift(round, 1);
+    press(round, 1, reached.at + 1);
+    const next = glide(round, second.from - LAND / 2, 100, reached.at + 1);
+    lift(round, 1);
+    press(round, 1, next.at + 1);
+    const { out } = glide(round, round.tape.line.total, 2000, next.at + 1);
+    expect(out).toBe("slip");
+    expect(round.opened).toBe(LAST);
+    expect(round.cut).toBe(second.to);
+  });
+
+  it("마지막 상자: 둘째 스티커 너머를 천천히 그으면 깬다", () => {
+    const round = roundAt(LAST),
+      [first, second] = round.tape.stickers;
+    press(round, 1, 0);
+    glide(round, first.from - LAND / 2, 100, 0);
+    lift(round, 1);
+    press(round, 1, 20);
+    glide(round, second.from - LAND / 2, 100, 20);
+    lift(round, 1);
+    press(round, 1, 40);
+    const { out } = glide(round, round.tape.line.total, GENTLE_SPEED * 0.8, 40);
+    expect(out).toBe("clear");
   });
 });
 

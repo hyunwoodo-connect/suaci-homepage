@@ -2,7 +2,7 @@ import type { Point } from "./path";
 import type { Tape } from "./tapes";
 
 // 판정이 알린 일을 화면에 남기는 잠깐의 흔적: 방금 뜯긴 상자, 긁힌 자국, 흔들림, 새 상자가 놓이는 튐,
-// 삐끗한 뒤 "떼고 다시"를 알리는 깜빡임, 스티커를 건너뛴 자취. 판정에는 닿지 않는다
+// 삐끗한 뒤 "떼고 다시"를 알리는 깜빡임, 스티커를 건너뛴 자취, 손을 떼어 다시 붙는 토막. 판정에는 닿지 않는다
 
 /** 뜯긴 상자가 벌어져 사라지기까지(초) · 삐끗한 상자가 흔들리는 동안(초) · 새 상자가 튀어 놓이는 동안(초) */
 export const BURST_SECONDS = 0.42,
@@ -15,6 +15,16 @@ export const SCRATCH_STAY = 1,
 /** 스티커를 건너뛴 자취가 남는 동안(초) · 삐끗한 뒤 "떼고 다시 대라"는 손 그림을 보이는 동안(초) */
 export const HOP_SECONDS = 0.4,
   HINT_SECONDS = 2.4;
+
+/** 손을 떼어 다시 붙는 토막이 번쩍이며 줄어드는 동안(초) */
+export const RESTICK_SECONDS = 0.3;
+
+/** 다시 붙는 토막: 테이프의 from..to(길이)와 붙기 시작하고 지난 시간(초) */
+export interface Restick {
+  from: number;
+  to: number;
+  age: number;
+}
 
 /** 긁힌 자국 하나: 테이프 칸의 자리와 난 지 지난 시간(초) */
 export interface Scratch {
@@ -39,6 +49,8 @@ export interface Fx {
   back: number;
   /** 스티커를 건너뛴 자취가 남은 시간(초) */
   hop: number;
+  /** 손을 떼어 다시 붙고 있는 토막 */
+  restick: Restick | null;
   /** 흔들림이 남은 시간(초) */
   shake: number;
   /** 새 상자가 놓이고 지난 시간(초) */
@@ -56,6 +68,7 @@ export function freshFx(): Fx {
     scratches: [],
     back: 0,
     hop: 0,
+    restick: null,
     shake: 0,
     pop: POP_SECONDS,
     close: 0,
@@ -69,6 +82,7 @@ export function burstOpen(fx: Fx, tape: Tape, slot: number) {
   fx.scratches = [];
   fx.back = 0;
   fx.hop = 0;
+  fx.restick = null;
   fx.pop = 0;
   fx.close = 0;
 }
@@ -81,14 +95,27 @@ export function scratch(fx: Fx, spot: Point, canShake: boolean) {
   fx.close = 0;
 }
 
-/** 칼을 다시 쥐었다: 돌아간 자리의 깜빡임을 끈다 */
+/** 칼을 다시 쥐었다: 돌아간 자리의 깜빡임과 다시 붙던 토막을 끈다 */
 export function regrip(fx: Fx) {
   fx.back = 0;
+  fx.restick = null;
 }
 
 /** 스티커를 건너뛰었다 */
 export function hopOver(fx: Fx) {
   fx.hop = HOP_SECONDS;
+}
+
+/** 손을 떼어 테이프의 from..to 가 다시 붙는다 */
+export function stickBack(fx: Fx, from: number, to: number) {
+  fx.restick = { from, to, age: 0 };
+}
+
+/** 다시 붙는 토막에서 아직 안 붙은 데의 끝(길이) — 떼었던 데에서 붙는 데로 줄어든다 */
+export function restickEnd(restick: Restick): number {
+  const spent = restick.age / RESTICK_SECONDS,
+    ratio = Math.min(1, spent);
+  return restick.to - (restick.to - restick.from) * ratio;
 }
 
 /** 긁힌 자국의 짙기(0..1): 잠깐 또렷하다가 흐려진다 */
@@ -105,6 +132,11 @@ export function stepFx(fx: Fx, dt: number) {
   if (burst) {
     burst.age += dt;
     if (burst.age >= BURST_SECONDS) fx.burst = null;
+  }
+  const { restick } = fx;
+  if (restick) {
+    restick.age += dt;
+    if (restick.age >= RESTICK_SECONDS) fx.restick = null;
   }
   for (const mark of fx.scratches) mark.age += dt;
   fx.scratches = fx.scratches.filter((mark) => mark.age < SCRATCH_STAY + SCRATCH_FADE);

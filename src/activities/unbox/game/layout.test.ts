@@ -69,15 +69,23 @@ describe("layout", () => {
     expect(demoHandY(low, 390)).toBeLessThan(low.boxY + low.size);
   });
 
-  it("손짓 시연의 손은 세운 폰 어디서든 상자 밑에 있고 조작 안내(아래 44~88px)에 가리지 않는다", () => {
+  it("손짓 시연의 손은 세운 폰 어디서든 뜯은 것 줄·조작 안내(아래 44~88px)와 겹치지 않는다 — 그 사이에 틈이 없는 낮은 폰은 상자 안 아래쪽", () => {
     for (const [width, height] of SCREENS) {
       const layout = layOut(width, height),
         tip = demoHandY(layout, height),
-        foot = tip + HAND * layout.scale;
+        foot = tip + HAND * layout.scale,
+        box = layout.boxY + layout.size;
       if (layout.isLow) continue;
-      expect(tip).toBeGreaterThan(layout.boxY + layout.size);
-      expect(foot).toBeLessThanOrEqual(height - 88);
+      if (tip > box) expect(tip).toBeGreaterThan(slotAt(layout, 0).y + 9);
+      else expect(tip).toBeGreaterThan(layout.boxY + layout.size * 0.7);
+      expect(foot).toBeLessThanOrEqual(tip > box ? height - 88 : box);
     }
+  });
+
+  it("작은 폰(360×640)에서는 손이 상자 안 아래쪽에 선다", () => {
+    const small = layOut(360, 640),
+      tip = demoHandY(small, 640);
+    expect(tip + HAND * small.scale).toBeLessThan(small.boxY + small.size);
   });
 
   it("끝 화면: 꺼낸 물건 열 개가 화면 안에 겹치지 않게 놓이고, 한가운데의 글(한 줄·기록)을 가리지 않는다", () => {
