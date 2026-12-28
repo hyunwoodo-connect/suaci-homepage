@@ -6,8 +6,8 @@ import { FIELD, MARGIN } from "./tapes";
 /** 상자 한 변(상자 칸) */
 export const BOX = FIELD + MARGIN * 2;
 /** 상자의 한 변 · 높이(m) */
-export const BOX_SIZE = 0.5,
-  BOX_HEIGHT = 0.3;
+export const BOX_SIZE = 0.4,
+  BOX_HEIGHT = 0.26;
 /** 상자 칸 하나의 길이(m) */
 export const UNIT = BOX_SIZE / BOX;
 /** 테이프가 놓이는 높이(m) — 뚜껑 바로 위 */

@@ -1,3 +1,4 @@
+import type { HeroProbe } from "./hero";
 import type { Span } from "./tapes";
 
 // 시험 창구: 대신 하는 손(한 판을 자동으로 도는 스크립트)이 3D 화면에서 어디를 그어야 하는지 읽어 가는 창.
@@ -21,9 +22,9 @@ export interface ProbeView {
   gentles: readonly Span[];
   /** 테이프를 따라 찍은 점들: 처음부터의 길이와 화면의 자리(px) */
   path: { along: number; x: number; y: number }[];
-  /** 칼의 화면 자리(px) · 사람 손이 칼에서 떨어진 거리(m) */
+  /** 칼의 화면 자리(px) · 칼과 손의 모습(사람이 없으면 null) */
   knife: { x: number; y: number };
-  handGap: number;
+  hero: HeroProbe | null;
 }
 
 interface ProbeWindow {

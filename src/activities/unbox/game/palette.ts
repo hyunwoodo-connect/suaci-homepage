@@ -59,3 +59,6 @@ export const EYE = "#2b2b3a",
 export const CAT = "#ff9f43",
   CAT_WHITE = "#fff6e9",
   CAT_PINK = "#ff8fa3";
+/** 잠든 표시("쿨…")의 바탕과 글씨 */
+export const SNORE = "#d7f76b",
+  SNORE_INK = "#0f5132";

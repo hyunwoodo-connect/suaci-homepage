@@ -12,8 +12,14 @@ import { Solid, toyMaterial } from "./solid";
 
 /** 빈 상자가 놓이는 두 자리(m) — 번갈아 쓴다 */
 export const NOOKS = [new THREE.Vector3(-0.42, 0, -0.98), new THREE.Vector3(-0.52, 0, -0.42)];
-/** 눕힌 폰: 사람이 상자 왼쪽에 앉으니 빈 상자는 상자 뒤와 오른쪽 뒤에 놓인다 */
-export const WIDE_NOOKS = [new THREE.Vector3(0.02, 0, -0.7), new THREE.Vector3(0.5, 0, -0.74)];
+/** 눕힌 폰: 화면이 낮아 상자 뒤가 안 보인다 — 빈 상자는 상자 왼쪽에 놓인다 */
+export const WIDE_NOOKS = [new THREE.Vector3(-0.6, 0, -0.3), new THREE.Vector3(-0.92, 0, -0.62)];
+/** 끝 장면: 사람이 누울 자리를 비우게 빈 상자들이 왼쪽 벽 쪽으로 밀려난다(상자 셋의 자리) */
+export const END_NOOKS = [
+  new THREE.Vector3(-0.86, 0, -0.95),
+  new THREE.Vector3(-0.92, 0, -0.36),
+  new THREE.Vector3(-0.98, 0, 0.22),
+];
 /** 옮겨 가는 데 걸리는 시간(초) · 뛰는 높이(m) */
 const LEAP_SECONDS = 0.4,
   LEAP_HIGH = 0.45;

@@ -9,7 +9,7 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
-import { Cat, NOOKS, WIDE_NOOKS } from "./cat";
+import { Cat, END_NOOKS, NOOKS, WIDE_NOOKS } from "./cat";
 import { BOX_HEIGHT, toField, toWorld, TOP_Y } from "./field";
 import { Goods } from "./goods";
 import type { HeroAct } from "./hero";
@@ -36,7 +36,7 @@ import {
 import { Stage } from "./stage";
 import { TapeArt } from "./tape";
 import type { Tape } from "./tapes";
-import { GOAL } from "./tapes";
+import { FIELD, GOAL, MARGIN } from "./tapes";
 import {
   boxWord,
   CAT_AGAIN_WORD,
@@ -74,7 +74,9 @@ const DROP_LEAD = 0.36;
 /** 누르고 이만큼(상자 칸)을 움직였는데 하나도 못 뜯었으면 처음 자리를 알려 준다 */
 const LOST_AFTER = 50;
 /** 위 판(시계 알약)의 아래 끝(px)에 머리 위 한마디가 뜰 자리를 더한 것 — 머리 꼭대기가 이보다 위로 가면 카메라가 물러난다 */
-const HEAD_ROOM = 118;
+const HEAD_ROOM = 118,
+  HEAD_ROOM_NARROW = 150,
+  NARROW = 376;
 /** 머리 위 한마디: 꼭대기에서 이만큼(px) 위에, 위 판 아래로는 이보다 올라가지 않는다 */
 const WORD_ABOVE = 26,
   WORD_TOP = 94;
@@ -87,6 +89,9 @@ const LAMP_FROM = GOAL - 1;
 const ENDLESS_DUSK = 0.6;
 /** 고양이가 칼이 멈추는 자리에서 이만큼(상자 칸) 더 간 데에 앉는다 */
 const CAT_SEAT = 34;
+/** 고양이가 테이프에서 옆으로 비켜 앉는 폭 · 상자 가장자리에서 떨어져 앉는 폭(상자 칸) */
+const CAT_ASIDE = 62,
+  CAT_EDGE = 30;
 /** 빈 상자가 고양이 자리에 닿기까지(초) · 긋는 소리 사이(초) */
 const FLING_SECONDS = 0.42,
   RIP_EVERY = 0.085;
@@ -274,6 +279,7 @@ export class Game {
     this.relay();
     this.goods.reset(seed);
     this.cat.reset();
+    this.hero?.reset();
     this.hud.frame.clear();
     this.go("ready");
     this.greet();
@@ -297,7 +303,6 @@ export class Game {
       isLow = clientWidth > clientHeight;
     this.hud.stepAside(isLow);
     this.nooks = isLow ? WIDE_NOOKS : NOOKS;
-    this.hero?.fit(isLow);
     this.goods.fit(isLow);
     this.step(0);
     this.clearHead();
@@ -310,8 +315,9 @@ export class Game {
     if (!hero || this.phase === "ending") return;
     // 눕힌 폰에서는 위 판이 옆으로 비켜 있고 한마디도 얼굴 옆에 뜬다 — 화면 위 끝까지 쓴다
     const { clientWidth, clientHeight } = this.canvas,
-      ceiling = clientWidth > clientHeight ? 6 : HEAD_ROOM;
-    for (let k = 0; k < 12 && stage.project(hero.crown).y < ceiling; k += 1)
+      room = clientWidth < NARROW ? HEAD_ROOM_NARROW : HEAD_ROOM,
+      ceiling = clientWidth > clientHeight ? 8 : room;
+    for (let k = 0; k < 16 && stage.project(hero.tallest).y < ceiling; k += 1)
       if (!stage.backOff()) break;
   }
 
@@ -413,12 +419,17 @@ export class Game {
     if (tape.paw !== null && !this.isCatDue) this.seatCat(tape, 0.12);
   }
 
-  // 고양이가 테이프 위(칼이 멈추는 자리 바로 너머)에 올라앉는다
+  // 고양이가 칼이 멈추는 자리 바로 너머, 테이프 옆(상자 가장자리 쪽)에 올라앉는다 — 남은 테이프를 깔고 앉지 않는다
   private seatCat(tape: Tape, delay: number) {
     const paw = tape.paw ?? 0,
       beyond = paw + CAT_SEAT,
       seat = pointAt(tape.line, beyond),
-      { x, z } = toWorld(seat);
+      before = beyond - 6,
+      after = beyond + 6,
+      back = pointAt(tape.line, before),
+      front = pointAt(tape.line, after),
+      beside = besideTape(seat, back, front),
+      { x, z } = toWorld(beside);
     this.spot.set(x, BOX_HEIGHT, z);
     this.cat.perch(this.spot, delay);
   }
@@ -648,11 +659,14 @@ export class Game {
   private unpack(isLast: boolean) {
     const { round, sounds } = this,
       slot = round.opened - 1,
-      nook = this.nooks[slot % this.nooks.length],
+      spot = slot % this.nooks.length,
+      // 마지막 상자: 사람이 누울 자리를 비우게 빈 상자들이 왼쪽으로 밀려난다
+      nook = isLast ? END_NOOKS[spot] : this.nooks[spot],
       next = round.tape,
       isCatStaying = next.paw !== null && next.pawFrom === 0,
       word = this.isGoalOn ? boxWord(round.opened) : null;
     this.parcels[this.live].fling(nook);
+    if (isLast) this.shove(spot);
     // 다음 상자에 올라앉을 고양이는 빈 상자로 가지 않는다
     if (!isCatStaying || isLast) this.cat.moveTo(nook, FLING_SECONDS);
     this.goods.pop(slot);
@@ -672,6 +686,16 @@ export class Game {
     if (word) this.say(word);
     else this.hud.hush();
     if (isLast) this.finish();
+  }
+
+  // 끝: 먼저 놓여 있던 빈 상자 둘도 저마다 왼쪽 벽 쪽으로 밀려난다(spot: 방금 뜯은 상자가 가는 자리)
+  private shove(spot: number) {
+    const count = this.parcels.length,
+      under = this.parcels[(this.live + 1) % count],
+      other = this.parcels[(this.live + 2) % count],
+      rest = 1 - spot;
+    if (under.root.visible) under.fling(END_NOOKS[2]);
+    if (other.root.visible) other.fling(END_NOOKS[rest]);
   }
 
   // 사람 얼굴 곁에 한마디: 세로 화면은 머리 위, 눕힌 폰은 얼굴 옆(머리 위에는 자리가 없다)
@@ -786,12 +810,36 @@ export class Game {
       gentles,
       path,
       knife: stage.project(this.knifeAt),
-      handGap: this.hero?.gap ?? 0,
+      hero: this.hero?.probe() ?? null,
     };
   }
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 테이프 위의 자리(at) 옆으로 비켜난 자리: 테이프가 뻗는 쪽(from → to)에 수직으로, 상자 가장자리 쪽을 먼저 고른다(자리가 모자라면 안쪽)
+function besideTape(at: Point, from: Point, to: Point): Point {
+  const dx = to.x - from.x,
+    dy = to.y - from.y,
+    long = Math.hypot(dx, dy) || 1,
+    nx = -dy / long,
+    ny = dx / long,
+    middle = FIELD / 2,
+    outward = (at.x - middle) * nx + (at.y - middle) * ny,
+    side = outward >= 0 ? 1 : -1,
+    low = CAT_EDGE - MARGIN,
+    high = FIELD + MARGIN - CAT_EDGE,
+    step = (way: number): Point => {
+      const x = at.x + nx * CAT_ASIDE * way,
+        y = at.y + ny * CAT_ASIDE * way;
+      return { x: THREE.MathUtils.clamp(x, low, high), y: THREE.MathUtils.clamp(y, low, high) };
+    },
+    out = step(side),
+    gapX = out.x - at.x,
+    gapY = out.y - at.y,
+    room = Math.hypot(gapX, gapY);
+  return room >= CAT_ASIDE * 0.8 ? out : step(-side);
+}
 
 // 떨림(되는 기기만)
 function buzz(pattern: number | number[]) {
