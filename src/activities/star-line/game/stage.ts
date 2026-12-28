@@ -5,7 +5,7 @@ import { ease } from "@/lib/avatar/motion";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { SKY_LOW, SKY_MID, SKY_TOP } from "./palette";
-import { SEAT } from "./roof";
+import { SEAT, WALL_TOP, WALL_Z } from "./roof";
 import { drawTexture } from "./solid";
 
 // 그리는 틀: 렌더러·장면·카메라·빛. 카메라는 돗자리에 앉은 사람의 옆 앞에서 살짝 올려다본다 —
@@ -18,17 +18,19 @@ const PLAY_TALL = {
     eye: new THREE.Vector3(-0.35, 1.3, 4.5),
     aim: new THREE.Vector3(-0.35, 3.14, -5.5),
   },
-  PLAY_WIDE = { eye: new THREE.Vector3(1.9, 1.1, 4.2), aim: new THREE.Vector3(1.9, 2.19, -5.8) },
+  PLAY_WIDE = { eye: new THREE.Vector3(1.9, 0.8, 4.2), aim: new THREE.Vector3(1.9, 3.2, -5.8) },
   REST_TALL = { eye: new THREE.Vector3(0, 4.2, 0.9), aim: new THREE.Vector3(0, 0, -0.4) },
   REST_WIDE = { eye: new THREE.Vector3(0, 4.7, 0.9), aim: new THREE.Vector3(0, 0, -0.44) };
 const FOV_TALL = 56,
-  FOV_WIDE = 44;
+  FOV_WIDE = 50;
 /** 이 가로세로비부터 가로 화면의 화각으로 바뀌기 시작해, 이 비에서 다 바뀐다 */
 const TALL_ASPECT = 0.62,
   WIDE_ASPECT = 1.4;
 /** 하늘의 겹이 카메라에서 떨어진 거리(m) — 난간보다 멀고 건너편 건물보다 가깝다. 끝 장면에서는 누운 사람 위로 내려온다 */
 const SKY_DEPTH = 9,
   REST_DEPTH = 1.5;
+/** 난간 덮개가 난간 위로 올라온 높이(m) */
+const RAIL_CAP = 0.07;
 /** 그림자가 드는 네모의 반 크기(m) */
 const SHADOW_REACH = 4;
 
@@ -46,6 +48,8 @@ export class Stage {
   private readonly aim = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
   private readonly far = new THREE.Vector3();
+  /** 난간의 높이를 재는 데만 쓰는 카메라(끝 장면으로 옮겨 간 뒤에도 놀 때의 자리로 잰다) */
+  private readonly ruler = new THREE.PerspectiveCamera();
   /** 눕힌 화면인 정도(0..1) */
   private wide = 0;
   private shake = 0;
@@ -120,6 +124,21 @@ export class Stage {
       perPixel = (2 * depth * Math.tan(halfFov)) / this.height;
     this.sky.position.set(0, 0, -depth);
     this.sky.scale.setScalar(perPixel);
+  }
+
+  /** 난간 윗선이 화면의 어느 높이(px)에 있나 — 별은 그 위의 하늘에만 뜬다. 놀 때의 카메라로 잰다 */
+  railY(): number {
+    this.far.lerpVectors(PLAY_TALL.eye, PLAY_WIDE.eye, this.wide).add(SEAT);
+    this.spot.lerpVectors(PLAY_TALL.aim, PLAY_WIDE.aim, this.wide).add(SEAT);
+    this.ruler.fov = this.camera.fov;
+    this.ruler.aspect = this.camera.aspect;
+    this.ruler.position.copy(this.far);
+    this.ruler.lookAt(this.spot);
+    this.ruler.updateProjectionMatrix();
+    this.ruler.updateMatrixWorld(true);
+    const top = WALL_TOP + RAIL_CAP;
+    this.spot.set(this.far.x, top, WALL_Z).project(this.ruler);
+    return ((1 - this.spot.y) / 2) * this.height;
   }
 
   /** 화면을 흔든다(0..1) */

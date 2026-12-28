@@ -22,6 +22,16 @@ export interface CatFrame {
 /** 난간 위에 앉은 높이(m) */
 const SEAT_Y = WALL_TOP + 0.07;
 
+/** 앉는 자리(난간의 왼쪽 — 세로 화면 · 눕힌 화면에서는 사람을 비켜 조금 오른쪽)와 돌아앉은 각 — 얼굴이 반쯤 카메라를 본다 */
+const HOME_TALL = -1.05,
+  HOME_WIDE = -0.2,
+  FACING = -2.5;
+/** 몸의 크기 */
+const SIZE = 1.1;
+/** 별을 치러 뛰어올랐다 돌아오는 시간(초) · 그 가운데 별에 닿는 때(0..1) */
+export const LEAP_SECONDS = 0.9,
+  LEAP_HIT = 0.5;
+
 /** 난간 위의 고양이 */
 export class Cat {
   readonly root = new THREE.Group();
@@ -35,6 +45,10 @@ export class Cat {
   private droop = 0;
   private reach = 0;
   private perk = 0;
+  /** 뛰어오르는 중: 가는 곳과 지난 정도(0..1). 안 뛰면 null */
+  private leapTo: THREE.Vector3 | null = null;
+  private leapT = 0;
+  private readonly home = new THREE.Vector3(HOME_TALL, SEAT_Y, WALL_Z);
 
   constructor() {
     const body = this.build(buildBody),
@@ -48,24 +62,47 @@ export class Cat {
     this.paw.add(paw);
     this.paw.position.set(-0.11, 0.24, -0.08);
     this.root.add(body, this.head, this.tail, this.paw);
-    this.root.position.set(-0.85, SEAT_Y, WALL_Z);
-    this.root.scale.setScalar(1.25);
+    this.root.position.copy(this.home);
+    this.root.rotation.y = FACING;
+    this.root.scale.setScalar(SIZE);
     this.update({ dt: 0, act: "watch", look: 0 });
+  }
+
+  /** 화면이 서 있나 누웠나에 맞춰 앉는 자리를 옮긴다 */
+  face(isWide: boolean) {
+    this.home.x = isWide ? HOME_WIDE : HOME_TALL;
+  }
+
+  /** 난간에서 그 자리(세계)로 뛰어올라 앞발로 치고 돌아온다 */
+  leap(to: THREE.Vector3) {
+    this.leapTo = to.clone();
+    this.leapT = 0;
   }
 
   /** 한 프레임 */
   update({ dt, act, look }: CatFrame) {
     this.time += dt;
     const { time } = this;
+    if (this.leapTo) this.leapT += dt / LEAP_SECONDS;
+    if (this.leapT >= 1) this.leapTo = null;
+    const isLeaping = this.leapTo !== null;
     const isAsleep = act === "sleep";
     this.turn += (look * 0.7 - this.turn) * ease(4, dt);
     this.droop += (Number(act === "flinch" || isAsleep) - this.droop) * ease(9, dt);
-    this.reach += (Number(act === "swat") - this.reach) * ease(14, dt);
+    this.reach += (Number(act === "swat" || isLeaping) - this.reach) * ease(14, dt);
     this.perk += (Number(act === "happy") - this.perk) * ease(8, dt);
     const hopPhase = time * 11,
       hopWave = Math.sin(hopPhase),
       hop = Math.abs(hopWave) * 0.05 * this.perk;
-    this.root.position.y = SEAT_Y + hop;
+    this.root.position.copy(this.home);
+    this.root.position.y += hop;
+    // 뛰어오른다: 별 바로 아래까지 갔다가 난간으로 돌아온다. 몸을 쭉 늘인다
+    const swing = this.leapT * Math.PI,
+      arc = isLeaping ? Math.sin(swing) : 0,
+      tall = SIZE * (1 + 0.35 * arc);
+    if (this.leapTo) this.root.position.lerp(this.leapTo, arc);
+    this.root.scale.set(SIZE, tall, SIZE);
+    this.root.rotation.z = arc * 0.35;
     // 고개: 별을 따라 돌리고 젖힌다. 움찔하면 사람 쪽을 돌아보고, 자면 떨군다
     const back = isAsleep ? 0 : this.droop * 1.9,
       nod = -0.5 + this.droop * 0.75,

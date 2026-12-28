@@ -4,53 +4,63 @@ import { SHAPES } from "./shapes";
 import type { Arena, Point } from "./view";
 import { gap, gapToLine } from "./view";
 
-// 한 별자리가 뜬 하늘: 별의 자리와 긋는 순서, 그리고 방해 — 지나가는 비행기 불빛, 별을 가리는 구름, 살살 흐르는 별,
-// 고양이가 툭 쳐서 자리를 옮기는 별.
+// 한 별자리가 뜬 하늘: 별의 자리와 긋는 순서, 그리고 하늘을 지나가는 것들 — 구름고래, 비행기, 구름, 풍선, 별똥별.
+// 지나가는 것은 늘 같은 길을 같은 빠르기로 건너갔다가 쉬고 다시 온다. 그은 선에 닿으면 그 선을 끊는다(판정은 round).
 // 무엇이 언제 나오는지(굴곡)는 STAGES 가 정한다. 모든 자리는 '지금'을 넣으면 나오는 식이라 판정과 그림이 같은 값을 본다
 
-/** 굴곡 한 단: 벌이 있나(없으면 엉뚱한 별을 건드려도, 손을 떼도 괜찮다) · 비행기 · 구름 · 별이 흐르는 폭 · 별똥별이 오나 */
+/** 지나가는 것의 종류 */
+export type PasserKind = "whale" | "plane" | "cloud" | "balloon" | "meteor";
+
+/** 굴곡 한 단: 벌이 있나(없으면 엉뚱한 별을 건드려도 괜찮다) · 지나가는 것들 · 별이 흐르는 폭 · 고양이 */
 export interface Stage {
   isFree: boolean;
-  /** 다음 별을 몇 개씩 잠깐 비춰 주나(0 이면 이을 별이 내내 숨 쉰다) */
-  peek: number;
-  planes: number;
-  clouds: number;
+  passers: readonly PasserKind[];
+  /** 지나가는 것들이 다 건너간 뒤 하늘이 비는 시간(ms) — 이 틈에 긋는다 */
+  calm: number;
+  /** 지나가는 길이 긋는 순서의 뒤쪽 선만 건너나 — 끊겨도 앞의 선들은 남는다(처음 만나는 단들) */
+  isGentle: boolean;
   drift: number;
-  hasComets: boolean;
   /** 고양이가 별 하나를 툭 쳐서 옮기나 */
   hasCat: boolean;
-  /** 별똥별이 비처럼 오나 */
-  isShower: boolean;
 }
 
-const EASY = { hasCat: false, isShower: false };
-/** 여덟 별자리의 굴곡: 배우는 둘 → 본 차례를 외워 잇는다 → 비행기 → 구름 → 흐르는 별 → 고양이의 장난 → 별똥별 비 */
+/** 여덟 별자리의 굴곡: 배우는 둘 → 느린 고래 → 비행기 → 고래와 풍선 → 흐르는 별 사이로 비행기와 구름 → 고양이의 장난 → 별똥별 */
 export const STAGES: readonly Stage[] = [
-  { isFree: true, peek: 0, planes: 0, clouds: 0, drift: 0, hasComets: false, ...EASY },
-  { isFree: true, peek: 0, planes: 0, clouds: 0, drift: 0, hasComets: false, ...EASY },
-  { isFree: false, peek: 2, planes: 0, clouds: 0, drift: 0, hasComets: true, ...EASY },
-  { isFree: false, peek: 2, planes: 1, clouds: 0, drift: 0, hasComets: true, ...EASY },
-  { isFree: false, peek: 3, planes: 1, clouds: 1, drift: 0, hasComets: true, ...EASY },
-  { isFree: false, peek: 3, planes: 1, clouds: 0, drift: 0.03, hasComets: true, ...EASY },
+  { isFree: true, passers: [], calm: 0, isGentle: false, drift: 0, hasCat: false },
+  { isFree: true, passers: [], calm: 0, isGentle: false, drift: 0, hasCat: false },
+  { isFree: false, passers: ["whale"], calm: 7000, isGentle: true, drift: 0, hasCat: false },
+  { isFree: false, passers: ["plane"], calm: 6500, isGentle: true, drift: 0, hasCat: false },
   {
     isFree: false,
-    peek: 3,
-    planes: 1,
-    clouds: 1,
+    passers: ["whale", "balloon"],
+    calm: 6500,
+    isGentle: true,
     drift: 0,
-    hasComets: true,
-    hasCat: true,
-    isShower: false,
+    hasCat: false,
   },
   {
     isFree: false,
-    peek: 3,
-    planes: 2,
-    clouds: 1,
-    drift: 0.03,
-    hasComets: true,
+    passers: ["plane", "cloud"],
+    calm: 6000,
+    isGentle: false,
+    drift: 0.02,
     hasCat: false,
-    isShower: true,
+  },
+  {
+    isFree: false,
+    passers: ["whale", "plane"],
+    calm: 6000,
+    isGentle: false,
+    drift: 0,
+    hasCat: true,
+  },
+  {
+    isFree: false,
+    passers: ["meteor", "meteor", "meteor"],
+    calm: 5500,
+    isGentle: false,
+    drift: 0,
+    hasCat: false,
   },
 ];
 
@@ -62,22 +72,18 @@ export interface Move {
   at: number;
 }
 
-/** 지나가는 비행기 불빛: from 에서 to 로 period(ms) 마다 한 번 건너간다 */
-export interface Plane {
+/** 지나가는 것 하나: from 에서 to 로 crossMs 동안 건너가고, rest(+extra) 만큼 쉬었다가 다시 온다. r 은 선을 끊는 반지름 */
+export interface Passer {
+  kind: PasserKind;
   from: Point;
   to: Point;
-  period: number;
-  offset: number;
-}
-
-/** 흘러가는 구름: 높이 y 에서 옆으로. rx·ry 는 반지름, dir 은 가는 쪽(1 = 오른쪽) */
-export interface Cloud {
-  y: number;
-  rx: number;
-  ry: number;
-  period: number;
-  offset: number;
-  dir: 1 | -1;
+  r: number;
+  /** 처음 떠나는 때(ms) */
+  departAt: number;
+  crossMs: number;
+  rest: number;
+  /** 선을 끊고 나면 미안해서 더 쉬는 시간(ms) */
+  extra: number;
 }
 
 /** 별자리 하나가 뜬 하늘 */
@@ -89,8 +95,7 @@ export interface Sky {
   /** 별마다 흐르는 박자의 어긋남(라디안) */
   phases: number[];
   path: readonly number[];
-  planes: Plane[];
-  clouds: Cloud[];
+  passers: Passer[];
   arena: Arena;
   /** 고양이가 옮긴 별(없으면 null) */
   move: Move | null;
@@ -108,16 +113,23 @@ const SWAT_APART = 0.2,
   SWAT_FAR = 0.22;
 /** 별이 흐르는 빠르기(라디안/ms) */
 const DRIFT_RATE = 0.0012;
-/** 비행기: 빠르기(단위/ms) · 긋는 자리 밖으로 나가 있는 거리 · 별에서 이만큼은 떨어져 난다 */
-const PLANE_SPEED = 0.00017,
-  PLANE_OUTSIDE = 0.18,
-  PLANE_CLEAR = 0.12;
-/** 구름: 빠르기(단위/ms) · 반지름 */
-const CLOUD_SPEED = 0.00008,
-  CLOUD_RX = 0.24,
-  CLOUD_RY = 0.12;
-/** 구름의 테두리는 성겨서, 가운데 이만큼(반지름의 비율) 안에 든 별만 가려진 것으로 친다 */
-const CLOUD_CORE = 0.8;
+/** 지나가는 것마다: 선을 끊는 반지름(단위) · 빠르기(단위/ms). 크고 느린 것부터 작고 빠른 것까지 */
+export const PASSERS: Readonly<Record<PasserKind, { r: number; speed: number }>> = {
+  whale: { r: 0.11, speed: 0.00045 },
+  cloud: { r: 0.1, speed: 0.0004 },
+  balloon: { r: 0.075, speed: 0.00045 },
+  plane: { r: 0.065, speed: 0.0006 },
+  meteor: { r: 0.05, speed: 0.0011 },
+};
+/** 긋는 자리 밖으로 나가 있는 거리 — 가장자리에서 들어오는 것이 먼저 보인다 */
+const OUTSIDE = 0.3;
+/** 새 별자리가 뜨고 첫 것이 떠나기까지(ms) · 둘째부터 늦어지는 폭 */
+const FIRST_DEPART = 500,
+  NEXT_DEPART = 900;
+/** 두 길이 이만큼은 떨어져 난다 */
+const LANE_APART = 0.24;
+/** 별똥별이 곧 온다고 길을 미리 비추는 시간(ms) */
+export const WARN_MS = 700;
 
 /** 굴곡에서 index 번째(0 부터) 별자리의 단. 여덟을 넘으면(계속 놀 때) 뒤쪽 셋을 돈다 */
 export function stageAt(index: number): Stage {
@@ -145,8 +157,8 @@ export function anyShape(rng: Rng): Shape {
   return pool[index];
 }
 
-/** 별자리를 하늘에 띄운다: 좌우를 뒤집거나 살짝 돌려 판마다 다르게, 그 단의 방해를 얹는다 */
-export function buildSky(shape: Shape, stage: Stage, arena: Arena, rng: Rng): Sky {
+/** 별자리를 하늘에 띄운다: 좌우를 뒤집거나 살짝 돌려 판마다 다르게, 그 단의 지나가는 것들을 얹는다 */
+export function buildSky(shape: Shape, stage: Stage, arena: Arena, rng: Rng, now = 0): Sky {
   const isFlipped = rng() < 0.5,
     turn = (rng() * 2 - 1) * TURN;
   const stars = shape.points.map((point) => place(point, arena, isFlipped, turn));
@@ -157,19 +169,19 @@ export function buildSky(shape: Shape, stage: Stage, arena: Arena, rng: Rng): Sk
     stars,
     phases,
     path: shape.path,
-    planes: [],
-    clouds: [],
+    passers: [],
     arena,
     move: null,
   };
-  for (let i = 0; i < stage.planes; i += 1) {
-    const plane = routePlane(sky, rng);
-    if (plane) sky.planes.push(plane);
-  }
-  for (let i = 0; i < stage.clouds; i += 1) {
-    const cloud = floatCloud(sky, i, rng);
-    sky.clouds.push(cloud);
-  }
+  stage.passers.forEach((kind, slot) => {
+    const passer = routePasser(sky, kind, rng);
+    passer.departAt = now + FIRST_DEPART + slot * NEXT_DEPART;
+    sky.passers.push(passer);
+  });
+  // 한 떼로 지나가고 다 같이 쉰다 — 떼가 지나간 뒤의 빈 하늘이 긋는 틈이다
+  const ends = sky.passers.map((passer, slot) => slot * NEXT_DEPART + passer.crossMs),
+    lap = Math.max(0, ...ends) + stage.calm;
+  for (const passer of sky.passers) passer.rest = lap - passer.crossMs;
   return sky;
 }
 
@@ -182,15 +194,14 @@ export function starAt(sky: Sky, index: number, now: number): Point {
   return { x: base.x + Math.cos(angle) * amp, y: base.y + Math.sin(angle) * amp };
 }
 
-/** 고양이가 별 하나를 툭 친다: 다른 별·비행기 길·긋는 길에서 떨어진 새 자리로 옮긴다. 자리를 못 찾으면 false */
+/** 고양이가 별 하나를 툭 친다: 다른 별·긋는 길에서 떨어진 새 자리로 옮긴다. 자리를 못 찾으면 false */
 export function swatStar(sky: Sky, node: number, now: number, rng: Rng): boolean {
   const { arena, path, stars } = sky,
     star = path[node],
     from = stars[star],
     before = stars[path[node - 1]],
     after = node + 1 < path.length ? stars[path[node + 1]] : null,
-    edge = 0.12,
-    clear = PLANE_CLEAR + sky.stage.drift;
+    edge = 0.12;
   for (let attempt = 0; attempt < 300; attempt += 1) {
     const to = {
       x: edge + rng() * (arena.w - edge * 2),
@@ -198,7 +209,6 @@ export function swatStar(sky: Sky, node: number, now: number, rng: Rng): boolean
     };
     if (gap(to, from) < SWAT_FAR) continue;
     if (stars.some((other, i) => i !== star && gap(other, to) < SWAT_APART)) continue;
-    if (sky.planes.some((plane) => gapToLine(to, plane.from, plane.to) < clear)) continue;
     // 옮긴 뒤에도 긋는 길이 아직 안 이은 별을 스치지 않아야 한다
     const isGrazing = stars.some((other, i) => {
       const order = path.indexOf(i);
@@ -215,30 +225,38 @@ export function swatStar(sky: Sky, node: number, now: number, rng: Rng): boolean
   return false;
 }
 
-/** 지금 비행기의 자리 */
-export function planeAt(plane: Plane, now: number): Point {
-  const along = ((now + plane.offset) % plane.period) / plane.period,
-    { from, to } = plane;
+/** 지금 그것의 자리. 쉬는 중이면(아직 안 떠났거나 건너간 뒤) null */
+export function passerAt(passer: Passer, now: number): Point | null {
+  const since = now - passer.departAt;
+  if (since < 0) return null;
+  const lap = since % lapOf(passer);
+  if (lap > passer.crossMs) return null;
+  const along = lap / passer.crossMs,
+    { from, to } = passer;
   return { x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along };
 }
 
-/** 지금 구름의 가운데 */
-export function cloudAt(cloud: Cloud, arena: Arena, now: number): Point {
-  const along = ((now + cloud.offset) % cloud.period) / cloud.period,
-    span = arena.w + cloud.rx * 2,
-    run = cloud.dir > 0 ? along : 1 - along;
-  return { x: -cloud.rx + span * run, y: cloud.y };
+/** 다음에 떠나기까지 남은 시간(ms). 지금 건너가는 중이면 0 */
+export function passerDue(passer: Passer, now: number): number {
+  const since = now - passer.departAt;
+  if (since < 0) return -since;
+  const lap = since % lapOf(passer);
+  return lap > passer.crossMs ? lapOf(passer) - lap : 0;
 }
 
-/** 지금 그 별이 구름에 가려 있나(가려도 이을 수는 있다 — 어디 있었는지 기억하는 손이 빠르다) */
-export function isHidden(sky: Sky, index: number, now: number): boolean {
-  const star = starAt(sky, index, now);
-  return sky.clouds.some((cloud) => {
-    const center = cloudAt(cloud, sky.arena, now),
-      dx = (star.x - center.x) / (cloud.rx * CLOUD_CORE),
-      dy = (star.y - center.y) / (cloud.ry * CLOUD_CORE);
-    return dx * dx + dy * dy < 1;
-  });
+/** 선을 끊었다: 이번 떼가 건너가고 나면 다 같이 extra 만큼 더 쉰다 */
+export function restLonger(sky: Sky, now: number, extra: number) {
+  const [lead] = sky.passers,
+    lap = lapOf(lead),
+    since = now - lead.departAt,
+    turns = since / lap,
+    laps = Math.floor(turns),
+    shift = Math.max(0, laps) * lap;
+  // 모두 같은 박자로 돈다 — 맨 앞의 것에 맞춰 이번 떼의 출발로 다시 잡는다
+  for (const passer of sky.passers) {
+    passer.departAt += shift;
+    passer.extra = extra;
+  }
 }
 
 /* ─── 내부 ─────────────────────────── */
@@ -294,43 +312,71 @@ function place(point: Point, arena: Arena, isFlipped: boolean, turn: number): Po
   return { x: arena.w / 2 + x * cos - y * sin, y: arena.h / 2 + x * sin + y * cos };
 }
 
-// 비행기의 길: 긋는 자리를 가로지르되 어느 별에서도 떨어져 난다(별 위에 앉으면 이을 수가 없다). 못 찾으면 안 띄운다
-function routePlane(sky: Sky, rng: Rng): Plane | null {
-  const { stars } = sky,
-    clear = PLANE_CLEAR + sky.stage.drift;
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    const from = edgePoint(sky.arena, rng),
-      to = edgePoint(sky.arena, rng),
-      length = gap(from, to);
-    // 한 귀퉁이만 스치고 나가는 길은 방해가 못 된다
-    if (length < sky.arena.w) continue;
-    if (stars.some((star) => gapToLine(star, from, to) < clear)) continue;
-    const period = length / PLANE_SPEED;
-    return { from, to, period, offset: rng() * period };
+function lapOf(passer: Passer): number {
+  return passer.crossMs + passer.rest + passer.extra;
+}
+
+// 지나가는 길: 별이 모인 데를 가로질러 선 하나는 건너고, 먼저 난 길과는 떨어져서. 풍선은 아래에서 위로, 별똥별은 위에서 비스듬히
+function routePasser(sky: Sky, kind: PasserKind, rng: Rng): Passer {
+  const { arena, stars } = sky,
+    spec = PASSERS[kind],
+    xs = stars.map((star) => star.x),
+    ys = stars.map((star) => star.y),
+    box = {
+      left: Math.min(...xs),
+      right: Math.max(...xs),
+      top: Math.min(...ys),
+      low: Math.max(...ys),
+    };
+  let from: Point = { x: 0, y: 0 },
+    to: Point = from,
+    lane = { from, to, first: -1 };
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    const roll = rng(),
+      lean = (rng() - 0.5) * 0.16,
+      isBackward = rng() < 0.5;
+    if (kind === "balloon") {
+      const x = box.left + 0.05 + (box.right - box.left - 0.1) * roll;
+      from = { x: x - lean, y: arena.h + OUTSIDE };
+      to = { x: x + lean, y: -OUTSIDE };
+    } else if (kind === "meteor") {
+      const x = arena.w * roll,
+        run = (0.35 + lean * 2) * (isBackward ? -1 : 1);
+      from = { x: x - run, y: -OUTSIDE };
+      to = { x: x + run, y: arena.h + OUTSIDE };
+    } else {
+      const y = box.top + 0.04 + (box.low - box.top - 0.08) * roll,
+        left = { x: -OUTSIDE, y: y - lean },
+        right = { x: arena.w + OUTSIDE, y: y + lean };
+      from = isBackward ? right : left;
+      to = isBackward ? left : right;
+    }
+    const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
+      isCrowded = sky.passers.some((other) => {
+        const center = { x: (other.from.x + other.to.x) / 2, y: (other.from.y + other.to.y) / 2 };
+        return gap(center, middle) < LANE_APART;
+      });
+    const first = isCrowded ? -1 : firstCrossed(sky, from, to, spec.r);
+    if (first > lane.first) lane = { from, to, first };
+    // 순한 단은 가장 뒤쪽 선을 건너는 길을 끝까지 찾고, 그 밖에는 선을 건너는 첫 길로 정한다
+    if (first >= 0 && !sky.stage.isGentle) break;
   }
-  return null;
+  ({ from, to } = lane);
+  const crossMs = gap(from, to) / spec.speed;
+  return { kind, from, to, r: spec.r, departAt: 0, crossMs, rest: 0, extra: 0 };
 }
 
-// 긋는 자리를 조금 벗어난 테두리 위의 한 점
-function edgePoint(arena: Arena, rng: Rng): Point {
-  const pick = rng() * 4,
-    side = Math.floor(pick),
-    along = rng(),
-    x = -PLANE_OUTSIDE + (arena.w + PLANE_OUTSIDE * 2) * along,
-    y = -PLANE_OUTSIDE + (arena.h + PLANE_OUTSIDE * 2) * along;
-  if (side === 0) return { x, y: -PLANE_OUTSIDE };
-  if (side === 1) return { x, y: arena.h + PLANE_OUTSIDE };
-  if (side === 2) return { x: -PLANE_OUTSIDE, y };
-  return { x: arena.w + PLANE_OUTSIDE, y };
-}
-
-// 구름 하나: 별이 있는 높이를 지나가게 띄운다(둘이면 위아래로 나눠서)
-function floatCloud(sky: Sky, index: number, rng: Rng): Cloud {
-  const { arena } = sky,
-    band = arena.h / 2,
-    y = arena.h * 0.18 + band * index + rng() * band * 0.5,
-    span = arena.w + CLOUD_RX * 2,
-    period = span / CLOUD_SPEED;
-  const dir = rng() < 0.5 ? 1 : -1;
-  return { y, rx: CLOUD_RX, ry: CLOUD_RY, period, offset: rng() * period, dir };
+// 그 길이 건너는 선 가운데 긋는 순서가 가장 앞선 것(0 부터). 하나도 안 건너면 -1
+function firstCrossed(sky: Sky, from: Point, to: Point, reach: number): number {
+  const { path, stars } = sky;
+  for (let i = 1; i < path.length; i += 1) {
+    const a = stars[path[i - 1]],
+      b = stars[path[i]];
+    for (let step = 0; step <= 6; step += 1) {
+      const t = step / 6,
+        at = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      if (gapToLine(at, from, to) < reach) return i - 1;
+    }
+  }
+  return -1;
 }

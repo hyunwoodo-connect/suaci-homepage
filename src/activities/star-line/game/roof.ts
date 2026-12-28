@@ -53,6 +53,12 @@ const CITY_ROWS = [
   { z: -10, reach: 6, low: 0.3, high: 1.7, color: CITY },
 ] as const;
 
+/** 끝 장면에서 바닥과 난간에 곱하는 색: 평소 · 밤하늘(짙은 남색) */
+const DAY_TINT = new THREE.Color("#ffffff"),
+  NIGHT_TINT = new THREE.Color("#2a2f8c");
+/** 끝 장면에 바닥에 깔리는 별빛의 수 */
+const GLITTER = 220;
+
 type Part = THREE.Mesh<THREE.BufferGeometry, THREE.Material> | THREE.Points;
 
 /** 옥상 */
@@ -65,10 +71,15 @@ export class Roof {
   private readonly moonAt = new THREE.Vector3();
   private readonly moonGoal = new THREE.Vector3(0, 0, 1);
   private time = 0;
+  /** 바닥이 밤하늘로 물든 정도(0..1) */
+  private night = 0;
+  private readonly floorLook: THREE.MeshStandardMaterial;
+  private readonly glitterLook: THREE.PointsMaterial;
 
   constructor() {
     const rng = seeded(8);
     const floor = buildFloor(),
+      glitter = buildGlitter(rng),
       props = buildProps(),
       city = buildCity(rng),
       windows = buildWindows(rng),
@@ -79,7 +90,9 @@ export class Roof {
     // 돗자리 둘레의 따뜻한 빛(휴대폰 불빛쯤)
     const warm = new THREE.PointLight(LAMP_GLOW, 2.2, 5, 1.6);
     warm.position.set(0.9, 0.9, -1.2);
-    this.parts = [floor, props, city, windows, dust];
+    this.floorLook = floor.material;
+    this.glitterLook = glitter.material;
+    this.parts = [floor, props, city, windows, dust, glitter];
     this.root.add(...this.parts, warm);
   }
 
@@ -108,9 +121,14 @@ export class Roof {
     this.moonGoal.set(right, up, size);
   }
 
-  /** 한 프레임: 달이 숨 쉬듯 까딱인다 */
-  update(dt: number) {
+  /** 한 프레임: 달이 숨 쉬듯 까딱인다. isNight: 끝 장면 — 바닥이 짙은 남색으로 가라앉고 별빛이 깔린다 */
+  update(dt: number, isNight: boolean) {
     this.time += dt;
+    this.night += (Number(isNight) - this.night) * ease(2.6, dt);
+    this.floorLook.color.copy(DAY_TINT).lerp(NIGHT_TINT, this.night);
+    const beat = this.time * 3.1,
+      twinkle = 0.85 + 0.15 * Math.sin(beat);
+    this.glitterLook.opacity = this.night * twinkle;
     if (!this.moon) return;
     const sway = this.time * 0.9;
     this.moon.rotation.z = Math.sin(sway) * 0.07;
@@ -137,15 +155,41 @@ export class Roof {
 /* ─── 내부 ─────────────────────────── */
 
 // 바닥과 난간
-function buildFloor(): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
+function buildFloor(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
   const solid = new Solid();
   solid.box([14, 0.4, 12], FLOOR, { at: [0, -0.2, 0] }, 0.02);
   const middle = WALL_TOP / 2,
     cap = WALL_TOP + 0.03;
   solid.box([14, WALL_TOP, 0.3], WALL, { at: [0, middle, WALL_Z] }, 0.03);
   solid.box([14, 0.08, 0.42], WALL_CAP, { at: [0, cap, WALL_Z] }, 0.03);
-  const matte = toyMaterial(0.7);
-  return solid.mesh(matte);
+  const matte = toyMaterial(0.7),
+    { geometry } = solid.mesh(matte),
+    mesh = new THREE.Mesh(geometry, matte);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// 끝 장면의 별빛: 누운 사람 둘레의 바닥에 깔린다(평소에는 안 보인다)
+function buildGlitter(rng: Rng): THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> {
+  const length = GLITTER * 3,
+    spots = new Float32Array(length);
+  for (let i = 0; i < GLITTER; i += 1) {
+    spots[i * 3] = (rng() * 2 - 1) * 4.5;
+    spots[i * 3 + 1] = 0.03;
+    spots[i * 3 + 2] = (rng() * 2 - 1) * 3.4;
+  }
+  const geometry = new THREE.BufferGeometry(),
+    attribute = new THREE.BufferAttribute(spots, 3);
+  geometry.setAttribute("position", attribute);
+  const look = new THREE.PointsMaterial({
+    color: "#fff6a8",
+    size: 3.2,
+    sizeAttenuation: false,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  return new THREE.Points(geometry, look);
 }
 
 // 돗자리·방석·귤 그릇

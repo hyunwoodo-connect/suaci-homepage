@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { seeded } from "./rng";
 import { WRONG_HIT } from "./round";
 import { SHAPES } from "./shapes";
-import { STAGES, buildSky, cloudAt, isHidden, lineUp, planeAt, stageAt, starAt } from "./sky";
+import { STAGES, WARN_MS, buildSky, lineUp, passerAt, passerDue, restLonger, stageAt } from "./sky";
 import { PHONE_ARENA, gap, gapToLine } from "./view";
 
 const WIDE_ARENA = { w: 1.8, h: 1 };
@@ -52,41 +52,60 @@ describe("sky", () => {
     }
   });
 
-  it("비행기: 어느 별에서도 떨어져 난다(흐르는 별이어도)", () => {
-    for (let seed = 1; seed <= 30; seed += 1) {
-      const sky = buildSky(SHAPES[8], STAGES[7], PHONE_ARENA, seeded(seed));
-      for (const plane of sky.planes)
-        for (let now = 0; now < plane.period; now += 100) {
-          const at = planeAt(plane, now);
-          sky.stars.forEach((_, i) => {
-            expect(gap(at, starAt(sky, i, now))).toBeGreaterThan(0.11);
+  it("지나가는 것: 긋는 자리 밖에서 들어와 선 하나는 건너고, 다 건너면 쉰다", () => {
+    for (let seed = 1; seed <= 30; seed += 1)
+      for (const stage of STAGES.slice(2)) {
+        const sky = buildSky(SHAPES[8], stage, PHONE_ARENA, seeded(seed));
+        expect(sky.passers.length).toBe(stage.passers.length);
+        for (const passer of sky.passers) {
+          const isOutside = (at: { x: number; y: number }) =>
+            at.x < 0 || at.x > PHONE_ARENA.w || at.y < 0 || at.y > PHONE_ARENA.h;
+          expect(isOutside(passer.from)).toBe(true);
+          expect(isOutside(passer.to)).toBe(true);
+          const isCrossing = sky.path.some((star, i) => {
+            if (i === 0) return false;
+            const a = sky.stars[sky.path[i - 1]],
+              b = sky.stars[star],
+              middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+            return [a, b, middle].some((at) => gapToLine(at, passer.from, passer.to) < 0.3);
           });
+          expect(isCrossing).toBe(true);
+          expect(passerAt(passer, passer.departAt - 1)).toBeNull();
+          expect(passerAt(passer, passer.departAt + passer.crossMs / 2)).not.toBeNull();
+          expect(passerAt(passer, passer.departAt + passer.crossMs + 10)).toBeNull();
         }
-    }
+      }
   });
 
-  it("구름: 가운데에 든 별은 가려지고, 지나가면 다시 보인다", () => {
-    const sky = buildSky(SHAPES[2], STAGES[4], PHONE_ARENA, seeded(5)),
-      [cloud] = sky.clouds;
-    let hidden = 0,
-      shown = 0;
-    for (let now = 0; now < cloud.period; now += 200) {
-      const center = cloudAt(cloud, PHONE_ARENA, now);
-      expect(center.y).toBe(cloud.y);
-      if (sky.stars.some((_, i) => isHidden(sky, i, now))) hidden += 1;
-      else shown += 1;
-    }
-    expect(shown).toBeGreaterThan(0);
-    expect(hidden + shown).toBeGreaterThan(10);
+  it("지나가는 것: 한 떼로 지나간 뒤 다 같이 쉰다 → 그 단의 틈만큼 하늘이 빈다", () => {
+    const stage = STAGES[7],
+      sky = buildSky(SHAPES[8], stage, PHONE_ARENA, seeded(3)),
+      ends = sky.passers.map((passer) => passer.departAt + passer.crossMs),
+      waveEnd = Math.max(...ends);
+    for (let now = waveEnd + 10; now < waveEnd + stage.calm - 10; now += 50)
+      expect(sky.passers.every((passer) => passerAt(passer, now) === null)).toBe(true);
+    const back = waveEnd + stage.calm + 100;
+    expect(sky.passers.some((passer) => passerAt(passer, back) !== null)).toBe(true);
+    expect(stage.calm).toBeGreaterThan(WARN_MS);
   });
 
-  it("stageAt: 배우는 둘은 벌이 없고, 여덟을 넘으면 뒤쪽 셋을 돈다", () => {
+  it("restLonger: 선을 끊으면 다음 떼가 그만큼 늦게 온다(서로의 박자는 그대로)", () => {
+    const sky = buildSky(SHAPES[8], STAGES[7], PHONE_ARENA, seeded(3)),
+      [lead, second] = sky.passers,
+      now = lead.departAt + 300,
+      before = passerDue(lead, lead.departAt + lead.crossMs + 1),
+      apart = second.departAt - lead.departAt;
+    restLonger(sky, now, 4000);
+    expect(passerDue(lead, lead.departAt + lead.crossMs + 1)).toBeCloseTo(before + 4000, 0);
+    expect(second.departAt - lead.departAt).toBe(apart);
+  });
+
+  it("stageAt: 배우는 둘은 벌도 지나가는 것도 없고, 여덟을 넘으면 뒤쪽 셋을 돈다", () => {
     expect(stageAt(0).isFree).toBe(true);
     expect(stageAt(1).isFree).toBe(true);
+    expect(stageAt(0).passers.length + stageAt(1).passers.length).toBe(0);
     expect(stageAt(2).isFree).toBe(false);
     expect(stageAt(8)).toBe(STAGES[5]);
     expect(stageAt(11)).toBe(STAGES[5]);
-    expect(stageAt(0).peek).toBe(0);
-    expect(stageAt(2).peek).toBe(2);
   });
 });

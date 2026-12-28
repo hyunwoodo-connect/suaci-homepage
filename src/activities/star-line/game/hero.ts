@@ -13,8 +13,8 @@ import { SEAT, SEAT_WIDE_SHIFT } from "./roof";
 // 손가락이 닿은 자리로 팔을 뻗어 지팡이로 가리키고(빛줄기는 지팡이 끝에서 나간다), 먼 별이면 몸을 기울여 엉덩이를 든다.
 // 이으면 고개를 까딱, 별자리가 뜨면 지팡이를 번쩍, 놓치면 지팡이를 떨어뜨릴 뻔하며 움찔, 다 그리면 대자로 눕는다
 
-/** 몸짓: 이을 별을 가리키며 기다리기 · 긋기 · 움찔 · 지팡이 번쩍 · 눕기 */
-export type HeroAct = "wait" | "draw" | "ouch" | "cheer" | "sleep";
+/** 몸짓: 이을 별을 가리키며 기다리기 · 긋기 · 움찔 · 지팡이를 움켜쥐기 · 지팡이 번쩍 · 눕기 */
+export type HeroAct = "wait" | "draw" | "ouch" | "clutch" | "cheer" | "sleep";
 
 /** 짚을 곳: 어깨에서 그 자리까지 화면에서 잰 방향(오른쪽·위가 +)과 먼 정도(0..1) */
 export interface HeroAim {
@@ -63,6 +63,12 @@ const WAND_LENGTH = 0.72,
   WAND_TURN = Math.PI / 2;
 /** 지팡이 끝의 별은 막대의 이만큼(비율) 되는 곳에 있다 */
 const TIP_ALONG = 0.76;
+/** 선을 그을 때 지팡이를 휘두르는 시간(초) · 팔이 더 올라가는 각 · 지팡이가 더 젖혀지는 각(라디안) */
+const SWING_SECONDS = 0.34,
+  SWING_ARM = 0.7,
+  SWING_WAND = 1.1;
+/** 앉았을 때 무릎을 세워 굽히는 각(라디안) — 발바닥이 카메라를 보지 않고 돗자리를 딛는다 */
+const KNEE_BEND = 0.8;
 /** 지팡이를 떨어뜨릴 뻔하는 시간(초)과 손에서 뜨는 높이(m) */
 const FUMBLE_SECONDS = 0.5,
   FUMBLE_HOP = 0.3;
@@ -92,7 +98,7 @@ interface Pose {
 
 /** 기다린다: 뒤로 살짝 기대앉아 왼손으로 바닥을 짚고 하늘을 본다 */
 const SIT: Pose = {
-  lean: 0.12,
+  lean: 0.04,
   side: 0,
   nod: 0.18,
   look: 0.35,
@@ -105,8 +111,23 @@ const SIT: Pose = {
   offElbowUp: 0,
   offElbowFront: 0,
   rise: 0,
-  legs: 0,
+  legs: 0.35,
   lie: 0,
+};
+/** 선이 끊겼다: "앗!" 하고 지팡이를 가슴께로 움켜쥔다 */
+const CLUTCH: Partial<Pose> = {
+  lean: -0.08,
+  nod: 0.3,
+  look: 0.65,
+  armDown: 0.25,
+  armBack: -0.95,
+  elbowUp: 1.25,
+  elbowFront: 0.9,
+  offDown: 0.25,
+  offBack: -0.95,
+  offElbowUp: 1.25,
+  offElbowFront: 0.9,
+  rise: 0.5,
 };
 /** 놓쳤다: 뒤로 벌렁 넘어갈 듯 펄쩍 놀라 두 팔과 다리가 번쩍 올라간다 */
 const OUCH: Partial<Pose> = {
@@ -185,6 +206,8 @@ export class Hero {
   private readonly spin = new THREE.Quaternion();
   /** 이었을 때의 고개 까딱(1 → 0), 지팡이를 떨어뜨릴 뻔한 정도(1 → 0) */
   private nodKick = 0;
+  /** 지팡이를 휘두르는 중(1 → 0) */
+  private swingKick = 0;
   private fumble = 0;
   private time = 0;
   /** 화면에서 몸이 보는 쪽(1 = 오른쪽, -1 = 왼쪽)과 앉은 자리가 옆으로 옮겨 간 거리 */
@@ -227,6 +250,11 @@ export class Hero {
     this.nodKick = 1;
   }
 
+  /** 선 하나를 그었다: 지팡이를 크게 휘두른다 */
+  swing() {
+    this.swingKick = 1;
+  }
+
   /** 놓쳤다: 지팡이를 떨어뜨릴 뻔한다 */
   startle() {
     this.fumble = 1;
@@ -238,10 +266,12 @@ export class Hero {
     const { rig } = this.actor;
     this.choose(act, aim, rig);
     const { pose, want } = this,
-      rate = act === "sleep" ? 4 : act === "ouch" ? 24 : 16;
+      rate = act === "sleep" ? 4 : act === "ouch" || act === "clutch" ? 24 : 16;
     for (const key of Object.keys(pose) as (keyof Pose)[])
       pose[key] += (want[key] - pose[key]) * ease(rate, dt);
     this.nodKick *= 1 - ease(10, dt);
+    const swung = this.swingKick - dt / SWING_SECONDS;
+    this.swingKick = Math.max(0, swung);
     const held = this.fumble - dt / FUMBLE_SECONDS;
     this.fumble = Math.max(0, held);
     // 누우면 발이 카메라 쪽으로 가게 몸을 돌리고, 돗자리 가운데로 온다
@@ -270,6 +300,7 @@ export class Hero {
     const { want } = this;
     Object.assign(want, SIT);
     if (act === "ouch") Object.assign(want, OUCH);
+    if (act === "clutch") Object.assign(want, CLUTCH);
     if (act === "cheer") Object.assign(want, CHEER);
     if (act === "sleep") Object.assign(want, SLEEP);
     if (!aim || !rig || (act !== "draw" && act !== "wait")) return;
@@ -393,8 +424,9 @@ export class Hero {
       rightThigh = thigh - kick;
     poseBone(rig, "LeftUpLeg", leftThigh, spread);
     poseBone(rig, "RightUpLeg", rightThigh, -spread);
-    poseBone(rig, "LeftLeg", -0.12, 0);
-    poseBone(rig, "RightLeg", -0.12, 0);
+    const knee = -0.12 - KNEE_BEND * (1 - pose.lie);
+    poseBone(rig, "LeftLeg", knee, 0);
+    poseBone(rig, "RightLeg", knee, 0);
     poseBone(rig, "LeftFoot", 0.1, 0);
     poseBone(rig, "RightFoot", 0.1, 0);
     // 움찔할 때는 팔꿈치 아래가 파닥이고, 지팡이를 번쩍 들면 두 팔을 흔든다
@@ -408,7 +440,10 @@ export class Hero {
       twist = faceDir * leftDir * mirror,
       [mainArm, mainFore] = isLefty ? ARMS.left : ARMS.right,
       [offArm, offFore] = isLefty ? ARMS.right : ARMS.left;
-    const armSide = -pose.armDown * out,
+    // 선을 그은 순간: 팔을 번쩍 올렸다 내린다
+    const swingArc = this.swingKick * Math.PI,
+      swing = Math.sin(swingArc) * SWING_ARM,
+      armSide = -(pose.armDown - swing) * out,
       armTwist = (pose.armBack - wave) * twist;
     poseBone(rig, mainArm, 0, armSide, armTwist);
     const elbowSide = (pose.elbowUp + shake) * out,
@@ -436,12 +471,14 @@ export class Hero {
     // 떨어뜨릴 뻔: 손에서 떠올라 빙글 돌다가 다시 잡힌다
     const arc = fumble * Math.PI,
       hop = Math.sin(arc) * FUMBLE_HOP,
-      turn = fumble * fumble * 7;
+      swingArc = this.swingKick * Math.PI,
+      whip = Math.sin(swingArc) * SWING_WAND,
+      turn = fumble * fumble * 7 + whip;
     wand.position.y += hop;
     this.spin.setFromAxisAngle(ROLL, turn);
     this.aimed.premultiply(this.spin);
     const pull = ease(26, dt) || 1,
-      grab = fumble > 0 ? 1 : pull;
+      grab = fumble > 0 || this.swingKick > 0 ? 1 : pull;
     wand.quaternion.slerp(this.aimed, grab);
     const reach = WAND_LENGTH * TIP_ALONG;
     this.tip.copy(UP).applyQuaternion(wand.quaternion).multiplyScalar(reach).add(wand.position);

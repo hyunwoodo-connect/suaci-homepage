@@ -1,46 +1,55 @@
 import type { Rng } from "./rng";
 import { pick } from "./rng";
-import type { Slip } from "./round";
+import type { PasserKind } from "./sky";
 
 // 게임이 하는 말. 옥상 돗자리에 같이 누운 친구가 옆에서 하는 말투로, 그 순간에 붙은 짧은 말만
 
 /** 시작 전 안내 한 줄 */
 export const TIP = "숨 쉬는 별부터 쭉 이어 봐";
 
-/** 손을 놓쳤을 때 */
-const SLIP_WORDS: Readonly<Record<Slip, readonly string[]>> = {
-  star: ["그 별 아니야", "차례가 달라", "앗, 다른 별이야"],
-  plane: ["그건 비행기야", "앗, 비행기였네", "깜빡이면 비행기야"],
+/** 엉뚱한 별을 건드렸을 때 */
+const SLIP_WORDS: readonly string[] = ["그 별 아니야", "앗, 다른 별이야", "숨 쉬는 별로!"];
+/** 지나가는 것들의 이름 */
+const PASSER_NAMES: Readonly<Record<PasserKind, string>> = {
+  whale: "고래",
+  plane: "비행기",
+  cloud: "구름",
+  balloon: "풍선",
+  meteor: "별똥별",
 };
 
-/** 긋다가 손을 뗐을 때(한 줄이 풀린다) */
-export const DROP_WORD = "손 떼면 한 줄 풀려";
-/** 배우는 별자리에서 손을 뗐을 때 */
-export const RESUME_WORD = "괜찮아, 다시 잡아";
+/** 처음 끊겼을 때(봐준다) */
+export const FIRST_CUT_WORD = "지나가면 긋자";
+/** 긋다가 손을 뗐을 때 */
+export const DROP_WORD = "괜찮아, 다시 잡아";
 /** 배우는 별자리에서 엉뚱한 별을 건드렸을 때 */
 export const NUDGE_WORD = "숨 쉬는 별로 가 봐";
 /** 첫 별이 아닌 데를 눌렀을 때, 손끝 별이 아닌 데를 눌렀을 때 */
 export const FIRST_WORD = "숨 쉬는 별부터",
   TIP_WORD = "끝 별을 다시 잡아";
-/** 굴곡이 바뀔 때: 본 차례대로 잇는다 · 비행기 · 구름 · 흐르는 별 · 별똥별 비 */
-export const COST_WORD = "비친 차례대로 이어 봐",
-  PLANE_WORD = "깜빡이면 비행기야",
-  CLOUD_WORD = "고래 뒤에도 별 있어",
-  DRIFT_WORD = "별이 흐른다",
-  SHOWER_WORD = "별똥별 비다! 잡아";
+/** 굴곡이 바뀌는 별자리(몇 번째인가)에 하는 말 */
+export const STAGE_WORDS: Readonly<Record<number, string>> = {
+  2: "고래가 지나가면 긋자",
+  3: "비행기는 더 빨라",
+  4: "풍선도 올라온다",
+  5: "별이 흐른다",
+  6: "고양이가 노린다",
+  7: "별똥별이다! 틈에 그어",
+};
 /** 고양이가 별을 쳤을 때 */
 export const SWAT_WORD = "앗, 고양이가 별을 쳤어";
-/** 같은 별자리에서 거듭 놓쳐서 이을 별을 짚어 주기 시작할 때 */
-export const GUIDE_WORD = "내가 짚어 줄게";
-/** 별똥별을 잡았을 때, 쉬지 않고 이어 유성이 나갔을 때 */
-export const COMET_WORD = "별똥별! 한 줄 공짜",
-  DASH_WORD = "유성이다! 하나 더";
-/** 연달아 이어 별이 밝아졌을 때 */
-export const BRIGHT_WORD = "쭉쭉 간다";
+/** 밝을 때 닿았을 때, 게이지가 다 차서 유성이 나갔을 때 */
+export const SPARK_WORD = "반짝!",
+  DASH_WORD = "유성이다! 한 줄 공짜";
 
-/** 손을 놓쳤을 때의 한마디 */
-export function slipWord(why: Slip, rng: Rng): string {
-  return pick(SLIP_WORDS[why], rng);
+/** 엉뚱한 별을 건드렸을 때의 한마디 */
+export function slipWord(rng: Rng): string {
+  return pick(SLIP_WORDS, rng);
+}
+
+/** 선이 끊겼을 때의 한마디 */
+export function cutWord(by: PasserKind): string {
+  return `앗! ${PASSER_NAMES[by]}에 끊겼어`;
 }
 
 /** 별자리를 다 그렸을 때의 한마디 */
@@ -61,6 +70,15 @@ const COUNTS: readonly string[] = [
   "아홉",
   "열",
 ];
+
+/** 그 판의 한 줄: 무엇에 가장 많이 끊겼나. 한 번도 안 끊겼으면 반짝한 수 */
+export function roundNote(cutsBy: Partial<Record<PasserKind, number>>, sparks: number): string {
+  const kinds = Object.keys(cutsBy) as PasserKind[],
+    count = (kind: PasserKind) => cutsBy[kind] ?? 0,
+    [worst] = kinds.sort((a, b) => count(b) - count(a));
+  if (!worst) return `한 번도 안 끊김 · 반짝 ${sparks}번`;
+  return `${PASSER_NAMES[worst]}한테 ${count(worst)}번 끊김 · 반짝 ${sparks}번`;
+}
 
 /** 끝 화면의 한 줄: 이번 판의 사실을 싣는다 — 몇 번 놓쳤나, 한 번도 안 놓쳤으면 기록에 따라 */
 export function farewell(seconds: number, slips: number): string {

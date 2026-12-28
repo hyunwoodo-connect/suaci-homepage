@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CLUMSY, SKILLED, WAITER, idleRound, playRound, scribbleRound } from "./testing/players";
+import { CLUMSY, LIFTER, SKILLED, idleRound, playRound, scribbleRound } from "./testing/players";
 
 // 한 판의 길이. 손 모형(testing/players)의 가정에서 나온 값이다 — 실제 손은 브라우저에서 잰다
 
@@ -12,20 +12,24 @@ function median(values: number[]): number {
 }
 
 describe("pace", () => {
-  it("잘하는 손 → 한 번도 안 놓치고 40~65초에 깬다", () => {
+  it("잘하는 손(틈을 읽는다) → 거의 안 끊기고 40~58초에 깬다", () => {
     const results = SEEDS.map((seed) => playRound(SKILLED, seed)),
-      seconds = median(results.map((result) => result.ms / 1000));
+      seconds = median(results.map((result) => result.ms / 1000)),
+      slips = results.reduce((sum, result) => sum + result.slips, 0);
     expect(results.every((result) => result.isCleared)).toBe(true);
-    expect(results.every((result) => result.slips === 0)).toBe(true);
+    expect(slips).toBeLessThanOrEqual(SEEDS.length / 4);
     expect(seconds).toBeGreaterThanOrEqual(40);
-    expect(seconds).toBeLessThanOrEqual(65);
+    expect(seconds).toBeLessThanOrEqual(58);
   });
 
-  it("서툰 손 → 놓치기도 하지만 누구나 2분 안에 깬다", () => {
+  it("서툰 손(틈을 못 읽는다) → 끊기기도 하지만 누구나 2분 안에 깬다", () => {
     const results = SEEDS.map((seed) => playRound(CLUMSY, seed)),
+      seconds = median(results.map((result) => result.ms / 1000)),
       slowest = Math.max(...results.map((result) => result.ms / 1000)),
       slips = results.reduce((sum, result) => sum + result.slips, 0);
     expect(results.every((result) => result.isCleared)).toBe(true);
+    expect(seconds).toBeGreaterThanOrEqual(75);
+    expect(seconds).toBeLessThanOrEqual(105);
     expect(slowest).toBeLessThan(120);
     expect(slips).toBeGreaterThan(0);
   });
@@ -36,9 +40,12 @@ describe("pace", () => {
     expect(clumsy / skilled).toBeGreaterThan(1.5);
   });
 
-  it("외우지 않고 비춰 줄 때만 따라가는 손 → 2분 안에 못 깬다", () => {
-    const results = SEEDS.map((seed) => playRound(WAITER, seed, 120000));
-    expect(results.some((result) => result.isCleared)).toBe(false);
+  it("별자리마다 손을 두 번 뗐다 잡는 꼼수 → 잘하는 손보다 빠르지 않다(떼서 얻는 것이 없다)", () => {
+    const skilled = SEEDS.map((seed) => playRound(SKILLED, seed).ms),
+      lifter = SEEDS.map((seed) => playRound(LIFTER, seed).ms),
+      sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+    expect(median(lifter)).toBeGreaterThanOrEqual(median(skilled));
+    expect(sum(lifter)).toBeGreaterThan(sum(skilled));
   });
 
   it("마구 긋는 손 → 5분을 그어도 못 깬다", () => {

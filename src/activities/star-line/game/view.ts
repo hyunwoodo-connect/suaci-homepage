@@ -27,19 +27,21 @@ const TOP_RATIO = 0.14,
   TOP_MIN = 112,
   BOTTOM_RATIO = 0.6,
   SIDE_RATIO = 0.08;
-/** 누운 화면: 사람은 왼쪽 아래에 앉고 별은 그 오른쪽에 뜬다. 위는 HUD 바로 아래부터, 아래는 끝까지 쓴다 */
-const WIDE_TOP = 76,
+/** 누운 화면: 사람은 왼쪽 아래에 앉고 별은 그 오른쪽에 뜬다. 위는 HUD 바로 아래부터, 아래는 난간 위까지 쓴다 */
+const WIDE_TOP = 62,
   WIDE_LEFT_RATIO = 0.37,
   WIDE_RIGHT_RATIO = 0.04,
   WIDE_BOTTOM = 16;
+/** 별은 난간 윗선에서 이만큼(px)은 위에 뜬다 */
+const RAIL_CLEAR = 6;
 /** 긋는 자리는 짧은 변의 이 배까지만 길어진다 — 눕힌 폰에서 별이 양 끝으로 흩어지지 않게 */
 const LONGEST = { w: 1.8, h: 1.3 };
 
 /** 세로 화면의 본보기 자리(390×844 에서 나오는 값) — 판정 테스트와 손 모형이 쓴다 */
 export const PHONE_ARENA: Arena = { w: 1, h: 1.18 };
 
-/** 화면 크기에 맞춰 긋는 자리를 잡는다 */
-export function fitSky(width: number, height: number): Fit {
+/** 화면 크기에 맞춰 긋는 자리를 잡는다. rail: 난간 윗선의 화면 높이(px) — 긋는 자리는 그 위의 하늘에만 놓인다 */
+export function fitSky(width: number, height: number, rail = height): Fit {
   const isWide = width > height,
     edge = width * SIDE_RATIO,
     side = isWide ? width * WIDE_LEFT_RATIO : edge,
@@ -47,7 +49,9 @@ export function fitSky(width: number, height: number): Fit {
     high = height * TOP_RATIO,
     upright = Math.max(TOP_MIN, high),
     top = isWide ? WIDE_TOP : upright,
-    bottom = isWide ? height - WIDE_BOTTOM : height * BOTTOM_RATIO;
+    low = isWide ? height - WIDE_BOTTOM : height * BOTTOM_RATIO,
+    sill = rail - RAIL_CLEAR,
+    bottom = Math.min(low, sill);
   const spanW = width - side - far,
     spanH = bottom - top,
     roomW = Math.max(1, spanW),

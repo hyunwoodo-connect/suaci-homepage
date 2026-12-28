@@ -17,7 +17,7 @@ const RING_SIZE = 58;
 const HAND = { w: 60, h: 75, tipX: 22, tipY: 5 };
 const HAND_ICON = `<svg viewBox="0 0 48 60" width="${HAND.w}" height="${HAND.h}" aria-hidden="true"><path d="M18 4c3 0 5 2 5 5v17l2-.5c2-2 6-1.5 7 1 2.5-1.500 6-.5 7 2 3-.5 5.5 1.5 5.5 5v10c0 9-6 15-15 15h-3c-6 0-9-3-12-8L7 37c-2-3.5 2.5-7 5.5-4l.5.5V9c0-3 2-5 5-5z" fill="${LIME}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></svg>`;
 /** 한마디의 자리: 세로 화면은 앉은 사람의 머리 왼쪽(화면 높이의 이 비율만큼 아래에서 띄운다), 눕힌 화면은 왼쪽 위 */
-const WORD_UP = 0.335,
+const WORD_UP = 0.352,
   WORD_WIDE_TOP = 64,
   WORD_EDGE = 12;
 
@@ -30,6 +30,8 @@ export class Hud {
   private readonly ring: HTMLElement;
   private hush: ReturnType<typeof setTimeout> | null = null;
   private isTipOn = true;
+  private done = "";
+  private gauge = "";
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
     this.frame = new GameFrame(parent, TIP, isMuted, on);
@@ -81,7 +83,19 @@ export class Hud {
 
   /** 그린 별자리의 수. goal 이 null 이면(계속 놀 때) 수만 보인다 */
   setDone(done: number, goal: number | null) {
-    this.count.textContent = goal === null ? `별자리 ${done}` : `별자리 ${done}/${goal}`;
+    this.done = goal === null ? `별자리 ${done}` : `별자리 ${done}/${goal}`;
+    this.write();
+  }
+
+  /** 유성 게이지: full 칸 가운데 filled 칸이 찼다 */
+  setGauge(filled: number, full: number) {
+    const empty = full - filled;
+    this.gauge = "★".repeat(filled) + "☆".repeat(empty);
+    this.write();
+  }
+
+  private write() {
+    this.count.textContent = `${this.done} ${this.gauge}`;
   }
 
   /** 화면 크기에 맞춰 한마디와 시작 안내의 자리를 잡는다 — 사람을 덮지 않는 한 자리를 같이 쓴다 */

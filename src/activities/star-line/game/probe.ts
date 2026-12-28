@@ -16,14 +16,18 @@ export interface Snapshot {
   stunMs: number;
   /** 별에 닿았다고 치는 거리(px) */
   hit: number;
-  /** isNext: 지금 눈에 띄게 켜져 있나(비추고 꺼진 별은 false 다 — 손이 기억해야 한다) */
-  stars: (Point & { isLit: boolean; isNext: boolean; isTip: boolean; isHidden: boolean })[];
-  planes: Point[];
-  clouds: (Point & { rx: number; ry: number })[];
-  comet: Point | null;
-  /** 이 별자리에서 다음 별을 몇 개씩 잠깐 비춰 주나(0 이면 내내 켜져 있다), 거듭 놓쳐서 내내 짚어 주는 중인가 */
-  peek: number;
-  isGuided: boolean;
+  /** isNext: 이을 별(늘 켜져 있다) · isSoon: 그다음 별(희미하게 미리 보인다) */
+  stars: (Point & { isLit: boolean; isNext: boolean; isSoon: boolean; isTip: boolean })[];
+  /** 지나가는 것: 끊는 반지름(px), 지금 자리(쉬는 중이면 null), 0.1초마다 6초 뒤까지의 자리 */
+  passers: { kind: string; r: number; at: Point | null; ahead: (Point | null)[] }[];
+  /** 이을 별의 밝기(1 → 0), 유성 게이지, 놓친 수·끊긴 수·반짝한 수 */
+  glow: number;
+  gauge: number;
+  slips: number;
+  cuts: number;
+  sparks: number;
+  /** 난간 윗선의 화면 높이(px) — 별은 모두 이보다 위에 있어야 한다 */
+  rail: number;
   /** 지팡이 끝의 별 */
   wand: Point | null;
   /** 시계(초). 아직 안 켜졌으면 null */

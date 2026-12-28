@@ -10,7 +10,7 @@ import { recordLine, recordText } from "@/lib/game-labels";
 import type { PropKey } from "./assets";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import type { CatAct } from "./cat";
-import { Cat } from "./cat";
+import { Cat, LEAP_HIT, LEAP_SECONDS } from "./cat";
 import { Heavens } from "./heavens";
 import type { HeroAct, HeroAim } from "./hero";
 import { Hero } from "./hero";
@@ -20,48 +20,41 @@ import { openProbe } from "./probe";
 import { Roof } from "./roof";
 import type { Round, RoundEvent } from "./round";
 import {
-  BRIGHT_STREAK,
+  GAUGE_FULL,
   GOAL,
-  GUIDE_SLIPS,
   HIT,
-  PEEK_STEP_MS,
-  cometAt,
   drag,
-  isGuided,
+  glow,
   isStunned,
   lift,
   litStars,
-  markedStars,
   needsHelp,
   press,
+  previewStar,
   resizeArena,
   startRound,
+  targetStar,
   tick,
   tipStar,
 } from "./round";
-import type { Cloud } from "./sky";
-import { cloudAt, isHidden, planeAt, starAt } from "./sky";
+import { passerAt, starAt } from "./sky";
 import { Stage } from "./stage";
 import type { Fit, Point } from "./view";
 import { fitSky, toScreen, toSky } from "./view";
 import {
-  BRIGHT_WORD,
-  CLOUD_WORD,
-  COMET_WORD,
-  COST_WORD,
   DASH_WORD,
-  DRIFT_WORD,
   DROP_WORD,
+  FIRST_CUT_WORD,
   FIRST_WORD,
-  GUIDE_WORD,
   NUDGE_WORD,
-  PLANE_WORD,
-  RESUME_WORD,
-  SHOWER_WORD,
+  SPARK_WORD,
+  STAGE_WORDS,
   SWAT_WORD,
   TIP_WORD,
+  cutWord,
   farewell,
   namedWord,
+  roundNote,
   slipWord,
 } from "./words";
 
@@ -81,33 +74,26 @@ const LIE_AFTER = 0.55,
 const SKIP_AFTER = 0.8;
 /** 끝 화면이 번져 나오는 자리(화면 높이의 %) */
 const ENDING_FROM = 30;
-/** 별자리가 뜨고 지팡이를 번쩍 드는 시간(초), 별똥별을 잡고 고양이가 신난 시간(초), 고양이가 별을 치는 시간(초) */
+/** 별자리가 뜨고 지팡이를 번쩍 드는 시간(초), 고양이가 신난 시간(초), 선이 끊겨 지팡이를 움켜쥐는 시간(초) */
 const CHEER_SECONDS = 0.6,
   HAPPY_SECONDS = 0.9,
-  SWAT_SECONDS = 0.9;
+  CLUTCH_SECONDS = 0.55;
 /** 달의 자리(화면의 비율, 왼쪽 위가 0)와 지름(짧은 변의 비율): 세로 화면 · 눕힌 화면 */
-const MOON_TALL = { x: 0.78, y: 0.215, size: 0.17 },
-  MOON_WIDE = { x: 0.35, y: 0.33, size: 0.17 },
-  MOON_REST = { x: 0.73, y: 0.14, size: 0.14 },
-  MOON_REST_WIDE = { x: 0.1, y: 0.45, size: 0.17 };
+const MOON_TALL = { x: 0.88, y: 0.105, size: 0.13 },
+  MOON_WIDE = { x: 0.3, y: 0.3, size: 0.17 },
+  MOON_REST = { x: 0.8, y: 0.1, size: 0.14 },
+  MOON_REST_WIDE = { x: 0.08, y: 0.3, size: 0.17 };
 /** 먼 별로 치는 거리(짧은 변의 비율) — 여기까지 뻗으면 엉덩이를 다 든다 */
 const FAR_REACH = 0.95;
 /** 손 모양이 긋는 법을 보여 주는 한 바퀴(초)와 그 안의 때(0..1): 누른다 · 다 그었다 */
 const DEMO_SECONDS = 1.9,
   DEMO_PRESS = 0.18,
   DEMO_DONE = 0.78;
+/** 읽기 창이 지나가는 것의 앞날을 내다봐 주는 때(ms 뒤) — 대신 하는 손이 틈을 읽는 데 쓴다 */
+const AHEAD_MS: readonly number[] = Array.from({ length: 60 }, (_, index) => (index + 1) * 100);
 /** 선을 이었을 때·손을 놓쳤을 때의 떨림(ms) */
 const BUZZ_LINK = 8,
   BUZZ_SLIP = 40;
-/** 굴곡이 바뀌는 별자리(몇 번째인가)에 하는 말 */
-const STAGE_WORDS: Readonly<Record<number, string>> = {
-  2: COST_WORD,
-  3: PLANE_WORD,
-  4: CLOUD_WORD,
-  5: DRIFT_WORD,
-  7: SHOWER_WORD,
-};
-
 /** 별 보러 갈래 */
 export class Game {
   private readonly stage: Stage;
@@ -136,11 +122,11 @@ export class Game {
   /** 지팡이 번쩍·고양이의 신남·고양이의 장난이 남은 시간(초) */
   private cheerLeft = 0;
   private happyLeft = 0;
-  private swatLeft = 0;
+  private clutchLeft = 0;
+  /** 고양이가 이번 별자리에서 이미 뛰었나 */
+  private hasLeapt = false;
   /** 시연하는 손 그림이 누르고 있는 자리(화면 px). 시연이 없으면 null */
   private ghost: Point | null = null;
-  /** 비춰 주는 소리: 어느 묶음에서 몇 개까지 울렸나 */
-  private peekHeard = { at: -1, count: 0 };
   /** 이번에 걸린 시간과 그전까지의 내 최고(초) */
   private record: { seconds: number; before: number | undefined } = {
     seconds: 0,
@@ -155,6 +141,7 @@ export class Game {
   private last = 0;
   private stopped = false;
   private readonly spot = new THREE.Vector3();
+  private readonly leapSpot = new THREE.Vector3();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -163,7 +150,10 @@ export class Game {
     this.stage = new Stage(canvas);
     this.stage.scene.add(this.roof.root, this.cat.root);
     this.stage.sky.add(this.heavens.root);
-    this.fit = fitSky(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
+    const width = canvas.clientWidth || innerWidth,
+      height = canvas.clientHeight || innerHeight;
+    const rail = this.stage.railY();
+    this.fit = fitSky(width, height, rail);
     const seed = newSeed();
     this.round = startRound(GOAL, seed, this.fit.arena);
     const parent = canvas.parentElement ?? document.body;
@@ -172,6 +162,7 @@ export class Game {
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
     this.hud.setDone(0, GOAL);
+    this.hud.setGauge(0, GAUGE_FULL);
     this.hud.frame.setClock(0);
     canvas.style.touchAction = "none";
     canvas.addEventListener("pointerdown", this.onDown);
@@ -272,7 +263,8 @@ export class Game {
     this.finger = null;
     this.cheerLeft = 0;
     this.happyLeft = 0;
-    this.swatLeft = 0;
+    this.clutchLeft = 0;
+    this.hasLeapt = false;
     this.ghost = null;
     this.wonFor = null;
     this.isEndingShown = false;
@@ -280,6 +272,7 @@ export class Game {
     this.heavens.clear();
     this.heavens.rise();
     this.hud.setDone(0, goal);
+    this.hud.setGauge(0, GAUGE_FULL);
   }
 
   private resize() {
@@ -287,11 +280,13 @@ export class Game {
       width = canvas.clientWidth || innerWidth,
       height = canvas.clientHeight || innerHeight;
     this.stage.resize();
-    this.fit = fitSky(width, height);
+    const rail = this.stage.railY();
+    this.fit = fitSky(width, height, rail);
     this.heavens.resize(width, height);
     this.hud.layout(width, height);
     this.hangMoon();
     this.hero?.face(width > height);
+    this.cat.face(width > height);
     resizeArena(this.round, this.fit.arena);
     if (this.hero) this.stage.render();
   }
@@ -370,8 +365,7 @@ export class Game {
     if (this.pointer === null) return;
     this.pointer = null;
     this.finger = null;
-    const now = this.now(),
-      events = lift(this.round, now);
+    const events = lift(this.round);
     this.react(events);
   }
 
@@ -386,15 +380,17 @@ export class Game {
       now = this.now();
     if (event.type === "link") {
       const at = this.starSpot(event.star),
-        lively = Math.min(event.streak, 8);
+        lively = event.isBright ? 4 + event.gauge : 1;
       heavens.pop(event.star, at, lively);
       hero?.nod();
-      const pitch = 1 + lively * 0.07;
+      if (event.node > 0) hero?.swing();
+      const pitch = event.isBright ? 1.15 + event.gauge * 0.1 : 0.9;
       sounds.play("link", pitch);
       navigator.vibrate?.(BUZZ_LINK);
+      hud.setGauge(event.gauge, GAUGE_FULL);
       if (event.node === 0) this.begin();
-      if (event.streak === BRIGHT_STREAK) {
-        hud.say(BRIGHT_WORD);
+      if (event.isBright) {
+        hud.say(SPARK_WORD);
         sounds.play("bright");
       }
     }
@@ -403,14 +399,29 @@ export class Game {
       this.stunTotal = Math.max(1, stunned);
       this.finger = null;
       heavens.wince();
-      if (event.star !== null) heavens.frown(event.star);
+      heavens.frown(event.star);
       hero?.startle();
       this.stage.bump(0.7);
-      // 두 번째로 놓치면 이 별자리는 짚어 준다고 알린다
-      const isHelped = isGuided(round) && round.missesHere === GUIDE_SLIPS,
-        word = isHelped ? GUIDE_WORD : slipWord(event.why, Math.random);
+      const word = slipWord(Math.random);
       hud.say(word);
+      hud.setGauge(0, GAUGE_FULL);
       sounds.play("slip");
+      navigator.vibrate?.(BUZZ_SLIP);
+    }
+    if (event.type === "cut") {
+      const stunned = round.stunUntil - now;
+      this.stunTotal = Math.max(1, stunned);
+      this.finger = null;
+      this.pointer = null;
+      heavens.wince();
+      const at = toScreen(fit, event.at),
+        word = event.isFree ? FIRST_CUT_WORD : cutWord(event.by);
+      heavens.flash(at);
+      this.clutchLeft = CLUTCH_SECONDS;
+      this.stage.bump(0.5);
+      hud.say(word);
+      hud.setGauge(round.gauge, GAUGE_FULL);
+      sounds.play("slip", 1.25);
       navigator.vibrate?.(BUZZ_SLIP);
     }
     if (event.type === "nudge") {
@@ -421,31 +432,24 @@ export class Game {
       const from = this.wandSpot(hero);
       heavens.flash(from);
       hud.say(DASH_WORD);
+      hud.setGauge(GAUGE_FULL, GAUGE_FULL);
       sounds.play("comet", 1.2);
+      this.happyLeft = HAPPY_SECONDS;
     }
     if (event.type === "swat") {
       const at = this.starSpot(event.star);
-      heavens.pop(event.star, at, 3);
+      heavens.pop(event.star, at, 6);
       hud.say(SWAT_WORD);
       sounds.play("drop", 1.4);
-      this.swatLeft = SWAT_SECONDS;
     }
     if (event.type === "drop") {
-      const word = event.isUndone ? DROP_WORD : RESUME_WORD;
-      hud.say(word);
+      hud.say(DROP_WORD);
       sounds.play("drop");
     }
     if (event.type === "refuse" && event.why !== "stun") {
       const word = event.why === "first" ? FIRST_WORD : TIP_WORD;
       hud.say(word);
       sounds.play("drop", 0.8);
-    }
-    if (event.type === "comet") {
-      const at = toScreen(fit, event.at);
-      heavens.flash(at);
-      hud.say(COMET_WORD);
-      sounds.play("comet");
-      this.happyLeft = HAPPY_SECONDS;
     }
     if (event.type === "named") {
       const slot = round.done - 1;
@@ -461,6 +465,7 @@ export class Game {
     }
     if (event.type === "next") {
       heavens.rise();
+      this.hasLeapt = false;
       const word = this.isGoalOn ? STAGE_WORDS[round.done] : undefined;
       if (word) hud.say(word);
     }
@@ -495,9 +500,12 @@ export class Game {
     if (!this.isEndingShown && wonFor > ENDING_AFTER) {
       this.isEndingShown = true;
       const { seconds, before } = this.record;
-      const note = farewell(seconds, this.round.slips),
+      const { slips, cutsBy, sparks } = this.round,
+        note = farewell(seconds, slips),
         title = recordText(seconds),
-        extra = recordLine(seconds, before) ?? "";
+        // 그 판의 한 줄(무엇에 몇 번 끊겼나)을 내 최고와 견준 줄 옆에 싣는다
+        lines = [recordLine(seconds, before), roundNote(cutsBy, sparks)],
+        extra = lines.filter(Boolean).join(" · ");
       this.hud.quiet();
       this.hud.frame.showEnding(note, title, ENDING_FROM, extra);
     }
@@ -537,14 +545,14 @@ export class Game {
     }
     this.cheerLeft -= dt;
     this.happyLeft -= dt;
-    this.swatLeft -= dt;
+    this.clutchLeft -= dt;
+    this.leapCat(now);
     const wonFor = this.wonFor ?? 0,
       isLying = wonFor > LIE_AFTER,
       isHurt = isStunned(round, now);
     this.stage.update(dt, isLying);
     this.hangMoon();
     this.showHints(now, isHurt);
-    this.hearPeek(now);
     // 사람: 긋는 손가락을(시연 중에는 손 그림을), 안 긋는 동안에는 이을 별을 지팡이로 짚는다
     const pointed = this.pointedAt(),
       isDrawing = round.isHeld || this.ghost !== null;
@@ -552,11 +560,13 @@ export class Game {
       ? "sleep"
       : this.cheerLeft > 0
         ? "cheer"
-        : isHurt
-          ? "ouch"
-          : isDrawing
-            ? "draw"
-            : "wait";
+        : this.clutchLeft > 0
+          ? "clutch"
+          : isHurt
+            ? "ouch"
+            : isDrawing
+              ? "draw"
+              : "wait";
     const aim = pointed ? this.aimOf(pointed, hero) : null;
     hero.update({ dt, act, aim });
     // 하늘: 빛줄기는 지팡이 끝에서 손가락 자리로 간다
@@ -572,10 +582,11 @@ export class Game {
       wand,
       isEnding: isLying,
     });
-    this.roof.update(dt);
-    // 고양이: 별똥별이 지나가는 동안 앞발을 휘젓는다
-    const flying = cometAt(round, now),
-      watched = flying ? toScreen(fit, flying) : pointed,
+    this.roof.update(dt, isLying);
+    // 고양이: 지나가는 것을 눈으로 따라간다
+    const [passer] = round.sky.passers,
+      passing = passer ? passerAt(passer, now) : null,
+      watched = passing ? toScreen(fit, passing) : pointed,
       look = watched ? (watched.x / this.canvas.clientWidth) * 2 - 1 : 0;
     const mood: CatAct = isLying
       ? "sleep"
@@ -583,10 +594,24 @@ export class Game {
         ? "flinch"
         : this.happyLeft > 0
           ? "happy"
-          : flying || this.swatLeft > 0
-            ? "swat"
-            : "watch";
+          : "watch";
     this.cat.update({ dt, act: mood, look });
+  }
+
+  // 고양이가 별을 칠 때가 다가오면 난간에서 그 별로 뛰어오른다(앞발이 닿는 순간에 별이 밀려난다)
+  private leapCat(now: number) {
+    const { round } = this,
+      { swatAt } = round;
+    if (swatAt === null || this.hasLeapt || round.swatNode < round.reached) return;
+    if (now < swatAt - LEAP_SECONDS * LEAP_HIT * 1000) return;
+    this.hasLeapt = true;
+    const star = round.sky.path[round.swatNode],
+      at = this.starSpot(star),
+      below = { x: at.x, y: at.y + this.fit.unit * 0.09 };
+    this.stage.toSky(below.x, below.y, this.leapSpot);
+    this.stage.sky.localToWorld(this.leapSpot);
+    this.cat.leap(this.leapSpot);
+    this.happyLeft = 0;
   }
 
   // 어깨에서 화면의 그 자리까지: 지팡이를 든 팔이 그리로 뻗는다
@@ -609,23 +634,6 @@ export class Game {
     return { x: spot.x + canvas.clientWidth / 2, y: canvas.clientHeight / 2 - spot.y };
   }
 
-  // 별이 하나씩 비칠 때마다 한 음씩 올라가는 소리를 낸다
-  private hearPeek(now: number) {
-    const { round, peekHeard } = this,
-      since = now - round.peekAt;
-    if (round.phase !== "draw" || round.sky.stage.peek === 0 || isGuided(round) || since < 0)
-      return;
-    if (peekHeard.at !== round.peekAt) this.peekHeard = { at: round.peekAt, count: 0 };
-    const steps = since / PEEK_STEP_MS,
-      started = Math.floor(steps) + 1,
-      count = Math.min(round.peekCount, started),
-      heard = this.peekHeard;
-    if (count <= heard.count) return;
-    heard.count = count;
-    const pitch = 0.5 + count * 0.12;
-    this.sounds.play("link", pitch);
-  }
-
   // 지팡이가 짚을 화면의 자리: 긋는 손가락(시연 중에는 손 그림), 아니면 손끝이 걸린 별이나 첫 별
   private pointedAt(): Point | null {
     const { round } = this;
@@ -639,25 +647,23 @@ export class Game {
   // 긋는 법을 보여 주는 손 모양과, 못 잡는 동안의 고리
   private showHints(now: number, isHurt: boolean) {
     const { round, hud } = this,
-      tip = tipStar(round),
-      [marked] = markedStars(round, now),
-      target = tip === null ? round.sky.path[1] : marked;
+      tip = tipStar(round);
     this.ghost = null;
     const tipAt = tip === null ? null : this.starSpot(tip);
     const left = (round.stunUntil - now) / this.stunTotal;
     const ringAt = isHurt ? tipAt : null;
     hud.showStun(ringAt, left);
-    // 아직 한 번도 안 그어 본 손에게, 그리고 한참 못 나아간 손에게
+    // 아직 한 번도 안 그어 본 손에게, 그리고 한참 못 나아간 손에게: 숨 쉬는 별을 누르고 다음 별까지 끄는 것만 되풀이한다
     const isNew = round.done === 0 && round.reached < 2 && !round.isHeld,
-      isLost = needsHelp(round, now);
+      isLost = needsHelp(round, now),
+      from = tip ?? round.sky.path[0],
+      to = tip === null ? previewStar(round) : targetStar(round);
     if (round.phase !== "draw" || isHurt || (!isNew && !isLost) || this.pointer !== null) {
       hud.showHand(null);
       return;
     }
-    const from = tip ?? round.sky.path[0],
-      to = target ?? from,
-      a = this.starSpot(from),
-      b = this.starSpot(to);
+    const a = this.starSpot(from),
+      b = this.starSpot(to ?? from);
     const lap = (this.time % DEMO_SECONDS) / DEMO_SECONDS,
       along = (lap - DEMO_PRESS) / (DEMO_DONE - DEMO_PRESS),
       ahead = Math.max(0, along),
@@ -666,7 +672,7 @@ export class Game {
       at = { x: a.x + (b.x - a.x) * smooth, y: a.y + (b.y - a.y) * smooth },
       isDown = lap > DEMO_PRESS;
     hud.showHand(at, isDown);
-    // 누른 손 그림을 지팡이가 따라가며 빛줄기와 선이 같이 그려진다
+    // 누른 손 그림에서 선이 늘어나는 것만 보여 준다(지팡이의 빛줄기는 시연에 끼지 않는다)
     if (isDown) this.ghost = at;
   }
 
@@ -683,11 +689,14 @@ export class Game {
       now = this.now(),
       { sky } = round,
       lit = litStars(round),
-      marked = markedStars(round, now),
+      next = targetStar(round),
+      soon = previewStar(round),
       tip = tipStar(round),
-      flying = cometAt(round, now),
       stunLeft = round.stunUntil - now;
-    const cloudSpot = (cloud: Cloud) => toScreen(fit, cloudAt(cloud, sky.arena, now));
+    const spotAt = (passer: (typeof sky.passers)[number], when: number) => {
+      const at = passerAt(passer, when);
+      return at ? toScreen(fit, at) : null;
+    };
     return {
       phase: this.wonFor === null ? round.phase : "cleared",
       done: round.done,
@@ -700,19 +709,22 @@ export class Game {
       stars: sky.stars.map((_, i) => ({
         ...this.starSpot(i),
         isLit: lit[i],
-        isNext: marked.includes(i),
+        isNext: i === next,
+        isSoon: i === soon,
         isTip: i === tip,
-        isHidden: isHidden(sky, i, now),
       })),
-      planes: sky.planes.map((plane) => toScreen(fit, planeAt(plane, now))),
-      clouds: sky.clouds.map((cloud) => ({
-        ...cloudSpot(cloud),
-        rx: cloud.rx * fit.unit,
-        ry: cloud.ry * fit.unit,
+      passers: sky.passers.map((passer) => ({
+        kind: passer.kind,
+        r: passer.r * fit.unit,
+        at: spotAt(passer, now),
+        ahead: AHEAD_MS.map((later) => spotAt(passer, now + later)),
       })),
-      comet: flying ? toScreen(fit, flying) : null,
-      peek: sky.stage.peek,
-      isGuided: isGuided(round),
+      glow: glow(round, now),
+      gauge: round.gauge,
+      slips: round.slips,
+      cuts: round.cuts,
+      sparks: round.sparks,
+      rail: this.stage.railY(),
       wand: this.hero ? this.wandSpot(this.hero) : null,
       seconds: this.startedAt === null ? null : (performance.now() - this.startedAt) / 1000,
     };

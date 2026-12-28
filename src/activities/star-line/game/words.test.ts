@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { seeded } from "./rng";
-import { farewell, namedWord, slipWord } from "./words";
+import { cutWord, farewell, namedWord, roundNote, slipWord } from "./words";
 
 describe("words", () => {
   it("namedWord: 한 번에 그렸으면 그렇다고 말한다", () => {
@@ -15,7 +15,13 @@ describe("words", () => {
     expect(farewell(90, 0)).toContain("한 번도 안 놓쳤어");
   });
 
-  it("slipWord: 까닭에 맞는 말을 한다", () => {
-    expect(slipWord("plane", seeded(1))).toContain("비행기");
+  it("cutWord: 무엇에 끊겼는지 말한다", () => {
+    expect(cutWord("whale")).toContain("고래");
+    expect(slipWord(seeded(1)).length).toBeGreaterThan(0);
+  });
+
+  it("roundNote: 가장 많이 끊은 것을 싣는다. 안 끊겼으면 그렇다고", () => {
+    expect(roundNote({ plane: 1, whale: 2 }, 9)).toBe("고래한테 2번 끊김 · 반짝 9번");
+    expect(roundNote({}, 12)).toBe("한 번도 안 끊김 · 반짝 12번");
   });
 });

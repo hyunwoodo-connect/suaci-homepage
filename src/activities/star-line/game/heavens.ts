@@ -5,6 +5,8 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import {
   BLUSH,
+  CLOUD,
+  CLOUD_SHADE,
   COMET,
   EYE,
   LINE,
@@ -19,9 +21,9 @@ import {
   STAR_NEXT,
 } from "./palette";
 import type { Round } from "./round";
-import { COMET_MS, cometAt, isBright, isStunned, litStars, markedStars, tipStar } from "./round";
-import type { Sky } from "./sky";
-import { cloudAt, planeAt, starAt } from "./sky";
+import { glow, isStunned, litStars, previewStar, targetStar, tipStar } from "./round";
+import type { Passer, Sky } from "./sky";
+import { WARN_MS, passerAt, passerDue, starAt } from "./sky";
 import { disposeModel, fitModel, glowModel } from "./models";
 import { Solid, drawTexture, toyMaterial } from "./solid";
 import { buildToy } from "./toys";
@@ -29,7 +31,7 @@ import type { Fit, Point } from "./view";
 import { gap, toScreen } from "./view";
 
 // 하늘에 뜬 것들: 눈 달린 통통한 별, 이은 선, 지팡이 끝에서 손가락 자리로 가는 빛줄기, 손끝 별에서 늘어나는 선,
-// 비행기, 구름, 별똥별, 다 그린 별자리의 장난감.
+// 지나가는 것들(구름고래·비행기·구름·풍선·별똥별), 다 그린 별자리의 장난감.
 // 모두 카메라에 매단 겹(stage.sky)에 화면의 px 자리로 놓는다. 판정(round)이 말한 자리와 상태를 그대로 그릴 뿐 스스로 정하지 않는다
 
 /** 한 프레임에 그릴 것 */
@@ -40,7 +42,7 @@ export interface HeavensFrame {
   fit: Fit;
   /** 긋는 손가락(화면 px). 누르고 있지 않으면 null — 시연 중에는 손 그림의 자리 */
   finger: Point | null;
-  /** finger 가 시연하는 손 그림의 것인가(빛줄기를 흐리게 그린다) */
+  /** finger 가 시연하는 손 그림의 것인가(지팡이의 빛줄기를 그리지 않는다) */
   isGhost: boolean;
   /** 지팡이 끝의 별(화면 px). 빛줄기가 여기서 나간다 */
   wand: Point | null;
@@ -55,15 +57,20 @@ const STAR_SIZE = 0.082,
   BEAM_THICK = 0.013,
   BEAM_SPOT = 0.06,
   PLANE_SIZE = 0.075,
-  COMET_SIZE = 0.05;
-/** 구름고래: 가리는 폭(구름 반지름의 배)과 옆을 보게 돌린 각 */
-const CLOUD_SPAN = 2,
-  WHALE_TURN = Math.PI / 2;
-/** 한 번에 뜨는 별·선·비행기·구름의 최대 수 */
+  COMET_SIZE = 0.055,
+  WARN_THICK = 0.012;
+/** 지나가는 것의 크기(끊는 반지름의 배): 구름고래의 길이 · 구름 · 풍선 */
+const WHALE_SPAN = 3,
+  CLOUD_SPAN = 1.05,
+  BALLOON_SPAN = 0.95;
+/** 구름고래를 옆을 보게 돌린 각 */
+const WHALE_TURN = Math.PI / 2;
+/** 한 번에 뜨는 별·선·지나가는 것(종류마다)의 최대 수 */
 const STARS = 9,
   LINES = 12,
-  PLANES = 3,
-  CLOUDS = 2;
+  FLEET = 3;
+/** 세로 화면의 윗줄이 차지하는 폭(화면 폭의 비율) */
+const ROW_SPAN = 0.78;
 /** 누운 화면의 윗줄: 왼쪽 단추를 비킨 자리 · 가운데 알림을 비킬 폭 · 높이(px) */
 const WIDE_ROW = { left: 68, right: 96, y: 36 };
 /** 가루의 수와 사는 시간(초) */
@@ -81,7 +88,9 @@ const TOY_POP = 0.26,
 const SLOTS = 8;
 /** 겹 안에서 앞뒤로 놓는 순서(px, 카메라 쪽이 +) */
 const DEPTH = { line: -6, star: 0, toy: 12, plane: 20, cloud: 30, comet: 36, beam: 38, spark: 40 };
-/** 비행기는 화면 위쪽의 이 띠(px, HUD 가 있는 곳) 안에서는 그리지 않는다 */
+/** 이을 별은 지나가는 것보다 앞에 뜬다(가려서 못 보면 억울하다) */
+const DEPTH_NEXT = 34;
+/** 지나가는 것은 화면 위쪽의 이 띠(px, HUD 가 있는 곳) 안에서는 그리지 않는다 */
 const HUD_BAND = 64;
 
 /** 하늘에 뜬 것들 */
@@ -122,8 +131,19 @@ export class Heavens {
   private readonly grown: number[] = [];
   private readonly rubber: THREE.Mesh;
   private readonly planes: PlaneToy[] = [];
-  private readonly clouds: THREE.Group[] = [];
-  private readonly comet: THREE.Group;
+  private readonly whales: THREE.Group[] = [];
+  private readonly puffs: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
+  private readonly balloons: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
+  private readonly meteors: THREE.Group[] = [];
+  /** 별똥별이 곧 지나갈 길을 미리 비추는 줄 */
+  private readonly warns: THREE.Mesh[] = [];
+  private readonly warnLook = new THREE.MeshBasicMaterial({
+    color: COMET,
+    transparent: true,
+    opacity: 0.3,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
   private readonly cometLook: THREE.Material[] = [];
   private readonly sparks: Sparks;
   private badges: Badge[] = [];
@@ -160,25 +180,32 @@ export class Heavens {
       light.renderOrder = 5;
     }
     this.root.add(this.rubber, this.beam, this.spot);
-    for (let i = 0; i < PLANES; i += 1) {
-      const plane = new PlaneToy();
+    for (let i = 0; i < FLEET; i += 1) {
+      const plane = new PlaneToy(),
+        puff = buildPuff(),
+        balloon = buildBalloon(),
+        meteor = this.buildComet(),
+        warn = new THREE.Mesh(this.rodShape, this.warnLook);
       this.planes.push(plane);
-      this.root.add(plane.root);
+      this.puffs.push(puff);
+      this.balloons.push(balloon);
+      this.meteors.push(meteor);
+      this.warns.push(warn);
+      this.root.add(plane.root, puff, balloon, meteor, warn);
     }
-    this.comet = this.buildComet();
     this.sparks = new Sparks();
-    this.root.add(this.comet, this.sparks.points);
+    this.root.add(this.sparks.points);
   }
 
-  /** 받은 구름고래 모델로 구름을 만든다(같은 모델을 나눠 쓴다) */
+  /** 받은 구름고래 모델을 하늘에 띄울 수 있게 둔다(같은 모델을 나눠 쓴다) */
   useCloud(scene: THREE.Object3D) {
     const first = fitModel(scene, 1, "center");
     glowModel(first, 0.35);
-    for (let i = 0; i < CLOUDS; i += 1) {
-      const cloud = i === 0 ? first : first.clone();
-      cloud.visible = false;
-      this.clouds.push(cloud);
-      this.root.add(cloud);
+    for (let i = 0; i < FLEET; i += 1) {
+      const whale = i === 0 ? first : first.clone();
+      whale.visible = false;
+      this.whales.push(whale);
+      this.root.add(whale);
     }
   }
 
@@ -205,7 +232,7 @@ export class Heavens {
     this.stars[star]?.frown();
   }
 
-  /** 별똥별을 잡았다: 가루가 크게 난다 */
+  /** 유성이 나갔다 · 선이 끊겼다: 그 자리에서 가루가 크게 난다 */
   flash(at: Point) {
     this.sparks.burst(at, 22, this.width, this.height);
   }
@@ -264,13 +291,17 @@ export class Heavens {
     this.clear();
     for (const star of this.stars) star.dispose();
     for (const plane of this.planes) plane.dispose();
-    for (const cloud of this.clouds) disposeModel(cloud);
+    for (const whale of this.whales) disposeModel(whale);
+    for (const toy of [...this.puffs, ...this.balloons]) {
+      toy.geometry.dispose();
+      toy.material.dispose();
+    }
     this.sparks.dispose();
     const shapes = [this.starShape, this.faceShape, this.rodShape, this.haloShape];
     for (const shape of shapes) shape.dispose();
     this.haloMap.dispose();
     const looks = [this.faceLook, this.lineLook, this.rubberLook, this.dotLook, this.beamLook];
-    looks.push(this.spotLook);
+    looks.push(this.spotLook, this.warnLook);
     for (const look of [...looks, ...this.cometLook]) look.dispose();
   }
 
@@ -288,8 +319,10 @@ export class Heavens {
   private showStars({ round, now, fit }: HeavensFrame, isLive: boolean) {
     const { sky } = round,
       lit = litStars(round),
-      marked = markedStars(round, now),
+      next = targetStar(round),
+      soon = previewStar(round),
       tip = tipStar(round),
+      heat = glow(round, now),
       isHurt = isStunned(round, now),
       size = fit.unit * STAR_SIZE;
     this.stars.forEach((star, i) => {
@@ -298,19 +331,19 @@ export class Heavens {
       if (!isShown) return;
       const spot = starAt(sky, i, now),
         at = toScreen(fit, spot);
-      // 비치는 별은 구름고래 앞으로 나와서 비친다(가려서 못 보면 억울하다)
-      const isMarked = marked.includes(i),
-        depth = isMarked && sky.stage.peek > 0 ? DEPTH.comet : DEPTH.star;
+      const isNext = i === next,
+        depth = isNext ? DEPTH_NEXT : DEPTH.star;
       this.place(at, depth, star.root.position);
+      // 이을 별이 이미 이은 별이면(되돌아가는 길) 그 별이 다시 숨 쉰다
       const born = (this.sinceSky - i * 0.04) / 0.24,
-        mood: StarMood = lit[i] ? "lit" : isMarked ? "next" : "idle";
+        mood: StarMood = isNext ? "next" : lit[i] ? "lit" : i === soon ? "soon" : "idle";
       star.show({
         mood,
         size,
         time: this.time + i * 0.7,
         born: REDUCED_MOTION ? 1 : THREE.MathUtils.clamp(born, 0, 1),
         isTip: i === tip,
-        isBright: isBright(round),
+        heat: isNext ? heat : 0,
         isHurt,
         flinch: this.flinch,
       });
@@ -339,7 +372,8 @@ export class Heavens {
     const tip = tipStar(round),
       isAiming = isLive && finger !== null && (round.isHeld || isGhost),
       isPulling = isAiming && tip !== null,
-      isLit = isAiming && wand !== null;
+      // 시연하는 손 그림에는 지팡이의 빛줄기를 붙이지 않는다 — 누르고 끄는 것만 보인다
+      isLit = isAiming && wand !== null && !isGhost;
     this.rubber.visible = isPulling;
     this.beam.visible = isLit;
     this.spot.visible = isLit;
@@ -354,11 +388,8 @@ export class Heavens {
     // 빛줄기: 지팡이 끝에서 손가락 자리까지, 끝에는 빛이 맺혀 일렁인다
     const flicker = this.time * 19,
       shine = 0.8 + 0.2 * Math.sin(flicker),
-      faint = isGhost ? 0.45 : 1,
       wide = fit.unit * BEAM_THICK * shine,
       glow = fit.unit * BEAM_SPOT * (1 + 0.15 * Math.sin(flicker));
-    this.beamLook.opacity = 0.75 * faint;
-    this.spotLook.opacity = 0.95 * faint;
     this.stretch(this.beam, wand, finger, wide, DEPTH.beam);
     this.place(finger, DEPTH.beam, this.spot.position);
     this.spot.scale.setScalar(glow);
@@ -378,64 +409,97 @@ export class Heavens {
     rod.scale.set(thick, tall, thick);
   }
 
-  // 비행기·구름·별똥별
+  // 지나가는 것들: 종류마다 만들어 둔 것을 차례로 꺼내 쓴다
   private showTraffic(round: Round, now: number, fit: Fit, isLive: boolean) {
-    const { sky } = round;
-    this.planes.forEach((plane, i) => {
-      const flight = sky.planes[i],
-        isShown = isLive && flight !== undefined;
-      plane.root.visible = isShown;
-      if (!isShown) return;
-      const spot = planeAt(flight, now),
-        at = toScreen(fit, spot);
-      plane.root.visible = at.y > HUD_BAND;
-      this.place(at, DEPTH.plane, plane.root.position);
-      const heading = headingOf(flight.from, flight.to),
-        size = fit.unit * PLANE_SIZE;
-      plane.show(heading, size, this.time);
-    });
-    this.clouds.forEach((cloud, i) => {
-      const drift = sky.clouds[i],
-        isShown = isLive && drift !== undefined;
-      cloud.visible = isShown;
-      if (!isShown) return;
-      const spot = cloudAt(drift, sky.arena, now),
-        at = toScreen(fit, spot),
-        phase = this.time * 1.3 + i,
-        facing = WHALE_TURN * drift.dir,
-        size = drift.rx * fit.unit * CLOUD_SPAN,
-        bob = Math.sin(phase) * 0.08;
-      this.place(at, DEPTH.cloud, cloud.position);
-      // 고래는 가는 쪽을 보고 헤엄친다
-      cloud.rotation.set(0.15, facing, bob);
-      cloud.scale.setScalar(size);
-    });
-    const flying = isLive ? cometAt(round, now) : null,
-      comet = round.comet;
-    this.comet.visible = flying !== null;
-    if (!flying || !comet) return;
-    const at = toScreen(fit, flying),
-      heading = headingOf(comet.from, comet.to),
-      age = (now - comet.bornAt) / COMET_MS,
-      fadeIn = age * 6,
-      fadeOut = (1 - age) * 6,
-      fade = Math.min(1, fadeIn, fadeOut),
-      size = fit.unit * COMET_SIZE * (0.6 + 0.4 * fade);
-    this.place(at, DEPTH.comet, this.comet.position);
-    this.comet.rotation.z = heading;
-    this.comet.scale.setScalar(size);
+    const used = { whale: 0, plane: 0, cloud: 0, balloon: 0, meteor: 0 };
+    const all = [...this.whales, ...this.puffs, ...this.balloons, ...this.meteors, ...this.warns];
+    for (const toy of all) toy.visible = false;
+    for (const plane of this.planes) plane.root.visible = false;
+    if (!isLive) return;
+    for (const passer of round.sky.passers) {
+      const slot = used[passer.kind];
+      used[passer.kind] += 1;
+      if (passer.kind === "meteor") this.warn(passer, slot, now, fit);
+      const spot = passerAt(passer, now);
+      if (!spot) continue;
+      const at = toScreen(fit, spot);
+      if (at.y < HUD_BAND) continue;
+      this.showPasser(passer, slot, at, fit);
+    }
   }
 
-  // 별똥별: 밝은 머리와 뒤로 가늘어지는 꼬리(+x 로 난다)
+  private showPasser(passer: Passer, slot: number, at: Point, fit: Fit) {
+    const heading = headingOf(passer.from, passer.to),
+      reach = passer.r * fit.unit,
+      phase = this.time * 1.3 + slot,
+      bob = Math.sin(phase) * 0.08;
+    if (passer.kind === "plane") {
+      const plane = this.planes[slot];
+      if (!plane) return;
+      plane.root.visible = true;
+      this.place(at, DEPTH.plane, plane.root.position);
+      const size = fit.unit * PLANE_SIZE;
+      plane.show(heading, size, this.time);
+      return;
+    }
+    if (passer.kind === "whale") {
+      const whale = this.whales[slot];
+      if (!whale) return;
+      whale.visible = true;
+      this.place(at, DEPTH.cloud, whale.position);
+      // 고래는 가는 쪽을 보고 헤엄친다
+      const facing = Math.cos(heading) < 0 ? -WHALE_TURN : WHALE_TURN;
+      whale.rotation.set(0.15, facing, bob);
+      const long = reach * WHALE_SPAN;
+      whale.scale.setScalar(long);
+      return;
+    }
+    if (passer.kind === "meteor") {
+      const meteor = this.meteors[slot];
+      if (!meteor) return;
+      meteor.visible = true;
+      this.place(at, DEPTH.comet, meteor.position);
+      meteor.rotation.z = heading;
+      const size = fit.unit * COMET_SIZE;
+      meteor.scale.setScalar(size);
+      return;
+    }
+    const isCloud = passer.kind === "cloud",
+      toy = isCloud ? this.puffs[slot] : this.balloons[slot],
+      span = isCloud ? CLOUD_SPAN : BALLOON_SPAN,
+      size = reach * span;
+    if (!toy) return;
+    toy.visible = true;
+    this.place(at, DEPTH.cloud, toy.position);
+    toy.rotation.set(0, 0, bob);
+    toy.scale.setScalar(size);
+  }
+
+  // 별똥별이 곧 온다: 지나갈 길이 미리 희미하게 비친다(빠른 것은 예고가 있어야 피한다)
+  private warn(passer: Passer, slot: number, now: number, fit: Fit) {
+    const line = this.warns[slot],
+      due = passerDue(passer, now);
+    if (!line || due > WARN_MS) return;
+    line.visible = true;
+    const from = toScreen(fit, passer.from),
+      to = toScreen(fit, passer.to),
+      flicker = this.time * 24,
+      blink = 0.75 + 0.25 * Math.sin(flicker),
+      thick = fit.unit * WARN_THICK * blink;
+    this.stretch(line, from, to, thick, DEPTH.line);
+  }
+
+  // 별똥별: 밝은 머리와 뒤로 길게 끌리는 굵은 꼬리(+x 로 난다)
   private buildComet(): THREE.Group {
     const group = new THREE.Group();
     const headLook = new THREE.MeshBasicMaterial({ color: "#ffffff" }),
-      tailLook = new THREE.MeshBasicMaterial({ color: COMET, transparent: true, opacity: 0.6 });
+      tailLook = new THREE.MeshBasicMaterial({ color: COMET, transparent: true, opacity: 0.7 });
     const head = new THREE.Mesh(this.starShape, headLook),
       tail = new THREE.Mesh(this.rodShape, tailLook);
-    tail.scale.set(0.42, 5, 0.2);
+    tail.scale.set(0.62, 9, 0.2);
     tail.rotation.z = Math.PI / 2;
-    tail.position.x = -3;
+    tail.position.x = -4.6;
+    group.visible = false;
     group.add(tail, head);
     this.cometLook.push(headLook, tailLook);
     return group;
@@ -451,7 +515,8 @@ function headingOf(from: Point, to: Point): number {
   return Math.atan2(up, right);
 }
 
-type StarMood = "idle" | "next" | "lit";
+/** 별의 기분: 아직 · 그다음에 이을 별(희미하게 미리) · 이을 별(숨 쉰다) · 이은 별 */
+type StarMood = "idle" | "soon" | "next" | "lit";
 
 interface StarLook {
   mood: StarMood;
@@ -460,7 +525,8 @@ interface StarLook {
   /** 나타난 정도(0..1) */
   born: number;
   isTip: boolean;
-  isBright: boolean;
+  /** 이을 별이 막 켜져 밝은 정도(1 → 0) */
+  heat: number;
   isHurt: boolean;
   flinch: number;
 }
@@ -514,12 +580,13 @@ class StarToy {
   }
 
   show(look: StarLook) {
-    const { mood, size, time, born, isTip, isBright, isHurt, flinch } = look;
+    const { mood, size, time, born, isTip, heat, isHurt, flinch } = look;
     this.bounce *= 0.86;
     this.sour *= 0.97;
     const { sour } = this;
     const isLit = mood === "lit",
-      isNext = mood === "next";
+      isNext = mood === "next",
+      isSoon = mood === "soon";
     const goal = isLit ? 1 : 0;
     this.glow += (goal - this.glow) * 0.25;
     // 숨 쉬는 별: 이을 별만 크게 부풀었다 준다
@@ -529,8 +596,9 @@ class StarToy {
       springPhase = this.bounce * Math.PI,
       swayPhase = time * 1.4,
       cock = isTip ? 0.1 : 0,
-      base = isLit ? 1 : isNext ? 1 : 0.74,
-      bright = isLit && isBright ? 0.16 : 0,
+      base = isLit || isNext ? 1 : isSoon ? 0.86 : 0.74,
+      // 막 켜진 별은 크게 부풀어 있다가 식으며 줄어든다
+      bright = heat * 0.3,
       shiver = Math.sin(shakePhase) * (0.08 * flinch + 0.5 * sour),
       spring = Math.sin(springPhase) * 0.55,
       scale = size * (base + breath + bright + spring + sour * 0.35) * easeOutBack(born);
@@ -538,19 +606,20 @@ class StarToy {
     this.root.scale.setScalar(shown);
     this.root.rotation.z = Math.sin(swayPhase) * 0.12 + shiver + cock;
     const { material } = this.body,
-      tint = isLit ? LIT_COLOR : isNext ? NEXT_COLOR : IDLE_COLOR;
+      tint = isNext ? NEXT_COLOR : isLit ? LIT_COLOR : IDLE_COLOR;
     const shade = sour > 0.15 ? SOUR_COLOR : tint;
     material.color.lerp(shade, 0.3);
     material.emissive.copy(material.color);
-    const shine = isLit ? 0.75 : isNext ? 0.6 : isHurt ? 0.08 : 0.2;
+    const warm = 0.45 + 0.5 * heat,
+      shine = isNext ? warm : isLit ? 0.75 : isSoon ? 0.38 : isHurt ? 0.08 : 0.2;
     material.emissiveIntensity = sour > 0.15 ? 0.3 : shine;
     // 이은 별은 눈을 가늘게 뜨고 웃는다. 잘못 건드린 별은 눈을 질끈 감고 찡그린다
     this.face.scale.y = (1 - 0.6 * this.glow) * (1 - 0.75 * sour);
     this.face.scale.x = 1 + 0.3 * sour;
-    this.halo.visible = isNext || (isLit && isBright);
-    const pulse = isNext ? 2.3 + 0.5 * Math.sin(beat) : 2;
+    this.halo.visible = isNext || isSoon;
+    const pulse = isNext ? 2.1 + 0.5 * Math.sin(beat) + 1.2 * heat : 1.7;
     this.halo.scale.setScalar(pulse);
-    this.halo.material.opacity = isNext ? 0.75 : 0.45;
+    this.halo.material.opacity = isNext ? 0.5 + 0.45 * heat : 0.22;
   }
 
   dispose() {
@@ -612,6 +681,40 @@ class PlaneToy {
     this.light.geometry.dispose();
     this.light.material.dispose();
   }
+}
+
+// 뭉게구름: 통통한 덩이 몇 개에 졸린 눈(가운데가 0, 반지름이 1 쯤)
+function buildPuff(): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
+  const solid = new Solid();
+  solid.ball(0.62, CLOUD, { at: [0, 0.1, 0] });
+  solid.ball(0.5, CLOUD, { at: [-0.62, -0.08, 0] });
+  solid.ball(0.46, CLOUD, { at: [0.64, -0.1, 0] });
+  solid.ball(0.4, CLOUD_SHADE, { at: [0.1, -0.3, -0.2], size: [2.2, 0.7, 1] });
+  solid.ball(0.07, EYE, { at: [-0.2, 0.12, 0.6], size: [1, 1.3, 0.5] });
+  solid.ball(0.07, EYE, { at: [0.2, 0.12, 0.6], size: [1, 1.3, 0.5] });
+  solid.ball(0.1, BLUSH, { at: [-0.4, -0.04, 0.55], size: [1, 0.6, 0.4] });
+  solid.ball(0.1, BLUSH, { at: [0.4, -0.04, 0.55], size: [1, 0.6, 0.4] });
+  return finish(solid);
+}
+
+// 풍선: 통통한 공에 매듭과 실
+function buildBalloon(): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
+  const solid = new Solid();
+  solid.ball(0.9, BLUSH, { at: [0, 0.2, 0], size: [1, 1.15, 1] });
+  solid.ball(0.14, BLUSH, { at: [0, -0.88, 0] });
+  solid.tube(0.025, 0.025, 1.1, "#ffffff", { at: [0, -1.5, 0] });
+  solid.ball(0.16, "#ffffff", { at: [-0.3, 0.6, 0.62], size: [1, 1.6, 0.4] });
+  return finish(solid);
+}
+
+// 하늘의 것은 스스로 조금 빛나고 그림자를 드리우지 않는다
+function finish(solid: Solid): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
+  const gloss = toyMaterial(0.45);
+  gloss.emissive = new THREE.Color("#3a3f5c");
+  const mesh = solid.mesh(gloss);
+  mesh.castShadow = false;
+  mesh.visible = false;
+  return mesh;
 }
 
 /** 다 그린 별자리 한 덩이를 만드는 데 같이 쓰는 것 */
@@ -801,10 +904,11 @@ function rowSlot(slot: number, width: number, fit: Fit): { x: number; y: number;
       step = strip / SLOTS;
     return { x: WIDE_ROW.left + step * (slot + 0.5), y: WIDE_ROW.y, size: step * 0.8 };
   }
-  const inner = width - 36,
+  // 오른쪽 위 구석은 달의 자리다 — 그 앞에서 줄을 끝낸다
+  const inner = (width - 36) * ROW_SPAN,
     room = Math.min(inner, 400),
     pitch = room / SLOTS,
-    start = (width - room) / 2,
+    start = 18,
     above = fit.top - 30,
     y = Math.max(88, above);
   return { x: start + pitch * (slot + 0.5), y, size: pitch * 0.72 };
