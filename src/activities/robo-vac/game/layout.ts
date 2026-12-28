@@ -1,0 +1,220 @@
+import type { Room } from "./room";
+import { buildRoom, COLS, DIRS, distancesFrom, PLAN_COUNT, ROWS, stepFrom, xOf, yOf } from "./room";
+import { SOCKS_AT, SPEEDS, WAVE_SIZE, WAVES } from "./rules";
+import { seeded } from "./seeded";
+
+// 한 판의 배치: 방 하나, 먼지 다섯 묶음, 양말. 판마다 다르지만 "가장 잘 돌았을 때 걸리는 시간"은 늘 같게 맞춘다 —
+// 묶음마다 후보를 여럿 깔아 보고, 거기까지의 가장 빠른 시간이 정해 둔 값에 가장 가까운 것을 고른다(먼지 자리의 운이 기록을 가르지 않게)
+
+/** 한 판의 배치 */
+export interface Layout {
+  room: Room;
+  /** 묶음마다 먼지가 놓이는 칸 */
+  waves: readonly (readonly number[])[];
+  /** 묶음마다 새로 떨어지는 양말의 칸(없는 묶음은 빈 배열) */
+  socks: readonly (readonly number[])[];
+  /** 박지 않고 가장 짧은 길로 돌았을 때 걸리는 시간(ms) */
+  parMs: number;
+}
+
+/** 묶음이 끝날 때마다 맞추려는 "가장 빠른 시간"(ms, 처음부터 쌓은 값) */
+export const PAR_MARKS: readonly number[] = [5667, 16600, 26600, 36100, 44000];
+/** 판마다 가장 빠른 시간이 이만큼(ms)보다 더 벌어지지 않는다 — layout.test 가 지킨다 */
+export const PAR_SPREAD_MS = 400;
+/** 묶음마다 깔아 보는 후보의 수 */
+const CANDIDATES = 12;
+/** 마지막 묶음은 더 많이 깔아 본다 — 여기서 끝 시간이 정해진다 */
+const LAST_CANDIDATES = 40;
+/** 양말끼리는 대각선으로도 붙지 않는다 — 붙으면 벽이 된다 */
+const SOCK_APART = 2;
+
+/** 청소기가 어느 칸에 있을 수 있고, 거기까지 가장 빨리 몇 ms 인가 */
+type Ends = ReadonlyMap<number, number>;
+
+/** seed 의 한 판 */
+export function makeLayout(seed: number): Layout {
+  const random = seeded(seed);
+  const pick = random() * PLAN_COUNT,
+    plan = Math.floor(pick),
+    isMirrored = random() < 0.5,
+    room = buildRoom(plan, isMirrored);
+  const waves: number[][] = [firstWave(room)],
+    socks: number[][] = [[]];
+  const avoid = new Set<number>();
+  const atStart: Ends = new Map([[room.start, 0]]);
+  let ends = sweepEnds(room, atStart, waves[0], avoid, SPEEDS[0]);
+  for (let wave = 1; wave < WAVES; wave += 1) {
+    const before = waves[wave - 1],
+      mark = PAR_MARKS[wave],
+      tries = wave === WAVES - 1 ? LAST_CANDIDATES : CANDIDATES;
+    let best: Candidate | null = null;
+    for (let k = 0; k < tries; k += 1) {
+      const candidate = draft(room, random, wave, before, avoid, ends);
+      if (!best || offBy(candidate, mark) < offBy(best, mark)) best = candidate;
+    }
+    if (!best) break;
+    waves.push(best.dust);
+    socks.push(best.socks);
+    for (const sock of best.socks) avoid.add(sock);
+    ends = best.ends;
+  }
+  return { room, waves, socks, parMs: soonest(ends) };
+}
+
+/** 깔아 본 묶음 하나 */
+interface Candidate {
+  dust: number[];
+  socks: number[];
+  ends: Ends;
+}
+
+function offBy(candidate: Candidate, mark: number): number {
+  const off = soonest(candidate.ends) - mark;
+  return Math.abs(off);
+}
+
+function soonest(ends: Ends): number {
+  let least = Infinity;
+  for (const ms of ends.values()) least = Math.min(least, ms);
+  return least;
+}
+
+// 첫 묶음은 늘 같다: 한가운데서 위아래로 세 칸, 양옆으로 두 칸. 어느 쪽으로 밀어도 바로 먹고,
+// 시작 전에 오래 들여다봐도 얻을 것이 없다
+function firstWave(room: Room): number[] {
+  const dust: number[] = [];
+  const reach: readonly (readonly [(typeof DIRS)[number], number])[] = [
+    ["up", 3],
+    ["down", 3],
+    ["left", 2],
+    ["right", 2],
+  ];
+  for (const [dir, count] of reach) {
+    let cell: number | null = room.start;
+    for (let k = 0; k < count && cell !== null; k += 1) {
+      cell = stepFrom(cell, dir);
+      if (cell !== null) dust.push(cell);
+    }
+  }
+  return dust;
+}
+
+function draft(
+  room: Room,
+  random: () => number,
+  wave: number,
+  before: readonly number[],
+  avoid: ReadonlySet<number>,
+  ends: Ends,
+): Candidate {
+  const taken = new Set<number>([...before, ...avoid]);
+  const open = openCells(room).filter((cell) => !taken.has(cell));
+  shuffle(open, random);
+  const dust = open.slice(0, WAVE_SIZE);
+  const socks = dropSocks(room, random, SOCKS_AT[wave] ?? 0, dust, before, avoid);
+  const blocked = new Set<number>([...avoid, ...socks]);
+  return { dust, socks, ends: sweepEnds(room, ends, dust, blocked, SPEEDS[wave]) };
+}
+
+function openCells(room: Room): number[] {
+  const cells: number[] = [];
+  for (let cell = 0; cell < COLS * ROWS; cell += 1) if (!room.blocked[cell]) cells.push(cell);
+  return cells;
+}
+
+function shuffle(list: number[], random: () => number) {
+  for (let k = list.length - 1; k > 0; k -= 1) {
+    const roll = random() * (k + 1),
+      pick = Math.floor(roll);
+    [list[k], list[pick]] = [list[pick], list[k]];
+  }
+}
+
+// 양말은 이번 먼지 바로 옆에 떨어진다(먼지를 먹으러 가다 스치는 자리). 먼지 위·먼젓번 먼지 위(청소기가 서 있을 자리)는 피하고,
+// 놓고 나서도 바닥이 한 덩어리로 이어져 있어야 한다
+function dropSocks(
+  room: Room,
+  random: () => number,
+  count: number,
+  dust: readonly number[],
+  before: readonly number[],
+  avoid: ReadonlySet<number>,
+): number[] {
+  if (count === 0) return [];
+  const taken = new Set<number>([...dust, ...before, ...avoid, room.start, room.door]);
+  const beside = new Set<number>();
+  for (const cell of dust) {
+    for (const dir of DIRS) {
+      const next = stepFrom(cell, dir);
+      if (next !== null && !room.blocked[next] && !taken.has(next)) beside.add(next);
+    }
+  }
+  const spots = [...beside];
+  shuffle(spots, random);
+  const socks: number[] = [];
+  for (const spot of spots) {
+    if (socks.length === count) break;
+    const others = [...avoid, ...socks];
+    if (others.some((other) => isClose(spot, other))) continue;
+    const blocked = new Set<number>([...others, spot]);
+    if (isOnePiece(room, blocked)) socks.push(spot);
+  }
+  return socks;
+}
+
+function isClose(a: number, b: number): boolean {
+  const dx = xOf(a) - xOf(b),
+    dy = yOf(a) - yOf(b);
+  return Math.abs(dx) < SOCK_APART && Math.abs(dy) < SOCK_APART;
+}
+
+function isOnePiece(room: Room, blocked: ReadonlySet<number>): boolean {
+  const far = distancesFrom(room, room.start, blocked);
+  return openCells(room).every((cell) => blocked.has(cell) || far[cell] >= 0);
+}
+
+/**
+ * 먼지 한 묶음을 가장 빨리 다 먹는 길(모든 차례를 따져 본다): 끝나는 먼지마다 거기서 끝낼 때의 가장 빠른 시간.
+ * from 은 이 묶음을 시작할 수 있는 칸들과 그때까지의 시간이다
+ */
+export function sweepEnds(
+  room: Room,
+  from: Ends,
+  dust: readonly number[],
+  avoid: ReadonlySet<number>,
+  speed: number,
+): Ends {
+  const count = dust.length,
+    msPerCell = 1000 / speed;
+  const far = dust.map((cell) => distancesFrom(room, cell, avoid));
+  const cost = (cells: number) => (cells < 0 ? Infinity : cells * msPerCell);
+  const all = 1 << count;
+  const slots = all * count,
+    best = new Float64Array(slots).fill(Infinity);
+  for (let j = 0; j < count; j += 1) {
+    for (const [cell, ms] of from) {
+      const arrive = ms + cost(far[j][cell]),
+        slot = (1 << j) * count + j;
+      if (arrive < best[slot]) best[slot] = arrive;
+    }
+  }
+  for (let seen = 1; seen < all; seen += 1) {
+    for (let last = 0; last < count; last += 1) {
+      const so = best[seen * count + last];
+      if (so === Infinity) continue;
+      for (let next = 0; next < count; next += 1) {
+        if (seen & (1 << next)) continue;
+        const slot = (seen | (1 << next)) * count + next,
+          arrive = so + cost(far[last][dust[next]]);
+        if (arrive < best[slot]) best[slot] = arrive;
+      }
+    }
+  }
+  const ends = new Map<number, number>();
+  const lastRow = (all - 1) * count;
+  for (let j = 0; j < count; j += 1) {
+    const soon = best[lastRow + j];
+    ends.set(dust[j], soon);
+  }
+  return ends;
+}

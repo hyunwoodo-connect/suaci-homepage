@@ -1,0 +1,242 @@
+import { describe, expect, it } from "vitest";
+
+import { makeLayout } from "./layout";
+import { stepFrom } from "./room";
+import {
+  BONK_MS,
+  FIRST_BONK_MS,
+  GOAL,
+  GRACE_MS,
+  HOLD_CELLS,
+  PREVIEW_AT,
+  SOCK_MS,
+  SPEEDS,
+  WAVE_SIZE,
+} from "./rules";
+import type { RunEvent } from "./run";
+import { advance, comingDust, newRun, speedOf, turn } from "./run";
+import { play, skilled } from "./testing/player";
+
+const CELL_MS = 1000 / SPEEDS[0];
+const fresh = (seed = 1, isEndless = false) => newRun(makeLayout(seed), isEndless);
+const types = (events: RunEvent[]) => events.map((event) => event.type);
+
+describe("판정", () => {
+  it("밀기 전에는 서 있다 — 시간이 흘러도 아무 일도 없다", () => {
+    const run = fresh();
+    expect(advance(run, 60_000)).toEqual([]);
+    expect(run.at).toBe(run.layout.room.start);
+    expect(run.eaten).toBe(0);
+  });
+
+  it("첫 손짓은 어느 쪽이든 성공한다: 한 칸 가면 바로 먼지를 먹는다", () => {
+    for (const dir of ["up", "down", "left", "right"] as const) {
+      const run = fresh();
+      expect(types(turn(run, dir))).toEqual(["go"]);
+      const events = advance(run, CELL_MS + 1);
+      expect(types(events)).toEqual(["eat"]);
+      expect(run.eaten).toBe(1);
+    }
+  });
+
+  it("민 쪽은 다음 칸 한가운데에서 꺾인다", () => {
+    const run = fresh();
+    turn(run, "up");
+    advance(run, CELL_MS * 0.5);
+    expect(turn(run, "right")).toEqual([]);
+    expect(run.dir).toBe("up");
+    expect(run.queued).toBe("right");
+    advance(run, CELL_MS * 0.6);
+    expect(run.dir).toBe("right");
+    expect(run.at).toBe(stepFrom(run.layout.room.start, "up"));
+  });
+
+  it("한가운데를 살짝 지나쳐 밀면 그 칸에서 꺾은 것으로 쳐 준다", () => {
+    const run = fresh();
+    turn(run, "up");
+    advance(run, CELL_MS * 1.2);
+    const corner = run.at;
+    expect(types(turn(run, "left"))).toEqual(["go"]);
+    expect(run.dir).toBe("left");
+    advance(run, CELL_MS);
+    expect(run.at).toBe(stepFrom(corner, "left"));
+  });
+
+  it("뒤로 밀면 다음 칸의 먼지까지 먹고 돌아 나온다(벽 앞 먼지를 박지 않고 먹을 수 있다)", () => {
+    const run = fresh();
+    turn(run, "left");
+    advance(run, CELL_MS * 1.5);
+    turn(run, "right");
+    expect(run.dir).toBe("left");
+    advance(run, CELL_MS * 0.6);
+    expect(run.eaten).toBe(2);
+    expect(run.dir).toBe("right");
+    expect(run.bonks).toBe(0);
+  });
+
+  it("벽에 박으면 멈칫하고, 풀려도 다시 밀 때까지 서 있다", () => {
+    const run = fresh();
+    turn(run, "up");
+    const events = advance(run, 10_000);
+    expect(types(events).filter((type) => type === "bonk")).toHaveLength(1);
+    expect(run.bonks).toBe(1);
+    expect(run.dir).toBeNull();
+    expect(run.stunMs).toBe(0);
+    const before = run.at;
+    advance(run, 10_000);
+    expect(run.at).toBe(before);
+  });
+
+  it("벽 앞에 닿고 한 박자 안에 다른 쪽으로 밀면 박지 않는다", () => {
+    const run = fresh();
+    turn(run, "up");
+    advance(run, 7 * CELL_MS + GRACE_MS - 20);
+    expect(run.bonks).toBe(0);
+    expect(types(turn(run, "right"))).toEqual(["go"]);
+    advance(run, CELL_MS);
+    expect(run.bonks).toBe(0);
+    expect(run.dir).toBe("right");
+  });
+
+  it("벽 앞에서 한 박자를 넘기면 박는다 — 그 한 박자에 벽 쪽으로 또 밀어도 박는다", () => {
+    const late = fresh();
+    turn(late, "up");
+    const events = advance(late, 7 * CELL_MS + GRACE_MS + 1);
+    expect(types(events)).toContain("bonk");
+    const pushy = fresh();
+    turn(pushy, "up");
+    advance(pushy, 7 * CELL_MS + 50);
+    expect(types(turn(pushy, "up"))).toEqual(["bonk"]);
+  });
+
+  it("민 쪽이 가구로 막혀 있으면 두 칸까지는 가면서 기다렸다가, 열리는 칸에서 꺾는다", () => {
+    const run = fresh();
+    const { room } = run.layout;
+    // 왼쪽으로 가는 길 위쪽을 두 칸 막는다: 한가운데 바로 위 왼쪽 두 칸
+    const wall = [stepFrom(stepFrom(run.at, "left") ?? 0, "up"), stepFrom(run.at, "up")];
+    const blocked = [...room.blocked];
+    for (const cell of wall) if (cell !== null) blocked[cell] = true;
+    run.layout.room.blocked = blocked;
+    turn(run, "left");
+    advance(run, CELL_MS * 0.5);
+    turn(run, "up");
+    expect(HOLD_CELLS).toBe(2);
+    advance(run, CELL_MS * 0.6);
+    expect(run.dir).toBe("left");
+    expect(run.bonks).toBe(0);
+    advance(run, CELL_MS);
+    expect(run.dir).toBe("up");
+  });
+
+  it("멈칫하는 동안 민 것은 풀리자마자 한다. 그쪽도 막혀 있으면 또 박는다", () => {
+    const run = fresh();
+    turn(run, "up");
+    advance(run, 7 * CELL_MS + GRACE_MS + 10);
+    expect(run.stunMs).toBeGreaterThan(0);
+    turn(run, "up");
+    advance(run, FIRST_BONK_MS);
+    expect(run.bonks).toBe(2);
+    turn(run, "down");
+    advance(run, FIRST_BONK_MS + 5);
+    expect(run.dir).toBe("down");
+  });
+
+  it("첫 묶음에서는 살짝만 멈칫한다 — 배우는 동안은 값이 싸고, 그 뒤로는 제값이다", () => {
+    const run = fresh();
+    turn(run, "up");
+    advance(run, 7 * CELL_MS + GRACE_MS + 1);
+    expect(run.stunMs).toBeGreaterThan(0);
+    expect(run.stunMs).toBeLessThanOrEqual(FIRST_BONK_MS);
+    advance(run, 1000);
+    run.wave = 1;
+    turn(run, "up");
+    expect(run.stunMs).toBe(BONK_MS);
+  });
+
+  it("서 있을 때 막힌 쪽으로 밀면 박는다", () => {
+    const run = fresh();
+    turn(run, "up");
+    advance(run, 20_000);
+    expect(types(turn(run, "up"))).toEqual(["bonk"]);
+    expect(run.bonks).toBe(2);
+  });
+
+  it("한 묶음을 다 먹으면 다음 묶음이 떨어지고 빨라진다", () => {
+    const run = fresh();
+    const hand = skilled();
+    while (run.wave === 0) {
+      const dir = hand(run, 0);
+      if (dir) turn(run, dir);
+      advance(run, 16);
+    }
+    expect(run.eaten).toBe(WAVE_SIZE);
+    expect(run.dust.size).toBe(WAVE_SIZE);
+    expect(speedOf(run)).toBeGreaterThan(SPEEDS[0]);
+  });
+
+  it("먼지가 세 개 남으면 다음 묶음의 자리를 미리 알려 준다", () => {
+    const run = fresh();
+    expect(comingDust(run)).toEqual([]);
+    const hand = skilled();
+    while (run.dust.size > PREVIEW_AT) {
+      const dir = hand(run, 0);
+      if (dir) turn(run, dir);
+      advance(run, 16);
+    }
+    expect(comingDust(run)).toEqual(run.layout.waves[1]);
+  });
+
+  it("양말을 밟으면 켁 — 벽보다 오래 멈추고 양말은 사라진다", () => {
+    const run = fresh();
+    const ahead = stepFrom(run.at, "right");
+    if (ahead === null) throw new Error("방이 좁다");
+    run.dust.delete(ahead);
+    run.socks.add(ahead);
+    turn(run, "right");
+    const events = advance(run, CELL_MS + 1);
+    expect(types(events)).toEqual(["sock"]);
+    expect(SOCK_MS).toBeGreaterThan(BONK_MS);
+    expect(run.stunMs).toBeGreaterThan(BONK_MS);
+    expect(run.stunMs).toBeLessThanOrEqual(SOCK_MS);
+    expect(run.socks.size).toBe(0);
+    expect(run.socksEaten).toBe(1);
+  });
+
+  it("양말은 청소기 코앞에는 놓이지 않는다 — 멀어진 뒤에 놓인다", () => {
+    const run = fresh();
+    const near = stepFrom(run.at, "right");
+    if (near === null) throw new Error("방이 좁다");
+    run.dust.delete(near);
+    run.falling.add(near);
+    turn(run, "left");
+    advance(run, CELL_MS + 1);
+    expect(run.socks.has(near)).toBe(false);
+    advance(run, CELL_MS);
+    expect(run.socks.has(near)).toBe(true);
+    expect(run.falling.size).toBe(0);
+  });
+
+  it("50개째를 먹은 순간 깬다. 한 번만 알리고, 그 뒤의 손짓은 먹지 않는다", () => {
+    const run = fresh(3);
+    const seen: RunEvent[] = [];
+    const hand = skilled();
+    for (let ms = 0; ms < 120_000 && !run.isCleared; ms += 16) {
+      const dir = hand(run, ms);
+      if (dir) turn(run, dir);
+      seen.push(...advance(run, 16));
+    }
+    expect(run.eaten).toBe(GOAL);
+    expect(types(seen).filter((type) => type === "clear")).toHaveLength(1);
+    expect(types(seen).filter((type) => type === "wave")).toHaveLength(4);
+    expect(turn(run, "up")).toEqual([]);
+    expect(advance(run, 5000)).toEqual([]);
+  });
+
+  it("끝없이 도는 판은 50개를 넘어도 깨지 않고 계속 깔린다", () => {
+    const run = fresh(3, true);
+    play(run, skilled(), 90_000);
+    expect(run.isCleared).toBe(false);
+    expect(run.eaten).toBeGreaterThan(GOAL);
+    expect(run.dust.size).toBeGreaterThan(0);
+  });
+});
