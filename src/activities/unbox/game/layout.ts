@@ -16,6 +16,16 @@ const BOX_MAX = 430,
 const SLOT = 26;
 /** 이보다 낮은 화면은 눕힌 폰으로 본다(px) */
 const LOW = 520;
+/** 세운 폰에서 조작 안내의 윗자리(화면 아래에서, px) */
+const TIP_TOP = 92;
+/** 눕힌 폰에서 한마디와 상자·화면 가장자리 사이의 틈(px) */
+const WORD_GAP = 12;
+/** 손짓 시연의 손 그림의 키(상자 칸의 단위) */
+export const HAND = 40;
+/** 공용 끝 화면의 글 뭉치: 한가운데의 높이(화면 높이의 비율) · 가운데에서 위아래로 차지하는 높이(px, 세운 폰 · 눕힌 폰) */
+const ENDING_MIDDLE = 0.46,
+  ENDING_HALF = 90,
+  ENDING_HALF_LOW = 105;
 
 /** 화면에 놓인 자리 */
 export interface Layout {
@@ -86,4 +96,64 @@ export function toScreen(layout: Layout, spot: Point): Point {
 export function slotAt(layout: Layout, index: number): Point {
   const { slotX, slotY, slotDx, slotDy } = layout;
   return { x: slotX + slotDx * index, y: slotY + slotDy * index };
+}
+
+/** 한마디(말풍선)가 뜨는 자리: 가운데(px)와 넘지 않을 폭(px) */
+export interface WordSpot {
+  x: number;
+  y: number;
+  maxWidth: number;
+}
+
+/** 한마디의 자리. 세운 폰은 상자 바로 위, 눕힌 폰은 상자 왼쪽 빈 데 — 어디서든 테이프를 덮지 않는다 */
+export function wordAt(layout: Layout, width: number): WordSpot {
+  const { boxX, boxY, size, isLow } = layout;
+  if (isLow) return { x: boxX / 2, y: boxY + size * 0.3, maxWidth: boxX - WORD_GAP * 2 };
+  const above = boxY - 26,
+    highest = TOP + 22,
+    y = Math.max(highest, above);
+  return { x: boxX + size / 2, y, maxWidth: width - SIDE * 2 };
+}
+
+/** 손짓 시연의 손끝이 움직이는 높이(px): 세운 폰은 상자 아래(뜯은 것 줄과 조작 안내 사이), 눕힌 폰은 상자 안 아래쪽.
+ * height 는 화면의 높이 — 낮은 폰에서는 손이 조작 안내에 가리지 않게 위로 붙는다 */
+export function demoHandY(layout: Layout, height: number): number {
+  const { boxY, size, scale, slotY, isLow } = layout,
+    tall = HAND * scale;
+  if (isLow) return boxY + size - tall - 16 * scale;
+  const under = slotY + 26,
+    aboveTip = height - TIP_TOP - tall - 8;
+  return Math.min(under, aboveTip);
+}
+
+/** 끝 화면에 늘어선 물건 하나: 가운데(px)와 크기(반지름 px) */
+export interface Shelved {
+  x: number;
+  y: number;
+  radius: number;
+}
+
+/** 끝 화면에서 index 번째 물건이 놓이는 자리 — 끝 화면의 글(한 줄·기록)을 가리지 않는다.
+ * 세운 폰은 글 위에 두 줄, 눕힌 폰은 글 아래에 한 줄 */
+export function shelfAt(layout: Layout, width: number, height: number, index: number): Shelved {
+  const middle = height * ENDING_MIDDLE;
+  if (layout.isLow) {
+    const under = middle + ENDING_HALF_LOW,
+      room = height - under,
+      gap = 44,
+      first = (width - gap * (GOAL - 1)) / 2;
+    return { x: first + gap * index, y: under + room / 2, radius: 15 };
+  }
+  const perRow = GOAL / 2,
+    floor = middle - ENDING_HALF,
+    room = floor - TOP - 12,
+    fit = room / 6.6,
+    radius = Math.min(20, fit),
+    gap = radius * 3,
+    column = index % perRow,
+    row = (index - column) / perRow,
+    first = (width - gap * (perRow - 1)) / 2,
+    // 글 바로 위에 붙여 놓는다 — 물건과 기록이 한 덩어리로 보인다
+    top = floor - 14 - radius * 1.2 - gap;
+  return { x: first + gap * column, y: top + gap * row, radius };
 }

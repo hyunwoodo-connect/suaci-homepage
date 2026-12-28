@@ -1,9 +1,15 @@
-import { LAST, THIN_FROM, WOUND_FROM } from "./tapes";
+import { GOAL, LAST, THIN_FROM, WOUND_FROM } from "./tapes";
 
 // 게임 안의 말. 택배 뜯다가 혼잣말로 나올 법한 짧은 말만 쓴다
 
 /** 조작 안내 한 줄 */
 export const TIP = "테이프 따라 쭉 그어요";
+
+/** 첫 상자 위의 한마디 — 무슨 일인지(택배가 쌓여 있다)를 말해 준다 */
+export const OPENING = `문 앞에 ${GOAL}개 와 있네`;
+
+/** 파손주의 스티커를 그어 버렸을 때의 한마디 */
+export const STICKER_SLIP = "파손주의라니까";
 
 const SLIPS: readonly string[] = ["아 삐끗", "앗 박스 긁었다", "아 다시", "손 미끄러짐"];
 
@@ -16,7 +22,7 @@ export function slipWord(count: number): string {
 export function boxWord(index: number): string | null {
   if (index === THIN_FROM) return "이건 테이프가 왜 이렇게 얇아";
   if (index === WOUND_FROM) return "누가 이렇게 칭칭 감았어";
-  if (index === LAST) return "마지막, 제일 큰 거";
+  if (index === LAST) return "마지막은 파손주의네, 떼고 넘자";
   return null;
 }
 

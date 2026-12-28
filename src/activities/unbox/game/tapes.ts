@@ -2,13 +2,25 @@ import type { Line, Point } from "./path";
 import { lineOf } from "./path";
 import { seeded } from "./seeded";
 
-// 상자 열 개의 테이프. 모양은 정해져 있고(길이·꺾임·굵기가 판마다 같다) 판마다 뒤집히고 돌려질 뿐이다 —
-// 두 번째 판은 다르게 보이지만 운으로 기록이 갈리지 않는다. 뒤로 갈수록 꺾이고 길어지고, 여섯째부터는 테이프가 얇다
+// 상자 열 개의 테이프. 칸마다 모양이 두세 개 있고 판마다 하나를 뽑아 뒤집고 돌린다 —
+// 두 번째 판은 다르게 보이지만, 한 칸의 모양들은 길이·꺾임 수·굵기가 같아 운으로 기록이 갈리지 않는다.
+// 뒤로 갈수록 꺾이고 길어지고, 여섯째부터 테이프가 얇고, 마지막 상자에는 파손주의 스티커가 붙어 있다
 
 /** 테이프가 놓이는 칸의 한 변(상자 칸의 단위). 상자는 이보다 둘레 MARGIN 만큼 크다 */
 export const FIELD = 240;
 /** 상자 가장자리에서 테이프 칸까지 */
 export const MARGIN = 30;
+/** 파손주의 스티커가 막은 토막의 길이(테이프를 따라) · 그 바로 앞, 손을 떼면 건너뛰는 자리의 길이 */
+export const STICKER = 56,
+  LAND = 36;
+/** 막힌 토막의 끝에서 이만큼은 딱지를 그리지 않는다 — 건너뛴 칼이 딱지에 가리지 않고 내려앉는다 */
+export const STICKER_CLEAR = 14;
+
+/** 테이프의 한 토막: 처음부터 잰 길이로 from..to */
+export interface Span {
+  from: number;
+  to: number;
+}
 
 /** 상자 하나의 테이프 */
 export interface Tape {
@@ -17,39 +29,89 @@ export interface Tape {
   reach: number;
   /** 배우는 상자: 벗어나도 칼이 테이프 위로 끌려올 뿐 처음부터 다시 긋지 않는다 */
   isGuided: boolean;
+  /** 파손주의 스티커가 덮은 토막. 그 위는 긋지 못한다 — 바로 앞에서 손을 떼면 건너뛴다. 없으면 null */
+  sticker: Span | null;
+}
+
+interface Shape {
+  /** 꺾이는 점들: "x,y x,y …"(테이프 칸의 자리) */
+  corners: string;
+  /** 스티커의 한가운데(처음부터 잰 길이). 없으면 스티커가 없는 모양 */
+  stickerAt?: number;
 }
 
 interface Pattern {
-  /** 꺾이는 점들: "x,y x,y …"(테이프 칸의 자리) */
-  corners: string;
+  /** 이 칸에 놓일 수 있는 모양들 — 길이와 꺾임 수가 서로 같다 */
+  shapes: readonly Shape[];
   reach: number;
   isGuided: boolean;
 }
 
 const WIDE = 24,
   THIN = 17,
-  WOUND = 15;
+  WOUND = 19;
 
 const PATTERNS: readonly Pattern[] = [
   // 배우는 둘: 한 번에 쭉
-  { corners: "0,120 240,120", reach: 30, isGuided: true },
-  { corners: "0,40 240,200", reach: 26, isGuided: true },
+  { shapes: [{ corners: "0,120 240,120" }], reach: 30, isGuided: true },
+  { shapes: [{ corners: "0,40 240,200" }], reach: 26, isGuided: true },
   // 꺾인다: ㄱ · 계단 · ㄷ
-  { corners: "0,60 180,60 180,240", reach: WIDE, isGuided: false },
-  { corners: "0,40 120,40 120,140 240,140 240,220", reach: WIDE, isGuided: false },
-  { corners: "220,30 20,30 20,210 220,210", reach: 22, isGuided: false },
-  // 얇은 테이프: Z · ㄹ · 지그재그
-  { corners: "0,40 240,40 0,200 240,200", reach: THIN, isGuided: false },
-  { corners: "0,50 240,50 240,130 0,130 0,210 240,210", reach: THIN, isGuided: false },
-  { corners: "0,30 48,210 96,30 144,210 192,30 240,210", reach: THIN, isGuided: false },
-  // 칭칭 감았다: 달팽이 · 여섯 줄
   {
-    corners: "0,0 240,0 240,240 0,240 0,60 180,60 180,180 60,180 60,120 120,120",
-    reach: WOUND,
+    shapes: [{ corners: "0,60 180,60 180,240" }, { corners: "0,120 240,120 240,240" }],
+    reach: WIDE,
     isGuided: false,
   },
   {
-    corners: "0,0 240,0 240,48 0,48 0,96 240,96 240,144 0,144 0,192 240,192 240,240 0,240",
+    shapes: [
+      { corners: "0,40 120,40 120,140 240,140 240,220" },
+      { corners: "20,40 140,40 140,140 20,140 20,220" },
+    ],
+    reach: WIDE,
+    isGuided: false,
+  },
+  {
+    shapes: [{ corners: "0,0 120,0 120,240 240,240" }, { corners: "180,0 60,0 60,240 180,240" }],
+    reach: 22,
+    isGuided: false,
+  },
+  // 얇은 테이프: Z · ㄹ · 성벽
+  {
+    shapes: [{ corners: "0,50 200,50 40,190 240,190" }, { corners: "0,50 240,50 80,190 240,190" }],
+    reach: THIN,
+    isGuided: false,
+  },
+  {
+    shapes: [
+      { corners: "20,40 220,40 220,110 60,110 60,180 160,180 160,220" },
+      { corners: "200,40 20,40 20,190 170,190 170,110 120,110 120,140" },
+    ],
+    reach: THIN,
+    isGuided: false,
+  },
+  {
+    shapes: [
+      { corners: "0,190 0,70 80,70 80,190 160,190 160,70 240,70 240,170" },
+      { corners: "20,20 210,20 210,90 60,90 60,160 180,160 180,220 140,220" },
+    ],
+    reach: THIN,
+    isGuided: false,
+  },
+  // 칭칭 감았다: 달팽이 · 네 줄 · 세로 세 줄
+  {
+    shapes: [
+      { corners: "10,10 230,10 230,200 40,200 40,70 140,70 140,120" },
+      { corners: "0,20 240,20 240,80 0,80 0,140 240,140 240,180" },
+      { corners: "0,0 0,240 80,240 80,40 160,40 160,240 240,240" },
+    ],
+    reach: WOUND,
+    isGuided: false,
+  },
+  // 마지막: 파손주의 스티커가 한 줄 가운데를 덮었다
+  {
+    shapes: [
+      { corners: "0,30 240,30 240,110 0,110 0,190 240,190 240,240", stickerAt: 440 },
+      { corners: "0,0 240,0 240,210 30,210 30,70 120,70 120,110", stickerAt: 555 },
+    ],
     reach: WOUND,
     isGuided: false,
   },
@@ -64,17 +126,34 @@ export const THIN_FROM = 5,
 /** 목표 없이 계속 뜯을 때 되풀이하는 모양의 처음(배우는 상자는 다시 나오지 않는다) */
 const LOOP_FROM = 2;
 
+/** index 번째(0부터) 상자에 놓일 수 있는 모양의 수 */
+export function shapeCount(index: number): number {
+  return patternAt(index).shapes.length;
+}
+
 /** index 번째(0부터) 상자의 테이프. 같은 씨앗이면 늘 같은 모양이다. 열 개를 넘으면 뒤의 모양이 되풀이된다 */
 export function layTape(index: number, seed: number): Tape {
+  const { shapes, reach, isGuided } = patternAt(index),
+    // 첫 상자는 늘 같은 자리 — 시작 화면의 손짓 시연과 처음 긋는 손이 같은 것을 본다
+    salt = seed * 31 + index * 7919,
+    random = index === 0 ? null : seeded(salt),
+    roll = random ? random() : 0,
+    nth = roll * shapes.length,
+    pick = Math.floor(nth),
+    { corners, stickerAt } = shapes[pick],
+    points = corners.split(" ").map(toPoint),
+    flip = random ? turnOf(random) : STRAIGHT,
+    placed = turned(points, flip),
+    line = lineOf(placed),
+    sticker = stickerAt === undefined ? null : stickerOn(line.total, stickerAt, flip.isBackward);
+  return { line, reach, isGuided, sticker };
+}
+
+function patternAt(index: number): Pattern {
   const loop = GOAL - LOOP_FROM,
     past = (index - LOOP_FROM) % loop,
-    which = index < GOAL ? index : LOOP_FROM + past,
-    { corners, reach, isGuided } = PATTERNS[which],
-    // 첫 상자는 늘 같은 자리 — 시작 화면의 손짓 시연과 처음 긋는 손이 같은 것을 본다
-    salt = index === 0 ? null : seed * 31 + index * 7919,
-    points = corners.split(" ").map(toPoint),
-    placed = salt === null ? points : turned(points, salt);
-  return { line: lineOf(placed), reach, isGuided };
+    which = index < GOAL ? index : LOOP_FROM + past;
+  return PATTERNS[which];
 }
 
 function toPoint(pair: string): Point {
@@ -82,17 +161,41 @@ function toPoint(pair: string): Point {
   return { x, y };
 }
 
+interface Flip {
+  isFlippedX: boolean;
+  isFlippedY: boolean;
+  isSwapped: boolean;
+  isBackward: boolean;
+}
+
+const STRAIGHT: Flip = {
+  isFlippedX: false,
+  isFlippedY: false,
+  isSwapped: false,
+  isBackward: false,
+};
+
 // 좌우·위아래로 뒤집고, 가로세로를 바꾸고, 긋는 쪽을 뒤집는다(열여섯 가지) — 길이와 꺾는 각은 그대로다
-function turned(points: readonly Point[], salt: number): Point[] {
-  const random = seeded(salt),
-    isFlippedX = random() < 0.5,
+function turnOf(random: () => number): Flip {
+  const isFlippedX = random() < 0.5,
     isFlippedY = random() < 0.5,
     isSwapped = random() < 0.5,
     isBackward = random() < 0.5;
+  return { isFlippedX, isFlippedY, isSwapped, isBackward };
+}
+
+function turned(points: readonly Point[], flip: Flip): Point[] {
   const placed = points.map(({ x, y }) => {
-    const fx = isFlippedX ? FIELD - x : x,
-      fy = isFlippedY ? FIELD - y : y;
-    return isSwapped ? { x: fy, y: fx } : { x: fx, y: fy };
+    const fx = flip.isFlippedX ? FIELD - x : x,
+      fy = flip.isFlippedY ? FIELD - y : y;
+    return flip.isSwapped ? { x: fy, y: fx } : { x: fx, y: fy };
   });
-  return isBackward ? placed.reverse() : placed;
+  return flip.isBackward ? placed.reverse() : placed;
+}
+
+// 스티커가 덮은 토막. 긋는 쪽을 뒤집은 판에서는 끝에서부터 잰 자리가 된다
+function stickerOn(total: number, at: number, isBackward: boolean): Span {
+  const middle = isBackward ? total - at : at,
+    half = STICKER / 2;
+  return { from: middle - half, to: middle + half };
 }

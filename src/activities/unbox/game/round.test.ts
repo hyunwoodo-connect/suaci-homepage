@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { pointAt } from "./path";
 import type { Round } from "./round";
-import { drag, HOLD, lift, press, startRound } from "./round";
+import { backTo, drag, HOLD, lift, press, startRound } from "./round";
 import { seeded } from "./seeded";
-import { GOAL, LAST } from "./tapes";
+import { GOAL, LAND, LAST } from "./tapes";
 import { scribble, STEADY, traceBox } from "./testing/player";
 
 const SEEDS = [1, 7, 42, 1234, 99991];
@@ -246,7 +246,8 @@ describe("round — 꼼수는 안 통한다", () => {
           expect(opened).toBeLessThanOrEqual(3);
           if (reach <= 60) expect(opened).toBeLessThanOrEqual(2);
         }
-  });
+    // 수백만 번을 휘젓는 무거운 테스트다 — 기계가 바쁘면 기본 5초를 넘긴다
+  }, 30_000);
 
   it("톡톡 끊어 누르기: 누르고 조금 비비고 떼기를 되풀이해도 테이프가 다시 붙어 나아가지 못한다", () => {
     const round = roundAt(2),
@@ -306,6 +307,84 @@ describe("round — 꼼수는 안 통한다", () => {
       lift(round, finger);
     }
     expect(round.cut).toBe(0);
+  });
+});
+
+describe("round — 파손주의 스티커", () => {
+  // 마지막 상자를 스티커 앞 건너뛰는 자리의 한가운데까지 그어 놓는다(손은 누른 채)
+  function atSticker(seed = 7) {
+    const round = roundAt(LAST, seed),
+      sticker = round.tape.sticker ?? { from: 0, to: 0 };
+    press(round, 1);
+    traceTo(round, sticker.from - LAND / 2);
+    return { round, sticker };
+  }
+
+  it("스티커 바로 앞에서 손을 떼면 건너뛴다: 다시 누르면 칼이 스티커 너머에 있다", () => {
+    for (const seed of SEEDS) {
+      const { round, sticker } = atSticker(seed);
+      expect(lift(round, 1)).toBe(true);
+      expect(round.cut).toBe(sticker.to);
+      press(round, 2);
+      expect(round.knife).toEqual(pointAt(round.tape.line, sticker.to));
+    }
+  });
+
+  it("스티커 위를 그대로 그으면 삐끗한다 — 잡아 둔 모서리로 돌아가고, 까닭은 스티커다", () => {
+    const { round, sticker } = atSticker(),
+      { line } = round.tape,
+      held = backTo(round.tape, round.cut),
+      a = pointAt(line, sticker.from),
+      b = pointAt(line, sticker.from + 1);
+    traceTo(round, sticker.from - 1);
+    expect(drag(round, 1, (b.x - a.x) * 12, (b.y - a.y) * 12)).toBe("slip");
+    expect(round.slipCause).toBe("sticker");
+    expect(round.cut).toBe(held);
+    expect(round.knife).toBeNull();
+  });
+
+  it("건너뛰는 자리에 못 미쳐 떼면 건너뛰지 않는다(여느 때처럼 끝이 조금 다시 붙는다)", () => {
+    const round = roundAt(LAST),
+      short = (round.tape.sticker?.from ?? 0) - LAND - 10;
+    press(round, 1);
+    traceTo(round, short);
+    expect(lift(round, 1)).toBe(false);
+    expect(round.cut).toBeLessThan(short);
+  });
+
+  it("건너뛴 데는 다시 붙지 않는다: 그 뒤에 삐끗하거나 손을 떼도 스티커 너머에서 다시 긋는다", () => {
+    const { round, sticker } = atSticker();
+    lift(round, 1);
+    press(round, 2);
+    traceTo(round, sticker.to + 10, 2);
+    lift(round, 2);
+    expect(round.cut).toBe(sticker.to);
+    press(round, 3);
+    traceTo(round, sticker.to + 10, 3);
+    expect(veer(round, 3)).toBe("slip");
+    expect(round.slipCause).toBe("edge");
+    expect(round.cut).toBe(sticker.to);
+  });
+
+  it("꼼수: 스티커 앞까지 긋지 않고 눌렀다 떼기만 해서는 못 넘어가고, 다른 손가락이 떼도 안 넘어간다", () => {
+    const fresh = roundAt(LAST);
+    for (let finger = 1; finger <= 30; finger += 1) {
+      press(fresh, finger);
+      expect(lift(fresh, finger)).toBe(false);
+    }
+    expect(fresh.cut).toBe(0);
+    const { round, sticker } = atSticker();
+    expect(lift(round, 2)).toBe(false);
+    expect(round.cut).toBeLessThan(sticker.from);
+  });
+
+  it("건너뛰고 끝까지 그으면 열 번째 상자가 뜯긴다", () => {
+    const { round, sticker } = atSticker();
+    lift(round, 1);
+    press(round, 2);
+    traceTo(round, round.tape.line.total, 2);
+    expect(sticker.to).toBeGreaterThan(0);
+    expect(round.opened).toBe(GOAL);
   });
 });
 

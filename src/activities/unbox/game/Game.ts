@@ -6,15 +6,15 @@ import { recordLine, recordText } from "@/lib/game-labels";
 
 import { SOUNDS } from "./assets";
 import type { Fx } from "./fx";
-import { burstOpen, freshFx, scratch, stepFx } from "./fx";
+import { burstOpen, freshFx, hopOver, regrip, scratch, stepFx } from "./fx";
 import { Hud } from "./hud";
 import type { Layout } from "./layout";
-import { layOut } from "./layout";
+import { layOut, wordAt } from "./layout";
 import { Painter } from "./paint";
 import type { Outcome, Round } from "./round";
 import { drag, lift, press, startRound } from "./round";
 import { GOAL } from "./tapes";
-import { boxWord, punchline, slipWord } from "./words";
+import { boxWord, OPENING, punchline, slipWord, STICKER_SLIP } from "./words";
 
 // 택배 왔다: 테이프를 선 따라 그어 상자 열 개를 뜯는다.
 // 판정은 round, 자리는 layout, 그리기는 paint, 흔적은 fx, 글자는 hud 가 한다. 여기서는 손과 한 판의 흐름을 잡는다
@@ -23,10 +23,13 @@ import { boxWord, punchline, slipWord } from "./words";
 const MAX_STEP = 0.05;
 /** 손짓 시연: 긋는 시간(초) · 다 긋고 쉬는 시간(초) */
 const DEMO_DRAW = 1.1,
-  DEMO_REST = 0.6;
+  DEMO_REST = 0.6,
+  DEMO_LAP = DEMO_DRAW + DEMO_REST;
 /** 끝 연출: 뜯은 것들이 들썩이다가(SHOW_AT 초) 끝 화면이 뜨고, 그 뒤 SHOWN 초에 박스로 넘어간다 */
 const SHOW_AT = 1.3,
   SHOWN_SECONDS = 2.4;
+/** 끝 화면이 뜰 때 꺼낸 물건들이 글을 비켜 제자리로 옮겨 가는 시간(초) */
+const RISE_SECONDS = 0.5;
 /** 깬 순간부터 이만큼(초)은 눌러도 넘어가지 않는다 — 마지막을 긋던 손이 다시 닿은 것은 넘기는 손짓이 아니다 */
 const SKIP_FROM = 0.8;
 
@@ -40,9 +43,9 @@ function buzz(pattern: number | number[]) {
 
 /** 택배 왔다 */
 export class Game {
-  private readonly painter: Painter;
   private readonly sounds = new Sounds(SOUNDS);
   private readonly hud: Hud;
+  private readonly painter: Painter;
   private readonly sizer: ResizeObserver;
   private round: Round = startRound(1);
   private fx: Fx = freshFx();
@@ -57,6 +60,8 @@ export class Game {
   private lastX = 0;
   private lastY = 0;
   private isEndingShown = false;
+  /** 끝 화면이 뜬 때(끝 연출이 시작되고 지난 초) */
+  private shownAt = 0;
   private endNote = "";
   private endTitle = "";
   private endExtra = "";
@@ -67,13 +72,13 @@ export class Game {
     private readonly canvas: HTMLCanvasElement,
     private readonly host: GameHost,
   ) {
-    this.painter = new Painter(canvas);
     const parent = canvas.parentElement ?? document.body,
       { sounds } = this;
     this.hud = new Hud(parent, GOAL, sounds.isMuted, {
       onLeave: () => host.onLeave(),
       onMute: (isMuted) => sounds.setMuted(isMuted),
     });
+    this.painter = new Painter(canvas, this.hud.top);
     // 긋는 동안 화면이 같이 밀리지 않게
     canvas.style.touchAction = "none";
     canvas.addEventListener("pointerdown", this.onDown);
@@ -137,8 +142,16 @@ export class Game {
     this.startedAt = null;
     this.isEndingShown = false;
     this.hud.frame.clear();
-    this.hud.hush();
     this.go("ready");
+    this.greet();
+  }
+
+  // 첫 상자 위의 한마디(목표를 세는 판만): 처음 칼을 쥘 때까지 떠 있다
+  private greet() {
+    this.hud.hush();
+    if (this.phase !== "ready" || !this.isGoalOn) return;
+    const spot = wordAt(this.layout, this.canvas.clientWidth);
+    this.hud.say(OPENING, spot, true);
   }
 
   private go(phase: Phase) {
@@ -150,6 +163,7 @@ export class Game {
     const { width, height } = this.painter.resize();
     this.layout = layOut(width, height);
     this.hud.stepAside(this.layout.isLow);
+    this.greet();
     this.paint();
   }
 
@@ -175,6 +189,7 @@ export class Game {
       return;
     }
     if (!press(this.round, e.pointerId)) return;
+    regrip(this.fx);
     this.lastX = e.clientX;
     this.lastY = e.clientY;
     if (this.canvas.hasPointerCapture?.(e.pointerId) === false)
@@ -200,7 +215,10 @@ export class Game {
   };
 
   private readonly onUp = (e: PointerEvent) => {
-    lift(this.round, e.pointerId);
+    const isHop = lift(this.round, e.pointerId);
+    if (!isHop) return;
+    hopOver(this.fx);
+    buzz(10);
   };
 
   // 처음 칼을 쥐었다: 시계를 켠다
@@ -209,6 +227,7 @@ export class Game {
     this.host.onRound();
     this.go("play");
     this.hud.frame.showTip(false);
+    this.hud.hush();
   }
 
   // 판정의 결과에 화면이 답한다
@@ -217,7 +236,7 @@ export class Game {
     if (out === "close") fx.close = 1;
     if (out === "slip") {
       const spot = round.slipAt ?? { x: 0, y: 0 },
-        word = slipWord(round.slips);
+        word = round.slipCause === "sticker" ? STICKER_SLIP : slipWord(round.slips);
       scratch(fx, spot, !REDUCED_MOTION);
       buzz([30, 40, 30]);
       this.sayAbove(word);
@@ -233,13 +252,10 @@ export class Game {
     if (out === "clear" && this.isGoalOn) this.finish();
   }
 
-  // 상자 바로 위에 한마디
+  // 상자 곁에 한마디(세운 폰은 바로 위, 눕힌 폰은 왼쪽 빈 데)
   private sayAbove(word: string) {
-    const { boxX, boxY, size } = this.layout,
-      x = boxX + size / 2,
-      above = boxY - 26,
-      y = Math.max(86, above);
-    this.hud.say(word, x, y);
+    const spot = wordAt(this.layout, this.canvas.clientWidth);
+    this.hud.say(word, spot);
   }
 
   // 깼다: 시계를 멈추고 알린다. 끝 화면에 쓸 글은 이때 정해 둔다(onClear 가 이번 기록을 적기 전에 내 최고를 읽는다)
@@ -263,8 +279,10 @@ export class Game {
   private end() {
     if (!this.isEndingShown && this.phaseTime >= SHOW_AT) {
       this.isEndingShown = true;
-      const { slotY } = this.layout,
-        fromY = (slotY / this.canvas.clientHeight) * 100;
+      this.shownAt = this.phaseTime;
+      const { boxY, size } = this.layout,
+        middle = boxY + size / 2,
+        fromY = (middle / this.canvas.clientHeight) * 100;
       this.hud.hush();
       this.hud.frame.showEnding(this.endNote, this.endTitle, fromY, this.endExtra);
       this.hud.frame.after(SHOWN_SECONDS * 1000, () => this.host.onFinished());
@@ -286,6 +304,8 @@ export class Game {
       layout,
       fx,
       demo: this.demoAlong(),
+      isDemoDown: this.phaseTime % DEMO_LAP < DEMO_DRAW,
+      rise: this.riseOf(),
       time,
       isGoalOn,
       isDone: this.phase === "ending",
@@ -297,10 +317,18 @@ export class Game {
   private demoAlong(): number | null {
     if (this.phase !== "ready") return null;
     const { total } = this.round.tape.line,
-      lap = this.phaseTime % (DEMO_DRAW + DEMO_REST),
+      lap = this.phaseTime % DEMO_LAP,
       drawn = lap / DEMO_DRAW,
       ratio = Math.min(1, drawn),
       eased = ratio * ratio * (3 - 2 * ratio);
     return total * eased;
+  }
+
+  // 끝 화면이 뜬 뒤 꺼낸 물건들이 제자리로 옮겨 간 만큼(0..1)
+  private riseOf(): number {
+    if (!this.isEndingShown) return 0;
+    const spent = (this.phaseTime - this.shownAt) / RISE_SECONDS,
+      ratio = Math.min(1, spent);
+    return REDUCED_MOTION ? 1 : ratio * ratio * (3 - 2 * ratio);
   }
 }

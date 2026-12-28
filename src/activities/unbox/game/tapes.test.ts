@@ -2,7 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import { UNBOX_GOAL } from "../goal";
 import { turnsOf } from "./path";
-import { FIELD, GOAL, LAST, layTape, MARGIN, THIN_FROM, WOUND_FROM } from "./tapes";
+import { HOLD } from "./round";
+import {
+  FIELD,
+  GOAL,
+  LAND,
+  LAST,
+  layTape,
+  MARGIN,
+  shapeCount,
+  STICKER,
+  THIN_FROM,
+  WOUND_FROM,
+} from "./tapes";
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i * 977 + 3);
 const BOXES = Array.from({ length: GOAL }, (_, i) => i);
@@ -21,6 +33,23 @@ function apart(a: number[], b: number[]): number {
     toSegment(b[0], b[1], a),
     toSegment(b[2], b[3], a),
   );
+}
+
+// 뒤집고 돌려도 같은 모양이면 같은 이름: 줄의 길이들과, 첫 꺾임을 기준으로 본 꺾는 쪽들(긋는 쪽을 뒤집은 것과 견주어 앞선 것)
+function shapeKey(points: readonly { x: number; y: number }[]): string {
+  const name = (path: readonly { x: number; y: number }[]) => {
+    const runs = path
+        .slice(1)
+        .map((p, i) => Math.round(Math.hypot(p.x - path[i].x, p.y - path[i].y))),
+      sides = path.slice(2).map((p, i) => {
+        const a = path[i],
+          b = path[i + 1];
+        return Math.sign((b.x - a.x) * (p.y - b.y) - (b.y - a.y) * (p.x - b.x));
+      }),
+      first = sides[0] ?? 1;
+    return `${runs.join(",")}|${sides.map((side) => side * first).join(",")}`;
+  };
+  return [name(points), name([...points].reverse())].sort()[0];
 }
 
 describe("tapes", () => {
@@ -64,28 +93,63 @@ describe("tapes", () => {
     for (const index of BOXES) expect(layTape(index, 42)).toEqual(layTape(index, 42));
   });
 
+  it("칸마다 모양이 둘 이상이고(배우는 둘은 하나), 판에 따라 그 모양들이 다 나온다", () => {
+    for (const index of BOXES) {
+      const seen = new Set(SEEDS.map((seed) => shapeKey(layTape(index, seed).line.points)));
+      expect(shapeCount(index)).toBeGreaterThanOrEqual(index < 2 ? 1 : 2);
+      expect(seen.size).toBe(shapeCount(index));
+    }
+  });
+
   it("굴곡: 처음 둘만 배우는 상자, 뒤로 갈수록 길고, 여섯째부터 얇고, 마지막이 가장 길다", () => {
     const tapes = BOXES.map((index) => layTape(index, 7));
     expect(tapes.map((t) => t.isGuided)).toEqual([true, true, ...Array(GOAL - 2).fill(false)]);
-    for (let i = 1; i < THIN_FROM; i += 1)
-      expect(tapes[i].line.total).toBeGreaterThan(tapes[i - 1].line.total);
     for (let i = 1; i < GOAL; i += 1)
+      expect(tapes[i].line.total).toBeGreaterThan(tapes[i - 1].line.total);
+    for (let i = 1; i < WOUND_FROM; i += 1)
       expect(tapes[i].reach).toBeLessThanOrEqual(tapes[i - 1].reach);
     expect(tapes[THIN_FROM].reach).toBeLessThan(tapes[THIN_FROM - 1].reach);
-    expect(tapes[WOUND_FROM].line.total).toBeGreaterThan(tapes[WOUND_FROM - 1].line.total);
-    const longest = Math.max(...tapes.map((t) => t.line.total));
-    expect(tapes[LAST].line.total).toBe(longest);
+    // 칭칭 감긴 두 상자는 길어서 얇은 상자보다 조금 굵다 — 그래도 처음의 굵은 테이프보다는 얇다
+    expect(tapes[WOUND_FROM].reach).toBeLessThan(tapes[THIN_FROM - 1].reach);
+    expect(tapes[LAST].reach).toBe(tapes[WOUND_FROM].reach);
   });
 
-  it("칭칭 감긴 테이프도 옆줄과 겹치지 않는다(줄 사이가 굵기보다 넓다) — 어디가 테이프인지 헷갈리지 않는다", () => {
-    for (const index of [WOUND_FROM, LAST]) {
-      const { line, reach } = layTape(index, 7),
-        segments = line.points
-          .slice(1)
-          .map((p, i) => [line.points[i].x, line.points[i].y, p.x, p.y]);
-      for (let a = 0; a < segments.length; a += 1)
-        for (let b = a + 2; b < segments.length; b += 1)
-          expect(apart(segments[a], segments[b])).toBeGreaterThanOrEqual(reach * 2 + 16);
+  it("긴 숙제가 없다: 폰(390폭)에서 가장 긴 테이프도 1,200px 을 넘지 않는다", () => {
+    const scale = 362 / (FIELD + MARGIN * 2);
+    for (const index of BOXES) expect(layTape(index, 7).line.total * scale).toBeLessThan(1200);
+  });
+
+  it("꺾인 테이프는 어느 모양이든 옆줄과 겹치지 않는다(줄 사이가 굵기보다 넓다) — 어디가 테이프인지 헷갈리지 않는다", () => {
+    for (const seed of SEEDS)
+      for (const index of BOXES.slice(2)) {
+        const { line, reach } = layTape(index, seed),
+          segments = line.points
+            .slice(1)
+            .map((p, i) => [line.points[i].x, line.points[i].y, p.x, p.y]);
+        for (let a = 0; a < segments.length; a += 1)
+          for (let b = a + 2; b < segments.length; b += 1)
+            expect(apart(segments[a], segments[b])).toBeGreaterThanOrEqual(reach * 2 + 16);
+      }
+  });
+
+  it("파손주의 스티커는 마지막 상자에만, 어느 모양이든 같은 길이로 붙는다", () => {
+    for (const seed of SEEDS)
+      for (const index of BOXES) {
+        const { sticker } = layTape(index, seed);
+        if (index !== LAST) expect(sticker).toBeNull();
+        else expect((sticker?.to ?? 0) - (sticker?.from ?? 0)).toBe(STICKER);
+      }
+  });
+
+  it("스티커와 그 앞의 건너뛰는 자리는 곧은 한 줄 위에 있다 — 모서리에서 떨어져 있어 멈출 틈이 있다", () => {
+    for (const seed of SEEDS) {
+      const { line, sticker } = layTape(LAST, seed),
+        from = sticker?.from ?? 0,
+        to = sticker?.to ?? 0,
+        before = Math.max(...line.marks.filter((mark) => mark <= from)),
+        after = Math.min(...line.marks.filter((mark) => mark >= to));
+      expect(from - LAND - before).toBeGreaterThanOrEqual(HOLD);
+      expect(after - to).toBeGreaterThanOrEqual(HOLD);
     }
   });
 

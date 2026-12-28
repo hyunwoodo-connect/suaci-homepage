@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { layOut, slotAt } from "./layout";
+import { demoHandY, HAND, layOut, shelfAt, slotAt, wordAt } from "./layout";
 import { GOAL } from "./tapes";
 
 const SCREENS = [
@@ -48,5 +48,54 @@ describe("layout", () => {
     expect(layout.isLow).toBe(true);
     expect(slot.x - 13).toBeGreaterThanOrEqual(layout.boxX + layout.size);
     expect(layout.size).toBeGreaterThanOrEqual(280);
+  });
+
+  it("한마디: 세운 폰은 상자 위, 눕힌 폰은 상자 왼쪽 — 어디서든 상자(테이프)를 덮지 않는다", () => {
+    for (const [width, height] of SCREENS) {
+      const layout = layOut(width, height),
+        spot = wordAt(layout, width);
+      if (layout.isLow) expect(spot.x + spot.maxWidth / 2).toBeLessThanOrEqual(layout.boxX);
+      else expect(spot.y).toBeLessThan(layout.boxY);
+      expect(spot.x - spot.maxWidth / 2).toBeGreaterThanOrEqual(0);
+      expect(spot.maxWidth).toBeGreaterThanOrEqual(120);
+    }
+  });
+
+  it("손짓 시연의 손: 세운 폰은 상자 아래(뜯은 것 줄 밑), 눕힌 폰은 상자 안 아래쪽", () => {
+    const tall = layOut(390, 844),
+      low = layOut(844, 390);
+    expect(demoHandY(tall, 844)).toBeGreaterThan(slotAt(tall, 0).y + 9);
+    expect(demoHandY(low, 390)).toBeGreaterThan(low.boxY + low.size * 0.7);
+    expect(demoHandY(low, 390)).toBeLessThan(low.boxY + low.size);
+  });
+
+  it("손짓 시연의 손은 세운 폰 어디서든 상자 밑에 있고 조작 안내(아래 44~88px)에 가리지 않는다", () => {
+    for (const [width, height] of SCREENS) {
+      const layout = layOut(width, height),
+        tip = demoHandY(layout, height),
+        foot = tip + HAND * layout.scale;
+      if (layout.isLow) continue;
+      expect(tip).toBeGreaterThan(layout.boxY + layout.size);
+      expect(foot).toBeLessThanOrEqual(height - 88);
+    }
+  });
+
+  it("끝 화면: 꺼낸 물건 열 개가 화면 안에 겹치지 않게 놓이고, 한가운데의 글(한 줄·기록)을 가리지 않는다", () => {
+    for (const [width, height] of SCREENS) {
+      const layout = layOut(width, height),
+        spots = Array.from({ length: GOAL }, (_, i) => shelfAt(layout, width, height, i)),
+        middle = height * 0.46;
+      for (const { x, y, radius } of spots) {
+        expect(x - radius).toBeGreaterThanOrEqual(0);
+        expect(x + radius).toBeLessThanOrEqual(width);
+        expect(y - radius * 1.2).toBeGreaterThanOrEqual(layout.isLow ? middle + 100 : 64);
+        expect(y + radius * 1.2).toBeLessThanOrEqual(layout.isLow ? height : middle - 78);
+      }
+      for (let a = 0; a < GOAL; a += 1)
+        for (let b = a + 1; b < GOAL; b += 1) {
+          const far = Math.hypot(spots[a].x - spots[b].x, spots[a].y - spots[b].y);
+          expect(far).toBeGreaterThanOrEqual(spots[a].radius * 2.4);
+        }
+    }
   });
 });
