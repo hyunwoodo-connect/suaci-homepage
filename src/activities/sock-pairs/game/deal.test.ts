@@ -1,21 +1,29 @@
 import { describe, expect, it } from "vitest";
 
 import { LOAD_CAP, draw, schedule, turnsFor } from "./deal";
-import { GOAL, LOAD_SHAPES, PLAIN_KINDS, TWIN_KINDS, seeded } from "./kinds";
+import { GOAL, LATE_KINDS, LOAD_SHAPES, PLAIN_KINDS, TWIN_KINDS, seeded } from "./kinds";
 
 describe("deal", () => {
-  it("빨래 세 통의 켤레를 더하면 목표의 수, 무늬의 수와도 같다", () => {
+  it("빨래 네 통의 켤레를 더하면 목표의 수, 무늬의 수와도 같다", () => {
     const pairs = LOAD_SHAPES.reduce((sum, shape) => sum + shape.pairs, 0);
     expect(pairs).toBe(GOAL);
     expect(PLAIN_KINDS.length).toBe(LOAD_SHAPES[0].pairs + LOAD_SHAPES[1].pairs);
     expect(TWIN_KINDS.length).toBe(LOAD_SHAPES[2].pairs);
+    expect(LATE_KINDS.length).toBe(LOAD_SHAPES[3].pairs);
   });
 
-  it("turnsFor: 첫 통은 '둘 보고 → 바로 짝'으로 연다", () => {
+  it("turnsFor: 첫 통은 거저 맞는 두 장으로 열고, 그다음은 '둘 보고 → 바로 짝'이다", () => {
     for (let seed = 0; seed < 50; seed += 1) {
       const turns = turnsFor(3, 1, seeded(seed), true);
-      expect(turns.slice(0, 2)).toEqual(["pair", "mate"]);
+      expect(turns).toEqual(["gift", "pair", "mate", "mate"]);
     }
+  });
+
+  it("schedule: gift 판은 같은 무늬 둘을 잇달아 낸다", () => {
+    const socks = schedule(["solid", "dots", "check"], ["gift", "pair", "mate", "mate"], seeded(3));
+    expect(socks).toHaveLength(6);
+    expect(socks[0]).toBe(socks[1]);
+    expect(socks[2]).not.toBe(socks[3]);
   });
 
   it("turnsFor: 판의 수는 늘 켤레 × 2 − pair 판의 수 (운이 판의 수를 바꾸지 않는다)", () => {

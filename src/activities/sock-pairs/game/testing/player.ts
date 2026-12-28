@@ -22,16 +22,21 @@ export interface Hand {
   tapMs: number;
 }
 
-/** 하나도 안 잊는 빠른 손 */
-export const SHARP: Hand = { recall: 1, tapMs: 550 };
+/** 하나도 안 잊는 빠른 사람 손(추정): 양말을 찾아 누르는 데 0.8초 */
+export const SHARP: Hand = { recall: 1, tapMs: 800 };
 /** 반쯤 잊는 느린 손 */
 export const CLUMSY: Hand = { recall: 0.55, tapMs: 1300 };
+/** 훑는 손이 한 번 누르는 데 드는 시간(ms) — 보지 않으니 빠르다 */
+export const SWEEP_TAP_MS = 300;
 
 const down = (round: Round): Card[] => [...round.cards.values()].filter((card) => !card.isUp);
 
-/** 보고 누르는 손: 아는 짝부터 맞추고, 없으면 안 본 양말을 뒤집는다. 기억은 hand.recall 만큼만 난다 */
-export function play(round: Round, hand: Hand, rng: Rng, maxTaps = 600): Played {
-  const out: Played = { round, turns: 0, taps: 0, events: [], ms: 0 };
+/**
+ * 보고 누르는 손: 아는 짝부터 맞추고, 없으면 안 본 양말을 뒤집는다. 기억은 hand.recall 만큼만 난다.
+ * 하던 판을 이어서 누를 때는 fromMs 에 지금 시각을 준다(판정의 시계는 거꾸로 가지 않는다)
+ */
+export function play(round: Round, hand: Hand, rng: Rng, maxTaps = 600, fromMs = 0): Played {
+  const out: Played = { round, turns: 0, taps: 0, events: [], ms: fromMs };
   const tap = (card: Card) => {
     out.ms += hand.tapMs;
     while (round.isBlocked(out.ms)) out.ms += 50;
@@ -40,6 +45,30 @@ export function play(round: Round, hand: Hand, rng: Rng, maxTaps = 600): Played 
     out.events.push(...events);
   };
   const remembers = () => rng() < hand.recall;
+  // 고양이가 자리를 바꾼 것을 놓치면 그 둘을 뒤바꿔 안다(한 번 틀리면 바로잡힌다)
+  const mixedUp = new Map<number, number>();
+  const aimed = (card: Card): Card => {
+    const other = mixedUp.get(card.id),
+      wrong = other === undefined ? undefined : round.cards.get(other);
+    mixedUp.delete(card.id);
+    if (other !== undefined) mixedUp.delete(other);
+    return wrong && !wrong.isUp ? wrong : card;
+  };
+  // 놓친 짝이 들썩이는 것을 보면 그 둘은 다음 판에 바로 맞춘다
+  const shown: { pair: number[] } = { pair: [] };
+  const watch = (events: RoundEvent[]) => {
+    shown.pair = [];
+    for (const event of events) {
+      if (event.type === "miss" && event.isMissed && event.mate !== null)
+        shown.pair = [event.a, event.mate];
+      if (event.type !== "swap") continue;
+      // 자리가 바뀌는 것을 지켜보느라 손이 잠깐 선다
+      out.ms += hand.tapMs / 2;
+      if (remembers()) continue;
+      mixedUp.set(event.a, event.b);
+      mixedUp.set(event.b, event.a);
+    }
+  };
   while (!round.isCleared && out.taps < maxTaps) {
     const cards = down(round),
       seen = cards.filter((card) => card.kind !== null),
@@ -47,16 +76,61 @@ export function play(round: Round, hand: Hand, rng: Rng, maxTaps = 600): Played 
     const known = seen.find((card) =>
       seen.some((other) => other !== card && other.kind === card.kind),
     );
-    const first = known && remembers() ? known : (unseen[0] ?? seen[0]);
-    tap(first);
-    const rest = down(round),
+    const seenFrom = out.events.length,
+      taught = shown.pair.map((id) => round.cards.get(id));
+    if (taught[0] && taught[1]) {
+      tap(taught[0]);
+      tap(taught[1]);
+      out.turns += 1;
+      const seenNow = out.events.slice(seenFrom);
+      watch(seenNow);
+      continue;
+    }
+    const picked = known && remembers() ? aimed(known) : (unseen[0] ?? seen[0]);
+    tap(picked);
+    const first = picked,
+      rest = down(round),
       mate = rest.find((card) => card.kind === first.kind),
       fresh = rest.filter((card) => card.kind === null),
       // 기억이 안 나면 안 본 것을, 그것도 없으면 아무거나 누른다
       guess = fresh[0] ?? rest[pickIndex(rest.length, rng)];
-    const second = mate && remembers() ? mate : guess;
-    tap(second);
+    const second = mate && remembers() ? aimed(mate) : guess;
+    // 잘못 짚어 첫 장이 이미 열려 있으면(뒤바꿔 안 것) 다른 것을 누른다
+    tap(second === first ? guess : second);
     out.turns += 1;
+    const fresh2 = out.events.slice(seenFrom);
+    watch(fresh2);
+  }
+  return out;
+}
+
+/**
+ * 훑는 손: 보지도 외우지도 않는다. 맨 아래 양말 한 장을 쥐고(먼저 뒤집고) 나머지를 자리 순서대로 하나씩 눌러 본다.
+ * 맞으면 다음 양말을 쥔다. limitMs 안에 못 깨면 그만둔다
+ */
+export function sweep(round: Round, limitMs: number): Played {
+  const out: Played = { round, turns: 0, taps: 0, events: [], ms: 0 };
+  const tap = (card: Card) => {
+    out.ms += SWEEP_TAP_MS;
+    while (round.isBlocked(out.ms)) out.ms += 50;
+    out.taps += 1;
+    const events = round.tap(card.id, out.ms);
+    out.events.push(...events);
+  };
+  // 안 맞아 잠깐 열려 있는 둘도 곧 덮이므로 판 위의 양말 전부를 자리 순서로 본다
+  const byCell = () => [...round.cards.values()].sort((a, b) => a.cell - b.cell);
+  let next = 1;
+  while (!round.isCleared && out.ms < limitMs) {
+    const cards = byCell(),
+      anchor = cards[0],
+      others = cards.slice(1),
+      other = others[next % others.length],
+      before = round.count;
+    tap(anchor);
+    tap(other);
+    out.turns += 1;
+    // 맞았으면 새로 쥔 양말의 옆부터, 아니면 그다음 양말로
+    next = round.count > before ? 0 : next + 1;
   }
   return out;
 }

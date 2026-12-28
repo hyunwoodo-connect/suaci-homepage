@@ -7,6 +7,8 @@ import type { Box } from "./layout";
 // 양말은 한 변이 1 인 칸 안에 그린다 — 그리기 전에 자리와 크기를 옮겨 두면 좌표가 글자 그대로 읽힌다
 
 const FULL_TURN = Math.PI * 2;
+/** 규칙 그림(알약)의 너비(px) */
+const RULE_WIDTH = 212;
 
 /** 양말 하나(box 안에). ink: 무늬의 색, paper: 양말 바탕의 색 */
 export function paintSock(
@@ -113,8 +115,10 @@ export function paintDrawer(ctx: CanvasRenderingContext2D, box: Box, slots: read
 export function paintDrawerFront(ctx: CanvasRenderingContext2D, box: Box, shut: number) {
   const height = box.h * shut,
     handleW = box.w * 0.24,
+    thick = box.h * 0.07,
+    handleH = Math.max(6, thick),
     handleX = box.x + box.w / 2 - handleW / 2,
-    handleY = box.y + height - box.h / 2 - 3;
+    handleY = box.y + height - box.h / 2 - handleH / 2;
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(box.x, box.y, box.w, box.h, 12);
@@ -123,7 +127,7 @@ export function paintDrawerFront(ctx: CanvasRenderingContext2D, box: Box, shut: 
   ctx.fillRect(box.x, box.y, box.w, height);
   ctx.fillStyle = LIME;
   ctx.beginPath();
-  ctx.roundRect(handleX, handleY, handleW, 6, 3);
+  ctx.roundRect(handleX, handleY, handleW, handleH, 3);
   ctx.fill();
   ctx.restore();
 }
@@ -195,7 +199,261 @@ export function paintWord(
   ctx.restore();
 }
 
+/** 손가락(tip 이 끝). press 0..1 이면 눌러 내려가고 누른 자리에 고리가 번진다 */
+export function paintFinger(
+  ctx: CanvasRenderingContext2D,
+  tip: { x: number; y: number },
+  size: number,
+  press: number,
+) {
+  const lift = (1 - press) * size * 0.3,
+    ring = size * 0.2 + press * size * 0.25,
+    thick = size * 0.34,
+    half = thick / 2,
+    nail = half * 0.55,
+    y = tip.y + lift;
+  ctx.save();
+  if (press > 0.5) {
+    ctx.globalAlpha = (1 - press) * 2 + 0.25;
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y, ring, 0, FULL_TURN);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = LIME;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.translate(tip.x, y);
+  ctx.rotate(-0.3);
+  ctx.beginPath();
+  ctx.roundRect(-half, 0, thick, size, half);
+  ctx.fillStyle = LIME;
+  ctx.fill();
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, half, nail, Math.PI, FULL_TURN);
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * 고양이의 규칙을 그림으로: 헛짚은 양말 셋(✕) → 서랍에서 한 켤레가 나간다. 가운데가 (x, y).
+ * shown 0..1 만큼 왼쪽부터 차례로 나타난다
+ */
+export function paintRule(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  shown: number,
+  alpha: number,
+) {
+  // 왼쪽 끝·가운데 높이를 원점으로 옮겨 두고 글자 그대로의 좌표로 그린다
+  const left = x - RULE_WIDTH / 2;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(left, y);
+  ctx.beginPath();
+  ctx.roundRect(0, -20, RULE_WIDTH, 40, 20);
+  ctx.fillStyle = INK;
+  ctx.fill();
+  ctx.strokeStyle = LIME;
+  ctx.fillStyle = LIME;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (let k = 0; k < 3; k += 1) {
+    const due = (k + 1) * 0.18,
+      cardX = 18 + k * 30;
+    if (shown < due) break;
+    paintCrossed(ctx, cardX, -11);
+  }
+  if (shown >= 0.68) {
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(112, 0);
+    ctx.lineTo(132, 0);
+    ctx.moveTo(126, -5);
+    ctx.lineTo(132, 0);
+    ctx.lineTo(126, 5);
+    ctx.stroke();
+  }
+  if (shown >= 0.84) {
+    const sock: Box = { x: 170, y: -19, w: 24, h: 24 };
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(146, -2, 30, 14, 3);
+    ctx.stroke();
+    paintSock(ctx, "stripes", sock, INK, LIME);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = LIME;
+    ctx.beginPath();
+    ctx.moveTo(161, -5);
+    ctx.lineTo(167, -12);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** 고양이 앞발: from 에서 to 쪽으로 reach(0..1)만큼 뻗는다 */
+export function paintPaw(
+  ctx: CanvasRenderingContext2D,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  reach: number,
+) {
+  if (reach <= 0) return;
+  const x = from.x + (to.x - from.x) * reach,
+    y = from.y + (to.y - from.y) * reach;
+  ctx.save();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 13;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y);
+  ctx.lineTo(x, y);
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(x, y, 12, 0, FULL_TURN);
+  ctx.fill();
+  ctx.strokeStyle = LIME;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = LIME;
+  for (const side of [-1, 0, 1]) {
+    const toeX = x + side * 5.5,
+      toeY = y - 3;
+    ctx.beginPath();
+    ctx.arc(toeX, toeY, 2.2, 0, FULL_TURN);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * 끝 장면: 침대에 풀썩 눕는다(box 의 너비에 맞춰, 높이는 너비의 0.6). flop 0..1 = 떨어져 눕는 정도, doze 0..1 = 잠드는 정도.
+ * 이불 밖으로 나온 두 발에는 짝이 맞는 양말(kind)이 신겨 있다
+ */
+export function paintRest(
+  ctx: CanvasRenderingContext2D,
+  box: Box,
+  flop: number,
+  doze: number,
+  kind: SockKind,
+) {
+  const drop = (flop - 1) * 0.5,
+    // 떨어지는 동안 매트리스가 살짝 눌린다
+    sink = flop >= 1 ? 0 : flop * 0.02,
+    fallen = drop + sink,
+    solid = flop * 2,
+    quarter = -Math.PI / 2,
+    lidEnd = Math.PI - 0.15,
+    foot: Box = { x: 0, y: 0, w: 0.15, h: 0.15 };
+  ctx.save();
+  ctx.translate(box.x, box.y);
+  ctx.scale(box.w, box.w);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.fillStyle = INK;
+  ctx.strokeStyle = INK;
+  ctx.fillRect(0.06, 0.48, 0.05, 0.09);
+  ctx.fillRect(0.89, 0.48, 0.05, 0.09);
+  ctx.beginPath();
+  ctx.roundRect(0, 0.16, 0.055, 0.36, 0.02);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(0, sink);
+  ctx.beginPath();
+  ctx.roundRect(0, 0.36, 1, 0.14, 0.04);
+  ctx.fill();
+  ctx.lineWidth = 0.014;
+  ctx.fillStyle = LIME;
+  ctx.beginPath();
+  ctx.roundRect(0.08, 0.275, 0.24, 0.09, 0.04);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.globalAlpha = Math.min(1, solid);
+  ctx.translate(0, fallen);
+  for (const shift of [0, 0.075]) {
+    const footX = 0.8 + shift,
+      footY = 0.34 - shift * 0.4;
+    ctx.save();
+    ctx.translate(footX, footY);
+    ctx.rotate(quarter);
+    paintSock(ctx, kind, foot);
+    ctx.restore();
+  }
+  ctx.fillStyle = LIME;
+  ctx.lineWidth = 0.014;
+  ctx.beginPath();
+  ctx.arc(0.2, 0.235, 0.072, 0, FULL_TURN);
+  ctx.fill();
+  ctx.stroke();
+  ctx.lineWidth = 0.011;
+  ctx.beginPath();
+  ctx.arc(0.225, 0.225, 0.02, 0.15, lidEnd);
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.moveTo(0.29, 0.37);
+  ctx.quadraticCurveTo(0.3, 0.2, 0.42, 0.21);
+  ctx.lineTo(0.76, 0.25);
+  ctx.quadraticCurveTo(0.84, 0.27, 0.84, 0.37);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  if (doze <= 0) return;
+  ctx.save();
+  ctx.translate(box.x, box.y);
+  ctx.scale(box.w, box.w);
+  ctx.strokeStyle = INK;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.lineWidth = 0.011;
+  for (let k = 0; k < 3; k += 1) {
+    const grown = doze * 3 - k;
+    if (grown <= 0) break;
+    const size = 0.035 + k * 0.014,
+      x = 0.3 + k * 0.075,
+      y = 0.12 - k * 0.06 - doze * 0.015;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, grown);
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(size, 0);
+    ctx.lineTo(0, size);
+    ctx.lineTo(size, size);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 /* ─── 내부 ─────────────────────────── */
+
+// 규칙 그림 속의 작은 양말 칸에 ✕
+function paintCrossed(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.roundRect(0, 0, 22, 22, 5);
+  ctx.fillStyle = LIME;
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(6, 6);
+  ctx.lineTo(16, 16);
+  ctx.moveTo(16, 6);
+  ctx.lineTo(6, 16);
+  ctx.stroke();
+  ctx.restore();
+}
 
 function traceSock(ctx: CanvasRenderingContext2D) {
   ctx.beginPath();
@@ -331,5 +589,55 @@ const PATTERNS: Record<SockKind, Pattern> = {
       }
       ctx.stroke();
     }
+  },
+  half: (ctx) => ctx.fillRect(0.44, 0, 0.56, 1),
+  plus: (ctx) => {
+    for (let row = 0; row < 4; row += 1)
+      for (let col = 0; col < 4; col += 1) {
+        const shift = row % 2 === 0 ? 0 : 0.14,
+          x = 0.2 + col * 0.28 + shift,
+          y = 0.16 + row * 0.25;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillRect(-0.08, -0.025, 0.16, 0.05);
+        ctx.fillRect(-0.025, -0.08, 0.05, 0.16);
+        ctx.restore();
+      }
+  },
+  waves: (ctx) => {
+    ctx.lineWidth = 0.07;
+    for (let y = 0.16; y < 1; y += 0.2) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let k = 0; k < 4; k += 1) {
+        const mid = k * 0.26 + 0.13,
+          end = k * 0.26 + 0.26,
+          dip = k % 2 === 0 ? y + 0.12 : y - 0.12;
+        ctx.quadraticCurveTo(mid, dip, end, y);
+      }
+      ctx.stroke();
+    }
+  },
+  argyle: (ctx) => {
+    for (let row = 0; row < 4; row += 1) {
+      const y = 0.14 + row * 0.26,
+        x = row % 2 === 0 ? 0.44 : 0.7;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.beginPath();
+      ctx.moveTo(0, -0.17);
+      ctx.lineTo(0.13, 0);
+      ctx.lineTo(0, 0.17);
+      ctx.lineTo(-0.13, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  },
+  heel: (ctx) => {
+    ctx.beginPath();
+    ctx.arc(0.28, 0.9, 0.3, 0, FULL_TURN);
+    ctx.fill();
+    ctx.fillRect(0, 0, 1, 0.14);
   },
 };

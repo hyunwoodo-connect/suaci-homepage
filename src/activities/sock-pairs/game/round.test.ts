@@ -3,17 +3,26 @@ import { describe, expect, it } from "vitest";
 import { SOCK_PAIRS_GOAL } from "../goal";
 
 import { GOAL, seeded } from "./kinds";
-import { CAT_LIMIT, CELLS, MIN_VIEW_MS, PEEK_MS, Round, SCOLD_MS } from "./round";
-import type { Card } from "./round";
-import { CLUMSY, SHARP, afterHold, mash, play } from "./testing/player";
+import {
+  CAT_AFTER,
+  CAT_LIMIT,
+  CELLS,
+  MIN_VIEW_MS,
+  PEEK_MS,
+  Round,
+  SCOLD_MS,
+  SWAP_CARDS,
+} from "./round";
+import type { Card, RoundEvent } from "./round";
+import { CLUMSY, SHARP, afterHold, mash, play, sweep } from "./testing/player";
 
-/** 하나도 안 틀리는 손이 한 판에 뒤집는 판의 수: (3×2−1) + (4×2−1) + (5×2−2) */
-const PAR_TURNS = 20;
+/** 하나도 안 틀리는 손이 한 판에 뒤집는 판의 수: (거저 1 + 2×2−1) + (4×2−1) + (5×2−2) + (5×2−2) */
+const PAR_TURNS = 27;
 
 const downCards = (round: Round): Card[] => [...round.cards.values()].filter((card) => !card.isUp);
 const types = (events: { type: string }[]) => events.map((event) => event.type);
 
-/** 고양이가 올 때까지(둘째 빨래) 안 틀리고 갠 판 */
+/** 고양이가 올 때까지(세 켤레) 안 틀리고 갠 판 */
 function untilCat(seed: number) {
   const round = new Round(seeded(seed));
   let now = 0;
@@ -67,21 +76,22 @@ describe("round", () => {
     expect(SOCK_PAIRS_GOAL.count).toBe(GOAL);
   });
 
-  it("처음에는 양말 여섯이 엄지 가까운 자리에 깔린다", () => {
+  it("처음에는 양말 여섯이 아래 네 줄 안에 깔린다(맨 윗줄은 비운다)", () => {
     const round = new Round(seeded(1));
     const cells = [...round.cards.values()].map((card) => card.cell);
     expect(cells).toHaveLength(6);
-    expect(Math.max(...cells)).toBeLessThan(8);
+    expect(Math.max(...cells)).toBeLessThan(12);
   });
 
-  it("첫 손짓은 늘 뒤집힌다, 둘째 판에는 아까 본 양말의 짝이 나온다(첫 10초 안의 성공)", () => {
+  it("첫 두 장은 무엇을 눌러도 맞는다(첫 손짓의 성공)", () => {
     for (let seed = 0; seed < 50; seed += 1) {
       const round = new Round(seeded(seed)),
-        [a, b, c] = downCards(round);
+        cards = downCards(round),
+        a = cards[seed % 6],
+        b = cards[(seed + 1 + (seed % 5)) % 6];
       expect(types(round.tap(a.id, 0))).toEqual(["flip"]);
-      expect(types(round.tap(b.id, 300))).toEqual(["flip", "miss"]);
-      const third = round.tap(c.id, 1500).find((event) => event.type === "flip");
-      expect([a.kind, b.kind]).toContain(third?.type === "flip" ? third.kind : null);
+      expect(types(round.tap(b.id, 300))).toEqual(["flip", "match"]);
+      expect(round.count).toBe(1);
     }
   });
 
@@ -96,9 +106,11 @@ describe("round", () => {
   it("처음 보는 양말 둘이 우연히 짝인 일은 없다(안 본 것이 더 남아 있는 한)", () => {
     for (let seed = 0; seed < 200; seed += 1) {
       const round = new Round(seeded(seed)),
-        [a, b] = downCards(round);
+        [a, b, c, d] = downCards(round);
       round.tap(a.id, 0);
-      expect(types(round.tap(b.id, 1))).toEqual(["flip", "miss"]);
+      round.tap(b.id, 1);
+      round.tap(c.id, 2);
+      expect(types(round.tap(d.id, 3))).toEqual(["flip", "miss"]);
     }
   });
 
@@ -111,12 +123,17 @@ describe("round", () => {
     }
   });
 
-  it("앞 통이 한 켤레 남으면 다음 통이 쏟아진다, 고양이는 둘째 통과 같이 온다", () => {
+  it("앞 통이 한 켤레 남으면 다음 통이 쏟아진다, 고양이는 세 켤레를 넣은 뒤에 온다", () => {
     const played = play(new Round(seeded(3)), SHARP, seeded(4));
     const loads = played.events.filter((event) => event.type === "load");
-    expect(loads.map((event) => (event.type === "load" ? event.ids.length : 0))).toEqual([8, 10]);
+    expect(loads.map((event) => (event.type === "load" ? event.ids.length : 0))).toEqual([
+      8, 10, 10,
+    ]);
     const order = types(played.events).filter((type) => type === "load" || type === "cat");
-    expect(order).toEqual(["load", "cat", "load"]);
+    expect(order).toEqual(["load", "cat", "load", "load"]);
+    const catAt = played.events.findIndex((event) => event.type === "cat"),
+      before = played.events.slice(0, catAt).filter((event) => event.type === "match");
+    expect(before).toHaveLength(CAT_AFTER);
   });
 
   it("찾는 중(둘 다 처음 보는 양말)에 안 맞은 것은 고양이가 세지 않는다", () => {
@@ -128,16 +145,51 @@ describe("round", () => {
     expect(round.catStrikes).toBe(0);
   });
 
-  it("첫 통(고양이 오기 전)에는 아까 본 것을 틀려도 벌이 없다", () => {
+  it("고양이가 오기 전에는 아까 본 것을 틀려도 벌이 없다", () => {
     const round = new Round(seeded(2)),
-      [a, b, c] = downCards(round);
+      [a, b, c, d, e] = downCards(round);
     round.tap(a.id, 0);
     round.tap(b.id, 1);
-    round.tap(c.id, afterHold(1));
-    const wrong = c.kind === a.kind ? b : a;
-    const events = round.tap(wrong.id, afterHold(1) + 1);
+    round.tap(c.id, 2);
+    round.tap(d.id, 3);
+    const later = afterHold(3);
+    round.tap(c.id, later);
+    const events = round.tap(e.id, later + 1);
+    expect(round.isCatHere).toBe(false);
     expect(events.at(-1)).toMatchObject({ type: "miss", isMissed: false });
-    expect(round.isBlocked(afterHold(1) + 2)).toBe(false);
+    expect(round.isBlocked(later + 2)).toBe(false);
+  });
+
+  it("고양이가 온 뒤: 아까 본 양말을 첫 장으로 다시 열고 틀리면 센다(한 장을 쥐고 훑는 손)", () => {
+    const { round, now: start } = untilCat(5);
+    const now = explore(round, start),
+      anchor = downCards(round).find((card) => card.kind !== null)!,
+      unseen = downCards(round).find((card) => card.kind === null)!;
+    round.tap(anchor.id, now);
+    const events = round.tap(unseen.id, now + 1);
+    expect(events.at(-1)).toMatchObject({ type: "miss", isMissed: true, strikes: 1 });
+  });
+
+  it("놓친 짝을 이미 봤으면 그 양말을 알려 준다(왜 틀렸는지 보이게)", () => {
+    const { round, now: start } = untilCat(5);
+    let now = start;
+    const knownPair = () => {
+      const seen = downCards(round).filter((card) => card.kind !== null);
+      return seen.find((card) => seen.some((other) => other !== card && other.kind === card.kind));
+    };
+    // 안 본 양말을 둘씩 열어(벌 없음) 둘 다 본 짝이 생길 때까지 간다
+    while (!knownPair()) {
+      const [a, b] = downCards(round).filter((card) => card.kind === null);
+      round.tap(a.id, now);
+      round.tap(b.id, now + 1);
+      now = afterHold(now);
+    }
+    const first = knownPair()!,
+      mate = downCards(round).find((card) => card !== first && card.kind === first.kind)!,
+      wrong = downCards(round).find((card) => card.kind !== first.kind)!;
+    round.tap(first.id, now);
+    const events = round.tap(wrong.id, now + 1);
+    expect(events.at(-1)).toMatchObject({ type: "miss", isMissed: true, mate: mate.id });
   });
 
   it("고양이가 온 뒤 아까 본 것을 틀리면 손이 묶인다(그동안 누른 것은 안 먹는다)", () => {
@@ -150,12 +202,12 @@ describe("round", () => {
     expect(types(round.tap(other.id, now + SCOLD_MS + 10))).toEqual(["close", "flip"]);
   });
 
-  it("이어서 CAT_LIMIT 번 놓치면 고양이가 서랍에서 한 켤레를 도로 꺼낸다", () => {
+  it("CAT_LIMIT 번 놓치면 고양이가 서랍에서 한 켤레를 도로 꺼낸다 — 꺼낸 양말은 무늬 그대로 판에 놓인다", () => {
     const { round, now: start } = untilCat(5);
     let now = explore(round, start);
     const before = round.count,
       cards = round.cards.size;
-    let last: { type: string }[] = [];
+    let last: RoundEvent[] = [];
     for (let k = 0; k < CAT_LIMIT; k += 1) {
       last = missOnce(round, now);
       now = afterHold(now);
@@ -164,22 +216,71 @@ describe("round", () => {
     expect(round.count).toBe(before - 1);
     expect(round.cards.size).toBe(cards + 2);
     expect(round.catStrikes).toBe(0);
+    const swipe = last.find((event) => event.type === "swipe");
+    if (swipe?.type !== "swipe") throw new Error("고양이가 꺼내지 않았다");
+    const back = swipe.ids.map((id) => round.cards.get(id)?.kind);
+    expect(back).toEqual([swipe.kind, swipe.kind]);
   });
 
-  it("맞추면 고양이가 센 수가 처음으로 돌아간다", () => {
+  it("맞춰도 고양이가 센 수는 줄지 않는다(우연히 맞아도 벌이 털리지 않는다)", () => {
     const { round, now: start } = untilCat(5);
     let now = explore(round, start);
     missOnce(round, now);
     missOnce(round, afterHold(now));
     expect(round.catStrikes).toBe(2);
+    const before = round.count,
+      rng = seeded(1);
     now = afterHold(afterHold(now));
-    play(round, SHARP, seeded(1), 2);
-    expect(round.catStrikes).toBe(0);
+    while (round.count === before) now = play(round, SHARP, rng, 2, now).ms;
+    expect(round.catStrikes).toBe(2);
+  });
+
+  it("훑기(한 장을 쥐고 나머지를 차례로 누르기): 열 판을 3분씩 해도 한 판도 못 깬다", () => {
+    let cleared = 0,
+      best = 0;
+    for (let seed = 1; seed <= 10; seed += 1) {
+      const played = sweep(new Round(seeded(seed)), 180_000);
+      if (played.round.isCleared) cleared += 1;
+      best = Math.max(best, played.round.count);
+    }
+    expect(cleared).toBe(0);
+    expect(best).toBeLessThan(GOAL / 2);
+  });
+
+  it("마지막 빨래의 끝에는 맞출 때마다 고양이가 덮인 양말 두 장의 자리를 바꾼다(그 전에는 안 바꾼다)", () => {
+    let swaps = 0;
+    for (let seed = 0; seed < 50; seed += 1) {
+      const round = new Round(seeded(seed)),
+        rng = seeded(seed + 1);
+      let now = 0;
+      while (!round.isCleared) {
+        const cells = new Map([...round.cards.values()].map((card) => [card.id, card.cell])),
+          played = play(round, SHARP, rng, 2, now);
+        now = played.ms;
+        for (const event of played.events) {
+          if (event.type !== "swap") continue;
+          swaps += 1;
+          const a = round.cards.get(event.a)!,
+            b = round.cards.get(event.b)!,
+            left = downCards(round).length;
+          expect([a.cell, b.cell]).toEqual([cells.get(b.id), cells.get(a.id)]);
+          expect(a.kind).not.toBeNull();
+          expect(a.kind).not.toBe(b.kind);
+          expect(left).toBeGreaterThanOrEqual(SWAP_CARDS.min);
+          expect(left).toBeLessThanOrEqual(SWAP_CARDS.max);
+          expect(round.count).toBeGreaterThanOrEqual(GOAL - 3);
+        }
+      }
+    }
+    // 한 판에 한 번은 넘게 온다
+    expect(swaps).toBeGreaterThan(50);
   });
 
   it("찾는 중에 안 맞은 둘은 다음 양말을 누르면 바로 덮인다 — 단, 볼 틈(MIN_VIEW_MS)은 준다", () => {
     const round = new Round(seeded(9)),
-      [a, b, c] = downCards(round);
+      [gift, mate, a, b, c] = downCards(round);
+    round.tap(gift.id, 0);
+    round.tap(mate.id, 0);
     round.tap(a.id, 0);
     round.tap(b.id, 100);
     expect(round.tap(c.id, 100 + MIN_VIEW_MS - 1)).toEqual([]);
@@ -188,12 +289,14 @@ describe("round", () => {
 
   it("가만히 두면 안 맞은 둘이 덮일 뿐 아무것도 깨지지 않는다", () => {
     const round = new Round(seeded(9)),
-      [a, b] = downCards(round);
+      [gift, mate, a, b] = downCards(round);
+    round.tap(gift.id, 0);
+    round.tap(mate.id, 0);
     round.tap(a.id, 0);
     round.tap(b.id, 100);
     expect(types(round.settle(100 + PEEK_MS))).toEqual(["close"]);
     expect(round.settle(10 * 60 * 1000)).toEqual([]);
-    expect(round.count).toBe(0);
+    expect(round.count).toBe(1);
   });
 
   it("같은 자리 연타: 열린 양말을 또 눌러도 아무 일도 없다", () => {
@@ -225,7 +328,17 @@ describe("round", () => {
     }
   });
 
-  it("잘하는 손과 서툰 손의 기록이 갈린다: 잘하는 손 1분 안, 서툰 손도 2분 안", () => {
+  it("외우지 않고 들썩이는 짝만 보고 치는 손은 같은 빠르기의 외우는 손보다 훨씬 느리다", () => {
+    let sharp = 0,
+      blank = 0;
+    for (let seed = 0; seed < 50; seed += 1) {
+      sharp += play(new Round(seeded(seed)), SHARP, seeded(seed + 1)).ms;
+      blank += play(new Round(seeded(seed)), { ...SHARP, recall: 0 }, seeded(seed + 1), 2000).ms;
+    }
+    expect(blank).toBeGreaterThan(sharp * 1.7);
+  });
+
+  it("잘하는 손과 서툰 손의 기록이 갈린다: 잘하는 손(사람 추정) 40~60초, 서툰 손도 2분 안", () => {
     const sharp: number[] = [],
       clumsy: number[] = [];
     for (let seed = 0; seed < 100; seed += 1) {
@@ -233,9 +346,11 @@ describe("round", () => {
       clumsy.push(play(new Round(seeded(seed)), CLUMSY, seeded(seed + 1)).ms);
     }
     const worstSharp = Math.max(...sharp),
+      bestSharp = Math.min(...sharp),
       bestClumsy = Math.min(...clumsy),
       sorted = [...clumsy].sort((x, y) => x - y),
       typicalClumsy = sorted[90];
+    expect(bestSharp).toBeGreaterThan(40_000);
     expect(worstSharp).toBeLessThan(60_000);
     expect(bestClumsy).toBeGreaterThan(worstSharp);
     expect(typicalClumsy).toBeLessThan(120_000);

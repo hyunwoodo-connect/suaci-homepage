@@ -1,19 +1,33 @@
 import type { Turn } from "./deal";
 import type { Rng, SockKind } from "./kinds";
 import { draw, schedule, turnsFor } from "./deal";
-import { GOAL, LOAD_SHAPES, PLAIN_KINDS, TWIN_KINDS, pickIndex, shuffled } from "./kinds";
+import {
+  GOAL,
+  LATE_KINDS,
+  LOAD_SHAPES,
+  PLAIN_KINDS,
+  TWIN_KINDS,
+  pickIndex,
+  shuffled,
+} from "./kinds";
 
 // 한 판의 판정(그림 없이). 무엇이 맞고 틀리고 언제 깨는가는 모두 여기 있다.
 //   맞음: 뒤집은 둘의 무늬가 같다 → 서랍으로.
 //   틀림은 둘로 가른다. 처음 보는 양말끼리 안 맞은 것은 틀린 게 아니라 찾는 중이라 벌이 없다.
-//   아까 본 양말을 두고 틀린 것(짝의 자리를 이미 봤다, 또는 이미 본 양말을 또 뒤집었다)만 '놓친 것'이다.
-//   고양이가 온 뒤(둘째 빨래부터)로는 놓친 것이 셋 이어지면 고양이가 서랍에서 한 켤레를 도로 꺼내 흩는다.
+//   아까 본 양말을 두고 틀린 것(짝의 자리를 이미 봤다, 이미 본 양말을 또 뒤집었다, 이미 본 양말을 첫 장으로 다시 열고 틀렸다)만 '놓친 것'이다.
+//   고양이가 온 뒤(세 켤레를 넣은 뒤)로는 놓친 것이 셋 쌓이면 고양이가 서랍에서 한 켤레를 도로 꺼내 흩는다.
+//   맞춰도 쌓인 것은 줄지 않는다 — 줄면 한 장을 쥐고 나머지를 차례로 눌러 보는 손(훑기)이 우연히 맞을 때마다 벌을 털어 낸다.
+//   마지막 빨래의 끝(세 켤레·두 켤레 남았을 때)에는 맞출 때마다 고양이가 덮인 양말 두 장의 자리를 바꾼다 — 눈으로 따라가야 한다.
 //   보지 않고 누르는 손은 놓치는 일이 훨씬 많아 서랍이 차지 않는다 — 마구 눌러서는 깨지지 않는다.
 
 /** 양말을 놓을 자리의 수. 번호가 작을수록 엄지에 가깝다(그리는 쪽이 아래부터 채운다) */
-export const CELLS = 24;
-/** 고양이가 서랍을 뒤지기까지 이어서 놓칠 수 있는 횟수 */
+export const CELLS = 15;
+/** 고양이가 서랍을 뒤지기까지 쌓일 수 있는 놓친 수 */
 export const CAT_LIMIT = 3;
+/** 고양이는 서랍에 이만큼 넣은 뒤에 온다 — 그 전에는 벌이 없다 */
+export const CAT_AFTER = 3;
+/** 고양이는 덮인 양말이 이만큼 남았을 때(마지막 세 켤레·두 켤레)에만 자리를 바꾼다 — 두 장만 남으면 바꿔도 달라질 것이 없다 */
+export const SWAP_CARDS = { min: 4, max: 6 } as const;
 /** 찾는 중에 안 맞은 둘이 도로 덮이기까지(ms). 그 전에 다음 양말을 누르면 바로 덮인다 */
 export const PEEK_MS = 700;
 /** 안 맞은 둘을 적어도 이만큼은 보여 준다(ms) — 그 전의 손은 받지 않는다 */
@@ -22,6 +36,9 @@ export const MIN_VIEW_MS = 160;
 export const SCOLD_MS = 900;
 /** 고양이가 서랍을 뒤지는 동안 손이 묶이는 시간(ms) */
 export const SWIPE_MS = 1500;
+
+/** 양말을 깔 때 엄지 가까운 빈자리를 이만큼 더 넉넉히 잡아 그 안에서 섞는다 — 처음 여섯 장이 아래 두 줄에만 몰려 판 위쪽이 통째로 비지 않게 */
+const PLACE_SPREAD = 6;
 
 /** 판 위의 양말 하나. kind 가 null 이면 아직 한 번도 뒤집지 않았다(무늬가 정해지지 않았다) */
 export interface Card {
@@ -35,13 +52,15 @@ export interface Card {
 export type RoundEvent =
   | { type: "flip"; id: number; kind: SockKind }
   | { type: "match"; a: Card; b: Card; kind: SockKind; count: number }
-  /** isMissed: 아까 본 것을 두고 틀렸다(찾는 중이면 false). strikes: 고양이가 센 수 */
-  | { type: "miss"; a: number; b: number; isMissed: boolean; strikes: number }
+  /** isMissed: 아까 본 것을 두고 틀렸다(찾는 중이면 false). strikes: 고양이가 센 수. mate: 놓친 짝(a 의 짝을 이미 봤으면 그 양말) */
+  | { type: "miss"; a: number; b: number; isMissed: boolean; strikes: number; mate: number | null }
   | { type: "close"; a: number; b: number }
   | { type: "blocked" }
   | { type: "load"; index: number; ids: number[] }
   | { type: "cat" }
   | { type: "swipe"; kind: SockKind; ids: number[]; count: number }
+  /** 고양이가 덮인 양말 a 와 b 의 자리를 바꿨다 */
+  | { type: "swap"; a: number; b: number }
   | { type: "clear" };
 
 interface Hold {
@@ -64,7 +83,11 @@ export class Round {
   private readonly pool: SockKind[] = [];
   private nextLoad = 0;
   private nextId = 0;
+  /** 무늬가 정해진(처음 뒤집힌) 양말의 수 */
+  private flips = 0;
   private open: number | null = null;
+  /** 지금 열린 첫 장이 아까 본 양말을 다시 연 것인가 */
+  private openWasSeen = false;
   private hold: Hold | null = null;
   private strikes = 0;
   private catHere = false;
@@ -73,7 +96,12 @@ export class Round {
   constructor(private readonly rng: Rng) {
     const plain = shuffled(PLAIN_KINDS, rng),
       first = LOAD_SHAPES[0].pairs,
-      kindSets: SockKind[][] = [plain.slice(0, first), plain.slice(first), [...TWIN_KINDS]];
+      kindSets: SockKind[][] = [
+        plain.slice(0, first),
+        plain.slice(first),
+        [...TWIN_KINDS],
+        [...LATE_KINDS],
+      ];
     this.loads = LOAD_SHAPES.map((shape, index) => {
       const isOpening = index === 0,
         turns = turnsFor(shape.pairs, shape.doubles, rng, isOpening);
@@ -87,7 +115,7 @@ export class Round {
     return this.drawer.length;
   }
 
-  /** 고양이가 와 있나(둘째 빨래부터) */
+  /** 고양이가 와 있나(세 켤레를 넣은 뒤부터) */
   get isCatHere(): boolean {
     return this.catHere;
   }
@@ -137,13 +165,17 @@ export class Round {
 
     const first = this.open === null ? null : (this.cards.get(this.open) ?? null),
       wasSeen = card.kind !== null,
-      avoid = first ? first.kind : null,
+      // 한 판의 둘째 장은 첫 장의 짝이 나온다(첫 두 장은 무엇을 눌러도 맞는다) — 그 뒤로는 열린 양말의 짝을 피한다
+      isGift = this.flips === 1,
+      avoid = first && !isGift ? first.kind : null,
       kind = card.kind ?? draw(this.pool, avoid);
+    if (!wasSeen) this.flips += 1;
     card.kind = kind;
     card.isUp = true;
     events.push({ type: "flip", id, kind });
     if (!first) {
       this.open = id;
+      this.openWasSeen = wasSeen;
       return events;
     }
     this.open = null;
@@ -158,30 +190,38 @@ export class Round {
     this.cards.delete(a.id);
     this.cards.delete(b.id);
     this.drawer.push(kind);
-    this.strikes = 0;
     const events: RoundEvent[] = [{ type: "match", a, b, kind, count: this.count }];
     if (this.count === GOAL) {
       this.cleared = true;
       events.push({ type: "clear" });
       return events;
     }
-    const poured = this.pourIfDue();
-    return [...events, ...poured];
+    const isLastLoad = this.nextLoad >= this.loads.length,
+      poured = this.pourIfDue(),
+      swapped = isLastLoad ? this.swap() : [];
+    if (!this.catHere && this.count >= CAT_AFTER) {
+      this.catHere = true;
+      poured.push({ type: "cat" });
+    }
+    return [...events, ...poured, ...swapped];
   }
 
   private miss(a: Card, b: Card, wasSeen: boolean, now: number): RoundEvent[] {
     // 놓친 것: a 의 짝이 어디 있는지 이미 봤거나, 이미 본 양말(b)을 또 뒤집었다
-    const isMateSeen = this.hasSeenMate(a, b),
-      isMissed = this.catHere && (isMateSeen || wasSeen);
+    const mate = this.seenMate(a, b),
+      isMissed = this.catHere && (mate !== null || wasSeen || this.openWasSeen);
     if (!isMissed) {
       this.hold = { a: a.id, b: b.id, since: now, until: now + PEEK_MS, isSkippable: true };
-      return [{ type: "miss", a: a.id, b: b.id, isMissed, strikes: this.strikes }];
+      return [{ type: "miss", a: a.id, b: b.id, isMissed, strikes: this.strikes, mate }];
     }
-    this.strikes += 1;
-    const strikes = this.strikes,
-      events: RoundEvent[] = [{ type: "miss", a: a.id, b: b.id, isMissed, strikes }];
-    const isSwiping = strikes >= CAT_LIMIT,
+    // 판에 빈자리가 없으면 고양이는 꺼낼 데가 없어 벼르기만 한다(센 수가 끝에 머문다)
+    const counted = this.strikes + 1,
+      hasRoom = this.cards.size + 2 <= CELLS,
+      isSwiping = counted >= CAT_LIMIT && hasRoom && this.count > 0,
+      strikes = Math.min(counted, CAT_LIMIT),
       wait = isSwiping ? SWIPE_MS : SCOLD_MS;
+    this.strikes = strikes;
+    const events: RoundEvent[] = [{ type: "miss", a: a.id, b: b.id, isMissed, strikes, mate }];
     this.hold = { a: a.id, b: b.id, since: now, until: now + wait, isSkippable: false };
     if (isSwiping) {
       this.strikes = 0;
@@ -191,24 +231,43 @@ export class Round {
     return events;
   }
 
-  private hasSeenMate(a: Card, b: Card): boolean {
+  // a 의 짝을 이미 본 적 있으면 그 양말의 id
+  private seenMate(a: Card, b: Card): number | null {
     for (const card of this.cards.values()) {
       const isOther = card.id !== a.id && card.id !== b.id;
-      if (isOther && card.kind === a.kind) return true;
+      if (isOther && card.kind === a.kind) return card.id;
     }
-    return false;
+    return null;
   }
 
-  // 고양이가 서랍에서 가장 나중에 넣은 켤레를 꺼내 판에 도로 흩는다(다시 안 본 양말이 된다)
+  // 고양이가 덮인 양말 두 장의 자리를 바꾼다. 한 장은 꼭 아까 본 양말이다(외운 자리가 움직여야 따라갈 것이 생긴다)
+  private swap(): RoundEvent[] {
+    const down = [...this.cards.values()].filter((card) => !card.isUp);
+    if (down.length < SWAP_CARDS.min || down.length > SWAP_CARDS.max) return [];
+    const seen = down.filter((card) => card.kind !== null);
+    if (seen.length === 0) return [];
+    const a = seen[pickIndex(seen.length, this.rng)],
+      // 짝끼리 바꾸면 달라지는 것이 없다
+      others = down.filter((card) => card.id !== a.id && card.kind !== a.kind),
+      known = others.filter((card) => card.kind !== null),
+      choices = known.length > 0 ? known : others;
+    if (choices.length === 0) return [];
+    const b = choices[pickIndex(choices.length, this.rng)],
+      cell = a.cell;
+    a.cell = b.cell;
+    b.cell = cell;
+    return [{ type: "swap", a: a.id, b: b.id }];
+  }
+
+  // 고양이가 서랍에서 가장 나중에 넣은 켤레를 꺼내 판에 도로 흩는다. 무늬는 그대로다 — 날아가는 것을 본 손은 바로 다시 맞춘다
   private swipe(): RoundEvent[] {
     const kind = this.drawer.pop();
     if (kind === undefined) return [];
-    for (let k = 0; k < 2; k += 1) {
-      const places = this.pool.length + 1,
-        at = pickIndex(places, this.rng);
-      this.pool.splice(at, 0, kind);
-    }
     const ids = this.place(2);
+    for (const id of ids) {
+      const card = this.cards.get(id);
+      if (card) card.kind = kind;
+    }
     return [{ type: "swipe", kind, ids, count: this.count }];
   }
 
@@ -228,13 +287,8 @@ export class Round {
     for (let k = 0; k < this.nextLoad; k += 1) before += LOAD_SHAPES[k].pairs;
     if (this.count < before - 1) return [];
     const index = this.nextLoad,
-      ids = this.pour(),
-      events: RoundEvent[] = [{ type: "load", index, ids }];
-    if (index === 1) {
-      this.catHere = true;
-      events.push({ type: "cat" });
-    }
-    return events;
+      ids = this.pour();
+    return [{ type: "load", index, ids }];
   }
 
   private pour(): number[] {
@@ -245,13 +299,13 @@ export class Round {
     return this.place(socks.length);
   }
 
-  // 빈자리 중 엄지에 가까운 쪽부터 채우되, 자리가 매번 같지 않게 조금 넉넉히 잡아 섞는다
+  // 빈자리 중 엄지에 가까운 쪽부터 채우되, 자리가 매번 같지 않게 넉넉히 잡아 섞는다
   private place(count: number): number[] {
     const taken = new Set<number>();
     for (const card of this.cards.values()) taken.add(card.cell);
     const free: number[] = [];
     for (let cell = 0; cell < CELLS; cell += 1) if (!taken.has(cell)) free.push(cell);
-    const reach = count + 2,
+    const reach = count + PLACE_SPREAD,
       near = free.slice(0, reach),
       cells = shuffled(near, this.rng).slice(0, count),
       ids: number[] = [];

@@ -35,6 +35,13 @@ describe("layout", () => {
 
   it("자리 0 번이 맨 아랫줄이다(엄지에 가까운 쪽부터 채운다)", () => {
     const layout = layoutFor(390, 844);
-    expect(cellBox(layout, 0).y).toBeGreaterThan(cellBox(layout, 4).y);
+    expect(cellBox(layout, 0).y).toBeGreaterThan(cellBox(layout, layout.cols).y);
+  });
+
+  it("세운 폰: 양말 판이 서랍 아래를 거의 다 채운다(가운데가 비지 않는다)", () => {
+    const layout = layoutFor(390, 844),
+      gap = layout.board.y - (layout.drawer.y + layout.drawer.h);
+    expect(layout.cell).toBeGreaterThan(110);
+    expect(gap).toBeLessThan(90);
   });
 });
