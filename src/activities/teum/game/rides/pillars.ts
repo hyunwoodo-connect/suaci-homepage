@@ -220,7 +220,7 @@ export class Pillars implements Thing, Tappable, Echoing {
     for (const pl of this.list) {
       const close = player.air < 7 && p.dot(pl.v) > COS_TOUCH && p.angleTo(pl.v) * S.R < 5.6;
       if (close) {
-        if (pl.lit <= 0.2 && pl.i === 0) hud.say("기둥 줄 — 지나가면 하나씩 솟습니다");
+        if (pl.lit <= 0.2 && pl.i === 0) hud.say("지나가면 기둥이 하나씩 솟아요");
         pl.lit = 1;
       } else if (pl.lit > 0) {
         const dimmed = pl.lit - dt * 0.45;

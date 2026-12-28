@@ -2,31 +2,41 @@ import type { GameHost } from "@/activities/game";
 import { add } from "@/lib/game-kit/dom";
 import { GameFrame, recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
-import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { ART, SOUNDS } from "./assets";
+import { openCard } from "./card";
+import { hexToRgb } from "./color";
+import { showDemo } from "./demo";
+import { demoPath } from "./demoPaths";
 import { FACE } from "./face";
+import type { Reading } from "./grade";
+import { isMessy } from "./grade";
 import { Makeup } from "./Makeup";
+import { pickOrder } from "./orders";
 import { Painter, lensSheet } from "./painter";
 import { loadImage } from "./paper";
-import type { ProductId, Sides, ZoneName } from "./products";
-import { GOAL, appliedProducts, productsFor } from "./products";
+import type { ProductId, ZoneName } from "./products";
+import { productsFor } from "./products";
+import { Round } from "./round";
 import { Stage } from "./Stage";
+import type { ChipState } from "./Ticket";
+import { Ticket } from "./Ticket";
 import { Vanity } from "./Vanity";
 import { verdictOf } from "./verdict";
 import type { Preset } from "./view";
 import { nextEyePreset } from "./view";
-import { loadFaceArt } from "./zones";
+import { HIT_CELL, HIT_W, loadFaceArt } from "./zones";
 
-// 풀메 하고 갈게요: 민낯으로 온 손님에게 화장품을 골라 발라 주고, 일곱 가지를 바르면 사진을 찍는다.
-// 시간을 다투지 않는 게임이라 시계는 감춘다(걸린 시간은 틀에 알리기만 한다)
+// 풀메 하고 갈게요: 손님이 오늘 약속을 말하면, 주문받은 일곱 가지를 제자리에 고르게 발라 주고 사진을 찍는다.
+// 네 가지를 바르면 사정이 한 번 바뀌고 그때부터 막판이다. 빨리가 아니라 잘 바른 만큼 점수가 난다
 
 /** 제품을 집으면 가까이 가는 자리 */
 const FOCUS: Readonly<Record<ZoneName, Preset>> = {
   skin: "full",
   glow: "full",
   any: "full",
-  // 두 눈을 한 화면에 담으면 얼굴 전체와 다를 것이 없다 — 한쪽 눈에 바짝 가고, 눈 단추로 반대쪽에 간다
+  // 두 눈을 한 화면에 담으면 얼굴 전체와 다를 것이 없다 — 한쪽 눈에 바짝 가고, 다 바르면 반대쪽으로 넘어간다
   brow: "eye0",
   eye: "eye0",
   lineZone: "eye0",
@@ -35,7 +45,25 @@ const FOCUS: Readonly<Record<ZoneName, Preset>> = {
 };
 /** 사진을 찍고 카드가 뜰 때까지(ms) */
 const FLASH_MS = 420;
-const TIP = "화장품을 집어 얼굴에 발라요";
+/** 막판 시간 띠를 고치는 간격(ms) */
+const RUSH_TICK_MS = 200;
+/** 사정이 바뀔 때 손을 잡아 두는 시간(ms) */
+const NEWS_MS = 900;
+/** 제품을 집고 화면이 그 자리로 옮겨 간 뒤에 손짓을 보여 준다(ms) */
+const DEMO_AFTER_MS = 650;
+/** 화면이 이보다 넓적하면(너비 ÷ 높이) 눕힌 폰으로 본다: 얼굴은 왼쪽 칸, 화장대는 오른쪽 */
+const WIDE_FROM = 0.9;
+/** 눕힌 폰에서 얼굴 칸의 너비: 높이의 이 배, 화면 너비의 이 몫을 넘지 않는다 */
+const WIDE_STAGE = 0.8,
+  WIDE_SHARE = 0.5;
+
+/** 끝 카드가 가장 낮은 칸에 붙이는 한마디 */
+const WHY = {
+  shape: "모양을 덜 덮었어요",
+  neat: "밖으로 삐져나갔어요",
+  even: "양쪽이 짝짝이예요",
+  tone: "주문한 색이 아니에요",
+} as const;
 
 /** 게임 한 판 */
 export class Game {
@@ -45,15 +73,23 @@ export class Game {
   private makeup: Makeup | null = null;
   private stage: Stage | null = null;
   private vanity: Vanity | null = null;
+  private ticket: Ticket | null = null;
+  private round: Round | null = null;
+  private lastOrder: string | null = null;
   private card: HTMLDivElement | null = null;
+  private stopDemo: (() => void) | null = null;
+  private readonly demoed = new Set<ProductId>();
+  private strokes = 0;
   private readonly hairArt = new Map<string, HTMLImageElement>();
   private hair: string | null = null;
   private hasLens = false;
   private startedAt: number | null = null;
-  private appliedCount = 0;
+  private doneCount = 0;
   private hasCleared = false;
   private hasFinished = false;
-  private zoneCells: Record<ZoneName, Sides> | null = null;
+  // 이 판을 시작할 때의 내 최고 점수(끝 카드가 넘을 점수로 보여 준다)
+  private bestBefore: number | undefined;
+  private isWide = false;
   private stopped = false;
   private readonly onResize = () => this.layout();
 
@@ -62,7 +98,7 @@ export class Game {
     private readonly host: GameHost,
   ) {
     this.parent = canvas.parentElement ?? document.body;
-    this.frame = new GameFrame(this.parent, TIP, this.sounds.isMuted, {
+    this.frame = new GameFrame(this.parent, "", this.sounds.isMuted, {
       onLeave: () => host.onLeave(),
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
@@ -78,7 +114,7 @@ export class Game {
       this.host.onProgress(ratio);
     });
     if (this.stopped) return;
-    const products = productsFor(FACE.skin),
+    const products = productsOf(),
       makeup = new Makeup(FACE, art, products),
       painter = new Painter(art, makeup);
     this.makeup = makeup;
@@ -88,7 +124,7 @@ export class Game {
     });
     this.vanity = new Vanity(this.parent, makeup, {
       onPick: () => this.pick(),
-      onChange: () => this.showVanity(),
+      onChange: () => this.showAll(),
       onUndo: () => this.undo(),
       onPreset: (preset) => this.goTo(preset),
       onPeek: (isOn) => this.peek(isOn),
@@ -97,13 +133,14 @@ export class Game {
       onShutter: () => this.shutter(),
       isBusy: () => this.stage?.isPainting === true,
     });
+    this.ticket = new Ticket(this.parent, (id) => this.vanity?.choose(id));
     window.addEventListener("resize", this.onResize);
     this.layout();
-    this.frame.showTip(true);
+    this.startRound();
     this.host.onProgress(1);
   }
 
-  /** 한 번 더: 민낯으로 돌아간다 */
+  /** 한 번 더: 민낯으로 돌아가고 새 손님이 온다 */
   playAgain() {
     this.closeCard();
     this.makeup?.reset();
@@ -111,10 +148,8 @@ export class Game {
     this.hair = null;
     this.hasLens = false;
     this.startedAt = null;
-    this.appliedCount = 0;
     this.hasCleared = false;
     this.hasFinished = false;
-    this.frame.tip.textContent = TIP;
     const stage = this.stage;
     if (stage) {
       stage.rearm();
@@ -123,7 +158,7 @@ export class Game {
       stage.goTo("full");
     }
     this.vanity?.showPreset("full");
-    this.frame.showTip(true);
+    this.startRound();
   }
 
   /** 계속 놀기: 하던 화장을 그대로 이어 한다 */
@@ -136,62 +171,203 @@ export class Game {
   stop() {
     this.stopped = true;
     window.removeEventListener("resize", this.onResize);
+    this.stopDemo?.();
     this.closeCard();
     this.stage?.dispose();
     this.vanity?.dispose();
+    this.ticket?.dispose();
     this.frame.dispose();
     this.sounds.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 화장대의 높이만큼 얼굴 칸을 줄이고, 안내와 옆 단추를 그 위에 붙인다
+  // 세운 폰: 화장대가 아래, 얼굴은 그 위. 눕힌 폰: 얼굴은 왼쪽 칸, 화장대와 주문표는 오른쪽
   private layout() {
-    const { stage, vanity } = this;
-    if (!stage || !vanity) return;
-    const height = vanity.height;
-    stage.setTrayHeight(height);
+    const { stage, vanity, ticket, parent } = this;
+    if (!stage || !vanity || !ticket) return;
+    const width = parent.clientWidth,
+      height = Math.max(1, parent.clientHeight);
+    this.isWide = width / height > WIDE_FROM;
+    const byHeight = height * WIDE_STAGE,
+      byWidth = width * WIDE_SHARE,
+      column = Math.min(byHeight, byWidth),
+      left = this.isWide ? Math.round(column) : null;
+    vanity.setWide(left);
+    ticket.setWide(left);
+    const trayHeight = left === null ? vanity.height : 0,
+      trayWidth = left === null ? 0 : width - left;
+    stage.setTray(trayHeight, trayWidth);
     vanity.placeRails();
-    this.frame.tip.style.bottom = `${height + 16}px`;
   }
 
-  // 첫 손길: 틀에 판이 시작됐다고 알린다
+  // 새 손님: 주문을 고르고, 첫 번째 바를 것을 집어 두고, 손끝 시연을 보여 준다
+  private startRound() {
+    const { makeup, vanity, ticket } = this;
+    if (!makeup || !vanity || !ticket) return;
+    const roll = Math.random(),
+      order = pickOrder(this.lastOrder, roll);
+    this.lastOrder = order.id;
+    this.round = new Round(order);
+    this.doneCount = 0;
+    this.demoed.clear();
+    this.strokes = 0;
+    const greeting = `${order.says} ${order.skip}`.trim();
+    ticket.say(greeting, false);
+    ticket.setRush(null);
+    this.wantTones();
+    makeup.pick(order.steps[0].product);
+    vanity.reset();
+    vanity.setFirst(order.steps.map((step) => step.product));
+    this.showAll();
+    this.demo(order.steps[0].product);
+  }
+
+  // 주문받은 색을 화장(채점)과 화장대(색 칸 표시)에 알린다
+  private wantTones() {
+    const { makeup, vanity, round } = this;
+    if (!makeup || !vanity || !round) return;
+    const hexes: Partial<Record<ProductId, string>> = {};
+    makeup.wanted = {};
+    for (const step of round.steps) {
+      if (!step.tone) continue;
+      hexes[step.product] = step.tone;
+      makeup.wanted[step.product] = hexToRgb(step.tone);
+    }
+    vanity.setWanted(hexes);
+  }
+
+  // 그 제품을 바르는 길을 손 그림이 보여 준다. 제품마다 처음 집었을 때 한 번만
+  private demo(id: ProductId) {
+    const stage = this.stage;
+    this.stopDemo?.();
+    if (!stage || stage.isLocked || this.demoed.has(id)) return;
+    this.demoed.add(id);
+    const path = demoPath(id, FACE).map(([x, y]) => stage.toScreen(x, y));
+    this.stopDemo = showDemo(this.parent, path);
+  }
+
+  // 첫 손길: 시연을 치우고, 틀에 판이 시작됐다고 알린다
   private begin() {
-    this.frame.showTip(false);
+    this.stopDemo?.();
+    this.stopDemo = null;
     if (this.startedAt !== null) return;
     this.startedAt = performance.now();
+    this.bestBefore = this.host.bestScore();
     this.host.onRound();
   }
 
   private applied(): ProductId[] {
     const makeup = this.makeup;
     if (!makeup) return [];
-    this.zoneCells ??= makeup.zoneCells();
-    const covered = makeup.covered();
-    return appliedProducts(makeup.products, covered, this.zoneCells);
+    const ids = makeup.products.map((product) => product.id);
+    return ids.filter((id) => makeup.isApplied(id));
   }
 
-  private showVanity() {
-    const applied = this.applied();
+  // 화장대와 주문표를 지금 상태에 맞춘다
+  private showAll(given?: readonly ProductId[]) {
+    const { makeup, round } = this;
+    if (!makeup || !round) return;
+    const applied = given ?? this.applied();
+    const chips = round.steps.map((step): ChipState => {
+      const reading = makeup.reading(step.product);
+      return {
+        step,
+        sides: reading.sides,
+        isDone: applied.includes(step.product),
+        isPicked: makeup.product.id === step.product,
+        isOff: reading.isTouched && isMessy(reading),
+        depth: reading.depth,
+      };
+    });
+    this.ticket?.show(chips);
+    const done = round.done(applied);
+    this.vanity?.setTally(done.length);
     this.vanity?.show(applied);
     this.stage?.refresh();
   }
 
   private afterStroke() {
+    const { makeup, round, ticket } = this;
+    if (!makeup || !round || !ticket) return;
+    this.stopDemo?.();
+    this.strokes += 1;
+    // 첫 획: 칸이 튀고 소리가 난다(잘 대고 있다는 답)
+    if (this.strokes === 1) ticket.pop(makeup.product.id);
     const applied = this.applied(),
-      count = applied.length;
-    this.vanity?.show(applied);
-    if (count > this.appliedCount) {
-      const isReady = count >= GOAL && this.appliedCount < GOAL;
-      const sound = isReady ? "ready" : "done";
+      now = performance.now(),
+      before = round.done(applied).length,
+      hasTwisted = round.update(applied, now),
+      done = round.done(applied);
+    if (hasTwisted) {
+      // 사정이 바뀌었다: 손님이 말을 바꾸고, 남은 것 하나가 바뀌고, 막판 시간이 흐르기 시작한다
+      const { twist, skip } = round.order;
+      const news = `${twist.says} ${skip}`.trim();
+      ticket.say(news, true);
+      this.wantTones();
+      this.vanity?.setFirst(round.steps.map((step) => step.product));
+      this.sounds.play("ready", 0.7);
+      this.holdForNews(twist.into.product);
+      this.tickRush();
+    }
+    this.showAll(applied);
+    const isNew = before > this.doneCount;
+    if (isNew) {
+      const isComplete = round.isComplete(applied);
+      const sound = isComplete ? "ready" : "done";
       this.sounds.play(sound);
-      if (isReady) this.vanity?.celebrate();
+      if (makeup.isApplied(makeup.product.id)) ticket.pop(makeup.product.id);
+      if (isComplete) this.vanity?.celebrate();
     } else {
       // 같은 소리가 이어지면 지루하다 — 높이를 조금씩 바꾼다
       const pitch = 0.9 + Math.random() * 0.3;
       this.sounds.play("dab", pitch);
     }
-    this.appliedCount = count;
+    this.doneCount = done.length;
+    const reading = makeup.reading(makeup.product.id);
+    this.guide(reading);
+  }
+
+  // 사정이 바뀌는 순간: 손을 잠깐 잡아 말풍선을 보게 하고, 새로 들어온 칸을 튀긴다
+  private holdForNews(added: ProductId) {
+    const stage = this.stage;
+    if (!stage) return;
+    stage.isLocked = true;
+    this.frame.after(NEWS_MS, () => {
+      stage.isLocked = false;
+      this.ticket?.pop(added);
+      this.tickRush();
+    });
+  }
+
+  // 바르다 막힌 손을 돕는다: 엉뚱한 데 발랐으면 제자리를 비추고, 한쪽 눈을 다 했으면 반대쪽 눈으로 넘긴다
+  private guide(reading: Reading) {
+    const { makeup, stage } = this;
+    if (!makeup || !stage) return;
+    const id = makeup.product.id,
+      [left, right] = reading.sides;
+    if (isMessy(reading)) return this.hintTarget(id);
+    if (stage.preset === "eye0" && left >= 1 && right < 1) this.goTo("eye1");
+    else if (stage.preset === "eye1" && right >= 1 && left < 1) this.goTo("eye0");
+  }
+
+  // 그 제품이 올라갈 자리를 잠깐 비춘다. 쿠션은 얼굴 전체라 비추지 않는다(얼굴이 통째로 번쩍이면 거슬린다)
+  private hintTarget(id: ProductId) {
+    const { makeup, stage } = this;
+    if (!makeup || !stage || id === "base") return;
+    const cells = makeup.targetCells(id);
+    stage.hintCells(cells, HIT_W, HIT_CELL);
+  }
+
+  // 막판 시간 띠를 줄여 간다. 다 바르거나 사진을 찍으면 멈춘다
+  private tickRush() {
+    const { round, ticket, stage } = this;
+    if (!round || !ticket || !stage || this.stopped || stage.isLocked) return;
+    const now = performance.now(),
+      left = round.rushLeft(now);
+    ticket.setRush(left);
+    if (left === null || left <= 0) return;
+    this.frame.after(RUSH_TICK_MS, () => this.tickRush());
   }
 
   private pick() {
@@ -201,13 +377,15 @@ export class Game {
     const zone = makeup.product.zone;
     // 손으로 옮겨 둔 화면은 건드리지 않는다
     if (stage.preset !== "free") this.goTo(FOCUS[zone]);
-    stage.hint(zone);
+    const id = makeup.product.id;
+    this.hintTarget(id);
+    this.frame.after(DEMO_AFTER_MS, () => this.demo(id));
   }
 
   private undo() {
     if (this.stage?.isPainting) return;
     this.makeup?.undo();
-    this.showVanity();
+    this.showAll();
   }
 
   private goTo(preset: Preset | "eyeNext") {
@@ -239,7 +417,7 @@ export class Game {
     }
     stage.style = { ...stage.style, hair: art };
     if (stage.preset !== "free") this.goTo("full");
-    this.showVanity();
+    this.showAll();
   }
 
   private putLens(hex: string | null) {
@@ -252,31 +430,35 @@ export class Game {
     const lens = hex ? lensSheet(FACE, hex) : null;
     stage.style = { ...stage.style, lens };
     if (stage.preset !== "free") this.goTo("eyes");
-    this.showVanity();
+    this.showAll();
   }
 
-  // 셔터: 일곱 가지를 발랐으면 사진을 찍고, 아니면 몇 가지 남았는지 알린다
+  // 셔터: 주문받은 것을 다 발랐으면 사진을 찍고, 아니면 아직 남은 칸을 튀겨 알린다
   private shutter() {
-    const { stage, makeup } = this;
-    if (!stage || !makeup || stage.isLocked || stage.isPainting) return;
-    const left = GOAL - this.applied().length;
-    if (left > 0) {
-      this.frame.tip.textContent = `화장품 ${left}가지 더 발라요`;
-      this.frame.showTip(true);
-      this.frame.after(1600, () => this.frame.showTip(false));
+    const { stage, makeup, round, ticket } = this;
+    if (!stage || !makeup || !round || !ticket) return;
+    if (stage.isLocked || stage.isPainting) return;
+    const applied = this.applied();
+    if (!round.isComplete(applied)) {
+      const open = round.steps.find((step) => !applied.includes(step.product));
+      if (open) ticket.pop(open.product);
       return;
     }
     stage.isLocked = true;
+    this.stopDemo?.();
     this.sounds.play("shutter");
     this.flash();
+    const now = performance.now(),
+      score = round.score(applied, (id) => makeup.score(id), now);
     if (!this.hasCleared) {
       this.hasCleared = true;
-      const started = this.startedAt ?? performance.now(),
-        elapsed = performance.now() - started,
+      const started = this.startedAt ?? now,
+        elapsed = now - started,
         seconds = recordSeconds(elapsed);
-      this.host.onClear({ seconds });
+      // 이 게임은 빨리가 아니라 잘 바른 만큼 겨룬다 — 틀과 랭킹이 초 대신 점수로 견준다
+      this.host.onClear({ seconds, score });
     }
-    this.frame.after(FLASH_MS, () => this.openCard());
+    this.frame.after(FLASH_MS, () => this.showCard(applied, score));
   }
 
   private flash() {
@@ -295,102 +477,41 @@ export class Game {
     fade.onfinish = () => white.remove();
   }
 
-  // 완성 카드: 사진 한 장(누르고 있으면 민낯)과 한 줄 평. 다 봤으면 틀이 선물 상자를 연다
-  private openCard() {
-    const { stage, makeup } = this;
-    if (!stage || !makeup || this.stopped) return;
+  // 완성 카드를 올린다. 다 봤으면 틀이 선물 상자를 연다
+  private showCard(applied: readonly ProductId[], score: number) {
+    const { stage, makeup, round } = this;
+    if (!stage || !makeup || !round || this.stopped) return;
     this.vanity?.setShown(false);
-    const card = add(this.parent, "div", {
-      position: "absolute",
-      inset: "0",
-      zIndex: "2",
-      display: "flex",
-      flexDirection: "column",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: "18px",
-      padding:
-        "calc(64px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom))",
-      background: LIME,
-      color: INK,
-      pointerEvents: "auto",
-    });
-    this.card = card;
-    const after = stage.photo(false),
-      before = stage.photo(true);
-    // 즉석 사진: 흰 테두리, 아래가 넓다. 두 장을 겹쳐 두고 누르는 동안 위의 것(화장한 얼굴)을 감춘다
-    const print = add(card, "div", {
-      position: "relative",
-      flex: "none",
-      width: "min(68vw, 42vh, 320px)",
-      padding: "10px 10px 34px",
-      background: "#fff",
-      boxShadow: "0 14px 36px rgba(11,92,53,.28)",
-      transform: "rotate(-2deg)",
-      touchAction: "none",
-      cursor: "pointer",
-    });
-    Object.assign(before.style, { display: "block", width: "100%", height: "auto" });
-    Object.assign(after.style, {
-      position: "absolute",
-      top: "10px",
-      left: "10px",
-      width: "calc(100% - 20px)",
-      height: "auto",
-      transition: "opacity .12s",
-    });
-    print.append(before, after);
-    const line = add(card, "p", {
-      margin: "6px 0 0",
-      maxWidth: "20em",
-      fontSize: "19px",
-      fontWeight: "700",
-      lineHeight: "1.45",
-      textAlign: "center",
-      wordBreak: "keep-all",
-      textWrap: "balance",
-    });
-    line.textContent = verdictOf({
-      amounts: makeup.amounts,
-      hair: this.hair,
-      hasLens: this.hasLens,
-    });
-    const showBare = (isBare: boolean) => {
-      after.style.opacity = isBare ? "0" : "1";
-    };
-    print.addEventListener("pointerdown", () => showBare(true));
-    for (const type of ["pointerup", "pointercancel", "pointerleave"] as const) {
-      print.addEventListener(type, () => showBare(false));
-    }
-    const next = add(card, "button", {
-      minWidth: "180px",
-      padding: "15px 26px",
-      border: "0",
-      borderRadius: "999px",
-      background: INK,
-      color: LIME,
-      fontSize: "17px",
-      fontWeight: "700",
-      cursor: "pointer",
-    });
-    next.type = "button";
+    this.ticket?.setShown(false);
+    const readings: Partial<Record<ProductId, Reading>> = {};
+    for (const product of makeup.products) readings[product.id] = makeup.reading(product.id);
+    const hasAvoided = round.avoided(applied).length > 0,
+      isBrowAsked = round.steps.some((step) => step.product === "brow"),
+      { hair, hasLens } = this,
+      { ends } = round.order,
+      line = verdictOf({ readings, hasAvoided, isBrowAsked, ends, score, hair, hasLens });
     // 선물은 판마다 한 번이다. 계속 놀다가 다시 찍은 사진에서는 화장대로 돌아간다
     const isFirst = !this.hasFinished;
-    next.textContent = isFirst ? "선물 받으러 가기" : "계속 꾸미기";
-    // 셔터를 연타하던 손이 사진을 그냥 넘기지 않게 잠깐 잠근다
-    next.disabled = true;
-    this.frame.after(1200, () => (next.disabled = false));
-    next.addEventListener("click", () => {
-      if (!isFirst) return this.keepPlaying();
-      this.hasFinished = true;
-      this.host.onFinished();
+    this.card = openCard(this.parent, {
+      before: stage.photo(true),
+      after: stage.photo(false),
+      score,
+      steps: round.steps.map((step) => ({
+        product: step.product,
+        score: makeup.score(step.product),
+        why: WHY[makeup.weakest(step.product)],
+      })),
+      best: this.bestBefore,
+      line,
+      action: isFirst ? "선물 받으러 가기" : "계속 꾸미기",
+      isWide: this.isWide,
+      later: (ms, run) => this.frame.after(ms, run),
+      onAction: () => {
+        if (!isFirst) return this.keepPlaying();
+        this.hasFinished = true;
+        this.host.onFinished();
+      },
     });
-    if (REDUCED_MOTION) return;
-    const frames = [
-      { transform: "translateY(40px) rotate(4deg) scale(.9)", opacity: 0 },
-      { transform: "rotate(-2deg)", opacity: 1 },
-    ];
-    print.animate(frames, { duration: 460, easing: "cubic-bezier(.2,1.3,.4,1)" });
   }
 
   private closeCard() {
@@ -398,6 +519,14 @@ export class Game {
     this.card?.remove();
     this.card = null;
     this.vanity?.setShown(true);
+    this.ticket?.setShown(true);
     this.layout();
+    this.tickRush();
   }
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+function productsOf() {
+  return productsFor(FACE.skin);
 }

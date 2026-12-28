@@ -3,7 +3,8 @@ import Link from "next/link";
 
 import type { GameGoal } from "@/activities/game";
 import { REFRESH_PATH } from "@/constants/site";
-import { GAME_LABELS, fillLabel } from "@/lib/game-labels";
+import type { Target } from "@/lib/compete";
+import { GAME_LABELS, fillLabel, targetLine } from "@/lib/game-labels";
 
 import { BOX_PICTURE } from "./pictures";
 
@@ -14,6 +15,10 @@ interface GameIntroProps {
   boxes: number;
   /** 하루 첫 판에 주는 포인트(없으면 0) */
   points: number;
+  /** 이 기기의 내 최고(읽는 글). 깬 적이 없으면 null */
+  bestText?: string | null;
+  /** 넘을 기록: 이번 주 내 바로 위 사람이나 1위(서버가 준 값). 없으면 null */
+  target?: Target | null;
   /** 게임을 받는 중(0..1). 1 이면 '시작'이 열린다 */
   progress: number;
   isFailed: boolean;
@@ -22,13 +27,15 @@ interface GameIntroProps {
 
 /**
  * 게임 틀의 시작: 사이트와 같은 라임 한 장. 위 줄에 워드마크와 돌아가는 길, 왼쪽에 붙인 큰 게임 이름, 목표 한 줄(그림 × 수 → 박스 × N), 맨 아래 시작.
- * 모든 게임이 같은 이 화면으로 연다. 게임을 받는 동안 시작 자리에 진행 막대가 차고, 다 받으면 시작 단추로 바뀐다
+ * 그 아래 겨룰 것 두 줄 — 내 최고와 넘을 기록(있을 때만). 모든 게임이 같은 이 화면으로 연다. 게임을 받는 동안 시작 자리에 진행 막대가 차고, 다 받으면 시작 단추로 바뀐다
  */
 export default function GameIntro({
   title,
   goal,
   boxes,
   points,
+  bestText = null,
+  target = null,
   progress,
   isFailed,
   onStart,
@@ -39,6 +46,8 @@ export default function GameIntro({
     percent = Math.round(hundredth);
   const goalKey = goalLabel(boxes, points);
   const goalName = fillLabel(goalKey, { goal: goal.name, count: goal.count, boxes, points });
+  const myBest = bestText === null ? null : fillLabel(GAME_LABELS.myBest, { record: bestText });
+  const rival = target ? targetLine(target) : null;
   return (
     <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-paper px-[20px] text-ink select-none md:px-[32px]">
       <div className="flex h-[57px] shrink-0 items-center justify-between">
@@ -95,6 +104,12 @@ export default function GameIntro({
           </>
         ) : null}
       </p>
+      {myBest || rival ? (
+        <ul className="num m-0 mb-[16px] flex list-none flex-col gap-[6px] border-l-2 border-ink p-0 pl-[12px] text-[16px] leading-[1.35] tracking-[-0.02em]">
+          {myBest ? <li className="font-medium">{myBest}</li> : null}
+          {rival ? <li>{rival}</li> : null}
+        </ul>
+      ) : null}
       {/* 낮은 화면(눕힌 폰)에서도 시작이 첫 화면에 있게 바닥에 붙인다 */}
       <div className="sticky bottom-0 mt-auto flex h-[84px] w-full max-w-[420px] shrink-0 items-center bg-paper pb-[28px] [@media(max-height:480px)]:h-[62px] [@media(max-height:480px)]:pb-[10px]">
         {isFailed ? (

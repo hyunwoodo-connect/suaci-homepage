@@ -149,9 +149,9 @@ export class Places implements Thing, Tappable {
     for (const it of this.items) this.bin.keep(it.obj);
     this.PV = list.map(() => new THREE.Vector3());
     this.PLZ = [
-      { cool: 0, lit: 0, r: 10, top: 12, msg: "소원 나무 — 흔들리며 불이 켜집니다" },
-      { cool: 0, lit: 0, r: 9, top: 6, msg: "미스트 분수 — 물기둥이 밀어 올립니다" },
-      { cool: 0, lit: 0, r: 7, top: 9, msg: "뽑기 기계 — 덜컹 흔들립니다" },
+      { cool: 0, lit: 0, r: 10, top: 12, msg: "소원 나무에 불이 켜졌어요" },
+      { cool: 0, lit: 0, r: 9, top: 6, msg: "분수 물기둥이 밀어 올려 줘요" },
+      { cool: 0, lit: 0, r: 7, top: 9, msg: "뽑기 기계가 덜컹" },
     ];
     this.lighthouse = new Lighthouse(s, this.PV, this.lamp, this.beam, list[3].name);
     const spotBalls = this.spotBalls;
@@ -338,7 +338,7 @@ class Lighthouse implements Thing {
     if (!this.on && dL < 17) {
       this.on = true;
       this.t = 0;
-      hud.say("등대 — 불이 켜집니다");
+      hud.say("등대에 불이 켜졌어요");
       this.s.events.emit("placeReacted", { name: this.name });
       this.wave.quaternion.setFromUnitVectors(FWD, PV[3]);
       const waveRadius = S.R + terrain.featGround(PV[3]) + 3;

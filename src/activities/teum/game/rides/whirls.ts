@@ -98,7 +98,7 @@ export class Whirls implements Thing, Holder {
         if (body) {
           this.ride = { w, t: 0 };
           camera.lockHeading(body.h);
-          hud.say("회오리 — 빙글빙글 빨려 올라갑니다");
+          hud.say("회오리다, 빙글빙글 올라가요");
         }
       }
     }

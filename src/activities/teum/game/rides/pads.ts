@@ -223,10 +223,10 @@ export class Pads implements Thing, Tappable, Echoing {
       player.turnTo(tmp, 0.7);
       player.boostAtLeast(0.7);
       const lastI = pd.hop.n - 1;
-      if (pd.i === 0 || pd.i === lastI) hud.say("징검 구름 — 통통 밟으며 건너갑니다");
+      if (pd.i === 0 || pd.i === lastI) hud.say("징검 구름은 통통 밟고 건너요");
     } else {
       player.hop(11.5);
-      hud.say("통통 구름 — 높이 튀어 올라 멀리 봅니다");
+      hud.say("통통 구름을 밟으면 높이 튀어요");
     }
   }
 }

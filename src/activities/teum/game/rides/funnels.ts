@@ -147,7 +147,7 @@ export class Funnels implements Thing, Holder {
           ax.crossVectors(fu.v, p);
           const sgn = ax.dot(player.vel) >= 0 ? 1 : -1;
           this.ride = { f: fu, r, sgn };
-          hud.say("깔때기 — 빙글빙글 돌며 빨려듭니다");
+          hud.say("깔때기다, 빙글빙글 빨려 들어가요");
         }
       }
       const dimmed = fu.lit - dt * 0.7;

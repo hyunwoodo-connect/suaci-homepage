@@ -186,7 +186,7 @@ export class Trees implements Thing, HasHeights {
           player.bounce(10.5);
           this.squash(tr, 1);
           fx.burst(P, 8, 7);
-          hud.sayOnce("tree", "솜사탕 나무 — 위에 내려앉으면 통 튑니다");
+          hud.sayOnce("tree", "솜사탕 나무에 앉으면 통 튀어요");
         } else if (a < tr.H * 0.86) {
           player.blockBody(tr.v, crownReach);
           const pressed = Math.max(tr.sq, 0.5);

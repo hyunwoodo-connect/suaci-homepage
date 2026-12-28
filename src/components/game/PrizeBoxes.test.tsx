@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { PlayRecord, Standing, Target } from "@/lib/compete";
 import type { PlayOutcome } from "@/lib/play-session";
 import type { BoxPrize } from "@/types";
 
@@ -11,16 +12,20 @@ vi.mock("@/lib/avatar/bundle", () => ({
 }));
 
 import PrizeBoxes, { SHAKE_MS } from "./PrizeBoxes";
-import type { PlayRecord } from "./PrizeBoxes";
 
 const ITEM: BoxPrize = { kind: "item", item: "board" };
 const BONUS: BoxPrize = { kind: "points", points: 5 };
 
 /** 하루 첫 판(10포인트)에 그 박스들을 받은 결과. 덮어써서 다른 결과를 만든다 */
-function mount(prizes: BoxPrize[], over: Partial<PlayOutcome> = {}, record?: PlayRecord) {
+function mount(
+  prizes: BoxPrize[],
+  over: Partial<PlayOutcome> = {},
+  record?: PlayRecord,
+  rivals: { standing?: Standing; target?: Target } = {},
+) {
   const on = { onAgain: vi.fn(), onLeave: vi.fn(), onClose: vi.fn() };
   const outcome: PlayOutcome = { status: "rewarded", points: 10, prizes, isMember: true, ...over };
-  render(<PrizeBoxes outcome={outcome} record={record} {...on} />);
+  render(<PrizeBoxes outcome={outcome} record={record} {...rivals} {...on} />);
   return on;
 }
 
@@ -115,21 +120,76 @@ describe("PrizeBoxes", () => {
     expect([on.onAgain, on.onLeave, on.onClose].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
   });
 
-  it("처음 깬 판 → 걸린 시간만 크게, 견줄 최고는 없다", () => {
-    mount([], {}, { seconds: 49.4 });
+  it("처음 깬 판 → 걸린 시간을 크게, 첫 기록이라고", () => {
+    mount([], {}, { kind: "seconds", value: 49.4 });
     expect(screen.getByText("49.4초")).toBeTruthy();
+    expect(screen.getByText("첫 기록이에요")).toBeTruthy();
     expect(screen.queryByText(/내 최고/)).toBeNull();
   });
 
-  it("전보다 빨리 깼다 → 내 최고 기록!", () => {
-    mount([], {}, { seconds: 72.3, before: 80 });
+  it("전보다 빨리 깼다 → 내 최고 기록! 도장과 얼마나 줄였는지", () => {
+    mount([], {}, { kind: "seconds", value: 72.3, before: 80 });
     expect(screen.getByText("1분 12.3초")).toBeTruthy();
     expect(screen.getByText("내 최고 기록!")).toBeTruthy();
+    expect(screen.getByText("7.7초 줄였어요")).toBeTruthy();
   });
 
-  it("전보다 느리다 → 내 최고를 같이 보인다", () => {
-    mount([], {}, { seconds: 61, before: 49.4 });
+  it("전보다 느리다 → 내 최고까지 얼마 남았는지(도장은 없다)", () => {
+    mount([], {}, { kind: "seconds", value: 61, before: 49.4 });
     expect(screen.getByText("1분 1.0초")).toBeTruthy();
-    expect(screen.getByText("내 최고 49.4초")).toBeTruthy();
+    expect(screen.getByText("내 최고 49.4초까지 11.6초")).toBeTruthy();
+    expect(screen.queryByText("내 최고 기록!")).toBeNull();
+  });
+
+  it("점수로 겨루는 판 → 초 대신 점수로 견준다", () => {
+    mount([], {}, { kind: "score", value: 1350, before: 1200 });
+    expect(screen.getByText("1,350점")).toBeTruthy();
+    expect(screen.getByText("150점 올렸어요")).toBeTruthy();
+  });
+
+  const above = { rank: 4, name: "쉬는중", value: 28.5 };
+  const below = { rank: 6, name: "라임23", value: 31 };
+  const fifth: Standing = { kind: "seconds", value: 30, rank: 5, above, below, gap: 1.5 };
+
+  it("이번 주 순위 → 바로 위 · 나 · 바로 아래 세 줄과 위 사람까지의 차이", () => {
+    mount([], {}, { kind: "seconds", value: 30, before: 32 }, { standing: fifth });
+    const ladder = within(screen.getByRole("region", { name: "이번 주 순위" }));
+    const rows = ladder.getAllByRole("listitem").map((row) => row.textContent);
+    expect(rows).toEqual(["4위쉬는중28.5초", "5위나30.0초", "6위라임2331.0초"]);
+    expect(ladder.getByText("쉬는중님까지 1.5초")).toBeTruthy();
+  });
+
+  it("이번 판으로 넘은 사람이 있으면 → 그 사람을 넘었다고", () => {
+    const standing = { ...fifth, passed: below };
+    mount([], {}, { kind: "seconds", value: 30, before: 32 }, { standing });
+    expect(screen.getByText("라임23님을 넘었어요")).toBeTruthy();
+  });
+
+  it("1,000위 밖 → 줄 없이 그 말만", () => {
+    mount([], {}, undefined, { standing: { kind: "seconds", value: 300 } });
+    const ladder = within(screen.getByRole("region", { name: "이번 주 순위" }));
+    expect(ladder.queryAllByRole("listitem")).toEqual([]);
+    expect(ladder.getByText("아직 1,000위 밖이에요")).toBeTruthy();
+  });
+
+  const top: Target = { is: "top", kind: "seconds", rival: { rank: 1, name: "일등", value: 20 } };
+
+  it("손님 → 이번 주 1위를 보이고, 순위는 로그인하면 오른다고(순위 줄은 없다)", () => {
+    mount([], { isMember: false, status: "repeat", points: 0 }, undefined, { target: top });
+    expect(screen.getByText("이번 주 1위 · 일등 20.0초")).toBeTruthy();
+    expect(screen.getByText("로그인하면 순위에 올라요.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "로그인" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "이번 주 순위" })).toBeNull();
+  });
+
+  it("손님이 보상도 받았으면 → 로그인 안내는 한 번만", () => {
+    mount([], { isMember: false }, undefined, { target: top });
+    expect(screen.getByText("로그인하면 받은 것이 계정에 쌓이고 순위에도 올라요.")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "로그인" })).toHaveLength(1);
+  });
+
+  it("손님인데 보상도 랭킹도 없으면 → 로그인 안내가 없다", () => {
+    mount([], { isMember: false, status: "repeat", points: 0 });
+    expect(screen.queryByRole("link", { name: "로그인" })).toBeNull();
   });
 });

@@ -1120,7 +1120,18 @@ export interface RankingView {
   rows: RankRowView[]
 }
 
-/** `GET /me/ranking` — 내 이번 주 기록. 기록이 없으면 `value`·`rank` 가 없다. 1,000위 밖이면 `rank` 대신 `isBeyond`. */
+/** 내 바로 앞이나 뒤에 있는 사람 한 줄 — 공개 목록과 같은 이름·값·등수(회원 id 는 없다). */
+export interface RankNeighborView {
+  rank: number
+  name: string
+  value: number
+}
+
+/**
+ * `GET /me/ranking` — 내 이번 주 기록. 기록이 없으면 `value`·`rank` 가 없다. 1,000위 밖이면 `rank` 대신 `isBeyond`.
+ * 등수가 있으면 바로 앞 사람(`above` — 1등이면 없다)과 바로 뒤 사람(`below` — 꼴찌면 없다)을 같이 싣는다:
+ * 화면이 "넘을 기록"과 "○○님을 넘었어요"를 서버가 준 값으로만 말하게.
+ */
 export interface MyRankView {
   eventId: string
   week: string
@@ -1129,6 +1140,8 @@ export interface MyRankView {
   rank?: number
   isBeyond?: boolean
   isHidden?: boolean
+  above?: RankNeighborView
+  below?: RankNeighborView
 }
 
 /** 관리자가 보는 랭킹 한 줄 — 가린 것도, 회원 id 도 보인다. */

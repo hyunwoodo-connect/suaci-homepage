@@ -91,7 +91,7 @@ export class Balloons implements Thing, Tappable {
       else if (!this.ride && isTouching(player, b.v, 7, 3)) {
         this.ride = { b, t: 0 };
         player.hang(b);
-        hud.say("풍선 — 천천히 떠오릅니다. 칙 하면 놓습니다");
+        hud.say("풍선 잡았다. 칙 하면 놓아요");
       }
     }
     const ride = this.ride;

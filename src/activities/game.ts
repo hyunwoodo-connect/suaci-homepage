@@ -20,10 +20,15 @@ export interface GameHost {
   locks(): Locks;
   /** 이 놀거리에서 지금까지 가장 빨랐던 기록(초). 깬 적이 없으면 undefined — 끝 화면의 기록 비교에 쓴다(게임이 기기에 따로 적지 않는다) */
   best(): number | undefined;
+  /** 이 놀거리에서 지금까지 가장 높았던 점수. 점수를 알린 적이 없으면 undefined — 점수로 겨루는 게임이 best() 대신 쓴다 */
+  bestScore(): number | undefined;
   /** 판의 시계가 돌기 시작했다 — 틀이 이때 서버에 판을 연다(서버도 여기서부터 잰다). 한 번 더 하면 또 알린다 */
   onRound(): void;
-  /** 깼다(onRound 부터 걸린 시간). 한 번 더 해서 또 깨면 또 알린다 */
-  onClear(result: { seconds: number }): void;
+  /**
+   * 깼다(onRound 부터 걸린 시간). 한 번 더 해서 또 깨면 또 알린다.
+   * 점수로 겨루는 게임은 score(0 이상의 정수)를 같이 싣는다 — 그러면 끝 화면과 랭킹이 초 대신 점수로 견준다(놀거리 규칙의 rank 가 score 여야 랭킹에 오른다)
+   */
+  onClear(result: { seconds: number; score?: number }): void;
   /** 깬 뒤의 연출까지 다 보여 줬다 — 틀이 이때 랜덤박스를 얹는다 */
   onFinished(): void;
   /** 나가기를 눌렀다 — 어디로 나갈지는 틀이 정한다 */

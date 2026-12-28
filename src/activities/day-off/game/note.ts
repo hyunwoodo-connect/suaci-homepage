@@ -17,7 +17,7 @@ const MANY_GOLDS = 7;
 export function flightNote({ hits, golds, bestChain }: FlightRecord): string {
   if (hits >= 7) return `연락 ${hits}통 받음. 이거 연차 맞아요?`;
   if (hits === 0 && golds >= MANY_GOLDS) return "회사 연락 0통. 금빛 도장은 싹쓸이";
-  if (hits === 0) return "회사 연락 0통. 완벽한 연차";
+  if (hits === 0) return "회사 연락 0통. 이게 연차지";
   if (bestChain >= LONG_CHAIN) return `도장 ${bestChain}개를 한 줄로. 연차 체질`;
   if (hits >= 3) return `연락 ${hits}통은 못 본 걸로`;
   return `연락 ${hits}통, 내일의 내가 볼게요`;

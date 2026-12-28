@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
 import type { RunningGame } from "@/activities/game";
@@ -9,6 +9,8 @@ import { REFRESH_PATH } from "@/constants/site";
 import { eventsApi } from "@/lib/api/events";
 import { refreshApi } from "@/lib/api/refresh";
 import { tokenStore } from "@/lib/auth/token-store";
+import type { PlayRecord } from "@/lib/compete";
+import { valueText } from "@/lib/game-labels";
 import { pickNextGame } from "@/lib/next-game";
 import type { NextGame } from "@/lib/next-game";
 import { readClear, recordClear } from "@/lib/play-record";
@@ -27,7 +29,7 @@ import {
 import DuoFilter from "./DuoFilter";
 import GameIntro from "./GameIntro";
 import PrizeBoxes from "./PrizeBoxes";
-import type { PlayRecord } from "./PrizeBoxes";
+import { useRivals } from "./useRivals";
 
 interface GameShellProps {
   title: string;
@@ -46,6 +48,7 @@ interface GameShellProps {
  * 게임 틀: 시작 화면 → 게임 → 랜덤박스 × N. 모든 게임이 같은 이 틀 안에서 돈다 — 게임은 캔버스를 받아 깼다·다 보여 줬다·나간다만 알린다(activities/game.ts).
  * 시작 화면이 게임을 받는 동안 진행 막대를 채우고, 다 받으면 '시작'으로 바뀐다. 게임 코드는 이 화면에서만, 열릴 때 따로 받는다.
  * '시작'과 '다시 하기'마다 서버에 판을 열고, 깬 순간 서버에 알려 보상(하루 첫 판의 포인트와 박스)을 받는다 — 받은 옷은 바로 이 기기에 남겨 옷장이 풀린다.
+ * 경쟁도 틀이 붙인다: 시작 화면에 내 최고와 넘을 기록, 끝 화면에 내 최고와 견준 말·이번 주 내 순위와 바로 위아래 사람(useRivals — 서버가 준 값만).
  * 서버에 닿지 못해도 게임은 그대로 가고 끝 화면이 남기지 못했다고 알린다. 나가면 내 아바타와 게임들이 있는 refresh 로 간다
  */
 export default function GameShell({
@@ -77,6 +80,13 @@ export default function GameShell({
   const [outcome, setOutcome] = useState<PlayOutcome | null>(null);
   const [record, setRecord] = useState<PlayRecord | undefined>(undefined);
   const [next, setNext] = useState<NextGame | null>(null);
+  /** 이 기기의 내 최고(시작 화면에 건다) — 화면이 뜬 뒤에 읽는다(서버가 그릴 때는 모른다) */
+  const bestText = useSyncExternalStore(
+    subscribeNever,
+    () => readBestText(eventId),
+    () => null,
+  );
+  const { target, standing, settle, clear: clearStanding } = useRivals({ slug, previewToken });
   const game = getGame(activityId);
 
   useEffect(() => {
@@ -95,15 +105,22 @@ export default function GameShell({
           onFail: () => setIsFailed(true),
           locks: currentLocks,
           best: () => readClear(eventId)?.bestSeconds,
+          bestScore: () => readClear(eventId)?.bestScore,
           // 판은 게임의 시계가 도는 순간에 연다 — 시작 단추에서 열면 꾸미는 시간이 서버 시계에 들어가 기록이 랭킹에서 빠진다
-          onRound: () => session.begin(),
-          onClear({ seconds }) {
+          onRound() {
+            clearStanding();
+            session.begin();
+          },
+          onClear({ seconds, score }) {
             // 적기 전의 최고와 견준다 — 적고 나면 이번 기록이 곧 최고다
-            const before = readClear(eventId)?.bestSeconds;
-            setRecord({ seconds, before });
+            const played = playedRecord(eventId, seconds, score);
+            setRecord(played);
             const at = Date.now();
-            recordClear({ eventId, activityId, at, seconds });
-            pendingRef.current = session.clear(seconds).then(keepOutcome);
+            recordClear({ eventId, activityId, at, seconds, score });
+            const cleared = session.clear(seconds, score).then(keepOutcome);
+            pendingRef.current = cleared;
+            // 서버에 판이 남은 뒤에 내 순위를 묻는다(연출이 도는 동안 온다)
+            void cleared.then(settle);
             // 끝 화면에 권할 다음 게임. 못 받으면 그 줄만 없다
             eventsApi
               .list()
@@ -130,7 +147,7 @@ export default function GameShell({
       gameRef.current = null;
       running?.stop();
     };
-  }, [game, eventId, slug, activityId, router, session]);
+  }, [game, eventId, slug, activityId, router, session, settle, clearStanding]);
 
   return (
     <main className="fixed inset-0 overflow-hidden bg-paper select-none">
@@ -150,6 +167,8 @@ export default function GameShell({
           goal={game.goal}
           boxes={boxes}
           points={points}
+          bestText={bestText}
+          target={target}
           progress={progress}
           isFailed={isFailed}
           onStart={() => setHasStarted(true)}
@@ -159,6 +178,8 @@ export default function GameShell({
         <PrizeBoxes
           outcome={outcome}
           record={record}
+          standing={standing}
+          target={target}
           next={next}
           onAgain={() => {
             setOutcome(null);
@@ -176,6 +197,26 @@ export default function GameShell({
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 이번 판의 기록과 그 전까지의 내 최고: 점수를 알린 판은 점수로, 아니면 걸린 시간으로 견준다
+function playedRecord(eventId: string, seconds: number, score: number | undefined): PlayRecord {
+  const stored = readClear(eventId);
+  if (score === undefined) return { kind: "seconds", value: seconds, before: stored?.bestSeconds };
+  return { kind: "score", value: score, before: stored?.bestScore };
+}
+
+// 시작 화면의 내 최고는 틀이 열릴 때의 값이면 된다 — 따라갈 일이 없다
+function subscribeNever(): () => void {
+  return () => {};
+}
+
+// 이 기기의 내 최고를 읽는 글로(깬 적이 없으면 null). 점수를 남긴 놀거리는 점수로
+function readBestText(eventId: string): string | null {
+  const stored = readClear(eventId);
+  if (stored?.bestScore !== undefined) return valueText("score", stored.bestScore);
+  if (stored?.bestSeconds !== undefined) return valueText("seconds", stored.bestSeconds);
+  return null;
+}
 
 // 받은 것을 이 기기와 화면 상태에 남긴다(박스를 열기 전에 나가도 받은 것이다) — 옷장이 바로 풀린다
 function keepOutcome(outcome: PlayOutcome): PlayOutcome {
