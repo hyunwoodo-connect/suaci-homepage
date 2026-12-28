@@ -14,7 +14,6 @@ import { drawTexture, Solid, toyMaterial } from "./solid";
 
 /** 소파 자리 안의 자리들(소파 자리 기준: 원점은 방의 가장자리 한가운데, −z 가 방 바깥) */
 export const SEAT_HEIGHT = 1.5,
-  SEAT_X = -1.1,
   SEAT_Z = -1.75,
   PERCH: readonly [number, number, number] = [3.4, 0.3, -0.5];
 /** 찻상 위(소파 자리 기준) */
@@ -25,8 +24,8 @@ const LAMP_X = 4.5,
 /** 받은 소파의 너비와, 그 앞을 +z 로 돌리는 각 */
 const SOFA_WIDE = 7.4,
   SOFA_FRONT = -Math.PI / 2;
-/** 소파 자리를 키운 배율 — 소파의 사람이 주인공으로 보이게 */
-const LOUNGE_SCALE = 1.3;
+/** 소파 자리의 배율 — 청소기에 타던 사람이 그 크기 그대로 눕는다 */
+const LOUNGE_SCALE = 0.62;
 /** 마루가 깔린 넓이(한 변): 화면 밖까지 */
 const FLOOR_REACH = 90;
 /** 옆벽의 키·두께와 방 가장자리에서 띄운 틈, 걸레받이의 키 */

@@ -21,7 +21,7 @@ import type { Run, RunEvent } from "./run";
 import { advance, newRun, turn, wayOut } from "./run";
 import type { View } from "./view";
 
-// 청소는 얘가 해요: 청소기는 혼자 가고, 손은 방향만 꺾는다. 판정은 run, 그리기와 소리는 view(3D 무대), 여기는 둘을 잇고 틀에 알린다
+// 청소는 얘가 해요: 내 아바타가 올라탄 청소기는 혼자 가고, 손은 방향만 꺾는다. 판정은 run, 그리기와 소리는 view(3D 무대), 여기는 둘을 잇고 틀에 알린다
 
 /** ready: 첫 손짓을 기다린다 · play: 도는 중 · home: 깨고 충전대로 돌아가 눕는 중(끝 화면까지) */
 type Phase = "ready" | "play" | "home";
@@ -192,7 +192,7 @@ export class Game {
     // 눕힌 화면은 방을 옆에서 본다 — 화면에서 민 쪽을 방의 쪽으로 바꾼다
     const inRoom = toRoom(dir, this.view?.isTurned ?? false),
       events = turn(this.run, inRoom);
-    // 민 쪽은 그 순간 화살표와 소파의 손가락으로 답한다: 예약됐으면 꺾일 때까지 떠 있다
+    // 민 쪽은 그 순간 화살표와 탄 사람의 몸으로 답한다: 예약됐으면 꺾일 때까지 떠 있다
     this.view?.pushed(inRoom, this.run.queued === inRoom);
     this.react(events);
   }
@@ -218,6 +218,7 @@ export class Game {
     if (this.phase === "home") this.goHome(dt);
     this.stoodFor = this.phase === "play" && this.run.dir === null ? this.stoodFor + dt : 0;
     this.glide(dt);
+    this.guide();
     const demo = this.demo();
     this.hud.showFinger(demo, this.view?.isTurned ?? false);
     this.view?.draw({
@@ -235,7 +236,32 @@ export class Game {
   // 첫 손짓을 기다리는 동안의 시연
   private demo(): Demo | null {
     if (this.phase !== "ready") return null;
-    return demoAt(this.run.layout.room, this.run.dust, this.waited);
+    return demoAt(this.run.layout.room, this.waited);
+  }
+
+  // 가장 가까운 먼지가 화면 밖이면 가장자리에서 그쪽을 가리킨다(따라가는 화면은 방을 다 담지 않는다)
+  private guide() {
+    const { run, view } = this;
+    if (!view || this.phase !== "play") {
+      this.hud.pointTo(null);
+      return;
+    }
+    let nearest: number | null = null,
+      least = Infinity;
+    for (const cell of run.dust) {
+      const dx = xOf(cell) - this.robotX,
+        dy = yOf(cell) - this.robotY,
+        far = Math.hypot(dx, dy);
+      if (far < least) [nearest, least] = [cell, far];
+    }
+    if (nearest === null) {
+      this.hud.pointTo(null);
+      return;
+    }
+    const x = xOf(nearest),
+      y = yOf(nearest),
+      spot = view.screenOf(x, y);
+    this.hud.pointTo(spot);
   }
 
   // 귀띔할 쪽: 첫 묶음에서 멈칫도 없이 한참 서 있을 때만

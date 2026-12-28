@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isTurnedFor, toRoom, toScreen, worldX, worldZ } from "./fit";
+import { toRoom, toScreen, worldX, worldZ } from "./fit";
 import { DIRS } from "./room";
 
 describe("방을 화면에 앉히기", () => {
@@ -10,12 +10,10 @@ describe("방을 화면에 앉히기", () => {
   });
 
   it("세운 폰은 민 쪽이 그대로 방의 쪽이다", () => {
-    expect(isTurnedFor(390, 844)).toBe(false);
     for (const dir of DIRS) expect(toRoom(dir, false)).toBe(dir);
   });
 
   it("눕힌 화면은 방을 옆에서 본다: 화면의 위가 방의 오른쪽, 화면의 오른쪽이 방의 아래", () => {
-    expect(isTurnedFor(844, 390)).toBe(true);
     expect(toRoom("up", true)).toBe("right");
     expect(toRoom("right", true)).toBe("down");
   });

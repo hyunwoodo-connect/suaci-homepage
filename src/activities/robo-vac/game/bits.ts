@@ -31,6 +31,8 @@ const TAKEN_SECONDS = 0.3,
 const SHINE_SECONDS = 0.7;
 /** 바닥에 눕히는 각 */
 const FLAT = -Math.PI / 2;
+/** 공은 칸보다 훨씬 크게 굴러 들어온다(판정은 칸 그대로) — 30개째의 큰 일이다 */
+const BALL_BIG = 2.1;
 /** 박을 때·양말·공의 한 글자 */
 export type WordKey = "bonk" | "sock" | "bump" | "nap";
 const WORDS: Readonly<Record<WordKey, string>> = { bonk: "쿵", sock: "켁", bump: "통", nap: "z" };
@@ -40,8 +42,6 @@ export interface BitsFrame {
   dt: number;
   time: number;
   dust: Iterable<number>;
-  /** 시연 속 청소기가 지나가 감춘 먼지 */
-  hidden: ReadonlySet<number> | null;
   /** 곧 떨어질 먼지의 자리 */
   coming: readonly number[];
   socks: Iterable<number>;
@@ -227,11 +227,11 @@ export class Bits {
     return sprite;
   }
 
-  private placeDust({ dust, hidden, coming, waveAge, time, dt, botX, botZ }: BitsFrame) {
+  private placeDust({ dust, coming, waveAge, time, dt, botX, botZ }: BitsFrame) {
     let used = 0;
     for (const cell of dust) {
       const mesh = this.dust[used];
-      if (!mesh || hidden?.has(cell)) continue;
+      if (!mesh) continue;
       used += 1;
       // 묶음이 떨어질 때 하나씩 통 튀며 놓인다
       const since = (waveAge - used * 0.03) / 0.2,
@@ -313,9 +313,11 @@ export class Bits {
       bz = worldZ(y),
       pitch = dz * this.roll,
       bank = -dx * this.roll;
-    this.ball.position.set(bx, 0.38, bz);
+    const big = size * BALL_BIG,
+      lift = 0.38 * BALL_BIG;
+    this.ball.position.set(bx, lift, bz);
     this.ball.rotation.set(pitch, 0, bank);
-    this.ball.scale.setScalar(size);
+    this.ball.scale.setScalar(big);
   }
 
   private placeArrow({ dt, time, hint, botX, botZ }: BitsFrame) {
@@ -332,8 +334,8 @@ export class Bits {
       pulse = sway(time, 9) * 0.07,
       // 먹힌 화살표는 그쪽으로 날아가며, 버려진 화살표는 제자리에서 흐려진다. 귀띔은 깜빡인다
       slide = shown?.state === "taken" ? gone * 0.7 : pulse,
-      reach = 0.95 + slide,
-      hinting = 0.55 + sway(time, 6) * 0.35,
+      reach = 1.2 + slide,
+      hinting = 0.8 + sway(time, 6) * 0.2,
       blink = shown ? 1 : hinting,
       x = botX + dx * reach,
       z = botZ + dz * reach,

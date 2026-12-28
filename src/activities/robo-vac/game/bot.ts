@@ -13,7 +13,7 @@ import { Solid, toyMaterial } from "./solid";
 
 // 로봇청소기: 받은 장난감 모델(크림색 둥근 몸에 라임 범퍼, 뒤에 더듬이). 표정은 모델에 그려진 눈 위에 눈을 얹어 낸다 —
 // 가는 쪽으로 몸을 돌리고, 먹으면 꿀꺽 부풀고, 박으면 눈을 질끈 감고 별이 돌고, 터보에는 더듬이 불이 깜빡이고,
-// 충전대에 누우면 눈을 감는다. 몸은 한 칸보다 크게 보인다(판정은 칸 그대로). isGhost 면 시연에 쓰는 비치는 몸이다
+// 충전대에 누우면 눈을 감는다. 몸은 한 칸보다 크게 보인다(판정은 칸 그대로). 등에는 사람이 탄다
 
 /** 이번 프레임의 청소기 */
 export interface BotFrame {
@@ -36,7 +36,13 @@ export interface BotFrame {
 export const GULP_SECONDS = 0.22;
 
 /** 보이는 몸의 지름(칸). 판정은 한 칸이다 */
-export const BOT_WIDE = 1.66;
+export const BOT_WIDE = 1.5;
+/** 사람이 앉는 등의 높이(칸) */
+const SEAT_TALL = 0.6;
+/** 박고 튕겨 나오는 거리(칸)·솟는 높이와 그 시간(초) */
+const RECOIL = 0.42,
+  RECOIL_HOP = 0.3,
+  RECOIL_SECONDS = 0.38;
 /** 받은 모델의 지름과 바닥에서 가운데까지의 높이(모델 단위) — 얹는 것들은 이 단위로 놓는다 */
 const MODEL_WIDE = 0.948,
   MODEL_LIFT = 0.231;
@@ -60,15 +66,13 @@ export class Bot {
   private readonly stars: Lump;
   private readonly siren: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   private readonly material = toyMaterial(0.3);
-  private readonly skins: THREE.Material[] = [];
-  private yaw = 0;
+  /** 몸이 보는 쪽(라디안) */
+  yaw = 0;
+  /** 박은 지(초) */
+  private stunAge = 9;
 
-  constructor(props: Props, isGhost = false) {
+  constructor(props: Props) {
     const body = fitProp(props, "bot", { wide: BOT_WIDE });
-    if (isGhost) {
-      Object.assign(this.material, { transparent: true, opacity: 0.5, depthWrite: false });
-      this.seeThrough(body);
-    }
     const eyes = new Solid(),
       lids = new Solid();
     for (const side of [-1, 1]) {
@@ -85,13 +89,14 @@ export class Bot {
     this.eyes = eyes.mesh(this.material, false);
     this.lids = lids.mesh(this.material, false);
     const stars = new Solid();
-    stars.ball(0.06, C.CUSHION, { at: [0.26, 0, 0] });
-    stars.ball(0.06, C.CUSHION, { at: [-0.26, 0, 0] });
-    stars.ball(0.045, C.TRIM, { at: [0, 0, 0.26] });
+    stars.ball(0.09, C.CUSHION, { at: [0.5, 0, 0] });
+    stars.ball(0.09, C.CUSHION, { at: [-0.5, 0, 0] });
+    stars.ball(0.07, C.TRIM, { at: [0, 0, 0.5] });
+    stars.ball(0.07, C.TRIM, { at: [0, 0, -0.5] });
     this.stars = stars.mesh(this.material, false);
-    this.stars.position.y = 0.66;
+    this.stars.position.y = 1.5;
     const bulb = new THREE.SphereGeometry(0.04, 10, 8),
-      glow = new THREE.MeshBasicMaterial({ color: C.SIREN, transparent: isGhost, opacity: 0.5 });
+      glow = new THREE.MeshBasicMaterial({ color: C.SIREN });
     this.siren = new THREE.Mesh(bulb, glow);
     this.siren.position.set(...TIP);
     const face = new THREE.Group();
@@ -112,9 +117,18 @@ export class Bot {
       breath = sway(time, 2.2) * 0.03 * sleep,
       spin = this.yaw + dizzy,
       lean = dizzy * 0.5,
-      wide = 1 + gulp * 0.16 + breath,
-      tall = 1 - gulp * 0.12 + breath;
-    this.root.position.set(x, 0, z);
+      wide = 1 + gulp * 0.34 + breath,
+      tall = 1 - gulp * 0.2 + breath;
+    // 박으면 온 쪽으로 통 튕겨 나왔다가 돌아온다
+    this.stunAge = isStunned ? this.stunAge + dt : 9;
+    const bounced = this.stunAge / RECOIL_SECONDS,
+      swing = Math.min(1, bounced) * Math.PI,
+      kick = Math.sin(swing),
+      away = kick * RECOIL,
+      px = x - dx * away,
+      pz = z - dz * away,
+      py = kick * RECOIL_HOP;
+    this.root.position.set(px, py, pz);
     this.root.rotation.set(0, spin, lean);
     this.root.scale.set(wide, tall, wide);
     // 깜빡임: 2.6초마다 한 번. 멈칫하면 질끈, 잠들면 감는다 — 감은 눈은 그려진 눈을 덮는 눈꺼풀이다
@@ -130,35 +144,18 @@ export class Bot {
     this.siren.scale.setScalar(1.5);
   }
 
-  /** 비치는 몸의 흐린 정도(시연) */
-  fade(opacity: number) {
-    this.material.opacity = 0.5 * opacity;
-    for (const skin of this.skins) skin.opacity = 0.5 * opacity;
-    this.siren.material.opacity = 0.5 * opacity;
-    this.root.visible = opacity > 0.01;
+  /** 사람이 앉는 자리(세계)를 out 에 담는다 — 부풀고 튕기는 몸을 따라간다 */
+  seat(out: THREE.Vector3) {
+    const { position, scale } = this.root,
+      y = position.y + SEAT_TALL * scale.y;
+    out.set(position.x, y, position.z);
   }
 
   /** 치운다 */
   dispose() {
     for (const part of [this.eyes, this.lids, this.stars, this.siren]) part.geometry.dispose();
-    for (const skin of this.skins) skin.dispose();
     this.material.dispose();
     this.siren.material.dispose();
     this.root.removeFromParent();
-  }
-
-  /* ─── 내부 ─────────────────────────── */
-
-  // 받은 모델을 비치게: 재질을 한 벌 더 떠서 흐리게 하고 그림자를 끈다(재질은 다른 몸과 같이 쓰는 것이다)
-  private seeThrough(body: THREE.Group) {
-    body.traverse((part) => {
-      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-      if (!mesh.isMesh) return;
-      const skin = mesh.material.clone();
-      Object.assign(skin, { transparent: true, opacity: 0.5, depthWrite: false });
-      mesh.material = skin;
-      mesh.castShadow = false;
-      this.skins.push(skin);
-    });
   }
 }

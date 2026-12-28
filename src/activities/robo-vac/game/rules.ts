@@ -51,6 +51,6 @@ export const TRAILS: Readonly<Record<number, readonly number[]>> = {
   4: [2, 2, 2, 2, 2],
 };
 /** 묶음마다 박지 않고 가장 짧게 돌 때의 길(칸) — 배치가 판마다 이 길이에 맞춰 깔린다(첫 묶음의 십자는 늘 17칸) */
-export const PAR_CELLS: readonly number[] = [17, 29, 29, 29, 30];
+export const PAR_CELLS: readonly number[] = [17, 27, 27, 27, 30];
 /** 남은 먼지가 이만큼이면 남은 수를 크게 센다 */
 export const COUNTDOWN_FROM = 5;

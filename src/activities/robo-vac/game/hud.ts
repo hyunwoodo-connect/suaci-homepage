@@ -23,10 +23,22 @@ const TIP_FOOT = "calc(8px + env(safe-area-inset-bottom))";
 /** 끝 화면 위에 얹는 것의 층 — 틀의 끝 화면(2)보다 위 */
 const OVER_ENDING = "3";
 /** 세운 폰에서 시연하는 손가락의 자리: 조작 안내 위 — 아래로 밀어도 안내 한 줄에 닿지 않게 띄운다 */
-const FINGER_FOOT = "calc(72px + env(safe-area-inset-bottom))";
-/** 시연하는 손가락의 크기와 미는 거리(px) */
-const FINGER = 44,
+const FINGER_FOOT = "calc(64px + env(safe-area-inset-bottom))";
+/** 시연하는 손 그림: 라임 동그라미의 지름과 손끝이 가는 반 길이(px) — walkies·toss-it 와 같은 그림이다 */
+const FINGER = 104,
   REACH = 26;
+/** 손 그림의 크기와 그 안의 손끝 자리(px) */
+const HAND_WIDTH = 38,
+  HAND_HEIGHT = 50,
+  TIP_X = 17,
+  TIP_Y = 4;
+const HAND = `<svg viewBox="0 0 40 52" width="${HAND_WIDTH}" height="${HAND_HEIGHT}" fill="${INK}" stroke="${LIME}" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M13 26V8a5 5 0 0 1 10 0v12h6a7 7 0 0 1 7 7v8a13 13 0 0 1-13 13h-3a13 13 0 0 1-11-6L3 33a4 4 0 0 1 6-5z"/></svg>`;
+/** 화면 밖의 먼지를 가리키는 표시의 크기와, 화면 가장자리에서 띄우는 틈(px): 위(틀의 단추)·아래(엄지 자리)·옆 */
+const BEACON = 40,
+  BEACON_TOP = 76,
+  BEACON_FOOT = 132,
+  BEACON_SIDE = 10;
+const POINTER = `<svg viewBox="0 0 40 40" width="${BEACON}" height="${BEACON}" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="${INK}" stroke="${LIME}" stroke-width="3"/><path d="M15 11l11 9-11 9z" fill="${LIME}"/></svg>`;
 /** 한 줄이 떠 있는 시간(ms) */
 const LINE_MS = 1500;
 
@@ -38,6 +50,8 @@ export class Hud {
   private readonly left: HTMLElement;
   private readonly recap: HTMLElement;
   private readonly finger: HTMLElement;
+  private readonly hand: HTMLElement;
+  private readonly beacon: HTMLElement;
   private lineTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
@@ -106,13 +120,31 @@ export class Hud {
       height: `${FINGER}px`,
       marginLeft: `${-FINGER / 2}px`,
       borderRadius: "50%",
-      background: INK,
-      border: `4px solid ${LIME}`,
-      boxSizing: "border-box",
+      background: LIME,
       opacity: "0",
       pointerEvents: "none",
     });
     this.finger.setAttribute("aria-hidden", "true");
+    this.hand = add(this.finger, "div", {
+      position: "absolute",
+      left: `${FINGER / 2 - TIP_X}px`,
+      top: `${FINGER / 2 - TIP_Y}px`,
+      width: `${HAND_WIDTH}px`,
+      height: `${HAND_HEIGHT}px`,
+    });
+    this.hand.innerHTML = HAND;
+    this.beacon = add(this.frame.root, "div", {
+      position: "absolute",
+      left: "0",
+      top: "0",
+      width: `${BEACON}px`,
+      height: `${BEACON}px`,
+      opacity: "0",
+      transition: "opacity .2s",
+      pointerEvents: "none",
+    });
+    this.beacon.innerHTML = POINTER;
+    this.beacon.setAttribute("aria-hidden", "true");
     // 위 가운데 판이 같은 수를 읽어 준다 — 큰 숫자는 눈으로만 본다
     this.left.setAttribute("aria-hidden", "true");
     this.setCount(0, true);
@@ -147,7 +179,38 @@ export class Hud {
     );
   }
 
-  /** 시연하는 손가락: 엄지 자리에서 민 쪽으로 쓱 간다. demo 가 null 이면 거둔다 */
+  /**
+   * 화면 밖에 있는 다음 먼지 쪽을 화면 가장자리에서 가리킨다. spot: 그 먼지의 화면 자리(px). 화면 안에 보이거나 null 이면 거둔다
+   */
+  pointTo(spot: { x: number; y: number } | null) {
+    const { clientWidth: width, clientHeight: height } = this.frame.root,
+      half = BEACON / 2,
+      left = BEACON_SIDE + half,
+      right = width - BEACON_SIDE - half,
+      top = BEACON_TOP + half,
+      bottom = height - BEACON_FOOT - half;
+    const isInside =
+      !spot || (spot.x >= left && spot.x <= right && spot.y >= top && spot.y <= bottom);
+    if (isInside || right <= left || bottom <= top) {
+      this.beacon.style.opacity = "0";
+      return;
+    }
+    // 화면 가운데에서 그 먼지로 가는 곧은 길이 가장자리와 만나는 곳에 둔다
+    const midX = width / 2,
+      midY = (top + bottom) / 2,
+      dx = spot.x - midX,
+      dy = spot.y - midY,
+      spanX = Math.abs(dx) / (right - midX),
+      spanY = Math.abs(dy) / (bottom - midY),
+      over = Math.max(spanX, spanY, 1),
+      x = midX + dx / over - half,
+      y = midY + dy / over - half,
+      angle = Math.atan2(dy, dx);
+    this.beacon.style.opacity = "0.92";
+    this.beacon.style.transform = `translate(${x}px, ${y}px) rotate(${angle}rad)`;
+  }
+
+  /** 시연하는 손 그림: 엄지 자리의 라임 동그라미 안에서 손이 민 쪽으로 쓱 간다. demo 가 null 이면 거둔다 */
   showFinger(demo: Demo | null, isTurned: boolean) {
     if (!demo) {
       this.finger.style.opacity = "0";
@@ -158,9 +221,9 @@ export class Hud {
       reach = (demo.slide * 2 - 1) * REACH,
       x = dx * reach,
       y = dy * reach;
-    const shown = demo.fade * 0.85;
-    this.finger.style.opacity = String(shown);
-    this.finger.style.transform = `translate(${x}px, ${y}px)`;
+    this.finger.style.opacity = "0.94";
+    this.hand.style.opacity = String(demo.fade);
+    this.hand.style.transform = `translate(${x}px, ${y}px)`;
   }
 
   /** 한 줄을 잠깐 띄운다 */

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
+import { ease } from "@/lib/avatar/motion";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -10,38 +11,55 @@ import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import type { WordKey } from "./bits";
 import { Bits } from "./bits";
 import { Bot, GULP_SECONDS } from "./bot";
-import { Den, PERCH, SEAT_X, SEAT_Z } from "./den";
-import { cellX, cellZ, toScreen, worldX, worldZ } from "./fit";
-import { Lounger } from "./lounger";
+import { Den, PERCH, SEAT_HEIGHT, SEAT_Z } from "./den";
+import { cellX, cellZ, worldX, worldZ } from "./fit";
 import { Pet } from "./pet";
 import type { Props } from "./props";
 import { disposeProps } from "./props";
-import type { Dir } from "./room";
-import { COLS, ROWS } from "./room";
+import { Rider } from "./rider";
+import type { Dir, Room } from "./room";
+import { cellAt, COLS, isOpen, ROWS, stepFrom, stride } from "./room";
 import { PREVIEW_AT, WAVES } from "./rules";
 import type { Run, RunEvent } from "./run";
 import { comingDust } from "./run";
 import { Stage } from "./stage";
 import type { View, ViewFrame } from "./view";
 
-// 3D 무대: 거실(den)·청소기(bot)·바닥의 작은 것들(bits)·짝(pet)·소파의 사람(lounger)을 한 장면에 세우고,
-// 판정에서 일어난 일을 몸짓과 소리로 옮긴다. 판정은 건드리지 않는다
+// 3D 무대: 거실(den)·청소기(bot)와 그 위에 탄 사람(rider)·바닥의 작은 것들(bits)·짝(pet)을 한 장면에 세우고,
+// 판정에서 일어난 일을 몸짓과 소리로 옮긴다. 화면은 탄 사람을 따라간다. 판정은 건드리지 않는다
 
 /** 먼지를 이 시간(초) 안에 이어 먹으면 연달아 먹은 것이다 */
 const STREAK_GAP = 0.9;
-/** 연달아 이만큼 먹을 때마다 소파의 사람이 좋아한다 */
+/** 연달아 이만큼 먹을 때마다 탄 사람이 두 팔을 든다 */
 const STREAK_CHEER = 4;
 /** 박았을 때·양말·공에 화면이 흔들리는 세기 */
-const SHAKES: Readonly<Record<WordKey, number>> = { bonk: 0.6, sock: 0.9, bump: 0.4, nap: 0 };
-/** 끝 장면에서 화면이 다가가는 곳(소파 자리 기준 x): 앉은 사람과 소파의 가운데 사이 */
-const SOFA_MIDDLE = SEAT_X + 1.2;
+const SHAKES: Readonly<Record<WordKey, number>> = { bonk: 0.7, sock: 0.9, bump: 0.5, nap: 0 };
 /** 화면에 들어와야 하는 방의 가장자리: 칸 끝에서 앞뒤로, 옆벽 쪽으로 */
 const EDGE = 0.3,
   SIDE_EDGE = 0.5;
-/** 청소기 등의 높이(양이 올라타는 곳) */
-const BOT_BACK = 0.6;
+/** 누웠을 때 발이 놓이는 자리(소파 자리 기준 x·좌석 위로 뜬 높이·앞으로 나온 거리)와 머리맡 */
+const BED_X = 2.35,
+  BED_LIFT = 0.75,
+  BED_FRONT = 0.35,
+  PILLOW_X = -2.4;
+/** 끝 장면에서 화면이 바라보는 소파의 높이(소파 자리 기준) */
+const SOFA_GAZE = 2.4;
 /** 잠든 동안 "z" 가 떠오르는 간격(초) */
 const SNORE_EVERY = 0.5;
+/** 판이 깔릴 때 방 전체를 보여 주다 다가가는 시간(초) */
+const INTRO_SECONDS = 1.1;
+/** 공이 굴러 들어올 때 화면이 물러났다 돌아오는 시간(초)과 물러나는 정도 */
+const GLANCE_SECONDS = 1.8,
+  GLANCE_WIDE = 0.28;
+/** 화면이 가장 가까운 먼지 쪽으로 미리 가 있는 거리: 먼지까지의 이 비율만큼, 많아야 이만큼(칸) */
+const LEAD_SHARE = 0.4,
+  LEAD_MAX = 2.4;
+/** 가구 옆을 지날 때 그려지는 청소기가 가구에서 비켜서는 거리(칸) — 한 칸보다 큰 몸이 가구 밑으로 파고들지 않는다 */
+const DODGE = 0.24;
+/** 짝이 올라타는 자리: 탄 사람의 등 뒤(앉는 자리 기준 뒤로·위로) */
+const PET_BEHIND = 0.62,
+  PET_LIFT = 0.12;
+const UP = new THREE.Vector3(0, 1, 0);
 
 /** 내 아바타를 받아 무대를 세운다. 받는 사이에 게임이 멈췄으면 null, 못 받으면 던진다 */
 export async function openWorld(
@@ -59,23 +77,34 @@ export async function openWorld(
     isStopped,
   });
   if (!actor) return null;
-  const lounger = new Lounger(actor);
-  return new World(canvas, lounger, props);
+  const rider = new Rider(actor);
+  return new World(canvas, rider, props);
 }
 
 class World implements View {
   private readonly stage: Stage;
   private readonly den: Den;
   private readonly bot: Bot;
-  private readonly ghost: Bot;
   private readonly bits = new Bits();
   private readonly pet: Pet;
   private readonly sounds = new Sounds(SOUNDS);
   private readonly spot = new THREE.Vector3();
   private readonly back = new THREE.Vector3();
-  /** 소파에 앉은 사람의 가슴께와, 누웠을 때 머리 위(세계의 자리) */
+  /** 끝 장면에서 바라보는 소파, 누운 사람의 발과 머리맡(세계의 자리) */
   private readonly sofa = new THREE.Vector3();
+  private readonly bed = new THREE.Vector3();
   private readonly pillow = new THREE.Vector3();
+  /** 청소기 등의 앉는 자리와 화면이 따라갈 곳 */
+  private readonly seat = new THREE.Vector3();
+  private readonly lead = new THREE.Vector3();
+  /** 가구에서 비켜선 정도(칸) */
+  private dodgeX = 0;
+  private dodgeZ = 0;
+  private introAge = 0;
+  private glance = 0;
+  private isHome = false;
+  /** 시작 단추를 누르기 전이다 — 그때까지 소파에 누워 기다린다 */
+  private isWaiting = true;
   private snoreIn = 0;
   private isBotSnoring = false;
   private time = 0;
@@ -88,17 +117,18 @@ class World implements View {
 
   constructor(
     canvas: HTMLCanvasElement,
-    private readonly lounger: Lounger,
+    private readonly rider: Rider,
     private readonly props: Props,
   ) {
     this.stage = new Stage(canvas);
     this.den = new Den(props);
     this.pet = new Pet(props);
     this.bot = new Bot(props);
-    this.ghost = new Bot(props, true);
-    this.den.lounge.add(lounger.root);
-    this.stage.scene.add(this.den.root, this.bits.root, this.bot.root, this.ghost.root);
-    this.stage.scene.add(this.pet.root);
+    this.stage.scene.add(this.den.root, this.bits.root, this.bot.root, this.pet.root);
+    this.stage.scene.add(rider.root, rider.cover);
+    // 판은 시작 화면 뒤에서 미리 깔린다 — 첫 누름(시작 단추)에 소파에서 뛰어 올라타야 그 장면이 보인다
+    addEventListener("pointerdown", this.wake, { once: true });
+    addEventListener("keydown", this.wake, { once: true });
     this.resize();
   }
 
@@ -111,12 +141,18 @@ class World implements View {
   }
 
   resize() {
-    this.stage.resize((isTurned) => this.mustSee(isTurned));
+    const points = this.mustSee();
+    this.stage.resize(points);
     const { lounge } = this.den,
-      perch = this.spot.set(...PERCH).applyMatrix4(lounge.matrixWorld);
+      perch = this.spot.set(...PERCH).applyMatrix4(lounge.matrixWorld),
+      bedY = SEAT_HEIGHT + BED_LIFT,
+      bedZ = SEAT_Z + BED_FRONT,
+      pillowY = bedY + 1.6;
     this.pet.sitAt(perch, lounge.rotation.y);
-    this.sofa.set(SOFA_MIDDLE, 2.6, SEAT_Z).applyMatrix4(lounge.matrixWorld);
-    this.pillow.set(-2.6, 4.4, -1.2).applyMatrix4(lounge.matrixWorld);
+    this.sofa.set(0, SOFA_GAZE, SEAT_Z).applyMatrix4(lounge.matrixWorld);
+    this.bed.set(BED_X, bedY, bedZ).applyMatrix4(lounge.matrixWorld);
+    this.pillow.set(PILLOW_X, pillowY, bedZ).applyMatrix4(lounge.matrixWorld);
+    this.rider.setBed(this.bed);
   }
 
   deal(run: Run) {
@@ -125,12 +161,15 @@ class World implements View {
     this.pet.goHome(true);
     this.waveAge = 0;
     this.streak = 0;
+    this.glance = 0;
+    this.isHome = false;
+    if (!this.isWaiting) this.board();
   }
 
   pushed(dir: Dir, isHeld: boolean) {
     this.bits.aimAt(dir, isHeld);
-    const onScreen = toScreen(dir, this.isTurned);
-    this.lounger.point(onScreen);
+    const toward = angleOf(dir);
+    this.rider.steer(toward);
     this.sounds.play("go");
   }
 
@@ -141,17 +180,20 @@ class World implements View {
     if (event.type === "bonk") this.thud("bonk", "bonk", run);
     if (event.type === "sock") this.thud("sock", "sock", run);
     if (event.type === "bump") this.thud("bump", "bump", run);
+    // 벌 없는 첫 벽에도 몸은 휘청인다 — 벽이 무엇인지 몸으로 안다
+    if (event.type === "wall") this.rider.ouch();
     // 벽이 답했다 — 화살표는 내린다(다시 밀어야 간다)
     if (event.type === "bonk" || event.type === "wall") this.bits.dropAim();
     if (event.type === "ball") {
       this.ballAge = 0;
+      this.glance = GLANCE_SECONDS;
       this.pet.notice();
     }
     if (event.type === "wave") this.newWave(event.wave);
     if (event.type === "clear") {
       this.bits.dropAim();
       if (!REDUCED_MOTION) this.bits.shine();
-      this.lounger.cheer();
+      this.rider.cheer();
       this.sounds.play("win");
     }
   }
@@ -163,12 +205,15 @@ class World implements View {
     this.ballAge += dt;
     this.gulpAge += dt;
     this.sinceEat += dt;
+    this.introAge += dt;
+    const glanced = this.glance - dt;
+    this.glance = Math.max(0, glanced);
     if (this.sinceEat > STREAK_GAP) this.streak = 0;
-    const x = worldX(frame.robotX),
-      z = worldZ(frame.robotY),
+    this.dodge(dt, run.layout.room, frame.robotX, frame.robotY);
+    const x = worldX(frame.robotX) + this.dodgeX,
+      z = worldZ(frame.robotY) + this.dodgeZ,
       gulped = this.gulpAge / GULP_SECONDS,
       swing = Math.min(1, gulped) * Math.PI,
-      ghostFade = demo?.isMoving ? demo.fade : 0,
       isTurbo = run.wave === WAVES - 1 && !run.isCleared;
     this.bot.update({
       dt,
@@ -181,46 +226,46 @@ class World implements View {
       isTurbo,
       sleep: frame.sleep,
     });
-    this.ghost.fade(ghostFade);
-    if (demo)
-      this.ghost.update({
-        dt,
-        time: this.time,
-        x: worldX(demo.x),
-        z: worldZ(demo.y),
-        facing: demo.heading,
-        gulp: demo.gulp,
-        isStunned: false,
-        isTurbo: false,
-        sleep: 0,
-      });
+    this.bot.seat(this.seat);
+    // 시연: 손 그림이 밀 때마다 탄 사람이 그쪽으로 몸을 기울인다
     const isPushing = demo?.isPushing ?? false;
     if (demo && isPushing && !this.wasPushing) {
-      const onScreen = toScreen(demo.pushed, this.isTurned);
-      this.lounger.point(onScreen);
+      const toward = angleOf(demo.pushed);
+      this.rider.steer(toward);
     }
     this.wasPushing = isPushing;
-    const coming = run.dust.size <= PREVIEW_AT && !run.isCleared ? comingDust(run) : [];
+    // 충전대에 닿으면 소파로 뛰어 돌아가 눕는다
+    if (frame.sleep > 0 && !this.isHome) {
+      this.isHome = true;
+      this.rider.dismount();
+    }
+    this.rider.update({ dt, seat: this.seat, yaw: this.bot.yaw, isTurbo });
+    const coming = run.dust.size <= PREVIEW_AT && !run.isCleared ? comingDust(run) : [],
+      shown = demo && demo.slide > 0 ? demo.pushed : null;
     this.bits.update({
       dt,
       time: this.time,
       dust: run.dust,
-      hidden: demo?.eaten ?? null,
       coming,
       socks: run.socks,
       falling: run.falling,
       ball: run.ball,
       waveAge: this.waveAge,
       ballAge: this.ballAge,
-      botX: demo ? worldX(demo.x) : x,
-      botZ: demo ? worldZ(demo.y) : z,
-      hint: demo ? demo.aim : frame.hint,
+      botX: x,
+      botZ: z,
+      hint: demo ? shown : frame.hint,
     });
-    this.lounger.update(dt, isTurbo, frame.sleep);
-    this.back.set(x, BOT_BACK, z);
-    this.pet.update(dt, this.time, this.back, this.bot.root.rotation.y, frame.sleep);
-    this.snore(dt, frame.sleep, x, z);
-    this.stage.update(dt, frame.zoom, this.sofa);
+    this.back.set(0, PET_LIFT, -PET_BEHIND).applyAxisAngle(UP, this.bot.yaw).add(this.seat);
+    this.pet.update(dt, this.time, this.back, this.bot.yaw, frame.sleep);
+    this.snore(dt, this.rider.nap, x, z);
+    this.lookAhead(run, x, z);
+    this.stage.update(dt, {
+      follow: this.lead,
+      wide: this.wide(),
+      closeUp: frame.zoom,
+      sofa: this.sofa,
+    });
     this.stage.render();
   }
 
@@ -232,33 +277,94 @@ class World implements View {
   }
 
   dispose() {
+    removeEventListener("pointerdown", this.wake);
+    removeEventListener("keydown", this.wake);
     this.sounds.dispose();
-    this.lounger.dispose();
-    for (const part of [this.den, this.bot, this.ghost, this.bits, this.pet]) part.dispose();
+    this.rider.dispose();
+    for (const part of [this.den, this.bot, this.bits, this.pet]) part.dispose();
     disposeProps(this.props);
     this.stage.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 화면에 다 들어와야 하는 점들: 방의 네 귀와 소파에 앉은 사람의 머리 위
-  private mustSee(isTurned: boolean): THREE.Vector3[] {
-    this.den.turn(isTurned);
-    const halfX = COLS / 2 + (isTurned ? EDGE : SIDE_EDGE),
-      halfZ = ROWS / 2 + (isTurned ? SIDE_EDGE : EDGE),
+  private readonly wake = () => {
+    if (!this.isWaiting) return;
+    this.isWaiting = false;
+    this.board();
+  };
+
+  // 소파에서 청소기로 뛰어 올라탄다 — 화면은 방 전체에서 탄 사람에게로 다가간다
+  private board() {
+    this.introAge = 0;
+    this.rider.mount();
+  }
+
+  // 판이 깔릴 때 다 들어와야 하는 점들: 방의 네 귀와 소파 위
+  private mustSee(): THREE.Vector3[] {
+    this.den.turn(false);
+    const halfX = COLS / 2 + SIDE_EDGE,
+      halfZ = ROWS / 2 + EDGE,
       points = [
         new THREE.Vector3(-halfX, 0, -halfZ),
         new THREE.Vector3(halfX, 0, -halfZ),
         new THREE.Vector3(-halfX, 0, halfZ),
         new THREE.Vector3(halfX, 0, halfZ),
       ];
-    for (const side of [-2.2, 2.2]) {
-      const head = new THREE.Vector3(SEAT_X, 6.4, SEAT_Z);
-      head.x += side;
-      head.applyMatrix4(this.den.lounge.matrixWorld);
-      points.push(head);
+    for (const side of [-3.4, 3.4]) {
+      const top = new THREE.Vector3(side, 5.2, SEAT_Z);
+      top.applyMatrix4(this.den.lounge.matrixWorld);
+      points.push(top);
     }
     return points;
+  }
+
+  // 방 전체가 보이게 물러난 정도: 판이 깔릴 때 물러나 있다가 다가가고, 공이 굴러 들어오면 잠깐 물러났다 돌아온다
+  private wide(): number {
+    if (REDUCED_MOTION) return 0;
+    if (this.isWaiting) return 1;
+    const came = this.introAge / INTRO_SECONDS,
+      t = Math.min(1, came),
+      intro = 1 - t * t * (3 - 2 * t),
+      phase = (1 - this.glance / GLANCE_SECONDS) * Math.PI,
+      glance = Math.sin(phase) * GLANCE_WIDE;
+    return Math.max(intro, glance);
+  }
+
+  // 화면이 따라갈 곳: 청소기에서 가장 가까운 먼지 쪽으로 조금 미리 가 있다 — 다음에 갈 곳이 먼저 보인다
+  private lookAhead(run: Run, x: number, z: number) {
+    let toX = 0,
+      toZ = 0,
+      least = Infinity;
+    for (const cell of run.dust) {
+      const dx = cellX(cell) - x,
+        dz = cellZ(cell) - z,
+        far = Math.hypot(dx, dz);
+      if (far < least) [toX, toZ, least] = [dx, dz, far];
+    }
+    if (least === Infinity || least < 0.01) {
+      this.lead.set(x, 0, z);
+      return;
+    }
+    const ahead = least * LEAD_SHARE,
+      reach = Math.min(ahead, LEAD_MAX),
+      share = reach / least,
+      leadX = x + toX * share,
+      leadZ = z + toZ * share;
+    this.lead.set(leadX, 0, leadZ);
+  }
+
+  // 그려지는 청소기가 옆 칸의 가구에서 비켜선다(양쪽이 다 막힌 좁은 길에서는 가운데로)
+  private dodge(dt: number, room: Room, x: number, y: number) {
+    const col = Math.round(x),
+      row = Math.round(y),
+      cell = cellAt(col, row),
+      shut = (dir: Dir) => Number(!isOpen(room, stepFrom(cell, dir))),
+      wantX = (shut("left") - shut("right")) * DODGE,
+      wantZ = (shut("up") - shut("down")) * DODGE,
+      pull = ease(8, dt);
+    this.dodgeX += (wantX - this.dodgeX) * pull;
+    this.dodgeZ += (wantZ - this.dodgeZ) * pull;
   }
 
   // 잠든 청소기와 소파의 사람 위로 "z" 가 번갈아 떠오른다
@@ -280,7 +386,8 @@ class World implements View {
     const climb = Math.min(this.streak, 10) * 0.06;
     const pitch = 1 + climb;
     this.sounds.play("eat", pitch);
-    if (this.streak % STREAK_CHEER === 0) this.lounger.cheer();
+    this.rider.munch();
+    if (this.streak % STREAK_CHEER === 0) this.rider.cheer();
   }
 
   private thud(word: WordKey, sound: SoundKey, run: Run) {
@@ -289,7 +396,7 @@ class World implements View {
       z = cellZ(run.at);
     this.bits.say(word, x, z);
     this.stage.bump(SHAKES[word]);
-    this.lounger.ouch();
+    this.rider.ouch();
     this.sounds.play(sound);
   }
 
@@ -302,4 +409,10 @@ class World implements View {
     const sound = isTurbo ? "turbo" : "tick";
     this.sounds.play(sound);
   }
+}
+
+// 방의 쪽 → 청소기의 yaw 와 같은 잣대의 각
+function angleOf(dir: Dir): number {
+  const [dx, dz] = stride(dir);
+  return Math.atan2(dx, dz);
 }

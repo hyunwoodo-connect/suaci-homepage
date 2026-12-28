@@ -16,7 +16,7 @@ export interface ViewFrame {
   demo: Demo | null;
   /** 배우는 동안 서서 기다릴 때 귀띔할 쪽(방의 쪽) */
   hint: Dir | null;
-  /** 충전대에 누워 잠든 정도(0..1)와 화면이 다가간 정도(0..1) */
+  /** 충전대에 닿아 잠든 정도(0..1)와 화면이 다가간 정도(0..1) */
   sleep: number;
   zoom: number;
 }

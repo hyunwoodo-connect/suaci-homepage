@@ -94,7 +94,7 @@ export function newRun(layout: Layout, isEndless = false): Run {
     at: layout.room.start,
     dir: null,
     progress: 0,
-    facing: "up",
+    facing: "down",
     queued: null,
     patience: 0,
     graceMs: 0,
