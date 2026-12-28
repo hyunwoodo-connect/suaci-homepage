@@ -1,0 +1,229 @@
+import { hexToRgb, rgba } from "./color";
+import type { FaceData } from "./faceData";
+import type { Makeup } from "./Makeup";
+import type { Sheet } from "./paper";
+import { sheet } from "./paper";
+import type { LayerName } from "./products";
+import type { View } from "./view";
+import type { FaceArt, ZoneArt } from "./zones";
+import { HALF_H, HALF_W, LAYER_H, LAYER_W } from "./zones";
+
+// 얼굴 한 장을 그린다: 민낯 위에 층을 바르는 순서대로 겹친다.
+// 베이스 → 컨실러 → 렌즈 → 음영 → 볼 → 빛 → 눈썹 → 눈 → 입술(글로스가 맨 위) → 반짝이 → 선 → 속눈썹 → 머리
+
+/** 칠하지 않고 고르는 것: 머리 모양과 렌즈 */
+export interface Style {
+  hair: HTMLImageElement | null;
+  lens: Sheet | null;
+}
+
+/** 반짝이가 숨 쉬는 빠르기(ms) */
+const TWINKLE_MS = 420;
+const FULL_TURN = Math.PI * 2;
+/** 렌즈 테두리(눈동자보다 살짝 크다)와 그 색 */
+const LENS_REACH = 1.08,
+  LENS_RIM = "rgba(24,14,12,.55)",
+  LENS_RIM_END = "rgba(24,14,12,0)";
+
+/** 얼굴을 그리는 사람 */
+export class Painter {
+  private readonly scratch = sheet(LAYER_W, LAYER_H);
+  private readonly sparkles: readonly [Sheet, Sheet];
+
+  constructor(
+    private readonly art: FaceArt,
+    private readonly makeup: Makeup,
+  ) {
+    this.sparkles = [sparkleSheet(), sparkleSheet()];
+  }
+
+  /** view 가 보는 자리를 ctx 의 (0, 0, width, height) 에 그린다. isBare 면 민낯만 */
+  draw(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    view: View,
+    style: Style,
+    isBare: boolean,
+    now: number,
+  ) {
+    const put = (image: CanvasImageSource, mode: GlobalCompositeOperation, alpha: number) => {
+      ctx.globalCompositeOperation = mode;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(image, view.x, view.y, view.w, view.h, 0, 0, width, height);
+    };
+    const { layers, has } = this.makeup;
+    const lay = (name: LayerName, mode: GlobalCompositeOperation, alpha: number) =>
+      put(layers[name].canvas, mode, alpha);
+    put(this.art.face, "source-over", 1);
+    if (!isBare) {
+      if (has.base) {
+        lay("base", "source-over", 0.28);
+        lay("base", "soft-light", 0.25);
+      }
+      if (has.cover) lay("cover", "source-over", 0.72);
+      if (style.lens) {
+        put(style.lens.canvas, "multiply", 0.7);
+        put(style.lens.canvas, "source-over", 0.5);
+      }
+      // 음영은 색을 얹지 않고 피부를 한 톤 어둡게만 한다
+      if (has.shade) lay("shade", "multiply", 0.78);
+      if (has.face) {
+        lay("face", "multiply", 0.72);
+        lay("face", "color", 0.16);
+        lay("face", "source-over", 0.12);
+      }
+      if (has.light) {
+        const pearl = this.cut([[this.sparkles[1].canvas, 1]], "light");
+        lay("light", "soft-light", 0.9);
+        lay("light", "screen", 0.26);
+        put(pearl, "lighter", 0.3);
+      }
+      if (has.brow) {
+        lay("brow", "multiply", 0.75);
+        lay("brow", "source-over", 0.3);
+      }
+      if (has.eye) {
+        lay("eye", "multiply", 0.75);
+        lay("eye", "color", 0.45);
+        lay("eye", "source-over", 0.15);
+      }
+      if (has.lip) {
+        lay("lip", "multiply", 0.5);
+        lay("lip", "color", 0.75);
+        lay("lip", "source-over", 0.18);
+        const upper = this.cut([[this.art.lipTop, 1]], "lip");
+        put(upper, "multiply", 0.05);
+      }
+      if (has.gloss) {
+        const shine = this.cut([[this.art.gloss, 1]], "gloss");
+        put(shine, "screen", 0.7);
+      }
+      if (has.glitter) {
+        const phase = now / TWINKLE_MS,
+          beat = 0.5 + 0.5 * Math.sin(phase),
+          first = 0.3 + 0.7 * beat,
+          second = 0.3 + 0.7 * (1 - beat);
+        lay("glitter", "soft-light", 0.5);
+        lay("glitter", "screen", 0.16);
+        const twinkle = this.cut(
+          [
+            [this.sparkles[0].canvas, first],
+            [this.sparkles[1].canvas, second],
+          ],
+          "glitter",
+        );
+        put(twinkle, "lighter", 0.5);
+      }
+      if (has.ink) {
+        lay("ink", "multiply", 0.9);
+        lay("ink", "source-over", 0.7);
+      }
+      if (has.lash) {
+        const lashes = this.cut([[this.art.lashArt, 1]], "lash");
+        put(lashes, "source-over", 1);
+        put(lashes, "multiply", 0.4);
+      }
+      // 머리 모양은 맨 위: 앞머리가 화장을 덮는다
+      if (style.hair) put(style.hair, "source-over", 1);
+    }
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+  }
+
+  /* ─── 내부 ─────────────────────────── */
+
+  // 그림들을 겹쳐 그 층이 칠해진 자리만 남긴다(속눈썹 그림·물광·반짝임)
+  private cut(parts: readonly (readonly [ZoneArt, number])[], layer: LayerName): HTMLCanvasElement {
+    const { canvas, ctx } = this.scratch;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, LAYER_W, LAYER_H);
+    for (const [image, alpha] of parts) {
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(image, 0, 0, LAYER_W, LAYER_H);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(this.makeup.layers[layer].canvas, 0, 0);
+    return canvas;
+  }
+}
+
+/** 렌즈 한 쌍을 그린 종이: 눈동자 둘레에 색을 두르고, 눈꺼풀 밖으로 나가지 않게 눈 모양으로 오린다 */
+export function lensSheet(face: FaceData, hex: string): Sheet {
+  const paper = sheet(LAYER_W, LAYER_H),
+    { ctx } = paper,
+    color = hexToRgb(hex);
+  const clear = rgba(color, 0),
+    soft = rgba(color, 0.38),
+    full = rgba(color, 0.6);
+  face.iris.forEach(([cx, cy, radius], index) => {
+    const reach = radius * LENS_REACH,
+      inner = reach * 0.3;
+    ctx.save();
+    ctx.beginPath();
+    for (const [x, y] of face.eyes[index === 0 ? 0 : 1].ring) ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.clip();
+    const fill = ctx.createRadialGradient(cx, cy, inner, cx, cy, reach);
+    fill.addColorStop(0, clear);
+    fill.addColorStop(0.45, soft);
+    fill.addColorStop(0.78, full);
+    fill.addColorStop(0.9, LENS_RIM);
+    fill.addColorStop(1, LENS_RIM_END);
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(cx, cy, reach, 0, FULL_TURN);
+    ctx.fill();
+    ctx.restore();
+  });
+  return paper;
+}
+
+/** 완성 사진의 조명: 얼굴 가운데에 따뜻한 빛, 가장자리는 어둡게, 대비를 조금 올린다 */
+export function studioLight(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const centerX = width * 0.5,
+    glowY = height * 0.44,
+    midY = height * 0.46,
+    lowY = height * 0.5;
+  const glowIn = width * 0.08,
+    glowOut = width * 0.62,
+    darkIn = width * 0.42,
+    darkOut = width * 0.95;
+  const glow = ctx.createRadialGradient(centerX, glowY, glowIn, centerX, midY, glowOut);
+  glow.addColorStop(0, "rgba(255,236,214,.5)");
+  glow.addColorStop(0.6, "rgba(255,236,214,.12)");
+  glow.addColorStop(1, "rgba(255,236,214,0)");
+  ctx.globalCompositeOperation = "soft-light";
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+  const dark = ctx.createRadialGradient(centerX, midY, darkIn, centerX, lowY, darkOut);
+  dark.addColorStop(0, "rgba(40,22,18,0)");
+  dark.addColorStop(1, "rgba(40,22,18,.42)");
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = dark;
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalCompositeOperation = "soft-light";
+  ctx.globalAlpha = 0.22;
+  ctx.drawImage(ctx.canvas, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 반짝임 한 장: 흰 점을 흩뿌린다(두 장을 번갈아 밝혀 숨 쉬게 한다)
+function sparkleSheet(): Sheet {
+  const paper = sheet(HALF_W, HALF_H),
+    { ctx } = paper;
+  ctx.fillStyle = "#fff";
+  for (let i = 0; i < 5200; i += 1) {
+    const x = Math.random() * HALF_W,
+      y = Math.random() * HALF_H,
+      size = Math.random() < 0.08 ? 1.6 : 0.8;
+    ctx.globalAlpha = 0.35 + Math.random() * 0.65;
+    ctx.fillRect(x, y, size, size);
+  }
+  return paper;
+}

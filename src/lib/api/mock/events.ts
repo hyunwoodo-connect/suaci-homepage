@@ -199,6 +199,17 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "face01",
+    slug: "full-face",
+    activityId: "full-face",
+    card: { title: "풀메 하고 갈게요", summary: "민낯으로 왔다가 풀메로 나가요.", order: 18 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "화장품을 집어 얼굴에 발라요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {
