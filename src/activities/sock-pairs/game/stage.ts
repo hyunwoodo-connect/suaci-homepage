@@ -6,8 +6,8 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { WALL } from "./palette";
 
-// 그리는 틀: 렌더러·장면·카메라·빛. 카메라는 러그 앞에서 낮게 본다 — 양말 사이를 밀고 다니는 내 얼굴이 보이는 높이다.
-// 화면 위쪽에 서랍과 침대, 그 아래 러그 한가운데의 나와 양옆의 양말
+// 그리는 틀: 렌더러·장면·카메라·빛. 카메라는 러그 앞에서 방을 내려다본다 — 방을 뛰어다니는 내 얼굴이 보이는 높이다.
+// 화면 위쪽에 침대와 서랍장, 가운데 양옆에 바구니와 화분, 아래 양옆에 쿠션과 고양이, 그 한가운데에 내가 선다
 
 /** 끝 장면에서 다가가 보는 곳 */
 export type Cut = "chest" | "bed";
@@ -22,25 +22,25 @@ interface View {
 /** 세운 화면과 눕힌 화면 */
 const TALL: View = {
     fov: 40,
-    eye: new THREE.Vector3(0, 4.3, 8.3),
-    aim: new THREE.Vector3(0, 0.5, 0.65),
+    eye: new THREE.Vector3(0, 4.3, 7.4),
+    aim: new THREE.Vector3(0, 0.62, -0.2),
   },
   WIDE: View = {
-    fov: 25,
-    eye: new THREE.Vector3(0, 3.9, 7.3),
-    aim: new THREE.Vector3(0, 0.6, 0.35),
+    fov: 26,
+    eye: new THREE.Vector3(0, 3.6, 7.7),
+    aim: new THREE.Vector3(0, 0.7, -0.2),
   };
 /** 끝 장면의 두 컷: 서랍이 탁 닫히는 것을 가까이서, 그다음 침대 쪽으로 */
 const CUTS: Record<Cut, View> = {
   chest: {
     fov: 40,
-    eye: new THREE.Vector3(0.55, 2.1, 2.3),
-    aim: new THREE.Vector3(1.1, 0.5, -2),
+    eye: new THREE.Vector3(0.2, 3.3, 0.7),
+    aim: new THREE.Vector3(1.08, 0.2, -1.55),
   },
   bed: {
     fov: 40,
-    eye: new THREE.Vector3(-0.55, 3.6, 5.3),
-    aim: new THREE.Vector3(-0.55, 0.6, -2),
+    eye: new THREE.Vector3(-0.72, 3.6, 5.3),
+    aim: new THREE.Vector3(-0.72, 0.6, -2),
   },
 };
 /** 이 가로세로비부터 눕힌 화면의 카메라로 바뀌기 시작해, 여기서 다 바뀐다 */
@@ -54,8 +54,6 @@ export class Stage {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(TALL.fov, 1, 0.1, 60);
   readonly renderer: THREE.WebGLRenderer;
-  /** 눕힌 화면인가(양말의 줄이 달라진다) */
-  isWide = false;
   private readonly reflection: THREE.Texture;
   private readonly sun = new THREE.DirectionalLight(0xffe6c9, 1.35);
   /** 방 전체를 보는 카메라(화면 크기에 맞춘 것) */
@@ -82,6 +80,8 @@ export class Stage {
     renderer.setPixelRatio(ratio);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // 숨은 양말은 발끝만 그린다(나머지는 재질마다의 자르는 면으로 잘라 낸다)
+    renderer.localClippingEnabled = true;
     this.renderer = renderer;
     this.scene.background = new THREE.Color(WALL);
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -118,7 +118,6 @@ export class Stage {
     const aspect = width / height;
     const along = (aspect - TALL_ASPECT) / (WIDE_ASPECT - TALL_ASPECT),
       wide = THREE.MathUtils.clamp(along, 0, 1);
-    this.isWide = aspect > 1;
     this.wide = wide;
     this.camera.aspect = aspect;
     this.room.fov = TALL.fov + (WIDE.fov - TALL.fov) * wide;

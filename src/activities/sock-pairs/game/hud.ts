@@ -5,7 +5,7 @@ import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { TIP } from "./copy";
 
-// 화면에 얹는 글자와 표시(두 색만): 넣은 켤레의 수(양말 그림 옆), 내 머리 위의 한마디, 고양이 머리 위의 '틀림 몇 번째', 처음에 눌러 보라는 손
+// 화면에 얹는 글자와 표시(두 색만): 넣은 켤레의 수(양말 그림 옆), 내 머리 위의 한마디, 고양이 머리 위의 '헛짚음 몇 번째', 처음에 끌어 보라는 손
 
 /** 화면의 한 점(px) */
 export interface Point {
@@ -13,7 +13,7 @@ export interface Point {
   y: number;
 }
 
-/** 눌러 보라는 손 */
+/** 잡아 끌어 보라는 손 */
 const FINGER =
   '<svg viewBox="0 0 48 62" width="50" height="65" aria-hidden="true"><path d="M18 31V11a5 5 0 0 1 10 0v15l10 2.2a6 6 0 0 1 4.8 7L41 48a8.5 8.5 0 0 1-8.4 7.2H22.4a8.5 8.5 0 0 1-7-3.7L7.2 39.8a4.4 4.4 0 0 1 6.9-5.4L18 38z" fill="LIME" stroke="INK" stroke-width="3.4" stroke-linejoin="round"/></svg>'
     .replace("LIME", LIME)
@@ -25,8 +25,8 @@ const SOCK =
     "INK",
     INK,
   );
-/** 고양이가 세는 것의 이름 — 세 번이면 한 켤레를 꺼내 간다 */
-const MARK_WORD = "틀림";
+/** 고양이가 세는 것의 이름 — 다 차면 한 켤레를 꺼내 간다 */
+const MARK_WORD = "헛짚음";
 
 /** 게임 위에 얹는 것 */
 export class Hud {
@@ -41,7 +41,14 @@ export class Hud {
     this.frame = new GameFrame(parent, TIP, isMuted, on);
     const { root, pill } = this.frame;
     const tally = document.createElement("span");
-    tally.style.whiteSpace = "nowrap";
+    // 양말 그림과 수가 한 줄에 — 좁은 알약에서도 꺾이지 않는다
+    Object.assign(tally.style, {
+      display: "inline-flex",
+      alignItems: "center",
+      whiteSpace: "nowrap",
+    });
+    pill.style.whiteSpace = "nowrap";
+    pill.style.flexWrap = "nowrap";
     tally.innerHTML = SOCK;
     this.count = add(tally, "span", {
       fontSize: "15px",
@@ -92,7 +99,7 @@ export class Hud {
   /** 넣은 켤레의 수(goal 이 null 이면 감춘다 — 목표 없이 계속 놀 때) */
   setCount(count: number, goal: number | null) {
     const tally = this.count.parentElement;
-    if (tally) tally.style.display = goal === null ? "none" : "inline";
+    if (tally) tally.style.display = goal === null ? "none" : "inline-flex";
     this.count.textContent = `${count}/${goal ?? 0}`;
   }
 
@@ -135,7 +142,7 @@ export class Hud {
   showFinger(at: Point | null, press = 0) {
     this.finger.style.display = at ? "block" : "none";
     if (!at) return;
-    // 손끝이 양말의 아래 가장자리에 닿게 — 양말을 덮지 않는다
+    // 손끝이 발끝의 아래 가장자리에 닿게 — 발끝을 덮지 않는다
     const x = at.x - 22,
       y = at.y + 10 - press * 9,
       size = 1 - press * 0.08;

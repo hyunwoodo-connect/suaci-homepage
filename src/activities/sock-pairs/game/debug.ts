@@ -1,8 +1,8 @@
 import type { SockKind } from "./kinds";
 
 // 개발 중 시험용 — 운영 빌드에서는 NODE_ENV 비교가 상수가 되어 통째로 빠진다.
-// ?probe 를 붙이면 window.__sockPairs() 가 지금 판을 돌려준다(화면을 읽는 손을 자동으로 흉내 낼 때 쓴다).
-// 안 뒤집은 양말의 무늬는 아직 정해지지 않아 여기에도 없다
+// ?probe 를 붙이면 window.__sockPairs() 가 지금 화면에 보이는 것을 돌려준다(화면을 읽는 손을 자동으로 흉내 낼 때 쓴다).
+// 눈에 보이는 것만 준다 — 내가 든 무늬와 삐져나온 발끝들의 무늬와 자리. 어느 것이 진짜인지는 무늬를 견줘야 안다
 
 /** 시험 창구가 보여 주는 판 */
 export interface Probe {
@@ -10,10 +10,13 @@ export interface Probe {
   strikes: number;
   isCleared: boolean;
   isBlocked: boolean;
-  /** 한 짝이 없어졌을 때 뒤질 수 있는 곳들의 화면 좌표(어디에 있는지는 알려 주지 않는다). 없어지지 않았으면 빈 목록 */
-  nooks: { place: string; x: number; y: number }[];
-  /** 양말마다: 화면 좌표(가운데)와 본 적 있으면 그 무늬 */
-  cards: { id: number; x: number; y: number; kind: SockKind | null; isUp: boolean }[];
+  /** 내가 든 한 짝의 무늬(몸짓 중에는 null) */
+  held: SockKind | null;
+  /** 삐져나온 발끝들: 무늬와 누를 자리(px) */
+  toes: { place: string; kind: SockKind; x: number; y: number }[];
+  /** 고양이와 내 발의 자리(px), 고양이가 무언가 물고 달아나는 중인가, 내 발에 양말이 신겨 있나 */
+  cat: { x: number; y: number; isLoose: boolean };
+  foot: { x: number; y: number; isSocked: boolean };
 }
 
 interface DebugWindow {

@@ -5,20 +5,30 @@ import type { Rig, SkinPoint } from "@/lib/avatar/rig-body";
 import { followHand, handSkinPoints, palmCenter } from "@/lib/avatar/rig-hand";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
+import { BODY_CENTER } from "@/lib/game-kit/actor";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-import { BED_REST, SEAT } from "./room";
-import type { FloorPoint } from "./spots";
-import { AISLE, seatFor } from "./spots";
+import type { Dig } from "./nooks";
+import { BED_REST, HOME } from "./room";
 
-// 러그 한가운데 길에 다리를 뻗고 앉은 내 아바타 — 이 게임의 손은 이 아이의 손이다.
-// 양말을 누르면 엉덩이로 그 줄까지 쓱 밀고 가서 몸을 기울여 제 손으로 그 양말을 짚는다(누름은 바로 먹고 몸이 뒤따라간다).
-// 맞추면 두 손으로 돌돌 말아 어깨 너머 서랍으로 휙 던지고, 안 맞으면 어깨를 으쓱, 아까 본 걸 틀리면 머리를 긁는다.
-// 고양이가 꺼내 가면 두 팔을 번쩍, 깔고 앉으면 휘휘 쫓는다. 다 개면 뒤의 침대로 벌렁 눕는다
+// 방 한가운데 서서 양말 한 짝을 치켜들고 두리번거리는 내 아바타 — 이 게임의 손은 이 아이의 몸이다.
+// 발끝을 잡아 뽑으면 그곳으로 뛰어가 온몸으로 뒤진다: 이불을 확 걷고, 침대 밑에 엉덩이만 내놓고 기어 들어가고, 바구니를 뒤집어쓰고,
+// 쿠션을 던지고, 서랍장 뒤를 보려고 깡충거리고, 화분을 기울여 들여다보고, 고양이를 번쩍 든다.
+// 찾으면 두 짝을 말아 어깨 너머 서랍으로 던지고, 다른 무늬면 팔을 뻗어 들고 갸웃한다. 다 찾으면 침대에 벌렁 눕는다
 
 /** 몸짓 */
 export type HeroAct =
-  "idle" | "reach" | "roll" | "throw" | "scratch" | "shrug" | "gasp" | "shoo" | "rest";
+  | "idle"
+  | "dig"
+  | "show"
+  | "junk"
+  | "roll"
+  | "throw"
+  | "shrug"
+  | "gasp"
+  | "scratch"
+  | "sit"
+  | "rest";
 
 /** 뼈마다의 값: 한 몸짓은 이 표 하나다. 팔은 내 왼팔(화면 오른쪽, 서랍 쪽)과 오른팔 */
 interface Pose {
@@ -38,33 +48,88 @@ interface Pose {
   rightDown: number;
   rightElbow: number;
   rightFold: number;
-  /** 다리를 앞으로 뻗음(0 이면 몸과 한 줄)·벌림 */
-  legs: number;
+  /** 다리: 허벅지를 앞으로 듦·무릎을 굽힘(음수)·벌림 */
+  leftThigh: number;
+  rightThigh: number;
+  leftKnee: number;
+  rightKnee: number;
   split: number;
+  /** 주저앉은 정도(0..1)와 앞으로 엎드린 정도(0..1) */
+  squat: number;
+  prone: number;
 }
 
-/** 앉아서 기다린다: 두 손은 무릎 앞에 */
-const SIT: Pose = {
-  lean: 0.04,
+/** 서서 한 짝을 치켜들고 있다(왼손) */
+const STAND: Pose = {
+  lean: 0,
   side: 0,
   twist: 0,
-  nod: -0.22,
+  nod: -0.08,
   look: 0,
   cock: 0,
-  leftFront: 0.75,
-  leftDown: 1.2,
-  leftElbow: 0.25,
-  rightFront: 0.75,
-  rightDown: 1.2,
-  rightElbow: 0.25,
+  leftFront: 0.1,
+  leftDown: -2.0,
+  leftElbow: 0.1,
+  rightFront: 0,
+  rightDown: 0.95,
+  rightElbow: 0.15,
   rightFold: 0,
-  legs: 1.5,
-  split: 0.6,
+  leftThigh: 0,
+  rightThigh: 0,
+  leftKnee: 0,
+  rightKnee: 0,
+  split: 0.07,
+  squat: 0,
+  prone: 0,
+};
+const ARMS_UP: Partial<Pose> = {
+  leftFront: 0.15,
+  leftDown: -2.05,
+  leftElbow: 0.15,
+  rightFront: 0.15,
+  rightDown: -2.05,
+  rightElbow: 0.15,
+};
+/** 뒤지는 몸짓마다 */
+const DIGS: Record<Dig, Partial<Pose>> = {
+  // 이불·쿠션을 두 팔로 확 걷어 올린다
+  fling: { ...ARMS_UP, lean: -0.22, nod: -0.25 },
+  // 엎드려 기어 들어간다: 팔은 앞으로, 다리는 버둥버둥(apply 가 찬다)
+  crawl: { ...ARMS_UP, prone: 1, nod: -0.3 },
+  // 바구니를 뒤집어쓰고 두 손으로 붙든다
+  wear: { ...ARMS_UP, leftDown: -1.9, rightDown: -1.9, leftElbow: 0.6, rightElbow: 0.6 },
+  // 서랍장 뒤가 안 보여 깡충거린다
+  jump: { ...ARMS_UP, nod: -0.35, lean: -0.1 },
+  // 화분을 밀어 기울이고 허리를 숙여 들여다본다
+  peek: {
+    lean: 0.6,
+    nod: -0.35,
+    leftFront: 1.1,
+    leftDown: 0.7,
+    rightFront: 1.1,
+    rightDown: 0.7,
+    rightThigh: -0.55,
+    rightKnee: -0.5,
+  },
+  // 고양이를 번쩍 든다
+  lift: { ...ARMS_UP, lean: -0.12, nod: -0.32 },
+};
+/** 찾았다: 찾은 짝을 오른손에 번쩍 */
+const SHOW: Partial<Pose> = { rightFront: 0.2, rightDown: -2.05, rightElbow: 0.1, nod: -0.22 };
+/** 다른 무늬다: 오른팔을 쭉 뻗어 들고 갸웃 */
+const JUNK: Partial<Pose> = {
+  lean: -0.1,
+  nod: 0.06,
+  cock: 0.34,
+  look: 0.3,
+  rightFront: 1.05,
+  rightDown: 0.45,
+  rightElbow: 0.2,
 };
 /** 두 손을 가슴 앞에 모아 돌돌 만다 */
 const ROLL: Partial<Pose> = {
-  lean: 0.1,
-  nod: 0.12,
+  lean: 0.12,
+  nod: 0.14,
   leftFront: 1.15,
   leftDown: 1.0,
   leftElbow: 1.0,
@@ -80,14 +145,15 @@ const THROW: Partial<Pose> = {
   look: -0.55,
   nod: -0.2,
   leftFront: -0.35,
-  leftDown: -1.15,
+  leftDown: -1.9,
   leftElbow: 0.1,
   rightFront: 0.9,
   rightDown: 0.9,
+  rightThigh: 0.5,
+  rightKnee: -0.6,
 };
 /** 머리를 긁는다: 오른손이 머리로, 고개는 갸웃 */
 const SCRATCH: Partial<Pose> = {
-  lean: 0,
   nod: 0.05,
   cock: 0.3,
   rightFront: 0,
@@ -95,10 +161,9 @@ const SCRATCH: Partial<Pose> = {
   rightElbow: 0,
   rightFold: 1.9,
 };
-/** 아니네: 두 손을 벌려 으쓱하고 고개를 갸웃 */
+/** 아니네: 두 손을 벌려 으쓱 */
 const SHRUG: Partial<Pose> = {
   lean: -0.06,
-  nod: -0.05,
   cock: -0.32,
   leftFront: 0.55,
   leftDown: 0.5,
@@ -108,102 +173,145 @@ const SHRUG: Partial<Pose> = {
   rightElbow: 1.1,
 };
 /** 야!: 두 팔을 번쩍 들고 몸을 젖힌다 */
-const GASP: Partial<Pose> = {
-  lean: -0.2,
-  nod: -0.15,
-  look: -0.4,
-  leftFront: 0.2,
-  leftDown: -0.9,
-  leftElbow: 0.5,
-  rightFront: 0.2,
-  rightDown: -0.9,
-  rightElbow: 0.5,
+const GASP: Partial<Pose> = { ...ARMS_UP, lean: -0.2, nod: -0.15, look: -0.4 };
+/** 주저앉아 한 발을 들어 본다 */
+const SIT: Partial<Pose> = {
+  squat: 1,
+  lean: 0.2,
+  nod: 0.28,
+  leftFront: 0.9,
+  leftDown: 1.0,
+  leftElbow: 0.4,
+  rightFront: 0.9,
+  rightDown: 1.0,
+  rightElbow: 0.4,
+  leftThigh: 1.95,
+  rightThigh: 1.5,
+  leftKnee: -0.5,
+  rightKnee: -0.12,
+  split: 0.45,
 };
 /** 누웠다: 팔다리를 대자로 */
 const REST: Partial<Pose> = {
+  squat: 1,
   lean: -0.05,
   nod: -0.1,
-  side: 0,
-  twist: 0,
-  look: 0,
   leftFront: 0,
   leftDown: 0.25,
   leftElbow: 0.1,
   rightFront: 0,
   rightDown: 0.25,
   rightElbow: 0.1,
-  legs: 0.08,
+  leftThigh: 0.08,
+  rightThigh: 0.08,
   split: 0.22,
+};
+const POSES: Partial<Record<HeroAct, Partial<Pose>>> = {
+  show: SHOW,
+  junk: JUNK,
+  roll: ROLL,
+  throw: THROW,
+  shrug: SHRUG,
+  gasp: GASP,
+  scratch: SCRATCH,
+  sit: SIT,
+  rest: REST,
 };
 
 /** 몸짓이 이어지는 시간(초) */
-const REACH_SECONDS = 0.42,
-  SHOO_SECONDS = 0.4,
-  SHRUG_SECONDS = 0.55,
-  THROW_SECONDS = 0.45,
-  GASP_SECONDS = 1.3;
-/** 앉았을 때 엉덩이 높이(m)와 몸의 크기 */
-const HIP_HEIGHT = 0.31,
-  BODY_SCALE = 1.3;
+const THROW_SECONDS = 0.4,
+  SHRUG_SECONDS = 0.5;
+/** 몸의 크기와, 앉았을 때 몸 가운데의 높이(m) */
+const BODY_SCALE = 1.15,
+  HIP_HEIGHT = 0.31;
 /** 침대로 넘어가 눕는 데 걸리는 시간(초) */
 const FLOP_SECONDS = 0.75;
 /** 누웠을 때 등에서 몸 가운데까지(m) — 등이 요에 닿게 그만큼 띄운다 */
 const BACK_DEPTH = 0.2;
 /** 누워서 화면 쪽으로 돌아눕는 각(라디안) */
 const SIDE_SLEEP = 0.95;
-/** 엉덩이로 밀고 갈 때 이 빠르기(m/s)면 몸이 가장 크게 뒤뚱거린다 */
-const SCOOT_SPEED = 2.4;
+/** 이 빠르기(m/s)면 다리를 가장 크게 젓는다 */
+const RUN_SPEED = 2.2;
 
 /** 내 아바타 */
 export class Hero {
   readonly root = new THREE.Group();
-  /** 두 손이 모이는 자리(세계) — 맞춘 양말이 여기로 모인다 */
+  /** 두 손이 모이는 자리(세계) — 켤레가 여기서 말린다 */
   readonly hands = new THREE.Vector3();
-  /** 머리 위(세계) — 말풍선이 여기 뜬다 */
+  /** 머리 위(세계) — 말풍선이 뜨고, 바구니가 씌워지고, 고양이가 들린다 */
   readonly crown = new THREE.Vector3();
-  private readonly pose: Pose = { ...SIT };
-  private readonly want: Pose = { ...SIT };
+  /** 두 손바닥(세계): 왼손은 내가 든 한 짝, 오른손은 꺼낸 것 */
+  readonly leftPalm = new THREE.Vector3();
+  readonly rightPalm = new THREE.Vector3();
+  /** 양말이 신긴 발(세계) */
+  readonly foot = new THREE.Vector3();
+  private readonly pose: Pose = { ...STAND };
+  private readonly want: Pose = { ...STAND };
   private act: HeroAct = "idle";
+  private dig: Dig = "fling";
   /** 지금 몸짓이 남은 시간(초)과 그다음에 이어질 몸짓 */
   private left = 0;
   private after: { act: HeroAct; seconds: number } | null = null;
-  /** 짚으려는 것(세계)과 그쪽(+1 이면 화면 오른쪽 — 내 왼손) */
-  private readonly touch = new THREE.Vector3();
-  private reachSide = 1;
-  /** 가려는 자리와 지금 앉은 자리(바닥) */
-  private readonly goal: FloorPoint = { x: SEAT.x, z: SEAT.z };
-  private readonly seat: FloorPoint = { x: SEAT.x, z: SEAT.z };
-  /** 밀고 가는 빠르기(0..1)와 몸을 튼 각 */
-  private scoot = 0;
+  /** 선 자리와 가려는 자리(바닥), 다 가서 볼 쪽 */
+  private readonly at = { x: HOME.x, z: HOME.z };
+  private readonly goal = { x: HOME.x, z: HOME.z };
+  private faceYaw = 0;
   private yaw = 0;
+  /** 달리는 정도(0..1)와 걸음의 박자 */
+  private run = 0;
+  private stride = 0;
   private time = 0;
   /** 누운 정도(0..1)·눕기 시작한 자리·깡충 뛴 정도 */
   private lying = 0;
   private readonly flopFrom = new THREE.Vector3();
   private bounce = 0;
-  /** 두 손의 살(점): 왼손·오른손 — 손끝이 어디 있는지 재는 데 쓴다 */
+  /** 두 손의 살(점) — 손바닥이 어디 있는지 재는 데 쓴다 */
   private palms: { left: SkinPoint[]; right: SkinPoint[] } | null = null;
-  private readonly palm = new THREE.Vector3();
 
   constructor(private readonly actor: Actor) {
     actor.root.scale.setScalar(BODY_SCALE);
     this.root.add(actor.root);
     this.root.rotation.order = "YXZ";
-    this.root.position.copy(SEAT);
     this.update(0);
   }
 
-  /** 그 자리(세계)의 양말까지 엉덩이로 다가가 손으로 짚는다 */
-  reach(at: THREE.Vector3) {
-    this.aimAt(at);
-    this.play("reach", REACH_SECONDS);
+  /** 그 자리로 뛰어가 그쪽(yaw)을 보고 seconds 동안 그 몸짓으로 뒤진다 */
+  rummage(x: number, z: number, yaw: number, dig: Dig, seconds: number) {
+    this.goal.x = x;
+    this.goal.z = z;
+    this.faceYaw = yaw;
+    this.dig = dig;
+    this.play("dig", seconds);
   }
 
-  /** 두 손으로 말아(rollSeconds) 어깨 너머 서랍으로 던진다 */
+  /** 제자리에 주저앉아 한 발을 들어 본다(내가 신고 있었다) */
+  sitDown(seconds: number) {
+    this.goal.x = this.at.x;
+    this.goal.z = this.at.z;
+    this.faceYaw = 0;
+    this.play("sit", seconds);
+    this.bounce = -1;
+  }
+
+  /** 찾은 짝을 번쩍 든다 */
+  show(seconds: number) {
+    this.faceYaw = 0;
+    this.play("show", seconds);
+    this.bounce = 1;
+  }
+
+  /** 다른 무늬를 팔을 뻗어 들고 갸웃한 뒤 으쓱한다 */
+  frown(seconds: number) {
+    this.faceYaw = 0;
+    this.play("junk", seconds);
+    this.after = { act: "shrug", seconds: SHRUG_SECONDS };
+  }
+
+  /** 두 손으로 말아(rollSeconds) 어깨 너머 서랍으로 던지고 제자리로 돌아간다 */
   rollAndThrow(rollSeconds: number) {
+    this.faceYaw = 0;
     this.play("roll", rollSeconds);
     this.after = { act: "throw", seconds: THROW_SECONDS };
-    this.bounce = 1;
   }
 
   /** 머리를 긁는다 */
@@ -211,22 +319,17 @@ export class Hero {
     this.play("scratch", seconds);
   }
 
-  /** 으쓱한다(처음 보는 둘이 안 맞았다) */
-  shrug() {
-    this.play("shrug", SHRUG_SECONDS);
-    this.bounce = -0.6;
-  }
-
-  /** 두 팔을 번쩍 든다(고양이가 꺼내 간다, 없어진 한 짝을 찾았다) */
-  gasp(seconds = GASP_SECONDS) {
+  /** 두 팔을 번쩍 든다(고양이가 꺼내 간다, 물고 달아난다) */
+  gasp(seconds: number) {
     this.play("gasp", seconds);
     this.bounce = 1;
   }
 
-  /** 그 자리(세계)로 손을 휘휘 젓는다(깔고 앉은 고양이를 쫓는다, 숨을 만한 곳을 뒤진다) */
-  shoo(at: THREE.Vector3) {
-    this.aimAt(at);
-    this.play("shoo", SHOO_SECONDS);
+  /** 그 자리(바닥)로 간다 */
+  goTo(x: number, z: number) {
+    this.goal.x = x;
+    this.goal.z = z;
+    this.faceYaw = 0;
   }
 
   /** 침대로 넘어가 눕는다 */
@@ -235,15 +338,17 @@ export class Hero {
     this.play("rest", Infinity);
   }
 
-  /** 도로 러그에 앉는다(새 판) */
-  sit() {
+  /** 도로 방 한가운데 선다(새 판) */
+  reset() {
     this.act = "idle";
     this.after = null;
     this.left = 0;
     this.lying = 0;
     this.yaw = 0;
-    this.goal.x = this.seat.x = SEAT.x;
-    this.goal.z = this.seat.z = SEAT.z;
+    this.faceYaw = 0;
+    this.goal.x = this.at.x = HOME.x;
+    this.goal.z = this.at.z = HOME.z;
+    Object.assign(this.pose, STAND);
   }
 
   /** 한 프레임 */
@@ -256,22 +361,21 @@ export class Hero {
       this.act = next?.act ?? "idle";
       this.left = next?.seconds ?? 0;
     }
-    this.choose();
-    const isSnappy = this.act === "reach" || this.act === "shoo" || this.act === "throw",
-      rate = isSnappy ? 22 : 13;
+    const isThere = this.settle(dt);
+    this.choose(isThere);
+    const isSnappy = this.act === "dig" || this.act === "throw" || this.act === "show",
+      rate = isSnappy ? 20 : 13;
     const { pose, want } = this;
     for (const key of Object.keys(pose) as (keyof Pose)[])
       pose[key] += (want[key] - pose[key]) * ease(rate, dt);
     this.bounce *= 1 - ease(7, dt);
-    this.settle(dt);
+    this.place(dt);
     const { rig } = this.actor;
     if (!rig) return;
     this.emptyHands(rig);
     this.apply(rig);
     this.root.updateMatrixWorld(true);
-    this.followTouch(rig, dt);
-    this.hands.set(0, 0.62, 0.5).applyMatrix4(this.root.matrixWorld);
-    this.crown.set(0, 1.5, 0).applyMatrix4(this.root.matrixWorld);
+    this.measure(rig);
   }
 
   dispose() {
@@ -289,82 +393,71 @@ export class Hero {
     this.after = null;
   }
 
-  // 짚을 것을 정한다: 길을 따라 그 줄까지 가서, 그쪽 손을 뻗는다
-  private aimAt(at: THREE.Vector3) {
-    if (this.act === "rest") return;
-    this.touch.copy(at);
-    const seat = seatFor(at);
-    this.goal.x = seat.x;
-    this.goal.z = seat.z;
-    this.reachSide = at.x >= seat.x ? 1 : -1;
+  // 가려는 자리로 뛴다. 다 갔으면 true
+  private settle(dt: number): boolean {
+    const { at, goal } = this;
+    const drawn = ease(11, dt),
+      pull = REDUCED_MOTION ? 1 : drawn,
+      gapX = goal.x - at.x,
+      gapZ = goal.z - at.z,
+      gap = Math.hypot(gapX, gapZ),
+      stepX = gapX * pull,
+      stepZ = gapZ * pull;
+    at.x += stepX;
+    at.z += stepZ;
+    const step = Math.hypot(stepX, stepZ),
+      speed = dt > 0 ? step / dt : 0,
+      pace = speed / RUN_SPEED,
+      hurry = Math.min(1, pace);
+    this.run += (hurry - this.run) * ease(16, dt);
+    this.stride += dt * (9 + speed * 2.2);
+    // 뛰는 동안은 가는 쪽을, 다 가면 볼 쪽을 본다
+    const isFar = gap > 0.22,
+      heading = isFar ? Math.atan2(gapX, gapZ) : this.faceYaw,
+      turn = heading - this.yaw,
+      sine = Math.sin(turn),
+      cosine = Math.cos(turn),
+      shortest = Math.atan2(sine, cosine);
+    this.yaw += shortest * ease(16, dt);
+    return !isFar;
   }
 
   // 이번 프레임에 가려는 몸짓을 want 에 담는다
-  private choose() {
+  private choose(isThere: boolean) {
     const { want, act, time } = this;
-    Object.assign(want, SIT);
-    if (act === "roll") Object.assign(want, ROLL);
-    if (act === "throw") Object.assign(want, THROW);
-    if (act === "shrug") Object.assign(want, SHRUG);
-    if (act === "gasp") Object.assign(want, GASP);
-    if (act === "rest") Object.assign(want, REST);
+    Object.assign(want, STAND);
+    const lookPhase = time * 1.6;
+    // 두리번거린다
+    if (act === "idle") want.look = Math.sin(lookPhase) * 0.4;
+    if (act === "dig" && isThere) Object.assign(want, DIGS[this.dig]);
+    const posed = POSES[act];
+    if (posed) Object.assign(want, posed);
     if (act === "scratch") {
-      Object.assign(want, SCRATCH);
       const rubPhase = time * 22;
       want.rightFold += Math.sin(rubPhase) * 0.14;
     }
-    if (act !== "reach" && act !== "shoo") return;
-    // 그쪽 손을 옆으로 쭉 뻗고 몸을 기울인다: 멀수록 더 눕는다. 얼굴은 화면에 남게 고개는 조금만 돌린다
-    const side = this.reachSide,
-      dx = this.touch.x - this.seat.x,
-      dz = this.touch.z - this.seat.z,
-      span = (Math.hypot(dx, dz) - 0.35) / 0.6,
-      far = THREE.MathUtils.clamp(span, 0, 1),
-      // 바닥보다 높은 것(바구니 속)은 팔을 든다
-      raised = this.touch.y / 0.6,
-      high = THREE.MathUtils.clamp(raised, 0, 1);
-    want.lean = 0.04;
-    want.side = -side * (0.28 + far * 0.4) * (1 - high * 0.6);
-    want.twist = -side * 0.12;
-    want.look = -side * 0.35;
-    // 몸이 누운 만큼 고개를 도로 세운다 — 얼굴이 화면에 남는다
-    want.nod = -0.12;
-    want.cock = -want.side * 0.8;
-    const wavePhase = time * 30,
-      wave = act === "shoo" ? Math.sin(wavePhase) * 0.28 : 0;
-    const front = 0.28 + wave,
-      down = 0.62 - far * 0.3 - high * 0.7;
-    if (side > 0) {
-      want.leftFront = front;
-      want.leftDown = down;
-      want.leftElbow = 0.04;
-    } else {
-      want.rightFront = front;
-      want.rightDown = down;
-      want.rightElbow = 0.04;
-    }
   }
 
-  // 몸이 놓인 자리: 길 위를 엉덩이로 밀고 다니다가, 누우면 포물선으로 침대에 넘어가 눕는다
-  private settle(dt: number) {
-    const { root, seat, goal } = this;
-    const isResting = this.act === "rest",
-      isReaching = this.act === "reach" || this.act === "shoo";
-    const rate = isReaching ? 15 : 8,
-      drawn = ease(rate, dt),
-      pull = REDUCED_MOTION ? 1 : drawn,
-      stepX = (goal.x - seat.x) * pull,
-      stepZ = (goal.z - seat.z) * pull;
-    seat.x += stepX;
-    seat.z += stepZ;
-    const speed = dt > 0 ? Math.hypot(stepX, stepZ) / dt : 0,
-      pace = speed / SCOOT_SPEED,
-      hurry = Math.min(1, pace);
-    this.scoot += (hurry - this.scoot) * ease(14, dt);
-    // 손을 뻗는 쪽으로 몸을 조금 튼다 — 다 짚은 뒤에도 그쪽을 보고 있다
-    const turned = isReaching ? this.reachSide * 0.18 : this.yaw * 0.985;
-    this.yaw += (turned - this.yaw) * ease(10, dt);
-
+  // 몸이 놓인 자리와 기울기: 서서 뛰어다니고, 엎드려 기어 들어가고, 끝에는 포물선으로 침대에 넘어가 눕는다
+  private place(dt: number) {
+    const { root, at, pose } = this;
+    const still = REDUCED_MOTION ? 0 : 1,
+      isResting = this.act === "rest",
+      isHopping = this.act === "dig" && this.dig === "jump" && pose.rightDown < -1,
+      hopPhase = this.time * 13,
+      hopWave = Math.sin(hopPhase),
+      hop = isHopping ? Math.abs(hopWave) * 0.22 * still : 0,
+      stepPhase = this.stride * 2,
+      stepWave = Math.sin(stepPhase),
+      trot = Math.abs(stepWave) * 0.06 * this.run * still,
+      // 엎드리면 배가 바닥에 닿는 높이로, 기어 들어가는 만큼 앞으로
+      crawlPhase = this.time * 3.2,
+      inch = pose.prone * (0.22 + Math.sin(crawlPhase) * 0.05 * still),
+      forwardX = Math.sin(this.yaw) * inch,
+      forwardZ = Math.cos(this.yaw) * inch,
+      x = at.x + forwardX,
+      y = hop + trot + pose.prone * 0.2 + Math.max(0, this.bounce) * 0.12,
+      z = at.z + forwardZ;
     const stride = REDUCED_MOTION ? 1 : dt / FLOP_SECONDS,
       lain = this.lying + stride;
     if (isResting) this.lying = Math.min(1, lain);
@@ -376,40 +469,18 @@ export class Hero {
     if (isResting) {
       root.position.lerpVectors(this.flopFrom, BED_REST, eased);
       root.position.y = eased * landed + arc;
-    } else root.position.set(seat.x, 0, seat.z);
-    // 머리가 베개(오른쪽 끝)로 가게 눕는다. 밀고 갈 때는 엉덩이를 뒤뚱거린다
-    const still = REDUCED_MOTION ? 0 : 1,
-      waddlePhase = this.time * 21,
-      waddle = Math.sin(waddlePhase) * 0.11 * this.scoot * still * (1 - eased),
-      yaw = this.yaw * (1 - eased) - (Math.PI / 2) * eased,
-      pitch = (-Math.PI / 2) * eased;
-    root.rotation.set(pitch, yaw, waddle);
+    } else root.position.set(x, y, z);
+    // 머리가 베개(오른쪽 끝)로 가게 눕는다
+    const quarter = Math.PI / 2,
+      yaw = this.yaw * (1 - eased) - quarter * eased,
+      pitch = pose.prone * quarter * (1 - eased) - quarter * eased;
+    root.rotation.set(pitch, yaw, 0);
     // 누우면 화면 쪽으로 돌아눕는다 — 얼굴이 보인다
     this.actor.root.rotation.y = SIDE_SLEEP * eased;
   }
 
-  // 뻗은 손이 그 양말에 닿도록 앉은 자리를 고친다(뼈의 각만으로는 손끝이 조금씩 빗나간다) — 길 밖으로는 나가지 않는다
-  private followTouch(rig: Rig, dt: number) {
-    if (this.act !== "reach" && this.act !== "shoo") return;
-    this.palms ??= {
-      left: handSkinPoints(rig, rig.leftDir),
-      right: handSkinPoints(rig, -rig.leftDir),
-    };
-    const points = this.reachSide > 0 ? this.palms.left : this.palms.right;
-    if (points.length === 0) return;
-    palmCenter(rig, points, this.palm);
-    rig.av.localToWorld(this.palm);
-    const nudge = ease(12, dt),
-      limit = AISLE.side + 0.12,
-      x = this.goal.x + (this.touch.x - this.palm.x) * nudge,
-      z = this.goal.z + (this.touch.z - this.palm.z) * nudge;
-    this.goal.x = THREE.MathUtils.clamp(x, -limit, limit);
-    const front = AISLE.frontZ + 0.2;
-    this.goal.z = THREE.MathUtils.clamp(z, AISLE.backZ, front);
-  }
-
   private apply(rig: Rig) {
-    const { pose, time, bounce } = this;
+    const { pose, time, bounce, run } = this;
     const { faceDir, leftDir } = rig;
     const still = REDUCED_MOTION ? 0.3 : 1;
     const breathPhase = time * 2.1,
@@ -417,40 +488,72 @@ export class Hero {
     const swayPhase = time * 1.3,
       sway = Math.sin(swayPhase) * 0.03 * still;
     const { tilt } = this.actor;
-    const seated = HIP_HEIGHT + bounce * 0.07 * still;
-    tilt.position.set(0, seated, 0);
+    const dip = Math.min(0, bounce) * 0.08 * still,
+      center = BODY_CENTER + (HIP_HEIGHT - BODY_CENTER) * pose.squat + dip;
+    tilt.position.set(0, center, 0);
     tilt.rotation.set(0, 0, 0);
     const hipSide = (pose.side + sway) * leftDir,
       hipTwist = pose.twist * faceDir * leftDir;
-    const hipLean = -pose.lean * 0.45,
+    const runLean = run * 0.22,
+      hipLean = -(pose.lean + runLean) * 0.45,
       hipTilt = hipSide * 0.4;
     poseBone(rig, "Hips", hipLean, hipTilt);
-    const spineLean = breath - pose.lean * 0.6,
+    const spineLean = breath - (pose.lean + runLean) * 0.6,
       spineSide = hipSide * 0.6;
     poseBone(rig, "Spine01", spineLean, spineSide, hipTwist);
     const neckSide = pose.cock * leftDir;
     poseBone(rig, "neck", 0, neckSide);
     const headTurn = pose.look * faceDir * leftDir;
     poseBone(rig, "Head", -pose.nod, 0, headTurn);
-    // 숙인 만큼 다리를 더 들어야 다리가 바닥에 남는다
-    const wigglePhase = time * 2.6,
-      wiggle = Math.sin(wigglePhase) * 0.05 * still,
-      thigh = pose.legs + pose.lean * 0.45,
+    // 다리: 뛰면 번갈아 젓고, 엎드리면 버둥거린다
+    const kickPhase = time * 17,
+      kick = Math.sin(kickPhase) * pose.prone * still,
+      swing = Math.sin(this.stride) * run,
+      bend = Math.cos(this.stride) * run,
+      leftBend = Math.max(0, bend) + Math.max(0, kick) * 1.3,
+      rightBend = Math.max(0, -bend) + Math.max(0, -kick) * 1.3,
+      leftThigh = pose.leftThigh + swing * 0.8 + pose.lean * 0.4,
+      rightThigh = pose.rightThigh - swing * 0.8 + pose.lean * 0.4,
+      leftKnee = pose.leftKnee - leftBend,
+      rightKnee = pose.rightKnee - rightBend,
       spread = pose.split * leftDir;
-    poseBone(rig, "LeftUpLeg", thigh, spread);
-    poseBone(rig, "RightUpLeg", thigh, -spread);
-    poseBone(rig, "LeftLeg", -0.12, 0);
-    poseBone(rig, "RightLeg", -0.12, 0);
+    poseBone(rig, "LeftUpLeg", leftThigh, spread);
+    poseBone(rig, "RightUpLeg", rightThigh, -spread);
+    poseBone(rig, "LeftLeg", leftKnee, 0);
+    poseBone(rig, "RightLeg", rightKnee, 0);
+    const wigglePhase = time * 9,
+      wiggle = Math.sin(wigglePhase) * 0.3 * pose.squat * still;
     poseBone(rig, "LeftFoot", wiggle, 0);
-    poseBone(rig, "RightFoot", -wiggle, 0);
+    poseBone(rig, "RightFoot", 0, 0);
     const leftSide = pose.leftDown * leftDir,
-      rightSide = -pose.rightDown * leftDir;
+      rightSide = -pose.rightDown * leftDir,
+      rightFront = pose.rightFront + swing * 0.6;
     poseBone(rig, "LeftArm", pose.leftFront, leftSide);
-    poseBone(rig, "RightArm", pose.rightFront, rightSide);
+    poseBone(rig, "RightArm", rightFront, rightSide);
     poseBone(rig, "LeftForeArm", pose.leftElbow, 0);
     const rightFold = pose.rightFold * leftDir;
     poseBone(rig, "RightForeArm", pose.rightElbow, rightFold);
     followHand(rig);
+  }
+
+  // 손·머리·발이 세계의 어디에 있나
+  private measure(rig: Rig) {
+    this.hands.set(0, 0.95, 0.42).applyMatrix4(this.root.matrixWorld);
+    const top = 1.5 * BODY_SCALE - (BODY_CENTER - HIP_HEIGHT) * this.pose.squat * BODY_SCALE;
+    this.crown.set(0, top, 0).applyMatrix4(this.root.matrixWorld);
+    this.palms ??= {
+      left: handSkinPoints(rig, rig.leftDir),
+      right: handSkinPoints(rig, -rig.leftDir),
+    };
+    if (this.palms.left.length > 0) {
+      palmCenter(rig, this.palms.left, this.leftPalm);
+      rig.av.localToWorld(this.leftPalm);
+    }
+    if (this.palms.right.length > 0) {
+      palmCenter(rig, this.palms.right, this.rightPalm);
+      rig.av.localToWorld(this.rightPalm);
+    }
+    rig.B.LeftFoot?.getWorldPosition(this.foot);
   }
 
   // 두 손은 양말의 것이다 — 들고 있던 것과 보드는 내려놓는다(늦게 끼워질 수 있어 프레임마다)

@@ -25,3 +25,12 @@ export const LAMP = "#fff0b8",
   LAMP_POST = "#fff6ea",
   LEAF = "#55c08a",
   POT = "#ff9d7a";
+/** 이불과 쿠션, 침대 밑에서 나오는 것들(먼지 뭉치·리모컨·과자 봉지) */
+export const QUILT = "#c9b6ff",
+  QUILT_DOT = "#fff6ea",
+  CUSHION = "#ff9db5",
+  CUSHION_BUTTON = "#fff6ea",
+  DUST = "#b9b3c4",
+  REMOTE = "#4a4660",
+  REMOTE_KEY = "#ff7a66",
+  SNACK = "#ff8a3d";
