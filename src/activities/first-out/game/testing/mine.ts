@@ -1,9 +1,12 @@
-// 판 캐기: 마구 놓은 층 가운데 "최소 수가 딱 N"인 것만 고른다. pool.ts 의 판은 이것으로 캤다.
-// 돌리기: pnpm dlx vite-node src/activities/first-out/game/testing/mine.ts <층 0|1|2|3> <몇 개> [씨앗]
+// 판 캐기: 마구 놓은 주차장 가운데 "최소 수가 딱 N"이고 마구 밀어서는 오래 걸리는 것만 고른다. pool.ts 의 판은 이것으로 캤다.
+// 돌리기: pnpm dlx vite-node src/activities/first-out/game/testing/mine.ts <날 0..5> <몇 개> [씨앗]
 import type { Board, Car, Cell } from "../board";
-import { occupancy, reachOf, SIZE, slide, writeBoard, isOut } from "../board";
+import { occupancy, SIZE, slide, writeBoard } from "../board";
+import { rollIn } from "../roll";
 import { solve } from "../solver";
-import { greedyHand, rushRate } from "./hands";
+
+import type { Hand } from "./hands";
+import { greedyHand, mashSeconds, openHand } from "./hands";
 
 interface Spec {
   moves: number;
@@ -11,42 +14,25 @@ interface Spec {
   trucks: number;
   pillars: number;
   movers: number;
-  flail: readonly [number, number];
-  pushes: number | null;
-  rush: number;
+  /** 마구 미는 손이 빼는 데 걸리는 시간(초, 가운데값)의 범위 */
+  mash: readonly [number, number];
+  /** 빈 데로만 미는 손(엉덩방아 없이 아무렇게나)이 걸리는 시간(초, 가운데값)의 아래 끝 */
+  open: number;
+  /** 풀이대로 밀면 길이 뚫린 순간 굴러올 차가 있어야 하나(금요일) */
+  rolls: boolean;
 }
 
-/** 생각 없는 손이 밀기 안에 빼는 비율의 위 끝: 지하 2층 · 지하 1층 */
-export const RUSH = [0.025, 0.004] as const;
-
 /**
- * 층마다 캐는 조건: 최소 수 · 차(2칸) 수 · 트럭(3칸) 수 · 기둥 수 · 풀이에서 움직이는 차의 수(적어도) ·
- * 마구 미는 손의 수(가운데값)의 범위 · 전화가 오기 전까지의 밀기와, 생각 없는 손이 그 안에 빼는 비율의 위 끝.
- * 넷째는 깬 적이 있는 사람의 첫 층(4수)
+ * 날마다 캐는 조건: 최소 수 · 차(2칸) 수 · 버스(3칸) 수 · 기둥 수 · 풀이에서 움직이는 차의 수(적어도) ·
+ * 마구 미는 손이 걸리는 시간. 여섯째는 깬 적이 있는 사람의 월요일(3수)
  */
 export const SPECS: readonly Spec[] = [
-  { moves: 3, cars: 5, trucks: 0, pillars: 0, movers: 3, flail: [35, 60], pushes: null, rush: 1 },
-  {
-    moves: 6,
-    cars: 5,
-    trucks: 3,
-    pillars: 0,
-    movers: 6,
-    flail: [500, 1500],
-    pushes: 12,
-    rush: RUSH[0],
-  },
-  {
-    moves: 9,
-    cars: 6,
-    trucks: 3,
-    pillars: 2,
-    movers: 7,
-    flail: [800, 2000],
-    pushes: 18,
-    rush: RUSH[1],
-  },
-  { moves: 4, cars: 6, trucks: 0, pillars: 0, movers: 4, flail: [60, 250], pushes: null, rush: 1 },
+  { moves: 2, cars: 4, trucks: 0, pillars: 0, movers: 2, mash: [3, 40], open: 0, rolls: false },
+  { moves: 3, cars: 5, trucks: 1, pillars: 0, movers: 3, mash: [18, 90], open: 8, rolls: false },
+  { moves: 4, cars: 6, trucks: 1, pillars: 0, movers: 4, mash: [35, 200], open: 28, rolls: false },
+  { moves: 4, cars: 6, trucks: 2, pillars: 1, movers: 4, mash: [50, 300], open: 40, rolls: false },
+  { moves: 4, cars: 7, trucks: 2, pillars: 2, movers: 4, mash: [50, 300], open: 40, rolls: true },
+  { moves: 3, cars: 5, trucks: 0, pillars: 0, movers: 3, mash: [8, 60], open: 4, rolls: false },
 ];
 
 /** 씨앗으로 도는 난수(mulberry32) */
@@ -92,32 +78,26 @@ function scatter(spec: Spec, random: () => number): Board | null {
   return occupancy(board) ? board : null;
 }
 
-/** 마구 미는 손이 몇 수 만에 빼나(가운데값) — 막 밀어도 쉽게 풀리는 판을 거른다 */
-export function flailMedian(board: Board, random: () => number, runs = 101, cap = 2000): number {
-  const counts: number[] = [];
-  for (let run = 0; run < runs; run += 1) {
-    let now = board,
-      count = 0;
-    while (!isOut(now) && count < cap) {
-      const car = Math.floor(random() * now.cars.length),
-        reach = reachOf(now, car),
-        to = reach.min + Math.floor(random() * (reach.max - reach.min + 1));
-      const after = slide(now, { car, to });
-      if (after !== now) count += 1;
-      now = after;
-    }
-    counts.push(count);
-  }
-  counts.sort((a, b) => a - b);
-  return counts[(runs - 1) / 2];
+/** 마구 미는 손이 이 판을 빼는 데 걸리는 시간(초)의 가운데값 */
+export function mashMedian(
+  board: Board,
+  random: () => number,
+  hand: Hand = greedyHand,
+  runs = 61,
+): number {
+  const times: number[] = [];
+  for (let run = 0; run < runs; run += 1) times.push(mashSeconds(board, random, hand));
+  times.sort((a, b) => a - b);
+  return times[(runs - 1) / 2];
 }
 
-/** 생각 없는 손이 이 판을 밀기 안에 너무 자주 빼나. 먼저 적게 돌려 걸러 내고, 남은 것만 많이 돌린다 */
-function isRushed(board: Board, spec: Spec, random: () => number): boolean {
-  if (spec.pushes === null) return false;
-  const rough = rushRate(board, greedyHand, spec.pushes, 300, random);
-  if (rough > spec.rush * 2.5) return true;
-  return rushRate(board, greedyHand, spec.pushes, 4000, random) > spec.rush;
+// 풀이대로 밀다가 길이 뚫린 순간 굴러올 차가 있나
+function rollsOnWay(board: Board): boolean {
+  const way = solve(board) ?? [];
+  let now = board;
+  for (const move of way.slice(0, -1)) now = slide(now, move);
+  const last = way.at(-2);
+  return last !== undefined && rollIn(now, last.car) !== null;
 }
 
 /** 조건에 맞는 판을 want 개 캔다(글자로) */
@@ -131,10 +111,11 @@ export function mine(level: number, want: number, seed: number, maxTries = 40000
     const moves = solve(board);
     if (!moves || moves.length !== spec.moves) continue;
     const movers = new Set(moves.map((move) => move.car)).size;
-    // 싼 것부터 거른다 — 마구 미는 손의 가운데값이 가장 오래 걸린다
-    if (movers < spec.movers || isRushed(board, spec, random)) continue;
-    const flail = flailMedian(board, random);
-    if (flail < spec.flail[0] || flail > spec.flail[1]) continue;
+    if (movers < spec.movers) continue;
+    if (spec.rolls && !rollsOnWay(board)) continue;
+    const mash = mashMedian(board, random);
+    if (mash < spec.mash[0] || mash > spec.mash[1]) continue;
+    if (mashMedian(board, random, openHand) < spec.open) continue;
     found.push(writeBoard(board));
   }
   return found;

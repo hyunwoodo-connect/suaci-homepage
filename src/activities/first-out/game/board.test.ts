@@ -5,12 +5,12 @@ import { isOut, mirror, occupancy, readBoard, reachOf, SIZE, slide, writeBoard }
 // 내 차(세로, 2열, 4~5행). 2행의 가로 차가 길을 막았고 그 오른쪽 끝 (5, 2)에 기둥. 0행에 가로 차 하나 더
 const TEXT = "y242 x212 x032 p52";
 
-describe("층을 글자로 읽고 쓴다", () => {
+describe("판을 글자로 읽고 쓴다", () => {
   it("읽은 것을 쓰면 같은 글자다", () => {
     expect(writeBoard(readBoard(TEXT))).toBe(TEXT);
   });
 
-  it("겹치거나 벽 밖에 나간 층은 없는 층이다", () => {
+  it("겹치거나 벽 밖에 나간 판은 없는 판이다", () => {
     expect(occupancy(readBoard(TEXT))).not.toBeNull();
     expect(occupancy(readBoard("y242 x412"))).toBeNull();
     expect(occupancy(readBoard("y242 x052"))).toBeNull();

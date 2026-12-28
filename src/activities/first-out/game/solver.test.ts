@@ -4,7 +4,7 @@ import type { Board } from "./board";
 import { isOut, readBoard, slide } from "./board";
 import { movesLeft, solve } from "./solver";
 
-/** 풀이대로 밀어 본 층 */
+/** 풀이대로 밀어 본 판 */
 function follow(board: Board): Board {
   let now = board;
   for (const move of solve(board) ?? []) {
@@ -30,8 +30,8 @@ describe("풀이 탐색", () => {
     expect(isOut(follow(board))).toBe(true);
   });
 
-  it("몇 칸을 밀든 한 번 민 것은 한 수다", () => {
-    // 막은 트럭을 세 칸 밀어야 길이 난다
+  it("민 차는 끝까지 굴러간다 — 몇 칸을 가든 한 수다", () => {
+    // 막은 버스가 세 칸 굴러가야 길이 난다
     expect(movesLeft(readBoard("y242 x203"))).toBe(2);
   });
 
@@ -42,7 +42,13 @@ describe("풀이 탐색", () => {
     expect(solve(readBoard("y242 p21"))).toBeNull();
   });
 
-  it("겹친 층은 풀지 않는다", () => {
+  it("굴러가다 마는 자리는 없다 — 한 칸만 비키면 되는 차도 벽까지 간다", () => {
+    // 3행의 차는 한 칸만 비키면 되지만 어느 쪽으로 밀든 벽까지 굴러간다
+    const way = solve(readBoard("y242 x322")) ?? [];
+    expect([0, 4]).toContain(way[0].to);
+  });
+
+  it("겹친 판은 풀지 않는다", () => {
     expect(solve(readBoard("y242 x412"))).toBeNull();
   });
 

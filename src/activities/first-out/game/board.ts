@@ -1,7 +1,7 @@
-// 주차장 한 층의 모양과, 차를 밀 때 지키는 것. 그림과 떨어진 순수 함수라 풀이 탐색·판정·테스트가 같이 쓴다.
+// 주차장 한 판의 모양과, 차를 밀 때 지키는 것. 그림과 떨어진 순수 함수라 풀이 탐색·판정·테스트가 같이 쓴다.
 // 칸은 왼쪽 위가 (0, 0), x 는 오른쪽, y 는 아래. 출구는 내 차가 선 줄의 맨 위다
 
-/** 한 층의 가로·세로 칸 수 */
+/** 주차장의 가로·세로 칸 수 */
 export const SIZE = 6;
 
 /** 칸 하나 */
@@ -18,7 +18,7 @@ export interface Car {
   length: number;
 }
 
-/** 한 층: 차들(첫째가 내 차, 늘 세로)과 못 미는 기둥들 */
+/** 한 판: 차들(첫째가 내 차, 늘 세로)과 못 미는 기둥들 */
 export interface Board {
   cars: readonly Car[];
   pillars: readonly Cell[];
@@ -41,7 +41,7 @@ const CELLS = SIZE * SIZE;
 /** 내 차의 번호 */
 export const MINE = 0;
 
-/** 글자로 적은 층을 읽는다: "y232 x012 p14" — 방향·줄·머리 칸·길이, p 는 기둥의 x·y. 첫째가 내 차 */
+/** 글자로 적은 판을 읽는다: "y232 x012 p14" — 방향·줄·머리 칸·길이, p 는 기둥의 x·y. 첫째가 내 차 */
 export function readBoard(text: string): Board {
   const cars: Car[] = [],
     pillars: Cell[] = [];
@@ -55,7 +55,7 @@ export function readBoard(text: string): Board {
   return { cars, pillars };
 }
 
-/** 층을 글자로 적는다(readBoard 의 반대) */
+/** 판을 글자로 적는다(readBoard 의 반대) */
 export function writeBoard(board: Board): string {
   const cars = board.cars.map((car) => `${car.axis}${car.lane}${car.at}${car.length}`),
     pillars = board.pillars.map((cell) => `p${cell.x}${cell.y}`);
@@ -111,7 +111,7 @@ export function reachOf(board: Board, index: number): Reach {
   return { min: before + 1, max: after - car.length };
 }
 
-/** 차를 to 칸으로 민 층. 갈 수 없는 칸(막힘·벽 밖·칸 사이)이면 그대로 돌려준다 */
+/** 차를 to 칸으로 민 판. 갈 수 없는 칸(막힘·벽 밖·칸 사이)이면 그대로 돌려준다 */
 export function slide(board: Board, move: Move): Board {
   const car = board.cars[move.car];
   if (!car || !Number.isInteger(move.to)) return board;
@@ -123,12 +123,18 @@ export function slide(board: Board, move: Move): Board {
   return { cars, pillars: board.pillars };
 }
 
+/** 차를 toward 쪽(-1 머리 쪽, 1 꼬리 쪽)으로 밀면 굴러가 서는 칸. 막혀 있으면 지금 칸 */
+export function rollTo(board: Board, index: number, toward: -1 | 1): number {
+  const reach = reachOf(board, index);
+  return toward < 0 ? reach.min : reach.max;
+}
+
 /** 내 차가 출구(맨 윗칸)에 닿았나 */
 export function isOut(board: Board): boolean {
   return board.cars[MINE].at === 0;
 }
 
-/** 좌우로 뒤집은 층 — 같은 어려움의 다른 판 */
+/** 좌우로 뒤집은 판 — 같은 어려움의 다른 판 */
 export function mirror(board: Board): Board {
   const last = SIZE - 1;
   const cars = board.cars.map((car) =>

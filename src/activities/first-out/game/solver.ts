@@ -1,8 +1,8 @@
 import type { Board, Move } from "./board";
 import { EMPTY, MINE, occupancy, SIZE } from "./board";
 
-// 풀이 탐색(너비 우선). 차 한 대를 몇 칸이든 한 번 미는 것이 한 수 — 가장 적은 수의 풀이를 찾는다.
-// 판을 고를 때(풀리는 판만, 층마다 같은 수)와 막힌 손에게 다음 한 수를 짚어 줄 때 쓴다
+// 풀이 탐색(너비 우선). 민 차는 막히는 데까지 굴러간다 — 한 번 미는 것이 한 수, 가장 적은 수의 풀이를 찾는다.
+// 판을 고를 때(풀리는 판만, 날마다 같은 수)와 막힌 손에게 다음 한 수를 짚어 줄 때 쓴다
 
 /**
  * 가장 적은 수로 내 차를 빼는 순서. 이미 빠졌으면 빈 목록, 풀 수 없으면 null.
@@ -86,12 +86,16 @@ function movesFrom(lot: Lot, spots: readonly number[]): Move[] {
     along >= 0 && along < SIZE && grid[spotOf(index, along)] === EMPTY;
   const moves: Move[] = [];
   for (const [index, car] of cars.entries()) {
-    // 머리 쪽으로, 그다음 꼬리 쪽으로(tail 은 꼬리 뒤칸)
-    for (let to = spots[index] - 1; isFree(index, to); to -= 1) moves.push({ car: index, to });
-    for (let tail = spots[index] + car.length; isFree(index, tail); tail += 1) {
-      const to = tail - car.length + 1;
-      moves.push({ car: index, to });
-    }
+    // 머리 쪽 끝까지, 그다음 꼬리 쪽 끝까지(tail 은 꼬리 뒤칸)
+    let head = spots[index],
+      tail = spots[index] + car.length;
+    let before = head - 1;
+    while (isFree(index, before)) before -= 1;
+    head = before + 1;
+    while (isFree(index, tail)) tail += 1;
+    if (head !== spots[index]) moves.push({ car: index, to: head });
+    const end = tail - car.length;
+    if (end !== spots[index]) moves.push({ car: index, to: end });
   }
   return moves;
 }
