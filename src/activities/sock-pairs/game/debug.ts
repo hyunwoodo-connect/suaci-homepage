@@ -10,8 +10,8 @@ export interface Probe {
   strikes: number;
   isCleared: boolean;
   isBlocked: boolean;
-  /** 고양이가 깔고 앉은 양말(없으면 null) — 그 양말의 자리를 누르면 고양이를 친다 */
-  sat: number | null;
+  /** 한 짝이 없어졌을 때 뒤질 수 있는 곳들의 화면 좌표(어디에 있는지는 알려 주지 않는다). 없어지지 않았으면 빈 목록 */
+  nooks: { place: string; x: number; y: number }[];
   /** 양말마다: 화면 좌표(가운데)와 본 적 있으면 그 무늬 */
   cards: { id: number; x: number; y: number; kind: SockKind | null; isUp: boolean }[];
 }

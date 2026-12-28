@@ -12,7 +12,22 @@ export const CAT_WORD = "쟤, 세 번 틀리면 한 켤레 꺼내 가";
 export const SWIPE_WORD = "야 그걸 왜 꺼내";
 /** 고양이가 양말 두 장의 자리를 바꿀 때 */
 export const SWAP_WORD = "어, 쟤 자리 바꿨다";
-/** 마지막 한 짝을 고양이가 깔고 앉았을 때 */
-export const SIT_WORD = "야, 그거 깔고 앉지 마";
+/** 아홉 켤레에서 고양이가 더미로 뛰어들 때 */
+export const STIR_WORD = "야야야 섞지 마!";
+/** 마지막 한 짝이 없어졌을 때(게임의 이름) */
+export const LOST_WORD = "어? 한 짝 어디 갔어";
+/** 뒤진 곳에 없을 때(돌려 가며) */
+export const EMPTY_WORDS = ["여긴 없네", "여기도 아니야"] as const;
+/** 고양이 밑에 있는 것 같을 때 */
+export const NUDGE_WORD = "너 좀 비켜 봐";
+/** 찾았을 때 */
+export const FOUND_WORD = "찾았다!";
 /** 끝 화면의 한 줄 */
 export const ENDING_NOTE = "짝짝이 없음. 이제 눕자";
+
+/** 끝 화면의 기록 아래 한 줄: 헛짚은 수와 고양이가 꺼내 간 켤레 */
+export function tallyLine(misses: number, swipes: number): string {
+  const missed = misses === 0 ? "한 번도 안 헷갈림" : `헛짚음 ${misses}번`,
+    taken = swipes === 0 ? "고양이한테 안 뺏김" : `고양이가 ${swipes}켤레 꺼냄`;
+  return `${missed} · ${taken}`;
+}

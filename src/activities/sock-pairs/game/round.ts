@@ -22,7 +22,10 @@ import {
 //   혼나고 맞추기를 번갈아 하며 벌을 털어 낸다(그 손은 맞추기 직전에 늘 혼난다). 들썩여 알려 준 짝을 받아 맞춘 것도 같은 까닭으로 치지 않는다.
 //   마지막 빨래의 끝(세 켤레·두 켤레 남았을 때)에는 맞출 때마다 고양이가 덮인 양말 두 장의 자리를 바꾼다 — 눈으로 따라가야 한다.
 //   두 켤레(덮인 넉 장)가 남았을 때는 잇달아 두 번 바꾼다 — 한 판의 고비는 여기다.
-//   마지막 한 켤레가 남으면 고양이가 그중 한 짝을 깔고 앉는다 — 고양이를 톡톡 쳐서 비키게 해야 꺼낸다(남은 두 장을 그냥 누르면 끝나지 않게).
+//   아홉 켤레를 넣으면 고양이가 더미로 뛰어든다 — 덮인 양말 두 쌍이 한꺼번에 자리를 바꾸고, 그동안 손이 잠깐 묶인다. 한 판의 가운데 고비다.
+//   그 바람에 헛짚은 것(바뀐 쌍의 수만큼)은 고양이 탓이라 세지 않는다.
+//   마지막 한 켤레가 남으면 그중 한 짝이 없어진다(게임의 이름) — 고양이 밑, 침대 밑, 바구니 속 가운데 한 곳에 있다.
+//   세 곳을 뒤져 찾아야 한다. 고양이 밑이면 고양이를 톡톡 쳐서 비키게 해야 꺼낸다. 찾은 한 짝이 러그로 돌아와야 마지막 둘을 뒤집는다.
 //   보지 않고 누르는 손은 놓치는 일이 훨씬 많아 서랍이 차지 않는다 — 마구 눌러서는 깨지지 않는다.
 
 /** 양말을 놓을 자리의 수. 번호가 작을수록 엄지에 가깝다(그리는 쪽이 아래부터 채운다) */
@@ -37,8 +40,16 @@ export const SWAP_CARDS = { min: 4, max: 6 } as const;
 export const LAST_SWAPS = { cards: 4, times: 2 } as const;
 /** 고양이가 서랍에서 꺼내 가는 것은 한 판에 이만큼까지(맞춘 것보다 놓친 것이 많은 손은 빼고) */
 export const SWIPE_MAX = 2;
-/** 마지막 한 켤레의 한 짝을 깔고 앉은 고양이는 이만큼 쳐야 비킨다 */
+/** 마지막 한 짝을 깔고 앉은 고양이는 이만큼 쳐야 비킨다 */
 export const SIT_NUDGES = 3;
+/** 마지막 한 짝이 숨는 곳 */
+export type Hideout = "cat" | "bed" | "basket";
+/** 숨을 만한 곳 전부 */
+export const HIDEOUTS: readonly Hideout[] = ["cat", "bed", "basket"];
+/** 이만큼 넣으면 고양이가 더미로 뛰어들어 판을 흔든다(새 빨래가 쏟아지는 때와 겹치지 않는다) */
+export const STIR_AT = 9;
+/** 고양이가 판을 흔드는 동안 손이 묶이는 시간(ms) */
+export const STIR_MS = 1100;
 /** 찾는 중에 안 맞은 둘이 도로 덮이기까지(ms). 그 전에 다음 양말을 누르면 바로 덮인다 */
 export const PEEK_MS = 700;
 /** 안 맞은 둘을 적어도 이만큼은 보여 준다(ms) — 그 전의 손은 받지 않는다 */
@@ -72,12 +83,26 @@ export type RoundEvent =
   | { type: "cat" }
   | { type: "swipe"; kind: SockKind; ids: number[]; count: number }
   /** 고양이가 덮인 양말 a 와 b 의 자리를 바꿨다. toA·toB: 바꾼 뒤 a 와 b 의 자리(잇달아 바꾸면 그다음 자리와 다르다) */
-  | { type: "swap"; a: number; b: number; toA: number; toB: number }
-  /** 고양이가 마지막 켤레의 한 짝(id)을 깔고 앉았다 */
-  | { type: "sit"; id: number }
-  /** 깔고 앉은 고양이를 쳤다. left: 더 쳐야 하는 수(0 이면 비켰다) */
+  | ({ type: "swap" } & Trade)
+  /** 고양이가 더미로 뛰어들어 덮인 양말 여러 쌍의 자리를 한꺼번에 바꿨다 */
+  | { type: "stir"; swaps: Trade[] }
+  /** 마지막 켤레의 한 짝(id)이 없어졌다. place: 숨은 곳(그리는 쪽만 안다) */
+  | { type: "lost"; id: number; place: Hideout }
+  /** 깔고 앉은 고양이를 쳤다. left: 더 쳐야 하는 수 */
   | { type: "nudge"; id: number; left: number }
+  /** 뒤진 곳에 없다 */
+  | { type: "empty"; place: Hideout }
+  /** 찾았다 — 한 짝이 제자리로 돌아온다 */
+  | { type: "found"; id: number; place: Hideout }
   | { type: "clear" };
+
+/** 자리를 바꾼 두 장과 바꾼 뒤의 자리 */
+export interface Trade {
+  a: number;
+  b: number;
+  toA: number;
+  toB: number;
+}
 
 interface Hold {
   a: number;
@@ -113,8 +138,11 @@ export class Round {
   private matched = 0;
   /** 바로 앞 판에서 혼났나(놓친 것으로 세었나) */
   private wasScolded = false;
-  /** 고양이가 깔고 앉은 양말과 더 쳐야 하는 수 */
-  private sat: { id: number; left: number } | null = null;
+  /** 없어진 한 짝: 숨은 곳과, 고양이 밑이면 더 쳐야 하는 수 */
+  private lost: { id: number; place: Hideout; left: number } | null = null;
+  private hasStirred = false;
+  /** 고양이가 판을 흔든 탓으로 쳐서 세지 않을 놓친 수 */
+  private grace = 0;
   private catHere = false;
   private cleared = false;
 
@@ -155,9 +183,32 @@ export class Round {
     return this.cleared;
   }
 
-  /** 고양이가 깔고 앉은 양말(없으면 null) */
-  get sitId(): number | null {
-    return this.sat?.id ?? null;
+  /** 없어져서 찾아야 하는 양말(없으면 null) */
+  get lostId(): number | null {
+    return this.lost?.id ?? null;
+  }
+
+  /** 한 판 내내 놓친 수(끝 장면에 적는다) */
+  get missCount(): number {
+    return this.missed;
+  }
+
+  /** 고양이가 서랍에서 꺼내 간 켤레의 수 */
+  get swipeCount(): number {
+    return this.swipes;
+  }
+
+  /** 숨을 만한 곳 하나를 뒤진다 */
+  search(place: Hideout, now: number): RoundEvent[] {
+    const lost = this.lost;
+    if (this.cleared || !lost) return [];
+    const events = this.settle(now);
+    if (this.hold && !this.hold.isSkippable) return [...events, { type: "blocked" }];
+    if (place !== lost.place) return [...events, { type: "empty", place }];
+    lost.left -= 1;
+    if (lost.left > 0) return [...events, { type: "nudge", id: lost.id, left: lost.left }];
+    this.lost = null;
+    return [...events, { type: "found", id: lost.id, place }];
   }
 
   /** 지금 열려 짝을 기다리는 양말(없으면 null) */
@@ -191,8 +242,7 @@ export class Round {
       events.push(...closed);
     }
     const card = this.cards.get(id);
-    if (!card || card.isUp) return events;
-    if (this.sat?.id === id) return [...events, this.nudge(this.sat)];
+    if (!card || card.isUp || this.lost?.id === id) return events;
 
     const first = this.open === null ? null : (this.cards.get(this.open) ?? null),
       wasSeen = card.kind !== null,
@@ -211,13 +261,15 @@ export class Round {
     }
     this.open = null;
     const judged =
-      first.kind === kind ? this.match(first, card, kind) : this.miss(first, card, wasSeen, now);
+      first.kind === kind
+        ? this.match(first, card, kind, now)
+        : this.miss(first, card, wasSeen, now);
     return [...events, ...judged];
   }
 
   /* ─── 내부 ─────────────────────────── */
 
-  private match(a: Card, b: Card, kind: SockKind): RoundEvent[] {
+  private match(a: Card, b: Card, kind: SockKind, now: number): RoundEvent[] {
     this.cards.delete(a.id);
     this.cards.delete(b.id);
     this.drawer.push(kind);
@@ -233,7 +285,7 @@ export class Round {
       events.push({ type: "clear" });
       return events;
     }
-    if (this.count === GOAL - 1) return [...events, this.sit()];
+    if (this.count === GOAL - 1) return [...events, this.lose()];
     const isLastLoad = this.nextLoad >= this.loads.length,
       poured = this.pourIfDue(),
       swapped = isLastLoad ? this.swaps() : [];
@@ -241,7 +293,33 @@ export class Round {
       this.catHere = true;
       poured.push({ type: "cat" });
     }
-    return [...events, ...poured, ...swapped];
+    const stirred = this.count === STIR_AT && !this.hasStirred ? this.stir(now) : [];
+    return [...events, ...poured, ...swapped, ...stirred];
+  }
+
+  // 고양이가 더미로 뛰어든다: 덮인 양말 두 쌍이 한꺼번에 자리를 바꾼다(아까 본 양말부터). 그동안 손이 묶인다
+  private stir(now: number): RoundEvent[] {
+    this.hasStirred = true;
+    const down = [...this.cards.values()].filter((card) => !card.isUp),
+      seen = shuffled(
+        down.filter((card) => card.kind !== null),
+        this.rng,
+      ),
+      unseen = down.filter((card) => card.kind === null),
+      picked = [...seen, ...unseen].slice(0, 4),
+      swaps: Trade[] = [];
+    for (let k = 0; k + 1 < picked.length; k += 2) {
+      const a = picked[k],
+        b = picked[k + 1],
+        cell = a.cell;
+      a.cell = b.cell;
+      b.cell = cell;
+      swaps.push({ a: a.id, b: b.id, toA: a.cell, toB: b.cell });
+    }
+    if (swaps.length === 0) return [];
+    this.grace = swaps.length;
+    this.hold = { a: -1, b: -1, since: now, until: now + STIR_MS, isSkippable: false };
+    return [{ type: "stir", swaps }];
   }
 
   private miss(a: Card, b: Card, wasSeen: boolean, now: number): RoundEvent[] {
@@ -251,6 +329,12 @@ export class Round {
     this.wasScolded = isMissed;
     if (!isMissed) {
       this.hold = { a: a.id, b: b.id, since: now, until: now + PEEK_MS, isSkippable: true };
+      return [{ type: "miss", a: a.id, b: b.id, isMissed, strikes: this.strikes, mate }];
+    }
+    // 보지 않고 누르는 손(맞춘 것보다 놓친 것이 많다)은 봐주지 않는다
+    if (this.grace > 0 && this.missed <= this.matched) {
+      this.grace -= 1;
+      this.hold = { a: a.id, b: b.id, since: now, until: now + SCOLD_MS, isSkippable: false };
       return [{ type: "miss", a: a.id, b: b.id, isMissed, strikes: this.strikes, mate }];
     }
     this.missed += 1;
@@ -322,18 +406,14 @@ export class Round {
     return [a, b];
   }
 
-  // 남은 두 장 가운데 한 장을 고양이가 깔고 앉는다
-  private sit(): RoundEvent {
-    const left = [...this.cards.values()],
-      card = left[pickIndex(left.length, this.rng)];
-    this.sat = { id: card.id, left: SIT_NUDGES };
-    return { type: "sit", id: card.id };
-  }
-
-  private nudge(sat: { id: number; left: number }): RoundEvent {
-    sat.left -= 1;
-    if (sat.left === 0) this.sat = null;
-    return { type: "nudge", id: sat.id, left: sat.left };
+  // 남은 두 장 가운데 한 장이 없어진다: 세 곳 가운데 한 곳에 숨는다
+  private lose(): RoundEvent {
+    const cards = [...this.cards.values()],
+      card = cards[pickIndex(cards.length, this.rng)],
+      place = HIDEOUTS[pickIndex(HIDEOUTS.length, this.rng)],
+      left = place === "cat" ? SIT_NUDGES : 1;
+    this.lost = { id: card.id, place, left };
+    return { type: "lost", id: card.id, place };
   }
 
   // 고양이가 서랍에서 가장 나중에 넣은 켤레를 꺼내 판에 도로 흩는다. 무늬는 그대로다 — 날아가는 것을 본 손은 바로 다시 맞춘다
@@ -350,6 +430,8 @@ export class Round {
 
   private closeHold(hold: Hold): RoundEvent[] {
     this.hold = null;
+    // 고양이가 판을 흔드느라 묶인 손은 덮을 양말이 없다
+    if (hold.a < 0) return [];
     for (const id of [hold.a, hold.b]) {
       const card = this.cards.get(id);
       if (card) card.isUp = false;

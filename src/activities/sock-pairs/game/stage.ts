@@ -6,8 +6,11 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { WALL } from "./palette";
 
-// 그리는 틀: 렌더러·장면·카메라·빛. 카메라는 러그 앞 위에서 내려다본다 —
-// 화면 위쪽에 바닥에 앉은 나와 서랍과 침대, 그 아래 엄지가 닿는 곳에 흩어진 양말
+// 그리는 틀: 렌더러·장면·카메라·빛. 카메라는 러그 앞에서 낮게 본다 — 양말 사이를 밀고 다니는 내 얼굴이 보이는 높이다.
+// 화면 위쪽에 서랍과 침대, 그 아래 러그 한가운데의 나와 양옆의 양말
+
+/** 끝 장면에서 다가가 보는 곳 */
+export type Cut = "chest" | "bed";
 
 /** 카메라 한 벌: 화각·자리·보는 곳 */
 interface View {
@@ -18,20 +21,27 @@ interface View {
 
 /** 세운 화면과 눕힌 화면 */
 const TALL: View = {
-    fov: 38,
-    eye: new THREE.Vector3(0, 4.6, 7.6),
-    aim: new THREE.Vector3(0, 0.4, 0.45),
+    fov: 40,
+    eye: new THREE.Vector3(0, 4.3, 8.3),
+    aim: new THREE.Vector3(0, 0.5, 0.65),
   },
   WIDE: View = {
-    fov: 27,
-    eye: new THREE.Vector3(0.75, 3.9, 7),
-    aim: new THREE.Vector3(0.75, 0.85, -0.5),
+    fov: 25,
+    eye: new THREE.Vector3(0, 3.9, 7.3),
+    aim: new THREE.Vector3(0, 0.6, 0.35),
   };
-/** 끝 장면: 침대 쪽으로 다가가 본다 */
-const REST: View = {
-  fov: 40,
-  eye: new THREE.Vector3(-0.75, 3.5, 4.5),
-  aim: new THREE.Vector3(-0.75, 0.6, -2),
+/** 끝 장면의 두 컷: 서랍이 탁 닫히는 것을 가까이서, 그다음 침대 쪽으로 */
+const CUTS: Record<Cut, View> = {
+  chest: {
+    fov: 40,
+    eye: new THREE.Vector3(0.55, 2.1, 2.3),
+    aim: new THREE.Vector3(1.1, 0.5, -2),
+  },
+  bed: {
+    fov: 40,
+    eye: new THREE.Vector3(-0.55, 3.6, 5.3),
+    aim: new THREE.Vector3(-0.55, 0.6, -2),
+  },
 };
 /** 이 가로세로비부터 눕힌 화면의 카메라로 바뀌기 시작해, 여기서 다 바뀐다 */
 const TALL_ASPECT = 0.7,
@@ -48,14 +58,21 @@ export class Stage {
   isWide = false;
   private readonly reflection: THREE.Texture;
   private readonly sun = new THREE.DirectionalLight(0xffe6c9, 1.35);
-  private readonly eye = new THREE.Vector3();
-  private readonly aim = new THREE.Vector3();
+  /** 방 전체를 보는 카메라(화면 크기에 맞춘 것) */
+  private readonly room: View = {
+    fov: TALL.fov,
+    eye: new THREE.Vector3(),
+    aim: new THREE.Vector3(),
+  };
   private readonly gaze = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
-  private fov = TALL.fov;
   private shake = 0;
-  /** 침대 쪽으로 다가간 정도(0..1) */
-  private closeUp = 0;
+  /** 지금 카메라가 있는 곳·보는 곳(가려는 컷으로 따라간다). 아직 한 번도 잡지 않았으면 바로 간다 */
+  private readonly at = new THREE.Vector3();
+  private readonly cutEye = new THREE.Vector3();
+  /** 눕힌 정도(0 = 세운 화면, 1 = 눕힌 화면) — 눕힌 화면은 위아래가 좁아 컷을 더 다가가서 잡는다 */
+  private wide = 0;
+  private isPlaced = false;
   private time = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -90,7 +107,7 @@ export class Stage {
     });
     this.scene.add(sky, sun, sun.target);
     this.resize();
-    this.update(0, false);
+    this.update(0, null);
   }
 
   /** 캔버스 크기에 맞춘다 */
@@ -102,14 +119,16 @@ export class Stage {
     const along = (aspect - TALL_ASPECT) / (WIDE_ASPECT - TALL_ASPECT),
       wide = THREE.MathUtils.clamp(along, 0, 1);
     this.isWide = aspect > 1;
+    this.wide = wide;
     this.camera.aspect = aspect;
-    this.fov = TALL.fov + (WIDE.fov - TALL.fov) * wide;
+    this.room.fov = TALL.fov + (WIDE.fov - TALL.fov) * wide;
     // 좁은 화면일수록 물러나야 러그의 양옆이 다 들어온다
     const slim = 0.46 / aspect,
       narrow = Math.max(1, slim);
-    this.aim.lerpVectors(TALL.aim, WIDE.aim, wide);
-    this.eye.lerpVectors(TALL.eye, WIDE.eye, wide).sub(this.aim);
-    this.eye.multiplyScalar(narrow).add(this.aim);
+    const { eye, aim } = this.room;
+    aim.lerpVectors(TALL.aim, WIDE.aim, wide);
+    eye.lerpVectors(TALL.eye, WIDE.eye, wide).sub(aim);
+    eye.multiplyScalar(narrow).add(aim);
     this.camera.updateProjectionMatrix();
   }
 
@@ -118,20 +137,25 @@ export class Stage {
     if (!REDUCED_MOTION) this.shake = Math.max(this.shake, power);
   }
 
-  /** 한 프레임. isResting: 침대 쪽으로 다가간다(끝 장면) */
-  update(dt: number, isResting: boolean) {
+  /** 한 프레임. cut: 다가가 볼 곳(끝 장면) — null 이면 방 전체 */
+  update(dt: number, cut: Cut | null) {
     this.time += dt;
     this.shake *= 1 - ease(9, dt);
-    const wanted = Number(isResting),
-      pull = REDUCED_MOTION ? 1 : ease(2.6, dt);
-    this.closeUp += (wanted - this.closeUp) * pull;
-    const near = this.closeUp * this.closeUp * (3 - 2 * this.closeUp);
+    const view = cut ? CUTS[cut] : this.room,
+      isSnap = REDUCED_MOTION || !this.isPlaced,
+      rate = cut ? 3.4 : 6,
+      eased = ease(rate, dt),
+      pull = isSnap ? 1 : eased;
+    this.isPlaced = true;
+    const near = cut ? 1 - this.wide * 0.45 : 1;
+    this.cutEye.subVectors(view.eye, view.aim).multiplyScalar(near).add(view.aim);
+    this.at.lerp(this.cutEye, pull);
+    this.gaze.lerp(view.aim, pull);
     const phase = this.time * 62,
       jitter = Math.sin(phase) * 0.05 * this.shake;
-    this.gaze.lerpVectors(this.aim, REST.aim, near);
-    this.camera.position.lerpVectors(this.eye, REST.eye, near);
+    this.camera.position.copy(this.at);
     this.camera.position.y += jitter;
-    const fov = this.fov + (REST.fov - this.fov) * near;
+    const fov = this.camera.fov + (view.fov - this.camera.fov) * pull;
     if (fov !== this.camera.fov) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();

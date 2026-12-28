@@ -7,12 +7,15 @@ import {
   CAT_AFTER,
   CAT_LIMIT,
   CELLS,
+  HIDEOUTS,
   MIN_VIEW_MS,
   PEEK_MS,
   Round,
   SCOLD_MS,
   LAST_SWAPS,
   SIT_NUDGES,
+  STIR_AT,
+  STIR_MS,
   SWAP_CARDS,
   SWIPE_MAX,
 } from "./round";
@@ -84,14 +87,21 @@ function matchesOfClumsyHands() {
   return out;
 }
 
-/** 마지막 한 켤레만 남을 때까지 안 틀리고 갠 판과 고양이가 깔고 앉은 양말 */
-function untilSit(seed: number) {
-  const round = new Round(seeded(seed));
+/** 마지막 한 켤레만 남을 때까지 안 틀리고 갠 판: 없어진 한 짝(lost)·숨은 곳(place)·남은 한 짝(free) */
+function untilLost(seed: number) {
+  const round = new Round(seeded(seed)),
+    events: RoundEvent[] = [];
   let now = 0;
-  while (round.sitId === null) now = play(round, SHARP, seeded(1), 2, now).ms;
-  const sat = round.cards.get(round.sitId)!,
-    free = [...round.cards.values()].find((card) => card !== sat)!;
-  return { round, now: afterHold(now), sat, free };
+  while (round.lostId === null) {
+    const played = play(round, SHARP, seeded(1), 2, now);
+    now = played.ms;
+    events.push(...played.events);
+  }
+  const lost = round.cards.get(round.lostId)!,
+    free = [...round.cards.values()].find((card) => card !== lost)!,
+    hidden = events.find((event) => event.type === "lost")!,
+    place = hidden.type === "lost" ? hidden.place : "cat";
+  return { round, now: afterHold(now), lost, free, place };
 }
 
 /** 무늬가 다른 본 양말이 둘 이상 깔릴 때까지 안 틀리고 갠다(고양이가 세는 것 없이) */
@@ -373,26 +383,68 @@ describe("round", () => {
     expect(swipesOf(mashed.events)).toBeGreaterThan(SWIPE_MAX);
   });
 
-  it("마지막 한 켤레가 남으면 고양이가 그중 한 짝을 깔고 앉는다 — 남은 한 장만 눌러서는 끝나지 않는다", () => {
-    const { round, now, sat, free } = untilSit(3);
+  it("마지막 한 켤레가 남으면 한 짝이 없어진다 — 남은 한 장도, 없어진 한 장도 눌러서는 끝나지 않는다", () => {
+    const { round, now, lost, free } = untilLost(3);
     expect(round.count).toBe(GOAL - 1);
     expect(round.cards.size).toBe(2);
+    expect(round.tap(lost.id, now)).toEqual([]);
     expect(types(round.tap(free.id, now))).toEqual(["flip"]);
-    expect(round.tap(free.id, now + 500)).toEqual([]);
+    expect(round.tap(lost.id, now + 500)).toEqual([]);
     expect(round.settle(now + 10 * 60 * 1000)).toEqual([]);
     expect(round.isCleared).toBe(false);
-    expect(sat.isUp).toBe(false);
   });
 
-  it("깔고 앉은 고양이는 SIT_NUDGES 번 쳐야 비킨다 — 그 뒤에야 양말이 뒤집히고 판이 끝난다", () => {
-    const { round, now, sat, free } = untilSit(3);
-    for (let left = SIT_NUDGES - 1; left >= 0; left -= 1) {
-      const at = now + (SIT_NUDGES - left) * 200;
-      expect(round.tap(sat.id, at)).toEqual([{ type: "nudge", id: sat.id, left }]);
+  it("없어진 한 짝은 숨은 곳을 뒤져야 나온다 — 다른 곳은 비어 있고, 고양이 밑이면 SIT_NUDGES 번 쳐야 한다", () => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const { round, now, lost, free, place } = untilLost(seed);
+      for (const other of HIDEOUTS.filter((each) => each !== place))
+        expect(round.search(other, now)).toEqual([{ type: "empty", place: other }]);
+      const pats = place === "cat" ? SIT_NUDGES : 1;
+      for (let left = pats - 1; left > 0; left -= 1)
+        expect(round.search(place, now)).toEqual([{ type: "nudge", id: lost.id, left }]);
+      expect(round.search(place, now)).toEqual([{ type: "found", id: lost.id, place }]);
+      expect(round.lostId).toBeNull();
+      expect(round.search(place, now)).toEqual([]);
+      round.tap(lost.id, now + 2000);
+      expect(types(round.tap(free.id, now + 2500))).toEqual(["flip", "match", "clear"]);
     }
-    expect(round.sitId).toBeNull();
-    round.tap(sat.id, now + 2000);
-    expect(types(round.tap(free.id, now + 2500))).toEqual(["flip", "match", "clear"]);
+  });
+
+  it("세 곳이 다 쓰인다(판마다 숨는 곳이 다르다)", () => {
+    const places = new Set<string>();
+    for (let seed = 0; seed < 24; seed += 1) places.add(untilLost(seed).place);
+    expect([...places].sort()).toEqual([...HIDEOUTS].sort());
+  });
+
+  it("STIR_AT 켤레를 넣으면 고양이가 판을 흔든다 — 덮인 양말 두 쌍이 자리를 바꾸고 손이 STIR_MS 동안 묶인다. 한 판에 한 번뿐이다", () => {
+    for (const seed of [1, 2, 3]) {
+      const round = new Round(seeded(seed)),
+        cellsBefore = new Map<number, number>();
+      let now = 0,
+        stirs: RoundEvent[] = [];
+      while (stirs.length === 0 && !round.isCleared) {
+        for (const card of round.cards.values()) cellsBefore.set(card.id, card.cell);
+        const played = play(round, SHARP, seeded(1), 1, now);
+        now = played.ms;
+        stirs = played.events.filter((event) => event.type === "stir");
+      }
+      expect(round.count).toBe(STIR_AT);
+      const [stir] = stirs;
+      if (stir.type !== "stir") throw new Error("흔들지 않았다");
+      expect(stir.swaps.length).toBeGreaterThanOrEqual(1);
+      for (const trade of stir.swaps) {
+        expect(round.cards.get(trade.a)!.cell).toBe(cellsBefore.get(trade.b));
+        expect(round.cards.get(trade.b)!.cell).toBe(cellsBefore.get(trade.a));
+        expect(round.cards.get(trade.a)!.isUp).toBe(false);
+      }
+      // 손은 바뀌는 쌍마다 SWAP_WATCH_MS 씩 지켜봤다 — 그만큼 앞이 흔든 때다
+      const stirredAt = now - stir.swaps.length * SWAP_WATCH_MS;
+      expect(round.isBlocked(stirredAt + STIR_MS - 1)).toBe(true);
+      expect(round.isBlocked(stirredAt + STIR_MS)).toBe(false);
+      const rest = play(round, SHARP, seeded(2), 400, now + STIR_MS);
+      expect(rest.events.filter((event) => event.type === "stir")).toHaveLength(0);
+      expect(round.isCleared).toBe(true);
+    }
   });
 
   it("찾는 중에 안 맞은 둘은 다음 양말을 누르면 바로 덮인다 — 단, 볼 틈(MIN_VIEW_MS)은 준다", () => {

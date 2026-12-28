@@ -19,14 +19,14 @@ import { drawTexture, Solid, toyMaterial } from "./solid";
 
 // 빨래를 갠 저녁의 내 방: 노을 든 창, 구름 침대, 민트 러그, 빨래 바구니. 침대와 바구니는 받은 모델이고, 서랍장은 dresser 가 따로 그린다(움직인다)
 
-/** 내가 앉는 자리(러그의 뒤쪽 가운데, 화면 쪽을 본다) */
-export const SEAT = new THREE.Vector3(0, 0, -1.05);
+/** 내가 처음 앉는 자리(러그 한가운데 길의 맨 뒤, 화면 쪽을 본다) */
+export const SEAT = new THREE.Vector3(0, 0, -0.62);
 /** 빨래 바구니의 입(새 빨래가 여기서 쏟아진다) */
 export const BASKET_MOUTH = new THREE.Vector3(-1.08, 0.55, -1.0);
 /** 침대가 놓인 자리(바닥 가운데) — 베개는 오른쪽(+x) 끝에 있다 */
 const BED_AT = new THREE.Vector3(-0.62, 0, -2.02);
 /** 누웠을 때 엉덩이가 오는 자리(높이는 구름 요의 윗면) */
-export const BED_REST = new THREE.Vector3(-1.22, 0.6, -2.02);
+export const BED_REST = new THREE.Vector3(-1.3, 0.6, -2.02);
 /** 고양이가 엎드려 자는 자리(침대의 발치) */
 export const BED_FOOT = new THREE.Vector3(-1.22, 0.52, -2.02);
 /** 침대의 길이와 바구니의 높이(m) */
@@ -71,12 +71,9 @@ export class Room {
     this.props.add(bedHolder, basketHolder);
   }
 
-  /** 러그는 양말 더미 밑에 깔린다 — 눕힌 화면에서는 더미를 따라 옆으로 넓어진다 */
+  /** 러그는 양말 더미 밑에 깔린다 — 눕힌 화면에서는 더미가 옆으로 벌어져 러그도 넓어진다 */
   fit(isWide: boolean) {
-    const x = isWide ? 0.85 : 0,
-      stretch = isWide ? 1.5 : 1;
-    this.rug.position.x = x;
-    this.rug.scale.x = stretch;
+    this.rug.scale.x = isWide ? 1.25 : 1;
   }
 
   dispose() {

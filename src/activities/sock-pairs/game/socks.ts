@@ -1,26 +1,29 @@
 import * as THREE from "three";
 
 import type { SockKind } from "./kinds";
-import { INSIDE_CUFF, INSIDE_OUT } from "./palette";
+import { INSIDE_CUFF, INSIDE_OUT, SOCK_TRIM } from "./palette";
 import { paintPattern, PATTERN_SIZE } from "./patterns";
-import { drawTexture, Solid, toyMaterial } from "./solid";
+import { drawTexture } from "./solid";
 
-// 러그 위의 양말들. 덮인 양말은 뒤집힌 채 돌돌 말린 뭉치(다 똑같이 생겼다)고, 누르면 폴짝 뛰며 무늬가 보이는 통통한 양말로 펴진다.
-// 맞춘 둘은 내 손으로 날아와 한 뭉치로 말려 서랍 칸에 쏙 들어간다. 여기서는 움직임만 한다 — 무엇이 맞는지는 round 가 안다
+// 러그 위의 양말들. 덮인 양말은 안팎이 뒤집힌 양말이다(다 똑같이 생겼다 — 크림색 안감에 발끝·뒤꿈치·고무단 줄만 보인다). 누르면 폴짝 뛰며 무늬 쪽으로 뒤집힌다.
+// 맞춘 둘은 내 손으로 날아와 한 뭉치로 말려, 높은 포물선으로 서랍 칸까지 날아가 통 떨어진다. 여기서는 움직임만 한다 — 무엇이 맞는지는 round 가 안다
 
 /** 양말이 뒤집히는 시간(ms) */
 export const FLIP_MS = 170;
-/** 맞춘 둘이 제자리에서 한 번 튕기는 시간 · 손으로 오는 시간 · 손에서 말리는 시간 · 서랍 칸에 들어가는 시간(ms) */
+/** 맞춘 둘이 제자리에서 한 번 튕기는 시간 · 손으로 오는 시간 · 손에서 말리는 시간 · 서랍 칸까지 날아가는 시간(ms) */
 export const POP_MS = 200,
   GATHER_MS = 230,
   ROLL_MS = 210,
-  TUCK_MS = 230;
+  THROW_MS = 560;
+/** 던진 뭉치가 뜨는 높이(m) */
+const THROW_LIFT = 1.35;
 /** 놓쳤을 때 떠는 시간과, 놓친 짝이 들썩이는 시간(ms) */
 const SHAKE_MS = 320,
   HOP_MS = 460;
-/** 양말의 길이와 뭉치의 반지름(m) */
+/** 양말의 길이(m)와, 뒤집힌 양말이 무늬 쪽보다 작고 납작한 정도 */
 const SOCK_LENGTH = 0.46,
-  BALL_RADIUS = 0.15;
+  INSIDE_SIZE = 0.9,
+  INSIDE_FLAT = 0.62;
 /** 서랍에 들어가는 켤레 뭉치의 반지름(m) */
 export const PAIR_RADIUS = 0.075;
 
@@ -86,10 +89,9 @@ export class Socks {
   readonly root = new THREE.Group();
   private readonly views = new Map<number, View>();
   private fliers: Flier[] = [];
-  private readonly ballGeometry = buildBall();
   private readonly sockGeometry = buildSock();
   private readonly pairGeometry = new THREE.SphereGeometry(PAIR_RADIUS, 14, 10);
-  private readonly ballMaterial = toyMaterial(0.9);
+  private readonly ballMaterial = insideMaterial();
   private readonly materials = new Map<SockKind, THREE.MeshStandardMaterial>();
   private readonly spot = new THREE.Vector3();
 
@@ -148,6 +150,15 @@ export class Socks {
     view.at = new THREE.Vector3(to.x, 0, to.z);
     view.yaw = to.turn;
     view.move = { from, to: view.at, since, ms, lift: 0.16, bow };
+  }
+
+  /** 덮인 양말을 방 안의 어디로든 보낸다(없어진 한 짝이 숨는다) — 바닥이 아니어도 된다 */
+  stash(id: number, to: THREE.Vector3, since: number, ms: number) {
+    const view = this.views.get(id);
+    if (!view) return;
+    const from = view.at.clone();
+    view.at = to.clone();
+    view.move = { from, to: view.at, since, ms, lift: 0.3, bow: 0 };
   }
 
   /** 뒤집어 무늬를 보인다 */
@@ -230,8 +241,8 @@ export class Socks {
       from: hands,
       to: slot,
       since: gatherAt + GATHER_MS,
-      ms: TUCK_MS,
-      lift: 0.22,
+      ms: THROW_MS,
+      lift: THROW_LIFT,
       before: ROLL_MS,
       act: "roll",
       grow: [1.5, 1],
@@ -256,9 +267,9 @@ export class Socks {
   dispose() {
     this.clear();
     this.root.removeFromParent();
-    this.ballGeometry.dispose();
     this.sockGeometry.dispose();
     this.pairGeometry.dispose();
+    this.ballMaterial.map?.dispose();
     this.ballMaterial.dispose();
     for (const material of this.materials.values()) {
       material.map?.dispose();
@@ -270,7 +281,7 @@ export class Socks {
 
   private create(id: number): View {
     const group = new THREE.Group(),
-      ball = new THREE.Mesh(this.ballGeometry, this.ballMaterial),
+      ball = new THREE.Mesh(this.sockGeometry, this.ballMaterial),
       sock = new THREE.Mesh(this.sockGeometry, this.ballMaterial);
     ball.castShadow = true;
     sock.castShadow = true;
@@ -335,7 +346,9 @@ export class Socks {
     group.rotation.y = view.yaw + shakeWave * 0.12;
     const squash = 1 - view.sink * 0.3,
       spread = 1 + view.sink * 0.08;
-    view.ball.scale.set(spread, squash, spread);
+    const across = INSIDE_SIZE * spread,
+      thick = INSIDE_FLAT * squash;
+    view.ball.scale.set(across, thick, across);
   }
 
   // 펴진 정도에 맞춰 뭉치와 양말을 바꿔 보인다(반쯤에서 바뀐다)
@@ -416,32 +429,41 @@ function placeAlong(out: THREE.Vector3, move: Move, along: number) {
   out.y += wave * move.lift;
 }
 
-// 뒤집힌 채 돌돌 말린 양말: 살짝 눌린 공에 접힌 목이 띠처럼 둘려 있다
-function buildBall(): THREE.BufferGeometry {
-  const solid = new Solid(),
-    height = BALL_RADIUS * 0.82;
-  // 한 짝의 목을 뒤집어 씌워 싼 공: 반은 맨살(안쪽), 반은 골이 진 목
-  solid.ball(BALL_RADIUS, INSIDE_OUT, { at: [0, height, 0], size: [1, 0.86, 1] });
-  solid.ball(BALL_RADIUS, INSIDE_CUFF, {
-    at: [0.035, height + 0.012, 0.02],
-    size: [0.86, 0.8, 0.94],
-  });
-  for (const reach of [0.045, 0.085, 0.118]) {
-    const inward = reach / BALL_RADIUS,
-      left = 1 - inward * inward,
-      wide = Math.sqrt(left),
-      radius = BALL_RADIUS * wide * 0.93;
-    solid.ring(radius, 0.012, INSIDE_OUT, {
-      at: [0.035 + reach * 0.86, height + 0.012, 0.02],
-      turn: [0, QUARTER_TURN, 0],
-      size: [1, 0.86, 1],
-    });
-  }
-  const blank = new THREE.MeshBasicMaterial(),
-    mesh = solid.mesh(blank),
-    { geometry } = mesh;
-  mesh.material.dispose();
-  return geometry;
+// 뒤집힌 양말의 안쪽: 크림색 안감에 고무단의 줄, 색이 다른 뒤꿈치와 발끝 — 무늬는 없어도 한눈에 양말이다
+function insideMaterial(): THREE.MeshStandardMaterial {
+  const size = PATTERN_SIZE,
+    map = drawTexture(size, size, (pen) => {
+      pen.fillStyle = INSIDE_OUT;
+      pen.fillRect(0, 0, size, size);
+      // 고무단(그림의 위가 목이다): 굵은 줄 둘
+      pen.fillStyle = SOCK_TRIM;
+      const bandTop = size * 0.04,
+        bandThick = size * 0.07,
+        lineTop = size * 0.16,
+        lineThick = size * 0.05;
+      pen.fillRect(0, bandTop, size, bandThick);
+      pen.fillRect(0, lineTop, size, lineThick);
+      // 뒤꿈치(왼쪽 아래)와 발끝(오른쪽)
+      pen.beginPath();
+      const heelX = size * 0.1,
+        heelY = size * 0.9,
+        heel = size * 0.24,
+        round = Math.PI * 2,
+        toeLeft = size * 0.8,
+        half = size * 0.5,
+        toeWide = size * 0.2;
+      pen.arc(heelX, heelY, heel, 0, round);
+      pen.fill();
+      pen.fillRect(toeLeft, half, toeWide, half);
+      // 안감의 솔기
+      pen.fillStyle = INSIDE_CUFF;
+      const seamTop = size * 0.3,
+        seamThick = size * 0.015;
+      pen.fillRect(0, seamTop, size, seamThick);
+    }),
+    material = new THREE.MeshStandardMaterial({ map, roughness: 0.92 });
+  material.envMapIntensity = 0.3;
+  return material;
 }
 
 // 통통한 양말: 양말 모양을 두껍게 밀어 올리고 가장자리를 둥글린 뒤 바닥에 눕힌다. 무늬는 위에서 본 그대로 입힌다

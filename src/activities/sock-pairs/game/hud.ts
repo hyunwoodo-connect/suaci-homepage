@@ -5,7 +5,7 @@ import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { TIP } from "./copy";
 
-// 화면에 얹는 글자와 표시(두 색만): 넣은 켤레의 수, 내 머리 위의 한마디, 고양이 머리 위의 놓친 수, 처음에 눌러 보라는 손
+// 화면에 얹는 글자와 표시(두 색만): 넣은 켤레의 수(양말 그림 옆), 내 머리 위의 한마디, 고양이 머리 위의 '틀림 몇 번째', 처음에 눌러 보라는 손
 
 /** 화면의 한 점(px) */
 export interface Point {
@@ -19,24 +19,36 @@ const FINGER =
     .replace("LIME", LIME)
     .replace("INK", INK);
 
+/** 넣은 켤레의 수 앞에 붙는 양말 그림 */
+const SOCK =
+  '<svg viewBox="0 0 20 22" width="15" height="17" aria-hidden="true" style="margin-right:5px;vertical-align:-3px"><path d="M6 1.5h7v10.2l4.6 3.1a3.2 3.2 0 0 1-1.8 5.8H9.2A4.2 4.2 0 0 1 5 16.4z" fill="none" stroke="INK" stroke-width="2.2" stroke-linejoin="round"/><path d="M6 5.6h7" stroke="INK" stroke-width="2.2"/></svg>'.replaceAll(
+    "INK",
+    INK,
+  );
+/** 고양이가 세는 것의 이름 — 세 번이면 한 켤레를 꺼내 간다 */
+const MARK_WORD = "틀림";
+
 /** 게임 위에 얹는 것 */
 export class Hud {
   readonly frame: GameFrame;
   private readonly count: HTMLElement;
   private readonly word: HTMLElement;
   private readonly marks: HTMLElement;
-  private readonly markEls: HTMLElement[] = [];
   private readonly finger: HTMLElement;
   private wordLeft = 0;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
     this.frame = new GameFrame(parent, TIP, isMuted, on);
     const { root, pill } = this.frame;
-    this.count = document.createElement("span");
-    this.count.style.fontSize = "15px";
-    this.count.style.fontWeight = "600";
-    this.count.style.fontVariantNumeric = "tabular-nums";
-    pill.prepend(this.count);
+    const tally = document.createElement("span");
+    tally.style.whiteSpace = "nowrap";
+    tally.innerHTML = SOCK;
+    this.count = add(tally, "span", {
+      fontSize: "15px",
+      fontWeight: "600",
+      fontVariantNumeric: "tabular-nums",
+    });
+    pill.prepend(tally);
     this.word = add(root, "div", {
       position: "absolute",
       left: "0",
@@ -57,23 +69,16 @@ export class Hud {
       left: "0",
       top: "0",
       display: "none",
-      gap: "3px",
-      padding: "5px 8px",
+      padding: "4px 9px",
       borderRadius: "999px",
       background: INK,
+      color: LIME,
+      fontSize: "13px",
+      fontWeight: "700",
+      whiteSpace: "nowrap",
+      fontVariantNumeric: "tabular-nums",
       willChange: "transform",
     });
-    for (let k = 0; k < 3; k += 1) {
-      const mark = add(this.marks, "span", {
-        color: LIME,
-        fontSize: "13px",
-        fontWeight: "800",
-        lineHeight: "1",
-        transition: "opacity .15s",
-      });
-      mark.textContent = "✕";
-      this.markEls.push(mark);
-    }
     this.finger = add(root, "div", {
       position: "absolute",
       left: "0",
@@ -86,7 +91,8 @@ export class Hud {
 
   /** 넣은 켤레의 수(goal 이 null 이면 감춘다 — 목표 없이 계속 놀 때) */
   setCount(count: number, goal: number | null) {
-    this.count.style.display = goal === null ? "none" : "block";
+    const tally = this.count.parentElement;
+    if (tally) tally.style.display = goal === null ? "none" : "inline";
     this.count.textContent = `${count}/${goal ?? 0}`;
   }
 
@@ -112,16 +118,15 @@ export class Hud {
     this.word.style.transform = `translate(${x}px, ${y}px)`;
   }
 
-  /** 고양이 머리 위(at)에 놓친 수를 보인다. at 이 null 이면 감춘다 */
-  showMarks(at: Point | null, strikes: number, isAlarmed: boolean) {
-    this.marks.style.display = at ? "flex" : "none";
-    if (!at) return;
-    this.markEls.forEach((mark, k) => {
-      mark.style.opacity = k < strikes ? "1" : "0.25";
-    });
+  /** 고양이 머리 위(at)에 지금까지 센 것을 글로 보인다("틀림 2/3"). 센 것이 없거나 at 이 null 이면 감춘다 */
+  showMarks(at: Point | null, strikes: number, limit: number, isAlarmed: boolean) {
+    const isShown = at !== null && strikes > 0;
+    this.marks.style.display = isShown ? "block" : "none";
+    if (!at || !isShown) return;
+    this.marks.textContent = `${MARK_WORD} ${strikes}/${limit}`;
     const phase = performance.now() / 28,
       wobble = isAlarmed && !REDUCED_MOTION ? Math.sin(phase) * 3 : 0,
-      x = at.x - 27 + wobble,
+      x = at.x - this.marks.offsetWidth / 2 + wobble,
       y = at.y - 26;
     this.marks.style.transform = `translate(${x}px, ${y}px)`;
   }
@@ -130,8 +135,9 @@ export class Hud {
   showFinger(at: Point | null, press = 0) {
     this.finger.style.display = at ? "block" : "none";
     if (!at) return;
+    // 손끝이 양말의 아래 가장자리에 닿게 — 양말을 덮지 않는다
     const x = at.x - 22,
-      y = at.y - 2 - press * 9,
+      y = at.y + 10 - press * 9,
       size = 1 - press * 0.08;
     this.finger.style.transform = `translate(${x}px, ${y}px) scale(${size})`;
   }
@@ -141,7 +147,7 @@ export class Hud {
     this.frame.clear();
     this.wordLeft = 0;
     this.word.style.opacity = "0";
-    this.showMarks(null, 0, false);
+    this.showMarks(null, 0, 0, false);
     this.showFinger(null);
   }
 

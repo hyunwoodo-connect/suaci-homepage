@@ -1,7 +1,7 @@
 import type { Rng } from "../kinds";
 import type { Card, RoundEvent } from "../round";
 import { pickIndex } from "../kinds";
-import { PEEK_MS, Round, SWIPE_MS } from "../round";
+import { HIDEOUTS, PEEK_MS, Round, SIT_NUDGES, SWIPE_MS } from "../round";
 
 // 시험용 손들. 판정(round)만 가지고 한 판을 끝까지 누른다
 
@@ -91,19 +91,26 @@ export function play(round: Round, hand: Hand, rng: Rng, maxTaps = 600, fromMs =
     for (const event of events) {
       if (event.type === "miss" && event.isMissed && event.mate !== null && !hand.isScattered)
         shown.pair = [event.a, event.mate];
-      if (event.type !== "swap") continue;
-      // 자리가 바뀌는 것을 지켜보느라 손이 잠깐 선다
-      if (!hand.isScattered) out.ms += SWAP_WATCH_MS;
-      if (!hand.isScattered && remembers()) continue;
-      mixedUp.set(event.a, event.b);
-      mixedUp.set(event.b, event.a);
+      const trades = event.type === "swap" ? [event] : event.type === "stir" ? event.swaps : [];
+      for (const trade of trades) {
+        // 자리가 바뀌는 것을 지켜보느라 손이 잠깐 선다
+        if (!hand.isScattered) out.ms += SWAP_WATCH_MS;
+        if (!hand.isScattered && remembers()) continue;
+        mixedUp.set(trade.a, trade.b);
+        mixedUp.set(trade.b, trade.a);
+      }
     }
   };
   while (!round.isCleared && out.taps < maxTaps) {
-    // 고양이가 깔고 앉았으면 비킬 때까지 친다
-    const sat = round.sitId === null ? undefined : round.cards.get(round.sitId);
-    if (sat) {
-      tap(sat);
+    // 한 짝이 없어졌으면 숨을 만한 곳을 차례로 뒤진다(고양이 밑은 비킬 때까지)
+    if (round.lostId !== null) {
+      for (const place of HIDEOUTS)
+        for (let k = 0; k < SIT_NUDGES && round.lostId !== null; k += 1) {
+          out.ms += hand.tapMs;
+          const searched = round.search(place, out.ms);
+          out.events.push(...searched);
+          if (searched.some((event) => event.type === "empty")) break;
+        }
       continue;
     }
     const cards = down(round),

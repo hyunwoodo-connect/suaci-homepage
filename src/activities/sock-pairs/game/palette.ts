@@ -16,9 +16,10 @@ export const CHEST = "#7aa8ff",
   CHEST_FRONT = "#a9c6ff",
   KNOB = "#ffd23a",
   CHEST_INSIDE = "#4f76c9";
-/** 뒤집힌 양말(안쪽이 보이는 뭉치)과 그 접힌 목 */
+/** 뒤집힌 채 말린 양말: 안쪽 천·접힌 목·목의 줄무늬와 뒤꿈치와 발끝 */
 export const INSIDE_OUT = "#f7efe2",
-  INSIDE_CUFF = "#e3d4bd";
+  INSIDE_CUFF = "#e3d4bd",
+  SOCK_TRIM = "#ff7a66";
 /** 스탠드 불빛과 화분 */
 export const LAMP = "#fff0b8",
   LAMP_POST = "#fff6ea",

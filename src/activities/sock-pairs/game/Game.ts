@@ -11,12 +11,17 @@ import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Cat } from "./cat";
 import {
   CAT_WORD,
+  EMPTY_WORDS,
   ENDING_NOTE,
+  FOUND_WORD,
   LOAD_WORDS,
+  LOST_WORD,
   MISSED_WORDS,
-  SIT_WORD,
+  NUDGE_WORD,
+  STIR_WORD,
   SWAP_WORD,
   SWIPE_WORD,
+  tallyLine,
 } from "./copy";
 import type { Probe } from "./debug";
 import { devSeed, exposeProbe } from "./debug";
@@ -26,13 +31,15 @@ import { Hud } from "./hud";
 import type { SockKind } from "./kinds";
 import { GOAL, seeded } from "./kinds";
 import { BASKET_MOUTH, BED_FOOT, BED_REST, Room } from "./room";
-import type { Card, RoundEvent } from "./round";
-import { CAT_LIMIT, Round, SCOLD_MS } from "./round";
-import { GATHER_MS, POP_MS, ROLL_MS, Socks, TUCK_MS } from "./socks";
-import { spotOf } from "./spots";
+import type { Card, Hideout, RoundEvent, Trade } from "./round";
+import { CAT_LIMIT, HIDEOUTS, Round, SCOLD_MS, SIT_NUDGES, STIR_MS } from "./round";
+import { GATHER_MS, POP_MS, ROLL_MS, Socks } from "./socks";
+import { NOOKS, perchOf, spotOf } from "./spots";
+import type { Cut } from "./stage";
 import { Stage } from "./stage";
 
-// 게임의 진행: 받기 → 첫 양말(시계 시작) → 뒤집어 짝 맞추기 → 열일곱 켤레를 넣으면 서랍이 닫히고 침대에 눕는다.
+// 게임의 진행: 받기 → 첫 양말(시계 시작) → 뒤집어 짝 맞추기 → 아홉 켤레에서 고양이가 판을 흔든다 → 마지막 한 짝이 없어져 찾는다
+// → 열일곱 켤레를 넣으면 서랍이 닫히고 침대에 눕는다.
 // 판정은 round, 그리기는 room·socks·dresser·cat·hero·stage, 글자는 hud 가 한다. 여기서는 일이 일어난 순서대로 그들을 부른다
 
 /** 한 프레임은 길어도 이만큼(초) */
@@ -48,15 +55,20 @@ const SWAP_WAIT_MS = 520,
   SWAP_GAP_MS = 160;
 /** 고양이가 서랍에 닿아 한 켤레를 꺼내기까지(ms) */
 const PAW_MS = 320;
-/** 깔고 앉은 고양이가 한 번 맞을 때마다 밀려나는 폭(m) */
-const NUDGE_SCOOT = 0.2;
+/** 숨을 만한 곳은 이만큼 안을 누르면 뒤진다(px) */
+const NOOK_REACH = 54;
+/** 숨은 한 짝이 '나 여기' 하고 들썩이는 틈(ms) */
+const PEEK_EVERY_MS = 1500;
+/** 양말 위에 앉은 고양이의 높이(m) */
+const PERCH_HEIGHT = 0.1;
 /** 시작 시연(손이 두 장을 톡톡)의 한 바퀴(ms) */
 const DEMO_MS = 1900;
-/** 끝 장면(깬 뒤 ms): 서랍이 닫힌다 → 침대에 눕는다 → 고양이가 배 위로 → 끝 화면 → 랜덤박스 */
-const SHUT_AT_MS = 1050,
-  REST_AT_MS = 1500,
-  CUDDLE_AT_MS = 2350,
-  ENDING_AT_MS = 4000,
+/** 끝 장면(깬 뒤 ms): 서랍을 가까이서 본다 → 마지막 뭉치가 들어가면 탁 닫힌다 → 침대에 눕는다 → 고양이가 배 위로 → 끝 화면 → 랜덤박스 */
+const CHEST_CUT_AT_MS = 420,
+  SHUT_AT_MS = 1500,
+  REST_AT_MS = 2150,
+  CUDDLE_AT_MS = 3000,
+  ENDING_AT_MS = 4650,
   FINISH_AFTER_MS = 2300;
 /** 끝 장면을 눌러 넘길 수 있게 되는 때(깬 뒤 ms) — 마지막 양말을 누르던 손이 그대로 넘기지 않게 */
 const SKIP_FROM_MS = 1000,
@@ -78,7 +90,7 @@ export class Game {
   private startedAt: number | null = null;
   private clearedAt: number | null = null;
   /** 끝 화면에 띄울 기록(깬 뒤에만) */
-  private result: { title: string; extra: string } | null = null;
+  private result: { title: string; extra: string; tally: string } | null = null;
   private isEndingShown = false;
   /** 놓친 횟수(말을 돌려 가며 하려고) · 자리 바꾸기를 본 횟수 · 잇달아 맞춘 수 */
   private missed = 0;
@@ -88,6 +100,11 @@ export class Game {
   private tradeFreeAt = 0;
   /** 묶인 손이 또 눌러 고양이 머리 위의 표시가 떠는 때까지(ms) */
   private alarmUntil = 0;
+  /** 없어진 한 짝: 숨은 곳과 고양이가 앉은 양말 자리, 고양이가 더 맞아야 하는 수 */
+  private lost: { id: number; place: Hideout; cell: number; left: number } | null = null;
+  /** 뒤졌는데 없던 횟수(말을 돌려 가며 하려고)와 숨은 한 짝이 다음에 들썩일 때 */
+  private empties = 0;
+  private peekAt = 0;
   /** 화면이 눕혀져 있나(양말의 줄이 다르다) */
   private isWide = false;
   private raf = 0;
@@ -198,6 +215,8 @@ export class Game {
     this.streak = 0;
     this.tradeFreeAt = 0;
     this.alarmUntil = 0;
+    this.lost = null;
+    this.empties = 0;
     removeEventListener("pointerdown", this.onSkip);
     this.hud.clear();
     this.hud.frame.showTip(true);
@@ -220,18 +239,24 @@ export class Game {
     this.stage.resize();
     this.isWide = this.stage.isWide;
     this.room.fit(this.isWide);
-    const yaw = this.isWide ? 0.4 : 0;
-    this.hero?.face(yaw);
     for (const card of this.round.cards.values()) this.seat(card);
-    // 안내 한 줄은 내 발치(양말 더미의 위)에 둔다 — 아래에 두면 맨 앞줄 양말을 가린다
+    if (this.lost && this.cat && !this.cat.isBusy) {
+      const perch = this.perch(this.lost);
+      this.cat.put(perch, 0);
+    }
+    // 눕힌 화면은 아래가 좁다 — 안내 한 줄을 맨 아래로 내려 앞줄 양말을 덮지 않게 한다
     const { tip } = this.hud.frame;
     tip.style.padding = "10px 18px";
     tip.style.fontSize = "15px";
+    tip.style.bottom = this.isWide
+      ? "calc(8px + env(safe-area-inset-bottom))"
+      : "calc(44px + env(safe-area-inset-bottom))";
     if (this.hero) this.stage.render();
   }
 
-  // 양말을 제 자리 번호의 자리에 둔다
+  // 양말을 제 자리 번호의 자리에 둔다(침대 밑이나 바구니에 숨은 한 짝은 그대로 둔다)
   private seat(card: Card) {
+    if (this.lost?.id === card.id && this.lost.place !== "cat") return;
     const { x, z, turn } = spotOf(card.cell, this.isWide);
     this.socks.place(card.id, x, z, turn);
   }
@@ -253,7 +278,13 @@ export class Game {
       box = this.canvas.getBoundingClientRect(),
       x = event.clientX - box.left,
       y = event.clientY - box.top,
-      card = this.cardAt(x, y);
+      place = this.lost ? this.nookAt(x, y) : null;
+    if (place) {
+      const searched = this.round.search(place, now);
+      for (const each of searched) this.show(each, now);
+      return;
+    }
+    const card = this.cardAt(x, y);
     if (!card) return;
     const wasUp = card.isUp,
       events = this.round.tap(card.id, now),
@@ -269,27 +300,54 @@ export class Game {
     for (const each of events) this.show(each, now);
   };
 
-  // 누른 자리의 양말: 지금 보이는 곳으로 찾는다(고양이가 옮기는 중에도 보이는 것이 눌린다). 깔고 앉은 고양이를 눌러도 그 양말이다
+  // 누른 자리의 양말: 지금 보이는 곳으로 찾는다(고양이가 옮기는 중에도 보이는 것이 눌린다). 없어진 한 짝은 눌리지 않는다
   private cardAt(x: number, y: number): Card | undefined {
     let best: Card | undefined,
       nearest = TOUCH_REACH;
-    const sat = this.round.sitId;
     for (const card of this.round.cards.values()) {
-      if (!this.socks.centerOf(card.id, this.spot)) continue;
-      const at = this.stage.project(this.spot);
-      let gap = distance(at, x, y);
-      if (card.id === sat && this.cat && !this.cat.isBusy) {
-        const cat = this.stage.project(this.cat.crown),
-          // 머리 위가 아니라 몸통을 누른다
-          bodyY = y - 24,
-          catGap = distance(cat, x, bodyY);
-        gap = Math.min(gap, catGap);
-      }
+      if (card.id === this.lost?.id || !this.socks.centerOf(card.id, this.spot)) continue;
+      const at = this.stage.project(this.spot),
+        gap = distance(at, x, y);
       if (gap >= nearest) continue;
       nearest = gap;
       best = card;
     }
     return best;
+  }
+
+  // 숨을 만한 곳(고양이·침대 밑·바구니)이 화면의 어디에 있나
+  private nookPoint(place: Hideout): { x: number; y: number } {
+    if (place === "cat" && this.cat) {
+      const head = this.stage.project(this.cat.crown);
+      // 머리 위가 아니라 몸통을 누른다
+      return { x: head.x, y: head.y + 24 };
+    }
+    const [x, y, z] = NOOKS[place === "cat" ? "bed" : place];
+    const above = y + 0.12;
+    this.spot.set(x, above, z);
+    return this.stage.project(this.spot);
+  }
+
+  // 누른 자리의 숨을 만한 곳
+  private nookAt(x: number, y: number): Hideout | null {
+    let best: Hideout | null = null,
+      nearest = NOOK_REACH;
+    for (const place of HIDEOUTS) {
+      const at = this.nookPoint(place),
+        gap = distance(at, x, y);
+      if (gap >= nearest) continue;
+      nearest = gap;
+      best = place;
+    }
+    return best;
+  }
+
+  // 고양이가 앉을 자리: 없어진 한 짝이 놓였던 양말 자리 위 — 판정의 자리 번호에서 바로 얻는다(화면의 양말이 아직 움직이는 중이어도 어긋나지 않는다)
+  private perch(lost: { cell: number; left: number; place: Hideout }): THREE.Vector3 {
+    const spot = spotOf(lost.cell, this.isWide),
+      { x, z } = perchOf(spot, lost.left),
+      height = lost.place === "cat" && lost.left > 0 ? PERCH_HEIGHT : 0;
+    return new THREE.Vector3(x, height, z);
   }
 
   private show(event: RoundEvent, now: number) {
@@ -303,7 +361,7 @@ export class Game {
         break;
       case "miss":
         if (event.isMissed) this.scold(event, now);
-        else this.hero?.wonder();
+        else this.sigh(event.a, event.b, now);
         break;
       case "close":
         this.socks.close(event.a);
@@ -324,11 +382,20 @@ export class Game {
       case "swap":
         this.trade(event, now);
         break;
-      case "sit":
-        this.perch(event.id);
+      case "stir":
+        this.stir(event.swaps, now);
+        break;
+      case "lost":
+        this.lose(event.id, event.place, now);
         break;
       case "nudge":
-        this.shoo(event.id, event.left, now);
+        this.shoo(event.left);
+        break;
+      case "empty":
+        this.comeUpEmpty(event.place);
+        break;
+      case "found":
+        this.find(event.id, now);
         break;
       case "clear":
         this.clear(now);
@@ -355,12 +422,22 @@ export class Game {
 
   private flip(id: number, kind: SockKind) {
     this.socks.open(id, kind);
-    if (this.socks.centerOf(id, this.spot)) this.hero?.reach(this.spot);
+    // 손은 이미 먹었다 — 몸이 그 양말까지 뒤따라가 짚는다
+    if (this.socks.homeOf(id, this.spot)) this.hero?.reach(this.spot);
     const rate = 0.94 + Math.random() * 0.12;
     this.sounds.play("flip", rate);
   }
 
-  // 맞춘 둘: 내 손으로 모여 한 뭉치로 말려 서랍 칸으로 간다
+  // 처음 보는 둘이 안 맞았다: 벌은 없지만 바로 몸으로 답한다 — 둘이 살짝 떨고, 나는 으쓱한다
+  private sigh(a: number, b: number, now: number) {
+    this.socks.shake(a, now, 0.6);
+    this.socks.shake(b, now, 0.6);
+    this.hero?.shrug();
+    this.sounds.play("flip", 0.6);
+    this.streak = 0;
+  }
+
+  // 맞춘 둘: 내 손으로 모여 한 뭉치로 말려, 어깨 너머 서랍 칸으로 크게 날아가 통 떨어진다
   private stow(a: Card, b: Card, kind: SockKind, now: number) {
     const hero = this.hero;
     if (!hero) return;
@@ -380,11 +457,11 @@ export class Game {
         if (this.round !== round || round.drawer[slot] !== kind) return;
         this.dresser.put(slot, kind);
         this.sounds.play("plop", 1.5);
+        this.stage.bump(0.22);
       },
     });
-    const rollSeconds = (POP_MS + GATHER_MS + ROLL_MS) / 1000,
-      tuckSeconds = (TUCK_MS + 160) / 1000;
-    hero.rollAndTuck(rollSeconds, tuckSeconds);
+    const rollSeconds = (POP_MS + GATHER_MS + ROLL_MS) / 1000;
+    hero.rollAndThrow(rollSeconds);
     const steps = Math.min(this.streak, 6),
       rate = 1 + steps * 0.06;
     this.sounds.play("match", rate);
@@ -447,7 +524,7 @@ export class Game {
 
   // 할 일이 끝난 고양이는 서랍장 위로 돌아간다(양말을 깔고 앉았으면 그대로 있는다)
   private sendCatHome() {
-    const isHome = this.round.sitId !== null || this.clearedAt !== null;
+    const isHome = this.lost !== null || this.clearedAt !== null;
     if (isHome || performance.now() < this.tradeFreeAt) return;
     this.cat?.hopTo(CHEST_TOP, 0.5);
   }
@@ -465,7 +542,8 @@ export class Game {
     const toA = spotOf(event.toA, this.isWide),
       toB = spotOf(event.toB, this.isWide);
     this.hud.frame.after(since - now, () => {
-      if (this.round !== round) return;
+      // 한 짝이 없어진 뒤에는 고양이가 그 자리를 지킨다
+      if (this.round !== round || this.lost) return;
       // 두 장의 가운데 바로 뒤에 선다(양말을 가리지 않게)
       const middleX = (toA.x + toB.x) / 2,
         middleZ = (toA.z + toB.z) / 2 - 0.3;
@@ -477,7 +555,8 @@ export class Game {
       this.socks.hop(event.b, soon);
     });
     this.hud.frame.after(moveAt - now, () => {
-      if (this.round !== round) return;
+      // 없어진 뒤라면 남은 양말은 이미 제자리에 가 있다
+      if (this.round !== round || this.lost) return;
       this.cat?.swat();
       this.socks.slide(event.a, toA, moveAt, SWAP_MS, 0.2);
       this.socks.slide(event.b, toB, moveAt, SWAP_MS, 0.2);
@@ -489,39 +568,119 @@ export class Game {
     this.swaps += 1;
   }
 
-  // 마지막 켤레의 한 짝 위에 고양이가 식빵처럼 앉는다
-  private perch(id: number) {
-    if (!this.socks.homeOf(id, this.spot)) return;
-    this.spot.y = 0.08;
-    this.cat?.hopTo(this.spot, 0.42);
-    this.cat?.then(() => this.sounds.play("plop"));
-    this.hud.say(SIT_WORD, 1.8);
-    this.sounds.play("mew");
+  // 아홉 켤레: 고양이가 더미 한가운데로 뛰어든다 — 덮인 양말이 다 같이 들썩이고, 두 쌍이 서로 자리를 바꾼다
+  private stir(swaps: Trade[], now: number) {
+    const { round } = this,
+      leap = 0.36,
+      landAt = now + leap * 1000,
+      moveMs = STIR_MS - leap * 1000 - 120;
+    this.tradeFreeAt = now + STIR_MS;
+    const first = spotOf(swaps[0].toA, this.isWide),
+      second = spotOf(swaps[0].toB, this.isWide);
+    const middleX = (first.x + second.x) / 2,
+      middleZ = (first.z + second.z) / 2;
+    this.spot.set(middleX, 0, middleZ);
+    this.cat?.hopTo(this.spot, leap);
+    this.cat?.then(() => {
+      if (this.round !== round) return;
+      this.cat?.swat();
+      this.sounds.play("swap", 0.85);
+      this.stage.bump(0.5);
+    });
+    for (const card of round.cards.values()) if (!card.isUp) this.socks.hop(card.id, landAt);
+    for (const { a, b, toA, toB } of swaps) {
+      const spotA = spotOf(toA, this.isWide),
+        spotB = spotOf(toB, this.isWide);
+      this.socks.slide(a, spotA, landAt, moveMs, 0.26);
+      this.socks.slide(b, spotB, landAt, moveMs, 0.26);
+    }
+    this.hud.frame.after(STIR_MS + 500, () => this.sendCatHome());
+    this.hud.say(STIR_WORD, 1.6);
+    this.hero?.gasp(1);
+    this.sounds.play("mew", 1.2);
+    this.streak = 0;
   }
 
-  // 깔고 앉은 고양이를 쳤다: 맞을 때마다 납작해지며 옆으로 성큼 밀려나고, 다 맞으면 옆으로 뛰어내려 앉는다
-  private shoo(id: number, left: number, now: number) {
-    if (!this.socks.homeOf(id, this.spot)) return;
-    // 더미의 가운데 쪽으로 밀려난다 — 화면 밖으로 나가지 않게
-    const middle = spotOf(5, this.isWide).x,
-      side = this.spot.x > middle ? -1 : 1;
-    this.hero?.shoo(this.spot);
-    const hits = 3 - left,
+  // 마지막 한 짝이 없어졌다: 고양이가 그 자리에 식빵처럼 앉고, 한 짝은 그 밑이나 침대 밑이나 바구니 속에 있다
+  private lose(id: number, place: Hideout, now: number) {
+    const card = this.round.cards.get(id);
+    if (!card) return;
+    this.lost = { id, place, cell: card.cell, left: SIT_NUDGES };
+    // 고양이가 바꾸던 자리는 지금 다 끝낸다 — 남은 양말도 고양이도 판정의 자리에 있어야 한다
+    for (const each of this.round.cards.values()) {
+      const spot = spotOf(each.cell, this.isWide);
+      this.socks.slide(each.id, spot, now, 180, 0);
+    }
+    if (place !== "cat") {
+      const [x, y, z] = NOOKS[place];
+      this.spot.set(x, y, z);
+      const since = now + 180;
+      this.socks.stash(id, this.spot, since, 360);
+    }
+    const perch = this.perch(this.lost);
+    this.cat?.hopTo(perch, 0.42);
+    this.cat?.then(() => this.sounds.play("plop"));
+    this.peekAt = now + PEEK_EVERY_MS;
+    this.hud.say(LOST_WORD, 2.6);
+    this.sounds.play("mew");
+    this.hero?.gasp(0.9);
+  }
+
+  // 고양이 밑에 있다: 맞을 때마다 납작해지며 뒤로 밀려나 양말이 조금씩 드러난다
+  private shoo(left: number) {
+    const { lost, cat } = this;
+    if (!lost || !cat) return;
+    const before = this.perch(lost);
+    lost.left = left;
+    const after = this.perch(lost);
+    this.hero?.shoo(before);
+    const dx = after.x - before.x,
+      dz = after.z - before.z;
+    cat.nudge(dx, dz);
+    const hits = SIT_NUDGES - left,
       rate = 0.9 + hits * 0.12;
     this.sounds.play("pat", rate);
     this.stage.bump(0.25);
-    if (left > 0) {
-      const scoot = side * NUDGE_SCOOT;
-      this.cat?.nudge(scoot, -0.04);
-      return;
+    if (hits === 1) this.hud.say(NUDGE_WORD);
+  }
+
+  // 뒤진 곳에 없다: 그쪽으로 손을 휘젓고 한마디 — 고양이는 꿈쩍만 한다
+  private comeUpEmpty(place: Hideout) {
+    const { cat } = this;
+    if (place === "cat" && cat) {
+      this.hero?.shoo(cat.root.position);
+      cat.nudge(0, 0);
+      this.sounds.play("mew", 1.3);
+    } else if (place !== "cat") {
+      const [x, y, z] = NOOKS[place];
+      this.spot.set(x, y, z);
+      this.hero?.shoo(this.spot);
+      this.sounds.play("pat", 0.75);
     }
-    this.spot.x += side * 0.62;
-    this.spot.z -= 0.12;
-    this.cat?.hopTo(this.spot, 0.36);
+    const turn = this.empties % EMPTY_WORDS.length;
+    this.hud.say(EMPTY_WORDS[turn]);
+    this.empties += 1;
+  }
+
+  // 찾았다: 한 짝이 제자리로 날아 돌아오고, 고양이는 옆으로 비킨다
+  private find(id: number, now: number) {
+    const { lost } = this,
+      card = this.round.cards.get(id);
+    if (!lost || !card) return;
+    const spot = spotOf(card.cell, this.isWide);
+    lost.left = 0;
+    const aside = this.perch(lost),
+      since = now + 80,
+      landed = now + 560;
+    this.cat?.hopTo(aside, 0.34);
+    this.lost = null;
+    this.socks.slide(id, spot, since, 460, 0);
+    this.socks.hop(id, landed);
+    this.hero?.gasp(0.8);
+    this.hud.say(FOUND_WORD, 1.5);
+    this.sounds.play("match", 1.3);
     this.sounds.play("mew", 1.15);
-    // 풀려난 양말이 '여기 있어' 하고 한 번 들썩인다
-    const soon = now + 200;
-    this.socks.hop(id, soon);
+    this.stage.bump(0.3);
   }
 
   private clear(now: number) {
@@ -545,8 +704,9 @@ export class Game {
     this.hud.frame.setClock(seconds);
     this.host.onClear({ seconds });
     const title = recordText(seconds),
-      extra = recordLine(seconds, before) ?? "";
-    this.result = { title, extra };
+      extra = recordLine(seconds, before) ?? "",
+      tally = tallyLine(round.missCount, round.swipeCount);
+    this.result = { title, extra, tally };
     this.sounds.play("win");
     this.hud.frame.after(REST_AT_MS, () => {
       this.hero?.rest();
@@ -569,7 +729,16 @@ export class Game {
     const result = this.result;
     if (!result || this.isEndingShown) return;
     this.isEndingShown = true;
-    this.hud.frame.showEnding(ENDING_NOTE, result.title, 30, result.extra);
+    const { frame } = this.hud;
+    frame.showEnding(ENDING_NOTE, result.title, 30, result.extra);
+    // 다음 판에 줄일 것: 헛짚은 수와 고양이에게 뺏긴 켤레
+    const tally = document.createElement("div");
+    tally.textContent = result.tally;
+    tally.style.marginTop = "12px";
+    tally.style.fontSize = "16px";
+    tally.style.fontWeight = "600";
+    tally.style.fontVariantNumeric = "tabular-nums";
+    frame.ending.append(tally);
     this.hud.frame.after(finishAfter, () => this.host.onFinished());
   }
 
@@ -602,19 +771,36 @@ export class Game {
   private paint(now: number, dt: number) {
     const { hero, cat, stage, round } = this;
     if (!hero || !cat) return;
-    const isBlocked = round.isBlocked(now),
-      isResting = this.clearedAt !== null && now - this.clearedAt > REST_AT_MS;
+    const isBlocked = round.isBlocked(now);
     hero.update(dt);
     this.socks.update(now, dt, isBlocked);
     this.dresser.update(dt);
     cat.update(dt);
-    stage.update(dt, isResting && this.isGoalOn);
+    const cut = this.cutAt(now);
+    stage.update(dt, cut);
+    this.peek(now);
     const head = stage.project(hero.crown);
     this.hud.update(dt, head);
-    const isWatching = round.isCatHere && this.clearedAt === null,
+    const isWatching = round.isCatHere && this.clearedAt === null && !this.lost,
       catHead = isWatching ? stage.project(cat.crown) : null;
-    this.hud.showMarks(catHead, round.catStrikes, now < this.alarmUntil);
+    this.hud.showMarks(catHead, round.catStrikes, CAT_LIMIT, now < this.alarmUntil);
     this.demo(now);
+  }
+
+  // 끝 장면의 카메라: 서랍이 닫히는 것을 가까이서 보고, 침대로 간다(목표 없이 놀 때는 방을 그대로 본다)
+  private cutAt(now: number): Cut | null {
+    if (this.clearedAt === null || !this.isGoalOn) return null;
+    const since = now - this.clearedAt;
+    if (since < CHEST_CUT_AT_MS) return null;
+    return since < REST_AT_MS ? "chest" : "bed";
+  }
+
+  // 침대 밑이나 바구니에 숨은 한 짝은 이따금 들썩인다 — 눈 밝은 손은 그걸 보고 바로 찾는다
+  private peek(now: number) {
+    const { lost } = this;
+    if (!lost || lost.place === "cat" || now < this.peekAt) return;
+    this.peekAt = now + PEEK_EVERY_MS;
+    this.socks.hop(lost.id, now);
   }
 
   // 시작 시연: 첫 양말을 뒤집기 전에는 손이 맨 앞의 두 장을 번갈아 톡톡 짚는다
@@ -643,7 +829,7 @@ export class Game {
       { round } = this,
       cards: Probe["cards"] = [];
     for (const card of round.cards.values()) {
-      if (!this.socks.centerOf(card.id, this.spot)) continue;
+      if (card.id === this.lost?.id || !this.socks.centerOf(card.id, this.spot)) continue;
       const { x, y } = this.stage.project(this.spot);
       cards.push({ id: card.id, x, y, kind: card.kind, isUp: card.isUp });
     }
@@ -652,7 +838,7 @@ export class Game {
       strikes: round.catStrikes,
       isCleared: round.isCleared,
       isBlocked: round.isBlocked(now),
-      sat: round.sitId,
+      nooks: this.lost ? HIDEOUTS.map((place) => ({ place, ...this.nookPoint(place) })) : [],
       cards,
     };
   }
