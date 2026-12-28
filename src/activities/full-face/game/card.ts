@@ -36,7 +36,7 @@ export interface CardSpec {
 }
 
 /** 카드가 뜨고 적어도 이만큼(ms)은 단추를 잠가 둔다: 셔터를 연타하던 손이 점수 카드를 그냥 넘기지 않게 */
-const LOCK_MS = 900;
+const LOCK_MS = 2500;
 /** 연출을 다 보여 주고 단추를 열기까지(ms) */
 const AFTER_SHOW_MS = 250;
 /** 사진 귀퉁이의 딱지 */

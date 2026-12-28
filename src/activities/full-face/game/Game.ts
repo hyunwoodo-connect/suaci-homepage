@@ -122,6 +122,8 @@ export class Game {
   private card: HTMLDivElement | null = null;
   private stopDemo: (() => void) | null = null;
   private readonly demoed = new Set<ProductId>();
+  /** 사정이 바뀌는 동안 누른 칸 */
+  private waitingChip: ProductId | null = null;
   private strokes = 0;
   private readonly hairArt = new Map<string, HTMLImageElement>();
   private hair: string | null = null;
@@ -420,10 +422,8 @@ export class Game {
       target = makeup.target(id),
       look = { wash: WASH[id], isOuterOnly: id === "base" };
     const spilt = isMessy(reading) ? makeup.spilt(id) : [];
-    if (this.demoShare <= 0) return stage.showGuide(target, reading, spilt, look);
-    const upTo = this.demoShare * reading.fills.length,
-      fills = reading.fills.map((fill, index) => (index + 0.6 < upTo ? 1 : fill));
-    stage.showGuide(target, { ...reading, fills }, [], look);
+    // 시연 중에도 밑그림을 미리 채워 보이지 않는다 — 채운 칸의 막이 얼굴을 덮어 화장이 이미 된 것처럼 보였다
+    stage.showGuide(target, reading, spilt, look);
   }
 
   private afterStroke() {
@@ -511,6 +511,8 @@ export class Game {
   private pickChip(id: ProductId) {
     const { makeup, vanity, stage, round, ticket } = this;
     if (!makeup || !vanity || !stage || !round || !ticket) return;
+    // 사정이 바뀌는 동안 누른 칸은 버리지 않고 기억했다가 풀리면 집는다
+    if (stage.isLocked) this.waitingChip = id;
     if (stage.isPainting || stage.isLocked) return;
     if (!this.isCrooked(id)) return vanity.choose(id);
     const name = makeup.products.find((each) => each.id === id)?.name ?? "";
@@ -547,6 +549,9 @@ export class Game {
       if (!this.isLeaving) stage.isLocked = false;
       this.ticket?.pop(added);
       this.ticket?.markNew(added);
+      const waiting = this.waitingChip;
+      this.waitingChip = null;
+      if (waiting && !this.isLeaving) this.pickChip(waiting);
     });
   }
 

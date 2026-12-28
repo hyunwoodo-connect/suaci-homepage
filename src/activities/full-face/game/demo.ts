@@ -88,6 +88,9 @@ export function showDemo(parent: HTMLElement, path: readonly Spot[], trail?: Tra
   return remove;
 }
 
+/** 시연 꼬리선의 굵기(px) */
+const TAIL_WIDE = 7;
+
 /* ─── 내부 ─────────────────────────── */
 
 // 길의 처음부터 share 까지를 칠 자국으로 그린다
@@ -98,7 +101,9 @@ function paint(ctx: CanvasRenderingContext2D, path: readonly Spot[], share: numb
     part = last - whole;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.strokeStyle = trail.color;
-  ctx.lineWidth = trail.width;
+  // 면으로 칠하지 않는다 — 가는 꼬리선만 남긴다(쿠션처럼 넓은 붓은 얼굴 밖까지 덮었다)
+  ctx.lineWidth = Math.min(trail.width, TAIL_WIDE);
+  ctx.globalAlpha = 0.85;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.beginPath();
