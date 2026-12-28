@@ -11,6 +11,12 @@ import { TIP } from "./words";
 
 /** 한마디가 떠 있는 시간(ms) */
 const SAY_MS = 1400;
+/** 끊겨서 붙은 시간이 떠 있는 시간(ms)과 그 글자색 */
+const PENALTY_MS = 1600,
+  PENALTY_COLOR = "#c2261c";
+/** 유성 게이지 막대의 길이(px)와 그 앞의 유성 그림 */
+const GAUGE_WIDTH = 38;
+const COMET_ICON = `<svg viewBox="0 0 20 14" width="18" height="13" aria-hidden="true"><path d="M1 12.500 10 6" stroke="${INK}" stroke-width="2.400" stroke-linecap="round" opacity=".45"/><path d="M3 7.500 9.500 3.500" stroke="${INK}" stroke-width="1.800" stroke-linecap="round" opacity=".3"/><path d="m14 .8 1.500 3 3.300.5-2.400 2.300.6 3.300-3-1.600-3 1.600.6-3.300L9.200 4.300l3.300-.5z" fill="${INK}"/></svg>`;
 /** 고리의 지름(px) */
 const RING_SIZE = 58;
 /** 긋는 법을 보여 주는 손 그림(던져 버려와 같은 손): 크기와 검지 끝의 자리(px) */
@@ -25,13 +31,15 @@ const WORD_UP = 0.352,
 export class Hud {
   readonly frame: GameFrame;
   private readonly count: HTMLElement;
+  private readonly bar: HTMLElement;
+  private readonly penalty: HTMLElement;
   private readonly word: HTMLElement;
   private readonly hand: HTMLElement;
   private readonly ring: HTMLElement;
   private hush: ReturnType<typeof setTimeout> | null = null;
   private isTipOn = true;
   private done = "";
-  private gauge = "";
+  private fade: ReturnType<typeof setTimeout> | null = null;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
     this.frame = new GameFrame(parent, TIP, isMuted, on);
@@ -41,7 +49,36 @@ export class Hud {
     this.count = document.createElement("span");
     style(this.count, { fontSize: "15px", fontWeight: "700", fontVariantNumeric: "tabular-nums" });
     this.count.setAttribute("role", "status");
-    pill.prepend(this.count);
+    // 유성 게이지: 유성 그림이 붙은 작은 막대 — 다 차면 유성이 한 줄을 거저 잇는다
+    const gauge = document.createElement("span");
+    style(gauge, { display: "inline-flex", alignItems: "center", gap: "3px" });
+    gauge.setAttribute("aria-hidden", "true");
+    gauge.innerHTML = COMET_ICON;
+    const track = add(gauge, "span", {
+      display: "block",
+      width: `${GAUGE_WIDTH}px`,
+      height: "7px",
+      borderRadius: "999px",
+      background: "rgba(18, 24, 20, 0.22)",
+      overflow: "hidden",
+    });
+    this.bar = add(track, "span", {
+      display: "block",
+      width: "0%",
+      height: "100%",
+      borderRadius: "999px",
+      background: INK,
+      transition: "width .18s",
+    });
+    pill.prepend(this.count, gauge);
+    // 끊겨서 붙은 시간: 시계 옆에 잠깐 뜬다
+    this.penalty = add(pill, "span", {
+      fontSize: "15px",
+      fontWeight: "800",
+      color: PENALTY_COLOR,
+      fontVariantNumeric: "tabular-nums",
+      display: "none",
+    });
     this.word = add(root, "p", {
       position: "absolute",
       margin: "0",
@@ -87,15 +124,33 @@ export class Hud {
     this.write();
   }
 
-  /** 유성 게이지: full 칸 가운데 filled 칸이 찼다 */
+  /** 유성 게이지: full 가운데 filled 만큼 찼다 */
   setGauge(filled: number, full: number) {
-    const empty = full - filled;
-    this.gauge = "★".repeat(filled) + "☆".repeat(empty);
-    this.write();
+    const ratio = (filled / full) * 100;
+    this.bar.style.width = `${Math.round(ratio)}%`;
+  }
+
+  /** 끊겨서 기록에 시간이 붙었다: 시계 옆에 잠깐 띄운다 */
+  showPenalty(text: string) {
+    if (this.fade) clearTimeout(this.fade);
+    this.penalty.textContent = text;
+    this.penalty.style.display = "block";
+    if (!REDUCED_MOTION)
+      this.penalty.animate([{ scale: "1.7" }, { scale: "1" }], {
+        duration: 260,
+        easing: "ease-out",
+      });
+    this.fade = setTimeout(() => this.hidePenalty(), PENALTY_MS);
+  }
+
+  private hidePenalty() {
+    if (this.fade) clearTimeout(this.fade);
+    this.fade = null;
+    this.penalty.style.display = "none";
   }
 
   private write() {
-    this.count.textContent = `${this.done} ${this.gauge}`;
+    this.count.textContent = this.done;
   }
 
   /** 화면 크기에 맞춰 한마디와 시작 안내의 자리를 잡는다 — 사람을 덮지 않는 한 자리를 같이 쓴다 */
@@ -163,6 +218,7 @@ export class Hud {
   clear() {
     this.frame.clear();
     this.quiet();
+    this.hidePenalty();
     this.showHand(null);
     this.showStun(null);
   }
@@ -170,6 +226,7 @@ export class Hud {
   /** 치운다 */
   dispose() {
     this.quiet();
+    this.hidePenalty();
     this.frame.dispose();
   }
 }

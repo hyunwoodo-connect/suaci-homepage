@@ -7,9 +7,9 @@ import type { Point } from "../view";
 import { PHONE_ARENA, gap, gapToLine } from "../view";
 
 // 사람 모형. 가정이다 — 숫자는 '이 가정에서 이렇다'는 뜻이다.
-// 손은 16ms 마다 한 번 움직인다. 잘하는 손은 지나가는 것이 어디로 갈지 내다보고, 남은 선을 다 그을 때까지
-// 안 걸릴 틈에만 긋는다(기다릴 때는 손끝 별을 누른 채). 서툰 손은 느리고 떨리며, 지금 선 위에 있는 것만 가끔 본다 —
-// 그러다 한 번 끊기면 그 별자리에서는 지나가는 것을 보고 긋는다.
+// 손은 16ms 마다 한 번 움직인다. 보는 손은 선 하나를 긋기 전에 그 선을 긋는 동안 지나가는 것이 걸리나 보고,
+// 걸리면 빠질 때까지 손끝 별을 누른 채 기다린다. 서툰 손은 느리고 떨리며 두 번에 한 번만 본다 —
+// 그러다 한 번 끊기면 그 별자리에서는 늘 보고 긋는다. 안 보는 손은 끊겨 봐도 끝내 안 본다.
 // 떼는 손은 잘하는 손과 같되 별자리마다 손을 두 번 뗐다 다시 잡는다(예전에 통하던 꼼수 — 이제는 시간만 든다).
 // 마구 긋는 손은 아무 데나 누르고 아무 데로나 긋는다
 
@@ -23,9 +23,7 @@ export interface Hand {
   speed: number;
   /** 긋는 손이 옆으로 떨리는 폭(단위) */
   wobble: number;
-  /** 지나가는 것을 얼마나 멀리 내다보나(ms) — 남은 선을 긋는 데 드는 시간까지, 이 한도 안에서 */
-  foresight: number;
-  /** 선을 긋기 전에 하늘을 살필 확률 */
+  /** 선을 긋기 전에 하늘을 살필 확률. 0 이면 끊겨 봐도 끝내 안 본다 */
   watchful: number;
   /** 놓치거나 끊긴 뒤 다시 잡기까지(ms, 못 잡는 시간이 끝나고부터) */
   regrabMs: number;
@@ -39,7 +37,6 @@ export const SKILLED: Hand = {
   aimMs: 200,
   speed: 1.2,
   wobble: 0,
-  foresight: 9000,
   watchful: 1,
   regrabMs: 350,
   lifts: 0,
@@ -51,21 +48,40 @@ export const CLUMSY: Hand = {
   aimMs: 600,
   speed: 0.75,
   wobble: 0.025,
-  foresight: 0,
   watchful: 0.5,
   regrabMs: 800,
   lifts: 0,
 };
 
+/** 아주 빠른 손: 손이 빠르고 망설임이 없다 */
+export const QUICK: Hand = {
+  lookMs: 250,
+  aimMs: 30,
+  speed: 2.7,
+  wobble: 0,
+  watchful: 1,
+  regrabMs: 50,
+  lifts: 0,
+};
+
+/** 느리지만 다 보고 긋는 손 */
+export const PATIENT: Hand = { ...CLUMSY, wobble: 0, watchful: 1 };
+
+/** 같은 손이 지나가는 것을 아예 안 보고 긋는다 */
+export function blind(hand: Hand): Hand {
+  return { ...hand, watchful: 0 };
+}
+
 /** 떼는 손: 별자리마다 두 번 뗐다 잡는다 */
 export const LIFTER: Hand = { ...SKILLED, lifts: 2 };
 
-/** 한 판을 돈 결과: 깼나, 걸린 시간(ms), 놓친 수(엉뚱한 별 + 끊김), 반짝한 수 */
+/** 한 판을 돈 결과: 깼나, 기록(ms, 끊겨서 붙은 시간까지), 놓친 수(엉뚱한 별 + 끊김), 반짝한 수, 틈을 기다린 시간(ms) */
 export interface Result {
   isCleared: boolean;
   ms: number;
   slips: number;
   sparks: number;
+  waitedMs: number;
 }
 
 const STEP = 16;
@@ -73,8 +89,8 @@ const STEP = 16;
 const LIFT_MS = 120;
 /** 이만큼(ms) 기다려도 틈이 없으면 그냥 긋는다 */
 const PATIENCE = 7000;
-/** 한 번 끊겨 본 손이 내다보는 시간(ms) */
-const LEARNED_MS = 1500;
+/** 선을 다 긋고도 이만큼(ms)은 더 비어 있어야 긋는다 */
+const MARGIN_MS = 150;
 
 /** 손 모형으로 한 판을 돈다(limitMs 안에 못 깨면 그만둔다) */
 export function playRound(hand: Hand, seed: number, limitMs = 300000): Result {
@@ -87,7 +103,7 @@ export function playRound(hand: Hand, seed: number, limitMs = 300000): Result {
     tick(round, now);
     player.step(now);
   }
-  return resultOf(round, now);
+  return { ...resultOf(round, now), waitedMs: player.waitedMs };
 }
 
 /** 마구 긋는 손으로 한 판을 돈다: 아무 데나 누르고 아무 데로나 빠르게 긋는다 */
@@ -126,9 +142,10 @@ export function idleRound(seed: number, limitMs = 300000): Result {
 function resultOf(round: Round, ms: number): Result {
   return {
     isCleared: round.phase === "cleared",
-    ms,
+    ms: ms + round.penaltyMs,
     slips: round.slips,
     sparks: round.sparks,
+    waitedMs: 0,
   };
 }
 
@@ -145,6 +162,8 @@ class Player {
   private waitingSince: number | null = null;
   /** 이 별자리에서 일부러 뗀 수 */
   private lifted = 0;
+  /** 틈을 기다리느라 아무것도 못 한 시간(ms) */
+  waitedMs = 0;
 
   constructor(
     private readonly hand: Hand,
@@ -181,10 +200,13 @@ class Player {
       return;
     }
     const goal = starAt(round.sky, target, now);
-    const isCareful = this.isWatching || round.cutsHere > 0;
+    const isCareful = hand.watchful > 0 && (this.isWatching || round.cutsHere > 0);
     if (!this.isGoing && isCareful && this.isBlocked(goal, now)) {
       this.waitingSince ??= now;
-      if (now - this.waitingSince < PATIENCE) return;
+      if (now - this.waitingSince < PATIENCE) {
+        this.waitedMs += STEP;
+        return;
+      }
     }
     this.isGoing = true;
     this.waitingSince = null;
@@ -229,18 +251,12 @@ class Player {
     return { x: goal.x - dy * sway, y: goal.y + dx * sway };
   }
 
-  // 그으려는 선에, 내다보는 동안 지나가는 것이 들어오나
+  // 그으려는 선에, 그 선을 긋는 동안 지나가는 것이 들어오나(다 그은 선은 안 끊기니 지금 그을 선만 본다)
   private isBlocked(goal: Point, now: number): boolean {
     const { round, hand, finger } = this,
       { sky } = round,
       travel = (gap(finger, goal) / hand.speed) * 1000,
-      left = sky.path.length - round.reached,
-      finish = left * (hand.aimMs + 350),
-      // 한 번 끊겨 본 손은 조금은 내다본다
-      learned = round.cutsHere > 0 ? LEARNED_MS : 0,
-      foresight = Math.max(hand.foresight, learned),
-      ahead = Math.min(foresight, finish),
-      until = travel + 250 + ahead;
+      until = travel + MARGIN_MS;
     for (const passer of sky.passers)
       for (let later = 0; later <= until; later += 50) {
         const at = passerAt(passer, now + later);

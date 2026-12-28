@@ -38,9 +38,11 @@ export const STAGE_WORDS: Readonly<Record<number, string>> = {
 };
 /** 고양이가 별을 쳤을 때 */
 export const SWAT_WORD = "앗, 고양이가 별을 쳤어";
-/** 밝을 때 닿았을 때, 게이지가 다 차서 유성이 나갔을 때 */
-export const SPARK_WORD = "반짝!",
-  DASH_WORD = "유성이다! 한 줄 공짜";
+/** 게이지가 다 차서 유성이 나갔을 때 */
+export const DASH_WORD = "유성이다! 한 줄 공짜";
+/** 끊겨서 기록에 붙는 시간(시계 옆에 뜬다) · 같은 별자리에서 여러 번 끊겨 지나가는 것이 느려졌을 때 */
+export const PENALTY_WORD = "+3초",
+  EASE_WORD = "천천히 지나갈게, 다시 해 봐";
 
 /** 엉뚱한 별을 건드렸을 때의 한마디 */
 export function slipWord(rng: Rng): string {

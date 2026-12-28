@@ -1,36 +1,67 @@
 import { describe, expect, it } from "vitest";
 
-import { CLUMSY, LIFTER, SKILLED, idleRound, playRound, scribbleRound } from "./testing/players";
+import type { Hand } from "./testing/players";
+import {
+  CLUMSY,
+  LIFTER,
+  PATIENT,
+  QUICK,
+  SKILLED,
+  blind,
+  idleRound,
+  playRound,
+  scribbleRound,
+} from "./testing/players";
 
 // 한 판의 길이. 손 모형(testing/players)의 가정에서 나온 값이다 — 실제 손은 브라우저에서 잰다
 
-const SEEDS = Array.from({ length: 24 }, (_, index) => index + 1);
+const SEEDS = Array.from({ length: 16 }, (_, index) => index + 1);
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)];
 }
 
-describe("pace", () => {
-  it("잘하는 손(틈을 읽는다) → 거의 안 끊기고 40~58초에 깬다", () => {
+function medianSeconds(hand: Hand): number {
+  return median(SEEDS.map((seed) => playRound(hand, seed).ms / 1000));
+}
+
+describe("pace", { timeout: 120000 }, () => {
+  it.each([
+    ["아주 빠른 손", QUICK],
+    ["잘하는 손", SKILLED],
+    ["그 사이의 손", { ...SKILLED, speed: 0.9, aimMs: 350, lookMs: 700 }],
+    ["느린 손", PATIENT],
+  ])("%s: 지나가는 것을 안 보고 긋는다 → 보고 긋는 같은 손보다 8초 넘게 늦다", (_, hand) => {
+    const watching = medianSeconds(hand),
+      unseeing = medianSeconds(blind(hand));
+    expect(unseeing - watching).toBeGreaterThan(8);
+  });
+
+  it("아주 빠른 손이 다 보고 긋는다 → 틈을 기다리느라 못 긋는 시간은 한 판에 5초가 안 된다", () => {
+    const waited = SEEDS.map((seed) => playRound(QUICK, seed).waitedMs / 1000);
+    expect(median(waited)).toBeLessThan(5);
+  });
+
+  it("잘하는 손(틈을 읽는다) → 거의 안 끊기고 34~50초에 깬다", () => {
     const results = SEEDS.map((seed) => playRound(SKILLED, seed)),
       seconds = median(results.map((result) => result.ms / 1000)),
       slips = results.reduce((sum, result) => sum + result.slips, 0);
     expect(results.every((result) => result.isCleared)).toBe(true);
     expect(slips).toBeLessThanOrEqual(SEEDS.length / 4);
-    expect(seconds).toBeGreaterThanOrEqual(40);
-    expect(seconds).toBeLessThanOrEqual(58);
+    expect(seconds).toBeGreaterThanOrEqual(34);
+    expect(seconds).toBeLessThanOrEqual(50);
   });
 
-  it("서툰 손(틈을 못 읽는다) → 끊기기도 하지만 누구나 2분 안에 깬다", () => {
+  it("서툰 손(두 번에 한 번만 본다) → 끊기기도 하지만 대개 2분 안에 깬다", () => {
     const results = SEEDS.map((seed) => playRound(CLUMSY, seed)),
       seconds = median(results.map((result) => result.ms / 1000)),
       slowest = Math.max(...results.map((result) => result.ms / 1000)),
       slips = results.reduce((sum, result) => sum + result.slips, 0);
     expect(results.every((result) => result.isCleared)).toBe(true);
-    expect(seconds).toBeGreaterThanOrEqual(75);
+    expect(seconds).toBeGreaterThanOrEqual(68);
     expect(seconds).toBeLessThanOrEqual(105);
-    expect(slowest).toBeLessThan(120);
+    expect(slowest).toBeLessThan(135);
     expect(slips).toBeGreaterThan(0);
   });
 

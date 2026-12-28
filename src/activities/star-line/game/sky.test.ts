@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { seeded } from "./rng";
 import { WRONG_HIT } from "./round";
 import { SHAPES } from "./shapes";
-import { STAGES, WARN_MS, buildSky, lineUp, passerAt, passerDue, restLonger, stageAt } from "./sky";
+import { STAGES, TRAIN_MOST, buildSky, easeSky, lineUp, passerAt, stageAt } from "./sky";
 import { PHONE_ARENA, gap, gapToLine } from "./view";
 
 const WIDE_ARENA = { w: 1.8, h: 1 };
@@ -56,48 +56,76 @@ describe("sky", () => {
     for (let seed = 1; seed <= 30; seed += 1)
       for (const stage of STAGES.slice(2)) {
         const sky = buildSky(SHAPES[8], stage, PHONE_ARENA, seeded(seed));
-        expect(sky.passers.length).toBe(stage.passers.length);
         for (const passer of sky.passers) {
           const isOutside = (at: { x: number; y: number }) =>
             at.x < 0 || at.x > PHONE_ARENA.w || at.y < 0 || at.y > PHONE_ARENA.h;
           expect(isOutside(passer.from)).toBe(true);
           expect(isOutside(passer.to)).toBe(true);
-          const isCrossing = sky.path.some((star, i) => {
-            if (i === 0) return false;
-            const a = sky.stars[sky.path[i - 1]],
-              b = sky.stars[star],
-              middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-            return [a, b, middle].some((at) => gapToLine(at, passer.from, passer.to) < 0.3);
-          });
-          expect(isCrossing).toBe(true);
           expect(passerAt(passer, passer.departAt - 1)).toBeNull();
           expect(passerAt(passer, passer.departAt + passer.crossMs / 2)).not.toBeNull();
-          expect(passerAt(passer, passer.departAt + passer.crossMs + 10)).toBeNull();
+          if (passer.rest > 20)
+            expect(passerAt(passer, passer.departAt + passer.crossMs + 10)).toBeNull();
         }
       }
   });
 
-  it("지나가는 것: 한 떼로 지나간 뒤 다 같이 쉰다 → 그 단의 틈만큼 하늘이 빈다", () => {
-    const stage = STAGES[7],
-      sky = buildSky(SHAPES[8], stage, PHONE_ARENA, seeded(3)),
-      ends = sky.passers.map((passer) => passer.departAt + passer.crossMs),
-      waveEnd = Math.max(...ends);
-    for (let now = waveEnd + 10; now < waveEnd + stage.calm - 10; now += 50)
-      expect(sky.passers.every((passer) => passerAt(passer, now) === null)).toBe(true);
-    const back = waveEnd + stage.calm + 100;
-    expect(sky.passers.some((passer) => passerAt(passer, back) !== null)).toBe(true);
-    expect(stage.calm).toBeGreaterThan(WARN_MS);
+  it("지나가는 길: 긋는 순서의 뒤쪽 선을 건넌다 → 별자리가 뜨면 첫 선은 바로 그을 수 있다", () => {
+    let early = 0,
+      rear = 0,
+      all = 0;
+    for (const shape of SHAPES.filter((one) => one.tier > 0))
+      for (let seed = 1; seed <= 8; seed += 1)
+        for (const stage of STAGES.slice(2)) {
+          const sky = buildSky(shape, stage, PHONE_ARENA, seeded(seed)),
+            [lead] = sky.passers;
+          all += 1;
+          // 그 단의 첫 길은 맨 뒤 세 선 가운데서부터 건넌다
+          if (lead.crossed[0] >= sky.path.length - 1 - 3) rear += 1;
+          if (sky.passers.some((passer) => passer.crossed.includes(0))) early += 1;
+        }
+    expect(rear / all).toBeGreaterThan(0.55);
+    expect(early / all).toBeLessThan(0.25);
   });
 
-  it("restLonger: 선을 끊으면 다음 떼가 그만큼 늦게 온다(서로의 박자는 그대로)", () => {
-    const sky = buildSky(SHAPES[8], STAGES[7], PHONE_ARENA, seeded(3)),
-      [lead, second] = sky.passers,
-      now = lead.departAt + 300,
-      before = passerDue(lead, lead.departAt + lead.crossMs + 1),
-      apart = second.departAt - lead.departAt;
-    restLonger(sky, now, 4000);
-    expect(passerDue(lead, lead.departAt + lead.crossMs + 1)).toBeCloseTo(before + 4000, 0);
-    expect(second.departAt - lead.departAt).toBe(apart);
+  it("지나가는 것: 같은 길로 줄지어, 그 단의 박자마다 하나씩 지나간다. 두 길이 같은 선을 건너는 일은 드물다", () => {
+    let shared = 0,
+      all = 0;
+    for (let seed = 1; seed <= 30; seed += 1)
+      for (const stage of STAGES.slice(2)) {
+        const sky = buildSky(SHAPES[8], stage, PHONE_ARENA, seeded(seed)),
+          lanes = new Map<object, typeof sky.passers>();
+        for (const passer of sky.passers) {
+          const train = lanes.get(passer.from) ?? [];
+          lanes.set(passer.from, [...train, passer]);
+        }
+        expect(lanes.size).toBe(stage.passers.length);
+        const seen: number[] = [];
+        for (const train of lanes.values()) {
+          expect(train.length).toBeLessThanOrEqual(TRAIN_MOST);
+          const [lead, next] = train,
+            lap = lead.crossMs + lead.rest;
+          expect(lap / train.length).toBeGreaterThanOrEqual(stage.beat - 1);
+          if (next) expect(next.departAt - lead.departAt).toBeCloseTo(lap / train.length, 3);
+          all += 1;
+          if (lead.crossed.some((line) => seen.includes(line))) shared += 1;
+          seen.push(...lead.crossed);
+        }
+      }
+    expect(shared / all).toBeLessThan(0.2);
+  });
+
+  it("easeSky: 지나가는 것이 작아지고 느려진다. 지금 있는 자리는 그대로다", () => {
+    const sky = buildSky(SHAPES[8], STAGES[4], PHONE_ARENA, seeded(3)),
+      [lead] = sky.passers,
+      now = lead.departAt + lead.crossMs / 3,
+      before = passerAt(lead, now),
+      { r, crossMs } = lead;
+    easeSky(sky, now);
+    const after = passerAt(lead, now);
+    expect(lead.r).toBeLessThan(r);
+    expect(lead.crossMs).toBeGreaterThan(crossMs);
+    expect(after?.x).toBeCloseTo(before?.x ?? 0, 5);
+    expect(after?.y).toBeCloseTo(before?.y ?? 0, 5);
   });
 
   it("stageAt: 배우는 둘은 벌도 지나가는 것도 없고, 여덟을 넘으면 뒤쪽 셋을 돈다", () => {

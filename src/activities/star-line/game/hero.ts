@@ -40,7 +40,7 @@ const SIT_Y = 0.62,
   LIE_SLIDE = 0.12;
 /** 앉은 몸이 보는 쪽(크기): 옆에서 카메라 쪽으로 조금 돌아앉아 얼굴이 보인다. 세로 화면은 화면 왼쪽을 본다 — 지팡이를 든
  * 오른팔이 카메라에서 먼 쪽이라 머리 위의 별을 짚어도 얼굴을 안 가린다. 눕힌 화면은 별이 뜨는 오른쪽을 본다 */
-const YAW = 1.13;
+const YAW = 0.95;
 /** 짚는 방향: 팔이 얼굴을 가리지 않게 몸 바깥쪽으로 조금 벌리고, 등 뒤의 별은 이만큼은 앞으로 둔 채 몸을 젖혀 짚는다 */
 const OUTWARD = 0.3,
   MIN_AHEAD = 0.2;
@@ -64,9 +64,23 @@ const WAND_LENGTH = 0.72,
 /** 지팡이 끝의 별은 막대의 이만큼(비율) 되는 곳에 있다 */
 const TIP_ALONG = 0.76;
 /** 선을 그을 때 지팡이를 휘두르는 시간(초) · 팔이 더 올라가는 각 · 지팡이가 더 젖혀지는 각(라디안) */
-const SWING_SECONDS = 0.34,
-  SWING_ARM = 0.7,
-  SWING_WAND = 1.1;
+const SWING_SECONDS = 0.42,
+  SWING_ARM = 0.4,
+  SWING_WAND = 1.3;
+/** 휘두를 때 온몸이 따라간다: 무릎을 굽혔다 펴는 각 · 허리를 앞으로 숙였다 젖히는 각 · 허리를 트는 각(라디안) */
+const SWING_KNEE = 0.38,
+  SWING_WAIST = 0.26,
+  SWING_TWIST = 0.3;
+/** 별자리가 떴을 때 폴짝 뛰는 시간(초)과 높이(몸의 단위) · 공중에서 무릎을 당기는 각 */
+const HOP_SECONDS = 0.5,
+  HOP_UP = 0.2,
+  HOP_TUCK = 0.3;
+/** 선이 끊겨 휘청이는 시간(초) · 몸이 옆으로 쏠리는 각 · 무릎이 꺾이는 각(라디안) */
+const REEL_SECONDS = 0.75,
+  REEL_SWAY = 0.3,
+  REEL_KNEE = 0.3;
+/** 무릎을 굽히면 몸이 그만큼 내려앉는다(굽힌 각 1 라디안에 몸의 단위로) */
+const KNEE_DROP = 0.2;
 /** 지팡이를 떨어뜨릴 뻔하는 시간(초)과 손에서 뜨는 높이(m) */
 const FUMBLE_SECONDS = 0.5,
   FUMBLE_HOP = 0.3;
@@ -127,34 +141,34 @@ const CLUTCH: Partial<Pose> = {
   offElbowFront: 0.9,
   rise: 0.5,
 };
-/** 놓쳤다: 뒤로 벌렁 넘어갈 듯 펄쩍 놀라 두 팔과 다리가 번쩍 올라간다 */
+/** 놓쳤다: 뒤로 벌렁 넘어갈 듯 펄쩍 놀란다. 위팔은 어깨 아래에 두고 팔꿈치를 접어 손만 든다(위팔을 들면 소매가 늘어난다) */
 const OUCH: Partial<Pose> = {
   lean: 0.5,
   nod: -0.3,
   look: 0.7,
-  armDown: -1.15,
-  armBack: -0.5,
-  elbowUp: 0.9,
+  armDown: 0.2,
+  armBack: -0.6,
+  elbowUp: 1.5,
   elbowFront: 0.2,
-  offDown: -1.15,
-  offBack: -0.5,
-  offElbowUp: 0.9,
+  offDown: 0.2,
+  offBack: -0.6,
+  offElbowUp: 1.5,
   offElbowFront: 0.2,
   rise: 1,
   legs: 0.55,
 };
-/** 별자리가 떴다: 지팡이를 번쩍 든다 */
+/** 별자리가 떴다: 폴짝 뛰며 팔꿈치를 접어 지팡이를 세워 든다(위팔은 어깨 아래에) */
 const CHEER: Partial<Pose> = {
   lean: 0.12,
   nod: 0.45,
   look: 0.5,
-  armDown: -1.35,
-  armBack: -0.35,
-  elbowUp: 0.1,
-  elbowFront: 0,
-  offDown: -1.05,
-  offBack: -0.4,
-  offElbowUp: 0.35,
+  armDown: 0.1,
+  armBack: -0.55,
+  elbowUp: 1.45,
+  elbowFront: 0.1,
+  offDown: 0.15,
+  offBack: -0.55,
+  offElbowUp: 1.35,
   offElbowFront: 0.2,
   rise: 1,
   legs: 0.2,
@@ -207,6 +221,9 @@ export class Hero {
   /** 지팡이를 휘두르는 중(1 → 0) */
   private swingKick = 0;
   private fumble = 0;
+  /** 폴짝 뛰는 중 · 휘청이는 중(1 → 0) */
+  private hopKick = 0;
+  private reelKick = 0;
   private time = 0;
   /** 화면에서 몸이 보는 쪽(1 = 오른쪽, -1 = 왼쪽)과 앉은 자리가 옆으로 옮겨 간 거리 */
   private side = -1;
@@ -253,6 +270,16 @@ export class Hero {
     this.swingKick = 1;
   }
 
+  /** 별자리가 떴다: 폴짝 뛴다 */
+  hop() {
+    this.hopKick = 1;
+  }
+
+  /** 선이 끊겼다: 휘청인다 */
+  reel() {
+    this.reelKick = 1;
+  }
+
   /** 놓쳤다: 지팡이를 떨어뜨릴 뻔한다 */
   startle() {
     this.fumble = 1;
@@ -272,6 +299,10 @@ export class Hero {
     this.swingKick = Math.max(0, swung);
     const held = this.fumble - dt / FUMBLE_SECONDS;
     this.fumble = Math.max(0, held);
+    const hopped = this.hopKick - dt / HOP_SECONDS,
+      reeled = this.reelKick - dt / REEL_SECONDS;
+    this.hopKick = Math.max(0, hopped);
+    this.reelKick = Math.max(0, reeled);
     // 누우면 발이 카메라 쪽으로 가게 몸을 돌리고, 돗자리 가운데로 온다
     const upright = 1 - pose.lie;
     this.root.rotation.y = YAW * this.side * upright;
@@ -397,18 +428,29 @@ export class Hero {
       breath = Math.sin(breathPhase) * 0.025;
     const { tilt } = this.actor;
     // 앉으면 엉덩이가 돗자리에 닿고, 누우면 등이 닿는다(머리가 난간 쪽으로 간다)
+    // 온몸의 움직임: 휘두르면 무릎을 굽혔다 펴며 허리를 쓰고, 별자리가 뜨면 폴짝, 끊기면 휘청(누우면 모두 멎는다)
+    const upright = 1 - pose.lie,
+      swingPhase = this.swingKick * Math.PI,
+      hopPhase = this.hopKick * Math.PI,
+      reelPhase = this.reelKick * Math.PI * 3,
+      swingWave = Math.sin(swingPhase) * upright,
+      hopWave = Math.sin(hopPhase) * upright,
+      reelWave = Math.sin(reelPhase) * this.reelKick * upright,
+      crouch = swingWave * SWING_KNEE + hopWave * HOP_TUCK + this.reelKick * upright * REEL_KNEE,
+      lift = hopWave * HOP_UP - crouch * KNEE_DROP * (1 - hopWave);
     const seat = SIT_Y + (LIE_Y - SIT_Y) * pose.lie,
-      height = seat + pose.rise * RISE_Y,
+      height = seat + pose.rise * RISE_Y + lift,
       slide = LIE_SLIDE * pose.lie,
       fall = (-Math.PI / 2) * pose.lie;
     tilt.position.set(0, height, slide);
     tilt.rotation.set(fall, 0, 0);
-    const hipSide = pose.side * leftDir;
+    const hipSide = (pose.side + reelWave * REEL_SWAY) * leftDir;
     // 서 있다: 허리 위만 젖힌다(엉덩이를 젖히면 다리째 넘어간다)
     poseBone(rig, "Hips", 0, hipSide);
-    const spineLean = pose.lean * 0.9 + breath,
-      spineSide = hipSide * 0.6;
-    poseBone(rig, "Spine01", spineLean, spineSide);
+    const spineLean = pose.lean * 0.9 + breath - swingWave * SWING_WAIST,
+      spineSide = hipSide * 0.6,
+      spineTwist = swingWave * SWING_TWIST * this.side * faceDir * leftDir;
+    poseBone(rig, "Spine01", spineLean, spineSide, spineTwist);
     poseBone(rig, "neck", 0, 0);
     // look 은 카메라 쪽이 + 다(몸의 왼쪽이 카메라 쪽일 때도, 오른쪽일 때도)
     const headTurn = pose.look * this.side * faceDir * leftDir,
@@ -419,15 +461,16 @@ export class Hero {
       kick = act === "cheer" ? Math.sin(kickPhase) * 0.18 : 0,
       thigh = pose.legs * 0.25 * (1 - pose.lie),
       spread = -(0.04 + 0.2 * pose.lie) * leftDir;
-    const leftThigh = thigh + kick,
-      rightThigh = thigh - kick;
+    const leftThigh = thigh + kick + crouch,
+      rightThigh = thigh - kick + crouch;
     poseBone(rig, "LeftUpLeg", leftThigh, spread);
     poseBone(rig, "RightUpLeg", rightThigh, -spread);
-    const knee = -0.06;
+    const knee = -0.06 - crouch * 2,
+      foot = 0.1 + crouch;
     poseBone(rig, "LeftLeg", knee, 0);
     poseBone(rig, "RightLeg", knee, 0);
-    poseBone(rig, "LeftFoot", 0.1, 0);
-    poseBone(rig, "RightFoot", 0.1, 0);
+    poseBone(rig, "LeftFoot", foot, 0);
+    poseBone(rig, "RightFoot", foot, 0);
     // 움찔할 때는 팔꿈치 아래가 파닥이고, 지팡이를 번쩍 들면 두 팔을 흔든다
     const shakePhase = time * 34,
       shake = act === "ouch" ? Math.sin(shakePhase) * 0.35 : 0,

@@ -18,7 +18,7 @@ const PLAY_TALL = {
     eye: new THREE.Vector3(-0.35, 1.3, 4.5),
     aim: new THREE.Vector3(-0.35, 3.14, -5.5),
   },
-  PLAY_WIDE = { eye: new THREE.Vector3(1.9, 0.8, 4.2), aim: new THREE.Vector3(1.9, 3.2, -5.8) },
+  PLAY_WIDE = { eye: new THREE.Vector3(1.6, 0.8, 3.5), aim: new THREE.Vector3(1.6, 2.6, -5.8) },
   REST_TALL = { eye: new THREE.Vector3(0, 4.2, 0.9), aim: new THREE.Vector3(0, 0, -0.4) },
   REST_WIDE = { eye: new THREE.Vector3(0, 4.7, 0.9), aim: new THREE.Vector3(0, 0, -0.44) };
 const FOV_TALL = 56,

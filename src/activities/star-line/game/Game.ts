@@ -44,10 +44,11 @@ import { fitSky, toScreen, toSky } from "./view";
 import {
   DASH_WORD,
   DROP_WORD,
+  EASE_WORD,
   FIRST_CUT_WORD,
   FIRST_WORD,
   NUDGE_WORD,
-  SPARK_WORD,
+  PENALTY_WORD,
   STAGE_WORDS,
   SWAT_WORD,
   TIP_WORD,
@@ -68,10 +69,11 @@ import {
 const MAX_STEP = 0.05;
 /** 깬 뒤(초): 지팡이를 내리고 눕기 시작한다 · 끝 화면이 뜬다 · 끝 화면이 떠 있는 시간 */
 const LIE_AFTER = 0.55,
-  ENDING_AFTER = 2.9,
+  ENDING_AFTER = 4.9,
   ENDING_SECONDS = 2.3;
-/** 깬 뒤 이만큼은 지나야 끝 연출을 넘길 수 있다(초) — 긋던 손이 넘겨 버리지 않게 */
-const SKIP_AFTER = 0.8;
+/** 깬 뒤 이만큼은 지나야 끝 연출을 넘길 수 있다(초) — 긋던 손이 넘겨 버리지 않게. 처음 깬 판은 누운 모습을 좀 더 본 뒤에 */
+const SKIP_AFTER = 0.8,
+  SKIP_AFTER_FIRST = 2.4;
 /** 끝 화면이 번져 나오는 자리(화면 높이의 %) */
 const ENDING_FROM = 30;
 /** 별자리가 뜨고 지팡이를 번쩍 드는 시간(초), 고양이가 신난 시간(초), 선이 끊겨 지팡이를 움켜쥐는 시간(초) */
@@ -85,10 +87,11 @@ const MOON_TALL = { x: 0.88, y: 0.105, size: 0.13 },
   MOON_REST_WIDE = { x: 0.08, y: 0.3, size: 0.17 };
 /** 먼 별로 치는 거리(짧은 변의 비율) — 여기까지 뻗으면 엉덩이를 다 든다 */
 const FAR_REACH = 0.95;
-/** 손 모양이 긋는 법을 보여 주는 한 바퀴(초)와 그 안의 때(0..1): 누른다 · 다 그었다 */
-const DEMO_SECONDS = 1.9,
-  DEMO_PRESS = 0.18,
-  DEMO_DONE = 0.78;
+/** 손 모양이 긋는 법을 보여 주는 한 바퀴(초)와 그 안의 때(0..1): 누른다 · 다 그었다 · 뗀다 — 누르자마자 끌고, 닿으면 떼고 다시 한다 */
+const DEMO_SECONDS = 1.5,
+  DEMO_PRESS = 0.06,
+  DEMO_DONE = 0.7,
+  DEMO_LIFT = 0.88;
 /** 읽기 창이 지나가는 것의 앞날을 내다봐 주는 때(ms 뒤) — 대신 하는 손이 틈을 읽는 데 쓴다 */
 const AHEAD_MS: readonly number[] = Array.from({ length: 60 }, (_, index) => (index + 1) * 100);
 /** 선을 이었을 때·손을 놓쳤을 때의 떨림(ms) */
@@ -389,10 +392,7 @@ export class Game {
       navigator.vibrate?.(BUZZ_LINK);
       hud.setGauge(event.gauge, GAUGE_FULL);
       if (event.node === 0) this.begin();
-      if (event.isBright) {
-        hud.say(SPARK_WORD);
-        sounds.play("bright");
-      }
+      if (event.isBright) sounds.play("bright");
     }
     if (event.type === "slip") {
       const stunned = round.stunUntil - now;
@@ -415,8 +415,11 @@ export class Game {
       this.pointer = null;
       heavens.wince();
       const at = toScreen(fit, event.at),
-        word = event.isFree ? FIRST_CUT_WORD : cutWord(event.by);
+        eased = event.isEased ? EASE_WORD : cutWord(event.by),
+        word = event.isFree ? FIRST_CUT_WORD : eased;
       heavens.flash(at);
+      hero?.reel();
+      this.fine(event.penaltyMs);
       this.clutchLeft = CLUTCH_SECONDS;
       this.stage.bump(0.5);
       hud.say(word);
@@ -446,6 +449,7 @@ export class Game {
       hud.say(DROP_WORD);
       sounds.play("drop");
     }
+    if (event.type === "refuse" && event.star !== null) heavens.frown(event.star);
     if (event.type === "refuse" && event.why !== "stun") {
       const word = event.why === "first" ? FIRST_WORD : TIP_WORD;
       hud.say(word);
@@ -462,6 +466,7 @@ export class Game {
       this.cheerLeft = CHEER_SECONDS;
       this.happyLeft = HAPPY_SECONDS;
       this.finger = null;
+      hero?.hop();
     }
     if (event.type === "next") {
       heavens.rise();
@@ -470,6 +475,13 @@ export class Game {
       if (word) hud.say(word);
     }
     if (event.type === "clear") this.finish();
+  }
+
+  // 끊겼다: 기록에 그만큼 붙는다(시계가 그만큼 앞서 간다). 끝없이 놀 때는 시계가 없다
+  private fine(penaltyMs: number) {
+    if (penaltyMs <= 0 || this.startedAt === null) return;
+    this.startedAt -= penaltyMs;
+    this.hud.showPenalty(PENALTY_WORD);
   }
 
   // 첫 별을 눌렀다: 시계를 켠다. 끝없이 놀 때는 시계가 없다
@@ -518,9 +530,9 @@ export class Game {
   private readonly onTap = (event: PointerEvent) => {
     const wonFor = this.wonFor;
     const isButton = event.target instanceof Element && event.target.closest("button") !== null;
-    // 깬 적이 있는 사람만 넘길 수 있다(처음 깬 판은 다 본다)
     if (wonFor === null || isButton || this.isFinished) return;
-    if (this.record.before === undefined || wonFor < SKIP_AFTER) return;
+    const skipAfter = this.record.before === undefined ? SKIP_AFTER_FIRST : SKIP_AFTER;
+    if (wonFor < skipAfter) return;
     const next = this.isEndingShown ? ENDING_AFTER + ENDING_SECONDS : ENDING_AFTER;
     this.wonFor = Math.max(wonFor, next);
   };
@@ -580,6 +592,7 @@ export class Game {
       finger: lit,
       isGhost: !round.isHeld,
       wand,
+      shy: this.hasLeapt && round.swatAt !== null ? round.sky.path[round.swatNode] : null,
       isEnding: isLying,
     });
     this.roof.update(dt, isLying);
@@ -670,7 +683,7 @@ export class Game {
       t = Math.min(1, ahead),
       smooth = t * t * (3 - 2 * t),
       at = { x: a.x + (b.x - a.x) * smooth, y: a.y + (b.y - a.y) * smooth },
-      isDown = lap > DEMO_PRESS;
+      isDown = lap > DEMO_PRESS && lap < DEMO_LIFT;
     hud.showHand(at, isDown);
     // 누른 손 그림에서 선이 늘어나는 것만 보여 준다(지팡이의 빛줄기는 시연에 끼지 않는다)
     if (isDown) this.ghost = at;

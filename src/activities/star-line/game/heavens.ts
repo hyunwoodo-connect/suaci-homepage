@@ -48,6 +48,8 @@ export interface HeavensFrame {
   wand: Point | null;
   /** 끝 장면: 다 그린 별자리들이 하늘 가운데로 내려와 커진다 */
   isEnding: boolean;
+  /** 고양이가 뛰어올라 치려는 별(없으면 null) — 그 별은 번짐을 거둬 고양이를 안 덮는다 */
+  shy: number | null;
 }
 
 /** 크기(별자리 단위 1 에 대한 비율): 별의 반지름 · 선의 굵기 · 늘어나는 선 · 비행기 · 별똥별 */
@@ -68,7 +70,7 @@ const WHALE_TURN = Math.PI / 2;
 /** 한 번에 뜨는 별·선·지나가는 것(종류마다)의 최대 수 */
 const STARS = 9,
   LINES = 12,
-  FLEET = 3;
+  FLEET = 6;
 /** 세로 화면의 윗줄이 차지하는 폭(화면 폭의 비율) */
 const ROW_SPAN = 0.78;
 /** 누운 화면의 윗줄: 왼쪽 단추를 비킨 자리 · 가운데 알림을 비킬 폭 · 높이(px) */
@@ -316,7 +318,7 @@ export class Heavens {
     return out.set(right, up, depth);
   }
 
-  private showStars({ round, now, fit }: HeavensFrame, isLive: boolean) {
+  private showStars({ round, now, fit, shy }: HeavensFrame, isLive: boolean) {
     const { sky } = round,
       lit = litStars(round),
       next = targetStar(round),
@@ -343,6 +345,7 @@ export class Heavens {
         time: this.time + i * 0.7,
         born: REDUCED_MOTION ? 1 : THREE.MathUtils.clamp(born, 0, 1),
         isTip: i === tip,
+        isShy: i === shy,
         heat: isNext ? heat : 0,
         isHurt,
         flinch: this.flinch,
@@ -525,6 +528,8 @@ interface StarLook {
   /** 나타난 정도(0..1) */
   born: number;
   isTip: boolean;
+  /** 번짐을 거둔다(고양이가 치러 온 별) */
+  isShy: boolean;
   /** 이을 별이 막 켜져 밝은 정도(1 → 0) */
   heat: number;
   isHurt: boolean;
@@ -580,7 +585,7 @@ class StarToy {
   }
 
   show(look: StarLook) {
-    const { mood, size, time, born, isTip, heat, isHurt, flinch } = look;
+    const { mood, size, time, born, isTip, isShy, heat, isHurt, flinch } = look;
     this.bounce *= 0.86;
     this.sour *= 0.97;
     const { sour } = this;
@@ -616,10 +621,11 @@ class StarToy {
     // 이은 별은 눈을 가늘게 뜨고 웃는다. 잘못 건드린 별은 눈을 질끈 감고 찡그린다
     this.face.scale.y = (1 - 0.6 * this.glow) * (1 - 0.75 * sour);
     this.face.scale.x = 1 + 0.3 * sour;
-    this.halo.visible = isNext || isSoon;
-    const pulse = isNext ? 2.1 + 0.5 * Math.sin(beat) + 1.2 * heat : 1.7;
+    // 번짐은 옆 별에 닿지 않을 만큼만
+    this.halo.visible = (isNext || isSoon) && !isShy;
+    const pulse = isNext ? 1.6 + 0.25 * Math.sin(beat) + 0.5 * heat : 1.45;
     this.halo.scale.setScalar(pulse);
-    this.halo.material.opacity = isNext ? 0.5 + 0.45 * heat : 0.22;
+    this.halo.material.opacity = isNext ? 0.42 + 0.33 * heat : 0.18;
   }
 
   dispose() {
