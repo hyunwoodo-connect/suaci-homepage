@@ -189,6 +189,6 @@ export class Bumpers implements Thing {
     player.stun(0.45);
     b.lit = 1;
     b.cool = 0.35;
-    hud.sayOnce("bumper", "범퍼 — 부딪히면 튕겨 나갑니다");
+    hud.sayOnce("bumper", "범퍼에 부딪히면 튕겨요");
   }
 }

@@ -103,8 +103,8 @@ export class BabyLimes implements Thing {
             all = this.list.length;
           const joinLine =
             n < all
-              ? "꼬마 라임 — 졸졸 따라옵니다 (" + n + "/" + all + ")"
-              : "꼬마 라임을 모두 모았습니다";
+              ? "꼬마 라임이 졸졸 따라와요 (" + n + "/" + all + ")"
+              : "꼬마 라임이 다 따라왔어요";
           hud.say(joinLine);
           if (n === all)
             for (let k = 0; k < 3; k++) {

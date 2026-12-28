@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GameHost, GameModule } from "@/activities/game";
-import { readClear } from "@/lib/play-record";
+import { readClear, recordClear } from "@/lib/play-record";
 import { readOwnedItems } from "@/lib/prize-box";
 import { resetRefresh } from "@/lib/refresh-state";
 
@@ -25,7 +25,14 @@ vi.mock("@/activities/games", () => ({ getGame: () => fake.game }));
 
 /** 서버 대역: 판 열기·깼다 알리기·잠긴 옷 */
 const { refreshApi, token } = vi.hoisted(() => ({
-  refreshApi: { locks: vi.fn(), me: vi.fn(), startPlay: vi.fn(), clearPlay: vi.fn() },
+  refreshApi: {
+    locks: vi.fn(),
+    me: vi.fn(),
+    startPlay: vi.fn(),
+    clearPlay: vi.fn(),
+    ranking: vi.fn(),
+    myRank: vi.fn(),
+  },
   token: { value: null as string | null },
 }));
 vi.mock("@/lib/api/refresh", () => ({ refreshApi }));
@@ -41,6 +48,8 @@ beforeEach(() => {
   refreshApi.locks.mockResolvedValue([{ item: "board", source: "틈", price: 150 }]);
   refreshApi.startPlay.mockResolvedValue("play-1");
   refreshApi.clearPlay.mockResolvedValue({ first: true, reward: REWARD });
+  refreshApi.ranking.mockResolvedValue({ ...WEEK, rows: [] });
+  refreshApi.myRank.mockResolvedValue(WEEK);
   fake.host = null;
   fake.game = {
     id: "dots",
@@ -53,6 +62,9 @@ beforeEach(() => {
     }),
   };
 });
+
+/** 이번 주 랭킹의 머리(아무도 없는 주) */
+const WEEK = { eventId: "teum01", week: "2026W52", kind: "seconds" };
 
 /** 하루 첫 판의 보상: 10포인트 + 박스 셋(옷 하나, 덤 포인트 둘) */
 const REWARD = {
@@ -115,7 +127,7 @@ describe("GameShell", () => {
     await mount();
     const lockedBefore = [...(fake.host?.locks() ?? [])];
     await playThrough(42);
-    expect(refreshApi.clearPlay).toHaveBeenCalledWith("play-1", 42, false);
+    expect(refreshApi.clearPlay).toHaveBeenCalledWith("play-1", 42, false, undefined);
     expect(readClear("teum01")?.bestSeconds).toBe(42);
     expect(screen.getAllByRole("button", { name: /랜덤박스 \d 열기/ })).toHaveLength(3);
     expect([lockedBefore, [...readOwnedItems()], [...(fake.host?.locks() ?? [])]]).toEqual([
@@ -169,6 +181,62 @@ describe("GameShell", () => {
     await playThrough(30);
     expect(refreshApi.startPlay.mock.calls[0][1]).toBe(true);
     expect(refreshApi.clearPlay.mock.calls[0][2]).toBe(true);
+  });
+
+  it("시작 화면 → 이 기기의 내 최고와 이번 주 1위를 건다(손님은 내 순위를 묻지 않는다)", async () => {
+    const at = Date.parse("2026-12-28T03:00:00Z");
+    recordClear({ eventId: "teum01", activityId: "dots", at, seconds: 42 });
+    const first = { rank: 1, name: "일등", value: 20, achievedAt: 1 };
+    refreshApi.ranking.mockResolvedValue({ ...WEEK, rows: [first] });
+    await mount();
+    expect(screen.getByText("내 최고 42.0초")).toBeTruthy();
+    expect(screen.getByText("이번 주 1위 · 일등 20.0초")).toBeTruthy();
+    expect(refreshApi.ranking).toHaveBeenCalledWith({ slug: "teum", previewToken: "pv" });
+    expect(refreshApi.myRank).not.toHaveBeenCalled();
+  });
+
+  it("회원이 깨서 등수가 올랐다 → 끝 화면에 이번 주 순위와 넘은 사람", async () => {
+    token.value = "t";
+    const above = { rank: 4, name: "쉬는중", value: 28.5 };
+    const below = { rank: 6, name: "라임23", value: 31 };
+    refreshApi.myRank
+      .mockResolvedValueOnce({ ...WEEK, value: 32, rank: 6, above: { ...below, rank: 5 } })
+      .mockResolvedValueOnce({ ...WEEK, value: 30, rank: 5, above, below });
+    refreshApi.clearPlay.mockResolvedValue({ first: false });
+    await mount();
+    expect(screen.getByText("넘을 기록 · 라임23 31.0초")).toBeTruthy();
+    await playThrough(30);
+    await act(async () => {});
+    const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
+    expect(rows).toEqual(["4위쉬는중28.5초", "5위나30.0초", "6위라임2331.0초"]);
+    expect(screen.getByText("라임23님을 넘었어요")).toBeTruthy();
+  });
+
+  it("서버가 기록을 받지 않은 판 → 내 순위를 다시 묻지 않는다", async () => {
+    token.value = "t";
+    refreshApi.startPlay.mockRejectedValue(new Error("offline"));
+    await mount();
+    await playThrough(30);
+    await act(async () => {});
+    expect(refreshApi.myRank).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("region", { name: "이번 주 순위" })).toBeNull();
+  });
+
+  it("점수를 알리는 게임 → 서버에 점수를 싣고, 이 기기의 최고 점수와 견준다", async () => {
+    refreshApi.clearPlay.mockResolvedValue({ first: false });
+    await mount();
+    act(() => fake.host?.onProgress(1));
+    fireEvent.click(screen.getByRole("button", { name: "시작" }));
+    act(() => fake.host?.onRound());
+    act(() => fake.host?.onClear({ seconds: 60, score: 70 }));
+    const firstBest = fake.host?.bestScore();
+    act(() => fake.host?.onRound());
+    act(() => fake.host?.onClear({ seconds: 55, score: 85 }));
+    await act(async () => fake.host?.onFinished());
+    expect(refreshApi.clearPlay).toHaveBeenLastCalledWith("play-1", 55, false, 85);
+    expect([firstBest, fake.host?.bestScore()]).toEqual([70, 85]);
+    expect(screen.getByText("85점")).toBeTruthy();
+    expect(screen.getByText("15점 올렸어요")).toBeTruthy();
   });
 
   it("게임이 나가겠다고 하면 → refresh 로", async () => {

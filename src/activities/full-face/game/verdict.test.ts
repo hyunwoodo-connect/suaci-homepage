@@ -1,74 +1,85 @@
 import { describe, expect, it } from "vitest";
 
-import { appliedProducts, productsFor } from "./products";
+import type { Reading } from "./grade";
+import type { Look } from "./verdict";
 import { verdictOf } from "./verdict";
 
-const look = (amounts: Record<string, number>, hair: string | null = null, hasLens = false) =>
-  verdictOf({ amounts, hair, hasLens });
+function reading(left: number, right: number, off = 0): Reading {
+  return { sides: [left, right], off, tone: 1, isTouched: true, depth: 1, spill: 0 };
+}
+
+function look(readings: Look["readings"], more: Partial<Look> = {}): Look {
+  return {
+    readings,
+    hasAvoided: false,
+    isBrowAsked: false,
+    ends: { good: "잘 됐다", fine: "무난했다" },
+    score: 60,
+    hair: null,
+    hasLens: false,
+    ...more,
+  };
+}
 
 describe("verdictOf", () => {
-  it("거의 안 발랐다 → 그대로 나갔다", () => {
-    expect(look({ base: 3 })).toContain("그대로 나갔다");
+  it("아무것도 안 발랐으면 → 그대로 나갔다", () => {
+    expect(verdictOf(look({}))).toContain("그대로 나갔다");
   });
 
-  it("블러셔를 과하게 → 열 있냐는 말", () => {
-    expect(look({ cheek: 240, brow: 30 })).toContain("블러셔 과다");
+  it("손도 안 댄 제품은 말하지 않는다", () => {
+    const untouched: Reading = {
+      sides: [0, 0],
+      off: 1,
+      tone: 0,
+      isTouched: false,
+      depth: 0,
+      spill: 0,
+    };
+    expect(verdictOf(look({ liner: untouched }))).toContain("그대로 나갔다");
   });
 
-  it("아이라인을 한쪽만 → 좌우가 다르다", () => {
-    expect(look({ liner: 60, linerL: 55, linerR: 5, brow: 30 })).toContain("좌우가 다르다");
+  it("빼 달라는 것을 발랐으면 → 그것부터 짚는다", () => {
+    const line = verdictOf(look({ base: reading(1, 1) }, { hasAvoided: true }));
+    expect(line).toContain("빼 달라는 걸");
   });
 
-  it("섀도를 한쪽 눈만 → 한쪽 눈만 출근", () => {
-    expect(look({ eye: 80, eyeL: 78, eyeR: 2, brow: 30 })).toContain("한쪽 눈만");
+  it("한쪽 눈만 했으면 → 한쪽 눈만 출근", () => {
+    const line = verdictOf(look({ eye: reading(1.2, 0.2), brow: reading(1, 1) }));
+    expect(line).toContain("한쪽 눈만 출근");
   });
 
-  it("눈썹을 안 그렸다 → 눈썹이 집에 있다", () => {
-    expect(look({ base: 60, stick: 80 })).toContain("눈썹");
+  it("아이라인 좌우가 다르면 → 좌우가 다르다", () => {
+    const line = verdictOf(look({ liner: reading(1.4, 0.3), brow: reading(1, 1) }));
+    expect(line).toContain("아이라인 좌우");
   });
 
-  it("머리 모양과 렌즈를 다 했다 → 머리 모양의 한 줄", () => {
-    expect(look({ base: 60, brow: 30, stick: 80 }, "bob", true)).toContain("앞머리");
+  it("블러셔가 볼 밖으로 많이 나갔으면 → 열 있냐", () => {
+    const line = verdictOf(look({ cheek: reading(1, 1, 0.5), brow: reading(1, 1) }));
+    expect(line).toContain("열 있냐");
   });
 
-  it("입술에 가장 공들였다 → 립이 다 했다", () => {
-    expect(look({ base: 60, brow: 30, stick: 400, eye: 50, eyeL: 25, eyeR: 25 })).toContain("립이");
+  it("주문받은 눈썹을 안 했으면 → 눈썹이 집에 있다", () => {
+    const readings = { base: reading(1, 1), stick: reading(1, 1), lash: reading(1, 1) };
+    expect(verdictOf(look(readings, { isBrowAsked: true }))).toContain("눈썹이 아직 집에");
   });
 
-  it("왼쪽·오른쪽을 따로 센 값은 전체에 두 번 더하지 않는다", () => {
-    expect(look({ eye: 4, eyeL: 2, eyeR: 2 })).toContain("그대로 나갔다");
-  });
-});
-
-describe("appliedProducts", () => {
-  const products = productsFor([216, 171, 146]);
-  const zones = {
-    skin: [3000, 3000],
-    glow: [3200, 3200],
-    any: [3500, 3500],
-    brow: [40, 40],
-    eye: [120, 120],
-    lineZone: [150, 150],
-    lash: [30, 30],
-    lip: [100, 100],
-  } as const;
-
-  it("자리의 넓이를 양쪽 다 채운 제품만 센다", () => {
-    const covered = { base: [1300, 1250], stick: [70, 65], brow: [5, 5] } as const;
-    expect(appliedProducts(products, covered, zones)).toEqual(["base", "stick"]);
+  it("눈썹을 주문받지 않았으면 → 눈썹 얘기를 하지 않는다", () => {
+    const readings = { base: reading(1, 1), stick: reading(1, 1), lash: reading(1, 1) };
+    expect(verdictOf(look(readings))).not.toContain("눈썹");
   });
 
-  it("한쪽만 바르면 세지 않는다(한쪽 눈, 한쪽 볼)", () => {
-    const covered = { eye: [110, 0], cheek: [600, 10] } as const;
-    expect(appliedProducts(products, covered, zones)).toEqual([]);
+  it("점수가 높으면 → 그 주문의 잘 된 끝", () => {
+    const readings = { base: reading(1, 1), brow: reading(1, 1), stick: reading(1.5, 1.5) };
+    expect(verdictOf(look(readings, { score: 95 }))).toBe("잘 됐다");
   });
 
-  it("칸 수로 보는 제품은 양쪽에 반씩", () => {
-    const covered = { cheek: [215, 212] } as const;
-    expect(appliedProducts(products, covered, zones)).toEqual(["cheek"]);
+  it("무난한 점수면 → 그 주문의 무난한 끝", () => {
+    const readings = { base: reading(1, 1), brow: reading(1, 1), stick: reading(1.5, 1.5) };
+    expect(verdictOf(look(readings, { score: 70 }))).toBe("무난했다");
   });
 
-  it("아무것도 안 발랐으면 비어 있다", () => {
-    expect(appliedProducts(products, {}, zones)).toEqual([]);
+  it("평범하게 끝났으면 → 가장 공들인 곳을 짚는다", () => {
+    const readings = { brow: reading(1, 1), stick: reading(1.8, 1.8), eye: reading(1, 1) };
+    expect(verdictOf(look(readings))).toContain("립이 다 했다");
   });
 });

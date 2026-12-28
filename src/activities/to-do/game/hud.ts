@@ -28,7 +28,7 @@ export class Hud {
   private chip: HTMLElement | null = null;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
-    this.frame = new GameFrame(parent, "밀어서 받아치세요.", isMuted, on);
+    this.frame = new GameFrame(parent, "밀어서 받아쳐요", isMuted, on);
     const { pill, root } = this.frame;
     this.counter = document.createElement("div");
     style(this.counter, { display: "flex", alignItems: "center", gap: "5px" });

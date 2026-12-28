@@ -157,7 +157,7 @@ export class Bubbles implements Thing {
         }
         pI.copy(b.v).multiplyScalar(radius);
         fx.burst(pI, 5, 5);
-        hud.sayOnce("bubble", "비눗방울 — 먹으면 빨라지고, 잇달아 터뜨릴수록 높이 튀어요");
+        hud.sayOnce("bubble", "비눗방울을 먹으면 빨라져요. 이어 터뜨리면 더 높이 튀어요");
       }
       // 터진 방울은 다시 생길 때까지 거의 0 크기로 숨기고, 있는 방울은 살짝 일렁인다
       const wobblePhase = time * 2.3 + b.ph,

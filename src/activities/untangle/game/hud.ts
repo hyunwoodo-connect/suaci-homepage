@@ -3,7 +3,7 @@ import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-// 꼬인 하루의 화면 표시: 공용 틀(GameFrame)에 정리한 줄의 칸, 처음에 보여 주는 손짓(끌기·돌리기), 떠오르는 한마디를 더한다
+// 꼬인 하루의 화면 표시: 공용 틀(GameFrame)에 푼 줄의 칸, 처음에 보여 주는 손짓(끌기·돌리기), 떠오르는 한마디를 더한다
 
 // 검지를 편 손
 const HAND_ICON =
@@ -76,7 +76,7 @@ export class Hud {
     this.setDone(0);
   }
 
-  /** 정리한 줄의 수 — 새로 채워진 칸이 톡 튄다 */
+  /** 푼 줄의 수 — 새로 채워진 칸이 톡 튄다 */
   setDone(count: number) {
     const isMore = count > this.done;
     this.done = count;
@@ -85,7 +85,7 @@ export class Hud {
     this.slots.forEach((slot, i) => {
       slot.style.background = i < count ? INK : "transparent";
     });
-    const spoken = `정리한 줄 ${this.slots.length}개 가운데 ${count}개`;
+    const spoken = `푼 줄 ${this.slots.length}개 가운데 ${count}개`;
     this.slotRow.setAttribute("aria-label", spoken);
     const newest = this.slots[count - 1];
     if (!isMore || !newest || REDUCED_MOTION) return;

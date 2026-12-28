@@ -13,6 +13,6 @@ describe("farewell", () => {
   });
 
   it("오래 걸렸으면 녹았다", () => {
-    expect(farewell({ seconds: 130, spilled: 3, best: 2 })).toBe("조금 녹았지만 괜찮아");
+    expect(farewell({ seconds: 130, spilled: 3, best: 2 })).toBe("좀 녹았는데 그게 또 맛이지");
   });
 });
