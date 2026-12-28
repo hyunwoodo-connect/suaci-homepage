@@ -36,8 +36,13 @@ export interface RefreshApi {
   me(): Promise<MeRefresh>;
   /** 판을 연다 → 판 id. 서버가 이때부터 시간을 잰다 */
   startPlay(target: PlayTarget, asMember: boolean): Promise<string>;
-  /** 깼다고 알린다(게임이 잰 초) → 오늘 첫 판이면 보상 */
-  clearPlay(playId: string, seconds: number, asMember: boolean): Promise<ClearedPlay>;
+  /** 깼다고 알린다(게임이 잰 초와, 점수로 겨루는 게임이면 점수) → 오늘 첫 판이면 보상 */
+  clearPlay(
+    playId: string,
+    seconds: number,
+    asMember: boolean,
+    score?: number,
+  ): Promise<ClearedPlay>;
   /** 이 기기가 손님으로 받아 둔 것을 내 계정으로 옮긴다(옮길 것이 없으면 0) */
   claim(): Promise<ClaimedPlays>;
   /** 지금 차림을 계정에 남긴다(랭킹에 이 차림으로 보인다) */
@@ -77,9 +82,9 @@ export function createRefreshApi(baseUrl: string): RefreshApi {
           });
       return body.data.playId;
     },
-    async clearPlay(playId, seconds, asMember) {
+    async clearPlay(playId, seconds, asMember, score) {
       const id = encodeURIComponent(playId);
-      const opts = { ...post, body: { seconds } };
+      const opts = { ...post, body: { seconds, score } };
       const body = asMember
         ? await authedRequest<Envelope<ClearedPlay>>(`/plays/${id}/clear`, opts)
         : await request<Envelope<ClearedPlay>>(`/guest/plays/${id}/clear`, {
