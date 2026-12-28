@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { STAR_LINE_GOAL } from "../goal";
+
 import type { Round } from "./round";
 import {
   BRIGHT_STREAK,
@@ -58,6 +60,12 @@ function roundAt(stage: number, seed = 4): { round: Round; now: number } {
   for (let i = 0; i < stage; i += 1) now = finishSky(round, now);
   return { round, now };
 }
+
+describe("목표", () => {
+  it("목록에 보이는 별자리 수와 판의 틀 수가 같다", () => {
+    expect(STAR_LINE_GOAL.count).toBe(GOAL);
+  });
+});
 
 describe("round: 잇기", () => {
   it("첫 별을 누른다 → 그 별이 켜지고 손끝이 걸린다", () => {

@@ -5,13 +5,13 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import {
   BLUSH,
-  CLOUD,
-  CLOUD_SHADE,
   COMET,
   EYE,
   LINE,
   PLANE_BODY,
   PLANE_LIGHT,
+  PLANE_LIGHT_OFF,
+  PLANE_WING,
   RUBBER,
   SPARK,
   STAR_IDLE,
@@ -22,10 +22,11 @@ import type { Round } from "./round";
 import { COMET_MS, cometAt, isBright, isStunned, litStars, targetStar, tipStar } from "./round";
 import type { Sky } from "./sky";
 import { cloudAt, planeAt, starAt } from "./sky";
+import { disposeModel, fitModel, glowModel } from "./models";
 import { Solid, drawTexture, toyMaterial } from "./solid";
 import { buildToy } from "./toys";
 import type { Fit, Point } from "./view";
-import { toScreen } from "./view";
+import { gap, toScreen } from "./view";
 
 // 하늘에 뜬 것들: 눈 달린 통통한 별, 이은 선, 손끝에서 늘어나는 선, 비행기, 구름, 별똥별, 다 그린 별자리의 장난감.
 // 모두 카메라에 매단 겹(stage.sky)에 화면의 px 자리로 놓는다. 판정(round)이 말한 자리와 상태를 그대로 그릴 뿐 스스로 정하지 않는다
@@ -48,6 +49,9 @@ const STAR_SIZE = 0.082,
   RUBBER_THICK = 0.009,
   PLANE_SIZE = 0.075,
   COMET_SIZE = 0.05;
+/** 구름고래: 가리는 폭(구름 반지름의 배)과 옆을 보게 돌린 각 */
+const CLOUD_SPAN = 2,
+  WHALE_TURN = Math.PI / 2;
 /** 한 번에 뜨는 별·선·비행기·구름의 최대 수 */
 const STARS = 9,
   LINES = 12,
@@ -55,6 +59,8 @@ const STARS = 9,
   CLOUDS = 2;
 /** 가루의 수와 사는 시간(초) */
 const SPARKS = 72,
+  SPARK_TRIPLES = SPARKS * 3,
+  SPARK_PAIRS = SPARKS * 2,
   SPARK_SECONDS = 0.6;
 /** 다 그린 별자리: 장난감이 떠오르는 시간 · 제자리에 머무는 시간 · 윗줄로 날아가는 빠르기 */
 const TOY_POP = 0.32,
@@ -87,7 +93,7 @@ export class Heavens {
   private readonly grown: number[] = [];
   private readonly rubber: THREE.Mesh;
   private readonly planes: PlaneToy[] = [];
-  private readonly clouds: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
+  private readonly clouds: THREE.Group[] = [];
   private readonly comet: THREE.Group;
   private readonly cometLook: THREE.Material[] = [];
   private readonly sparks: Sparks;
@@ -125,14 +131,21 @@ export class Heavens {
       this.planes.push(plane);
       this.root.add(plane.root);
     }
-    for (let i = 0; i < CLOUDS; i += 1) {
-      const cloud = buildCloud();
-      this.clouds.push(cloud);
-      this.root.add(cloud);
-    }
     this.comet = this.buildComet();
     this.sparks = new Sparks();
     this.root.add(this.comet, this.sparks.points);
+  }
+
+  /** 받은 구름고래 모델로 구름을 만든다(같은 모델을 나눠 쓴다) */
+  useCloud(scene: THREE.Object3D) {
+    const first = fitModel(scene, 1, "center");
+    glowModel(first, 0.35);
+    for (let i = 0; i < CLOUDS; i += 1) {
+      const cloud = i === 0 ? first : first.clone();
+      cloud.visible = false;
+      this.clouds.push(cloud);
+      this.root.add(cloud);
+    }
   }
 
   /** 새 별자리가 떴다 */
@@ -144,7 +157,8 @@ export class Heavens {
   /** 별 하나가 이어졌다: 통 튀고 가루가 난다 */
   pop(star: number, at: Point, power: number) {
     this.stars[star]?.pop();
-    this.sparks.burst(at, 6 + power * 2, this.width, this.height);
+    const count = 6 + power * 2;
+    this.sparks.burst(at, count, this.width, this.height);
   }
 
   /** 손을 놓쳤다: 별들이 움찔한다 */
@@ -211,10 +225,7 @@ export class Heavens {
     this.clear();
     for (const star of this.stars) star.dispose();
     for (const plane of this.planes) plane.dispose();
-    for (const cloud of this.clouds) {
-      cloud.geometry.dispose();
-      cloud.material.dispose();
-    }
+    for (const cloud of this.clouds) disposeModel(cloud);
     this.sparks.dispose();
     const shapes = [this.starShape, this.faceShape, this.rodShape, this.haloShape];
     for (const shape of shapes) shape.dispose();
@@ -223,13 +234,15 @@ export class Heavens {
     for (const look of [...looks, ...this.cometLook]) look.dispose();
   }
 
-  /* ─── 내부 ─────────────────────────── */
+  /* ---- 안쪽 ---- */
 
   private width = 1;
   private height = 1;
 
   private place(at: Point, depth: number, out: THREE.Vector3): THREE.Vector3 {
-    return out.set(at.x - this.width / 2, this.height / 2 - at.y, depth);
+    const right = at.x - this.width / 2,
+      up = this.height / 2 - at.y;
+    return out.set(right, up, depth);
   }
 
   private showStars({ round, now, fit }: HeavensFrame, isLive: boolean) {
@@ -243,7 +256,8 @@ export class Heavens {
       const isShown = isLive && i < sky.stars.length;
       star.root.visible = isShown;
       if (!isShown) return;
-      const at = toScreen(fit, starAt(sky, i, now));
+      const spot = starAt(sky, i, now),
+        at = toScreen(fit, spot);
       this.place(at, DEPTH.star, star.root.position);
       const born = (this.sinceSky - i * 0.05) / 0.28,
         mood: StarMood = lit[i] ? "lit" : i === target ? "next" : "idle";
@@ -269,8 +283,11 @@ export class Heavens {
       this.grown[i] = isDrawn ? this.grown[i] + (goal - this.grown[i]) * ease(22, dt) : 0;
       line.visible = isDrawn;
       if (!isDrawn) return;
-      const a = toScreen(fit, starAt(sky, sky.path[i], now)),
-        b = toScreen(fit, starAt(sky, sky.path[i + 1], now)),
+      const next = i + 1,
+        start = starAt(sky, sky.path[i], now),
+        far = starAt(sky, sky.path[next], now),
+        a = toScreen(fit, start),
+        b = toScreen(fit, far),
         t = this.grown[i],
         end = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
       this.stretch(line, a, end, thick, DEPTH.line);
@@ -279,8 +296,10 @@ export class Heavens {
       isPulling = isLive && round.isHeld && finger !== null && tip !== null;
     this.rubber.visible = isPulling;
     if (!isPulling || !finger || tip === null) return;
-    const from = toScreen(fit, starAt(sky, tip, now));
-    this.stretch(this.rubber, from, finger, fit.unit * RUBBER_THICK, DEPTH.line);
+    const spot = starAt(sky, tip, now),
+      from = toScreen(fit, spot),
+      pull = fit.unit * RUBBER_THICK;
+    this.stretch(this.rubber, from, finger, pull, DEPTH.line);
   }
 
   // 막대 하나를 두 점 사이에 놓는다
@@ -288,10 +307,13 @@ export class Heavens {
     this.place(a, depth, this.from);
     this.place(b, depth, this.to);
     const length = this.from.distanceTo(this.to),
-      angle = Math.atan2(this.to.y - this.from.y, this.to.x - this.from.x);
+      dy = this.to.y - this.from.y,
+      dx = this.to.x - this.from.x,
+      angle = Math.atan2(dy, dx),
+      tall = Math.max(length, 0.001);
     rod.position.lerpVectors(this.from, this.to, 0.5);
     rod.rotation.z = angle - Math.PI / 2;
-    rod.scale.set(thick, Math.max(length, 0.001), thick);
+    rod.scale.set(thick, tall, thick);
   }
 
   // 비행기·구름·별똥별
@@ -302,29 +324,39 @@ export class Heavens {
         isShown = isLive && flight !== undefined;
       plane.root.visible = isShown;
       if (!isShown) return;
-      const at = toScreen(fit, planeAt(flight, now));
+      const spot = planeAt(flight, now),
+        at = toScreen(fit, spot);
       this.place(at, DEPTH.plane, plane.root.position);
-      const heading = Math.atan2(flight.from.y - flight.to.y, flight.to.x - flight.from.x);
-      plane.show(heading, fit.unit * PLANE_SIZE, this.time);
+      const heading = headingOf(flight.from, flight.to),
+        size = fit.unit * PLANE_SIZE;
+      plane.show(heading, size, this.time);
     });
     this.clouds.forEach((cloud, i) => {
       const drift = sky.clouds[i],
         isShown = isLive && drift !== undefined;
       cloud.visible = isShown;
       if (!isShown) return;
-      const at = toScreen(fit, cloudAt(drift, sky.arena, now)),
-        bob = Math.sin(this.time * 1.3 + i) * 0.03;
+      const spot = cloudAt(drift, sky.arena, now),
+        at = toScreen(fit, spot),
+        phase = this.time * 1.3 + i,
+        facing = WHALE_TURN * drift.dir,
+        size = drift.rx * fit.unit * CLOUD_SPAN,
+        bob = Math.sin(phase) * 0.08;
       this.place(at, DEPTH.cloud, cloud.position);
-      cloud.scale.set(drift.rx * fit.unit, drift.ry * fit.unit * (1 + bob), drift.ry * fit.unit);
+      // 고래는 가는 쪽을 보고 헤엄친다
+      cloud.rotation.set(0.15, facing, bob);
+      cloud.scale.setScalar(size);
     });
     const flying = isLive ? cometAt(round, now) : null,
       comet = round.comet;
     this.comet.visible = flying !== null;
     if (!flying || !comet) return;
     const at = toScreen(fit, flying),
-      heading = Math.atan2(comet.from.y - comet.to.y, comet.to.x - comet.from.x),
+      heading = headingOf(comet.from, comet.to),
       age = (now - comet.bornAt) / COMET_MS,
-      fade = Math.min(1, age * 6, (1 - age) * 6),
+      fadeIn = age * 6,
+      fadeOut = (1 - age) * 6,
+      fade = Math.min(1, fadeIn, fadeOut),
       size = fit.unit * COMET_SIZE * (0.6 + 0.4 * fade);
     this.place(at, DEPTH.comet, this.comet.position);
     this.comet.rotation.z = heading;
@@ -348,6 +380,13 @@ export class Heavens {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 하늘에서 from → to 로 가는 방향(화면은 y 가 아래로 자라므로 뒤집는다)
+function headingOf(from: Point, to: Point): number {
+  const up = from.y - to.y,
+    right = to.x - from.x;
+  return Math.atan2(up, right);
+}
 
 type StarMood = "idle" | "next" | "lit";
 
@@ -412,14 +451,20 @@ class StarToy {
     const goal = isLit ? 1 : 0;
     this.glow += (goal - this.glow) * 0.25;
     // 숨 쉬는 별: 이을 별만 크게 부풀었다 준다
-    const breath = isNext ? 0.16 * Math.sin(time * 5.2) + 0.12 : 0,
+    const beat = time * 5.2,
+      breath = isNext ? 0.16 * Math.sin(beat) + 0.12 : 0,
+      shakePhase = time * 40,
+      springPhase = this.bounce * Math.PI,
+      swayPhase = time * 1.4,
+      cock = isTip ? 0.1 : 0,
       base = isLit ? 1 : isNext ? 1 : 0.74,
       bright = isLit && isBright ? 0.16 : 0,
-      shiver = Math.sin(time * 40) * 0.08 * flinch,
-      spring = Math.sin(this.bounce * Math.PI) * 0.55,
+      shiver = Math.sin(shakePhase) * 0.08 * flinch,
+      spring = Math.sin(springPhase) * 0.55,
       scale = size * (base + breath + bright + spring) * easeOutBack(born);
-    this.root.scale.setScalar(Math.max(scale, 0.0001));
-    this.root.rotation.z = Math.sin(time * 1.4) * 0.12 + shiver + (isTip ? 0.1 : 0);
+    const shown = Math.max(scale, 0.0001);
+    this.root.scale.setScalar(shown);
+    this.root.rotation.z = Math.sin(swayPhase) * 0.12 + shiver + cock;
     const { material } = this.body,
       tint = isLit ? LIT_COLOR : isNext ? NEXT_COLOR : IDLE_COLOR;
     material.color.lerp(tint, 0.3);
@@ -428,7 +473,7 @@ class StarToy {
     // 이은 별은 눈을 가늘게 뜨고 웃는다
     this.face.scale.y = 1 - 0.6 * this.glow;
     this.halo.visible = isNext || (isLit && isBright);
-    const pulse = isNext ? 2.3 + 0.5 * Math.sin(time * 5.2) : 2;
+    const pulse = isNext ? 2.3 + 0.5 * Math.sin(beat) : 2;
     this.halo.scale.setScalar(pulse);
     this.halo.material.opacity = isNext ? 0.75 : 0.45;
   }
@@ -446,31 +491,44 @@ class PlaneToy {
   private readonly light: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
   constructor() {
+    // 옆에서 본 통통한 비행기(+x 로 난다): 몸·날개·꼬리, 앞에 눈
     const solid = new Solid();
-    solid.ball(0.5, PLANE_BODY, { size: [2.1, 0.62, 0.62] });
-    solid.box([0.5, 2.5, 0.12], PLANE_BODY, { at: [0.1, 0, 0] }, 0.05);
-    solid.box([0.3, 1, 0.1], PLANE_BODY, { at: [-0.85, 0, 0] }, 0.04);
-    solid.box([0.36, 0.1, 0.5], PLANE_BODY, { at: [-0.85, 0, 0.26] }, 0.04);
-    solid.ball(0.09, EYE, { at: [0.72, 0.15, 0.24] });
-    solid.ball(0.09, EYE, { at: [0.72, -0.15, 0.24] });
+    solid.ball(0.5, PLANE_BODY, { size: [2.2, 0.8, 0.7] });
+    solid.ball(0.3, PLANE_WING, {
+      at: [-0.05, -0.12, 0.3],
+      size: [1.5, 0.35, 1.3],
+      turn: [0.5, 0, 0],
+    });
+    solid.box([0.34, 0.6, 0.1], PLANE_WING, { at: [-0.92, 0.3, 0], turn: [0, 0, 0.5] }, 0.05);
+    solid.ball(0.11, EYE, { at: [0.72, 0.1, 0.27], size: [1, 1.2, 0.5] });
+    solid.ball(0.04, "#ffffff", { at: [0.75, 0.15, 0.31] });
     const gloss = toyMaterial(0.4);
     gloss.emissive = new THREE.Color("#30364a");
     this.body = solid.mesh(gloss);
     this.body.castShadow = false;
-    const bulb = new THREE.SphereGeometry(0.42, 12, 8),
+    const bulb = new THREE.SphereGeometry(0.3, 12, 8),
       glow = new THREE.MeshBasicMaterial({ color: PLANE_LIGHT });
     this.light = new THREE.Mesh(bulb, glow);
-    this.light.position.set(-0.1, 0, 0.5);
+    this.light.position.set(-0.1, 0.5, 0.1);
     this.root.add(this.body, this.light);
   }
 
   show(heading: number, size: number, time: number) {
-    this.root.rotation.z = heading;
-    this.root.scale.setScalar(size);
+    // 왼쪽으로 날 때는 뒤집어 놓고, 길이 기운 만큼만 고개를 든다
+    const isLeftward = Math.cos(heading) < 0,
+      rise = Math.sin(heading),
+      // 가파르게 나는 길이어도 고개는 조금만 든다
+      climb = THREE.MathUtils.clamp(rise, -0.45, 0.45),
+      facing = isLeftward ? -size : size,
+      blink = time * 9;
+    this.root.rotation.z = isLeftward ? -climb : climb;
+    this.root.scale.set(facing, size, size);
     // 불빛이 깜빡인다 — 별은 숨을 쉬고 비행기는 깜빡인다
-    const isOn = Math.sin(time * 9) > -0.2;
-    this.light.scale.setScalar(isOn ? 1.25 : 0.6);
-    this.light.material.color.set(isOn ? PLANE_LIGHT : "#8a2f3a");
+    const isOn = Math.sin(blink) > -0.2,
+      glow = isOn ? 1.25 : 0.6,
+      tint = isOn ? PLANE_LIGHT : PLANE_LIGHT_OFF;
+    this.light.scale.setScalar(glow);
+    this.light.material.color.set(tint);
   }
 
   dispose() {
@@ -516,7 +574,9 @@ class Badge {
       bottom = Math.max(...ys);
     this.center = { x: (left + right) / 2, y: (top + bottom) / 2 };
     this.at = { ...this.center };
-    this.span = Math.max(right - left, bottom - top);
+    const wide = right - left,
+      tall = bottom - top;
+    this.span = Math.max(wide, tall);
     const local = points.map((point) => ({
       x: point.x - this.center.x,
       y: this.center.y - point.y,
@@ -525,17 +585,22 @@ class Badge {
       const a = local[sky.path[i - 1]],
         b = local[sky.path[i]],
         rod = new THREE.Mesh(kit.rod, kit.line),
-        length = Math.hypot(b.x - a.x, b.y - a.y),
+        length = gap(a, b),
+        midX = (a.x + b.x) / 2,
+        midY = (a.y + b.y) / 2,
+        dy = b.y - a.y,
+        dx = b.x - a.x,
         thick = unit * LINE_THICK;
-      rod.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, DEPTH.line);
-      rod.rotation.z = Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2;
+      rod.position.set(midX, midY, DEPTH.line);
+      rod.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
       rod.scale.set(thick, length, thick);
       this.root.add(rod);
     }
+    const dotSize = unit * STAR_SIZE * 0.62;
     for (const point of local) {
       const dot = new THREE.Mesh(kit.dot, kit.dotLook);
       dot.position.set(point.x, point.y, 0);
-      dot.scale.setScalar(unit * STAR_SIZE * 0.62);
+      dot.scale.setScalar(dotSize);
       this.root.add(dot);
     }
     this.toy = buildToy(sky.shape.id);
@@ -545,10 +610,15 @@ class Badge {
 
   update(dt: number, width: number, height: number, fit: Fit, isEnding: boolean) {
     this.age += dt;
-    const popped = Math.min(1, this.age / TOY_POP),
-      wobble = Math.sin(this.age * 2.2 + this.slot) * 0.12;
-    this.toy.scale.setScalar(this.span * 0.52 * easeOutBack(popped));
-    this.toy.rotation.set(0.1, wobble * 2.2, wobble * 0.5);
+    const grown = this.age / TOY_POP,
+      popped = Math.min(1, grown),
+      phase = this.age * 2.2 + this.slot,
+      size = this.span * 0.52 * easeOutBack(popped),
+      wobble = Math.sin(phase) * 0.12,
+      yaw = wobble * 2.2,
+      roll = wobble * 0.5;
+    this.toy.scale.setScalar(size);
+    this.toy.rotation.set(0.1, yaw, roll);
     const isHome = this.age > BADGE_HOLD || isEnding;
     const home = isEnding ? endSlot(this.slot, width, height) : rowSlot(this.slot, width, fit);
     const goal = isHome ? home : { ...this.center, size: this.span },
@@ -556,7 +626,9 @@ class Badge {
     this.at.x += (goal.x - this.at.x) * rate;
     this.at.y += (goal.y - this.at.y) * rate;
     this.scale += (goal.size / this.span - this.scale) * rate;
-    this.root.position.set(this.at.x - width / 2, height / 2 - this.at.y, DEPTH.toy);
+    const right = this.at.x - width / 2,
+      up = height / 2 - this.at.y;
+    this.root.position.set(right, up, DEPTH.toy);
     this.root.scale.setScalar(this.scale);
   }
 
@@ -570,9 +642,9 @@ class Badge {
 // 가루: 별을 이을 때 튀는 작은 빛
 class Sparks {
   readonly points: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
-  private readonly spots = new Float32Array(SPARKS * 3);
-  private readonly tints = new Float32Array(SPARKS * 3);
-  private readonly speeds = new Float32Array(SPARKS * 2);
+  private readonly spots = new Float32Array(SPARK_TRIPLES);
+  private readonly tints = new Float32Array(SPARK_TRIPLES);
+  private readonly speeds = new Float32Array(SPARK_PAIRS);
   private readonly lives = new Float32Array(SPARKS);
   private next = 0;
 
@@ -602,11 +674,18 @@ class Sparks {
       this.next = (this.next + 1) % SPARKS;
       const angle = Math.random() * Math.PI * 2,
         speed = 60 + Math.random() * 190;
-      this.spots.set([at.x - width / 2, height / 2 - at.y, DEPTH.spark], slot * 3);
-      this.speeds.set([Math.cos(angle) * speed, Math.sin(angle) * speed], slot * 2);
+      const right = at.x - width / 2,
+        up = height / 2 - at.y,
+        triple = slot * 3,
+        pair = slot * 2,
+        color = SPARK[i % SPARK.length];
+      this.spots.set([right, up, DEPTH.spark], triple);
+      const vx = Math.cos(angle) * speed,
+        vy = Math.sin(angle) * speed;
+      this.speeds.set([vx, vy], pair);
       this.lives[slot] = SPARK_SECONDS * (0.6 + Math.random() * 0.4);
-      tint.set(SPARK[i % SPARK.length]);
-      this.tints.set([tint.r, tint.g, tint.b], slot * 3);
+      tint.set(color);
+      this.tints.set([tint.r, tint.g, tint.b], triple);
     }
     this.points.geometry.attributes.color.needsUpdate = true;
   }
@@ -638,10 +717,12 @@ class Sparks {
 
 // 윗줄의 칸(HUD 아래 한 줄): 다 그린 별자리가 작게 모인다
 function rowSlot(slot: number, width: number, fit: Fit): { x: number; y: number; size: number } {
-  const room = Math.min(width - 36, 400),
+  const inner = width - 36,
+    room = Math.min(inner, 400),
     pitch = room / SLOTS,
     start = (width - room) / 2,
-    y = Math.max(72, fit.top - 30);
+    above = fit.top - 30,
+    y = Math.max(72, above);
   return { x: start + pitch * (slot + 0.5), y, size: pitch * 0.72 };
 }
 
@@ -652,8 +733,9 @@ function endSlot(
   height: number,
 ): { x: number; y: number; size: number } {
   const column = slot % 4,
-    row = Math.floor(slot / 4),
-    room = Math.min(width * 0.9, height * 0.9),
+    row = slot < 4 ? 0 : 1,
+    shorter = Math.min(width, height),
+    room = shorter * 0.9,
     pitch = room / 4,
     start = (width - room) / 2;
   return {
@@ -670,7 +752,9 @@ function buildStarShape(): THREE.BufferGeometry {
   for (let i = 0; i < 10; i += 1) {
     const angle = Math.PI / 2 + (i * Math.PI) / 5,
       radius = i % 2 === 0 ? 1 : 0.56;
-    points.push({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+    const x = Math.cos(angle) * radius,
+      y = Math.sin(angle) * radius;
+    points.push({ x, y });
   }
   // 꼭짓점을 지나지 않고 변의 가운데에서 가운데로 굽혀 잇는다 — 끝이 뾰족하지 않다
   const middle = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -678,7 +762,8 @@ function buildStarShape(): THREE.BufferGeometry {
   outline.moveTo(first.x, first.y);
   for (let i = 0; i < 10; i += 1) {
     const corner = points[i],
-      next = middle(corner, points[(i + 1) % 10]);
+      after = points[(i + 1) % 10],
+      next = middle(corner, after);
     outline.quadraticCurveTo(corner.x, corner.y, next.x, next.y);
   }
   const geometry = new THREE.ExtrudeGeometry(outline, {
@@ -697,36 +782,18 @@ function buildStarShape(): THREE.BufferGeometry {
 function buildStarFace(): THREE.BufferGeometry {
   const solid = new Solid();
   for (const side of [-1, 1]) {
-    solid.ball(0.13, EYE, { at: [side * 0.27, 0.02, 0.33], size: [1, 1.25, 0.5] });
-    solid.ball(0.045, "#ffffff", { at: [side * 0.27 + 0.04, 0.08, 0.39] });
-    solid.ball(0.1, BLUSH, { at: [side * 0.5, -0.16, 0.3], size: [1, 0.6, 0.3] });
+    const eyeX = side * 0.27,
+      glintX = eyeX + 0.04,
+      cheekX = side * 0.5;
+    solid.ball(0.13, EYE, { at: [eyeX, 0.02, 0.33], size: [1, 1.25, 0.5] });
+    solid.ball(0.045, "#ffffff", { at: [glintX, 0.08, 0.39] });
+    solid.ball(0.1, BLUSH, { at: [cheekX, -0.16, 0.3], size: [1, 0.6, 0.3] });
   }
-  const mesh = solid.mesh(new THREE.MeshBasicMaterial()),
+  const plain = new THREE.MeshBasicMaterial(),
+    mesh = solid.mesh(plain),
     { geometry } = mesh;
   mesh.material.dispose();
   return geometry;
-}
-
-// 구름: 뭉게뭉게 붙은 공들과 감은 눈(가로세로 반지름 1)
-function buildCloud(): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
-  const solid = new Solid();
-  const puffs: readonly (readonly [number, number, number])[] = [
-    [-0.55, -0.15, 0.55],
-    [-0.15, 0.25, 0.7],
-    [0.35, 0.15, 0.62],
-    [0.65, -0.2, 0.45],
-    [0.05, -0.3, 0.6],
-  ];
-  for (const [x, y, radius] of puffs) solid.ball(radius, CLOUD, { at: [x, y, 0] });
-  solid.ball(0.4, CLOUD_SHADE, { at: [-0.3, -0.55, -0.2], size: [2.2, 0.5, 1] });
-  solid.box([0.22, 0.05, 0.05], EYE, { at: [-0.2, 0, 0.66], turn: [0, 0, 0.2] }, 0.02);
-  solid.box([0.22, 0.05, 0.05], EYE, { at: [0.25, 0, 0.62], turn: [0, 0, -0.2] }, 0.02);
-  const soft = toyMaterial(0.8);
-  soft.emissive = new THREE.Color("#3a3d55");
-  const mesh = solid.mesh(soft);
-  mesh.castShadow = false;
-  mesh.receiveShadow = false;
-  return mesh;
 }
 
 // 별의 둘레에 번지는 빛: 가운데가 밝고 가장자리로 사라진다

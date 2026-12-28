@@ -5,15 +5,11 @@ import {
   CITY,
   CITY_FAR,
   CUSHION,
-  EYE,
   FLOOR,
-  LAMP,
   LAMP_GLOW,
   LEAF,
   MAT,
   MAT_STRIPE,
-  MOON,
-  MOON_SHADE,
   TANGERINE,
   WALL,
   WALL_CAP,
@@ -21,6 +17,7 @@ import {
 } from "./palette";
 import type { Rng } from "./rng";
 import { seeded } from "./rng";
+import { disposeModel, fitModel, glowModel } from "./models";
 import { Solid, toyMaterial } from "./solid";
 
 // 무대: 퇴근한 밤의 옥상. 초록 바닥에 돗자리 한 장, 난간 너머로 불 켜진 건물들과 졸린 달.
@@ -32,11 +29,19 @@ export const WALL_Z = -2.6,
 /** 돗자리의 가운데(사람이 앉는 자리) */
 export const MAT_AT = new THREE.Vector3(0, 0, 0.35);
 
+/** 달: 크기(m)·자리(화면의 오른쪽 위 구석에 걸린다)·돌린 각 */
+const MOON_SIZE = 1.9,
+  MOON_AT = new THREE.Vector3(3.56, 13.9, -15.4),
+  MOON_TURN = -Math.PI / 2;
+/** 천문대: 크기(m)·자리(건너편 옥상)·돌린 각 */
+const DOME_SIZE = 2.1,
+  DOME_AT = new THREE.Vector3(3.3, 0.5, -9.3),
+  DOME_TURN = 0;
 /** 뒤의 잔별 수 */
 const DUST = 140;
 /** 건물 줄: 깊이·좌우로 뻗는 거리·지붕 높이의 범위·색 */
 const CITY_ROWS = [
-  { z: -16, reach: 9, low: 1.4, high: 3.3, color: CITY_FAR },
+  { z: -16, reach: 9, low: 1, high: 2.3, color: CITY_FAR },
   { z: -10, reach: 6, low: 0.3, high: 1.7, color: CITY },
 ] as const;
 
@@ -45,8 +50,9 @@ type Part = THREE.Mesh<THREE.BufferGeometry, THREE.Material> | THREE.Points;
 /** 옥상 */
 export class Roof {
   readonly root = new THREE.Group();
-  private readonly glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly parts: Part[];
+  private readonly models: THREE.Group[] = [];
+  private moon: THREE.Group | null = null;
   private time = 0;
 
   constructor() {
@@ -55,34 +61,44 @@ export class Roof {
       props = buildProps(),
       city = buildCity(rng),
       windows = buildWindows(rng),
-      moon = buildMoon(),
       dust = buildDust(rng);
     floor.castShadow = false;
-    for (const far of [city, moon]) {
-      far.castShadow = false;
-      far.receiveShadow = false;
-    }
-    const glowShape = new THREE.SphereGeometry(0.085, 14, 10),
-      glowLook = new THREE.MeshBasicMaterial({ color: LAMP_GLOW });
-    this.glow = new THREE.Mesh(glowShape, glowLook);
-    this.glow.position.set(1.3, WALL_TOP + 0.2, WALL_Z);
+    city.castShadow = false;
+    city.receiveShadow = false;
+    // 돗자리 둘레의 따뜻한 빛(휴대폰 불빛쯤)
     const warm = new THREE.PointLight(LAMP_GLOW, 2.2, 5, 1.6);
     warm.position.set(0.9, 0.9, -1.2);
-    this.parts = [floor, props, city, windows, moon, dust, this.glow];
+    this.parts = [floor, props, city, windows, dust];
     this.root.add(...this.parts, warm);
   }
 
-  /** 한 프레임: 초롱불이 살짝 일렁인다 */
+  /** 받은 모델을 놓는다: 달에서 자는 토끼는 하늘 높이, 천문대는 건너편 옥상에 */
+  place(key: "moon" | "dome", scene: THREE.Object3D) {
+    const size = key === "moon" ? MOON_SIZE : DOME_SIZE,
+      anchor = key === "moon" ? "center" : "bottom",
+      model = fitModel(scene, size, anchor),
+      glow = key === "moon" ? 0.6 : 0.3,
+      at = key === "moon" ? MOON_AT : DOME_AT;
+    glowModel(model, glow);
+    model.position.copy(at);
+    model.rotation.y = key === "moon" ? MOON_TURN : DOME_TURN;
+    if (key === "moon") this.moon = model;
+    this.models.push(model);
+    this.root.add(model);
+  }
+
+  /** 한 프레임: 달이 숨 쉬듯 까딱인다 */
   update(dt: number) {
     this.time += dt;
-    const phase = this.time * 5.3,
-      flicker = 1 + Math.sin(phase) * 0.06;
-    this.glow.scale.setScalar(flicker);
+    if (!this.moon) return;
+    const sway = this.time * 0.9;
+    this.moon.rotation.z = Math.sin(sway) * 0.07;
   }
 
   /** 치운다 */
   dispose() {
     this.root.removeFromParent();
+    for (const model of this.models) disposeModel(model);
     for (const part of this.parts) {
       part.geometry.dispose();
       const { material } = part;
@@ -105,7 +121,7 @@ function buildFloor(): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
   return solid.mesh(matte);
 }
 
-// 돗자리·방석·귤 그릇·초롱
+// 돗자리·방석·귤 그릇
 function buildProps(): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
   const solid = new Solid();
   const { x, z } = MAT_AT;
@@ -132,11 +148,6 @@ function buildProps(): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
     solid.ball(0.062, TANGERINE, { at: [fruitX, y, fruitZ] });
   }
   solid.ball(0.02, LEAF, { at: [bowlX, 0.295, bowlZ] });
-  // 난간 위의 초롱: 받침과 지붕(불빛은 따로 빛난다)
-  const base = WALL_TOP + 0.09,
-    hat = WALL_TOP + 0.33;
-  solid.tube(0.07, 0.09, 0.05, LAMP, { at: [1.3, base, WALL_Z] });
-  solid.tube(0.03, 0.1, 0.07, LAMP, { at: [1.3, hat, WALL_Z] });
   const gloss = toyMaterial(0.45);
   return solid.mesh(gloss);
 }
@@ -154,6 +165,10 @@ function buildCity(rng: Rng): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
       solid.box([width, height, 1.2], row.color, { at: [center, middle, row.z] }, 0.06);
       x += width + 0.12;
     }
+  // 천문대가 올라앉은 옥상
+  const roofTop = DOME_AT.y,
+    roofMiddle = roofTop - 4;
+  solid.box([3.4, 8, 1.6], CITY, { at: [DOME_AT.x, roofMiddle, DOME_AT.z] }, 0.06);
   const matte = toyMaterial(0.85);
   return solid.mesh(matte);
 }
@@ -175,25 +190,10 @@ function buildWindows(rng: Rng): THREE.Mesh<THREE.BufferGeometry, THREE.Material
   return mesh;
 }
 
-// 졸린 달: 건물 머리 위에 낮게 걸려 있다
-function buildMoon(): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
-  const solid = new Solid();
-  solid.ball(1.5, MOON, {});
-  solid.ball(0.36, MOON_SHADE, { at: [-0.6, 0.55, 1.2] });
-  solid.ball(0.22, MOON_SHADE, { at: [0.75, -0.5, 1.15] });
-  // 감은 눈
-  solid.box([0.4, 0.07, 0.08], EYE, { at: [-0.42, 0.05, 1.42], turn: [0, 0, 0.18] }, 0.03);
-  solid.box([0.4, 0.07, 0.08], EYE, { at: [0.42, 0.05, 1.42], turn: [0, 0, -0.18] }, 0.03);
-  const lit = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const mesh = solid.mesh(lit);
-  mesh.position.set(-4.4, 3.3, -24);
-  mesh.rotation.y = 0.12;
-  return mesh;
-}
-
 // 뒤의 잔별: 손이 닿지 않는 먼 하늘의 점들
 function buildDust(rng: Rng): THREE.Points {
-  const spots = new Float32Array(DUST * 3);
+  const length = DUST * 3,
+    spots = new Float32Array(length);
   for (let i = 0; i < DUST; i += 1) {
     const side = (rng() * 2 - 1) * 0.75,
       lift = 0.08 + rng() * 1.1,

@@ -36,13 +36,18 @@ export const PHONE_ARENA: Arena = { w: 1, h: 1.3 };
 /** 화면 크기에 맞춰 긋는 자리를 잡는다 */
 export function fitSky(width: number, height: number): Fit {
   const side = width * SIDE_RATIO,
-    top = Math.max(TOP_MIN, height * TOP_RATIO),
+    high = height * TOP_RATIO,
+    top = Math.max(TOP_MIN, high),
     bottom = height * BOTTOM_RATIO;
-  const roomW = Math.max(1, width - side * 2),
-    roomH = Math.max(1, bottom - top);
+  const spanW = width - side * 2,
+    spanH = bottom - top,
+    roomW = Math.max(1, spanW),
+    roomH = Math.max(1, spanH);
   const unit = Math.min(roomW, roomH);
-  const w = Math.min(roomW / unit, LONGEST.w),
-    h = Math.min(roomH / unit, LONGEST.h);
+  const wide = roomW / unit,
+    tall = roomH / unit,
+    w = Math.min(wide, LONGEST.w),
+    h = Math.min(tall, LONGEST.h);
   const spareW = roomW - w * unit,
     spareH = roomH - h * unit;
   return { arena: { w, h }, unit, left: side + spareW / 2, top: top + spareH / 2 };
@@ -60,7 +65,9 @@ export function toSky(fit: Fit, x: number, y: number): Point {
 
 /** 두 점 사이의 거리 */
 export function gap(a: Point, b: Point): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
+  const dx = a.x - b.x,
+    dy = a.y - b.y;
+  return Math.hypot(dx, dy);
 }
 
 /** 점에서 선분까지의 거리 */
@@ -70,6 +77,9 @@ export function gapToLine(at: Point, from: Point, to: Point): number {
     length = dx * dx + dy * dy;
   if (length === 0) return gap(at, from);
   const along = ((at.x - from.x) * dx + (at.y - from.y) * dy) / length,
-    t = Math.min(1, Math.max(0, along));
-  return Math.hypot(at.x - from.x - dx * t, at.y - from.y - dy * t);
+    ahead = Math.max(0, along),
+    t = Math.min(1, ahead),
+    offX = at.x - from.x - dx * t,
+    offY = at.y - from.y - dy * t;
+  return Math.hypot(offX, offY);
 }

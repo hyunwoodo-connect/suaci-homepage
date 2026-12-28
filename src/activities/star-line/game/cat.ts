@@ -19,6 +19,9 @@ export interface CatFrame {
   look: number;
 }
 
+/** 난간 위에 앉은 높이(m) */
+const SEAT_Y = WALL_TOP + 0.07;
+
 /** 난간 위의 고양이 */
 export class Cat {
   readonly root = new THREE.Group();
@@ -45,7 +48,7 @@ export class Cat {
     this.paw.add(paw);
     this.paw.position.set(-0.11, 0.24, -0.08);
     this.root.add(body, this.head, this.tail, this.paw);
-    this.root.position.set(0.55, WALL_TOP + 0.07, WALL_Z);
+    this.root.position.set(0.55, SEAT_Y, WALL_Z);
     this.root.scale.setScalar(1.25);
     this.update({ dt: 0, act: "watch", look: 0 });
   }
@@ -59,19 +62,30 @@ export class Cat {
     this.droop += (Number(act === "flinch" || isAsleep) - this.droop) * ease(9, dt);
     this.reach += (Number(act === "swat") - this.reach) * ease(14, dt);
     this.perk += (Number(act === "happy") - this.perk) * ease(8, dt);
-    const hop = Math.abs(Math.sin(time * 11)) * 0.05 * this.perk;
-    this.root.position.y = WALL_TOP + 0.07 + hop;
+    const hopPhase = time * 11,
+      hopWave = Math.sin(hopPhase),
+      hop = Math.abs(hopWave) * 0.05 * this.perk;
+    this.root.position.y = SEAT_Y + hop;
     // 고개: 별을 따라 돌리고 젖힌다. 움찔하면 사람 쪽을 돌아보고, 자면 떨군다
-    const back = isAsleep ? 0 : this.droop * 1.9;
-    this.head.rotation.set(-0.5 + this.droop * 0.75, this.turn - back, Math.sin(time * 1.7) * 0.05);
+    const back = isAsleep ? 0 : this.droop * 1.9,
+      nod = -0.5 + this.droop * 0.75,
+      turn = this.turn - back,
+      tiltPhase = time * 1.7,
+      tilt = Math.sin(tiltPhase) * 0.05;
+    this.head.rotation.set(nod, turn, tilt);
     this.head.position.y = 0.36 - this.droop * 0.05;
     // 꼬리: 느긋하게 흔들다가 신나면 바짝 세워 떤다
-    const sway = Math.sin(time * (2.2 + this.perk * 12)) * (0.45 - this.perk * 0.25);
-    this.tail.rotation.set(-this.perk * 1.1, 0, sway);
+    const swayPhase = time * (2.2 + this.perk * 12),
+      sway = Math.sin(swayPhase) * (0.45 - this.perk * 0.25),
+      raise = -this.perk * 1.1;
+    this.tail.rotation.set(raise, 0, sway);
     // 앞발: 별똥별을 잡으려고 머리 위로 휘젓는다
-    const swipe = Math.sin(time * 19) * 0.5 * this.reach;
-    this.paw.rotation.set(-2.5 * this.reach, 0, swipe);
-    this.paw.scale.setScalar(0.3 + 0.7 * this.reach);
+    const swipePhase = time * 19,
+      swipe = Math.sin(swipePhase) * 0.5 * this.reach,
+      lift = -2.5 * this.reach,
+      grown = 0.3 + 0.7 * this.reach;
+    this.paw.rotation.set(lift, 0, swipe);
+    this.paw.scale.setScalar(grown);
   }
 
   /** 치운다 */
@@ -100,8 +114,9 @@ function buildBody(solid: Solid) {
   solid.ball(0.13, CAT, { at: [0, 0.27, -0.01] });
   solid.ball(0.1, CAT_BELLY, { at: [0, 0.14, -0.13], size: [1, 1.2, 0.6] });
   for (const y of [0.14, 0.21, 0.28]) {
-    const width = 0.34 - y * 0.5;
-    solid.box([width, 0.025, 0.03], CAT_STRIPE, { at: [0, y, 0.19 - (y - 0.14) * 0.36] }, 0.012);
+    const width = 0.34 - y * 0.5,
+      z = 0.19 - (y - 0.14) * 0.36;
+    solid.box([width, 0.025, 0.03], CAT_STRIPE, { at: [0, y, z] }, 0.012);
   }
   solid.ball(0.05, CAT_BELLY, { at: [-0.09, 0.03, -0.13] });
   solid.ball(0.05, CAT_BELLY, { at: [0.09, 0.03, -0.13] });
@@ -111,11 +126,14 @@ function buildBody(solid: Solid) {
 function buildHead(solid: Solid) {
   solid.ball(0.16, CAT, { size: [1.12, 0.95, 1] });
   for (const side of [-1, 1]) {
+    const earX = side * 0.1,
+      lean = -side * 0.25,
+      eyeX = side * 0.065;
     const ear = new THREE.ConeGeometry(0.065, 0.12, 4);
-    solid.add(ear, CAT, { at: [side * 0.1, 0.15, 0], turn: [0, 0, -side * 0.25] });
+    solid.add(ear, CAT, { at: [earX, 0.15, 0], turn: [0, 0, lean] });
     const inner = new THREE.ConeGeometry(0.035, 0.07, 4);
-    solid.add(inner, CAT_BELLY, { at: [side * 0.1, 0.14, -0.025], turn: [0, 0, -side * 0.25] });
-    solid.ball(0.022, EYE, { at: [side * 0.065, 0.02, -0.148] });
+    solid.add(inner, CAT_BELLY, { at: [earX, 0.14, -0.025], turn: [0, 0, lean] });
+    solid.ball(0.022, EYE, { at: [eyeX, 0.02, -0.148] });
   }
   solid.ball(0.045, CAT_BELLY, { at: [0, -0.04, -0.14], size: [1.3, 0.8, 0.7] });
   for (const x of [-0.05, 0, 0.05])

@@ -12,16 +12,12 @@ export const FLOOR = "#2f9c84",
 export const CITY = "#232a70",
   CITY_FAR = "#39409a",
   WINDOW = "#ffd27a";
-/** 달과 달의 얼굴 */
-export const MOON = "#fff1b8",
-  MOON_SHADE = "#f3d98a";
 /** 돗자리의 두 색, 베개 */
 export const MAT = "#ff8fa3",
   MAT_STRIPE = "#fff3e0",
   CUSHION = "#ffd23a";
-/** 초롱과 그 불빛, 귤 */
-export const LAMP = "#f4e6d2",
-  LAMP_GLOW = "#ffc76a",
+/** 돗자리 둘레의 따뜻한 빛, 귤 */
+export const LAMP_GLOW = "#ffc76a",
   TANGERINE = "#ff9a2e",
   LEAF = "#2e9d6c",
   BOWL = "#7fd2ff";
@@ -36,7 +32,9 @@ export const EYE = "#2c3050",
   BLUSH = "#ff8fa3";
 /** 비행기 불빛과 몸, 구름, 별똥별 */
 export const PLANE_LIGHT = "#ff4d5e",
-  PLANE_BODY = "#e8eefc",
+  PLANE_BODY = "#f6f3ec",
+  PLANE_WING = "#39cdb6",
+  PLANE_LIGHT_OFF = "#8a2f3a",
   CLOUD = "#eef1ff",
   CLOUD_SHADE = "#c3c9f5",
   COMET = "#9ff3ff";

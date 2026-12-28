@@ -2,7 +2,7 @@ import type { Rng } from "./rng";
 import type { Shape } from "./shapes";
 import { SHAPES } from "./shapes";
 import type { Arena, Point } from "./view";
-import { gapToLine } from "./view";
+import { gap, gapToLine } from "./view";
 
 // 한 별자리가 뜬 하늘: 별의 자리와 긋는 순서, 그리고 방해 — 지나가는 비행기 불빛, 별을 가리는 구름, 살살 흐르는 별.
 // 무엇이 언제 나오는지(굴곡)는 STAGES 가 정한다. 모든 자리는 '지금'을 넣으면 나오는 식이라 판정과 그림이 같은 값을 본다
@@ -89,9 +89,10 @@ export function stageAt(index: number): Stage {
 /** 한 판에 그릴 별자리의 순서: 배우는 둘, 가운데에서 셋, 뒤쪽 셋(그 안에서는 섞는다) */
 export function lineUp(rng: Rng): Shape[] {
   const tier = (level: number) => SHAPES.filter((shape) => shape.tier === level);
-  const easy = shuffle(tier(0), rng),
-    middle = shuffle(tier(1), rng),
-    hard = shuffle(tier(2), rng);
+  const [learning, plain, tricky] = [tier(0), tier(1), tier(2)];
+  const easy = shuffle(learning, rng),
+    middle = shuffle(plain, rng),
+    hard = shuffle(tricky, rng);
   return [...easy.slice(0, 2), ...middle.slice(0, 3), ...hard.slice(0, 3)];
 }
 
@@ -114,7 +115,10 @@ export function buildSky(shape: Shape, stage: Stage, arena: Arena, rng: Rng): Sk
     const plane = routePlane(sky, rng);
     if (plane) sky.planes.push(plane);
   }
-  for (let i = 0; i < stage.clouds; i += 1) sky.clouds.push(floatCloud(sky, i, rng));
+  for (let i = 0; i < stage.clouds; i += 1) {
+    const cloud = floatCloud(sky, i, rng);
+    sky.clouds.push(cloud);
+  }
   return sky;
 }
 
@@ -186,7 +190,7 @@ function routePlane(sky: Sky, rng: Rng): Plane | null {
   for (let attempt = 0; attempt < 200; attempt += 1) {
     const from = edgePoint(sky.arena, rng),
       to = edgePoint(sky.arena, rng),
-      length = Math.hypot(to.x - from.x, to.y - from.y);
+      length = gap(from, to);
     // 한 귀퉁이만 스치고 나가는 길은 방해가 못 된다
     if (length < sky.arena.w) continue;
     if (stars.some((star) => gapToLine(star, from, to) < clear)) continue;
@@ -198,7 +202,8 @@ function routePlane(sky: Sky, rng: Rng): Plane | null {
 
 // 긋는 자리를 조금 벗어난 테두리 위의 한 점
 function edgePoint(arena: Arena, rng: Rng): Point {
-  const side = Math.floor(rng() * 4),
+  const pick = rng() * 4,
+    side = Math.floor(pick),
     along = rng(),
     x = -PLANE_OUTSIDE + (arena.w + PLANE_OUTSIDE * 2) * along,
     y = -PLANE_OUTSIDE + (arena.h + PLANE_OUTSIDE * 2) * along;

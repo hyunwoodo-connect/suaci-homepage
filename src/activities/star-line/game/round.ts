@@ -216,7 +216,9 @@ export function drag(round: Round, to: Point, now: number): RoundEvent[] {
   if (!round.isHeld || !from || round.phase !== "draw") return [];
   const events: RoundEvent[] = [];
   const length = gap(from, to),
-    steps = Math.max(1, Math.ceil(length / SWEEP));
+    ratio = length / SWEEP,
+    pieces = Math.ceil(ratio),
+    steps = Math.max(1, pieces);
   for (let i = 1; i <= steps && round.isHeld; i += 1) {
     const t = i / steps,
       spot = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
@@ -324,7 +326,8 @@ function slip(round: Round, why: Slip, at: Point, now: number, events: RoundEven
   round.slips += 1;
   round.stunUntil = now + STUN_MS[index];
   round.progressAt = round.stunUntil;
-  events.push({ type: "slip", why, at, isUndone: undo(round) });
+  const isUndone = undo(round);
+  events.push({ type: "slip", why, at, isUndone });
 }
 
 function nudge(round: Round, star: number, now: number, events: RoundEvent[]) {

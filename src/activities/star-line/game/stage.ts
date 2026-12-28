@@ -98,7 +98,8 @@ export class Stage {
     this.camera.fov = FOV_TALL + (FOV_WIDE - FOV_TALL) * wide;
     this.camera.updateProjectionMatrix();
     // 하늘의 겹에서 1 은 화면의 1px
-    const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2),
+    const half = this.camera.fov / 2,
+      halfFov = THREE.MathUtils.degToRad(half),
       perPixel = (2 * SKY_DEPTH * Math.tan(halfFov)) / height;
     this.sky.position.set(0, 0, -SKY_DEPTH);
     this.sky.scale.setScalar(perPixel);
@@ -127,13 +128,17 @@ export class Stage {
 
   /** 화면의 자리(px) → 하늘의 겹 안의 자리 */
   toSky(x: number, y: number, out: THREE.Vector3): THREE.Vector3 {
-    return out.set(x - this.width / 2, this.height / 2 - y, 0);
+    const right = x - this.width / 2,
+      up = this.height / 2 - y;
+    return out.set(right, up, 0);
   }
 
   /** 세계의 자리 → 하늘의 겹 안의 자리(그 자리를 보는 눈길이 겹과 만나는 곳) */
   onSky(world: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
     this.spot.copy(world).project(this.camera);
-    return out.set((this.spot.x * this.width) / 2, (this.spot.y * this.height) / 2, 0);
+    const right = (this.spot.x * this.width) / 2,
+      up = (this.spot.y * this.height) / 2;
+    return out.set(right, up, 0);
   }
 
   render() {

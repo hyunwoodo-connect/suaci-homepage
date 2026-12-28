@@ -6,8 +6,19 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 /** 에셋 주소: /events/star-line/<파일> */
 export const BUNDLE: BundleAddress = { base: "/events", version: "star-line" };
 
-/** 소품 모델(없다 — 무대와 소품은 도형을 붙여 만든다) */
-export const MODELS: Manifest = { version: BUNDLE.version, assets: {} };
+/** 소품 모델(bytes 는 받는 동안의 진행 막대에 쓴다): 별 지팡이 · 달에서 자는 토끼 · 건너편 옥상의 천문대 · 별을 가리는 구름고래 */
+export const MODELS: Manifest = {
+  version: BUNDLE.version,
+  assets: {
+    wand: { file: "wand.glb", category: "night", bytes: 47124 },
+    moon: { file: "moon.glb", category: "night", bytes: 38324 },
+    dome: { file: "dome.glb", category: "night", bytes: 51952 },
+    whale: { file: "whale.glb", category: "night", bytes: 32936 },
+  },
+};
+
+/** 소품의 이름 */
+export type PropKey = "wand" | "moon" | "dome" | "whale";
 
 /** 소리 */
 export const SOUNDS: SoundSet<"link" | "bright" | "slip" | "drop" | "named" | "comet" | "win"> = {

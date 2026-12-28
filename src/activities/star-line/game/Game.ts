@@ -7,6 +7,7 @@ import { isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 import { recordLine, recordText } from "@/lib/game-labels";
 
+import type { PropKey } from "./assets";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import type { CatAct } from "./cat";
 import { Cat } from "./cat";
@@ -35,6 +36,7 @@ import {
   tick,
   tipStar,
 } from "./round";
+import type { Cloud } from "./sky";
 import { cloudAt, isHidden, planeAt, starAt } from "./sky";
 import { Stage } from "./stage";
 import type { Fit, Point } from "./view";
@@ -100,6 +102,8 @@ export class Game {
   private readonly sizer: ResizeObserver;
   private readonly closeProbe: () => void;
   private hero: Hero | null = null;
+  /** 받은 소품 모델 */
+  private readonly props: Partial<Record<PropKey, THREE.Group>> = {};
   private fit: Fit;
   private round: Round;
   /** 판정의 '지금'은 여기서부터 잰 벽시계(ms) */
@@ -138,7 +142,8 @@ export class Game {
     this.stage.scene.add(this.roof.root, this.cat.root);
     this.stage.sky.add(this.heavens.root);
     this.fit = fitSky(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
-    this.round = startRound(GOAL, newSeed(), this.fit.arena);
+    const seed = newSeed();
+    this.round = startRound(GOAL, seed, this.fit.arena);
     const parent = canvas.parentElement ?? document.body;
     this.hud = new Hud(parent, this.sounds.isMuted, {
       onLeave: () => host.onLeave(),
@@ -168,12 +173,19 @@ export class Game {
         bundle: BUNDLE,
         models: MODELS,
         locks: () => this.host.locks(),
-        onProp: () => {},
+        onProp: (key, scene) => {
+          this.props[key as PropKey] = scene;
+        },
         onProgress: (ratio) => this.host.onProgress(ratio),
         isStopped: () => this.stopped,
       });
       if (!actor) return;
-      this.hero = new Hero(actor);
+      const { wand, moon, dome, whale } = this.props;
+      if (!wand || !moon || !dome || !whale) throw new Error("소품을 다 받지 못했다");
+      this.roof.place("moon", moon);
+      this.roof.place("dome", dome);
+      this.heavens.useCloud(whale);
+      this.hero = new Hero(actor, wand);
       this.stage.scene.add(this.hero.root, this.hero.wand);
       this.last = performance.now();
       this.raf = requestAnimationFrame(this.tick);
@@ -230,7 +242,8 @@ export class Game {
   private reset(goal: number | null, first: number) {
     this.hud.clear();
     this.epoch = performance.now();
-    this.round = startRound(goal, newSeed(), this.fit.arena, 0, first);
+    const seed = newSeed();
+    this.round = startRound(goal, seed, this.fit.arena, 0, first);
     this.startedAt = null;
     this.pointer = null;
     this.finger = null;
@@ -281,7 +294,8 @@ export class Game {
       now = this.now();
     this.finger = at;
     const spot = toSky(this.fit, at.x, at.y);
-    this.react(press(this.round, spot, now));
+    const events = press(this.round, spot, now);
+    this.react(events);
   };
 
   private readonly onMove = (event: PointerEvent) => {
@@ -293,7 +307,8 @@ export class Game {
       const at = this.spotOf(step);
       this.finger = at;
       const spot = toSky(this.fit, at.x, at.y);
-      this.react(drag(this.round, spot, now));
+      const events = drag(this.round, spot, now);
+      this.react(events);
     }
   };
 
@@ -311,7 +326,9 @@ export class Game {
     if (this.pointer === null) return;
     this.pointer = null;
     this.finger = null;
-    this.react(lift(this.round, this.now()));
+    const now = this.now(),
+      events = lift(this.round, now);
+    this.react(events);
   }
 
   /* ---- 일어난 일 ---- */
@@ -324,10 +341,11 @@ export class Game {
     const { round, hud, sounds, heavens, fit } = this,
       now = this.now();
     if (event.type === "link") {
-      const at = toScreen(fit, starAt(round.sky, event.star, now)),
+      const at = this.starSpot(event.star),
         lively = Math.min(event.streak, 8);
       heavens.pop(event.star, at, lively);
-      sounds.play("link", 1 + lively * 0.07);
+      const pitch = 1 + lively * 0.07;
+      sounds.play("link", pitch);
       navigator.vibrate?.(BUZZ_LINK);
       if (event.node === 0) this.begin();
       if (event.streak === BRIGHT_STREAK) {
@@ -336,34 +354,42 @@ export class Game {
       }
     }
     if (event.type === "slip") {
-      this.stunTotal = Math.max(1, round.stunUntil - now);
+      const stunned = round.stunUntil - now;
+      this.stunTotal = Math.max(1, stunned);
       this.finger = null;
       heavens.wince();
       this.stage.bump(0.7);
-      hud.say(slipWord(event.why, Math.random));
+      const word = slipWord(event.why, Math.random);
+      hud.say(word);
       sounds.play("slip");
       navigator.vibrate?.(BUZZ_SLIP);
     }
     if (event.type === "nudge") hud.say(NUDGE_WORD);
     if (event.type === "drop") {
-      hud.say(event.isUndone ? DROP_WORD : RESUME_WORD);
+      const word = event.isUndone ? DROP_WORD : RESUME_WORD;
+      hud.say(word);
       sounds.play("drop");
     }
     if (event.type === "refuse" && event.why !== "stun") {
-      hud.say(event.why === "first" ? FIRST_WORD : TIP_WORD);
+      const word = event.why === "first" ? FIRST_WORD : TIP_WORD;
+      hud.say(word);
       sounds.play("drop", 0.8);
     }
     if (event.type === "comet") {
-      heavens.flash(toScreen(fit, event.at));
+      const at = toScreen(fit, event.at);
+      heavens.flash(at);
       hud.say(COMET_WORD);
       sounds.play("comet");
       this.happyLeft = HAPPY_SECONDS;
     }
     if (event.type === "named") {
-      heavens.name(round.sky, now, fit, round.done - 1);
+      const slot = round.done - 1;
+      heavens.name(round.sky, now, fit, slot);
       hud.setDone(round.done, round.goal);
-      hud.say(namedWord(event.shape.name, event.isClean));
-      sounds.play("named", event.isClean ? 1.12 : 1);
+      const word = namedWord(event.shape.name, event.isClean),
+        pitch = event.isClean ? 1.12 : 1;
+      hud.say(word);
+      sounds.play("named", pitch);
       this.clapLeft = CLAP_SECONDS;
       this.happyLeft = HAPPY_SECONDS;
       this.finger = null;
@@ -434,7 +460,8 @@ export class Game {
     this.time += dt;
     const { round, hud, fit } = this,
       now = this.now();
-    this.react(tick(round, now));
+    const events = tick(round, now);
+    this.react(events);
     if (this.wonFor !== null) {
       this.wonFor += dt;
       this.end();
@@ -452,7 +479,7 @@ export class Game {
     this.heavens.update({ round, now, dt, fit, finger: this.finger, isEnding: isLying });
     this.roof.update(dt);
     // 사람: 긋는 손가락을, 안 긋는 동안에는 이을 별을 짚는다
-    const pointed = this.pointedAt(now);
+    const pointed = this.pointedAt();
     if (pointed) this.aimAt(pointed, hero);
     const act: HeroAct = isLying
       ? "sleep"
@@ -463,7 +490,8 @@ export class Game {
           : round.isHeld
             ? "draw"
             : "wait";
-    hero.update({ dt, act, aim: pointed ? this.aim : null });
+    const aim = pointed ? this.aim : null;
+    hero.update({ dt, act, aim });
     // 고양이: 별똥별이 지나가는 동안 앞발을 휘젓는다
     const flying = cometAt(round, now),
       watched = flying ? toScreen(fit, flying) : pointed,
@@ -493,22 +521,23 @@ export class Game {
   }
 
   // 손끝이 짚을 화면의 자리: 긋는 손가락, 아니면 손끝이 걸린 별이나 첫 별
-  private pointedAt(now: number): Point | null {
-    const { round, fit } = this;
+  private pointedAt(): Point | null {
+    const { round } = this;
     if (round.phase !== "draw") return null;
     if (round.isHeld && this.finger) return this.finger;
     const star = tipStar(round) ?? round.sky.path[0];
-    return toScreen(fit, starAt(round.sky, star, now));
+    return this.starSpot(star);
   }
 
   // 긋는 법을 보여 주는 손 모양과, 못 잡는 동안의 고리
   private showHints(now: number, isHurt: boolean) {
-    const { round, hud, fit } = this,
+    const { round, hud } = this,
       tip = tipStar(round),
       target = targetStar(round);
-    const tipAt = tip === null ? null : toScreen(fit, starAt(round.sky, tip, now));
+    const tipAt = tip === null ? null : this.starSpot(tip);
     const left = (round.stunUntil - now) / this.stunTotal;
-    hud.showStun(isHurt ? tipAt : null, left);
+    const ringAt = isHurt ? tipAt : null;
+    hud.showStun(ringAt, left);
     // 아직 한 번도 안 그어 본 손에게, 그리고 한참 못 나아간 손에게
     const isNew = round.done === 0 && round.reached < 2 && !round.isHeld,
       isLost = needsHelp(round, now);
@@ -518,16 +547,24 @@ export class Game {
     }
     const from = tip ?? round.sky.path[0],
       to = tip === null ? round.sky.path[1] : (target ?? from),
-      a = toScreen(fit, starAt(round.sky, from, now)),
-      b = toScreen(fit, starAt(round.sky, to, now));
+      a = this.starSpot(from),
+      b = this.starSpot(to);
     const lap = (this.time % DEMO_SECONDS) / DEMO_SECONDS,
       along = (lap - DEMO_PRESS) / (DEMO_DONE - DEMO_PRESS),
-      t = Math.min(1, Math.max(0, along)),
+      ahead = Math.max(0, along),
+      t = Math.min(1, ahead),
       smooth = t * t * (3 - 2 * t);
     hud.showHand(
       { x: a.x + (b.x - a.x) * smooth, y: a.y + (b.y - a.y) * smooth },
       lap > DEMO_PRESS,
     );
+  }
+
+  // 별 하나가 지금 화면의 어디에 있나(px)
+  private starSpot(star: number): Point {
+    const now = this.now(),
+      at = starAt(this.round.sky, star, now);
+    return toScreen(this.fit, at);
   }
 
   // 읽기 창에 내주는 것
@@ -538,7 +575,9 @@ export class Game {
       lit = litStars(round),
       target = targetStar(round),
       tip = tipStar(round),
-      flying = cometAt(round, now);
+      flying = cometAt(round, now),
+      stunLeft = round.stunUntil - now;
+    const cloudSpot = (cloud: Cloud) => toScreen(fit, cloudAt(cloud, sky.arena, now));
     return {
       phase: this.wonFor === null ? round.phase : "cleared",
       done: round.done,
@@ -546,10 +585,10 @@ export class Game {
       reached: round.reached,
       steps: sky.path.length,
       isHeld: round.isHeld,
-      stunMs: Math.max(0, round.stunUntil - now),
+      stunMs: stunLeft > 0 ? stunLeft : 0,
       hit: HIT * fit.unit,
       stars: sky.stars.map((_, i) => ({
-        ...toScreen(fit, starAt(sky, i, now)),
+        ...this.starSpot(i),
         isLit: lit[i],
         isNext: i === target,
         isTip: i === tip,
@@ -557,7 +596,7 @@ export class Game {
       })),
       planes: sky.planes.map((plane) => toScreen(fit, planeAt(plane, now))),
       clouds: sky.clouds.map((cloud) => ({
-        ...toScreen(fit, cloudAt(cloud, sky.arena, now)),
+        ...cloudSpot(cloud),
         rx: cloud.rx * fit.unit,
         ry: cloud.ry * fit.unit,
       })),
@@ -570,5 +609,6 @@ export class Game {
 /* ─── 내부 ─────────────────────────── */
 
 function newSeed(): number {
-  return Math.floor(Math.random() * 0xffffffff);
+  const roll = Math.random() * 0xffffffff;
+  return Math.floor(roll);
 }

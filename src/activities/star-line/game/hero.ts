@@ -6,9 +6,8 @@ import { followHand, handSkinPoints, palmCenter } from "@/lib/avatar/rig-hand";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 
-import { STAR_LIT, TOY } from "./palette";
+import { disposeModel, fitModel, glowModel } from "./models";
 import { MAT_AT } from "./roof";
-import { Solid, toyMaterial } from "./solid";
 
 // 돗자리에 앉아 하늘을 보는 내 아바타. 등 뒤에서 보이므로 몸짓은 팔과 어깨, 고개로 말한다:
 // 긋는 손가락을 따라 오른팔이 하늘을 짚고, 손을 놓치면 손을 털며 움츠리고, 별자리가 뜨면 박수를 치고, 다 그리면 벌렁 눕는다
@@ -33,6 +32,9 @@ const SIT_Y = 0.3,
 export const REACH_AHEAD = 1;
 
 const UP = new THREE.Vector3(0, 1, 0);
+/** 별 지팡이의 길이(m) */
+const WAND_LENGTH = 0.85,
+  WAND_TURN = Math.PI / 2;
 
 /** 뼈마다의 값: 한 몸짓은 이 표 하나다(오른팔 = 짚는 팔, off = 왼팔) */
 interface Pose {
@@ -115,7 +117,7 @@ export class Hero {
   /** 짚는 손바닥(세계의 자리) */
   readonly palm = new THREE.Vector3();
   /** 손에 쥔 별 지팡이 — 팔이 짧아 머리에 가리므로 지팡이 끝이 별을 짚는다(무대에 따로 놓고 손을 따라간다) */
-  readonly wand = buildWand();
+  readonly wand: THREE.Group;
   private readonly grip: SkinPoint[];
   private readonly pose: Pose = { ...SIT };
   private readonly want: Pose = { ...SIT };
@@ -129,12 +131,20 @@ export class Hero {
   private readonly aimed = new THREE.Quaternion();
   private time = 0;
 
-  constructor(private readonly actor: Actor) {
+  constructor(
+    private readonly actor: Actor,
+    wand: THREE.Object3D,
+  ) {
     const { rig } = actor;
+    // 지팡이 끝의 별이 카메라를 보게 막대를 축으로 돌려 둔다
+    wand.rotation.y = WAND_TURN;
+    this.wand = fitModel(wand, WAND_LENGTH, "bottom");
+    glowModel(this.wand, 0.25);
     this.grip = rig ? handSkinPoints(rig, -rig.leftDir) : [];
     actor.root.scale.setScalar(BODY_SCALE);
     this.root.add(actor.root);
-    this.root.position.set(MAT_AT.x - 0.38, 0.04, MAT_AT.z);
+    const seat = MAT_AT.x - 0.38;
+    this.root.position.set(seat, 0.04, MAT_AT.z);
     // 사람은 난간 너머 하늘(-z)을 본다
     this.root.rotation.y = Math.PI;
     if (rig) this.learnReach(rig);
@@ -160,9 +170,7 @@ export class Hero {
   /** 치운다 */
   dispose() {
     this.root.removeFromParent();
-    this.wand.removeFromParent();
-    this.wand.geometry.dispose();
-    this.wand.material.dispose();
+    disposeModel(this.wand);
     this.actor.dispose();
   }
 
@@ -182,9 +190,11 @@ export class Hero {
     // 기다릴 때는 팔꿈치를 굽혀 슬쩍 가리키고, 그을 때는 쭉 뻗는다
     want.elbowUp = act === "draw" ? 0 : 0.55;
     want.elbowFront = 0;
-    const yaw = this.yawOf(this.toward);
-    want.look = THREE.MathUtils.clamp(yaw * 0.8, -0.5, 0.5);
-    want.side = THREE.MathUtils.clamp(yaw * 0.25, -0.15, 0.15);
+    const yaw = this.yawOf(this.toward),
+      glance = yaw * 0.8,
+      sway = yaw * 0.25;
+    want.look = THREE.MathUtils.clamp(glance, -0.5, 0.5);
+    want.side = THREE.MathUtils.clamp(sway, -0.15, 0.15);
     want.nod = 0.3 + this.toward.y * 0.3;
   }
 
@@ -227,12 +237,16 @@ export class Hero {
       breath = Math.sin(breathPhase) * 0.025;
     const { tilt } = this.actor;
     // 앉으면 엉덩이가 돗자리에 닿고, 누우면 등이 닿는다(머리가 카메라 쪽 방석으로 간다)
-    tilt.position.set(0, SIT_Y + (LIE_Y - SIT_Y) * pose.lie, 0.7 * pose.lie);
-    tilt.rotation.set((-Math.PI / 2) * pose.lie, 0, 0);
+    const height = SIT_Y + (LIE_Y - SIT_Y) * pose.lie,
+      slide = 0.7 * pose.lie,
+      fall = (-Math.PI / 2) * pose.lie;
+    tilt.position.set(0, height, slide);
+    tilt.rotation.set(fall, 0, 0);
     const hipSide = pose.side * leftDir;
     poseBone(rig, "Hips", pose.lean, hipSide);
-    const spineLean = pose.lean * 0.4 + breath;
-    poseBone(rig, "Spine01", spineLean, hipSide * 0.6);
+    const spineLean = pose.lean * 0.4 + breath,
+      spineSide = hipSide * 0.6;
+    poseBone(rig, "Spine01", spineLean, spineSide);
     poseBone(rig, "neck", 0, 0);
     const headTurn = -pose.look * faceDir * leftDir;
     poseBone(rig, "Head", pose.nod, 0, headTurn);
@@ -241,8 +255,10 @@ export class Hero {
       kick = act === "clap" ? Math.sin(kickPhase) * 0.18 : 0,
       thigh = (Math.PI / 2 - pose.lean) * (1 - pose.lie),
       spread = 0.14 * leftDir;
-    poseBone(rig, "LeftUpLeg", thigh + kick, spread);
-    poseBone(rig, "RightUpLeg", thigh - kick, -spread);
+    const leftThigh = thigh + kick,
+      rightThigh = thigh - kick;
+    poseBone(rig, "LeftUpLeg", leftThigh, spread);
+    poseBone(rig, "RightUpLeg", rightThigh, -spread);
     poseBone(rig, "LeftLeg", -0.12, 0);
     poseBone(rig, "RightLeg", -0.12, 0);
     poseBone(rig, "LeftFoot", 0.1, 0);
@@ -276,12 +292,14 @@ export class Hero {
     if (isDown) return;
     along.copy(this.palm).sub(this.shoulder).normalize();
     // 손을 털 때는 지팡이도 파르르 떤다
-    const shake = act === "ouch" ? Math.sin(this.time * 34) * 0.25 : 0;
+    const shakePhase = this.time * 34,
+      shake = act === "ouch" ? Math.sin(shakePhase) * 0.25 : 0;
     along.x += shake;
     along.normalize();
     wand.position.copy(this.palm);
     this.aimed.setFromUnitVectors(UP, along);
-    wand.quaternion.slerp(this.aimed, ease(24, dt) || 1);
+    const pull = ease(24, dt) || 1;
+    wand.quaternion.slerp(this.aimed, pull);
   }
 
   // 두 손은 별의 것이다 — 들고 있던 것과 보드는 내려놓는다(늦게 끼워질 수 있어 프레임마다)
@@ -297,27 +315,4 @@ export class Hero {
     if (this.grip.length === 0) return;
     palmCenter(rig, this.grip, this.palm).applyMatrix4(rig.av.matrixWorld);
   }
-}
-
-/* ─── 내부 ─────────────────────────── */
-
-// 별 지팡이: 줄무늬 막대 끝에 통통한 별(손잡이가 원점, +y 로 선다)
-function buildWand(): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
-  const solid = new Solid();
-  solid.tube(0.018, 0.022, 0.62, TOY.cream, { at: [0, 0.25, 0] });
-  for (let i = 0; i < 4; i += 1) {
-    const y = 0.06 + i * 0.13;
-    solid.tube(0.024, 0.024, 0.04, TOY.lilac, { at: [0, y, 0] });
-  }
-  solid.ball(0.085, STAR_LIT, { at: [0, 0.6, 0], size: [1, 1, 0.7] });
-  for (let i = 0; i < 5; i += 1) {
-    const turn = (i / 5) * Math.PI * 2,
-      x = Math.sin(turn) * 0.09,
-      y = 0.6 + Math.cos(turn) * 0.09;
-    const point = new THREE.ConeGeometry(0.05, 0.1, 8);
-    solid.add(point, STAR_LIT, { at: [x, y, 0], turn: [0, 0, -turn], size: [1, 1, 0.7] });
-  }
-  const gloss = toyMaterial(0.35);
-  gloss.emissive = new THREE.Color("#4a3a10");
-  return solid.mesh(gloss);
 }

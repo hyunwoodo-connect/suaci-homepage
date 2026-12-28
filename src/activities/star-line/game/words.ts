@@ -25,7 +25,7 @@ export const FIRST_WORD = "숨 쉬는 별부터 눌러",
 /** 굴곡이 바뀔 때: 벌이 생긴다 · 비행기 · 구름 · 흐르는 별 */
 export const COST_WORD = "이제 엉뚱한 별 건드리면 한 줄 풀려",
   PLANE_WORD = "깜빡이는 건 비행기야. 피해 가",
-  CLOUD_WORD = "구름 뒤에도 별은 있어",
+  CLOUD_WORD = "구름고래 뒤에도 별은 있어",
   DRIFT_WORD = "밤이 깊어서 별이 흐른다";
 /** 별똥별을 잡았을 때 */
 export const COMET_WORD = "별똥별! 한 줄 공짜";

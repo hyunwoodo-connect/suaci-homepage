@@ -114,7 +114,8 @@ export class Hud {
   showStun(at: Point | null, left = 0) {
     this.ring.style.display = at ? "block" : "none";
     if (!at) return;
-    const turn = Math.round(left * 360);
+    const degrees = left * 360,
+      turn = Math.round(degrees);
     style(this.ring, {
       transform: `translate(${at.x}px, ${at.y}px)`,
       background: `conic-gradient(${LIME} ${turn}deg, ${INK} ${turn}deg)`,
