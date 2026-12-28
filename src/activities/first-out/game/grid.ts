@@ -19,7 +19,7 @@ export const ROOF = 0.78,
 /** 차를 이만큼(칸) 넘게 쓸어야 민 것으로 친다 */
 export const SWIPE_MIN = 0.28;
 /** 아바타가 차 끝에서 이만큼(칸) 떨어져 서서 민다 */
-export const STAND_OFF = 0.5;
+export const STAND_OFF = 0.7;
 
 /** 칸의 자리(소수) → 무대의 자리 */
 export function spotOf(cell: Cell): Spot {

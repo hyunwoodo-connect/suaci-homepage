@@ -7,11 +7,13 @@ import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
 
+import type { ModelKey } from "./assets";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import type { Board } from "./board";
 import { MINE } from "./board";
 import { Cars } from "./cars";
-import { Cat } from "./cat";
+import { Mate } from "./mate";
+import { scrapModel } from "./props";
 import { dealFree, dealRound } from "./deal";
 import { farewell } from "./farewell";
 import { buzz } from "./feel";
@@ -37,7 +39,7 @@ const HOP_ON_AT = 0.16,
 const DRIVE_AWAY = 8,
   DRIVE_FINAL = 3.3;
 /** 아바타가 내 차 뒤에 서는 자리(주차장 가운데에서 앞으로, m) */
-const HOME_Z = HALF + 0.62;
+const HOME_Z = HALF + 2.05;
 /** 이어서 밀 때마다 소리가 높아진다: 이어진 것으로 치는 사이(ms) · 한 번에 오르는 만큼 · 끝 */
 const CHAIN_MS = 1700,
   CHAIN_STEP = 0.07,
@@ -58,7 +60,7 @@ export class Game {
   private readonly stage: Stage;
   private readonly lot = new Lot();
   private readonly cars: Cars;
-  private readonly cat: Cat;
+  private readonly mate: Mate;
   private readonly hud: Hud;
   private readonly sounds = new Sounds(SOUNDS);
   private readonly sizer: ResizeObserver;
@@ -68,6 +70,7 @@ export class Game {
   private readonly roof = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
   private hero: Hero | null = null;
+  private readonly models = new Map<ModelKey, THREE.Group>();
   private round!: Round;
   private picks: string[] = [];
   private note = "";
@@ -95,8 +98,8 @@ export class Game {
       onStop: (index) => this.onStop(index),
       onLand: (index) => this.onLand(index),
     });
-    this.cat = new Cat(this.lot.perch);
-    this.stage.scene.add(this.lot.root, this.cars.root, this.cat.root);
+    this.mate = new Mate(this.lot.perch);
+    this.stage.scene.add(this.lot.root, this.cars.root, this.mate.root);
     const parent = canvas.parentElement ?? document.body;
     this.hud = new Hud(parent, this.sounds.isMuted, {
       onLeave: () => host.onLeave(),
@@ -128,11 +131,12 @@ export class Game {
         bundle: BUNDLE,
         models: MODELS,
         locks: () => this.host.locks(),
-        onProp: () => {},
+        onProp: (key, scene) => this.models.set(key as ModelKey, scene),
         onProgress: (ratio) => this.host.onProgress(ratio),
         isStopped: () => this.stopped,
       });
       if (!actor) return;
+      this.useModels();
       this.hero = new Hero(actor);
       this.stage.scene.add(this.hero.root, this.hero.prop);
       this.standHome(false);
@@ -173,7 +177,8 @@ export class Game {
     this.hud.frame.dispose();
     this.sounds.dispose();
     this.hero?.dispose();
-    this.cat.dispose();
+    this.mate.dispose();
+    for (const model of this.models.values()) scrapModel(model);
     this.cars.dispose();
     this.lot.dispose();
     this.stage.dispose();
@@ -220,6 +225,20 @@ export class Game {
     this.cars.lay(board, isDropping);
     this.standHome(isDropping);
     this.hud.setDay(shownDay, this.opened);
+  }
+
+  // 받은 소품 모델을 무대에 쓴다: 차와 버스, 짝인 양, 정류장과 꽃. 깔려 있던 판은 모델로 다시 세운다
+  private useModels() {
+    const { models } = this,
+      car = models.get("car") ?? null,
+      bus = models.get("bus") ?? null,
+      sheep = models.get("sheep"),
+      stop = models.get("stop") ?? null,
+      flower = models.get("flower") ?? null;
+    this.cars.setModels({ car, bus });
+    this.cars.lay(this.round.board, false);
+    if (sheep) this.mate.wear(sheep);
+    this.lot.addProps({ stop, flower });
   }
 
   private standHome(isDropping: boolean) {
@@ -279,12 +298,12 @@ export class Game {
     else this.rollOn(shove.car, pushed, now);
   }
 
-  // 막힌 쪽으로 밀었다: 차는 부르르, 막은 차는 폴짝 뛰며 번쩍, 고양이는 깔깔
+  // 막힌 쪽으로 밀었다: 차는 부르르, 막은 차는 폴짝 뛰며 번쩍, 양은 깔깔
   private flop(before: Board, shove: Shove) {
     const blocker = blockerOf(before, shove);
     this.cars.shake(shove.car);
     if (typeof blocker === "number") this.cars.hop(blocker, true);
-    this.cat.laugh();
+    this.mate.laugh();
     this.sounds.play("flop");
     this.stage.bump(0.5);
     buzz(FLOP_BUZZ);
@@ -308,7 +327,7 @@ export class Game {
       this.sounds.play("uhoh");
       buzz(CALL_BUZZ);
     }
-    if (pushed === "caught") this.cat.laugh();
+    if (pushed === "caught") this.mate.laugh();
     if (pushed !== "out" && pushed !== "cleared") return;
     this.opened += 1;
     const shownDay = this.isGoalOn ? this.round.dayAt : null;
@@ -347,7 +366,7 @@ export class Game {
     this.cars.roofOf(MINE, this.roof);
     this.hero?.update(dt, this.roof);
     this.lot.update(dt);
-    this.cat.update(dt);
+    this.mate.update(dt);
     this.stage.update(dt);
     this.speak(now);
     this.stage.render();
@@ -406,7 +425,7 @@ export class Game {
     if (isFinal && !this.hasCleared) this.finish(now);
   }
 
-  // 한참 못 다가섰으면 먼저 밀 차가 들썩이고, 더 지나면 고양이가 그 차로 건너가 밀 쪽을 짚는다
+  // 한참 못 다가섰으면 먼저 밀 차가 들썩이고, 더 지나면 양이 그 차로 건너가 밀 쪽을 짚는다
   private followHint(now: number) {
     const { round } = this,
       isSettled = !this.cars.isDropping,
@@ -415,14 +434,14 @@ export class Game {
     this.hint = hint;
     this.cars.nudge(nudge);
     if (!hint) {
-      this.cat.sitAt(this.lot.perch);
-      this.cat.point(null);
+      this.mate.sitAt(this.lot.perch);
+      this.mate.point(null);
       return;
     }
     const facing = stanceOf(round.board, hint).facing;
     this.cars.roofOf(hint.car, this.spot);
-    this.cat.sitAt(this.spot);
-    this.cat.point(facing);
+    this.mate.sitAt(this.spot);
+    this.mate.point(facing);
   }
 
   // 말풍선: 전화는 아바타 머리 위에, 굴러오는 차는 그 차 위에

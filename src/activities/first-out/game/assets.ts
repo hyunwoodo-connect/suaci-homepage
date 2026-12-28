@@ -6,8 +6,20 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 /** 에셋 주소: /events/first-out/<파일> */
 export const BUNDLE: BundleAddress = { base: "/events", version: "first-out" };
 
-/** 받을 소품 모델 */
-export const MODELS: Manifest = { version: BUNDLE.version, assets: {} };
+/** 받을 소품 모델(bytes 는 받는 동안의 진행 막대에 쓴다): 장난감 차 · 버스 · 짝인 양 · 길 건너 정류장 · 화단의 꽃 */
+export const MODELS: Manifest = {
+  version: BUNDLE.version,
+  assets: {
+    car: { file: "car.glb", category: "lot", bytes: 79984 },
+    bus: { file: "bus.glb", category: "lot", bytes: 120508 },
+    sheep: { file: "sheep.glb", category: "lot", bytes: 71528 },
+    stop: { file: "stop.glb", category: "lot", bytes: 82180 },
+    flower: { file: "flower.glb", category: "lot", bytes: 63716 },
+  },
+};
+
+/** 소품 모델의 이름 */
+export type ModelKey = "car" | "bus" | "sheep" | "stop" | "flower";
 
 /** 소리: 밀기 · 차가 서는 통 · 엉덩방아 · 전화벨 · 굴러온다 · 붙잡기 · 떨어져 놓이는 톡 · 부릉 · 깼다 */
 export const SOUNDS: SoundSet<

@@ -3,11 +3,12 @@ import * as THREE from "three";
 import { ease } from "@/lib/avatar/motion";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-import { ARROW, CAT_FUR, CAT_NOSE, CAT_PATCH, PUPIL } from "./palette";
+import { ARROW, FLUFF, FLUFF_FACE, PUPIL } from "./palette";
+import { fit } from "./props";
 import type { Lump } from "./solid";
 import { scrap, Solid, toyMaterial } from "./solid";
 
-// 주차장 고양이: 초소 지붕에 앉아 구경한다. 내가 한참 헤매면 밀 차의 지붕으로 폴짝 건너가
+// 주차장의 짝(솜뭉치 양): 뒷벽 위에 앉아 구경한다. 내가 한참 헤매면 밀 차의 지붕으로 폴짝 건너가
 // 밀 쪽으로 화살표를 띄우고, 엉덩방아에는 깔깔 뛰고, 차가 굴러가면 같이 타고 간다
 
 /** 건너뛰는 시간(초)과 높이(m) */
@@ -17,10 +18,15 @@ const HOP_SECONDS = 0.34,
 const ARROW_HEIGHT = 0.75,
   ARROW_SWING = 0.3;
 
-/** 고양이와 짚어 주는 화살표 */
-export class Cat {
+/** 받은 양의 키(m)와, 얼굴을 +z 로 돌리는 각 */
+const SHEEP_TALL = 0.74,
+  SHEEP_TURN = 0;
+
+/** 짝과 짚어 주는 화살표 */
+export class Mate {
   readonly root = new THREE.Group();
-  private readonly body: Lump;
+  private readonly body = new THREE.Group();
+  private readonly stand: Lump;
   private readonly arrow: Lump;
   private readonly at = new THREE.Vector3();
   private readonly from = new THREE.Vector3();
@@ -32,12 +38,20 @@ export class Cat {
   private pointing: number | null = null;
 
   constructor(home: THREE.Vector3) {
-    this.body = buildCat();
+    this.stand = buildPuff();
+    this.body.add(this.stand);
     this.arrow = buildArrow();
     this.arrow.visible = false;
     this.root.add(this.body, this.arrow);
     this.at.copy(home);
     this.goal.copy(home);
+  }
+
+  /** 받은 양 모델로 갈아입는다(못 받으면 도형으로 조립한 짝이 그대로 있다) */
+  wear(model: THREE.Object3D) {
+    const sheep = fit(model, { tall: SHEEP_TALL }, SHEEP_TURN);
+    this.stand.visible = false;
+    this.body.add(sheep);
   }
 
   /** 앉을 자리(세계). 멀어졌으면 폴짝 건너뛴다 — 차 지붕에 앉았으면 차를 따라간다 */
@@ -84,7 +98,7 @@ export class Cat {
 
   /** 치운다 */
   dispose() {
-    scrap(this.body);
+    scrap(this.stand);
     scrap(this.arrow);
     this.root.removeFromParent();
   }
@@ -110,22 +124,19 @@ export class Cat {
 
 /* ─── 내부 ─────────────────────────── */
 
-// 앉은 고양이: 둥근 몸에 큰 머리, 세모 귀, 말린 꼬리. 앞(+z)을 본다
-function buildCat(): Lump {
+// 양을 못 받았을 때의 짝: 솜뭉치 몸에 분홍 얼굴. 앞(+z)을 본다
+function buildPuff(): Lump {
   const solid = new Solid();
-  solid.ball(0.21, CAT_FUR, { at: [0, 0.19, 0], size: [1, 0.95, 1.05] });
-  solid.ball(0.2, CAT_FUR, { at: [0, 0.5, 0.05], size: [1.12, 0.95, 1] });
-  solid.ball(0.09, CAT_PATCH, { at: [-0.1, 0.61, 0.07], size: [1.2, 0.8, 1.2] });
-  for (const x of [-0.13, 0.13]) {
-    const color = x < 0 ? CAT_PATCH : CAT_FUR;
-    solid.tube(0, 0.075, 0.14, color, { at: [x, 0.7, 0.04] });
-    const inner = x * 0.6;
-    solid.ball(0.03, PUPIL, { at: [inner, 0.52, 0.235], size: [1, 1.25, 0.6] });
-    solid.ball(0.06, CAT_FUR, { at: [inner, 0.06, 0.17] });
+  solid.ball(0.26, FLUFF, { at: [0, 0.3, 0], size: [1.1, 0.95, 1.2] });
+  for (const x of [-0.17, 0.17]) {
+    solid.ball(0.15, FLUFF, { at: [x, 0.46, -0.04] });
+    solid.ball(0.13, FLUFF, { at: [x, 0.2, 0.1] });
+    const inner = x * 0.42;
+    solid.ball(0.024, PUPIL, { at: [inner, 0.35, 0.36], size: [1, 1.25, 0.6] });
   }
-  solid.ball(0.022, CAT_NOSE, { at: [0, 0.47, 0.25] });
-  solid.tube(0.035, 0.045, 0.34, CAT_PATCH, { at: [0.2, 0.16, -0.14], turn: [0.9, 0, -0.7] });
-  const material = toyMaterial(0.6);
+  solid.ball(0.15, FLUFF, { at: [0, 0.54, 0.06] });
+  solid.ball(0.13, FLUFF_FACE, { at: [0, 0.32, 0.25], size: [1.1, 0.9, 0.9] });
+  const material = toyMaterial(0.7);
   return solid.mesh(material);
 }
 

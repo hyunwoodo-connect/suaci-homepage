@@ -1,32 +1,36 @@
-# first-out(차 좀 뺄게요) 3D 다시 만들기 — 인계 (2026-12-28)
+# first-out(차 좀 뺄게요) 3D — 인계 (2026-12-28, 두 번째)
 
-브랜치 `feat/first-out`, 커밋 `31ea3bd` 까지. 공통 브리프: `../.engineer-probe/refresh-3d-rebuild-brief.md` (맨 끝 "추가" 절 포함).
+브랜치 `feat/first-out`. 공통 브리프: `../.engineer-probe/refresh-3d-rebuild-brief.md`.
 
-## 한 것
+## 지금 화면
 
-- 판정을 몸 쓰는 놀이로 옮겼다(`game/round.ts`·`rules.ts`): 한 주차장에서 월~금 닷새(최소 수 2·3·4·4·4). 차를 쓱 쓸면 아바타가 달려가 밀고, **민 차는 막히는 데까지 굴러간다**. 밀기 횟수 제한·판 다시 깔기는 없다. 막힌 쪽으로 밀면 엉덩방아(1.25초 묶임), 연달아 셋이면 전화("차 좀 빼 주세요", 2.4초부터 길어짐). 금요일은 길이 뚫린 순간 차가 굴러오고, 1.7초 안에 마주 밀면 붙잡는다.
-- 판을 굴러가기 규칙으로 다시 캤다(`game/testing/mine.ts`, `pool.ts` 날마다 12개 + 깬 사람의 월요일 12개).
-- 3D 화면: `stage.ts`(카메라는 화면 비율에 맞춰 물러선다) · `lot.ts`(바닥·벽·차단기·요일 표지·기둥) · `cars.ts`(눈 달린 차, 구르기·떨어져 놓이기·폴짝·번쩍) · `hero.ts`(아바타 몸짓 일곱) · `cat.ts`(고양이와 화살표) · `hud.ts`(요일·점·말풍선) · `grid.ts`(칸↔무대, 손짓 읽기, 서는 자리 — 테스트 있음) · `probe.ts`(읽기 창).
-- 소리 9개와 배경 음악은 파이썬으로 합성해 ffmpeg 로 mp3 로 만들었다(`public/events/first-out/`). 목록 그림 `thumb.webp` 는 게임 화면에서 오렸다.
-- 검사: format:check · lint · tsc · test(257 파일 2421개) · check:readability · build 통과.
+- 장난감 동네의 회사 주차장. 위로는 뒷벽·차단기·정류장·찻길·건물, 가운데가 주차장, 아래 앞마당에 아바타가 얼굴을 보이고 서서 기다린다(`stage.ts` — 주차장이 화면 너비를 채우게 다가서고, 앞마당 끝이 화면 아래에 닿게 보는 곳을 민다).
+- 아바타는 1.6배(`hero.ts` BODY_SCALE). 차를 쓸면 폴짝 달려가 밀고 0.35초 뒤 앞마당 제자리로 돌아온다 — 큰 몸이 차들을 가리지 않게.
+- 차는 힉스필드로 만든 장난감 차 하나를 색만 곱해 쓴다(`cars.ts` buildShell·`props.ts` fit/tint). 눈과 내 차의 줄무늬는 코드로 얹는다. 모델을 못 받으면 도형 차(buildCar)가 대신 선다.
+- 짝은 목록의 솜뭉치 양(`mate.ts`, 뒷벽 위 → 헤매면 밀 차 지붕으로). 정류장·꽃도 목록의 모델(`lot.ts` addProps). 나무·가로등·고깔·화단·건물은 도형(`lot.ts` buildTown).
+- 목표 그림은 게임 화면에서 오린 내 차(`public/events/first-out/car.webp`), 목록 그림 `thumb.webp` 도 새 화면에서 오렸다.
 
-## 남은 것 (중요한 것부터)
+## 힉스필드에 쓴 것 (한도 25, 쓴 것 16.5)
 
-1. **힉스필드 3D 에셋을 쓰라는 오너 지시가 아직 안 들어갔다.** 지금 차·차단기·고양이는 전부 기본 도형 조립이다. `../.engineer-probe/hf-3d-catalog/README.md` 와 sheet-1~4.jpg 를 보고: 짝 동물은 목록의 안 쓴 것(양·거북·풍선 강아지 등)에서 고르고, 장난감 차 한 종류(+버스)와 차단기는 새로 만든다(그림 한 장 → `meshy_t2_5_image_to_3d`, 면 6000). 한도 12크레딧, **지금까지 쓴 크레딧 0**. 넣을 자리: `assets.ts` 의 `MODELS`, `Game.open()` 의 `onProp`, `cars.ts` 의 `buildCar`(받은 모델을 색만 바꿔 복제), `cat.ts` 의 `buildCat`.
-2. 화면 아래 3할이 빈 땅이다(세로 화면은 폭에 맞춰져서). 받은 소품(주차 고깔·카트 따위)을 앞마당에 놓거나 카메라를 더 눕힌다.
-3. 전화 받는 팔 자세(`hero.ts` 의 `CALL_ARM`)는 어림값이다 — 전화기가 귀 옆에 오는지 가까이서 보지 못했다.
-4. 디렉터 채점을 받지 않았다. 소리는 귀로 들어 보지 못했다(합성 파일이 404 없이 실리는 것까지만).
-5. 목표 그림 `gate.svg` 는 2D 때 것 그대로다.
+- 그림 두 장(승용차·버스, nano_banana_3) 1.5 · 승용차 `tripo_h3_1_image_to_3d` 9(쓰는 것) · `hyper3d_rodin_v2_5_fast_image_to_3d` 두 번 6(승용차는 뭉개져서 버림, 버스는 쓴다).
+- 받은 원본은 스크래치(`first-out-3d/hf-dl-*`, `hf-tripo-*`)에 있다. 줄이는 도구: 스크래치 `first-out-3d/tools/shrink.mjs`(텍스처 256 webp, meshopt), 오리는 도구 `cut2.mjs`.
+
+## 남은 것
+
+1. 버스는 뭉툭하다(값싼 모델 + 길이로 1.4배 늘림). 바꾸려면 tripo 로 하나 더(9크레딧 — 지금 한도로는 0.5 모자란다).
+2. 세운 폰에서 주차장은 화면 높이의 4할 남짓이다. 정사각 판을 너비에 맞추면 더 키울 수 없다 — 위는 동네, 아래는 앞마당으로 채웠다.
+3. 가로 화면(844×390)은 주차장이 가운데 작게 놓이고 양옆이 비어 보인다.
+4. 굴러오는 차를 붙잡는 바로 그 순간은 스크린샷으로 못 봤다(붙잡고 깨는 것은 손 모형이 돈다). 소리는 귀로 못 들었다. 디렉터 채점 안 받음.
 
 ## 함정
 
 - check:readability: 호출 인자 안에 호출·삼항·계산식 금지. 먼저 const 로 뺀다.
-- 판(pool)을 바꾸면 `round.test.ts` 의 "어떤 손이 얼마나 걸리나"가 같이 움직인다. `rules.ts` 의 PUSH_MS·FLOP_MS 를 바꿔도 그렇다(판을 캘 때도 같은 값을 쓴다).
-- 가로 차의 눈동자는 만들 때 카메라 쪽으로 돌려 굽는다(`buildCar` 의 turn).
-- `.playwright-mcp/` 는 남의 스크린샷 폴더다 — 커밋하지 않는다.
+- 판(pool)·`rules.ts` 의 PUSH_MS·FLOP_MS 를 바꾸면 `round.test.ts` 의 손 모형이 같이 움직인다.
+- 받은 모델의 앞: 승용차는 `CAR_TURN`(+90도), 버스는 `BUS_TURN`. 가까이 찍어서 꽁무니 등이 카메라 쪽인지 본다.
+- `.playwright-mcp/` 는 남의 폴더다 — 커밋하지 않는다.
 
 ## 재는 법
 
 - 손 모형: `pnpm exec vitest run src/activities/first-out`.
-- 브라우저의 대신 하는 손: 개발 서버(3023)에서 `/refresh/first-out?probe` 를 열면 `window.__firstOut.read()` 가 차마다의 화면 자리·쓸 거리·풀이의 다음 밀기를 내준다. 스크립트 `../.engineer-probe/first-out-3d/hand.js` 를 Playwright MCP `browser_run_code_unsafe` 의 `filename` 으로 준다(맨 위 OPTS: mode expert|mash|wait|flop, 화면 크기, 스크린샷 때). 변형: `hand-run.js`·`hand-flop.js`·`hand-miss.js`·`hand-wide.js`·`hand-small.js`.
-- 판 캐기: `testing/mine.ts` 의 `mine(날, 개수, 씨앗)` 을 vite-node 로 부른다.
+- 브라우저: `/refresh/first-out?probe` 의 `window.__firstOut.read()`. `../.engineer-probe/first-out-3d/mk.sh <tag> '<OPTS 조각>'` 이 `hand.js` 에 OPTS 를 박은 `h-<tag>.js` 를 만든다 → Playwright MCP `browser_run_code_unsafe` 의 `filename` 으로. mode: expert|clumsy|mash|wait|flop. 스크린샷은 `../.engineer-probe/first-out-3d/shots/`.
+- 2026-12-28 브라우저 기록(390×844): 잘하는 손 26.3~31.6초 · 서툰 손(넷에 하나 헛밀기, 1.6초씩 생각) 66.6초 · 마구 미는 손 110초에 수요일(못 깸) · 짚어 주기만 기다리는 손 110초에 금요일(못 깸).

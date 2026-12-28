@@ -13,7 +13,7 @@ import { PHONE, PHONE_SCREEN } from "./palette";
 import type { Lump } from "./solid";
 import { scrap, Solid, toyMaterial } from "./solid";
 
-// 내 아바타: 차로 폴짝 달려가 어깨로 "으쌰" 밀고, 막힌 쪽이면 미끄러져 엉덩방아를 찧고,
+// 내 아바타: 앞마당에서 기다리다가 차로 폴짝 달려가 어깨로 "으쌰" 밀고 제자리로 돌아오고, 막힌 쪽이면 미끄러져 엉덩방아를 찧고,
 // 전화가 오면 받고, 길이 뚫리면 내 차 지붕에 올라타 나간다. 몸짓은 뼈를 직접 돌려 만든다
 
 /** 몸짓: 서 있기 · 달려가기 · 밀기 · 엉덩방아 · 전화 받기 · 지붕에 앉아 가기 · 만세 */
@@ -51,17 +51,20 @@ const POSES: Readonly<Record<HeroAct, Pose>> = {
 const PARTS = Object.keys(POSES.stand) as (keyof Pose)[];
 
 /** 귀에 전화를 댄 오른팔: 앞으로 든 각·옆으로 내린 각·팔꿈치 */
-const CALL_ARM = { reach: 1.0, drop: 0.75, elbow: 2.1 };
+const CALL_ARM = { reach: 0.2, drop: -0.8, elbow: 0.9 };
 /** 몸의 크기(장난감 차들 사이의 거인 — 차보다 훨씬 크다) */
-const BODY_SCALE = 1.22;
+const BODY_SCALE = 1.6;
 /** 달려가는 시간 · 미는 시간 · 엉덩방아로 앉아 있는 시간(초) */
 const DASH_SECONDS = 0.15,
   SHOVE_SECONDS = 0.36,
   FLOP_SECONDS = 0.85;
 /** 달려갈 때 뛰어오르는 높이 · 밀며 따라 나가는 거리 · 엉덩방아로 밀려나는 거리(m) */
-const LEAP = 0.32,
+const LEAP = 0.5,
   LUNGE = 0.34,
   SLIP = 0.3;
+/** 밀고 나서 이만큼 지나면 앞마당의 제자리로 폴짝 돌아간다(초) · 돌아가는 시간(초) — 차들을 가리지 않게 */
+const GO_HOME_AFTER = 0.35,
+  GO_HOME_SECONDS = 0.3;
 /** 내 차 뒤에서 기다릴 때 바라보는 쪽(카메라 쪽으로 비스듬히 — 얼굴이 보인다) */
 const IDLE_FACING = 0.4;
 /** 밀고 나서 이만큼 지나면 다시 카메라 쪽으로 돌아선다(초) */
@@ -80,6 +83,8 @@ export class Hero {
   private readonly now: Pose = { ...POSES.stand };
   private readonly from = new THREE.Vector3();
   private readonly goal = new THREE.Vector3();
+  private readonly home = new THREE.Vector3();
+  private dashSeconds = DASH_SECONDS;
   private readonly hand = new THREE.Vector3();
   private act: HeroAct = "stand";
   /** 지금 몸짓을 한 시간(초) */
@@ -101,6 +106,7 @@ export class Hero {
     this.tilt = actor.tilt;
     this.root.scale.setScalar(BODY_SCALE);
     this.phone = buildPhone();
+    this.phone.scale.setScalar(BODY_SCALE);
     this.phone.visible = false;
   }
 
@@ -116,6 +122,7 @@ export class Hero {
     this.wantFacing = stance.facing;
     this.job = isFlop ? "flop" : "shove";
     this.isRiding = false;
+    this.dashSeconds = DASH_SECONDS;
     this.begin("dash");
     if (REDUCED_MOTION) this.root.position.copy(this.goal);
   }
@@ -123,6 +130,7 @@ export class Hero {
   /** 그 자리에 선다. isDropping 이면 위에서 떨어져 놓인다(새 판) */
   standAt(x: number, z: number, isDropping: boolean) {
     this.goal.set(x, 0, z);
+    this.home.copy(this.goal);
     this.from.copy(this.goal);
     this.root.position.copy(this.goal);
     this.wantFacing = IDLE_FACING;
@@ -147,6 +155,7 @@ export class Hero {
     this.isRiding = true;
     this.isCheering = isCheering;
     this.job = null;
+    this.dashSeconds = DASH_SECONDS * 1.6;
     this.from.copy(this.root.position);
     this.begin("dash");
   }
@@ -205,13 +214,13 @@ export class Hero {
     if (this.isRiding) {
       this.goal.copy(roof);
       this.wantFacing = Math.PI;
-      if (this.act === "dash" && this.since < DASH_SECONDS * 1.6) return;
+      if (this.act === "dash" && this.since < this.dashSeconds) return;
       const seated = this.isCheering ? "cheer" : "ride";
       if (this.act !== seated) this.begin(seated);
       return;
     }
     const arrived = this.job ? "shove" : "stand";
-    if (this.act === "dash" && this.since >= DASH_SECONDS) this.begin(arrived);
+    if (this.act === "dash" && this.since >= this.dashSeconds) this.begin(arrived);
     const pushed = this.job === "flop" ? SHOVE_SECONDS * 0.4 : SHOVE_SECONDS;
     if (this.act === "shove" && this.since >= pushed) {
       const next = this.job === "flop" ? "flop" : "stand";
@@ -223,7 +232,14 @@ export class Hero {
       isIdle = this.act === "stand" || this.act === "phone";
     // 할 일이 없으면 카메라 쪽으로 돌아선다(얼굴이 보인다)
     if (isIdle && this.since > TURN_BACK_SECONDS) this.wantFacing = IDLE_FACING;
-    if ((this.act === "stand" || this.act === "phone") && this.act !== idle) this.begin(idle);
+    if (isIdle && this.act !== idle) this.begin(idle);
+    const isAway = this.goal.distanceToSquared(this.home) > 0.01;
+    if (!isIdle || !isAway || this.since < GO_HOME_AFTER) return;
+    this.from.copy(this.root.position);
+    this.goal.copy(this.home);
+    this.wantFacing = IDLE_FACING;
+    this.dashSeconds = GO_HOME_SECONDS;
+    this.begin("dash");
   }
 
   // 몸을 놓는다: 달려가는 동안은 포물선으로, 밀 때는 차를 따라 나가고, 엉덩방아는 뒤로 밀려난다
@@ -234,10 +250,9 @@ export class Hero {
     let along = 0,
       lift = 0;
     if (act === "dash") {
-      const span = this.isRiding ? DASH_SECONDS * 1.6 : DASH_SECONDS,
-        ratio = since / span,
+      const ratio = since / this.dashSeconds,
         t = Math.min(1, ratio),
-        height = this.isRiding ? LEAP * 2.2 : LEAP;
+        height = this.dashSeconds > DASH_SECONDS ? LEAP * 2.2 : LEAP;
       root.position.lerpVectors(this.from, this.goal, t);
       const arc = t * Math.PI;
       lift = Math.sin(arc) * height;
@@ -326,7 +341,7 @@ export class Hero {
     this.root.updateMatrixWorld(true);
     rig.B.RightHand?.getWorldPosition(this.hand);
     this.phone.position.copy(this.hand);
-    this.phone.position.y += 0.06;
+    this.phone.position.y += 0.06 * BODY_SCALE;
     this.phone.rotation.y = this.facing;
   }
 }

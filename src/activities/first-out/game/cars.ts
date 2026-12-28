@@ -7,10 +7,11 @@ import type { Board, Car } from "./board";
 import { MINE } from "./board";
 import { middleOf, ROOF } from "./grid";
 import { BUS, CAR_COLORS, EYE, GLASS, MY_CAR, MY_STRIPE, PUPIL, WHEEL } from "./palette";
+import { fit, tint } from "./props";
 import type { Lump } from "./solid";
 import { scrap, Solid, toyMaterial } from "./solid";
 
-// 차들: 지붕 위로 개구리처럼 눈이 솟은 통통한 장난감 차. 밀면 데굴데굴 굴러가 통 하고 서고,
+// 차들: 지붕 위로 개구리처럼 눈이 솟은 통통한 장난감 차(받은 모델 하나를 색만 바꿔 쓴다). 밀면 데굴데굴 굴러가 통 하고 서고,
 // 막혔으면 부르르 떨고, 들이받힌 차는 폴짝 뛰며 번쩍인다. 새 판은 위에서 톡톡 떨어져 놓인다
 
 /** 굴러가는 빠르기의 끝(칸/초)과 붙는 정도(칸/초²) */
@@ -27,11 +28,29 @@ const ON_ITS_SIDE = [0, 0, Math.PI / 2] as const;
 /** 눈동자가 보는 쪽(카메라 쪽 위) */
 const GAZE = new THREE.Vector3(0, 0.72, 0.69);
 
+/** 장난감 차의 크기(m): 너비 · 높이 · 칸에서 남기는 틈. 버스는 조금 더 크다 */
+const CAR_WIDE = 0.84,
+  BUS_WIDE = 0.9,
+  BUS_TALL = 0.92,
+  GAP = 0.24;
+/** 받은 모델의 앞을 -z 로 돌리는 각: 승용차 · 버스 */
+const CAR_TURN = Math.PI / 2,
+  BUS_TURN = Math.PI;
+
+/** 받은 장난감 차 모델(못 받았으면 도형으로 조립한다) */
+export interface CarModels {
+  car: THREE.Object3D | null;
+  bus: THREE.Object3D | null;
+}
+
 /** 차 한 대의 지금 */
 interface Item {
   car: Car;
   group: THREE.Group;
+  /** 눈(과 줄무늬) — 모델이 없으면 차 전부 */
   mesh: Lump;
+  /** 색을 입힌 모델의 재질들 */
+  paints: THREE.MeshStandardMaterial[];
   /** 지금 그려진 자리(칸, 소수)와 가려는 칸, 구르는 빠르기, 구르기 시작까지 남은 시간(초) */
   along: number;
   goal: number;
@@ -69,13 +88,18 @@ export class Cars {
   private nudged: number | null = null;
   private drive = 0;
   private time = 0;
+  private models: CarModels = { car: null, bus: null };
 
   constructor(private readonly on: CarEvents) {}
 
+  /** 받은 모델을 쓴다(다음에 세우는 판부터) */
+  setModels(models: CarModels) {
+    this.models = models;
+  }
+
   /** 판의 차들을 새로 세운다. isDropping 이면 위에서 하나씩 떨어져 놓인다 */
   lay(board: Board, isDropping: boolean) {
-    for (const item of this.items) scrap(item.mesh);
-    for (const item of this.items) item.group.removeFromParent();
+    this.clear();
     this.drive = 0;
     this.pressed = null;
     this.nudged = null;
@@ -85,10 +109,15 @@ export class Cars {
       const isFlipped = index % 2 === 0,
         side = isFlipped ? Math.PI / 2 : -Math.PI / 2,
         turn = car.axis === "x" ? side : 0,
-        mesh = buildCar(car, index, turn),
+        source = car.length > 2 ? this.models.bus : this.models.car,
+        shell = source ? buildShell(source, car, index) : null,
+        mesh = shell ? buildFace(car, index, turn) : buildCar(car, index, turn),
+        color = colorOf(car, index),
+        paints = shell ? tint(shell, color) : [],
         group = new THREE.Group();
       group.rotation.y = turn;
       group.add(mesh);
+      if (shell) group.add(shell);
       this.root.add(group);
       // 내 차가 맨 나중에 떨어진다
       const order = index === MINE ? board.cars.length : index;
@@ -96,6 +125,7 @@ export class Cars {
         car,
         group,
         mesh,
+        paints,
         along: car.at,
         goal: car.at,
         speed: 0,
@@ -194,11 +224,20 @@ export class Cars {
 
   /** 치운다 */
   dispose() {
-    for (const item of this.items) scrap(item.mesh);
+    this.clear();
     this.root.removeFromParent();
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  private clear() {
+    for (const item of this.items) {
+      scrap(item.mesh);
+      for (const paint of item.paints) paint.dispose();
+      item.group.removeFromParent();
+    }
+    this.items = [];
+  }
 
   private fall(item: Item, index: number, dt: number) {
     if (item.drop <= 0) return;
@@ -263,17 +302,58 @@ export class Cars {
     group.visible = item.size > 0.02;
     const glow = item.flash * 0.55;
     item.mesh.material.emissive.setScalar(glow);
+    for (const paint of item.paints) paint.emissive.setScalar(glow);
   }
 }
 
 /* ─── 내부 ─────────────────────────── */
 
-// 차 한 대. 차의 앞이 -z 다(세로 차는 출구를 본다). turn 은 무대에서 돌려 놓을 각 — 눈동자가 늘 카메라 쪽을 보게 거꾸로 돌려 둔다
+function colorOf(car: Car, index: number): string {
+  if (index === MINE) return MY_CAR;
+  return car.length > 2 ? BUS : CAR_COLORS[index % CAR_COLORS.length];
+}
+
+// 받은 모델을 칸에 맞춘 몸. 차의 앞이 -z 다
+function buildShell(source: THREE.Object3D, car: Car, index: number): THREE.Group {
+  const isBus = car.length > 2,
+    long = car.length - GAP,
+    // 내 차는 조금 더 통통하다 — 한눈에 찾는다
+    plump = index === MINE ? 1.06 : 1,
+    wide = isBus ? BUS_WIDE : CAR_WIDE * plump,
+    tall = isBus ? BUS_TALL : ROOF * plump;
+  const turn = isBus ? BUS_TURN : CAR_TURN;
+  return fit(source, { wide, tall, long }, turn);
+}
+
+// 모델 위에 얹는 얼굴: 지붕 앞쪽에 솟은 두 눈(내 차는 지붕에 짙은 줄무늬도). 눈동자는 카메라 쪽을 본다
+function buildFace(car: Car, index: number, turn: number): Lump {
+  const solid = new Solid(),
+    isBus = car.length > 2,
+    roof = isBus ? BUS_TALL : ROOF,
+    eyeY = roof + 0.04,
+    eyeZ = isBus ? -car.length / 2 + 0.55 : -0.12,
+    gaze = GAZE.clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, -turn);
+  for (const x of [-0.19, 0.19]) {
+    solid.ball(0.16, EYE, { at: [x, eyeY, eyeZ] });
+    const pupilX = x + gaze.x * 0.105,
+      pupilY = eyeY + gaze.y * 0.105,
+      pupilZ = eyeZ + gaze.z * 0.105;
+    solid.ball(0.08, PUPIL, { at: [pupilX, pupilY, pupilZ] });
+  }
+  if (index === MINE) {
+    const stripeY = roof + 0.035;
+    solid.box([0.16, 0.05, 0.5], MY_STRIPE, { at: [0, stripeY, 0.3] }, 0.02);
+  }
+  const material = toyMaterial(0.36);
+  return solid.mesh(material);
+}
+
+// 모델을 못 받았을 때의 차 한 대(도형 조립). 차의 앞이 -z 다(세로 차는 출구를 본다). turn 은 무대에서 돌려 놓을 각 — 눈동자가 늘 카메라 쪽을 보게 거꾸로 돌려 둔다
 function buildCar(car: Car, index: number, turn: number): Lump {
   const solid = new Solid(),
     isMine = index === MINE,
     isBus = car.length > 2,
-    color = isMine ? MY_CAR : isBus ? BUS : CAR_COLORS[index % CAR_COLORS.length],
+    color = colorOf(car, index),
     long = car.length - 0.2,
     half = long / 2,
     cabinLong = isBus ? long - 0.5 : long * 0.52,

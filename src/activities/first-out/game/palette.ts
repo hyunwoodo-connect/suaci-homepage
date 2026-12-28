@@ -1,4 +1,4 @@
-// 이 게임의 색: 장난감 상자 같은 지하 주차장. 연보라 바닥에 민트 벽, 노란 기둥 — 알록달록한 차들이 그 위에서 가장 먼저 보인다
+// 이 게임의 색: 장난감 동네의 회사 주차장. 연보라 바닥에 민트 벽, 노란 기둥 — 알록달록한 차들이 그 위에서 가장 먼저 보인다
 
 /** 벽 너머·둘레의 땅·바닥·바닥의 테·주차선·벽·벽의 띠 */
 export const BEYOND = "#d3f1ec",
@@ -38,11 +38,28 @@ export const GLASS = "#e4f4ff",
   EYE = "#ffffff",
   PUPIL = "#22264a",
   CHEEK = "#ff9db0";
-/** 고양이: 털·무늬·코 */
-export const CAT_FUR = "#fff3df",
-  CAT_PATCH = "#ffb45c",
-  CAT_NOSE = "#ff8fa3";
+/** 짝(양을 못 받았을 때 도형으로 조립하는 솜뭉치): 털 · 얼굴 */
+export const FLUFF = "#fff3df",
+  FLUFF_FACE = "#ffc2cc";
 /** 짚어 주는 화살표 · 전화기 */
 export const ARROW = "#c6ee4e",
   PHONE = "#2c3050",
   PHONE_SCREEN = "#c6ee4e";
+/** 동네: 앞마당의 보도 · 찻길과 그 점선 · 나무의 잎과 줄기 · 고깔과 그 띠 · 가로등의 기둥과 불 · 화단 · 흙 */
+export const SIDEWALK = "#fff1dc",
+  SIDEWALK_EDGE = "#ffd9b8",
+  ROAD = "#b3a8d8",
+  ROAD_DASH = "#ffffff",
+  LEAF = "#6fd6a3",
+  LEAF_LIGHT = "#a5e8b9",
+  TRUNK = "#d39a72",
+  CONE = "#ff8a4c",
+  CONE_BAND = "#ffffff",
+  POLE = "#7d83b8",
+  LAMP = "#ffe27a",
+  PLANTER = "#ff8f7a",
+  SOIL = "#a9704f";
+/** 길 건너 건물들의 벽 · 창 · 지붕 */
+export const BLOCKS: readonly string[] = ["#ffd59a", "#ffb7c9", "#b9d9ff", "#d8c4ff"],
+  PANE = "#fffbe6",
+  BLOCK_ROOF = "#fff6e6";
