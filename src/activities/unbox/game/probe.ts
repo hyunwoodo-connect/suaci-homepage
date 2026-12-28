@@ -18,7 +18,7 @@ export interface ProbeView {
   dusk: number;
   slips: number;
   stickers: readonly Span[];
-  gentle: Span | null;
+  gentles: readonly Span[];
   /** 테이프를 따라 찍은 점들: 처음부터의 길이와 화면의 자리(px) */
   path: { along: number; x: number; y: number }[];
   /** 칼의 화면 자리(px) · 사람 손이 칼에서 떨어진 거리(m) */

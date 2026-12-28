@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { INK, LIME } from "@/lib/game-kit/theme";
 
 import { toWorld, TOP_Y, UNIT } from "./field";
 import {
@@ -47,8 +48,13 @@ const ARROWS = 3,
   FLOW = 66,
   FLOW_SPEED = 80;
 /** 손 그림의 크기(m) · 톡톡 짚는 높이(m) */
-const HAND = 0.13,
+const HAND = 0.15,
   TAP_HIGH = 0.035;
+/** 손 그림 안에서 검지 끝의 자리(왼쪽에서 · 아래에서, 0..1) */
+const TIP_U = 52 / 128,
+  TIP_V = 1 - 12 / 128;
+/** 짚은 자리에서 파문이 퍼지는 시간(초) */
+const RIPPLE_SECONDS = 0.45;
 /** 찢긴 자국이 남는 시간(초) */
 const SCAR_SECONDS = 1;
 
@@ -104,6 +110,11 @@ export class TapeArt {
   });
   private readonly haloMaterial = new THREE.MeshBasicMaterial({ color: CALM });
   private readonly scarMaterial = new THREE.MeshBasicMaterial({ color: SLIT, transparent: true });
+  private readonly rippleMaterial = new THREE.MeshBasicMaterial({
+    color: LIME,
+    transparent: true,
+    depthTest: false,
+  });
   private readonly handMap = drawTexture(128, 128, drawHand);
   private readonly handMaterial = new THREE.SpriteMaterial({ map: this.handMap, depthTest: false });
   private readonly hand = new THREE.Sprite(this.handMaterial);
@@ -112,6 +123,10 @@ export class TapeArt {
   private readonly arrows: THREE.Mesh[] = [];
   private readonly pins: THREE.Mesh[] = [];
   private readonly halo: THREE.Mesh;
+  private readonly ripple: THREE.Mesh;
+  /** 파문이 퍼진 시간(초) · 지난 프레임에 손 그림이 떠 있던 높이 */
+  private rippleFor = RIPPLE_SECONDS;
+  private lastTap = 0;
   private readonly scarMesh: THREE.Mesh;
   private readonly calm = new THREE.Color(CALM);
   private readonly warm = new THREE.Color(WARM);
@@ -160,9 +175,11 @@ export class TapeArt {
     this.scarMesh = buildScar().mesh(this.scarMaterial);
     this.scarMesh.castShadow = false;
     this.scarMesh.visible = false;
+    this.ripple = new THREE.Mesh(this.hoop, this.rippleMaterial);
+    this.ripple.renderOrder = 9;
     this.hand.renderOrder = 10;
-    this.hand.center.set(0.5, 0.04);
-    this.root.add(this.halo, this.scarMesh, this.hand);
+    this.hand.center.set(TIP_U, TIP_V);
+    this.root.add(this.halo, this.scarMesh, this.ripple, this.hand);
   }
 
   /** 삐끗한 자리(상자 칸)에 찢긴 자국을 잠깐 남긴다 */
@@ -172,6 +189,11 @@ export class TapeArt {
     this.scarMesh.position.set(x, y, z);
     this.scarMesh.rotation.y = x * 40;
     this.scarFor = SCAR_SECONDS;
+  }
+
+  /** 칼을 쥐었다: 칼끝에서 파문이 퍼진다 */
+  ping() {
+    this.rippleFor = 0;
   }
 
   /** 처음 자리의 손 그림이 "여기서부터" 하고 튄다 */
@@ -227,6 +249,7 @@ export class TapeArt {
     if (!tape) return;
     this.time += dt;
     this.nudged *= 1 - ease(5, dt);
+    this.rippleFor += dt;
     this.scarFor -= dt;
     this.guide(tape, view);
     this.mark(tape, view);
@@ -265,6 +288,7 @@ export class TapeArt {
       this.pinOn,
       this.haloMaterial,
       this.scarMaterial,
+      this.rippleMaterial,
       this.handMaterial,
     ])
       material.dispose();
@@ -289,6 +313,10 @@ export class TapeArt {
     this.hand.visible = !isHeld;
     this.hand.position.set(x, y, z);
     this.hand.scale.setScalar(size);
+    // 손끝이 닿는 순간(그리고 칼을 쥔 순간)마다 파문이 퍼진다
+    if (!isHeld && !isDemoDown && tap < this.lastTap && tap < 0.004) this.rippleFor = 0;
+    this.lastTap = tap;
+    this.spread(x, z, reach);
     this.arrows.forEach((arrow, index) => {
       const drift = this.time * FLOW_SPEED + (index * FLOW) / ARROWS,
         gone = drift % FLOW,
@@ -303,6 +331,17 @@ export class TapeArt {
       arrow.rotation.y = headingAt(line, along);
       arrow.scale.setScalar(grown);
     });
+  }
+
+  // 파문: 짚은 자리에서 고리가 커지며 옅어진다
+  private spread(x: number, z: number, reach: number) {
+    const gone = this.rippleFor / RIPPLE_SECONDS,
+      wide = reach * UNIT * (0.5 + gone * 1.7),
+      y = TOP_Y + THICK * 2.6;
+    this.ripple.visible = gone < 1;
+    this.ripple.position.set(x, y, z);
+    this.ripple.scale.setScalar(wide);
+    this.rippleMaterial.opacity = 1 - gone;
   }
 
   // 단추(잡아 둔 모서리는 초록) · 빠르기 고리(살살 구간에서 칼 둘레, 초록 → 노랑 → 빨강) · 찢긴 자국
@@ -380,7 +419,7 @@ function legsOf(line: Line): Leg[] {
 // 뜯어도 그대로 있는 것들: 테이프 띠, 빗금 막대, 딱지
 function buildFixed(tape: Tape, legs: readonly Leg[]): Solid {
   const solid = new Solid(),
-    { line, reach, gentle, stickers } = tape,
+    { line, reach, gentles, stickers } = tape,
     wide = reach * 2 * UNIT,
     round = reach * UNIT;
   for (const leg of legs) {
@@ -404,7 +443,7 @@ function buildFixed(tape: Tape, legs: readonly Leg[]): Solid {
     turn: [0, 0, -QUARTER],
     size: [1, 1, 0.25],
   });
-  if (gentle) addHatch(solid, tape, gentle);
+  for (const gentle of gentles) addHatch(solid, tape, gentle);
   for (const sticker of stickers) addSticker(solid, tape, sticker);
   return solid;
 }
@@ -479,22 +518,17 @@ function buildScar(): Solid {
   return solid;
 }
 
-// 손 그림: 주먹에서 검지 하나가 아래로 뻗어 짚는다(손끝이 그림의 맨 아래 가운데)
+// 손 그림: 검지를 편 손(다른 게임의 시연과 같은 그림) — 검지 끝이 짚는 자리다
 function drawHand(pen: CanvasRenderingContext2D) {
-  const whole = new Path2D();
-  whole.roundRect(49, 50, 30, 72, 15);
-  whole.roundRect(28, 10, 74, 58, 24);
+  const hand = new Path2D(
+    "M18 4c3 0 5 2 5 5v17l2-.5c2-2 6-1.5 7 1 2.5-1.5 6-.5 7 2 3-.5 5.5 1.5 5.5 5v10c0 9-6 15-15 15h-3c-6 0-9-3-12-8L7 37c-2-3.5 2.5-7 5.5-4l.5.5V9c0-3 2-5 5-5z",
+  );
+  pen.translate(16, 4);
+  pen.scale(2, 2);
   pen.lineJoin = "round";
-  pen.lineWidth = 9;
-  pen.strokeStyle = EYE;
-  pen.fillStyle = GLINT;
-  pen.stroke(whole);
-  pen.fill(whole);
-  pen.lineWidth = 4;
-  pen.beginPath();
-  pen.moveTo(56, 22);
-  pen.lineTo(56, 42);
-  pen.moveTo(74, 22);
-  pen.lineTo(74, 42);
-  pen.stroke();
+  pen.lineWidth = 3;
+  pen.strokeStyle = INK;
+  pen.fillStyle = LIME;
+  pen.fill(hand);
+  pen.stroke(hand);
 }

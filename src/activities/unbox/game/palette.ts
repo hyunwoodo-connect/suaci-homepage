@@ -41,10 +41,11 @@ export const ARROW = "#12a150",
 export const CALM = "#2fd36b",
   WARM = "#ffc400",
   HOT = "#ff3b30";
-/** 창밖의 하늘: 낮 · 노을 · 밤 */
+/** 창밖의 하늘: 낮 · 노을 · 보랏빛 · 밤 */
 export const SKY_DAY = "#bfe6ff",
-  SKY_DUSK = "#ff9552",
-  SKY_NIGHT = "#4b4a8f";
+  SKY_DUSK = "#ff8a3c",
+  SKY_VIOLET = "#a05fd6",
+  SKY_NIGHT = "#2c2f7a";
 /** 스탠드: 갓 · 켜진 빛 */
 export const SHADE = "#fff1d6",
   LAMP_GLOW = "#ffc35c";

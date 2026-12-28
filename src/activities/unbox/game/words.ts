@@ -22,6 +22,8 @@ export const RING_TIP = "고리까지 가서 떼";
 export const HERE = "여기서부터!";
 /** 고양이에 막혔을 때의 한마디 */
 export const CAT_WORD = "나비야, 좀 비켜 봐";
+/** 긋는 도중에 고양이가 다시 뛰어들었을 때의 한마디 */
+export const CAT_AGAIN_WORD = "야, 또 너야?";
 
 const SLIPS: readonly string[] = ["선 밖!", "앗 박스 긁었다", "아 삐끗", "손 미끄러짐"];
 

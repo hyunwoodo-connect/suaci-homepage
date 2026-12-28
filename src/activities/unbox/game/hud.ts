@@ -9,6 +9,13 @@ import { TIP } from "./words";
 
 /** 한마디가 떠 있는 시간(ms) */
 const WORD_MS = 1100;
+const SVG = "http://www.w3.org/2000/svg";
+
+/** 화면의 한 자리(px) */
+export interface ScreenSpot {
+  x: number;
+  y: number;
+}
 
 /** 한마디가 뜨는 자리: 가운데(px)와 넘지 않을 폭(px) */
 export interface WordSpot {
@@ -23,6 +30,9 @@ export class Hud {
   private readonly tally: HTMLElement;
   private readonly word: HTMLElement;
   private wordMotion: Animation | null = null;
+  private readonly thread: SVGSVGElement;
+  private readonly threadLine: SVGLineElement;
+  private readonly threadEnd: SVGCircleElement;
 
   constructor(
     parent: HTMLElement,
@@ -41,6 +51,31 @@ export class Hud {
     });
     this.tally.setAttribute("role", "status");
     pill.prepend(this.tally);
+    this.thread = document.createElementNS(SVG, "svg");
+    this.threadLine = document.createElementNS(SVG, "line");
+    this.threadEnd = document.createElementNS(SVG, "circle");
+    Object.assign(this.thread.style, {
+      position: "absolute",
+      inset: "0",
+      width: "100%",
+      height: "100%",
+      pointerEvents: "none",
+      display: "none",
+    });
+    for (const [part, width] of [
+      [this.threadLine, "3.5"],
+      [this.threadEnd, "3"],
+    ] as const) {
+      part.setAttribute("stroke", INK);
+      part.setAttribute("stroke-width", width);
+      part.setAttribute("stroke-linecap", "round");
+      this.thread.append(part);
+    }
+    this.threadLine.setAttribute("stroke-dasharray", "1 8");
+    this.threadEnd.setAttribute("r", "9");
+    this.threadEnd.setAttribute("fill", LIME);
+    this.threadEnd.setAttribute("fill-opacity", "0.55");
+    root.append(this.thread);
     this.word = add(root, "p", {
       position: "absolute",
       left: "50%",
@@ -61,6 +96,21 @@ export class Hud {
       transform: "translate(-50%, -50%)",
       opacity: "0",
     });
+  }
+
+  /** 손가락(from)에서 칼끝(to)까지 가는 줄을 잇는다 — 떨어진 데를 눌러도 내가 저 칼을 움직인다는 것이 보인다.
+   * strength(0..1)만큼 진하다. from 이 null 이면 거둔다 */
+  tie(from: ScreenSpot | null, to: ScreenSpot, strength: number) {
+    const { thread, threadLine, threadEnd } = this;
+    thread.style.display = from ? "block" : "none";
+    if (!from) return;
+    thread.style.opacity = `${strength}`;
+    threadLine.setAttribute("x1", `${from.x}`);
+    threadLine.setAttribute("y1", `${from.y}`);
+    threadLine.setAttribute("x2", `${to.x}`);
+    threadLine.setAttribute("y2", `${to.y}`);
+    threadEnd.setAttribute("cx", `${to.x}`);
+    threadEnd.setAttribute("cy", `${to.y}`);
   }
 
   /** 뜯은 수. null 이면 목표 없이 노는 중 — 수만 보인다 */
@@ -125,6 +175,7 @@ export class Hud {
   /** 치운다 */
   dispose() {
     this.hush();
+    this.thread.remove();
     this.frame.dispose();
   }
 }

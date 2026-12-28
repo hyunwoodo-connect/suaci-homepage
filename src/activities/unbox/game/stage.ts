@@ -4,6 +4,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { ease } from "@/lib/avatar/motion";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
+import { rampColor } from "./dusk";
 import { BOX_SIZE, TOP_Y } from "./field";
 import { WALL } from "./palette";
 
@@ -13,32 +14,31 @@ import { WALL } from "./palette";
 /** 카메라가 보는 곳(상자 윗면의 조금 뒤) · 내려다보는 각(라디안) */
 const AIM = new THREE.Vector3(0, 0.5, -0.08),
   PITCH = 0.7;
-/** 눕힌 폰: 더 위에서 가까이 내려다본다 — 상자가 화면 높이의 절반을 넘는다 */
-const WIDE_AIM = new THREE.Vector3(0, 0.3, -0.18),
-  WIDE_PITCH = 1.2;
+/** 눕힌 폰: 상자 왼쪽 옆에 앉은 사람과 상자를 나란히 담는다 — 얼굴이 다 보이고 상자가 화면 높이의 절반을 넘는다 */
+const WIDE_AIM = new THREE.Vector3(-0.17, 0.34, -0.04),
+  WIDE_PITCH = 0.74;
 /** 세로 화면 · 가로 화면의 화각 */
 const TALL_FOV = 48,
   WIDE_FOV = 36;
 /** 상자의 우리 쪽 모서리가 화면 폭의 이만큼을 차지한다 · 위아래로 담을 높이(m): 세로 화면 · 눕힌 폰 */
 const BOX_SHARE = 0.73,
   TALL_SPAN = 1.55,
-  WIDE_SPAN = 1.06;
-/** 끝 장면: 천장에서 내려다본다(누운 사람의 얼굴이 정면으로 보인다) — 그 각 · 보는 곳(누운 몸의 한가운데) · 위아래로 담을 높이(m) */
-const END_PITCH = 1.36,
-  END_AIM = new THREE.Vector3(0, 0.15, -0.47),
-  END_SPAN = 1.78;
+  WIDE_SPAN = 0.98;
+/** 끝 장면: 비스듬히 내려다본다(바닥에 누운 것이 읽힌다) — 그 각 · 보는 곳(누운 몸의 한가운데) · 위아래로 · 옆으로 담을 길이(m) */
+const END_PITCH = 0.98,
+  END_AIM = new THREE.Vector3(-0.2, 0.1, -0.42),
+  END_SPAN = 1.7,
+  END_WIDE = 1.55;
 /** 머리 장식이 큰 사람에게 물러날 때 한 번에 물러나는 비율 · 가장 멀리 */
 const BACK_OFF = 1.03,
   BACK_MOST = 1.3;
-/** 해: 낮 · 노을 / 하늘빛: 낮 · 노을 · 밤 / 바닥에서 되비치는 빛: 낮 · 노을 · 밤 */
-const SUN_DAY = new THREE.Color(0xfff1dd),
-  SUN_DUSK = new THREE.Color(0xff6a2e),
-  AIR_DAY = new THREE.Color(0xfff6ea),
-  AIR_DUSK = new THREE.Color(0xff9a6c),
-  AIR_NIGHT = new THREE.Color(0x9a94e0),
-  BOUNCE_DAY = new THREE.Color(0xffb48a),
-  BOUNCE_DUSK = new THREE.Color(0xd06a78),
-  BOUNCE_NIGHT = new THREE.Color(0x6a5a92);
+/** 낮 → 노을 → 보랏빛 → 밤: 해 · 하늘빛 · 바닥에서 되비치는 빛 · 화면에 곱해 덮는 빛 */
+const SUN = [0xfff1dd, 0xff6a2e, 0xc07ae0, 0x8a94e0].map(toColor),
+  AIR = [0xfff6ea, 0xff9a6c, 0xb090e6, 0x8088d8].map(toColor),
+  BOUNCE = [0xffb48a, 0xd06a78, 0x8a62a8, 0x5a5290].map(toColor),
+  VEIL = [0xffffff, 0xffc49a, 0xc79ce6, 0x6c74c2].map(toColor);
+/** 스탠드가 켜졌을 때 그 둘레에 덮는 빛 */
+const VEIL_LAMP = new THREE.Color(0xffe6b4);
 /** 그림자가 드는 네모의 반 크기(m) */
 const SHADOW_REACH = 2.4;
 
@@ -57,6 +57,11 @@ export class Stage {
   /** 끝 장면에서 물러날 거리(m) · 머리 장식 때문에 더 물러난 비율 */
   private farDistance = 2;
   private extra = 1;
+  /** 화면에 곱해 덮는 저녁 빛 — 빛만으로는 방이 어두워지는 것이 잘 안 보인다 */
+  private readonly veil = document.createElement("div");
+  private readonly veilColor = new THREE.Color();
+  private readonly lampColor = new THREE.Color();
+  private veilPaint = "";
   private readonly ray = new THREE.Raycaster();
   private readonly top = new THREE.Plane(UP, -TOP_Y);
   private readonly pointer = new THREE.Vector2();
@@ -98,6 +103,13 @@ export class Stage {
       far: 12,
     });
     this.scene.add(sky, sun, sun.target);
+    Object.assign(this.veil.style, {
+      position: "absolute",
+      inset: "0",
+      pointerEvents: "none",
+      mixBlendMode: "multiply",
+    });
+    canvas.after(this.veil);
     this.resize();
     this.update(0, false);
   }
@@ -118,7 +130,7 @@ export class Stage {
       forHeight = span / (2 * slope),
       forBody = END_SPAN / (2 * slope),
       // 누운 사람 양옆의 물건까지 담기게
-      forRing = 1 / (2 * slope * aspect);
+      forRing = END_WIDE / (2 * slope * aspect);
     this.renderer.setSize(width, height, false);
     this.distance = Math.max(forWidth, forHeight);
     this.farDistance = Math.max(forBody, forRing);
@@ -145,17 +157,35 @@ export class Stage {
     return true;
   }
 
-  /** 저녁이 온 만큼(level 0..1: 낮 → 노을)과 밤(night 0..1) — 해가 기울고 붉어지고, 밤에는 방이 어둑해진다 */
-  setDusk(level: number, night: number) {
-    const { sun, sky } = this,
+  /** 저녁이 온 만큼(level 0..1: 낮 → 노을 → 보랏빛 → 밤)과 스탠드가 켜진 만큼(lamp 0..1, lampAt: 스탠드의 화면 자리 px) —
+   * 해가 기울며 빛깔이 바뀌고 방이 어둑해진다. 스탠드가 켜지면 그 둘레만 따뜻하게 남는다 */
+  setDusk(level: number, lamp: number, lampAt: { x: number; y: number }) {
+    const { sun, sky, veilColor, lampColor } = this,
       sunX = -1.6 - level * 2.4,
       sunY = 4.5 - level * 2.3;
-    sun.color.lerpColors(SUN_DAY, SUN_DUSK, level);
-    sun.intensity = (1.6 - level * 0.35) * (1 - night * 0.82);
+    rampColor(SUN, level, sun.color);
+    sun.intensity = 1.6 - level * 0.9;
     sun.position.set(sunX, sunY, 2.6);
-    sky.color.lerpColors(AIR_DAY, AIR_DUSK, level).lerp(AIR_NIGHT, night);
-    sky.groundColor.lerpColors(BOUNCE_DAY, BOUNCE_DUSK, level).lerp(BOUNCE_NIGHT, night);
-    sky.intensity = 1 - level * 0.2 - night * 0.3;
+    rampColor(AIR, level, sky.color);
+    rampColor(BOUNCE, level, sky.groundColor);
+    sky.intensity = 1 - level * 0.4;
+    rampColor(VEIL, level, veilColor);
+    lampColor.copy(veilColor).lerp(VEIL_LAMP, lamp);
+    const around = `#${veilColor.getHexString()}`,
+      warm = `#${lampColor.getHexString()}`,
+      x = Math.round(lampAt.x),
+      y = Math.round(lampAt.y),
+      // 스탠드의 빛이 닿는 둘레: 화면의 긴 변의 0.62배
+      long = Math.max(this.canvas.clientWidth, this.canvas.clientHeight),
+      far = long * 0.62,
+      reach = Math.round(far),
+      paint =
+        lamp > 0.02
+          ? `radial-gradient(circle ${reach}px at ${x}px ${y}px, ${warm} 0, ${around} 100%)`
+          : around;
+    if (paint === this.veilPaint) return;
+    this.veilPaint = paint;
+    this.veil.style.background = paint;
   }
 
   /** 한 프레임. isFar: 끝 장면 — 천장으로 올라가 물건 사이에 누운 사람을 내려다본다 */
@@ -205,9 +235,16 @@ export class Stage {
 
   /** 치운다 */
   dispose() {
+    this.veil.remove();
     this.sun.shadow.map?.dispose();
     this.reflection.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+function toColor(hex: number): THREE.Color {
+  return new THREE.Color(hex);
 }

@@ -4,9 +4,11 @@ import { UNBOX_GOAL } from "../goal";
 import { turnsOf } from "./path";
 import { HOLD } from "./round";
 import {
+  CAT_AGAIN,
   CAT_BOX,
   FIELD,
   FRAGILE_FROM,
+  GENTLE_MOST,
   GOAL,
   LAND,
   LAST,
@@ -95,19 +97,21 @@ describe("tapes", () => {
     for (const index of BOXES) expect(layTape(index, 42)).toEqual(layTape(index, 42));
   });
 
-  it("칸마다 모양이 둘 이상이고(배우는 둘은 하나), 판에 따라 그 모양들이 다 나온다", () => {
+  it("칸에 놓일 수 있는 모양은 판에 따라 다 나온다", () => {
     for (const index of BOXES) {
       const seen = new Set(SEEDS.map((seed) => shapeKey(layTape(index, seed).line.points)));
-      expect(shapeCount(index)).toBeGreaterThanOrEqual(index < 2 ? 1 : 2);
       expect(seen.size).toBe(shapeCount(index));
     }
   });
 
-  it("굴곡: 처음 둘만 배우는 상자, 뒤로 갈수록 길고, 여섯째부터 얇고, 마지막이 가장 길고 가장 얇다", () => {
+  it("굴곡: 처음 둘만 배우는 상자, 꺾임은 둘까지, 넷째까지는 길어지고, 여섯째부터 얇고, 마지막이 가장 얇다", () => {
     const tapes = BOXES.map((index) => layTape(index, 7));
     expect(tapes.map((t) => t.isGuided)).toEqual([true, true, ...Array(GOAL - 2).fill(false)]);
-    for (let i = 1; i < GOAL; i += 1)
+    for (const tape of tapes) expect(tape.line.points.length).toBeLessThanOrEqual(4);
+    for (let i = 1; i <= THIN_FROM; i += 1)
       expect(tapes[i].line.total).toBeGreaterThan(tapes[i - 1].line.total);
+    for (const tape of tapes.slice(THIN_FROM))
+      expect(tape.line.total).toBeGreaterThan(tapes[THIN_FROM - 1].line.total);
     // 끝으로 갈수록 굵어지는 데가 없다 — 마지막이 가장 얇다
     for (let i = 1; i < GOAL; i += 1)
       expect(tapes[i].reach).toBeLessThanOrEqual(tapes[i - 1].reach);
@@ -158,38 +162,47 @@ describe("tapes", () => {
     }
   });
 
-  it("살살 구간은 넷째부터: 아홉째는 곧은 한 줄이 통째로, 마지막은 둘째 스티커 너머에서 끝까지", () => {
-    for (const seed of SEEDS) {
-      for (const index of BOXES.slice(0, FRAGILE_FROM))
-        expect(layTape(index, seed).gentle).toBeNull();
-      const ninth = layTape(8, seed),
-        last = layTape(LAST, seed),
-        zone = ninth.gentle ?? { from: 0, to: 0 };
-      expect(ninth.line.marks).toContain(zone.from);
-      expect(ninth.line.marks.indexOf(zone.to)).toBe(ninth.line.marks.indexOf(zone.from) + 1);
-      expect(last.gentle).toEqual({ from: last.stickers[1].to, to: last.line.total });
-    }
+  it("살살 구간은 넷째부터, 하나가 220칸을 넘지 않고, 구간 사이에는 쭉 긋는 길이 100칸 넘게 있다", () => {
+    for (const seed of SEEDS)
+      for (const index of BOXES) {
+        const { gentles, line } = layTape(index, seed);
+        if (index < FRAGILE_FROM) expect(gentles).toEqual([]);
+        else expect(gentles.length).toBeGreaterThanOrEqual(1);
+        gentles.forEach((span, nth) => {
+          const before = nth === 0 ? -Infinity : gentles[nth - 1].to;
+          expect(span.to - span.from).toBeLessThanOrEqual(GENTLE_MOST);
+          expect(span.from).toBeGreaterThanOrEqual(0);
+          expect(span.to).toBeLessThanOrEqual(line.total);
+          expect(span.from - before).toBeGreaterThan(100);
+        });
+      }
+  });
+
+  it("박자: 여섯째부터는 한 상자에 살살 구간이 둘이다(살살 — 쭉 — 살살)", () => {
+    for (const index of BOXES.slice(THIN_FROM)) expect(layTape(index, 7).gentles).toHaveLength(2);
   });
 
   it("공정: 살살 구간의 길이는 어느 판이든 같다", () => {
     for (const index of BOXES.slice(FRAGILE_FROM)) {
       const lengths = SEEDS.map((seed) => {
-        const { gentle } = layTape(index, seed);
-        return (gentle?.to ?? 0) - (gentle?.from ?? 0);
+        const spans = layTape(index, seed).gentles.map((span) => span.to - span.from);
+        return spans.reduce((sum, long) => sum + long, 0);
       });
       expect(new Set(lengths).size).toBe(1);
       expect(lengths[0]).toBeGreaterThan(0);
     }
   });
 
-  it("고양이는 셋째 상자에만 앉는다 — 처음과 끝에서 떨어진 곧은 줄 위에", () => {
+  it("고양이는 셋째 상자에 앉고 여덟째에 다시 온다 — 처음과 끝에서 떨어진 곧은 줄 위, 살살 구간 밖에", () => {
     for (const seed of SEEDS)
       for (const index of BOXES) {
-        const { paw, line } = layTape(index, seed);
-        if (index !== CAT_BOX) expect(paw).toBeNull();
+        const { paw, line, gentles } = layTape(index, seed),
+          at = paw ?? 0;
+        if (index !== CAT_BOX && index !== CAT_AGAIN) expect(paw).toBeNull();
         else {
-          expect(paw).toBeGreaterThan(60);
-          expect(paw).toBeLessThan(line.total - 60);
+          expect(at).toBeGreaterThan(60);
+          expect(at).toBeLessThan(line.total - 60);
+          expect(gentles.some((span) => at >= span.from && at <= span.to)).toBe(false);
         }
       }
   });
@@ -206,7 +219,8 @@ describe("tapes", () => {
       to: tape.line.total - first.from,
     });
     expect(reversed(back).line.points).toEqual(tape.line.points);
-    expect(reversed(back).gentle).toEqual(tape.gentle);
+    expect(reversed(back).gentles).toEqual(tape.gentles);
+    expect(back.gentles[0].from).toBeLessThan(back.gentles[1].from);
   });
 
   it("열 개를 넘으면(계속 놀기) 뒤의 모양이 되풀이되고 배우는 상자는 다시 나오지 않는다", () => {

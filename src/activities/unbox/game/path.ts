@@ -45,8 +45,10 @@ export function pointAt(line: Line, along: number): Point {
   return { x: from.x + (to.x - from.x) * ratio, y: from.y + (to.y - from.y) * ratio };
 }
 
-/** 선의 처음부터 upTo 까지에서 spot 에 가장 가까운 자리. 그 뒤(아직 갈 수 없는 데)는 보지 않는다 — 건너뛰기를 막는다 */
-export function nearest(line: Line, spot: Point, upTo: number): Near {
+/** 선의 처음부터 upTo 까지에서 spot 에 가장 가까운 자리. 그 뒤(아직 갈 수 없는 데)는 보지 않는다 — 건너뛰기를 막는다.
+ * 틈은 upTo 에서 slack 만큼 더 간 데까지 보고 잰다(나아가는 것은 upTo 까지뿐이다) — 뾰족하게 접힌 모서리를 안쪽으로 돈 손이
+ * 방금 지나온 줄에 붙들려 멈추지 않는다 */
+export function nearest(line: Line, spot: Point, upTo: number, slack = 0): Near {
   const { points, marks } = line;
   let best: Near = { along: 0, gap: Infinity };
   for (let i = 0; i + 1 < points.length && marks[i] <= upTo; i += 1) {
@@ -57,13 +59,16 @@ export function nearest(line: Line, spot: Point, upTo: number): Near {
       uy = (to.y - from.y) / length,
       open = upTo - marks[i],
       limit = Math.min(length, open),
+      wider = open + slack,
+      seen = Math.min(length, wider),
       raw = (spot.x - from.x) * ux + (spot.y - from.y) * uy,
       low = Math.max(0, raw),
-      run = Math.min(low, limit),
+      run = Math.min(low, seen),
+      gone = Math.min(run, limit),
       gx = spot.x - from.x - ux * run,
       gy = spot.y - from.y - uy * run,
       gap = Math.hypot(gx, gy);
-    if (gap <= best.gap) best = { along: marks[i] + run, gap };
+    if (gap <= best.gap) best = { along: marks[i] + gone, gap };
   }
   return best;
 }

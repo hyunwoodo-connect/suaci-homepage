@@ -12,7 +12,8 @@ import { Solid, toyMaterial } from "./solid";
 
 // 상자 너머에 무릎 꿇고 앉은 내 아바타. 오른손이 칼을 쥐고 내가 긋는 대로 테이프를 따라간다 —
 // 팔은 표가 아니라 칼의 자리를 보고 푼다(어깨·팔꿈치를 조금씩 돌려 손바닥을 칼에 맞춘다).
-// 뜯으면 튀어나온 물건 쪽으로 고개를 돌리고 두 주먹을 들썩이며 좋아하고, 삐끗하면 손을 털고, 다 뜯으면 뒤로 벌렁 눕는다
+// 뜯으면 튀어나온 물건 쪽으로 고개를 돌리고 두 주먹을 들썩이며 좋아하고, 삐끗하면 손을 털고, 다 뜯으면 뒤로 벌렁 눕는다(한 팔은 배 위, 한 팔은 옆).
+// 눕힌 폰에서는 상자 뒤가 아니라 왼쪽 옆에 앉는다 — 얼굴이 화면 위로 잘리지 않는다
 
 /** 몸짓: 긋기(칼을 따라간다) · 꺼낸 것을 보고 좋아하기 · 앗(손 털기) · 벌렁 눕기 */
 export type HeroAct = "cut" | "cheer" | "oops" | "flop";
@@ -39,9 +40,12 @@ const SEAT_Z = -0.56,
   SHOULDER = 0.12;
 /** 사람의 크기(배) — 상자와 얼굴이 한 화면에 들어오게 */
 const SIZE = 0.8;
-/** 눕힌 폰: 화면이 낮아 사람이 작아지고 상자에 다가앉는다 — 그래야 상자가 화면 높이의 절반을 넘고 머리도 다 보인다 */
-const LOW_SIZE = 0.58,
-  LOW_SEAT_Z = -0.47;
+/** 눕힌 폰: 사람이 작아지고 상자 왼쪽 옆에 앉는다(얼굴이 내내 다 보인다) — 크기 · 자리(x·z, m) · 칼을 따라 다가가는 비율 · 상자 쪽으로 몸을 트는 각(rad) */
+const LOW_SIZE = 0.6,
+  SIDE_X = -0.6,
+  SIDE_Z = -0.08,
+  SIDE_FOLLOW = 0.3,
+  SIDE_TURN = 0.55;
 /** 칼의 길이(m): 날 끝에서 손잡이 끝까지 — 팔이 짧아서 자루가 긴 장난감 칼을 쥔다 */
 const KNIFE_LONG = 0.3;
 /** 팔을 푸는 값의 차례: 앞으로 들기 · 내리기 · 안으로 돌리기 · 팔꿈치 */
@@ -49,23 +53,27 @@ type Arm = [number, number, number, number];
 /** 값마다 갈 수 있는 끝 */
 const ARM_MIN: Arm = [-0.6, -1.3, -1, 0.05],
   ARM_MAX: Arm = [2.3, 1.4, 1.6, 2.4];
-/** 몸짓마다의 두 팔(오른팔 · 왼팔): 주먹 들고 좋아하기 · 앗 · 누워서 머리 옆에 올린 팔 · 왼손은 무릎에 */
+/** 몸짓마다의 두 팔: 주먹 들고 좋아하기 · 앗 · 누워서 옆에 툭 내린 팔 · 누워서 배 위에 얹은 팔 · 왼손은 무릎에 */
 const YAY: Arm = [0.55, -0.55, 0.1, 1.75],
   SHOOK: Arm = [1.1, 0.25, 0.5, 1.7],
-  SPRAWL: Arm = [0.25, -0.5, 0.1, 1.9],
+  LAID: Arm = [0, 1.05, 0, 0.12],
+  BELLY: Arm = [0.5, 1.05, 0.85, 1.5],
   REST: Arm = [0.55, 0.85, 0.4, 1.1];
-/** 누운 자리: 발끝(z, m) · 등이 바닥에 닿는 높이(m) */
+/** 누운 자리: 발끝(z, m) · 등이 바닥에 닿는 높이(m) · 비스듬히 눕는 각(rad) */
 const LIE_Z = 0.14,
-  LIE_Y = 0.2;
+  LIE_Y = 0.2,
+  LIE_TURN = 0.42;
 /** 좋아할 때 고개를 돌리는 각(rad) */
 const GLANCE = 0.5;
 /** 팔을 풀 때: 값을 흔들어 보는 폭 · 한 번에 가는 가장 큰 걸음 · 버팀(값이 튀지 않게) */
 const NUDGE = 0.03,
   STRIDE = 0.3,
   DAMP = 0.0016;
-/** 칼을 쥔 손이 쉬는 자리(몸에서 본 x·y·z, m) — 칼끝에서 이쪽으로 자루가 뻗는다 */
-const GRIP_HOME = new THREE.Vector3(-0.14, 0.62, 0.22);
-const AXIS_X = new THREE.Vector3(1, 0, 0);
+/** 칼을 쥔 손이 쉬는 자리(몸에서 본 x·y·z, m) — 칼끝에서 이쪽으로 자루가 뻗는다.
+ * 가슴 아래 옆구리 쪽에 둔다: 칼이 몸 가까이 와도 손과 자루가 얼굴 앞으로 올라오지 않는다 */
+const GRIP_HOME = new THREE.Vector3(-0.2, 0.44, 0.2);
+const AXIS_X = new THREE.Vector3(1, 0, 0),
+  AXIS_Y = new THREE.Vector3(0, 1, 0);
 
 /** 내 아바타와 칼 */
 export class Hero {
@@ -98,6 +106,9 @@ export class Hero {
   private lowest = 0;
   private size = SIZE;
   private seatZ = SEAT_Z;
+  /** 상자 옆에 앉았나(눕힌 폰) · 그때 상자 쪽으로 몸을 튼 각 */
+  private isSide = false;
+  private turn = 0;
   private topAbove = 0.3;
   private readonly home = new THREE.Vector3();
   private lean = 0;
@@ -122,8 +133,10 @@ export class Hero {
 
   /** 화면에 맞춘다(isLow: 눕힌 폰 — 작아지고 다가앉는다) */
   fit(isLow: boolean) {
+    this.isSide = isLow;
+    this.turn = isLow ? SIDE_TURN : 0;
     this.size = isLow ? LOW_SIZE : SIZE;
-    this.seatZ = isLow ? LOW_SEAT_Z : SEAT_Z;
+    this.seatZ = isLow ? SIDE_Z : SEAT_Z;
     this.crownAbove = this.topAbove * this.size;
     this.actor.root.scale.setScalar(this.size);
   }
@@ -156,10 +169,14 @@ export class Hero {
     const bag = rig.worn.hand;
     if (bag) bag.visible = false;
     // 칼이 우리 쪽으로 올수록 상자 위로 몸을 숙인다
-    const near = (knife.z + 0.2) / 0.45,
+    const toward = this.isSide ? knife.x + 0.25 : knife.z + 0.2,
+      near = toward / 0.45,
       wanted = act === "cut" ? THREE.MathUtils.clamp(near, 0, 1) : 0,
       // 긋는 동안은 칼을 따라 옆으로 비키고, 다 뜯으면 한가운데로 돌아온다
-      seatX = isFlop ? 0 : knife.x * FOLLOW + SHOULDER,
+      behind = knife.x * FOLLOW + SHOULDER,
+      beside = SIDE_X + (knife.x + 0.25) * SIDE_FOLLOW,
+      seat = this.isSide ? beside : behind,
+      seatX = isFlop ? 0 : seat,
       slide = act === "cut" || isFlop ? ease(7, dt) : 0;
     this.tint(frame.heat);
     this.lean += (wanted - this.lean) * ease(6, dt);
@@ -228,7 +245,7 @@ export class Hero {
     this.knife.position.set(x, y, knife.z);
     // 손이 갈 데: 칼끝에서 몸 쪽으로 자루 길이만큼
     const ratio = this.size / SIZE;
-    this.home.copy(GRIP_HOME).multiplyScalar(ratio);
+    this.home.copy(GRIP_HOME).multiplyScalar(ratio).applyAxisAngle(AXIS_Y, this.turn);
     this.goal.copy(this.home).add(this.actor.root.position).sub(this.knife.position);
     this.goal.setLength(KNIFE_LONG).add(this.knife.position);
   }
@@ -241,7 +258,7 @@ export class Hero {
       breath = Math.sin(inhale) * 0.02,
       beat = time * 11,
       bounce = Math.sin(beat),
-      hop = Math.abs(bounce) * 0.06 * cheer,
+      hop = Math.abs(bounce) * 0.09 * cheer,
       shiver = time * 40,
       // 벌렁: 뒤로 넘어가 등을 대고 눕는다(천천히 넘어가다 툭)
       lie = flop * flop * (3 - 2 * flop),
@@ -250,6 +267,7 @@ export class Hero {
     root.position.y = kneeling + (LIE_Y - kneeling) * lie;
     root.position.z = this.seatZ + (LIE_Z - this.seatZ) * lie;
     root.rotation.x = (-Math.PI / 2) * lie;
+    root.rotation.y = this.turn * up + LIE_TURN * lie;
     tilt.rotation.z = Math.sin(shiver) * 0.03 * flinch;
     const bend = lean * 0.45 - cheer * 0.2 - flinch * 0.25,
       nod = (-0.3 + lean * 0.1 - cheer * 0.35 - flinch * 0.3) * up,
@@ -305,8 +323,11 @@ export class Hero {
       beat = this.time * 14,
       pump = Math.sin(beat) * 0.22 * this.cheer,
       pull = ease(16, dt),
-      right = act === "oops" ? SHOOK : act === "flop" ? SPRAWL : YAY,
-      left = act === "oops" ? REST : right;
+      isLaid = act === "flop",
+      raised = isLaid ? LAID : YAY,
+      mirrored = isLaid ? BELLY : YAY,
+      right = act === "oops" ? SHOOK : raised,
+      left = act === "oops" ? REST : mirrored;
     this.ease(this.arm, right, pull);
     this.ease(this.off, left, pull);
     this.arm[1] += (wave + pump) * pull;

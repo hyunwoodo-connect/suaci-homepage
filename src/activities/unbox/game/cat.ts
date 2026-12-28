@@ -12,9 +12,14 @@ import { Solid, toyMaterial } from "./solid";
 
 /** 빈 상자가 놓이는 두 자리(m) — 번갈아 쓴다 */
 export const NOOKS = [new THREE.Vector3(-0.42, 0, -0.98), new THREE.Vector3(-0.52, 0, -0.42)];
+/** 눕힌 폰: 사람이 상자 왼쪽에 앉으니 빈 상자는 상자 뒤와 오른쪽 뒤에 놓인다 */
+export const WIDE_NOOKS = [new THREE.Vector3(0.02, 0, -0.7), new THREE.Vector3(0.5, 0, -0.74)];
 /** 옮겨 가는 데 걸리는 시간(초) · 뛰는 높이(m) */
 const LEAP_SECONDS = 0.4,
   LEAP_HIGH = 0.45;
+/** 뜯을 상자 위로 뛸 때의 높이(m) · 거기 앉았을 때의 크기(배) — 사람 얼굴과 남은 테이프를 덜 가리게 낮게 뛰고 작게 웅크린다 */
+const HOP_HIGH = 0.16,
+  PERCHED_SIZE = 0.64;
 /** 상자 속에 앉았을 때 몸의 높이(m) · 숨었을 때 더 내려가는 깊이(m) */
 const SIT_Y = BOX_HEIGHT * EMPTY_SCALE - 0.21,
   DUCK = 0.2;
@@ -53,6 +58,7 @@ export class Cat {
     this.sit = SIT_Y;
     this.fromSit = SIT_Y;
     this.wiggle = 0;
+    this.root.scale.setScalar(1);
   }
 
   /** 빈 상자가 spot 에 놓인다: delay 초 뒤(상자가 닿을 때)에 거기로 뛰어든다 */
@@ -115,12 +121,17 @@ export class Cat {
       if (this.leap >= 1) return;
     }
     this.duck += (this.wantDuck - this.duck) * ease(5, dt);
+    const size = this.isPerched ? PERCHED_SIZE : 1,
+      grown = root.scale.x + (size - root.scale.x) * ease(8, dt);
+    root.scale.setScalar(grown);
     this.wiggle *= 1 - ease(4, dt);
     if (this.leap < 1 && this.wait <= 0) {
       const leapt = this.leap + dt / LEAP_SECONDS;
       this.leap = Math.min(1, leapt);
       const swing = this.leap * Math.PI,
-        arc = Math.sin(swing) * LEAP_HIGH,
+        isOnBox = this.isPerched || this.fromSit !== SIT_Y,
+        high = isOnBox ? HOP_HIGH : LEAP_HIGH,
+        arc = Math.sin(swing) * high,
         dx = to.x - from.x,
         dz = to.z - from.z;
       const sitY = this.fromSit + (this.sit - this.fromSit) * this.leap;

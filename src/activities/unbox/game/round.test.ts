@@ -520,7 +520,7 @@ describe("round — 살살 구간", () => {
   // 아홉째 상자를 살살 구간 바로 앞까지 빠르게 그어 놓는다(손은 누른 채)
   function atGentle(seed = 7) {
     const round = roundAt(NINTH, seed),
-      zone = round.tape.gentle ?? { from: 0, to: 0 };
+      [zone] = round.tape.gentles;
     press(round, 1, 0);
     const { at } = glide(round, zone.from, GENTLE_SPEED * 2, 0);
     return { round, zone, at };
@@ -617,7 +617,8 @@ describe("round — 살살 구간", () => {
     const { out } = glide(round, round.tape.line.total, 2000, next.at + 1);
     expect(out).toBe("slip");
     expect(round.opened).toBe(LAST);
-    expect(round.cut).toBe(second.to);
+    // 끝의 살살 구간 앞에서 잡아 둔 마지막 모서리로 돌아간다
+    expect(round.cut).toBe(round.tape.line.marks[2]);
   });
 
   it("마지막 상자: 둘째 스티커 너머를 천천히 그으면 깬다", () => {
@@ -777,5 +778,85 @@ describe("round — 고양이가 앉은 상자", () => {
   it("다음 상자에는 고양이가 없다", () => {
     const round = roundAt(CAT_BOX + 1);
     expect(pawStop(round)).toBe(Infinity);
+  });
+});
+
+describe("round — 깃발 쪽에서 거꾸로 그은 손", () => {
+  // 넷째 상자: 깃발(끝) 쪽을 누르고 테이프를 거꾸로 따라 긋는다
+  function fromFlag(round: Round) {
+    const { line } = round.tape,
+      tail = pointAt(line, line.total),
+      outs: string[] = [];
+    press(round, 1, 0, tail);
+    for (let along = line.total - 4; along >= 0 && round.knife; along -= 4) {
+      const here = pointAt(line, along + 4),
+        there = pointAt(line, along);
+      outs.push(drag(round, 1, there.x - here.x, there.y - here.y));
+    }
+    return outs;
+  }
+
+  it("셋째 상자 이후에도 삐끗으로 세지 않는다 — 칼만 놓치고 테이프는 처음 그대로(astray)", () => {
+    for (const seed of SEEDS)
+      for (const index of [2, 3, 4, 5, 6, 8]) {
+        const round = roundAt(index, seed),
+          outs = fromFlag(round);
+        expect(outs).toContain("astray");
+        expect(outs).not.toContain("slip");
+        expect(round.slips).toBe(0);
+        expect(round.cut).toBe(0);
+        expect(round.knife).toBeNull();
+      }
+  });
+
+  it("처음 쪽을 누른 손이 뜯다가 벗어나면 그대로 삐끗이다", () => {
+    const round = roundAt(3),
+      head = pointAt(round.tape.line, 0);
+    press(round, 1, 0, head);
+    traceTo(round, 60);
+    expect(veer(round)).toBe("slip");
+    expect(round.slips).toBe(1);
+  });
+
+  it("깃발 쪽을 눌렀어도 첫 모서리를 잡은 뒤에 벗어나면 삐끗이다 — 봐주는 것은 처음으로 돌아갈 때뿐이다", () => {
+    const round = roundAt(3),
+      { line } = round.tape,
+      tail = pointAt(line, line.total);
+    press(round, 1, 0, tail);
+    traceTo(round, line.marks[1] + HOLD + 10);
+    expect(veer(round)).toBe("slip");
+    expect(round.cut).toBe(line.marks[1]);
+  });
+
+  it("깃발 쪽만 누르며 마구 휘저어도 나아가지 못한다", () => {
+    const round = roundAt(3),
+      random = seeded(9),
+      { line } = round.tape,
+      tail = pointAt(line, line.total);
+    for (let finger = 1; finger < 4000; finger += 1) {
+      press(round, finger, 0, tail);
+      for (let k = 0; k < 6; k += 1)
+        drag(round, finger, (random() - 0.5) * 80, (random() - 0.5) * 80);
+      lift(round, finger);
+    }
+    expect(round.opened).toBe(3);
+  });
+});
+
+describe("round — 뾰족하게 접힌 모서리", () => {
+  it("모서리를 안쪽으로 질러 돈 손이 지나온 줄에 붙들리지 않는다: 일곱째(Z) 상자가 뜯긴다", () => {
+    for (const seed of SEEDS) {
+      const round = roundAt(6, seed);
+      press(round, 1);
+      for (let guard = 0; guard < 3000 && round.knife && round.opened === 6; guard += 1) {
+        const aim = pointAt(round.tape.line, round.cut + 20),
+          dx = aim.x - round.knife.x,
+          dy = aim.y - round.knife.y,
+          far = Math.hypot(dx, dy) || 1;
+        drag(round, 1, (dx / far) * 2, (dy / far) * 2);
+      }
+      expect(round.slips).toBe(0);
+      expect(round.opened).toBe(7);
+    }
   });
 });

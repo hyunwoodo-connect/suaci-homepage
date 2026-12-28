@@ -19,11 +19,13 @@ import {
   SKY_DAY,
   SKY_DUSK,
   SKY_NIGHT,
+  SKY_VIOLET,
   TAPE,
   UMBRELLA,
   WALL,
   WALL_TRIM,
 } from "./palette";
+import { rampColor } from "./dusk";
 import { Solid, toyMaterial } from "./solid";
 
 // 현관: 뒤에 민트 문과 신발장, 바닥에 둥근 깔개. 문 옆에 아직 안 뜯은 택배가 쌓여 있고 하나 뜯을 때마다 줄어든다.
@@ -68,9 +70,10 @@ export class Room {
   private readonly glow = new THREE.PointLight(LAMP_GLOW, 0, 4, 1.4);
   private readonly pane = new THREE.CylinderGeometry(0.15, 0.15, 0.03, 24);
   private readonly cone = new THREE.CylinderGeometry(0.09, 0.17, 0.2, 20, 1, true);
-  private readonly day = new THREE.Color(SKY_DAY);
-  private readonly dusk = new THREE.Color(SKY_DUSK);
-  private readonly night = new THREE.Color(SKY_NIGHT);
+  private readonly sky = [SKY_DAY, SKY_DUSK, SKY_VIOLET, SKY_NIGHT].map(
+    (hex) => new THREE.Color(hex),
+  );
+  private readonly lamp = new THREE.Vector3(LAMP_X, LAMP_Y, LAMP_Z);
 
   constructor() {
     const window = new THREE.Mesh(this.pane, this.glass),
@@ -104,13 +107,16 @@ export class Room {
     });
   }
 
-  /** 저녁이 온 만큼(level 0..1: 낮 → 노을)과 밤(night 0..1: 스탠드가 켜진다) */
-  setDusk(level: number, night: number) {
-    const { emissive } = this.glass;
-    emissive.lerpColors(this.day, this.dusk, level).lerp(this.night, night);
-    this.glass.emissiveIntensity = 1 - night * 0.3;
-    this.shade.emissiveIntensity = night * 2.2;
-    this.glow.intensity = night * 7;
+  /** 저녁이 온 만큼(level 0..1: 창밖이 낮 → 노을 → 보랏빛 → 밤)과 스탠드가 켜진 만큼(lamp 0..1) */
+  setDusk(level: number, lamp: number) {
+    rampColor(this.sky, level, this.glass.emissive);
+    this.shade.emissiveIntensity = lamp * 2.2;
+    this.glow.intensity = lamp * 7;
+  }
+
+  /** 스탠드의 갓이 있는 자리(무대) */
+  get lampSpot(): THREE.Vector3 {
+    return this.lamp;
   }
 
   /** 치운다 */

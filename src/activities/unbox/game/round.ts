@@ -10,6 +10,7 @@ import { GOAL, LAND, layTape, reversed } from "./tapes";
 // 파손주의 스티커 위는 긋지 못한다(삐끗) — 바로 앞에서 손을 떼면 스티커 너머로 건너뛰고, 다시 누르면 거기서 긋는다.
 // "살살" 구간(깨지는 것)에서는 칼이 빠르면 삐끗 — 손길이 온 때(at, 벽시계의 초)를 받아 빠르기를 잰다.
 // 배우는 상자는 어느 끝에서 그어도 된다 — 손이 반대쪽 끝에 닿거나 거꾸로 그으면 테이프를 뒤집어 거기서부터 긋는다.
+// 그 뒤의 상자에서 깃발 쪽을 누르고 거꾸로 그은 손은 삐끗으로 세지 않는다 — 처음 자리만 알려 준다.
 // 고양이가 앉은 자리에서는 칼이 멈춘다(삐끗은 아니다) — 콕 건드리면 잠깐 뒤에 비킨다.
 // 한 판의 시간은 모른다 — 시계는 Game 이 벽시계로 잰다
 
@@ -79,9 +80,10 @@ export interface Round {
   backs: number;
   /** 이 상자의 테이프가 굵어진 만큼(같은 데서 거듭 삐끗한 손에게) */
   ease: number;
-  /** 누른 뒤 손가락이 움직인 길이 · 누를 때 뜯겨 있던 데 */
+  /** 누른 뒤 손가락이 움직인 길이 · 누를 때 뜯겨 있던 데 · 처음보다 끝(깃발)에 가까운 데를 눌렀나 */
   stroke: number;
   pressedCut: number;
+  isFromFlag: boolean;
   /** 마지막 손길이 온 때(초) · "살살" 구간에서 칼이 지나간 자리들 · 그 빠르기(한계의 몇 배인가, 구간 밖은 0) */
   movedAt: number | null;
   strides: Stride[];
@@ -110,6 +112,7 @@ export function startRound(seed: number, opened = 0): Round {
     ease: 0,
     stroke: 0,
     pressedCut: 0,
+    isFromFlag: false,
     movedAt: null,
     strides: [],
     haste: 0,
@@ -148,6 +151,14 @@ function turnAround(round: Round) {
   round.knife = pointAt(round.tape.line, 0);
 }
 
+// 댄 자리가 처음보다 끝(깃발)에 더 가까운가
+function isNearTail(round: Round, spot: Point): boolean {
+  const { line } = round.tape,
+    head = pointAt(line, 0),
+    tail = pointAt(line, line.total);
+  return apart(spot, tail) < apart(spot, head);
+}
+
 function canTurn(round: Round): boolean {
   return round.tape.isGuided && round.cut === 0;
 }
@@ -162,14 +173,7 @@ function apart(a: Point, b: Point): number {
  * 배우는 상자에서 끝 쪽에 더 가까이 댔으면 그 끝이 처음이 된다 */
 export function press(round: Round, finger: number, at?: number, spot?: Point): boolean {
   if (round.finger !== null) return false;
-  if (spot && canTurn(round)) {
-    const { line } = round.tape,
-      head = pointAt(line, 0),
-      tail = pointAt(line, line.total),
-      toHead = apart(spot, head),
-      toTail = apart(spot, tail);
-    if (toTail < toHead) turnAround(round);
-  }
+  if (spot && canTurn(round) && isNearTail(round, spot)) turnAround(round);
   round.finger = finger;
   round.knife = pointAt(round.tape.line, round.cut);
   round.stroke = 0;
@@ -177,6 +181,7 @@ export function press(round: Round, finger: number, at?: number, spot?: Point): 
   round.movedAt = at ?? null;
   round.strides = [];
   round.haste = 0;
+  round.isFromFlag = spot !== undefined && isNearTail(round, spot);
   return true;
 }
 
@@ -248,7 +253,7 @@ export function drag(round: Round, finger: number, dx: number, dy: number, at?: 
       reachable = round.cut + AHEAD,
       upTo = Math.min(reachable, wall);
     spot = { x: round.knife.x + dx / steps, y: round.knife.y + dy / steps };
-    const near = nearest(line, spot, upTo),
+    const near = nearest(line, spot, upTo, AHEAD),
       isOff = near.gap > reach;
     if (near.along >= wall - PAW_NEAR) {
       // 고양이 앞: 칼이 거기 멈춘다(옆으로 밀려도 삐끗이 아니다)
@@ -259,7 +264,7 @@ export function drag(round: Round, finger: number, dx: number, dy: number, at?: 
       continue;
     }
     if (isOnSticker(round.tape, round.cut, near.along)) return slip(round, spot, "sticker");
-    if (isOff && !isGuided && isFresh(round)) return astray(round, spot);
+    if (isOff && !isGuided && (isFresh(round) || isBackwards(round))) return astray(round, spot);
     if (isOff && !isGuided) return slip(round, spot, "edge");
     round.knife = isOff ? pointAt(line, near.along) : spot;
     round.cut = Math.max(round.cut, near.along);
@@ -279,11 +284,11 @@ export function drag(round: Round, finger: number, dx: number, dy: number, at?: 
 // 뜯긴 길이가 아니라 손이 간 길이까지만 센다 — 모서리를 안쪽으로 돌면 뜯긴 데가 손보다 앞서 뛰는데, 그것을 빠른 손으로 치면 억울하다.
 // 그래서 손이 한계보다 느리면 어디서든 삐끗하지 않는다
 function hasteOf(round: Round, before: number, far: number, at: number | undefined): number {
-  const { gentle } = round.tape,
-    last = round.movedAt;
+  const last = round.movedAt,
+    gentle = round.tape.gentles.find((span) => round.cut > span.from && before < span.to);
   if (at === undefined) return 0;
   round.movedAt = at;
-  if (!gentle || round.cut <= gentle.from || before >= gentle.to) {
+  if (!gentle) {
     round.strides = [];
     return 0;
   }
@@ -314,8 +319,16 @@ function isFresh(round: Round): boolean {
   return round.cut === 0 && round.pressedCut === 0;
 }
 
-// 엉뚱한 데서 그었다: 누른 뒤 하나도 못 뜯고 테이프 밖으로 나갔다. 칼만 놓친다 — 삐끗으로 세지 않고 테이프도 그대로다
+// 깃발 쪽을 누르고 거꾸로 긋는 손인가: 처음 자리에서 쥔 칼이 첫 모서리를 잡기 전에 밖으로 나갔다.
+// 삐끗해도 처음으로 돌아갈 데라 세지 않아도 얻는 것이 없다 — 왜 틀렸는지 모르는 손에게 처음 자리만 알려 준다
+function isBackwards(round: Round): boolean {
+  const isUnheld = backTo(round.tape, round.cut) === 0;
+  return round.isFromFlag && round.pressedCut === 0 && isUnheld;
+}
+
+// 엉뚱한 데서 그었다: 누른 뒤 테이프 밖으로 나갔다. 칼만 놓친다 — 삐끗으로 세지 않고 테이프는 누르기 전 그대로다
 function astray(round: Round, spot: Point): Outcome {
+  round.cut = round.pressedCut;
   round.knife = null;
   round.slipAt = spot;
   round.strides = [];

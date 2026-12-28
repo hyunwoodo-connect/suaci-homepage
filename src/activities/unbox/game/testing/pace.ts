@@ -143,7 +143,7 @@ export function strokeOnce(round: Round, hand: Pacer): "slip" | "moved" {
 
 // 한 번 대고 긋는다: 삐끗하거나, 스티커 앞에서 떼거나, 상자가 뜯길 때까지. 걸린 시간(초)을 돌려준다
 function stroke(round: Round, hand: Pacer, random: () => number, scale: number): number {
-  const { line, gentle } = round.tape,
+  const { line, gentles } = round.tape,
     lanePx = reachOf(round) * 2 * scale,
     careful = GENTLE_SPEED * scale * hand.gentle,
     cruise = hand.lane ? lanePx / hand.lane : (hand.speed ?? 100),
@@ -161,7 +161,7 @@ function stroke(round: Round, hand: Pacer, random: () => number, scale: number):
     }
     spent += TICK;
     const isTurning = corners.some((mark) => Math.abs(mark - along) * scale < hand.cornerZone),
-      isGentle = gentle !== null && along >= gentle.from - BRAKE && along < gentle.to,
+      isGentle = gentles.some((span) => along >= span.from - BRAKE && along < span.to),
       turning = isTurning ? cruise * hand.corner : cruise,
       pace = isGentle ? Math.min(turning, careful) : turning,
       ahead = along + (pace * TICK) / scale,

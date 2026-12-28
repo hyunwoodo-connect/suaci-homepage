@@ -9,7 +9,7 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
-import { Cat, NOOKS } from "./cat";
+import { Cat, NOOKS, WIDE_NOOKS } from "./cat";
 import { BOX_HEIGHT, toField, toWorld, TOP_Y } from "./field";
 import { Goods } from "./goods";
 import type { HeroAct } from "./hero";
@@ -39,6 +39,7 @@ import type { Tape } from "./tapes";
 import { GOAL } from "./tapes";
 import {
   boxWord,
+  CAT_AGAIN_WORD,
   CAT_WORD,
   HERE,
   OPENING,
@@ -63,8 +64,8 @@ const DEMO_DRAW = 1.3,
 const LINE_AT = 0.9,
   SHOW_AT = 4.2,
   SHOWN_SECONDS = 3.2;
-/** 깬 순간부터 이만큼(초)은 눌러도 넘어가지 않는다 — 마지막을 긋던 손이 다시 닿은 것은 넘기는 손짓이 아니다 */
-const SKIP_FROM = 0.8;
+/** 깬 순간부터 이만큼(초)은 눌러도 넘어가지 않는다 — 마지막을 긋던 손이 다시 닿거나 연타하던 손에 눕는 장면이 넘어가지 않는다 */
+const SKIP_FROM = 1.5;
 /** 꺼낸 것을 보고 좋아하는 동안(초) · 삐끗하고 손을 터는 동안(초) */
 const CHEER_SECONDS = 1.1,
   OOPS_SECONDS = 0.55;
@@ -72,8 +73,16 @@ const CHEER_SECONDS = 1.1,
 const DROP_LEAD = 0.36;
 /** 누르고 이만큼(상자 칸)을 움직였는데 하나도 못 뜯었으면 처음 자리를 알려 준다 */
 const LOST_AFTER = 50;
-/** 위 판(시계 알약)의 아래 끝(px) — 머리 꼭대기가 이보다 위로 가면 카메라가 물러난다 */
-const PILL_BOTTOM = 72;
+/** 위 판(시계 알약)의 아래 끝(px)에 머리 위 한마디가 뜰 자리를 더한 것 — 머리 꼭대기가 이보다 위로 가면 카메라가 물러난다 */
+const HEAD_ROOM = 118;
+/** 머리 위 한마디: 꼭대기에서 이만큼(px) 위에, 위 판 아래로는 이보다 올라가지 않는다 */
+const WORD_ABOVE = 26,
+  WORD_TOP = 94;
+/** 누른 순간 손가락과 칼끝을 잇는 줄: 진하게 보이는 시간(초) · 그 뒤 누르는 동안 남는 진하기 */
+const TIE_SECONDS = 0.7,
+  TIE_FAINT = 0.3;
+/** 스탠드는 마지막 상자부터 켜진다 — 그때 방은 밤이다 */
+const LAMP_FROM = GOAL - 1;
 /** 목표 없이 놀 때의 방 빛(노을이 든 채로 둔다) */
 const ENDLESS_DUSK = 0.6;
 /** 고양이가 칼이 멈추는 자리에서 이만큼(상자 칸) 더 간 데에 앉는다 */
@@ -109,8 +118,9 @@ export class Game {
   private isGoalOn = true;
   /** 처음 칼을 쥔 때(performance.now). 시계가 꺼져 있으면 null. 기록은 벽시계로 잰다 — 화면을 떠난 시간도 흐른다 */
   private startedAt: number | null = null;
-  /** 누른 손가락이 마지막으로 있던 자리(상자 칸). 상자 윗면을 벗어난 손길이면 null */
+  /** 손가락을 댄 자리(상자 칸). 상자 윗면을 벗어난 손길이면 null · 누른 손가락이 마지막으로 있던 화면 자리(px) */
   private lastAt: Point | null = null;
+  private readonly lastPx = { x: 0, y: 0 };
   private cheerFor = 0;
   private oopsFor = 0;
   /** 다음 상자가 놓여 그을 수 있기까지 남은 시간(초) · 아직 안 떨어졌나 · 그동안 눌러 기다리는 손가락 */
@@ -119,7 +129,7 @@ export class Game {
   private waiting: number | null = null;
   /** 무대에 붙여 놓은 테이프 — 판정이 테이프를 뒤집으면(배우는 상자) 다시 붙인다 */
   private laid: Tape | null = null;
-  /** 저녁이 온 만큼 · 밤이 된 만큼(0..1) */
+  /** 저녁이 온 만큼 · 스탠드가 켜진 만큼(0..1) */
   private dusk = 0;
   private night = 0;
   /** 꺼낸 물건이 날아간 쪽 */
@@ -127,6 +137,10 @@ export class Game {
   /** 이번에 누른 뒤 처음 자리를 알려 줬나 · 고양이에게 말을 걸었나 */
   private hasNudged = false;
   private hasToldCat = false;
+  /** 이 상자에서 고양이가 뛰어들 차례를 기다리나 · 빈 상자가 놓이는 자리들 · 칼을 쥔 뒤 흐른 시간(초) */
+  private isCatDue = false;
+  private nooks = NOOKS;
+  private heldFor = 0;
   /** 누른 손가락의 화면 자리(px) */
   private readonly touch = { x: 0, y: 0 };
   private close = 0;
@@ -250,6 +264,7 @@ export class Game {
     this.isBoxDue = false;
     this.waiting = null;
     this.hasToldCat = false;
+    this.isCatDue = false;
     this.live = 0;
     this.parcels.forEach((parcel, index) => {
       parcel.place(false);
@@ -281,6 +296,7 @@ export class Game {
     const { clientWidth, clientHeight } = this.canvas,
       isLow = clientWidth > clientHeight;
     this.hud.stepAside(isLow);
+    this.nooks = isLow ? WIDE_NOOKS : NOOKS;
     this.hero?.fit(isLow);
     this.goods.fit(isLow);
     this.step(0);
@@ -292,9 +308,9 @@ export class Game {
   private clearHead() {
     const { hero, stage } = this;
     if (!hero || this.phase === "ending") return;
-    // 눕힌 폰에서는 위 판이 옆으로 비켜 있다 — 화면 위 끝까지 쓴다
+    // 눕힌 폰에서는 위 판이 옆으로 비켜 있고 한마디도 얼굴 옆에 뜬다 — 화면 위 끝까지 쓴다
     const { clientWidth, clientHeight } = this.canvas,
-      ceiling = clientWidth > clientHeight ? 4 : PILL_BOTTOM;
+      ceiling = clientWidth > clientHeight ? 6 : HEAD_ROOM;
     for (let k = 0; k < 12 && stage.project(hero.crown).y < ceiling; k += 1)
       if (!stage.backOff()) break;
   }
@@ -329,6 +345,9 @@ export class Game {
     this.arrive(dt);
     const now = performance.now() / 1000;
     if (shoo(round, now)) this.cat.goHome();
+    if (this.isCatDue && round.cut >= round.tape.pawFrom) this.pounce();
+    this.heldFor += dt;
+    this.tie();
     if (round.tape !== this.laid) this.relay();
     const opened = this.isGoalOn ? round.opened : round.opened - GOAL,
       piled = this.isGoalOn ? GOAL - round.opened - 1 : ENDLESS_PILE,
@@ -390,33 +409,59 @@ export class Game {
     this.parcels[next].place(true);
     this.tapeArt.root.visible = true;
     this.relay();
-    if (tape.paw === null) return;
-    const beyond = tape.paw + CAT_SEAT,
+    this.isCatDue = tape.paw !== null && tape.pawFrom > 0;
+    if (tape.paw !== null && !this.isCatDue) this.seatCat(tape, 0.12);
+  }
+
+  // 고양이가 테이프 위(칼이 멈추는 자리 바로 너머)에 올라앉는다
+  private seatCat(tape: Tape, delay: number) {
+    const paw = tape.paw ?? 0,
+      beyond = paw + CAT_SEAT,
       seat = pointAt(tape.line, beyond),
       { x, z } = toWorld(seat);
     this.spot.set(x, BOX_HEIGHT, z);
-    this.cat.perch(this.spot, 0.12);
+    this.cat.perch(this.spot, delay);
   }
 
-  // 방의 빛: 상자를 뜯을 때마다 한 단계씩 노을로, 다 뜯으면 밤이 되고 스탠드가 켜진다
+  // 긋는 도중에 고양이가 다시 뛰어든다
+  private pounce() {
+    this.isCatDue = false;
+    this.seatCat(this.round.tape, 0);
+    this.sounds.play("meow", 1.35);
+    buzz(14);
+  }
+
+  // 누른 손가락에서 칼끝까지 가는 줄: 누른 순간 진하게, 누르는 동안은 옅게 남는다
+  private tie() {
+    const { round, stage } = this,
+      isHeld = round.knife !== null && this.phase === "play",
+      left = 1 - this.heldFor / TIE_SECONDS,
+      strength = Math.max(TIE_FAINT, left),
+      to = stage.project(this.knifeAt);
+    const from = isHeld ? this.touch : null;
+    this.hud.tie(from, to, strength);
+  }
+
+  // 방의 빛: 상자를 뜯을 때마다 한 단계씩 낮 → 노을 → 보랏빛 → 밤. 마지막 상자에서 스탠드가 켜지고 방은 어둑해진다
   private dim(dt: number) {
     const { opened } = this.round,
-      share = opened / GOAL,
+      share = opened / LAMP_FROM,
       gone = Math.min(1, share),
       level = this.isGoalOn ? gone : ENDLESS_DUSK,
-      isNight = this.phase === "ending",
-      dark = Number(isNight);
+      isLit = this.isGoalOn && (opened >= LAMP_FROM || this.phase === "ending"),
+      lit = Number(isLit);
     this.dusk += (level - this.dusk) * ease(2.5, dt);
-    this.night += (dark - this.night) * ease(1.6, dt);
-    this.stage.setDusk(this.dusk, this.night);
+    this.night += (lit - this.night) * ease(1.6, dt);
+    const lampAt = this.stage.project(this.room.lampSpot);
+    this.stage.setDusk(this.dusk, this.night, lampAt);
     this.room.setDusk(this.dusk, this.night);
   }
 
   // 살살 구간을 긋는 중이면 그 빠르기(한계의 몇 배), 아니면 -1
   private heatNow(): number {
     const { round } = this,
-      { gentle } = round.tape,
-      isIn = gentle !== null && round.cut > gentle.from - 4 && round.cut < gentle.to;
+      { cut } = round,
+      isIn = round.tape.gentles.some((span) => cut > span.from - 4 && cut < span.to);
     return round.knife !== null && isIn ? round.haste : -1;
   }
 
@@ -445,6 +490,8 @@ export class Game {
     }
     if (!this.hero || this.round.finger !== null || this.waiting !== null) return;
     this.lastAt = this.fieldAt(e);
+    this.lastPx.x = e.clientX;
+    this.lastPx.y = e.clientY;
     this.touch.x = e.clientX;
     this.touch.y = e.clientY;
     if (this.canvas.hasPointerCapture?.(e.pointerId) === false)
@@ -461,11 +508,17 @@ export class Game {
     this.oopsFor = 0;
     this.cheerFor = 0;
     this.hasNudged = false;
+    this.heldFor = 0;
+    this.tapeArt.ping();
     if (this.phase === "ready") this.begin();
   }
 
   private readonly onMove = (e: PointerEvent) => {
-    if (this.waiting === e.pointerId) this.lastAt = this.fieldAt(e);
+    if (this.waiting === e.pointerId) {
+      this.lastAt = this.fieldAt(e);
+      this.lastPx.x = e.clientX;
+      this.lastPx.y = e.clientY;
+    }
     if (this.round.finger !== e.pointerId || this.phase !== "play") return;
     this.touch.x = e.clientX;
     this.touch.y = e.clientY;
@@ -473,15 +526,15 @@ export class Game {
     const packed = e.getCoalescedEvents?.() ?? [],
       moves = packed.length > 0 ? packed : [e];
     for (const move of moves) {
-      const here = this.fieldAt(move),
-        before = this.lastAt;
-      this.lastAt = here;
-      if (!here || !before) continue;
+      const overX = move.clientX - this.lastPx.x,
+        overY = move.clientY - this.lastPx.y,
+        gone = this.movedBy(overX, overY);
+      this.lastPx.x = move.clientX;
+      this.lastPx.y = move.clientY;
+      if (!gone) continue;
       // 손길이 온 때로 빠르기를 잰다 — 화면이 끊겨 늦게 받아도 손이 움직인 때 그대로다
       const at = move.timeStamp / 1000,
-        dx = here.x - before.x,
-        dy = here.y - before.y,
-        out = drag(this.round, e.pointerId, dx, dy, at);
+        out = drag(this.round, e.pointerId, gone.x, gone.y, at);
       this.react(out);
       if (out === "slip" || out === "astray" || out === "open" || out === "clear") break;
     }
@@ -503,8 +556,24 @@ export class Game {
     this.say(RING_TIP);
   };
 
-  // 손길이 가리키는 상자 윗면의 자리(상자 칸). 손가락이 간 만큼 칼이 가도록 화면이 아니라 윗면에서 잰다 —
-  // 비스듬히 내려다봐도 보이는 테이프를 따라 그으면 칼이 테이프를 따라간다
+  // 손가락이 화면에서 (overX, overY)px 움직였을 때 칼이 상자 윗면에서 갈 만큼(상자 칸). 칼이 화면에서 손가락과 똑같이 움직이게
+  // 칼의 자리에서 잰다 — 칼에서 떨어진 데(상자 앞 바닥, 깃발 쪽)를 누르고 그어도 보이는 테이프를 따라 그으면 칼이 테이프를 따라간다
+  private movedBy(overX: number, overY: number): Point | null {
+    const { knife } = this.round;
+    if (!knife) return null;
+    const { x, z } = toWorld(knife);
+    this.spot.set(x, TOP_Y, z);
+    const on = this.stage.project(this.spot),
+      box = this.canvas.getBoundingClientRect(),
+      toX = box.left + on.x + overX,
+      toY = box.top + on.y + overY,
+      hit = this.stage.onTop(toX, toY);
+    if (!hit) return null;
+    const there = toField(hit.x, hit.z);
+    return { x: there.x - knife.x, y: there.y - knife.y };
+  }
+
+  // 손길이 가리키는 상자 윗면의 자리(상자 칸) — 어느 끝에 가까이 댔는지 본다
   private fieldAt(e: PointerEvent): Point | null {
     const hit = this.stage.onTop(e.clientX, e.clientY);
     return hit ? toField(hit.x, hit.z) : null;
@@ -570,18 +639,22 @@ export class Game {
     if (this.hasToldCat) return;
     this.hasToldCat = true;
     this.sounds.play("meow", 1.2);
-    this.say(CAT_WORD);
+    const isAgain = this.round.tape.pawFrom > 0,
+      word = isAgain ? CAT_AGAIN_WORD : CAT_WORD;
+    this.say(word);
   }
 
   // 상자 하나를 뜯었다: 빈 상자는 고양이에게 날아가고, 물건이 옆으로 튀어나오고, 조금 뒤에 새 상자가 놓인다
   private unpack(isLast: boolean) {
     const { round, sounds } = this,
       slot = round.opened - 1,
-      nook = NOOKS[slot % NOOKS.length],
+      nook = this.nooks[slot % this.nooks.length],
+      next = round.tape,
+      isCatStaying = next.paw !== null && next.pawFrom === 0,
       word = this.isGoalOn ? boxWord(round.opened) : null;
     this.parcels[this.live].fling(nook);
     // 다음 상자에 올라앉을 고양이는 빈 상자로 가지 않는다
-    if (round.tape.paw === null || isLast) this.cat.moveTo(nook, FLING_SECONDS);
+    if (!isCatStaying || isLast) this.cat.moveTo(nook, FLING_SECONDS);
     this.goods.pop(slot);
     this.look = this.goods.sideOf(slot);
     this.cheerFor = CHEER_SECONDS;
@@ -606,11 +679,14 @@ export class Game {
     const { hero, canvas } = this;
     if (!hero) return;
     const at = this.stage.project(hero.headSpot),
+      crown = this.stage.project(hero.crown),
       width = canvas.clientWidth,
       isLow = width > canvas.clientHeight,
-      aside = at.x + width * 0.19,
-      beside = this.stage.project(hero.crown).y + 70,
-      above = Math.max(96, at.y);
+      // 눕힌 폰: 왼쪽에 앉은 사람의 머리 오른쪽 위, 상자 너머의 빈 벽에
+      aside = at.x + width * 0.22,
+      beside = crown.y + 30,
+      over = crown.y - WORD_ABOVE,
+      above = Math.max(WORD_TOP, over);
     const x = isLow ? aside : at.x,
       y = isLow ? beside : above;
     this.sayAt(word, x, y, isStaying);
@@ -624,7 +700,7 @@ export class Game {
       right = width * 0.7,
       low = height - 60,
       clampedX = THREE.MathUtils.clamp(x, left, right),
-      clampedY = THREE.MathUtils.clamp(y, 84, low),
+      clampedY = THREE.MathUtils.clamp(y, 40, low),
       maxWidth = width - 28;
     this.hud.say(word, { x: clampedX, y: clampedY, maxWidth }, isStaying);
   }
@@ -686,7 +762,7 @@ export class Game {
   // 시험 창구가 읽어 가는 지금의 모습(읽기만 한다)
   private view(): ProbeView {
     const { round, stage } = this,
-      { line, stickers, gentle } = round.tape,
+      { line, stickers, gentles } = round.tape,
       wall = pawStop(round),
       path: ProbeView["path"] = [];
     for (let along = 0; along <= line.total; along += PROBE_EVERY) {
@@ -707,7 +783,7 @@ export class Game {
       dusk: this.dusk,
       slips: round.slips,
       stickers,
-      gentle,
+      gentles,
       path,
       knife: stage.project(this.knifeAt),
       handGap: this.hero?.gap ?? 0,
