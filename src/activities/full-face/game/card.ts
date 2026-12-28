@@ -71,7 +71,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
   const print = add(card, "div", {
     position: "relative",
     flex: "none",
-    width: isWide ? "min(30vw, 54vh, 300px)" : "min(68vw, 34vh, 320px)",
+    width: isWide ? "min(30vw, 54vh, 300px)" : "min(68vw, 30vh, 320px)",
     padding: "10px 10px 46px",
     background: "#fff",
     boxShadow: "0 14px 36px rgba(11,92,53,.28)",
