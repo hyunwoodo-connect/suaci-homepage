@@ -146,7 +146,7 @@ export class Swings implements Thing, Holder, Tappable {
         if (player.grab(this)) {
           const dir = player.vel.dot(sw.d) >= 0 ? 1 : -1;
           this.ride = { sw, t: 0, dir, touched: false, kick: false };
-          hud.say("그네 구름 — 흔들리다 손을 떼면 날아갑니다");
+          hud.say("그네 구름이에요. 손을 떼면 날아가요");
         }
       }
       const fadedLit = sw.lit - dt * 0.8;

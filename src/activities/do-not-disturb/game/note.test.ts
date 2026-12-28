@@ -10,7 +10,7 @@ describe("eveningNote", () => {
   });
 
   it("하나도 안 건드리고 거의 안 놓치면 → 완벽한 퇴근", () => {
-    expect(eveningNote({ ...USUAL, oops: 0, missed: 2 })).toBe("치킨도 택배도 무사, 완벽한 퇴근");
+    expect(eveningNote({ ...USUAL, oops: 0, missed: 2 })).toBe("치킨도 택배도 무사. 이게 퇴근이지");
   });
 
   it("한 획에 여섯 넘게 끄면 → 그 수를 말한다", () => {

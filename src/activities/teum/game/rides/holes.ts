@@ -104,7 +104,7 @@ export class Holes implements Thing, Holder {
         // 짝 없는 구멍(자리표의 구멍이 홀수)은 나올 곳이 없어 빨아들이지 않는다
         if (pair && player.grab(this)) {
           this.warp = { a: ho, b: pair, t: 0, done: false };
-          hud.say("구름 구멍 — 멀리 있는 짝 구멍으로 나옵니다");
+          hud.say("구름 구멍에 빠지면 저 멀리서 나와요");
         }
       }
       const dimmed = ho.lit - dt * 0.8;

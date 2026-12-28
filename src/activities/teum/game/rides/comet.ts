@@ -89,7 +89,7 @@ export class Comet implements Thing, Holder {
     ) {
       this.on = true;
       this.t = 0;
-      hud.say("혜성 — 끌면 뛰어내립니다");
+      hud.say("혜성에 탔어요. 끌면 뛰어내려요");
     }
     const body = player.bodyFor(this);
     if (!this.on || !body) return;

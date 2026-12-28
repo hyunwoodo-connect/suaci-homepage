@@ -398,7 +398,7 @@ describe("물풍선 화면 숨기기·치우기", () => {
     w.hud.setStudio(false);
     for (let i = 0; i < 60; i++) w.frame();
     expect([during, w.hud.hint.textContent]).toEqual([
-      "정처 없이 떠다니세요",
+      "정처 없이 떠다녀요",
       "끌어서 날아가 물풍선 3개를 먹어요",
     ]);
   });

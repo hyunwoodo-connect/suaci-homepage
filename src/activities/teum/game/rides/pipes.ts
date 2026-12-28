@@ -134,7 +134,7 @@ export class Pipes implements Thing {
         player.stun(0.9);
         pp.cool = 0.5;
         pp.idle = 0;
-        if (pp.combo === 1) hud.say("구름 골짜기 — 양쪽 벽을 오갈수록 높이 솟습니다");
+        if (pp.combo === 1) hud.say("구름 골짜기는 벽을 오갈수록 높이 올라요");
       }
     }
     for (const pp of this.list) if (pp !== inPipe || pp.idle > 6) pp.combo = 0;
