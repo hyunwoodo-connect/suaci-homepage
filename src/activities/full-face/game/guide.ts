@@ -147,7 +147,7 @@ function smoothed(dots: readonly OutlineDot[], reach: number): OutlineDot[] {
 /** 솎은 점들을 기억해 둔다(같은 배율로 다시 그릴 때 다시 솎지 않게) */
 const THINNED = new WeakMap<readonly Spot[], Map<number, Spot[]>>();
 
-// 서로 gap 보다 가까운 점은 하나만 남긴다
+// gap 크기의 칸마다 점을 하나만 남긴다. 점마다 남긴 점 전부와 견주면 밖에 많이 묻은 판(수만 점)에서 획마다 화면이 멈춘다 — 칸으로 한 번에 솎는다
 function thinned<T extends Spot>(dots: readonly T[], gap: number): T[] {
   const key = Math.round(gap),
     known = THINNED.get(dots) ?? new Map<number, Spot[]>();
@@ -155,18 +155,24 @@ function thinned<T extends Spot>(dots: readonly T[], gap: number): T[] {
   const cached = known.get(key);
   if (cached) return cached as T[];
   const kept: T[] = [],
-    reach = Math.max(1, key);
+    reach = Math.max(1, key),
+    taken = new Set<number>();
   for (const dot of dots) {
-    const isCrowded = kept.some((other) => {
-      const dx = other.x - dot.x,
-        dy = other.y - dot.y;
-      return Math.abs(dx) < reach && Math.abs(dy) < reach && Math.hypot(dx, dy) < reach;
-    });
-    if (!isCrowded) kept.push(dot);
+    const across = dot.x / reach,
+      down = dot.y / reach,
+      column = Math.floor(across),
+      row = Math.floor(down),
+      cell = row * CELL_STRIDE + column;
+    if (taken.has(cell)) continue;
+    taken.add(cell);
+    kept.push(dot);
   }
   known.set(key, kept);
   return kept;
 }
+
+/** 칸 번호를 한 수로 접을 때 한 줄의 폭(화면 좌표의 칸 수보다 넉넉히 크다) */
+const CELL_STRIDE = 100_003;
 
 // 점들을 size 칸에 나눠 담고, 한 점 둘레 아홉 칸의 점을 돌려주는 함수를 만든다
 function bucketsOf(dots: readonly OutlineDot[], size: number) {

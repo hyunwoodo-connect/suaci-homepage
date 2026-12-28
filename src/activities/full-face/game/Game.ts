@@ -176,8 +176,9 @@ export class Game {
 
   /** 계속 놀기: 하던 화장을 그대로 이어 한다 */
   keepPlaying() {
-    this.closeCard();
+    // 잠금을 먼저 푼다 — 막판 띠는 잠긴 동안 돌지 않는다
     if (this.stage) this.stage.isLocked = false;
+    this.closeCard();
   }
 
   /** 멈춘다 */
@@ -261,8 +262,10 @@ export class Game {
   private demo(id: ProductId) {
     const { stage, makeup } = this;
     this.stopDemo?.();
+    // 이미 칠하고 있으면 가르칠 것이 없다 — 손 그림이 손님의 붓질 위에 겹치지 않게 그 제품은 본 것으로 친다
     if (!stage || !makeup || stage.isLocked || this.demoed.has(id)) return;
     this.demoed.add(id);
+    if (stage.isPainting) return;
     const product = makeup.products.find((each) => each.id === id) ?? makeup.product,
       radius = product.radius * SCALE,
       band = bandOf(radius),
