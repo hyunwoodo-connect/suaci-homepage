@@ -100,8 +100,8 @@ const ARM_DOWN: Arm = { down: 1.05, back: -0.05, bend: 0.12, fold: 0.1 };
 const ARM_WOUND: Arm = { down: 0.9, back: 0.6, bend: 0.1, fold: 0 };
 /** 공중에서 벌린 팔 */
 const ARM_AIR: Arm = { down: -0.25, back: 0, bend: 0.25, fold: 0 };
-/** 누워서 이불 밖 가슴 위에 모은 팔 */
-const ARM_ASLEEP: Arm = { down: 1, back: -0.25, bend: 0.1, fold: 2.1 };
+/** 누워서 몸 옆에 내려놓은 팔 — 가슴 위로 접으면 팔이 몸통 속에 묻혀 손만 보인다 */
+const ARM_ASLEEP: Arm = ARM_DOWN;
 /** 누우면 무릎을 세워 웅크린다(허벅지·정강이, 라디안) — 소파 안에 몸이 다 들어간다. 발끝은 편다 */
 const CURL_THIGH = 0.55,
   CURL_SHIN = -1.1,
