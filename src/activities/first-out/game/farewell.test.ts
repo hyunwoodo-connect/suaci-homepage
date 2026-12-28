@@ -1,19 +1,40 @@
 import { describe, expect, it } from "vitest";
 
-import { farewell, FAREWELLS } from "./farewell";
+import { calledFarewells, farewell, FAREWELLS } from "./farewell";
+
+const ROLLS = [0, 0.3, 0.6, 0.999];
 
 describe("끝 화면의 한 줄", () => {
-  it("어느 것이 뽑혀도 목록 안의 말이다", () => {
-    for (const roll of [0, 0.3, 0.6, 0.999]) expect(FAREWELLS).toContain(farewell(() => roll));
+  it("전화를 안 받은 판은 어느 것이 뽑혀도 목록 안의 말이다", () => {
+    for (const roll of ROLLS) expect(FAREWELLS).toContain(farewell(() => roll));
   });
 
   it("바로 앞 판에 나온 줄은 또 나오지 않는다", () => {
     for (const last of FAREWELLS)
-      for (const roll of [0, 0.3, 0.6, 0.999]) expect(farewell(() => roll, last)).not.toBe(last);
+      for (const roll of ROLLS) expect(farewell(() => roll, last)).not.toBe(last);
+    for (const last of calledFarewells(2))
+      for (const roll of ROLLS) expect(farewell(() => roll, last, 2)).not.toBe(last);
+  });
+
+  it("전화를 받은 판은 몇 통 받았는지를 싣는다", () => {
+    expect(farewell(() => 0, "", 2)).toContain("전화 2통");
+    expect(farewell(() => 0, "", 1)).toContain("전화 1통");
+  });
+
+  it("전화를 한 통도 안 받은 판에는 전화를 받은 판의 말이 안 나온다", () => {
+    for (const roll of ROLLS) {
+      const line = farewell(() => roll, "", 0);
+      expect(line).not.toBe("전화 안 받으셔서 밀었어요");
+      expect(line).not.toMatch(/\d통/);
+    }
+  });
+
+  it("전화를 받은 판에는 전화 한 통 없이 뺐다는 말이 안 나온다", () => {
+    for (const roll of ROLLS) expect(FAREWELLS).not.toContain(farewell(() => roll, "", 3));
   });
 
   it("작은 폰에서도 한 줄에 든다(16자 안) — 그리고 판에 박힌 칭찬이 아니다", () => {
-    for (const line of FAREWELLS) {
+    for (const line of [...FAREWELLS, ...calledFarewells(12)]) {
       expect(line.length).toBeLessThanOrEqual(16);
       expect(line).not.toMatch(/성공|완벽|좋아요|대단|축하/);
     }

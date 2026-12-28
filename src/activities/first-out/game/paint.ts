@@ -3,7 +3,7 @@ import { INK, LIME } from "@/lib/game-kit/theme";
 import type { Board, Car, Move } from "./board";
 import { MINE, SIZE } from "./board";
 import type { Layout } from "./layout";
-import { GATE_CELLS } from "./layout";
+import { ARROW_CELLS, GATE_CELLS } from "./layout";
 import { PUSHES_LOW } from "./rules";
 
 // 주차장을 도형으로 그린다(두 색). 판정은 모른다 — 받은 자리대로 그릴 뿐이다
@@ -27,12 +27,28 @@ export interface Scene {
   openFor: number | null;
   /** 마지막 층인가 — 길이 뚫리는 순간이 더 크다 */
   isLast: boolean;
-  /** 전화가 오기 전까지 남은 밀기와 처음에 받은 밀기. 제한이 없는 층이면 null */
-  pushes: { left: number; of: number } | null;
+  /** 전화가 오기 전까지 남은 밀기. 제한이 없는 층이면 null */
+  pushes: Pushes | null;
+  /** 주차장 위에 잠깐 뜨는 한마디(차가 굴러올 때). 없으면 null */
+  shout: Shout | null;
   /** 짚어 주는 한 수와 그 손짓의 진행(0..1 을 되풀이) */
   hint: { move: Move; beat: number } | null;
   /** 흐르는 시간(초) — 깜빡임에 쓴다 */
   time: number;
+}
+
+/** 남은 밀기와 처음에 받은 밀기, 전화기가 처음 나타나며 튀는 진행(0..1, 다 튀었으면 1) */
+export interface Pushes {
+  left: number;
+  of: number;
+  pop: number;
+}
+
+/** 한마디: 글, 뜨는 줄(칸 — 그 줄 바로 위에 뜬다. 맨 윗줄이면 바로 아래), 떠 있은 만큼(0..1) */
+export interface Shout {
+  text: string;
+  row: number;
+  life: number;
 }
 
 /** 전화가 온 장면: 울린 만큼(0..1) · 걷히는 만큼(0..1) · 떠는 세기(움직임을 줄였으면 0) */
@@ -74,6 +90,7 @@ export function paintLot(ctx: Ctx, layout: Layout, scene: Scene) {
     if (index !== scene.held) paintCar(ctx, cell, scene, index);
   if (scene.held !== null) paintCar(ctx, cell, scene, scene.held);
   if (scene.hint) paintHint(ctx, cell, scene, scene.hint);
+  if (scene.shout) paintShout(ctx, cell, scene.shout);
   ctx.restore();
 }
 
@@ -284,10 +301,11 @@ function paintGate(ctx: Ctx, cell: number, scene: Scene) {
   // 화살표는 길이 뚫렸을 때만 또렷이 깜빡인다
   const phase = scene.time * 7,
     blink = 0.75 + Math.sin(phase) * 0.25,
-    wing = cell * 0.16;
+    wing = cell * 0.14;
   ctx.globalAlpha = scene.openFor === null ? 0.25 : blink;
   ctx.lineWidth = LINE;
-  for (const lift of [0.1, 0.36]) {
+  // 두 꺾쇠가 ARROW_CELLS 안에 든다 — 자리 잡기(layout)가 그만큼을 비워 둔다
+  for (const lift of [0.04, ARROW_CELLS - 0.18]) {
     const tip = top - cell * lift - wing;
     chevron(ctx, middle, tip, wing);
   }
@@ -353,8 +371,8 @@ function paintBurst(ctx: Ctx, cell: number, middle: number, spread: number) {
   ctx.stroke();
 }
 
-// 남은 밀기: 출구 옆 벽 위에 전화기와 눈금. 밀 때마다 한 칸씩 꺼지고, 얼마 안 남으면 깜빡인다
-function paintPushes(ctx: Ctx, cell: number, scene: Scene, pushes: { left: number; of: number }) {
+// 남은 밀기: 출구 옆 벽 위에 전화기와 눈금. 밀 때마다 한 칸씩 꺼지고, 얼마 안 남으면 눈금 대신 큰 숫자가 뜬다
+function paintPushes(ctx: Ctx, cell: number, scene: Scene, pushes: Pushes) {
   const lane = scene.board.cars[MINE].lane,
     side = cell * SIZE,
     // 출구의 넓은 쪽 옆에 둔다
@@ -362,50 +380,106 @@ function paintPushes(ctx: Ctx, cell: number, scene: Scene, pushes: { left: numbe
     from = isRight ? (lane + 1) * cell + cell * 0.45 : 0,
     to = isRight ? side : lane * cell - cell * 0.45,
     middleY = -WALL_PAD - cell * GATE_CELLS * 0.5,
-    phoneW = cell * 0.24,
-    phoneH = cell * 0.42,
-    phone = { x: -phoneW / 2, y: -phoneH / 2, w: phoneW, h: phoneH },
-    glass = { x: -phoneW * 0.3, y: -phoneH * 0.32, w: phoneW * 0.6, h: phoneH * 0.5 },
-    phoneR = cell * 0.06,
-    isLow = pushes.left <= PUSHES_LOW,
-    blinkPhase = scene.time * 12,
-    shakePhase = scene.time * 40,
-    blink = 0.6 + Math.sin(blinkPhase) * 0.4,
-    shake = Math.sin(shakePhase) * 0.14,
+    phoneW = cell * GAUGE_PHONE_W,
     phoneX = from + phoneW / 2,
+    isLow = pushes.left <= PUSHES_LOW,
+    lowTime = isLow ? scene.time : null,
     barFrom = from + phoneW + cell * 0.16,
-    step = (to - barFrom) / pushes.of,
-    third = step * 0.3,
-    gap = Math.min(3, third),
-    tall = cell * 0.3;
+    wide = to - barFrom;
   ctx.save();
   ctx.translate(phoneX, middleY);
-  if (isLow) ctx.rotate(shake);
+  paintGaugePhone(ctx, cell, lowTime, pushes.pop);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(barFrom, middleY);
+  if (isLow) paintCountdown(ctx, cell, pushes.left, wide, scene.time);
+  else paintTicks(ctx, cell, pushes, wide);
+  ctx.restore();
+}
+
+/** 눈금 옆 전화기의 너비(칸) */
+const GAUGE_PHONE_W = 0.24;
+
+// 눈금 옆의 작은 전화기(가운데가 0, 0). 얼마 안 남으면 떨고(lowTime 은 그때 흐르는 시간), 처음 나타날 때 한 번 크게 튄다
+function paintGaugePhone(ctx: Ctx, cell: number, lowTime: number | null, pop: number) {
+  const w = cell * GAUGE_PHONE_W,
+    h = cell * 0.42,
+    body = { x: -w / 2, y: -h / 2, w, h },
+    glass = { x: -w * 0.3, y: -h * 0.32, w: w * 0.6, h: h * 0.5 },
+    shakePhase = (lowTime ?? 0) * 40,
+    shake = lowTime === null ? 0 : Math.sin(shakePhase) * 0.14,
+    // 튀는 동안: 커졌다 돌아오며 좌우로 떤다
+    swellPhase = pop * Math.PI,
+    ringPhase = pop * TURN * 4,
+    ringing = Math.sin(ringPhase) * 0.35 * (1 - pop),
+    scale = 1 + Math.sin(swellPhase) * 1.1,
+    tilt = shake + ringing,
+    corner = cell * 0.06;
+  ctx.rotate(tilt);
+  ctx.scale(scale, scale);
   ctx.fillStyle = INK;
-  rounded(ctx, phone, phoneR);
+  rounded(ctx, body, corner);
   ctx.fill();
   ctx.fillStyle = LIME;
   ctx.fillRect(glass.x, glass.y, glass.w, glass.h);
-  ctx.restore();
-  ctx.save();
+}
+
+// 눈금(왼쪽 가운데가 0, 0): 남은 것은 꽉 찬 칸, 쓴 것은 빈 칸
+function paintTicks(ctx: Ctx, cell: number, pushes: Pushes, wide: number) {
+  const step = wide / pushes.of,
+    third = step * 0.3,
+    gap = Math.min(3, third),
+    tall = cell * 0.3;
   ctx.fillStyle = INK;
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.5;
   for (let at = 0; at < pushes.of; at += 1) {
-    const x = barFrom + at * step,
-      box = { x, y: middleY - tall / 2, w: step - gap, h: tall },
-      isLeft = at < pushes.left;
+    const box = { x: at * step, y: -tall / 2, w: step - gap, h: tall };
     rounded(ctx, box, 2);
-    if (isLeft) {
-      ctx.globalAlpha = isLow ? blink : 1;
+    if (at < pushes.left) {
+      ctx.globalAlpha = 1;
       ctx.fill();
     } else {
       ctx.globalAlpha = 0.3;
       ctx.stroke();
     }
   }
-  ctx.restore();
 }
+
+// 얼마 안 남았다(왼쪽 가운데가 0, 0): 색을 뒤집은 판에 "4번 남음" — 숫자가 크다. 판이 숨 쉬듯 살짝 뛴다
+function paintCountdown(ctx: Ctx, cell: number, left: number, wide: number, time: number) {
+  const tall = cell * 0.58,
+    phase = time * 9,
+    beat = Math.sin(phase),
+    grow = 1 + Math.max(0, beat) * 0.05,
+    plate = { x: 0, y: -tall / 2, w: wide, h: tall },
+    round = tall / 2,
+    bigSize = cell * 0.5,
+    smallSize = cell * 0.27,
+    big = Math.round(bigSize),
+    small = Math.round(smallSize),
+    half = wide / 2,
+    numberX = cell * 0.2,
+    gap = cell * 0.08;
+  ctx.translate(half, 0);
+  ctx.scale(grow, grow);
+  ctx.translate(-half, 0);
+  ctx.fillStyle = INK;
+  rounded(ctx, plate, round);
+  ctx.fill();
+  ctx.fillStyle = LIME;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.font = `800 ${big}px sans-serif`;
+  const number = String(left),
+    wordX = numberX + ctx.measureText(number).width + gap;
+  ctx.fillText(number, numberX, 1);
+  ctx.font = `700 ${small}px sans-serif`;
+  ctx.fillText(LEFT_WORD, wordX, 2);
+}
+
+/** 큰 숫자 뒤에 붙는 말 */
+const LEFT_WORD = "번 남음";
 
 // 기둥: 못 미는 것 — 꽉 찬 네모에 빗금
 function paintPillar(ctx: Ctx, cell: number, x: number, y: number) {
@@ -445,7 +519,8 @@ function paintCar(ctx: Ctx, cell: number, scene: Scene, index: number) {
   const car = scene.board.cars[index],
     isHeld = scene.held === index,
     bump = scene.bump !== null && scene.bump.car === index ? scene.bump : null,
-    box = boxOf(cell, car, scene.shown[index]),
+    spot = spotOf(scene, index),
+    box = boxOf(cell, car, spot),
     radius = cell * 0.2;
   ctx.save();
   if (bump) {
@@ -473,6 +548,22 @@ function paintCar(ctx: Ctx, cell: number, scene: Scene, index: number) {
     flash(ctx, box, radius, pulse);
   }
   ctx.restore();
+}
+
+// 차가 보이는 자리(칸). 짚어 주는 수의 차는 손짓을 따라 갈 칸까지 갔다가 제자리로 돌아온다
+function spotOf(scene: Scene, index: number): number {
+  const { hint } = scene;
+  if (!hint || hint.move.car !== index) return scene.shown[index];
+  const from = scene.board.cars[index].at;
+  return from + (hint.move.to - from) * dragOf(hint.beat);
+}
+
+// 손짓 한 번에서 끌고 간 만큼(0..1): 0~0.2 내려앉고, 0.2~0.75 끌고, 0.75~1 뗀다(뗀 뒤 차는 제자리로)
+function dragOf(beat: number): number {
+  const raw = (beat - 0.2) / 0.55,
+    capped = Math.min(1, raw),
+    slide = Math.max(0, capped);
+  return slide * slide * (3 - 2 * slide);
 }
 
 /** 덜컹일 때 튀는 거리(칸) */
@@ -561,22 +652,24 @@ function paintRoof(ctx: Ctx, cell: number, car: Car, box: Box) {
   ctx.globalAlpha = 1;
 }
 
-// 짚어 주는 손짓: 차 위에 내려앉은 동그라미가 갈 칸까지 밀고 가서 뗀다
+// 짚어 주는 손짓: 손끝이 차 위에 내려앉아 갈 칸까지 끌고 가서 뗀다. 차도 손끝을 따라간다(spotOf)
 function paintHint(ctx: Ctx, cell: number, scene: Scene, hint: { move: Move; beat: number }) {
   const car = scene.board.cars[hint.move.car],
-    from = boxOf(cell, car, car.at),
     to = boxOf(cell, car, hint.move.to),
-    // 0~0.2 내려앉고, 0.2~0.75 밀고, 0.75~1 뗀다
-    slideRaw = (hint.beat - 0.2) / 0.55,
-    slideCapped = Math.min(1, slideRaw),
-    slide = Math.max(0, slideCapped),
-    eased = slide * slide * (3 - 2 * slide),
-    x = from.x + (to.x - from.x) * eased + from.w / 2,
-    y = from.y + (to.y - from.y) * eased + from.h / 2,
+    spot = spotOf(scene, hint.move.car),
+    box = boxOf(cell, car, spot),
+    x = box.x + box.w / 2,
+    y = box.y + box.h / 2,
     fadeIn = hint.beat / 0.15,
     fadeOut = (1 - hint.beat) / 0.2,
     alpha = Math.min(1, fadeIn, fadeOut),
-    radius = cell * 0.3,
+    // 내려앉기 전과 뗀 뒤에는 손이 차에서 떠 있다
+    landed = hint.beat / 0.2,
+    left = (hint.beat - 0.75) / 0.25,
+    landing = 1 - Math.min(1, landed),
+    hover = Math.max(landing, left, 0),
+    hoverX = cell * 0.1 * hover,
+    hoverY = -cell * 0.16 * hover,
     corner = cell * 0.2;
   ctx.save();
   // 갈 자리의 테두리
@@ -587,12 +680,82 @@ function paintHint(ctx: Ctx, cell: number, scene: Scene, hint: { move: Move; bea
   rounded(ctx, to, corner);
   ctx.stroke();
   ctx.setLineDash([]);
-  ctx.globalAlpha = alpha * 0.85;
-  ctx.fillStyle = LIME;
-  ctx.lineWidth = LINE + 1;
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  if (hover === 0) paintPress(ctx, cell);
+  ctx.translate(hoverX, hoverY);
+  paintFinger(ctx, cell);
+  ctx.restore();
+}
+
+// 누르고 있다: 손끝 둘레의 고리
+function paintPress(ctx: Ctx, cell: number) {
+  const radius = cell * 0.24;
+  ctx.strokeStyle = LIME;
+  ctx.lineWidth = LINE + 3;
   ctx.beginPath();
-  ctx.arc(x, y, radius, 0, TURN);
+  ctx.arc(0, 0, radius, 0, TURN);
+  ctx.stroke();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+// 손끝(검지 끝이 0, 0): 비스듬히 뻗은 검지와 그 아래 주먹 — 라임 바탕에 짙은 테두리라 어느 차 위에서도 보인다
+function paintFinger(ctx: Ctx, cell: number) {
+  const wide = cell * 0.26,
+    half = wide / 2,
+    finger = { x: -half, y: -half, w: wide, h: cell * 0.78 },
+    fist = { x: -wide * 0.62, y: cell * 0.4, w: cell * 0.62, h: cell * 0.5 },
+    fistR = cell * 0.16,
+    // 검지가 주먹에 이어지는 자리(선을 지울 네모)
+    joint = {
+      x: finger.x + LINE / 2,
+      y: fist.y + LINE,
+      w: wide - LINE,
+      h: finger.h - half - fist.y,
+    };
+  ctx.rotate(-0.42);
+  ctx.fillStyle = LIME;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = LINE;
+  ctx.lineJoin = "round";
+  rounded(ctx, fist, fistR);
   ctx.fill();
   ctx.stroke();
+  rounded(ctx, finger, half);
+  ctx.fill();
+  ctx.stroke();
+  // 한 손으로 보이게 이은 자리의 선을 지운다
+  ctx.fillRect(joint.x, joint.y, joint.w, joint.h);
+}
+
+// 한마디: 색을 뒤집은 알약에 한 줄. 톡 튀어나왔다가 사라진다
+function paintShout(ctx: Ctx, cell: number, shout: Shout) {
+  const fontSize = cell * 0.3,
+    size = Math.round(fontSize),
+    middle = (cell * SIZE) / 2,
+    y = (shout.row > 0 ? shout.row - 0.42 : shout.row + 1.42) * cell,
+    popRaw = shout.life / 0.12,
+    pop = Math.min(1, popRaw),
+    fadeRaw = (1 - shout.life) / 0.2,
+    fade = Math.min(1, fadeRaw),
+    scale = 0.7 + pop * 0.3,
+    tall = cell * 0.56,
+    round = tall / 2;
+  ctx.save();
+  ctx.font = `800 ${size}px sans-serif`;
+  const wide = ctx.measureText(shout.text).width + cell * 0.6,
+    plate = { x: -wide / 2, y: -tall / 2, w: wide, h: tall };
+  ctx.translate(middle, y);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = pop * fade;
+  ctx.fillStyle = INK;
+  rounded(ctx, plate, round);
+  ctx.fill();
+  ctx.fillStyle = LIME;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(shout.text, 0, 1);
   ctx.restore();
 }

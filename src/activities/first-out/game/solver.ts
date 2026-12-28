@@ -4,8 +4,11 @@ import { EMPTY, MINE, occupancy, SIZE } from "./board";
 // 풀이 탐색(너비 우선). 차 한 대를 몇 칸이든 한 번 미는 것이 한 수 — 가장 적은 수의 풀이를 찾는다.
 // 판을 고를 때(풀리는 판만, 층마다 같은 수)와 막힌 손에게 다음 한 수를 짚어 줄 때 쓴다
 
-/** 가장 적은 수로 내 차를 빼는 순서. 이미 빠졌으면 빈 목록, 풀 수 없으면 null */
-export function solve(board: Board): Move[] | null {
+/**
+ * 가장 적은 수로 내 차를 빼는 순서. 이미 빠졌으면 빈 목록, 풀 수 없으면 null.
+ * within 을 주면 그 수 안에 풀리는 것만 찾는다(더 깊으면 null) — 깊은 데까지 뒤지지 않아 빠르다
+ */
+export function solve(board: Board, within = Infinity): Move[] | null {
   const walls = occupancy({ cars: [], pillars: board.pillars });
   if (!walls || !occupancy(board)) return null;
   const lot = { board, walls };
@@ -14,7 +17,7 @@ export function solve(board: Board): Move[] | null {
   // 온 길: 자리 → (앞 자리, 거기서 둔 수)
   const from = new Map<number, Step | null>([[startKey, null]]);
   let wave: number[][] = [start];
-  while (wave.length > 0) {
+  for (let depth = 0; wave.length > 0 && depth <= within; depth += 1) {
     const next: number[][] = [];
     for (const spots of wave) {
       const key = keyOf(spots);

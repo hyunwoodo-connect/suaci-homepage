@@ -11,8 +11,9 @@ export interface Layout {
 
 /** 위 판(시계)·단추 아래로 비우는 높이 */
 const TOP_BAR = 64;
-/** 출구가 차지하는 높이(칸) */
-export const GATE_CELLS = 0.7;
+/** 출구가 차지하는 높이(칸) · 그 위로 나가는 쪽 화살표가 차지하는 높이(칸) — 눕힌 폰에서도 화살표가 위 판에 가리지 않게 같이 비운다 */
+export const GATE_CELLS = 0.7,
+  ARROW_CELLS = 0.38;
 /** 옆·아래 여백 */
 const SIDE = 14,
   BOTTOM = 14;
@@ -25,12 +26,12 @@ const CELL_MAX = 84;
 export function layoutOf(width: number, height: number): Layout {
   const wide = width - SIDE * 2,
     tall = height - TOP_BAR - BOTTOM,
-    rows = SIZE + GATE_CELLS;
+    rows = SIZE + GATE_CELLS + ARROW_CELLS;
   const byWidth = wide / SIZE,
     byHeight = tall / rows;
   const cell = Math.min(byWidth, byHeight, CELL_MAX),
     spare = tall - cell * rows,
-    gate = cell * GATE_CELLS;
+    gate = cell * (GATE_CELLS + ARROW_CELLS);
   return {
     cell,
     left: (width - cell * SIZE) / 2,

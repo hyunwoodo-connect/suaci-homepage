@@ -1,12 +1,14 @@
 import type { Board, Car, Cell, Move, Reach } from "./board";
 import { isOut, MINE, reachOf, SIZE, slide } from "./board";
 import type { Pushes } from "./pushes";
-import { countPush, NO_PUSHES } from "./pushes";
+import { countPush, NO_PUSHES, topUp } from "./pushes";
+import { ROLL_MOVES, rollIn } from "./roll";
 import {
   BUMP_PUSH,
   CALL_MAX_MS,
   CALL_MORE_MS,
   CALL_MS,
+  CAREFUL_MOVE_MS,
   EXIT_FLICK,
   FIRST_HINT_WAIT_MS,
   FLOORS,
@@ -15,6 +17,8 @@ import {
   HINT_WAIT_MS,
   LEAVE_MS,
   NUDGE_WAIT_MS,
+  ROLL_MS,
+  ROLL_SPARE,
 } from "./rules";
 import { solve } from "./solver";
 
@@ -36,15 +40,23 @@ export interface Held {
   grip: number;
 }
 
-/** 놓은 결과: 안 움직였다 · 한 수 뒀다 · 밀기를 다 써서 전화가 온다 · 내 차가 층을 빠져나갔다 · 마지막 층까지 다 빠져나갔다 */
-export type Dropped = "none" | "moved" | "called" | "out" | "cleared";
+/**
+ * 놓은 결과: 안 움직였다 · 한 수 뒀다 · 길을 뚫었는데 차가 굴러와 다시 막는다 · 밀기를 다 써서 전화가 온다 ·
+ * 내 차가 층을 빠져나갔다 · 마지막 층까지 다 빠져나갔다
+ */
+export type Dropped = "none" | "moved" | "rolled" | "called" | "out" | "cleared";
 
 /** 판마다 달리 줄 수 있는 것 */
 export interface RoundOptions {
   /** 층마다 전화가 오기 전까지 밀 수 있는 횟수(null 은 제한 없음). 안 주면 rules 의 FLOORS 대로 */
   pushes?: readonly (number | null)[];
-  /** 전화가 왔을 때 그 층에 새로 깔 판. 안 주면 같은 판을 처음 모양으로 다시 깐다 */
-  redeal?: (floorAt: number) => Board;
+  /**
+   * 전화가 왔을 때 그 층에 새로 깔 판. isCareful 은 찬찬히 밀다가 받은 전화인가(쉬운 판을 깔아 줄 만한 손).
+   * 안 주면 같은 판을 처음 모양으로 다시 깐다
+   */
+  redeal?: (floorAt: number, isCareful: boolean) => Board;
+  /** 길이 뚫린 순간 차 한 대가 굴러와 다시 막는 층(한 판에 한 번). 안 주면 그런 일은 없다 */
+  rollAt?: number;
 }
 
 /** 한 판(세 층). boards 는 지하 3층부터 */
@@ -67,17 +79,25 @@ export class Round {
   calls = 0;
   /** 전화가 끝나면 깔릴 판(전화 중이 아니면 null) */
   incoming: Board | null = null;
+  /** 지금 굴러오고 있는 차와 굴러오기 전의 칸(굴러오는 동안만 — 이때는 손을 듣지 않는다) */
+  rolling: { car: number; from: number } | null = null;
+  private rolledAt = 0;
+  private hasRolled = false;
+  private readonly rollAt: number | null;
   private pushes: Pushes = NO_PUSHES;
   private calledAt = 0;
   private readonly budgets: readonly (number | null)[];
-  private readonly redeal: (floorAt: number) => Board;
+  private readonly redeal: (floorAt: number, isCareful: boolean) => Board;
+  // 지금 판이 깔린 때와, 그때까지 둔 수
+  private laidAt = 0;
+  private laidMoves = 0;
   private leftAt = 0;
   // 풀이에 마지막으로 다가선 때 · 그때 남아 있던 수 · 마지막으로 차를 민 때
   private progressAt: number | null = null;
   private leftThen: number;
   private movedAt = 0;
-  // 짚어 준 수가 화면에 나와 있었나 · 그 수를 따라와서 다가선 것인가
-  private isShown = false;
+  // 화면에 짚어 준 수(없으면 null) · 마지막으로 둔 수가 그 수를 그대로 따른 것인가
+  private shown: Move | null = null;
   private isLed = false;
   // 지금 자리에서의 풀이. 차를 밀면 비운다(null) — 풀이 탐색은 짚어 줄 때가 됐을 때만 돈다
   private way: Move[] | null;
@@ -88,6 +108,7 @@ export class Round {
   ) {
     this.budgets = options.pushes ?? FLOORS.map((floor) => floor.pushes);
     this.redeal = options.redeal ?? ((floorAt) => boards[floorAt]);
+    this.rollAt = options.rollAt ?? null;
     this.board = boards[0];
     this.way = solve(this.board) ?? [];
     this.leftThen = this.way.length;
@@ -128,6 +149,13 @@ export class Round {
   calling(now: number): number {
     if (!this.isCalled) return 0;
     const ratio = (now - this.calledAt) / this.callMs();
+    return Math.min(1, ratio);
+  }
+
+  /** 차가 굴러온 만큼(0..1). 굴러오는 중이 아니면 0 */
+  rolled(now: number): number {
+    if (!this.rolling) return 0;
+    const ratio = (now - this.rolledAt) / ROLL_MS;
     return Math.min(1, ratio);
   }
 
@@ -175,10 +203,13 @@ export class Round {
     if (after === this.board) return "none";
     this.board = after;
     this.moves += 1;
-    this.pushes = countPush(this.pushes, held.car, held.from, to);
+    // 게임이 짚어 준 대로 둔 수는 밀기로 세지 않는다 — 시킨 대로 밀었는데 전화가 오면 억울하다
+    this.isLed = this.shown?.car === held.car && this.shown.to === to;
+    if (!this.isLed) this.pushes = countPush(this.pushes, held.car, held.from, to);
+    this.shown = null;
     this.movedAt = now;
     this.way = null;
-    if (!isOut(after)) return this.ring(now) ? "called" : "moved";
+    if (!isOut(after)) return this.settle(held.car, now);
     this.isLeaving = true;
     this.leftAt = now;
     if (this.nextBoard) return "out";
@@ -189,6 +220,7 @@ export class Round {
 
   /** 시간이 흘렀다. 새 판이 깔렸으면(다음 층이 열렸거나, 전화가 끝나 그 층이 다시 깔렸으면) true */
   tick(now: number): boolean {
+    if (this.rolling && now - this.rolledAt >= ROLL_MS) this.rolling = null;
     if (this.isCalled) return this.hangUp(now);
     const next = this.nextBoard;
     if (!this.isLeaving || !next || now - this.leftAt < LEAVE_MS) return false;
@@ -203,8 +235,8 @@ export class Round {
     if (this.held || this.isBusy) return null;
     if (this.stalled(now) < this.hintWait()) return null;
     this.way ??= solve(this.board) ?? [];
-    this.isShown = true;
-    return this.way[0] ?? null;
+    this.shown = this.way[0] ?? null;
+    return this.shown;
   }
 
   /**
@@ -231,9 +263,32 @@ export class Round {
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 손을 듣지 않는 때: 층을 빠져나가는 중 · 전화 중 · 다 깬 뒤
+  // 손을 듣지 않는 때: 층을 빠져나가는 중 · 전화 중 · 차가 굴러오는 중 · 다 깬 뒤
   private get isBusy(): boolean {
-    return this.isLeaving || this.isCalled || this.isCleared;
+    return this.isLeaving || this.isCalled || this.rolling !== null || this.isCleared;
+  }
+
+  // 차를 밀고도 못 나갔을 때 벌어지는 일: 차가 굴러와 길을 다시 막거나, 전화가 오거나, 아무 일도 없거나
+  private settle(moved: number, now: number): Dropped {
+    if (this.rollsIn(moved, now)) return "rolled";
+    return this.ring(now) ? "called" : "moved";
+  }
+
+  // 굴러오는 층에서 길이 처음 뚫렸으면 차 한 대가 굴러와 다시 막는다(한 판에 한 번)
+  private rollsIn(moved: number, now: number): boolean {
+    if (this.floorAt !== this.rollAt || this.hasRolled) return false;
+    const rolled = rollIn(this.board, moved);
+    if (!rolled) return false;
+    this.board = rolled.board;
+    this.rolling = { car: rolled.car, from: rolled.from };
+    this.rolledAt = now;
+    this.hasRolled = true;
+    // 굴러온 것은 손의 탓이 아니다 — 찬찬히 밀어 온 손에게는 도로 밀고 나갈 밀기를 남겨 준다(마구 민 손에게는 아니다)
+    const limit = this.pushLimit;
+    if (limit !== null && this.isCareful(now)) this.pushes = topUp(this.pushes, limit, ROLL_SPARE);
+    this.leftThen = ROLL_MOVES;
+    this.progressAt = now;
+    return true;
   }
 
   // 밀기를 다 쓰고도 길이 막혀 있으면 전화가 온다
@@ -244,8 +299,16 @@ export class Round {
     this.isCalled = true;
     this.calledAt = now;
     this.calls += 1;
-    this.incoming = this.redeal(this.floorAt);
+    const isCareful = this.isCareful(now);
+    this.incoming = this.redeal(this.floorAt, isCareful);
     return true;
+  }
+
+  // 이 판을 찬찬히 밀어 왔나: 둔 수 하나에 평균 CAREFUL_MOVE_MS 넘게 썼나
+  private isCareful(now: number): boolean {
+    const spent = now - this.laidAt,
+      made = this.moves - this.laidMoves;
+    return spent >= made * CAREFUL_MOVE_MS;
   }
 
   private callMs(): number {
@@ -265,13 +328,15 @@ export class Round {
   // 새 판을 깐다: 밀기도, 짚어 주기를 기다리는 시간도 처음부터
   private lay(board: Board, now: number) {
     this.board = board;
+    this.laidAt = now;
+    this.laidMoves = this.moves;
     this.pushes = NO_PUSHES;
     this.way = null;
     this.leftThen = Infinity;
     this.progressAt = now;
     // 깔린 때부터 기다린다 — 앞 판의 마지막 수부터가 아니라
     this.movedAt = now;
-    this.isShown = false;
+    this.shown = null;
     this.isLed = false;
   }
 
@@ -286,8 +351,6 @@ export class Round {
     if (this.way.length < this.leftThen) {
       this.leftThen = this.way.length;
       this.progressAt = this.movedAt;
-      this.isLed = this.isShown;
-      this.isShown = false;
     }
     return now - this.progressAt;
   }
@@ -298,6 +361,7 @@ export class Round {
     return this.floorAt === 0 ? hintWait : Math.min(hintWait, NUDGE_WAIT_MS);
   }
 
+  // 짚어 준 수를 따라온 손에게는 다음 수를 조금 일찍 짚는다(스스로 한 수 두면 다시 오래 기다린다)
   private hintWait(): number {
     if (this.floorAt === 0) return FIRST_HINT_WAIT_MS;
     return this.isLed ? HINT_AGAIN_MS : HINT_WAIT_MS;

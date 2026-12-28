@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { countPush, NO_PUSHES } from "./pushes";
+import { countPush, NO_PUSHES, topUp } from "./pushes";
 
 describe("밀기 세기", () => {
   it("차를 밀면 한 번", () => {
@@ -28,5 +28,15 @@ describe("밀기 세기", () => {
     const first = countPush(NO_PUSHES, 2, 0, 3),
       other = countPush(first, 1, 4, 2);
     expect(countPush(other, 2, 3, 0).used).toBe(3);
+  });
+
+  it("남은 밀기가 모자라면 그만큼은 남게 채우고, 넉넉하면 그대로 둔다", () => {
+    const spent = { used: 15, car: 3, from: 1 };
+    expect(topUp(spent, 16, 6)).toEqual({ used: 10, car: null, from: 0 });
+    expect(topUp({ ...spent, used: 4 }, 16, 6).used).toBe(4);
+  });
+
+  it("받은 밀기보다 많이 남겨 줄 수는 없다", () => {
+    expect(topUp({ used: 3, car: null, from: 0 }, 4, 6).used).toBe(0);
   });
 });

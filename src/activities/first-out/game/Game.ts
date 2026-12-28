@@ -11,7 +11,7 @@ import { buzz } from "./feel";
 import { Hud } from "./hud";
 import type { Layout } from "./layout";
 import { layoutOf } from "./layout";
-import type { Bump, Scene } from "./paint";
+import type { Bump, Pushes, Scene, Shout } from "./paint";
 import { paintCall, paintGround, paintLot } from "./paint";
 import type { Round } from "./round";
 import { CALL_RING_PART, FLOORS } from "./rules";
@@ -38,6 +38,13 @@ const ENDING_AFTER_MS = 750,
   ENDING_FROM = 30;
 /** 전화가 올 때 폰이 떠는 박자(ms: 떨고·쉬고·떨고) */
 const CALL_BUZZ = [70, 90, 70];
+/** 사이드 풀린 차가 굴러올 때 뜨는 한마디와 떠 있는 시간(ms) */
+const ROLL_SHOUT = "어어, 굴러온다!",
+  SHOUT_MS = 1700;
+/** 굴러온 차가 서는 순간 폰이 떠는 박자(ms) */
+const ROLL_BUZZ = [40, 50, 25];
+/** 밀기 눈금이 처음 나타날 때 전화기가 튀는 시간(ms) */
+const GAUGE_POP_MS = 800;
 /** 조작 안내 한 줄이 들어갈 아래 자리(px) — 이만큼 안 남으면 안내를 감춘다(눕힌 폰) */
 const TIP_ROOM = 100;
 
@@ -63,6 +70,10 @@ export class Game {
   // 내 차의 길이 뚫린 때(막혀 있으면 null)
   private openSince: number | null = null;
   private hinted: { move: Move; since: number } | null = null;
+  // 차가 굴러오기 시작한 때와 그 차(이번 판에 굴러온 적이 없으면 null)
+  private rolled: { car: number; since: number } | null = null;
+  // 밀기 눈금이 이번 판에 처음 나타난 때(아직이면 null)
+  private gaugeSince: number | null = null;
   private raf = 0;
   private last = 0;
   private stopped = false;
@@ -149,6 +160,8 @@ export class Game {
     this.wasBlocked = false;
     this.openSince = null;
     this.hinted = null;
+    this.rolled = null;
+    this.gaugeSince = null;
     this.settle();
     this.showFloor();
     this.showTip();
@@ -237,6 +250,10 @@ export class Game {
     const now = performance.now(),
       dropped = this.round.release(e.pointerId, now);
     if (dropped === "none" || dropped === "moved") return;
+    if (dropped === "rolled" && this.round.rolling) {
+      this.rolled = { car: this.round.rolling.car, since: now };
+      return;
+    }
     if (dropped === "called") {
       buzz(CALL_BUZZ);
       return;
@@ -262,7 +279,7 @@ export class Game {
     frame.setClock(seconds);
     this.host.onClear({ seconds: record });
     frame.after(ENDING_AFTER_MS, () => {
-      const note = farewell(Math.random, this.note),
+      const note = farewell(Math.random, this.note, this.round.calls),
         title = recordText(record),
         line = recordLine(record, best) ?? "";
       this.note = note;
@@ -277,11 +294,15 @@ export class Game {
     const elapsed = (now - this.last) / 1000,
       dt = Math.min(FRAME_MAX, elapsed);
     this.last = now;
+    const rolling = this.round.rolling;
     if (this.round.tick(now)) {
       this.settle();
       this.showFloor();
+      // 눈금은 지하 2층에서 처음 나온다 — 그때 한 번만 전화기가 튄다
+      if (this.round.pushLimit !== null) this.gaugeSince ??= now;
     }
-    this.follow(dt);
+    if (rolling && !this.round.rolling) this.land(rolling);
+    this.follow(dt, now);
     if (this.isGoalOn && !this.round.isCleared) {
       const seconds = this.round.elapsed(now) / 1000;
       this.hud.frame.setClock(seconds);
@@ -289,9 +310,18 @@ export class Game {
     this.paint(now);
   };
 
-  // 보이는 자리가 진짜 자리를 따라간다: 든 차는 손에 바로, 놓은 차는 제 칸으로 빠르게
-  private follow(dt: number) {
-    const { board, held } = this.round,
+  // 굴러온 차가 내 차의 줄에 섰다: 굴러온 쪽으로 덜컹하고 폰이 떤다
+  private land(rolling: { car: number; from: number }) {
+    const came = this.round.board.cars[rolling.car].at - rolling.from,
+      way = Math.sign(came);
+    this.bump = { car: rolling.car, power: 1, dx: REDUCED_MOTION ? 0 : way, dy: 0 };
+    buzz(ROLL_BUZZ);
+  }
+
+  // 보이는 자리가 진짜 자리를 따라간다: 든 차는 손에 바로, 놓은 차는 제 칸으로 빠르게, 굴러오는 차는 점점 빨라지며
+  private follow(dt: number, now: number) {
+    const { board, held, rolling } = this.round,
+      rolled = REDUCED_MOTION ? 1 : this.round.rolled(now),
       decay = -SETTLE_RATE * dt,
       pull = 1 - Math.exp(decay);
     for (const [index, car] of board.cars.entries()) {
@@ -300,7 +330,9 @@ export class Game {
           capped = Math.min(SQUEEZE_MAX, pressed),
           give = Math.max(-SQUEEZE_MAX, capped);
         this.shown[index] = held.at + (REDUCED_MOTION ? 0 : give);
-      } else this.shown[index] += (car.at - this.shown[index]) * pull;
+      } else if (rolling && rolling.car === index)
+        this.shown[index] = rolling.from + (car.at - rolling.from) * rolled * rolled;
+      else this.shown[index] += (car.at - this.shown[index]) * pull;
     }
     if (!this.bump) return;
     this.bump.power -= BUMP_FADE * dt;
@@ -356,11 +388,20 @@ export class Game {
       nudge: round.nudge(now),
       openFor: this.openFor(now),
       isLast: next === null,
-      pushes: limit === null ? null : { left, of: limit },
+      pushes: limit === null ? null : { left, of: limit, pop: this.gaugePop(now) },
+      shout: this.shoutAt(now),
       hint: this.hintAt(now),
       time,
     });
-    const above = { held: null, bump: null, nudge: null, openFor: null, hint: null, time };
+    const above = {
+      held: null,
+      bump: null,
+      nudge: null,
+      openFor: null,
+      hint: null,
+      shout: null,
+      time,
+    };
     if (next && shift > 0) {
       // 다음 층이 위에서 내려온다
       const nextLimit = FLOORS[round.floorAt + 1].pushes;
@@ -371,7 +412,7 @@ export class Game {
         mark: FLOORS[round.floorAt + 1].mark,
         shift: shift - this.height,
         isLast: round.floorAt + 2 >= FLOORS.length,
-        pushes: nextLimit === null ? null : { left: nextLimit, of: nextLimit },
+        pushes: nextLimit === null ? null : fullGauge(nextLimit),
       });
     }
     if (calling === 0) return;
@@ -383,11 +424,27 @@ export class Game {
         mark,
         shift: swapShift - this.height,
         isLast: next === null,
-        pushes: { left: limit, of: limit },
+        pushes: fullGauge(limit),
       });
     const rung = Math.min(1, ring),
       shake = REDUCED_MOTION ? 0 : 1;
     paintCall(ctx, this.layout, { ring: rung, fade: swap, shake });
+  }
+
+  // 눈금의 전화기가 튄 만큼(0..1). 눈금이 나온 지 오래됐으면 1
+  private gaugePop(now: number): number {
+    if (this.gaugeSince === null || REDUCED_MOTION) return 1;
+    const ratio = (now - this.gaugeSince) / GAUGE_POP_MS;
+    return Math.min(1, ratio);
+  }
+
+  // 차가 굴러오기 시작한 뒤 잠깐, 그 차의 줄 위에 한마디가 뜬다
+  private shoutAt(now: number): Shout | null {
+    if (!this.rolled) return null;
+    const life = (now - this.rolled.since) / SHOUT_MS,
+      car = this.round.board.cars[this.rolled.car];
+    if (life >= 1 || !car) return null;
+    return { text: ROLL_SHOUT, row: car.lane, life };
   }
 
   // 내 차의 길이 뚫린 지 몇 초 됐나. 뚫린 순간에 폰이 한 번 떤다
@@ -405,4 +462,9 @@ export class Game {
     }
     return (now - this.openSince) / 1000;
   }
+}
+
+// 아직 한 번도 안 민 눈금(내려오는 층에 그린다)
+function fullGauge(limit: number): Pushes {
+  return { left: limit, of: limit, pop: 1 };
 }

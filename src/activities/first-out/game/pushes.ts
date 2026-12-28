@@ -19,3 +19,11 @@ export function countPush(pushes: Pushes, car: number, from: number, to: number)
   if (to !== pushes.from) return pushes;
   return { used: pushes.used - 1, car: null, from: 0 };
 }
+
+/** 남은 밀기(limit 에서 쓴 것을 뺀 것)가 atLeast 보다 적으면 그만큼은 남게 채운다. 이어 밀던 차의 셈은 끊는다 */
+export function topUp(pushes: Pushes, limit: number, atLeast: number): Pushes {
+  const room = limit - atLeast,
+    most = Math.max(0, room),
+    used = Math.min(pushes.used, most);
+  return { used, car: null, from: 0 };
+}
