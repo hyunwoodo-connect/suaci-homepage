@@ -118,6 +118,13 @@ export function slotBox(layout: Layout, index: number): Box {
   };
 }
 
+/** 자리를 바꾸는 양말이 벗어나면 안 되는 네모: 서랍 조금 아래부터 양말 판의 아래 여백 반까지, 옆은 화면 끝에서 조금 안쪽 */
+export function swapBounds(layout: Layout, width: number): Box {
+  const top = layout.drawer.y + layout.drawer.h + EDGE / 2,
+    bottom = layout.board.y + layout.board.h + EDGE / 2;
+  return { x: EDGE / 2, y: top, w: width - EDGE, h: bottom - top };
+}
+
 /**
  * 자리를 바꾸는 두 장이 가장 멀리 비켜섰을 때 옮겨 있는 만큼. a 는 from 에서 to 로, b 는 to 에서 from 으로 간다.
  * 가는 길의 직각으로 서로 반대쪽에 서므로 지나칠 때 겹치지 않는다. bounds 밖으로 나가면 둘을 같이 안쪽으로 민다(둘 사이의 틈은 그대로다)
@@ -147,17 +154,19 @@ export function swapArcs(from: Box, to: Box, bounds: Box): { a: Point; b: Point 
   };
 }
 
-/** 자리를 바꾸는 중(t 0..1)의 네모: 먼저 옆으로 비켜서고 → 건너가고 → 제자리로 든다. arc 는 swapArcs 가 준 것 */
-export function swapBox(from: Box, to: Box, arc: Point, t: number): Box {
+/**
+ * 자리를 바꾸는 중(t 0..1)의 네모: 먼저 옆으로 비켜서고 → 건너가고 → 제자리로 든다. arc 는 swapArcs 가 준 것.
+ * swapArcs 는 엇갈리는 한가운데만 bounds 안에 넣는다 — 비켜선 채 떠나고 닿는 양 끝은 여기서 한 장씩 bounds 안에 가둔다(가장자리를 타고 간다)
+ */
+export function swapBox(from: Box, to: Box, arc: Point, t: number, bounds: Box): Box {
   const crossing = (t - 0.2) / 0.6,
     along = smooth(crossing),
-    aside = sidestep(t);
-  return {
-    x: from.x + (to.x - from.x) * along + arc.x * aside,
-    y: from.y + (to.y - from.y) * along + arc.y * aside,
-    w: to.w,
-    h: to.h,
-  };
+    aside = sidestep(t),
+    x = from.x + (to.x - from.x) * along + arc.x * aside,
+    y = from.y + (to.y - from.y) * along + arc.y * aside,
+    maxX = bounds.x + bounds.w - to.w,
+    maxY = bounds.y + bounds.h - to.h;
+  return { x: held(x, bounds.x, maxX), y: held(y, bounds.y, maxY), w: to.w, h: to.h };
 }
 
 /** 자리를 바꾸는 중(t 0..1) 띄운 한 장의 배율 — 커진 쪽이 위로 지나간다 */
@@ -165,7 +174,7 @@ export function swapSwell(t: number): number {
   return 1 + SWAP_SWELL * sidestep(t);
 }
 
-/** 끝 장면의 자리: 화면 가운데의 큰 서랍(칸마다의 네모)과 그 아래 침대(높이는 너비의 0.6) */
+/** 끝 장면의 자리: 화면 가운데의 큰 서랍(칸마다의 네모)과 그 아래 침대(높이는 너비의 0.6). 눕힌 폰은 침대가 오른쪽 절반에 놓인다 — 왼쪽 절반은 끝 화면의 글 자리다 */
 export function closingBoxes(
   width: number,
   height: number,
@@ -197,8 +206,11 @@ export function closingBoxes(
     bedTop = Math.max(underDrawer, lowEnough),
     room = height - bedTop - EDGE,
     widthByRoom = room / 0.6,
-    bedW = Math.min(drawerW, widthByRoom),
-    bed: Box = { x: (width - bedW) / 2, y: bedTop, w: bedW, h: bedW * 0.6 };
+    half = width / 2,
+    bedMost = isWide ? half - EDGE * 2 : drawerW,
+    bedW = Math.min(bedMost, widthByRoom),
+    centerX = isWide ? width * 0.75 : half,
+    bed: Box = { x: centerX - bedW / 2, y: bedTop, w: bedW, h: bedW * 0.6 };
   return { drawer, slots, bed };
 }
 
@@ -219,6 +231,12 @@ function sidestep(t: number): number {
   const leaving = t / 0.3,
     returning = (t - 0.7) / 0.3;
   return smooth(leaving) * (1 - smooth(returning));
+}
+
+// value 를 min..max 안에(자리가 모자라면 min 쪽에 붙인다)
+function held(value: number, min: number, max: number): number {
+  const capped = Math.min(value, max);
+  return Math.max(capped, min);
 }
 
 // low..high 가 min..max 안에 들게 밀 만큼(다 못 들면 낮은 쪽을 맞춘다)

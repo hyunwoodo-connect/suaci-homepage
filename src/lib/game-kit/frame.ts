@@ -27,7 +27,8 @@ export class GameFrame {
   private readonly clock: HTMLElement;
   /** 조작 안내 한 줄 — 아래에 단추를 둔 게임은 자리를 올린다 */
   readonly tip: HTMLElement;
-  private readonly ending: HTMLElement;
+  /** 끝 화면(글 세 줄) — 그 위에 그림을 이어 얹는 게임은 글의 자리를 좁힌다 */
+  readonly ending: HTMLElement;
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
 
   /** tip: 조작 안내 한 줄 */

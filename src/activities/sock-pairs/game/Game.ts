@@ -25,6 +25,7 @@ import {
   layoutFor,
   slotBox,
   swapArcs,
+  swapBounds,
   swapBox,
   swapSwell,
 } from "./layout";
@@ -74,10 +75,14 @@ const POINT_MS = 340;
 const SWAP_MS = 750;
 /** 움직임을 줄였을 때 바뀐 두 장의 테두리와 화살표가 떠 있는 시간(ms) */
 const SWAP_SIGN_MS = 1000;
+/** 잇달아 바꿀 때 앞의 것이 끝나고 다음 것을 짚기까지의 틈(ms) */
+const SWAP_GAP_MS = 140;
 /** 고양이가 양말 위로 뛰어내리고, 비켜서 제자리로 돌아가는 시간(ms) */
 const LEAP_MS = 420;
-/** 깔고 앉은 고양이가 톡 맞아 납작해졌다 돌아오는 시간(ms) */
-const NUDGE_MS = 220;
+/** 깔고 앉은 고양이가 톡 맞아 납작해지며 옆으로 밀려나는 시간(ms) */
+const NUDGE_MS = 240;
+/** 한 번 맞을 때마다 밀려나는 폭(칸의 한 변에 대한 비) — 두 번 맞으면 깔린 양말이 반 넘게 드러난다 */
+const NUDGE_SCOOT = 0.3;
 /** 고양이 앞발이 서랍까지 뻗는 시간(ms) — 그 뒤에 양말이 끌려 나온다 */
 const PAW_MS = 260;
 /** 고양이가 올 때 규칙 그림(✕ 셋 → 서랍에서 한 켤레)이 떠 있는 시간(ms) */
@@ -97,6 +102,8 @@ const FINISH_AFTER_MS = 2300;
 /** 끝 장면을 눌러 넘길 수 있게 되는 때(깬 뒤 ms) — 마지막 양말을 누르던 손이 그대로 넘기지 않게 */
 const SKIP_FROM_MS = 1000;
 const FINISH_AFTER_SKIP_MS = 1200;
+/** 자리 바꾸기 한 번이 화면에 걸리는 시간(ms): 짚고 옮기기까지. 움직임을 줄였으면 표시가 떠 있는 동안 */
+const TRADE_MS = REDUCED_MOTION ? SWAP_SIGN_MS : POINT_MS + SWAP_MS;
 /** 아래 안전 영역만큼 판을 띄운다(px) — 홈 막대에 맨 아랫줄이 걸리지 않게 */
 const SAFE_BOTTOM = 14;
 
@@ -107,18 +114,18 @@ interface Look {
   shakeUntil: number;
   /** 놓친 짝으로 들썩이기 시작한 때 */
   hopAt: number;
-  /** 고양이가 옮기는 중이면 그 움직임 */
-  slide: Slide | null;
   /** 손이 묶여 흐려진 정도(0..1) */
   dim: number;
 }
 
-/** 고양이가 옮기는 양말 한 장: 떠난 자리와 떠나는 때, 옆으로 비켜서는 만큼, 띄워서 위로 지나가는 장인가 */
-interface Slide {
-  from: Box;
+/** 고양이가 두 장의 자리를 바꾸는 한 번: 짚기 시작하는 때와 옮기기 시작하는 때, a 가 떠나는 칸과 닿는 칸(b 는 그 반대로 간다). a 가 띄워서 위로 지나가는 장이다 */
+interface Trade {
+  a: number;
+  b: number;
   since: number;
-  arc: Point;
-  isLifted: boolean;
+  moveAt: number;
+  from: number;
+  to: number;
 }
 
 /** 양말을 깔고 앉은 고양이: 내려앉기 시작한 때, 더 쳐야 하는 수, 마지막으로 맞은 때, 비켜난 때(아직이면 null) */
@@ -153,9 +160,11 @@ export class Game {
   private lingers: { box: Box; kind: SockKind; since: number }[] = [];
   /** 켤레가 닿아 부푸는 서랍 칸과 닿는 때 */
   private puffs: { slot: number; at: number }[] = [];
-  /** 고양이가 자리를 바꾸는 두 장과 짚기 시작하는 때 */
-  private swapMark: { a: number; b: number; since: number } | null = null;
+  /** 고양이가 자리를 바꾸는 일들(잇달아 바꾸면 차례로 줄을 선다) */
+  private trades: Trade[] = [];
   private perch: Perch | null = null;
+  /** 깔고 앉은 고양이가 지금 그려진 자리 — 양말 칸 밖으로 밀려난 고양이를 눌러도 치는 것으로 받는다 */
+  private perchBox: Box | null = null;
   /** 끝 화면 위에 눕는 그림을 이어 그리는 판(끝 화면은 게임 화면을 덮는다) */
   private readonly restEl: HTMLCanvasElement;
   private readonly restCtx: CanvasRenderingContext2D | null;
@@ -260,8 +269,9 @@ export class Game {
     this.ghosts = [];
     this.lingers = [];
     this.puffs = [];
-    this.swapMark = null;
+    this.trades = [];
     this.perch = null;
+    this.perchBox = null;
     this.restEl.style.display = "none";
     this.looks.clear();
     this.frame.clear();
@@ -295,6 +305,22 @@ export class Game {
     this.frame.tip.style.top = `${this.layout.stripY - 22}px`;
     this.frame.tip.style.padding = "10px 18px";
     this.frame.tip.style.fontSize = "15px";
+    this.fitEnding();
+  }
+
+  // 눕힌 폰에서는 끝 화면의 글을 왼쪽 절반에만 둔다 — 오른쪽 절반은 침대의 자리다.
+  // 큰 글의 크기는 틀이 화면 너비로 잡은 것을 절반 너비에 맞춰 다시 잡는다(틀의 식: 글자 수로 나눈 너비)
+  private fitEnding() {
+    const ending = this.frame.ending,
+      title = ending.children.item(1),
+      isWide = this.canvas.clientWidth > this.canvas.clientHeight;
+    ending.style.paddingRight = isWide ? "50%" : "24px";
+    if (!(title instanceof HTMLElement)) return;
+    const letters = Math.max(1, title.textContent.length),
+      room = isWide ? 44 : 96,
+      perLetter = room / letters,
+      size = Math.min(26, perLetter);
+    title.style.fontSize = `min(${size}vw, 120px)`;
   }
 
   private press(e: PointerEvent) {
@@ -307,7 +333,7 @@ export class Game {
     const box = this.canvas.getBoundingClientRect(),
       x = e.clientX - box.left,
       y = e.clientY - box.top,
-      card = this.cardAt(x, y, now);
+      card = this.satAt(x, y) ?? this.cardAt(x, y, now);
     if (!card) return;
     const wasUp = card.isUp,
       events = this.round.tap(card.id, now),
@@ -332,20 +358,50 @@ export class Game {
     return undefined;
   }
 
+  // 깔고 앉은 고양이를 눌렀으면 그 밑의 양말
+  private satAt(x: number, y: number): Card | undefined {
+    const id = this.round.sitId,
+      box = this.perchBox;
+    if (id === null || !box || !isInside(box, x, y)) return undefined;
+    return this.round.cards.get(id);
+  }
+
+  // 양말이 지금 그려지는 자리: 줄 선 자리 바꾸기를 차례로 따라간다(아직 안 온 차례 앞에서는 그 전의 칸에 있다)
   private boxOf(card: Card, now: number): Box {
-    const box = cellBox(this.layout, card.cell),
-      slide = this.lookOf(card.id).slide;
-    if (!slide) return box;
-    if (now < slide.since) return slide.from;
-    const age = (now - slide.since) / SWAP_MS;
-    if (age >= 1 || REDUCED_MOTION) return box;
-    return swapBox(slide.from, box, slide.arc, age);
+    const { layout } = this,
+      mine = this.trades.filter((trade) => trade.a === card.id || trade.b === card.id);
+    if (mine.length === 0) return cellBox(layout, card.cell);
+    const bounds = swapBounds(layout, this.canvas.clientWidth),
+      first = mine[0],
+      start = first.a === card.id ? first.from : first.to;
+    let box = cellBox(layout, start);
+    for (const trade of mine) {
+      if (now < trade.moveAt) break;
+      const isLifted = trade.a === card.id,
+        from = cellBox(layout, trade.from),
+        to = cellBox(layout, trade.to),
+        arcs = swapArcs(from, to, bounds),
+        age = (now - trade.moveAt) / SWAP_MS,
+        isThere = age >= 1 || REDUCED_MOTION,
+        [leave, land, arc] = isLifted ? [from, to, arcs.a] : [to, from, arcs.b];
+      box = isThere ? land : swapBox(leave, land, arc, age, bounds);
+    }
+    return box;
+  }
+
+  // 지금 짚고 옮기는 중(움직임을 줄였으면 표시가 떠 있는 중)인 자리 바꾸기 가운데 이 양말이 든 것
+  private tradeOf(id: number, now: number): Trade | undefined {
+    return this.trades.find((trade) => {
+      const age = now - trade.since,
+        isMine = trade.a === id || trade.b === id;
+      return isMine && age >= 0 && age < TRADE_MS;
+    });
   }
 
   private lookOf(id: number): Look {
     let look = this.looks.get(id);
     if (!look) {
-      look = { turn: 0, bornAt: -Infinity, shakeUntil: 0, hopAt: -Infinity, slide: null, dim: 0 };
+      look = { turn: 0, bornAt: -Infinity, shakeUntil: 0, hopAt: -Infinity, dim: 0 };
       this.looks.set(id, look);
     }
     return look;
@@ -364,7 +420,7 @@ export class Game {
         if (event.isMissed) this.scold(event.a, event.b, event.mate, now);
         break;
       case "swap":
-        this.trade(event.a, event.b, now);
+        this.trade(event, now);
         break;
       case "sit":
         this.perch = {
@@ -460,38 +516,22 @@ export class Game {
   }
 
   // 고양이가 두 장의 자리를 바꾼다: 먼저 두 장을 짚어 보이고, 한 장은 크게 떠서 한쪽으로·다른 장은 반대쪽으로 비켜 지나간다.
-  // 움직임을 줄였으면 두 장이 그 자리에서 바뀌고, 같은 테두리와 양쪽 화살표가 그 사실을 알린다
-  private trade(a: number, b: number, now: number) {
-    const first = this.round.cards.get(a),
-      second = this.round.cards.get(b);
-    if (!first || !second) return;
-    const toFirst = cellBox(this.layout, first.cell),
-      toSecond = cellBox(this.layout, second.cell),
-      since = now + SWAP_WAIT_MS,
-      moveAt = REDUCED_MOTION ? since : since + POINT_MS,
-      top = this.layout.drawer.y + this.layout.drawer.h,
-      bounds: Box = {
-        x: 0,
-        y: top,
-        w: this.canvas.clientWidth,
-        h: this.canvas.clientHeight - top,
-      },
-      arcs = swapArcs(toSecond, toFirst, bounds);
-    this.lookOf(a).slide = { from: toSecond, since: moveAt, arc: arcs.a, isLifted: true };
-    this.lookOf(b).slide = { from: toFirst, since: moveAt, arc: arcs.b, isLifted: false };
-    this.swapMark = { a, b, since };
-    // 앞발은 짚는 동안에만 두 장 사이로 나왔다 들어간다 — 옮겨 가는 길을 가리지 않는다
-    const to = {
-      x: (toFirst.x + toSecond.x + toFirst.w) / 2,
-      y: (toFirst.y + toSecond.y + toFirst.h) / 2,
-    };
-    this.paw = { since, to, ms: POINT_MS / 2 };
-    this.alertAt = since;
+  // 움직임을 줄였으면 두 장이 그 자리에서 바뀌고, 같은 테두리와 양쪽 화살표가 그 사실을 알린다.
+  // 잇달아 바꾸면 앞의 것이 끝난 뒤에 다음 것을 짚는다 — 한 번에 한 쌍만 움직여야 눈이 따라간다
+  private trade(event: Extract<RoundEvent, { type: "swap" }>, now: number) {
+    const last = this.trades.at(-1),
+      free = last ? last.since + TRADE_MS + SWAP_GAP_MS : 0,
+      soonest = now + SWAP_WAIT_MS,
+      since = Math.max(soonest, free),
+      moveAt = REDUCED_MOTION ? since : since + POINT_MS;
+    // a 는 b 가 닿는 칸에서 떠난다
+    this.trades.push({ a: event.a, b: event.b, since, moveAt, from: event.toB, to: event.toA });
+    if (!last) this.alertAt = since;
     if (this.swaps === 0) this.say(SWAP_WORD, now);
     this.swaps += 1;
   }
 
-  // 깔고 앉은 고양이가 톡 맞았다: 맞을 때마다 조금씩 비켜나고, 다 맞으면 제자리로 돌아간다
+  // 깔고 앉은 고양이가 톡 맞았다: 맞을 때마다 옆으로 성큼 밀려나고, 다 맞으면 제자리로 돌아간다
   private shoo(id: number, left: number, now: number) {
     const perch = this.perch;
     if (!perch) return;
@@ -531,6 +571,7 @@ export class Game {
     if (!result || this.isEndingShown) return;
     this.isEndingShown = true;
     this.frame.showEnding(ENDING_NOTE, result.title, 36, result.extra);
+    this.fitEnding();
     // 끝 화면이 게임 화면을 덮으므로, 눕는 그림은 그 위의 판에 이어 그린다 — 누운 채로 기록을 본다
     this.restEl.style.display = "block";
     this.frame.after(finishAfter, () => this.host.onFinished());
@@ -568,6 +609,7 @@ export class Game {
       this.drawClosing(ctx, sinceClear);
       return;
     }
+    this.trades = this.trades.filter((trade) => now < trade.since + TRADE_MS);
     this.drawDrawer(ctx, now);
     const perch = this.perch,
       isCatAway = perch !== null && now >= perch.since;
@@ -575,8 +617,8 @@ export class Game {
     this.isHeld = this.round.isBlocked(now);
     const cards = [...this.round.cards.values()],
       // 짚은 두 장은 맨 위에 그린다 — 띄운 장이 가장 위다
-      marked = cards.filter((card) => this.isMarked(card.id, now)),
-      ordered = marked.sort((one, other) => this.liftOf(one.id) - this.liftOf(other.id)),
+      marked = cards.filter((card) => this.tradeOf(card.id, now) !== undefined),
+      ordered = marked.sort((one, other) => this.liftOf(one.id, now) - this.liftOf(other.id, now)),
       still = cards.filter((card) => !marked.includes(card));
     for (const card of still) this.drawCard(ctx, card, now, step);
     this.drawLingers(ctx, now);
@@ -606,39 +648,27 @@ export class Game {
     }
   }
 
-  // 고양이가 짚고 옮기는 동안(움직임을 줄였으면 표시가 떠 있는 동안)의 두 장인가
-  private isMarked(id: number, now: number): boolean {
-    const mark = this.swapMark;
-    if (!mark || (id !== mark.a && id !== mark.b)) return false;
-    const lasts = REDUCED_MOTION ? SWAP_SIGN_MS : POINT_MS + SWAP_MS,
-      age = now - mark.since;
-    return age >= 0 && age < lasts;
-  }
-
-  private liftOf(id: number): number {
-    return this.lookOf(id).slide?.isLifted ? 1 : 0;
+  private liftOf(id: number, now: number): number {
+    return this.tradeOf(id, now)?.a === id ? 1 : 0;
   }
 
   // 옮겨지는 양말의 배율: 짚일 때 한 번 볼록하고, 띄운 장은 건너가는 동안 커져 있다
   private swellOf(id: number, now: number): number {
-    const mark = this.swapMark,
-      slide = this.lookOf(id).slide;
-    if (!mark || !slide || REDUCED_MOTION || !this.isMarked(id, now)) return 1;
-    const pointAge = (now - mark.since) / POINT_MS,
-      moveAge = (now - slide.since) / SWAP_MS;
+    const trade = this.tradeOf(id, now);
+    if (!trade || REDUCED_MOTION) return 1;
+    const pointAge = (now - trade.since) / POINT_MS,
+      moveAge = (now - trade.moveAt) / SWAP_MS;
     if (pointAge < 1) return 1 + bell(pointAge) * 0.1;
-    return slide.isLifted ? swapSwell(moveAge) : 1;
+    return trade.a === id ? swapSwell(moveAge) : 1;
   }
 
   // 움직임을 줄였을 때: 바뀐 두 자리를 양쪽 화살표로 잇는다(카드 가장자리에서 가장자리까지)
   private drawSwapSign(ctx: CanvasRenderingContext2D, now: number) {
-    const mark = this.swapMark;
-    if (!mark || !REDUCED_MOTION || !this.isMarked(mark.a, now)) return;
-    const a = this.round.cards.get(mark.a),
-      b = this.round.cards.get(mark.b);
-    if (!a || !b) return;
-    const boxA = cellBox(this.layout, a.cell),
-      boxB = cellBox(this.layout, b.cell),
+    if (!REDUCED_MOTION) return;
+    const trade = this.trades.find((each) => now >= each.since);
+    if (!trade) return;
+    const boxA = cellBox(this.layout, trade.to),
+      boxB = cellBox(this.layout, trade.from),
       from = centerOf(boxA),
       to = centerOf(boxB),
       dx = to.x - from.x,
@@ -647,7 +677,7 @@ export class Game {
       trim = (this.layout.cell * 0.36) / length,
       start = { x: from.x + (to.x - from.x) * trim, y: from.y + (to.y - from.y) * trim },
       end = { x: to.x + (from.x - to.x) * trim, y: to.y + (from.y - to.y) * trim },
-      left = (SWAP_SIGN_MS - (now - mark.since)) / 200,
+      left = (SWAP_SIGN_MS - (now - trade.since)) / 200,
       fade = Math.min(1, left);
     paintSwapSign(ctx, start, end, fade);
   }
@@ -662,9 +692,10 @@ export class Game {
     }
   }
 
-  // 양말을 깔고 앉은 고양이: 제자리에서 양말 위로 뛰어내리고, 맞을 때마다 옆으로 조금씩 밀려나다가, 다 맞으면 돌아간다
+  // 양말을 깔고 앉은 고양이: 제자리에서 양말 위로 뛰어내리고, 맞을 때마다 옆으로 성큼 밀려나다가, 다 맞으면 돌아간다
   private drawPerch(ctx: CanvasRenderingContext2D, now: number) {
     const perch = this.perch;
+    this.perchBox = null;
     if (!perch || now < perch.since) return;
     const card = this.round.cards.get(perch.id);
     if (!card) return;
@@ -677,12 +708,15 @@ export class Game {
         w: homeSide,
         h: homeSide,
       },
-      // 오른쪽 끝 칸이면 왼쪽으로, 아니면 오른쪽으로 밀려난다
-      isAtEdge = card.cell % layout.cols === layout.cols - 1,
-      toward = isAtEdge ? -1 : 1,
-      pushed = (SIT_NUDGES - perch.left) / SIT_NUDGES,
-      scoot = toward * pushed * seat.w * 0.34,
-      sat: Box = { x: seat.x + scoot, y: seat.y - seat.h * 0.08, w: seat.w, h: seat.h },
+      nudgeAge = (now - perch.nudgedAt) / NUDGE_MS,
+      isNudged = nudgeAge >= 0 && nudgeAge < 1 && !REDUCED_MOTION,
+      squash = isNudged ? bell(nudgeAge) : 0,
+      // 방금 맞은 한 번은 밀려나는 중이다
+      hits = SIT_NUDGES - perch.left,
+      landed = isNudged ? hits - 1 + easeOut(nudgeAge) : hits,
+      scoot = this.scootSide(card) * landed * seat.w * NUDGE_SCOOT,
+      jump = squash * seat.h * 0.1,
+      sat: Box = { x: seat.x + scoot, y: seat.y - seat.h * 0.08 - jump, w: seat.w, h: seat.h },
       comeAge = (now - perch.since) / LEAP_MS,
       goAge = perch.leftAt === null ? 0 : (now - perch.leftAt) / LEAP_MS;
     if (goAge >= 1) {
@@ -695,9 +729,6 @@ export class Game {
       staying = 1 - going,
       t = Math.min(coming, staying),
       leap = REDUCED_MOTION ? 0 : bell(t) * seat.h * 0.5,
-      nudgeAge = (now - perch.nudgedAt) / NUDGE_MS,
-      isSquashed = nudgeAge >= 0 && nudgeAge < 1 && !REDUCED_MOTION,
-      squash = isSquashed ? bell(nudgeAge) : 0,
       box: Box = {
         x: home.x + (sat.x - home.x) * t,
         y: home.y + (sat.y - home.y) * t - leap,
@@ -707,6 +738,7 @@ export class Game {
     paintLoaf(ctx, box, squash);
     // 앉아 있는 동안 손가락이 고양이를 톡톡 친다 — 무엇을 누를지 글 없이 알린다
     if (perch.leftAt !== null || comeAge < 1) return;
+    this.perchBox = box;
     // 한 바퀴(DEMO_MS 의 반)에 한 번 톡
     const beat = DEMO_MS / 2,
       phase = REDUCED_MOTION ? 0 : ((now % beat) / beat) * 0.4,
@@ -716,15 +748,39 @@ export class Game {
     paintFinger(ctx, tip, size, press);
   }
 
+  // 깔고 앉은 고양이가 밀려나는 쪽(1 = 오른쪽): 판 밖으로도, 남은 한 짝 위로도 가지 않는다
+  private scootSide(card: Card): number {
+    const { cols } = this.layout,
+      col = card.cell % cols,
+      others = [...this.round.cards.values()],
+      isRightTaken = others.some((other) => other.cell === card.cell + 1),
+      isRightOpen = col < cols - 1 && !isRightTaken;
+    if (isRightOpen || col === 0) return 1;
+    return -1;
+  }
+
   private drawPaw(ctx: CanvasRenderingContext2D, now: number) {
+    if (REDUCED_MOTION) return;
     const paw = this.paw;
-    if (!paw || REDUCED_MOTION) return;
-    // 뻗었다가(ms) 같은 시간만큼 걸려 거둔다
-    const age = (now - paw.since) / paw.ms;
+    if (paw) this.reach(ctx, paw.since, paw.to, paw.ms, now);
+    // 자리를 바꿀 때는 짚는 동안에만 두 장 사이로 나왔다 들어간다 — 옮겨 가는 길을 가리지 않는다
+    const ms = POINT_MS / 2;
+    for (const trade of this.trades) {
+      const from = cellBox(this.layout, trade.from),
+        to = cellBox(this.layout, trade.to),
+        one = centerOf(from),
+        other = centerOf(to),
+        between = { x: (one.x + other.x) / 2, y: (one.y + other.y) / 2 };
+      this.reach(ctx, trade.since, between, ms, now);
+    }
+  }
+
+  // 앞발을 since 부터 ms 동안 to 까지 뻗었다가 같은 시간만큼 걸려 거둔다
+  private reach(ctx: CanvasRenderingContext2D, since: number, to: Point, ms: number, now: number) {
+    const age = (now - since) / ms;
     if (age < 0 || age >= 2) return;
-    const out = age < 1 ? easeOut(age) : 2 - age,
-      { cat } = this.layout;
-    paintPaw(ctx, cat, paw.to, out);
+    const out = age < 1 ? easeOut(age) : 2 - age;
+    paintPaw(ctx, this.layout.cat, to, out);
   }
 
   // 끝 화면이 뜬 뒤: 눕는 그림을 끝 화면 위의 판에 같은 자리로 이어 그린다

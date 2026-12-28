@@ -11,11 +11,22 @@ import {
   PEEK_MS,
   Round,
   SCOLD_MS,
+  LAST_SWAPS,
   SIT_NUDGES,
   SWAP_CARDS,
+  SWIPE_MAX,
 } from "./round";
 import type { Card, RoundEvent } from "./round";
-import { CLUMSY, FUMBLING, SHARP, afterHold, mash, play, sweep } from "./testing/player";
+import {
+  CLUMSY,
+  FUMBLING,
+  SHARP,
+  SWAP_WATCH_MS,
+  afterHold,
+  mash,
+  play,
+  sweep,
+} from "./testing/player";
 
 /** 하나도 안 틀리는 손이 한 판에 뒤집는 판의 수: (거저 1 + 2×2−1) + (4×2−1) + (5×2−2) + (5×2−2) */
 const PAR_TURNS = 27;
@@ -295,7 +306,9 @@ describe("round", () => {
           const a = round.cards.get(event.a)!,
             b = round.cards.get(event.b)!,
             left = downCards(round).length;
-          expect([a.cell, b.cell]).toEqual([cells.get(b.id), cells.get(a.id)]);
+          expect([event.toA, event.toB]).toEqual([cells.get(b.id), cells.get(a.id)]);
+          cells.set(a.id, event.toA);
+          cells.set(b.id, event.toB);
           expect(a.kind).not.toBeNull();
           expect(a.kind).not.toBe(b.kind);
           expect(left).toBeGreaterThanOrEqual(SWAP_CARDS.min);
@@ -306,6 +319,58 @@ describe("round", () => {
     }
     // 한 판에 한 번은 넘게 온다
     expect(swaps).toBeGreaterThan(50);
+  });
+
+  it("두 켤레(덮인 넉 장)가 남으면 잇달아 두 번 바꾼다 — 같은 둘을 되돌리지 않고, 한 장은 두 번 옮긴다", () => {
+    let doubles = 0;
+    for (let seed = 0; seed < 50; seed += 1) {
+      const round = new Round(seeded(seed)),
+        rng = seeded(seed + 1);
+      let now = 0,
+        last: RoundEvent[] = [];
+      while (round.count < GOAL - 2) {
+        const played = play(round, SHARP, rng, 2, now);
+        now = played.ms;
+        last = played.events.filter((event) => event.type === "swap");
+      }
+      expect(downCards(round)).toHaveLength(LAST_SWAPS.cards);
+      // 넉 장 가운데 본 양말이 하나도 없으면 바꿀 것이 없다(따라갈 것이 없다)
+      if (last.length === 0) continue;
+      doubles += 1;
+      expect(last).toHaveLength(LAST_SWAPS.times);
+      const [first, second] = last as Extract<RoundEvent, { type: "swap" }>[],
+        again = [second.a, second.b].filter((id) => id === first.a || id === first.b);
+      expect(again).toHaveLength(1);
+    }
+    expect(doubles).toBeGreaterThan(35);
+  });
+
+  it("잘하는 손: 자리 바꾸기는 한 판에 세 번을 넘지 않는다(지켜보는 시간이 기록을 5초 넘게 늘리지 않는다)", () => {
+    for (let seed = 0; seed < 50; seed += 1) {
+      const played = play(new Round(seeded(seed)), SHARP, seeded(seed + 1)),
+        swaps = played.events.filter((event) => event.type === "swap");
+      expect(swaps.length).toBeLessThanOrEqual(1 + LAST_SWAPS.times);
+      expect(swaps.length * SWAP_WATCH_MS).toBeLessThan(5000);
+    }
+  });
+
+  it("보고 누르는 서툰 손: 고양이가 꺼내 가는 것은 한 판에 SWIPE_MAX 번까지다", () => {
+    const blank = { ...SHARP, recall: 0 };
+    for (const hand of [CLUMSY, FUMBLING, blank]) {
+      for (let seed = 0; seed < 100; seed += 1) {
+        const played = play(new Round(seeded(seed)), hand, seeded(seed + 1), 2000),
+          swipes = played.events.filter((event) => event.type === "swipe");
+        expect(swipes.length).toBeLessThanOrEqual(SWIPE_MAX);
+      }
+    }
+  });
+
+  it("훑는 손·마구 누르는 손(맞춘 것보다 놓친 것이 많다)에게는 두 번을 넘겨서도 꺼낸다", () => {
+    const swept = sweep(new Round(seeded(1)), 180_000),
+      mashed = mash(new Round(seeded(1)), seeded(101), 4800),
+      swipesOf = (events: RoundEvent[]) => events.filter((event) => event.type === "swipe").length;
+    expect(swipesOf(swept.events)).toBeGreaterThan(SWIPE_MAX);
+    expect(swipesOf(mashed.events)).toBeGreaterThan(SWIPE_MAX);
   });
 
   it("마지막 한 켤레가 남으면 고양이가 그중 한 짝을 깔고 앉는다 — 남은 한 장만 눌러서는 끝나지 않는다", () => {
