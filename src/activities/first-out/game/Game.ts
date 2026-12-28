@@ -10,53 +10,54 @@ import { recordLine, recordText } from "@/lib/game-labels";
 import type { ModelKey } from "./assets";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { dealWeek } from "./deal";
-import { farewell } from "./farewell";
+import { farewell, lostLine } from "./farewell";
 import { buzz } from "./feel";
 import type { HeroBase } from "./hero";
 import { BODY_SCALE, Hero } from "./hero";
-import { Hud } from "./hud";
+import { DEMO_MS, Hud } from "./hud";
 import { Lane, SLOT_X } from "./lane";
 import { openProbe } from "./probe";
 import { scrapModel } from "./props";
 import type { RoundEvent } from "./round";
 import { Round } from "./round";
-import { DAYS, FINALE_MS, LEAVE_MS } from "./rules";
+import { BAY_HALF, DAYS, FINALE_MS, LEAVE_MS, saysOf } from "./rules";
 import { Stage } from "./stage";
 import type { CarModels } from "./wagons";
 import { buildMine, colorOf, Wagon } from "./wagons";
 
 /** 한 프레임이 이보다 길게 건너뛰지 않는다(초) — 탭을 벗어났다 돌아와도 몸짓이 튀지 않는다 */
 const FRAME_MAX = 0.05;
-/** 손짓: 있는 힘껏 미는 길이(화면 높이의 비율과 그 범위, px) · 이보다 짧으면 쓸기가 아니다 · 톡 누르기로 치는 움직임과 시간 */
-const FULL_RATIO = 0.25,
-  FULL_LEAST = 110,
-  FULL_MOST = 230,
-  SWIPE_LEAST = 20,
-  TAP_MOVE = 12,
+/** 손가락이 1 m 를 끄는 길이: 화면 너비의 이만큼, 이 범위 안(px) */
+const DRAG_RATIO = 0.2,
+  DRAG_LEAST = 64,
+  DRAG_MOST = 120;
+/** 톡 누르기로 치는 움직임(px)과 시간(ms) */
+const TAP_MOVE = 12,
   TAP_MS = 350;
-/** 있는 힘껏 미는 길이를 이 시간 안에 쓸어야 제 힘이 다 실린다(ms) — 느릿하게 끌면 힘이 이만큼까지 빠진다 */
-const BRISK_MS = 320,
-  SLOW_POWER = 0.75;
-/** 나가는 길: 내 차가 뒤에서 와 서는 때 · 지붕에 올라타는 때 · 다 깬 날 카메라가 앞으로 도는 때 · 끝 글이 뜨는 때(ms) */
+/** 나가는 길: 내 차가 뒤에서 와 서는 때 · 올라타는 때 · 다 깬 날 카메라가 앞으로 도는 때 · 끝 글이 뜨는 때(ms) */
 const ARRIVE_MS = 480,
   HOP_ON_MS = 400,
   TURN_MS = 1500,
-  BANNER_MS = 2100;
+  BANNER_MS = 2400;
 /** 내 차가 오는 거리 · 차단기를 지나 달려 나가는 거리 · 다 깬 날 찻길에 서는 거리(m) */
 const COME_FROM = 11,
   DRIVE_AWAY = 18,
   DRIVE_FINAL = 7.5;
-/** 버스를 밀 때 더 물러서는 거리(m) */
-const BUS_OFF = 0.6;
-/** 주차한 차가 비켜 들어가는 자리(왼쪽 옆 칸, x) */
+/** 주차한 차가 굴러 들어가는 자리(건너편 칸, x) */
 const SCOOT_X = -SLOT_X - 0.15;
+/** 미는 아바타가 판정의 자리보다 물러서는 거리(m) · 나갈 때 차 옆(카메라 쪽)에 서는 자리(x)와 비켜서는 시간(ms) · 끝 장면에서 카메라를 보는 각 · 나갈 때 카메라가 따라가는 끝(차단기에서, m) */
+const HERO_BACK = 0.3,
+  BESIDE_X = 1.5,
+  STEP_ASIDE_MS = 300,
+  FINALE_FACING = 2.33,
+  LOT_END = 2.5;
 /** 이어서 주차할 때마다 소리가 높아진다 */
 const CHAIN_STEP = 0.06;
-/** 말풍선: 전화 · 쿵 · 굴러오는 차 · 꿈쩍 안 하는 차. 쿵은 이만큼 떠 있다(ms) */
+/** 말풍선: 전화 · 쿵 · 굴러오는 차 · 내려오는 차단기. 쿵은 이만큼 떠 있다(ms) */
 const CALL_SAYS = "“차 좀 빼 주세요”",
   HONK_SAYS = "빵—!",
   ROLL_SAYS = "어어, 굴러온다!",
-  STUCK_SAYS = "더 세게!",
+  GATE_SAYS = "차단기 내려와요!",
   HONK_MS = 900;
 /** 폰이 떠는 박자(ms): 전화 · 쿵 */
 const CALL_BUZZ = [70, 90, 70],
@@ -66,7 +67,7 @@ const TELL_MS = 3400;
 /** 이만큼 손을 놓고 있으면 손 그림이 다시 나온다(ms) */
 const LOST_MS = 6000;
 
-/** 차 좀 뺄게요: 퇴근길 주차장에서 통로를 막은 차를 한 대씩 어깨로 밀어 빈 칸에 세운다(월요일부터 금요일까지) */
+/** 차 좀 뺄게요: 퇴근길 주차장에서 통로를 막은 차를 한 대씩 손가락이 끄는 만큼 어깨로 밀어 빈 칸에 세운다(월요일부터 금요일까지) */
 export class Game {
   private readonly stage: Stage;
   private readonly lane = new Lane();
@@ -86,17 +87,19 @@ export class Game {
   private note = "";
   private isGoalOn = true;
   private hasStarted = false;
-  /** 화면에 얹힌 손가락: 누른 자리와 때, 이미 밀었나 */
-  private finger: { id: number; x: number; y: number; at: number; isSpent: boolean } | null = null;
+  /** 화면에 얹힌 손가락: 지금 자리와 누른 때, 그동안 움직인 길이 */
+  private finger: { id: number; x: number; y: number; at: number; moved: number } | null = null;
   private lastHeroAt = 0;
   private honkUntil = 0;
   private honkAt = new THREE.Vector3();
-  private saysStuckUntil = 0;
   private tellUntil = 0;
   private lastInputAt = 0;
   private wasRinging = false;
   private hasHoppedOn = false;
   private hasBanner = false;
+  private hasMorning = false;
+  private isShowingDrag = false;
+  private gateSaysUntil = 0;
   /** 이번 판을 깨기 전의 내 최고(끝 글이 이것과 견준다) */
   private bestBefore: number | undefined;
   private raf = 0;
@@ -128,8 +131,7 @@ export class Game {
     canvas.addEventListener("pointercancel", this.onCancel);
     this.closeProbe = openProbe({
       round: () => this.round,
-      fullPx: () => this.fullPx(),
-      minPx: () => SWIPE_LEAST,
+      pxPerM: () => this.pxPerM(),
       heroTall: () => this.heroTall(),
     });
   }
@@ -152,7 +154,7 @@ export class Game {
       this.carModels = { car, bus };
       if (sheep) this.lane.wearMate(sheep);
       this.hero = new Hero(actor);
-      this.lane.root.add(this.hero.root);
+      this.lane.deck.add(this.hero.root);
       this.stage.scene.add(this.hero.prop);
       this.layDay(false);
       this.last = performance.now();
@@ -229,79 +231,72 @@ export class Game {
         wagon = new Wagon(job.kind, this.carModels, color, false, () => this.sounds.play("pop", pitch)); // prettier-ignore
       wagon.place(job.from);
       if (isDropping) wagon.fall(wait);
-      this.lane.root.add(wagon.root);
+      this.lane.deck.add(wagon.root);
       return wagon;
     });
     this.mine = buildMine(this.carModels);
     this.mine.hide(true);
-    this.lane.root.add(this.mine.root);
+    this.lane.deck.add(this.mine.root);
     this.finger = null;
     this.hasHoppedOn = false;
     this.hasBanner = false;
+    this.hasMorning = false;
+    this.gateSaysUntil = 0;
     this.honkUntil = 0;
     this.lastHeroAt = round.heroAt;
+    this.hero?.look(null);
     if (isDropping) this.hero?.dropIn();
-    const shownDay = this.isGoalOn ? dayAt : null;
+    const shownDay = this.isGoalOn ? dayAt : null,
+      total = this.isGoalOn ? shift.jobs.length : 0;
     this.hud.setDay(shownDay);
-    this.hud.tell(day.says);
+    this.hud.setCars(total, 0);
+    const says = saysOf(day, shift.ground);
+    this.hud.tell(says);
     this.tellUntil = performance.now() + TELL_MS;
     this.lastInputAt = performance.now();
   }
 
   private readonly onDown = (e: PointerEvent) => {
     if (this.finger) return;
+    const now = performance.now();
     this.canvas.setPointerCapture(e.pointerId);
-    this.finger = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), isSpent: false }; // prettier-ignore
+    this.finger = { id: e.pointerId, x: e.clientX, y: e.clientY, at: now, moved: 0 };
+    this.round.grab(now);
+    this.afterInput(now);
   };
 
+  // 손가락이 옆으로 간 만큼 차를 민다(오른쪽이 앞)
   private readonly onMove = (e: PointerEvent) => {
     const { finger } = this;
-    if (!finger || finger.id !== e.pointerId || finger.isSpent) return;
-    // 있는 힘껏의 길이를 넘기면 손을 떼기 전에 민다
-    const risen = finger.y - e.clientY;
-    if (risen < this.fullPx() + SWIPE_LEAST) return;
-    finger.isSpent = true;
-    this.swipe(risen, finger.at);
+    if (!finger || finger.id !== e.pointerId) return;
+    const now = performance.now(),
+      across = e.clientX - finger.x,
+      down = e.clientY - finger.y,
+      meters = across / this.pxPerM();
+    finger.moved += Math.hypot(across, down);
+    finger.x = e.clientX;
+    finger.y = e.clientY;
+    this.round.drag(meters, now);
+    this.afterInput(now);
   };
 
   private readonly onUp = (e: PointerEvent) => {
     const { finger } = this;
     if (!finger || finger.id !== e.pointerId) return;
-    this.finger = null;
-    if (finger.isSpent) return;
     const now = performance.now(),
-      risen = finger.y - e.clientY,
-      sideways = e.clientX - finger.x,
-      across = Math.abs(sideways),
-      moved = Math.hypot(risen, across),
-      isTap = moved < TAP_MOVE && now - finger.at < TAP_MS;
-    if (isTap) this.tap(now);
-    else if (risen >= SWIPE_LEAST && risen > across) this.swipe(risen, finger.at);
+      isTap = finger.moved < TAP_MOVE && now - finger.at < TAP_MS;
+    this.finger = null;
+    this.round.release(now);
+    if (isTap) this.round.tap(now);
+    this.afterInput(now);
   };
 
   private readonly onCancel = (e: PointerEvent) => {
-    if (this.finger?.id === e.pointerId) this.finger = null;
+    if (this.finger?.id !== e.pointerId) return;
+    const now = performance.now();
+    this.finger = null;
+    this.round.release(now);
   };
-
-  // 아래에서 위로 쓸었다: 길이(와 빠르기)가 미는 세기다
-  private swipe(risen: number, since: number) {
-    const now = performance.now(),
-      full = this.fullPx(),
-      ratio = (risen - SWIPE_LEAST) / full,
-      length = Math.min(1, ratio),
-      held = now - since,
-      took = Math.max(16, held),
-      pace = (risen / took) * (BRISK_MS / full),
-      brisk = Math.min(1, pace),
-      power = length * (SLOW_POWER + (1 - SLOW_POWER) * brisk);
-    this.round.swipe(power, now);
-    this.afterInput(now);
-  }
-
-  private tap(now: number) {
-    this.round.tap(now);
-    this.afterInput(now);
-  }
 
   // 손짓의 답을 그 자리에서 옮긴다(다음 프레임을 기다리지 않는다)
   private afterInput(now: number) {
@@ -314,10 +309,11 @@ export class Game {
     for (const event of round.drain()) this.onEvent(event, now);
   }
 
-  private fullPx(): number {
-    const tall = this.canvas.clientHeight * FULL_RATIO,
-      capped = Math.min(FULL_MOST, tall);
-    return Math.max(FULL_LEAST, capped);
+  // 손가락이 1 m 를 끄는 길이(px)
+  private pxPerM(): number {
+    const wide = this.canvas.clientWidth * DRAG_RATIO,
+      capped = Math.min(DRAG_MOST, wide);
+    return Math.max(DRAG_LEAST, capped);
   }
 
   // 아바타의 키가 화면 높이에서 차지하는 비율(읽기 창)
@@ -336,31 +332,32 @@ export class Game {
     const { round, hero, lane } = this,
       wagon = this.wagons[round.jobAt];
     switch (event.type) {
-      case "shoved": {
-        const pitch = 0.85 + event.power * 0.4,
-          squash = 0.5 + event.power * 0.5;
-        hero?.punch("heave", 0.36);
-        wagon?.press(squash);
-        this.sounds.play("push", pitch);
-        buzz(12);
+      case "grab":
+        wagon?.press(0.45);
+        this.sounds.play("push", 0.95);
+        buzz(10);
         lane.chock(null);
         this.hud.show(null);
         if (round.dayAt === 0) this.tellUntil = 0;
         break;
-      }
-      case "stuck":
-      case "weak":
-        hero?.punch("strain", 0.42);
-        wagon?.shiver(1);
-        this.sounds.play("thunk", 0.7);
-        this.saysStuckUntil = now + HONK_MS;
+      case "let": {
+        const pitch = 0.9 + event.speed * 0.06;
+        if (event.speed > 1) this.sounds.play("pop", pitch);
         break;
-      case "whiff":
-        hero?.punch("heave", 0.4);
-        this.sounds.play("pop", 0.7);
+      }
+      case "hopped":
+        wagon?.jump(false, 0.5);
+        this.sounds.play("thunk", 1.1);
+        break;
+      case "closing":
+        this.gateSaysUntil = now + 1800;
+        this.sounds.play("uhoh", 1.1);
+        break;
+      case "shut":
+        this.sounds.play("thunk", 0.6);
+        this.stage.bump(0.4);
         break;
       case "caught":
-        hero?.punch("heave", 0.3);
         wagon?.press(1);
         lane.cheer(0.8);
         this.sounds.play("catch");
@@ -378,10 +375,6 @@ export class Game {
       case "kicked":
         hero?.punch("kick", 0.3);
         this.sounds.play("pop", 0.6);
-        break;
-      case "held":
-        wagon?.press(0.5);
-        this.sounds.play("thunk", 1.2);
         break;
       case "settled":
         wagon?.press(0.3);
@@ -402,12 +395,13 @@ export class Game {
         buzz(CALL_BUZZ);
         break;
       case "leave":
-        lane.setOpen(true);
+        lane.setOpen(1);
         lane.setBay(round.shift.jobs.length, round.shift);
         this.sounds.play("vroom");
         break;
       case "day":
         this.layDay(true);
+        this.hud.wipe(this.stage.skyColor);
         break;
       case "done":
         if (this.isGoalOn) this.host.onFinished();
@@ -416,12 +410,15 @@ export class Game {
     }
   }
 
-  // 착: 차가 옆 칸으로 폴짝 비켜 들어간다. 마지막 차였으면 기록을 낸다
+  // 착: 차가 머리를 돌려 건너편 칸으로 굴러 들어간다. 마지막 차였으면 기록을 낸다
   private onParked(car: number) {
     const { round } = this,
       pitch = 1 + round.jobAt * CHAIN_STEP + round.dayAt * CHAIN_STEP;
     this.wagons[car]?.press(1);
     this.wagons[car]?.scootTo(SCOOT_X);
+    const total = this.isGoalOn ? round.shift.jobs.length : 0,
+      done = car + 1;
+    this.hud.setCars(total, done);
     this.lane.cheer();
     this.lane.chock(null);
     this.sounds.play("catch", pitch);
@@ -457,7 +454,7 @@ export class Game {
     this.stage.bump(0.6);
     buzz(BUMP_BUZZ);
     this.honkUntil = now + HONK_MS;
-    const ahead = round.job.bay + 3.2,
+    const ahead = round.wall + 2,
       where = isAhead ? ahead : round.car.s;
     this.honkAt.set(0, 2, -where);
   }
@@ -490,25 +487,47 @@ export class Game {
       const seconds = round.elapsed(now) / 1000;
       this.hud.frame.setClock(seconds);
     }
-    const isFinale = round.isCleared && round.leaving(now) * (LEAVE_MS + FINALE_MS) >= TURN_MS;
-    this.stage.follow(this.feet, dt, isFinale);
+    const hint = DAYS[round.dayAt].hint,
+      flag = round.flag;
+    // 처음 보는 사람에게: 밀 차와 세울 칸을 바닥의 점선과 깃발로 잇는다
+    if (flag === null && this.isShowingDrag) lane.setFlag(round.car.s, round.job.bay, 1);
+    else if (flag === null) lane.setFlag(null);
+    else lane.setFlag(round.car.s, flag, hint);
+    const gate = round.gateLeft(now);
+    if (gate !== null) lane.setOpen(gate);
+    this.frameShot(now, dt);
     this.speak(now);
     this.stage.render();
   };
 
-  // 아바타의 자리와 늘 하는 몸짓: 차에 붙어 어깨를 대고, 차가 멀어지면 쫓아 뛴다
+  // 카메라: 아바타와 그 앞의 빈 칸 끝까지를 옆에서 담는다. 나갈 때는 주차장 안에 남고, 다 깬 날은 찻길의 내 차 앞으로 돈다
+  private frameShot(now: number, dt: number) {
+    const { round } = this,
+      isFinale = round.isCleared && round.leaving(now) * (LEAVE_MS + FINALE_MS) >= TURN_MS,
+      end = round.job.bay + BAY_HALF + round.make.long / 2,
+      ahead = end - round.heroAt,
+      span = round.isLeaving ? 7 : Math.max(4, ahead),
+      edge = LOT_END - round.shift.gate;
+    if (round.isLeaving && !isFinale) this.feet.z = Math.max(edge, this.feet.z);
+    this.stage.follow(this.feet, span, dt, isFinale);
+  }
+
+  // 아바타의 자리와 늘 하는 몸짓: 차에 붙어 어깨를 대고, 끄는 동안 다리로 바닥을 차며 밀고, 차가 멀어지면 쫓아 뛴다
   private moveHero(now: number, dt: number) {
     const { round, hero } = this;
     if (!hero || this.hasHoppedOn) return;
     const speed = (round.heroAt - this.lastHeroAt) / Math.max(dt, 0.001);
     this.lastHeroAt = round.heroAt;
-    // 버스는 키가 커서 한 걸음 떨어져 민다(몸이 차에 묻히지 않게)
-    const back = round.job.kind === "bus" ? BUS_OFF : 0,
-      z = back - round.heroAt;
+    // 어깨가 차 꽁무니에 닿게 반 걸음 물러 세운다(몸이 차에 묻히지 않게)
+    const z = HERO_BACK - round.heroAt;
     hero.moveTo(0, 0, z);
     let base: HeroBase = round.isInReach && !round.isScooting ? "brace" : "stand";
-    if (this.finger && !this.finger.isSpent) base = "wind";
-    if (speed > 0.8) base = "jog";
+    if (round.mode === "push" && round.car.v > 0.3) base = "push";
+    if (round.mode !== "push" && speed > 0.8) base = "jog";
+    if (speed < -0.3) base = "pull";
+    // 처음 보는 사람에게: 손 그림이 끄는 박자에 맞춰 미는 시늉을 한다
+    const beat = (now % DEMO_MS) / DEMO_MS;
+    if (this.isShowingDrag && beat > 0.14 && beat < 0.6) base = "push";
     if (round.isCalling(now)) base = "phone";
     hero.setBase(base);
   }
@@ -522,7 +541,7 @@ export class Game {
     this.wasRinging = isRinging;
   }
 
-  // 그날의 차를 다 치웠다: 내 차가 뒤에서 와 서고, 아바타가 지붕에 올라타고, 차단기를 지나 부릉 나간다
+  // 그날의 차를 다 치웠다: 내 차가 뒤에서 와 서고, 아바타가 그 곁을 같이 뛰어 차단기를 나간다
   private followLeaving(now: number) {
     const { round, mine, hero } = this;
     if (!round.isLeaving || !mine) return;
@@ -549,12 +568,22 @@ export class Game {
       mine.press(1);
       this.sounds.play("pop", 1.2);
     }
-    if (this.hasHoppedOn && hero) {
-      const seat = -at + 0.2,
-        isCheering = isFinal && ms >= TURN_MS,
-        base = isCheering ? "cheer" : "ride";
-      hero.moveTo(0, mine.tall, seat);
+    if (hero) {
+      // 차에 타지 않는다(몸이 차와 겹쳐 보이지 않게): 옆으로 비켜섰다가 차 곁을 같이 뛰어 나가고, 다 깬 날은 차 옆에서 손을 흔든다
+      const aside = ms / STEP_ASIDE_MS,
+        x = BESIDE_X * Math.min(1, aside),
+        beside = Math.max(round.heroAt, at),
+        isWaving = isFinal && ms >= TURN_MS,
+        running = this.hasHoppedOn ? "jog" : "stand",
+        base = isWaving ? "wave" : running;
+      hero.moveTo(x, 0, -beside);
       hero.setBase(base);
+      if (isWaving) hero.look(FINALE_FACING);
+    }
+    // 차단기를 나서면 하늘이 주말 아침으로 밝는다
+    if (isFinal && ms >= TURN_MS && !this.hasMorning) {
+      this.hasMorning = true;
+      this.stage.setMood(0);
     }
     if (isFinal && this.isGoalOn && ms >= BANNER_MS && !this.hasBanner) this.showBanner(now);
   }
@@ -567,24 +596,32 @@ export class Game {
       best = this.bestBefore,
       note = farewell(Math.random, this.note, round.calls, round.bumps),
       title = recordText(record),
-      line = recordLine(record, best) ?? "";
+      line = recordLine(record, best) ?? "",
+      names = DAYS.map((day) => day.name),
+      lost = lostLine(names, round.bumpsByDay);
     this.hasBanner = true;
     this.note = note;
-    this.hud.showEnding(note, title, line);
+    this.hud.showEnding(note, title, line, lost);
   }
 
-  // 안내 한 줄과 손 그림: 월요일은 첫 손짓까지 쓸기를, 오르막은 빈 칸 위를 지날 때 톡 누르기를 보여 준다
+  // 안내 한 줄과 손 그림: 월요일은 첫 손짓까지 끌기를, 넘친 차 앞에서는 당기기를, 오르막은 칸 위에서 톡 누르기를 보여 준다
   private coach(now: number) {
     const { round } = this,
-      isPlaying = !round.isLeaving && !round.isCleared,
+      isPlaying = !round.isLeaving && !round.isCleared && !round.isScooting,
       isFirst = round.dayAt === 0 && round.startedAt === null && this.isGoalOn,
-      isOverBay = round.ground.slope > 0 && round.mode === "roll" && round.isOverBay,
-      // 한참 손을 놓고 있으면 쓸기를 다시 보여 준다
-      isLost = round.mode === "rest" && round.isInReach && now - this.lastInputAt > LOST_MS;
+      isHill = round.ground.slope > 0 && round.isOverBay,
+      isChockable = isHill && (round.mode === "roll" || round.car.v === 0),
+      isIdle = round.mode === "rest" && round.isInReach && !round.isTied(now),
+      isOver = isIdle && round.car.s > round.job.bay + BAY_HALF,
+      // 한참 손을 놓고 있으면 끌기를 다시 보여 준다
+      isLost = isIdle && now - this.lastInputAt > LOST_MS;
     if (now > this.tellUntil && !isFirst) this.hud.tell("");
-    let demo: "swipe" | "tap" | null = null;
-    if (isFirst || (isLost && isPlaying && !round.isScooting)) demo = "swipe";
-    if (isOverBay && isPlaying) demo = "tap";
+    let demo: "drag" | "pull" | "tap" | null = null;
+    if (isFirst || isLost) demo = "drag";
+    if (isOver && !this.finger) demo = "pull";
+    if (isChockable && round.mode !== "chocked") demo = "tap";
+    if (!isPlaying) demo = null;
+    this.isShowingDrag = demo === "drag";
     this.hud.show(demo);
   }
 
@@ -600,13 +637,15 @@ export class Game {
     const { round, hero, lane } = this,
       wagon = this.wagons[round.jobAt];
     let text = "";
-    if (now < this.saysStuckUntil && wagon) {
-      text = STUCK_SAYS;
-      this.aboveCar(wagon);
-    }
     if ((round.mode === "warn" || round.mode === "runaway") && wagon) {
       text = ROLL_SAYS;
       this.aboveCar(wagon);
+    }
+    if (now < this.gateSaysUntil) {
+      const y = 2.6,
+        z = -round.shift.gate;
+      text = GATE_SAYS;
+      this.spot.set(0, y, z);
     }
     if (now < this.honkUntil) {
       text = HONK_SAYS;
@@ -620,7 +659,7 @@ export class Game {
       this.hud.say("", 0, 0);
       return;
     }
-    lane.root.localToWorld(this.spot);
+    lane.deck.localToWorld(this.spot);
     const { x, y } = this.stage.project(this.spot);
     this.hud.say(text, x, y);
   }

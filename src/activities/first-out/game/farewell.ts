@@ -35,3 +35,14 @@ export function farewell(random: () => number, last = "", calls = 0, bumps = 0):
     at = Math.floor(roll);
   return fresh[at];
 }
+
+/**
+ * 그 판에서 시간을 잃은 곳 한 줄: 쿵이 가장 많았던 요일("화요일 쿵 3번"). 쿵이 없었으면 그것을 적는다.
+ * names 는 요일의 이름들, bumpsByDay 는 요일마다의 쿵
+ */
+export function lostLine(names: readonly string[], bumpsByDay: readonly number[]): string {
+  const most = Math.max(0, ...bumpsByDay);
+  if (most === 0) return "쿵 한 번 없이";
+  const at = bumpsByDay.indexOf(most);
+  return `${names[at]} 쿵 ${most}번`;
+}

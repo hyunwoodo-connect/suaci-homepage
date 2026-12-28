@@ -5,16 +5,25 @@ import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { DAYS } from "./rules";
 
-/** 손 그림이 보여 줄 손짓: 아래에서 위로 쓸기 · 톡 누르기 */
-export type Demo = "swipe" | "tap" | null;
+/** 손 그림이 보여 줄 손짓: 오른쪽으로 끌기 · 왼쪽으로 당기기 · 톡 누르기 */
+export type Demo = "drag" | "pull" | "tap" | null;
 
-/** 게임 위에 얹는 표시: 같이 쓰는 틀 + 위 판의 요일 다섯 칸 + 무대 위의 말풍선 + 손 그림 시연 + 끝 장면의 한 줄 */
+/** 손 그림(toss-it 과 같은 손) */
+const HAND_ICON = `<svg viewBox="0 0 48 60" width="48" height="60" aria-hidden="true"><path d="M18 4c3 0 5 2 5 5v17l2-.5c2-2 6-1.5 7 1 2.5-1.500 6-.5 7 2 3-.5 5.5 1.5 5.5 5v10c0 9-6 15-15 15h-3c-6 0-9-3-12-8L7 37c-2-3.5 2.5-7 5.5-4l.5.5V9c0-3 2-5 5-5z" fill="${LIME}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></svg>`;
+/** 끄는 시연의 한 바퀴(ms) — 아바타도 이 박자에 맞춰 미는 시늉을 한다 */
+export const DEMO_MS = 1500;
+
+/** 게임 위에 얹는 표시: 같이 쓰는 틀 + 위 판의 요일 다섯 칸과 오늘 치울 차의 점 + 무대 위의 말풍선 + 손 그림 시연 + 끝 장면의 한 줄 */
 export class Hud {
   readonly frame: GameFrame;
   private readonly chips: HTMLElement[] = [];
   private readonly bubble: HTMLElement;
   private readonly hand: HTMLElement;
+  private readonly track: HTMLElement;
+  private readonly dots: HTMLElement;
+  private readonly veil: HTMLElement;
   private readonly banner: HTMLElement;
+  private trackMove: Animation | null = null;
   private handMove: Animation | null = null;
   private said = "";
   private demo: Demo = null;
@@ -40,7 +49,16 @@ export class Hud {
       chip.textContent = day.mark;
       this.chips.push(chip);
     }
-    this.frame.pill.prepend(week);
+    this.dots = document.createElement("span");
+    Object.assign(this.dots.style, { display: "flex", alignItems: "center", gap: "3px" });
+    this.frame.pill.prepend(week, this.dots);
+    // 안내 한 줄은 위에 둔다 — 아래에 서 있는 아바타를 덮지 않는다
+    Object.assign(this.frame.tip.style, {
+      bottom: "auto",
+      top: "calc(70px + env(safe-area-inset-top))",
+      padding: "9px 16px",
+      fontSize: "15px",
+    });
     this.bubble = add(this.frame.root, "div", {
       position: "absolute",
       left: "0",
@@ -57,18 +75,50 @@ export class Hud {
       transition: "opacity .12s",
       willChange: "transform",
     });
-    // 손 그림: 손가락 끝의 동그라미(두 색)
+    // 끄는 시연: 손이 오른쪽으로 가는 길(점선 화살표)과 그 끝의 P
+    this.track = add(this.frame.root, "div", {
+      position: "absolute",
+      left: "20%",
+      width: "60%",
+      bottom: "calc(15% + 26px)",
+      height: "0",
+      borderTop: `5px dashed ${INK}`,
+      transformOrigin: "left center",
+      pointerEvents: "none",
+      opacity: "0",
+    });
+    const goal = add(this.track, "span", {
+      position: "absolute",
+      right: "-30px",
+      top: "-19px",
+      width: "32px",
+      height: "32px",
+      borderRadius: "9px",
+      background: LIME,
+      border: `3px solid ${INK}`,
+      boxSizing: "border-box",
+      display: "grid",
+      placeItems: "center",
+      color: INK,
+      fontSize: "19px",
+      fontWeight: "900",
+    });
+    goal.textContent = "P";
     this.hand = add(this.frame.root, "div", {
       position: "absolute",
-      left: "50%",
-      bottom: "24%",
-      width: "54px",
-      height: "54px",
-      marginLeft: "-27px",
-      borderRadius: "50%",
-      background: LIME,
-      border: `5px solid ${INK}`,
-      boxSizing: "border-box",
+      left: "20%",
+      bottom: "calc(15% - 34px)",
+      width: "48px",
+      height: "60px",
+      marginLeft: "-18px",
+      pointerEvents: "none",
+      opacity: "0",
+    });
+    this.hand.innerHTML = HAND_ICON;
+    // 요일을 넘길 때 화면을 덮는 하늘색 막
+    this.veil = add(this.frame.root, "div", {
+      position: "absolute",
+      inset: "0",
       pointerEvents: "none",
       opacity: "0",
     });
@@ -106,30 +156,74 @@ export class Hud {
     this.frame.showTip(text !== "");
   }
 
+  /** 오늘 치울 차의 점(세운 차는 채운다). total 이 0 이면 감춘다 */
+  setCars(total: number, parked: number) {
+    while (this.dots.children.length > total) this.dots.lastChild?.remove();
+    while (this.dots.children.length < total)
+      add(this.dots, "span", {
+        width: "8px",
+        height: "8px",
+        borderRadius: "3px",
+        border: `2px solid ${INK}`,
+        boxSizing: "border-box",
+      });
+    for (const [at, dot] of [...this.dots.children].entries())
+      (dot as HTMLElement).style.background = at < parked ? INK : "transparent";
+  }
+
+  /** 요일을 넘긴다: 그 하늘색으로 화면을 덮었다가 걷는다(카메라가 날아가지 않는다) */
+  wipe(color: string) {
+    if (REDUCED_MOTION) return;
+    this.veil.style.background = color;
+    this.veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], {
+      duration: 520,
+      easing: "ease-out",
+    });
+  }
+
   /** 손 그림 시연을 켜고 끈다 */
   show(demo: Demo) {
     if (demo === this.demo) return;
     this.demo = demo;
     this.handMove?.cancel();
+    this.trackMove?.cancel();
     this.handMove = null;
-    this.hand.style.opacity = demo && REDUCED_MOTION ? "0.9" : "0";
+    this.trackMove = null;
+    this.hand.style.opacity = demo && REDUCED_MOTION ? "0.95" : "0";
+    this.track.style.opacity = demo === "drag" && REDUCED_MOTION ? "0.9" : "0";
     if (!demo || REDUCED_MOTION) return;
-    const frames =
-      demo === "swipe"
-        ? [
-            { transform: "translateY(0) scale(1.15)", opacity: 0 },
-            { transform: "translateY(0) scale(0.92)", opacity: 0.95, offset: 0.15 },
-            { transform: "translateY(-150px) scale(0.92)", opacity: 0.95, offset: 0.55 },
-            { transform: "translateY(-165px) scale(1.15)", opacity: 0, offset: 0.7 },
-            { transform: "translateY(0) scale(1.15)", opacity: 0 },
-          ]
-        : [
-            { transform: "scale(1.25)", opacity: 0 },
-            { transform: "scale(0.85)", opacity: 0.95, offset: 0.25 },
-            { transform: "scale(1.25)", opacity: 0, offset: 0.5 },
-            { transform: "scale(1.25)", opacity: 0 },
-          ];
-    this.handMove = this.hand.animate(frames, { duration: 1300, iterations: Infinity });
+    const reach = this.frame.root.clientWidth * 0.6,
+      far = demo === "pull" ? -reach * 0.35 : reach,
+      from = demo === "pull" ? reach * 0.6 : 0,
+      to = from + far,
+      frames =
+        demo === "tap"
+          ? [
+              { transform: `translateX(${reach / 2}px) scale(1.2)`, opacity: 0 },
+              { transform: `translateX(${reach / 2}px) scale(0.9)`, opacity: 1, offset: 0.25 },
+              { transform: `translateX(${reach / 2}px) scale(1.2)`, opacity: 0, offset: 0.5 },
+              { transform: `translateX(${reach / 2}px) scale(1.2)`, opacity: 0 },
+            ]
+          : [
+              { transform: `translateX(${from}px) scale(1.12)`, opacity: 0 },
+              { transform: `translateX(${from}px) scale(0.94)`, opacity: 1, offset: 0.14 },
+              { transform: `translateX(${to}px) scale(0.94)`, opacity: 1, offset: 0.6 },
+              { transform: `translateX(${to}px) scale(1.12)`, opacity: 0, offset: 0.74 },
+              { transform: `translateX(${from}px) scale(1.12)`, opacity: 0 },
+            ],
+      duration = demo === "tap" ? 1000 : DEMO_MS;
+    this.handMove = this.hand.animate(frames, { duration, iterations: Infinity });
+    if (demo !== "drag") return;
+    this.trackMove = this.track.animate(
+      [
+        { transform: "scaleX(0)", opacity: 0 },
+        { transform: "scaleX(0)", opacity: 0.9, offset: 0.14 },
+        { transform: "scaleX(1)", opacity: 0.9, offset: 0.6 },
+        { transform: "scaleX(1)", opacity: 0, offset: 0.8 },
+        { transform: "scaleX(0)", opacity: 0 },
+      ],
+      { duration, iterations: Infinity },
+    );
   }
 
   /** 무대 위의 그 자리(px) 위에 말풍선을 띄운다. text 가 비면 거둔다 */
@@ -149,24 +243,25 @@ export class Hud {
       centre = Math.max(least, capped),
       left = centre - half,
       lifted = y - bubble.offsetHeight - 6,
-      top = Math.max(76, lifted);
+      top = Math.max(112, lifted);
     bubble.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
   }
 
-  /** 끝 장면 위의 글: 그 판의 한 줄, 큰 기록, 견준 줄. 비우면 거둔다 */
-  showEnding(note: string, title = "", extra = "") {
+  /** 끝 장면 위의 글: 그 판의 한 줄, 큰 기록, 견준 줄, 잃은 곳 한 줄. 비우면 거둔다 */
+  showEnding(note: string, title = "", extra = "", lost = "") {
     this.banner.replaceChildren();
     this.banner.style.display = note ? "flex" : "none";
     if (!note) return;
-    // 눕힌 폰에서는 글을 오른쪽에 둔다(아바타는 왼쪽에 선다)
+    // 눕힌 폰에서는 글을 왼쪽에 둔다(아바타와 차는 오른쪽에 선다)
     const { clientWidth, clientHeight } = this.frame.root,
       isWide = clientWidth > clientHeight * 1.2;
-    this.banner.style.left = isWide ? "48%" : "0";
+    this.banner.style.right = isWide ? "52%" : "0";
     this.banner.style.top = isWide ? "96px" : "88px";
     const lines: [string, string, string][] = [
       [note, "19px", "700"],
       [title, "min(17vw, 30vh, 84px)", "800"],
       [extra, "17px", "600"],
+      [lost, "16px", "700"],
     ];
     for (const [text, fontSize, fontWeight] of lines) {
       if (!text) continue;

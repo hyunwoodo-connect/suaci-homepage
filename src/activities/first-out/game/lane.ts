@@ -12,8 +12,8 @@ import { drawTexture, scrap, Solid, toyMaterial } from "./solid";
 import type { CarModels } from "./wagons";
 import { colorOf, Wagon } from "./wagons";
 
-// 퇴근길 주차장의 통로: 가운데 길 양옆으로 주차 칸이 늘어서 있고, 길 위에는 이중주차한 차들이 한 줄로 서 있다.
-// 끝에는 차단기와 그 너머의 찻길·동네. 통로는 -z 로 뻗는다(자리 s m → z = -s)
+// 퇴근길 주차장의 통로: 길 위에 이중주차한 차들이 한 줄로 서 있고, 길 건너편(-x)에 주차 칸과 담·동네가 있다.
+// 카메라가 서는 이쪽(+x)은 비워 둔다. 끝에는 차단기와 그 너머의 찻길. 통로는 -z 로 뻗는다(자리 s m → z = -s)
 
 /** 통로의 너비 · 옆 주차 칸의 깊이와 간격 · 통로의 길이(앞·뒤, m) */
 const AISLE = 3.8,
@@ -23,28 +23,38 @@ const AISLE = 3.8,
   LANE_BEHIND = 9;
 /** 옆 칸의 가운데(x) — 주차한 차가 비켜 들어가는 곳 */
 export const SLOT_X = AISLE / 2 + SLOT_DEEP / 2;
-/** 수요일 오르막의 기울기(라디안) */
-const TILT = 0.11;
+/** 오르막 날 주차 길의 기울기(라디안) — 길만 기운다(담과 건물은 그대로 선다) */
+const TILT = 0.07;
 /** 차단기 막대의 길이 · 높이 · 열리는 각 */
-const ARM_X = AISLE / 2 + 0.3,
+const ARM_X = -AISLE / 2 - 0.3,
   MATE_X = -AISLE / 2 - 0.7,
   ARM_LENGTH = 4.2,
   ARM_HEIGHT = 1.05,
   ARM_OPEN = 1.35;
 /** 양(짝)의 키와, 통로 쪽(카메라 쪽)을 보게 돌리는 각 */
 const SHEEP_TALL = 0.95,
-  SHEEP_TURN = 0.5;
+  SHEEP_TURN = 1.2;
+/** "여기까지" 표시가 놓이는 줄(차 옆, 카메라 쪽 x) · 괸 고깔의 크기 */
+const FLAG_X = 1.3,
+  CONE_SIZE = 1.7;
 /** 빗줄기의 수와, 비가 내리는 네모의 반 크기·높이(m) */
 const DROPS = 150,
   RAIN_REACH = 9,
   RAIN_TOP = 9;
 
+const QUARTER = Math.PI / 2;
+
 type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 
 /** 주차장의 통로 */
 export class Lane {
-  /** 기울어지는 마당 — 차와 아바타도 여기에 넣는다 */
   readonly root = new THREE.Group();
+  /** 주차 길(오르막 날에는 이것만 기운다) — 차와 아바타도 여기에 넣는다 */
+  readonly deck = new THREE.Group();
+  private readonly flagLine: Flat;
+  private readonly flagPole: Lump;
+  private readonly flagPaint: THREE.MeshStandardMaterial;
+  private readonly bank: Flat;
   private readonly ground: Flat;
   private readonly shell: Lump;
   private readonly far = new THREE.Group();
@@ -77,13 +87,22 @@ export class Lane {
     this.cone = buildCone();
     this.puff = buildPuff();
     this.rain = buildRain();
+    this.flagLine = buildFlagLine();
+    this.flagPaint = toyMaterial();
+    this.flagPaint.transparent = true;
+    this.flagPole = buildFlagPole(this.flagPaint);
+    this.bank = buildBank();
     this.cone.visible = false;
+    this.cone.scale.setScalar(CONE_SIZE);
     this.rain.visible = false;
+    this.flagLine.visible = false;
+    this.flagPole.visible = false;
     this.arm.position.set(ARM_X, ARM_HEIGHT, 0);
     this.arm.add(this.armMesh);
     this.mate.add(this.puff);
-    this.far.add(this.farMesh, this.arm, this.sign);
-    this.root.add(this.ground, this.shell, this.far, this.day, this.cone, this.mate, this.rain);
+    this.far.add(this.farMesh, this.arm, this.sign, this.bank);
+    this.deck.add(this.day, this.cone, this.mate, this.flagLine, this.flagPole);
+    this.root.add(this.ground, this.shell, this.far, this.deck, this.rain);
   }
 
   /** 받은 양 모델로 짝을 갈아입힌다 */
@@ -97,8 +116,14 @@ export class Lane {
   layDay(shift: Shift, mark: string, models: CarModels, random: () => number) {
     this.clearDay();
     const { ground, jobs, gate } = shift;
-    this.root.rotation.x = ground.slope > 0 ? TILT : 0;
-    this.far.position.z = -gate - 0.2;
+    const isHill = ground.slope > 0,
+      rise = isHill ? (gate + 0.2) * Math.tan(TILT) : 0;
+    this.deck.rotation.x = isHill ? TILT : 0;
+    const farZ = -gate - 0.2;
+    this.far.position.set(0, rise, farZ);
+    this.bank.scale.y = Math.max(0.001, rise);
+    this.bank.position.y = -rise / 2;
+    if (isHill) this.addRamp(gate, rise);
     this.wantOpen = 0;
     this.open = 0;
     this.cone.visible = false;
@@ -110,7 +135,8 @@ export class Lane {
       this.bays.push(bay);
       this.day.add(bay);
     }
-    if (ground.hasStops) this.stops = buildStops(shift);
+    const hasStops = jobs.some((job) => job.stop !== "none");
+    if (hasStops) this.stops = buildStops(shift);
     if (this.stops) this.day.add(this.stops);
     if (this.rain.visible) this.addPuddles(gate, random);
     this.parkOthers(shift, models, random);
@@ -136,22 +162,39 @@ export class Lane {
     if (!REDUCED_MOTION) this.mateSpeed = 5 * power;
   }
 
-  /** 차단기를 연다·닫는다 */
-  setOpen(isOpen: boolean) {
-    this.wantOpen = Number(isOpen);
+  /** 차단기를 그만큼 연다(0 닫힘 .. 1 열림) */
+  setOpen(amount: number) {
+    this.wantOpen = amount;
+  }
+
+  /** "지금 놓으면 여기까지": 차 옆 바닥의 점선(from 에서 to 까지)과 끝의 작은 깃발. from 이 null 이거나 strength 가 0 이면 감춘다 */
+  setFlag(from: number | null, to = 0, strength = 0) {
+    const isShown = from !== null && strength > 0 && to - from > 0.25;
+    this.flagLine.visible = isShown;
+    this.flagPole.visible = isShown;
+    if (from === null || !isShown) return;
+    const long = to - from,
+      middle = -(from + to) / 2;
+    this.flagLine.scale.x = long;
+    this.flagLine.position.set(FLAG_X, 0.05, middle);
+    this.flagLine.material.opacity = strength;
+    const dashes = long / 0.6;
+    this.flagLine.material.map?.repeat.set(dashes, 1);
+    this.flagPole.position.set(FLAG_X, 0, -to);
+    this.flagPaint.opacity = strength;
   }
 
   /** 고깔을 그 자리의 바퀴 뒤에 괸다. null 이면 치운다 */
   chock(s: number | null) {
     this.cone.visible = s !== null;
-    if (s !== null) this.cone.position.set(0.85, 0, -s);
+    if (s !== null) this.cone.position.set(1.05, 0, -s);
   }
 
   /** 한 프레임. around: 비가 따라다닐 자리(아바타) */
   update(dt: number, around: THREE.Vector3) {
     this.time += dt;
     this.open += (this.wantOpen - this.open) * ease(7, dt);
-    this.arm.rotation.z = -this.open * ARM_OPEN;
+    this.arm.rotation.z = this.open * ARM_OPEN;
     this.mateSpeed -= 30 * dt;
     const risen = this.mateHop + this.mateSpeed * dt;
     this.mateHop = Math.max(0, risen);
@@ -173,6 +216,7 @@ export class Lane {
     this.clearDay();
     for (const mesh of [this.ground, this.shell, this.farMesh, this.armMesh, this.sign])
       scrap(mesh);
+    for (const mesh of [this.flagLine, this.flagPole, this.bank]) scrap(mesh);
     for (const mesh of [this.cone, this.puff]) scrap(mesh);
     this.rain.geometry.dispose();
     this.rain.material.dispose();
@@ -191,14 +235,46 @@ export class Lane {
     this.parked = [];
   }
 
-  // 옆 칸에 주차된 차들: 빈 칸 옆의 왼쪽 칸은 비워 둔다(주차한 차가 비켜 들어갈 자리)
+  // 오르막 날: 주차 길만 기운 판(길과 건너편 칸)과, 이쪽 옆을 막는 줄무늬 벽(기울기가 옆에서 읽힌다)
+  private addRamp(gate: number, rise: number) {
+    const long = gate + 2,
+      wide = AISLE + SLOT_DEEP,
+      slabShape = new THREE.BoxGeometry(wide, 0.4, long),
+      slabPaint = new THREE.MeshStandardMaterial({ color: C.FLOOR, roughness: 0.9 }),
+      slab = new THREE.Mesh(slabShape, slabPaint),
+      outline = new THREE.Shape();
+    const slabX = -SLOT_DEEP / 2,
+      slabZ = 1 - long / 2,
+      top = gate + 0.2,
+      skirtX = AISLE / 2 + 0.02;
+    slab.position.set(slabX, -0.19, slabZ);
+    slab.receiveShadow = true;
+    outline.moveTo(0, 0);
+    outline.lineTo(top, 0);
+    outline.lineTo(top, rise);
+    outline.closePath();
+    const map = drawTexture(64, 64, drawStripes);
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(0.8, 0.8);
+    const skirtShape = new THREE.ShapeGeometry(outline),
+      skirtPaint = new THREE.MeshStandardMaterial({ map, roughness: 0.7, side: THREE.DoubleSide }),
+      skirt = new THREE.Mesh(skirtShape, skirtPaint);
+    skirt.rotation.y = Math.PI / 2;
+    skirt.position.set(skirtX, 0, 0);
+    this.extras.push(slab, skirt);
+    this.day.add(slab);
+    this.root.add(skirt);
+  }
+
+  // 건너편 칸에 주차된 차들: 빈 칸 옆의 칸은 비워 둔다(주차한 차가 굴러 들어갈 자리)
   private parkOthers(shift: Shift, models: CarModels, random: () => number) {
     let index = 0;
     for (let s = -4; s < shift.gate - 1.5; s += SLOT_PITCH)
-      for (const side of [-1, 1]) {
+      for (const side of [-1]) {
         index += 1;
         const isKept = shift.jobs.some((job) => isBeside(job.bay, s)),
-          isEmpty = (side < 0 && isKept) || random() < 0.22;
+          isEmpty = isKept || random() < 0.22;
         if (isEmpty) continue;
         const kind = random() < 0.5 ? "mini" : "sedan",
           color = colorOf(kind, index),
@@ -262,7 +338,7 @@ function buildGround(): Flat {
   return ground;
 }
 
-// 통로와 옆 칸, 칸을 가르는 흰 줄, 바깥 담, 가로등, 담 너머의 나무와 건물(한 덩이)
+// 통로와 옆 칸, 칸을 가르는 흰 줄, 건너편의 담·가로등·나무·건물(한 덩이). 카메라가 서는 이쪽은 바닥뿐이다
 function buildShell(): Lump {
   const solid = new Solid(),
     whole = LANE_LONG + LANE_BEHIND,
@@ -278,7 +354,7 @@ function buildShell(): Lump {
       solid.box([SLOT_DEEP, 0.02, 0.1], C.LINE, { at: [x, 0.022, z] }, 0.008);
     }
   }
-  for (const side of [-1, 1]) {
+  for (const side of [-1]) {
     const x = side * wallX,
       blockX = side * (wallX + 6.5);
     solid.box([0.4, 0.9, whole], C.WALL, { at: [x, 0.45, middle] }, 0.12);
@@ -352,15 +428,15 @@ function addBlock(
 // 차단기 너머: 요금소, 차단기 기둥, 찻길과 점선, 길 건너의 나무와 건물(차단기의 자리가 원점)
 function buildFar(): Lump {
   const solid = new Solid(),
-    boothX = AISLE / 2 + 1.5,
-    postX = AISLE / 2 + 0.3,
+    boothX = -AISLE / 2 - 1.5,
+    postX = ARM_X,
     wallWide = SLOT_DEEP + 0.4,
     wallX = AISLE / 2 + wallWide / 2 + 0.6;
   solid.box([1.7, 1.9, 1.7], C.BOOTH, { at: [boothX, 0.95, -0.2] }, 0.3);
   solid.box([2, 0.3, 2], C.BOOTH_ROOF, { at: [boothX, 2, -0.2] }, 0.14);
   solid.box([0.9, 0.7, 0.1], C.GLASS, { at: [boothX, 1.25, 0.68] }, 0.04);
   solid.tube(0.16, 0.2, 1.2, C.ARM_BAND, { at: [postX, 0.6, 0] });
-  for (const side of [-1, 1]) {
+  for (const side of [-1]) {
     const x = side * wallX + side * 0.9;
     solid.box([wallWide, 0.9, 0.4], C.WALL, { at: [x, 0.45, 0] }, 0.12);
     solid.box([wallWide, 0.14, 0.46], C.WALL_BAND, { at: [x, 0.92, 0] }, 0.06);
@@ -382,13 +458,13 @@ function buildFar(): Lump {
   return solid.mesh(matte);
 }
 
-// 차단기의 막대: 축에서 -x 쪽으로 뻗고, 빨간 띠를 두른다
+// 차단기의 막대: 건너편의 축에서 이쪽(+x)으로 뻗고, 빨간 띠를 두른다
 function buildArm(): Lump {
   const solid = new Solid(),
-    half = -ARM_LENGTH / 2;
+    half = ARM_LENGTH / 2;
   solid.box([ARM_LENGTH, 0.16, 0.13], C.ARM, { at: [half, 0, 0] }, 0.06);
   for (let k = 0; k < 6; k += 1) {
-    const x = -0.4 - k * 0.66;
+    const x = 0.4 + k * 0.66;
     solid.box([0.28, 0.17, 0.14], C.ARM_BAND, { at: [x, 0, 0] }, 0.05);
   }
   solid.ball(0.16, C.ARM_BAND, { at: [0, 0, 0] });
@@ -396,12 +472,13 @@ function buildArm(): Lump {
   return solid.mesh(material);
 }
 
-// 차단기 위에 걸린 요일 표지(그림은 layDay 가 그린다)
+// 요금소 위에 걸린 요일 표지: 옆의 카메라를 보고 선다(그림은 layDay 가 그린다)
 function buildSign(): Flat {
   const geometry = new THREE.PlaneGeometry(4.4, 1.1),
     material = new THREE.MeshStandardMaterial({ roughness: 0.6, transparent: true }),
     sign = new THREE.Mesh(geometry, material);
-  sign.position.set(0, 3.3, 0);
+  sign.position.set(-3.6, 3.7, 0.4);
+  sign.rotation.y = 0.8;
   return sign;
 }
 
@@ -420,11 +497,13 @@ function drawSign(pen: CanvasRenderingContext2D, mark: string) {
 // 빈 칸: 바닥에 칠한 라임색 네모와 흰 점선 테두리, 가운데 P
 function buildBay(long: number): Flat {
   const wide = AISLE - 0.5,
-    geometry = new THREE.PlaneGeometry(wide, long),
-    map = drawTexture(256, 320, drawBay),
+    geometry = new THREE.PlaneGeometry(long, wide),
+    map = drawTexture(320, 256, drawBay),
     material = new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.8, depthWrite: false }), // prettier-ignore
     bay = new THREE.Mesh(geometry, material);
-  bay.rotation.x = -Math.PI / 2;
+  // 옆에서 보는 카메라에 P 가 바로 서게 눕힌다(그림의 오른쪽이 출구 쪽)
+  bay.rotation.order = "YXZ";
+  bay.rotation.set(-QUARTER, QUARTER, 0);
   bay.receiveShadow = true;
   return bay;
 }
@@ -432,7 +511,7 @@ function buildBay(long: number): Flat {
 function drawBay(pen: CanvasRenderingContext2D) {
   pen.fillStyle = C.ARROW;
   pen.beginPath();
-  pen.roundRect(6, 6, 244, 308, 26);
+  pen.roundRect(6, 6, 308, 244, 26);
   pen.fill();
   pen.strokeStyle = C.LINE;
   pen.lineWidth = 12;
@@ -442,18 +521,73 @@ function drawBay(pen: CanvasRenderingContext2D) {
   pen.font = "900 150px system-ui, sans-serif";
   pen.textAlign = "center";
   pen.textBaseline = "middle";
-  pen.fillText("P", 128, 170);
+  pen.fillText("P", 160, 138);
 }
 
-// 월요일의 바퀴 턱: 빈 칸마다 차 앞머리가 걸리는 낮은 막대
+// 바퀴 턱: 월요일은 높은 턱(세게 밀어도 걸린다), 화요일 첫 칸은 낮아진 턱(살살 닿아야 걸린다)
 function buildStops(shift: Shift): Lump {
   const solid = new Solid();
   for (const job of shift.jobs) {
-    const z = -(job.bay + STOP_AT + MAKES[job.kind].long / 2 + 0.16);
-    solid.box([2.6, 0.26, 0.3], C.PILLAR_BAND, { at: [0, 0.13, z] }, 0.1);
+    if (job.stop === "none") continue;
+    const z = -(job.bay + STOP_AT + MAKES[job.kind].long / 2 + 0.16),
+      tall = job.stop === "tall" ? 0.3 : 0.11,
+      color = job.stop === "tall" ? C.PILLAR_BAND : C.CONE,
+      y = tall / 2;
+    solid.box([2.6, tall, 0.3], color, { at: [0, y, z] }, 0.05);
   }
   const material = toyMaterial();
   return solid.mesh(material);
+}
+
+// "여기까지" 점선: 길이 1 m 짜리 띠(놓일 때 길이만큼 늘인다)
+function buildFlagLine(): Flat {
+  const geometry = new THREE.PlaneGeometry(1, 0.36),
+    map = drawTexture(64, 16, drawDash);
+  map.wrapS = THREE.RepeatWrapping;
+  const material = new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.8, depthWrite: false }), // prettier-ignore
+    line = new THREE.Mesh(geometry, material);
+  line.rotation.order = "YXZ";
+  line.rotation.set(-QUARTER, QUARTER, 0);
+  return line;
+}
+
+function drawDash(pen: CanvasRenderingContext2D) {
+  pen.fillStyle = C.MY_STRIPE;
+  pen.beginPath();
+  pen.roundRect(6, 2, 40, 12, 6);
+  pen.fill();
+}
+
+// "여기까지" 끝의 작은 깃발: 막대와 라임색 깃
+function buildFlagPole(material: THREE.MeshStandardMaterial): Lump {
+  const solid = new Solid();
+  solid.tube(0.035, 0.035, 1.1, C.MY_STRIPE, { at: [0, 0.55, 0] });
+  solid.box([0.06, 0.34, 0.5], C.ARROW, { at: [0, 0.92, -0.27] }, 0.03);
+  solid.ball(0.07, C.MY_STRIPE, { at: [0, 1.12, 0] });
+  return solid.mesh(material);
+}
+
+// 오르막 날 찻길을 받치는 축대(높이 1 m 짜리 — layDay 가 오른 만큼 늘인다)
+function buildBank(): Flat {
+  const geometry = new THREE.BoxGeometry(90, 1, 0.4),
+    material = new THREE.MeshStandardMaterial({ color: C.WALL, roughness: 0.8 }),
+    bank = new THREE.Mesh(geometry, material);
+  bank.position.z = -1.35;
+  return bank;
+}
+
+function drawStripes(pen: CanvasRenderingContext2D) {
+  pen.fillStyle = C.WALL;
+  pen.fillRect(0, 0, 64, 64);
+  pen.strokeStyle = C.PILLAR_BAND;
+  pen.lineWidth = 14;
+  for (const shift of [-64, 0, 64]) {
+    pen.beginPath();
+    pen.moveTo(shift, 64);
+    const end = shift + 64;
+    pen.lineTo(end, 0);
+    pen.stroke();
+  }
 }
 
 function buildCone(): Lump {

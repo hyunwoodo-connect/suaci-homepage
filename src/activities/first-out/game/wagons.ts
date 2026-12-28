@@ -11,7 +11,7 @@ import type { Lump } from "./solid";
 import { scrap, Solid, toyMaterial } from "./solid";
 
 // 차 한 대: 지붕 위로 개구리처럼 눈이 솟은 통통한 장난감 차(받은 모델 하나를 색만 바꿔 쓴다).
-// 앞이 -z(출구 쪽)다. 밀리면 눌렸다 펴지고, 쿵 하면 폴짝 뛰며 번쩍이고, 주차하면 옆 칸으로 폴짝 비켜 들어간다
+// 앞이 -z(출구 쪽)다. 밀리면 눌렸다 펴지고, 쿵 하면 폴짝 뛰며 번쩍이고, 주차하면 머리를 돌려 옆 칸으로 굴러 들어간다
 
 /** 차의 너비와 높이(m). 길이는 rules 의 MAKES */
 const SHAPES: Readonly<Record<Kind, { wide: number; tall: number }>> = {
@@ -22,17 +22,17 @@ const SHAPES: Readonly<Record<Kind, { wide: number; tall: number }>> = {
 /** 받은 모델의 앞을 -z 로 돌리는 각: 승용차 · 버스 */
 const CAR_TURN = Math.PI / 2,
   BUS_TURN = Math.PI;
-/** 눈동자가 보는 쪽(뒤에서 따라오는 카메라 쪽 위) */
-const GAZE = new THREE.Vector3(0.18, 0.55, 0.82).normalize();
+/** 눈동자가 보는 쪽(옆에 선 카메라 쪽 위) */
+const GAZE = new THREE.Vector3(0.75, 0.5, 0.42).normalize();
 /** 바퀴는 옆으로 눕힌 원기둥이다 */
 const ON_ITS_SIDE = [0, 0, Math.PI / 2] as const;
 /** 폴짝 뛰는 세기(m/초) · 떨어지는 빠르기(m/초²) · 새 판의 차가 떨어지기 시작하는 높이(m) */
 const HOP = 4.2,
   GRAVITY = 42,
   DROP_FROM = 8;
-/** 옆 칸으로 비켜 들어가는 시간(초)과 뛰어오르는 높이(m) */
-const SCOOT_SECONDS = 0.5,
-  SCOOT_LEAP = 1.1;
+/** 옆 칸으로 굴러 들어가는 시간(초) · 그 가운데 머리를 돌리는 데 쓰는 몫 */
+const SCOOT_SECONDS = 0.8,
+  SCOOT_TURN = 0.45;
 
 /** 받은 장난감 차 모델(못 받았으면 도형으로 조립한다) */
 export interface CarModels {
@@ -78,7 +78,7 @@ export class Wagon {
       const shell = fit(source, { ...shape, long }, turn);
       this.paints = tint(shell, color);
       this.body.add(shell);
-      this.face = buildFace(kind, isMine);
+      this.face = buildFace(kind);
     } else this.face = buildBlock(kind, color, isMine);
     this.body.add(this.face);
     this.root.add(this.body);
@@ -118,7 +118,7 @@ export class Wagon {
     if (isBright) this.flash = 1;
   }
 
-  /** 옆 칸(x)으로 폴짝 비켜 들어간다 */
+  /** 옆 칸(x)으로 굴러 들어간다 */
   scootTo(x: number) {
     this.scoot = { t: 0, from: this.root.position.x, to: x };
   }
@@ -134,17 +134,21 @@ export class Wagon {
     this.squash *= 1 - ease(9, dt);
     this.shake *= 1 - ease(5, dt);
     this.flash *= 1 - ease(6, dt);
-    let leap = 0;
     if (this.scoot) {
       const { scoot } = this,
-        step = REDUCED_MOTION ? 1 : dt / SCOOT_SECONDS;
-      const stepped = scoot.t + step;
+        step = REDUCED_MOTION ? 1 : dt / SCOOT_SECONDS,
+        stepped = scoot.t + step;
       scoot.t = Math.min(1, stepped);
-      const arc = scoot.t * Math.PI;
-      leap = Math.sin(arc) * SCOOT_LEAP;
-      this.root.position.x = scoot.from + (scoot.to - scoot.from) * scoot.t;
-      // 옆 칸에는 통로를 보고 선다
-      this.root.rotation.y = (Math.sign(scoot.to) * scoot.t * Math.PI) / 2;
+      // 바퀴로 굴러 들어간다: 먼저 머리를 옆 칸으로 돌리고, 그대로 굴러 들어가 선다
+      const turning = scoot.t / SCOOT_TURN,
+        turned = Math.min(1, turning),
+        wait = SCOOT_TURN * 0.5,
+        rolling = (scoot.t - wait) / (1 - wait),
+        rolled = Math.max(0, rolling),
+        eased = rolled * rolled * (3 - 2 * rolled);
+      this.root.position.x = scoot.from + (scoot.to - scoot.from) * eased;
+      this.root.rotation.y = (-Math.sign(scoot.to) * turned * Math.PI) / 2;
+      this.shake = Math.max(this.shake, 0.25);
       if (scoot.t === 1) {
         this.scoot = null;
         this.press(1);
@@ -155,7 +159,7 @@ export class Wagon {
       wobble = Math.sin(wobblePhase) * 0.05 * this.shake,
       flat = 1 - this.squash * 0.16,
       wide = 1 + this.squash * 0.1;
-    const height = this.hop + this.drop + leap;
+    const height = this.hop + this.drop;
     this.body.position.set(wobble, height, 0);
     this.body.scale.set(wide, flat, wide);
     const hasLanded = this.dropWait <= 0 || this.drop === 0;
@@ -198,8 +202,8 @@ export function buildMine(models: CarModels): Wagon {
 
 /* ─── 내부 ─────────────────────────── */
 
-// 모델 위에 얹는 얼굴: 지붕에 솟은 두 눈(내 차는 지붕에 짙은 줄무늬도). 눈동자는 뒤따르는 카메라 쪽을 본다
-function buildFace(kind: Kind, isMine: boolean): Lump {
+// 모델 위에 얹는 얼굴: 지붕에 솟은 두 눈. 눈동자는 옆의 카메라 쪽을 본다
+function buildFace(kind: Kind): Lump {
   const solid = new Solid(),
     { wide, tall } = SHAPES[kind],
     long = MAKES[kind].long,
@@ -208,13 +212,6 @@ function buildFace(kind: Kind, isMine: boolean): Lump {
     eyeZ = kind === "bus" ? long / 2 - 0.7 : long * 0.08;
   const apart = wide * 0.23;
   addEyes(solid, apart, eyeY, eyeZ, size);
-  if (isMine) {
-    const stripeY = tall + 0.02,
-      stripeWide = wide * 0.2,
-      stripeLong = long * 0.3,
-      stripeZ = long * -0.2;
-    solid.box([stripeWide, 0.06, stripeLong], MY_STRIPE, { at: [0, stripeY, stripeZ] }, 0.02);
-  }
   const material = toyMaterial(0.36);
   return solid.mesh(material);
 }

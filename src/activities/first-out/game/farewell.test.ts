@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calledFarewells, farewell, FAREWELLS } from "./farewell";
+import { calledFarewells, farewell, FAREWELLS, lostLine } from "./farewell";
 
 const ROLLS = [0, 0.3, 0.6, 0.999];
 
@@ -46,5 +46,15 @@ describe("끝 화면의 한 줄", () => {
 
   it("전화를 받은 판 → 쿵보다 전화가 먼저다", () => {
     expect(farewell(() => 0, "", 1, 4)).toContain("전화 1통");
+  });
+});
+
+describe("lostLine", () => {
+  it("쿵이 가장 많았던 요일을 적는다", () => {
+    expect(lostLine(["월요일", "화요일", "수요일"], [0, 3, 1])).toBe("화요일 쿵 3번");
+  });
+
+  it("쿵이 없었으면 → 그것을 적는다", () => {
+    expect(lostLine(["월요일", "화요일"], [0, 0])).toBe("쿵 한 번 없이");
   });
 });

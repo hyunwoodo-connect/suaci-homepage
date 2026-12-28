@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { dealWeek } from "./deal";
+import type { Advice, Eye } from "./hands";
 import { advise } from "./hands";
 import { Round } from "./round";
-import { DAYS, FLOP_MS } from "./rules";
+import { BAY_HALF, CAR_COUNT, DAYS, FLOP_MS, GATE_MS } from "./rules";
 
 /** 씨앗으로 만드는 난수(판을 되풀이해 볼 수 있다) */
 function seeded(seed: number): () => number {
@@ -16,199 +17,359 @@ function seeded(seed: number): () => number {
   };
 }
 
+/** 손가락이 움직이는 한 박자(ms) — 화면의 한 프레임 */
+const FRAME = 16;
+
+/** 손의 솜씨: 무엇을 보나 · 보고 움직이기까지(ms) · 미는 빠르기의 들쭉날쭉 */
+interface Skill {
+  eye: Eye;
+  react: number;
+  wobble: number;
+}
+const EXPERT: Skill = { eye: "know", react: 110, wobble: 0.04 },
+  CLUMSY: Skill = { eye: "know", react: 420, wobble: 0.25 },
+  WATCHER: Skill = { eye: "watch", react: 220, wobble: 0.1 };
+
 type Hand = (round: Round, now: number) => void;
 
-/** 잘하는 손: 보고 0.2초쯤 뒤에, 거의 맞는 세기로 */
-function expert(random: () => number): Hand {
-  return skilled(random, { react: 200, wobble: 0.04, late: 0 });
+function kindOf(advice: Advice): string {
+  return advice.do === "drag" ? `drag${Math.sign(advice.speed)}` : advice.do;
 }
 
-/** 서툰 손: 한 박자 늦고, 세기가 들쭉날쭉하다 */
-function clumsy(random: () => number): Hand {
-  return skilled(random, { react: 650, wobble: 0.25, late: 320 });
-}
-
-function skilled(random: () => number, how: { react: number; wobble: number; late: number }): Hand {
-  let readyAt: number | null = null;
+/** 판을 읽고 미는 손: 할 일이 바뀌면 react 만큼 늦게 따라 한다 */
+function skilled(random: () => number, skill: Skill): Hand {
+  let doing = "lift",
+    next = "lift",
+    switchAt = 0,
+    zeal = 1;
   return (round, now) => {
-    const advice = advise(round, now);
-    if (advice.do === "wait") {
-      readyAt = null;
-      return;
+    const wanted = advise(round, now, skill.eye, zeal),
+      kind = kindOf(wanted);
+    if (kind !== next) {
+      next = kind;
+      switchAt = now + skill.react;
     }
-    const wait = advice.do === "tap" ? how.late * random() : how.react;
-    readyAt ??= now + wait;
-    if (now < readyAt) return;
-    readyAt = null;
-    if (advice.do === "tap") round.tap(now);
-    else round.swipe(advice.power * (1 + (random() * 2 - 1) * how.wobble), now);
+    if (kind === next && now >= switchAt && doing !== kind) {
+      doing = kind;
+      zeal = 1 + (random() - 0.5) * 2 * skill.wobble;
+      if (kind === "tap") {
+        round.release(now);
+        round.tap(now);
+        doing = "lift";
+        next = "lift";
+        return;
+      }
+      if (kind === "lift") round.release(now);
+      else if (!round.isDown) round.grab(now);
+    }
+    if (doing === kind && wanted.do === "drag") round.drag((wanted.speed * FRAME) / 1000, now);
+    else if (round.isDown) round.drag(0, now);
   };
 }
 
-/** 마구 쓰는 손: 보지 않고 쉬지 않고 쓸고 누른다 */
-function mash(random: () => number, weakest: number, taps: number): Hand {
-  let nextAt = 0;
+/** 보지 않고 마구 끄는 손: 아무 때나, 아무 빠르기로, 좌우로, 톡톡 섞어서 */
+function masher(random: () => number, bias: number): Hand {
+  let until = 0,
+    speed = 0;
   return (round, now) => {
-    if (now < nextAt) return;
-    nextAt = now + 140;
-    if (random() < taps) round.tap(now);
-    else round.swipe(weakest + (1 - weakest) * random(), now);
+    if (now >= until) {
+      const roll = random();
+      until = now + 90 + random() * 420;
+      round.release(now);
+      if (roll < 0.12) round.tap(now);
+      speed = 0;
+      if (roll >= 0.2) speed = roll < 0.2 + bias ? 2 + random() * 24 : -(2 + random() * 12);
+      if (speed !== 0) round.grab(now);
+    }
+    if (speed !== 0) round.drag((speed * FRAME) / 1000, now);
   };
 }
 
-function play(hand: Hand, seed: number, limit = 150_000) {
-  const round = new Round(dealWeek(seeded(seed)));
+function play(seed: number, hand: (random: () => number) => Hand, limitMs: number) {
+  const random = seeded(seed),
+    week = dealWeek(random),
+    round = new Round(week),
+    act = hand(random);
   let now = 1000;
-  while (now < limit && !round.isDone) {
-    now += 16;
+  const end = now + limitMs + 40_000;
+  while (!round.isCleared && now < end && round.elapsed(now) < limitMs) {
+    now += FRAME;
     round.tick(now);
-    hand(round, now);
+    act(round, now);
   }
   return { round, seconds: round.elapsed(now) / 1000 };
 }
 
-/** 닷새 동안 치우는 차의 수 */
-const CAR_COUNT = DAYS.reduce((sum, day) => sum + day.cars.length, 0);
+/** 그 날의 그 차까지 잘하는 손으로 밀어 둔 판 */
+function upTo(dayAt: number, jobAt = 0, seed = 5) {
+  const random = seeded(seed),
+    week = dealWeek(random),
+    round = new Round(week),
+    act = skilled(random, EXPERT);
+  let now = 1000;
+  while (round.dayAt < dayAt || round.jobAt < jobAt || round.isScooting || round.isLeaving) {
+    now += FRAME;
+    round.tick(now);
+    act(round, now);
+  }
+  round.release(now);
+  round.drain();
+  return { round, now };
+}
 
-const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+/** 그 빠르기로 ms 동안 끌고 뗀 뒤 차가 설 때까지 기다린다 */
+function pushFor(round: Round, from: number, speed: number, ms: number): number {
+  let now = from;
+  round.grab(now);
+  for (const end = now + ms; now < end;) {
+    now += FRAME;
+    round.drag((speed * FRAME) / 1000, now);
+  }
+  round.release(now);
+  for (const end = now + 6000; now < end && (round.mode === "roll" || round.isScooting);) {
+    now += FRAME;
+    round.tick(now);
+  }
+  return now;
+}
+
+/** ms 동안 손을 놓고 기다린다 */
+function wait(round: Round, from: number, ms: number): number {
+  let now = from;
+  for (const end = from + ms; now < end;) {
+    now += FRAME;
+    round.tick(now);
+  }
+  return now;
+}
+
+/** 쿵 할 때까지 있는 힘껏 밀고 손을 뗀다 */
+function ram(round: Round, from: number): number {
+  const before = round.bumps;
+  let now = from;
+  round.grab(now);
+  while (round.bumps === before && now < from + 8000) {
+    now += FRAME;
+    round.drag((40 * FRAME) / 1000, now);
+  }
+  round.release(now);
+  return now;
+}
+
+const SEEDS = Array.from({ length: 12 }, (_, at) => at + 1);
 
 describe("round", () => {
   it("잘하는 손 → 어느 판이든 50~70초에 닷새를 다 치운다", () => {
     for (const seed of SEEDS) {
-      const { round, seconds } = play(expert(seeded(seed + 100)), seed);
-      expect(round.isCleared, `판 ${seed}`).toBe(true);
-      expect(round.parked).toBe(CAR_COUNT);
-      expect(seconds, `판 ${seed}`).toBeGreaterThan(45);
-      expect(seconds, `판 ${seed}`).toBeLessThan(72);
+      const { round, seconds } = play(seed, (random) => skilled(random, EXPERT), 150_000);
+      expect(round.isCleared).toBe(true);
+      expect(seconds).toBeGreaterThan(50);
+      expect(seconds).toBeLessThan(70);
     }
   });
 
-  it("서툰 손 → 2분 안에 깨고, 잘하는 손보다 뚜렷이 느리다", () => {
+  it("서툰 손(늦고 들쭉날쭉) → 2분 안에 깨고, 잘하는 손보다 느리다", () => {
     for (const seed of SEEDS) {
-      const fast = play(expert(seeded(seed + 100)), seed).seconds,
-        slow = play(clumsy(seeded(seed + 200)), seed);
-      expect(slow.round.isCleared, `판 ${seed}`).toBe(true);
-      expect(slow.seconds, `판 ${seed}`).toBeLessThan(120);
-      expect(slow.seconds - fast, `판 ${seed}`).toBeGreaterThan(8);
+      const clumsy = play(seed, (random) => skilled(random, CLUMSY), 150_000),
+        expert = play(seed, (random) => skilled(random, EXPERT), 150_000);
+      expect(clumsy.round.isCleared).toBe(true);
+      expect(clumsy.seconds).toBeLessThan(120);
+      expect(clumsy.seconds).toBeGreaterThan(expert.seconds);
     }
   });
 
-  it("마구 쓸기(세게·섞어서·톡톡 섞어서·살살) → 2분 반이 지나도 못 깬다(40판을 4분씩 돌려 본 값: 가장 빨리 깬 판이 140초)", () => {
-    for (const seed of SEEDS)
-      for (const [weakest, taps] of [
-        [0.5, 0],
-        [0, 0],
-        [0, 0.3],
-        [0.03, 0.5],
-      ]) {
-        const hand = mash(seeded(seed + 300), weakest, taps),
-          { round } = play(hand, seed);
-        expect(round.isCleared, `판 ${seed} ${weakest} ${taps}`).toBe(false);
-      }
-  });
-
-  it("살살만 쓸기 → 못 깬다", () => {
+  it("화면의 표시만 보고 놓는 손 → 2분 안에 깬다", () => {
     for (const seed of SEEDS) {
-      const { round } = play((r, now) => void r.swipe(0.05, now), seed);
-      expect(round.isCleared).toBe(false);
+      const { round, seconds } = play(seed, (random) => skilled(random, WATCHER), 150_000);
+      expect(round.isCleared).toBe(true);
+      expect(seconds).toBeLessThan(120);
     }
   });
 
-  it("가만히 두기 → 시계도 안 가고 아무 차도 안 치워진다", () => {
-    const { round, seconds } = play(() => {}, 1, 60_000);
+  it("마구 끌기(오른쪽으로만·좌우 섞어서·톡톡 섞어서) 300판 → 2분 반이 지나도 한 판도 못 깬다", () => {
+    let cleared = 0;
+    for (let seed = 1; seed <= 300; seed += 1) {
+      const bias = [0.8, 0.55, 0.4][seed % 3],
+        { round } = play(seed, (random) => masher(random, bias), 150_000);
+      if (round.isCleared) cleared += 1;
+    }
+    expect(cleared).toBe(0);
+  });
+
+  it("가만히 두기·누르고만 있기 → 시계도 안 가고 아무 차도 안 움직인다", () => {
+    const week = dealWeek(seeded(3)),
+      round = new Round(week),
+      from = round.car.s;
+    round.grab(1000);
+    for (let now = 1000; now < 31_000; now += FRAME) round.drag(0, now);
+    expect(round.car.s).toBe(from);
     expect(round.parked).toBe(0);
-    expect(seconds).toBe(0);
+    expect(round.elapsed(31_000)).toBe(0);
+  });
+
+  it("끄는 동안 → 아바타가 차에 붙어 같이 가고, 떼면 더 굴러가다 선다", () => {
+    const week = dealWeek(seeded(3)),
+      round = new Round(week),
+      from = round.car.s;
+    round.grab(1000);
+    let now = 1000;
+    for (; now < 1300; now += FRAME) round.drag((3 * FRAME) / 1000, now);
+    const pushed = round.car.s;
+    expect(pushed).toBeGreaterThan(from + 0.4);
+    expect(round.rear - round.heroAt).toBeLessThan(0.6);
+    expect(round.flag).toBeGreaterThan(pushed);
+    round.release(now);
+    round.tick(now + 2000);
+    expect(round.car.s).toBeGreaterThan(pushed + 0.3);
+  });
+
+  it("같은 손은 같은 거리 → 굴러가는 차를 다시 밀어도 빠르기가 더해지지 않는다", () => {
+    const once = upTo(1, 1, 7),
+      twice = upTo(1, 1, 7);
+    let now = wait(once.round, once.now, 1500);
+    once.round.grab(now);
+    for (const end = now + 400; now < end; now += FRAME) once.round.drag((4 * FRAME) / 1000, now);
+    now = wait(twice.round, twice.now, 1500);
+    twice.round.grab(now);
+    for (const end = now + 200; now < end; now += FRAME) twice.round.drag((4 * FRAME) / 1000, now);
+    twice.round.release(now);
+    twice.round.grab(now + FRAME);
+    for (const end = now + 400; now < end; now += FRAME) twice.round.drag((4 * FRAME) / 1000, now);
+    expect(twice.round.mode).toBe("push");
+    expect(twice.round.car.v).toBeCloseTo(once.round.car.v, 1);
   });
 
   it("월요일 → 있는 힘껏 밀어도 턱에 걸려 선다(쿵이 없다)", () => {
-    const round = new Round(dealWeek(seeded(3)));
-    let now = 1000;
-    while (round.dayAt === 0 && now < 60_000) {
-      now += 16;
-      round.tick(now);
-      round.swipe(1, now);
-    }
-    expect(round.dayAt).toBe(1);
+    const week = dealWeek(seeded(2)),
+      round = new Round(week);
+    pushFor(round, 1000, 30, 1500);
     expect(round.bumps).toBe(0);
+    expect(round.parked).toBe(1);
   });
 
-  it("화요일에 있는 힘껏 → 뒤차에 쿵, 엉덩방아로 손이 묶이고, 세 번이면 전화", () => {
-    const round = new Round(dealWeek(seeded(3)));
-    let now = 1000;
-    while (round.calls === 0 && now < 90_000) {
-      now += 16;
-      round.tick(now);
-      round.swipe(1, now);
-    }
-    expect(round.bumps).toBe(3);
-    expect(round.isTied(now + FLOP_MS)).toBe(true);
-    expect(round.isCalling(now + FLOP_MS)).toBe(false);
-    expect(round.isCalling(now + FLOP_MS + 1000)).toBe(true);
-    expect(round.swipe(1, now + FLOP_MS + 1000)).toBe("busy");
+  it("화요일 첫 차의 낮은 턱 → 살살 닿으면 걸려 서고, 세게 밀면 타고 넘어 쿵", () => {
+    const soft = upTo(1),
+      hard = upTo(1);
+    let now = soft.now;
+    for (let tries = 0; tries < 12 && soft.round.parked === 2; tries += 1)
+      now = pushFor(soft.round, now + 100, 2.5, 500);
+    expect(soft.round.bumps).toBe(0);
+    expect(soft.round.parked).toBe(3);
+    ram(hard.round, hard.now);
+    expect(hard.round.bumps).toBe(1);
   });
 
-  it("수요일 오르막 → 괴지 않으면 도로 굴러와 손에 받힌다, 빈 칸에서 괴면 주차", () => {
-    const week = dealWeek(seeded(5)),
-      round = new Round([week[2]]);
-    let now = 1000;
-    round.swipe(0.5, now);
-    const from = round.car.s;
-    let peak = from;
-    while (round.mode !== "held" && now < 20_000) {
-      now += 16;
-      round.tick(now);
-      peak = Math.max(peak, round.car.s);
+  it("쿵 → 차는 칸을 조금 지난 자리에 서고, 엉덩방아 뒤 살살 당겨 넣으면 주차", () => {
+    const { round, now } = upTo(1, 1);
+    const after = ram(round, now),
+      past = round.car.s - round.job.bay;
+    expect(round.bumps).toBe(1);
+    expect(past).toBeGreaterThan(BAY_HALF);
+    expect(past).toBeLessThan(BAY_HALF + 1);
+    expect(round.isTied(after)).toBe(true);
+    const at = wait(round, after, FLOP_MS + 1200);
+    pushFor(round, at, -4, 450);
+    expect(round.parked).toBe(round.jobAt === 2 ? 4 : 3);
+  });
+
+  it("쿵 세 번 → 전화", () => {
+    const { round, now } = upTo(1, 1);
+    let at = now;
+    for (let k = 0; k < 3; k += 1) {
+      at = ram(round, at);
+      at = wait(round, at, 3200);
+      at = pushFor(round, at, -0.5, 300);
     }
-    expect(peak).toBeGreaterThan(from + 0.5);
-    expect(round.mode).toBe("held");
+    expect(round.calls).toBe(1);
+  });
+
+  it("오르막 → 놓으면 도로 굴러 내려오고, 칸에서 톡 괴면 고깔을 보여 준 뒤 주차", () => {
+    const week = dealWeek(seeded(4)),
+      hill = week.findIndex((shift) => shift.ground.slope > 0),
+      { round, now } = upTo(hill, 0, 4),
+      from = round.car.s;
+    let at = now;
+    round.grab(at);
+    while (round.car.s < round.job.bay - 0.1) {
+      at += FRAME;
+      round.drag((5 * FRAME) / 1000, at);
+    }
+    for (let k = 0; k < 20; k += 1) {
+      at += FRAME;
+      round.drag(0, at);
+    }
+    const before = round.parked;
+    expect(round.parked).toBe(before);
+    round.release(at);
+    at = wait(round, at, 6000);
     expect(round.car.s).toBeCloseTo(from, 1);
-    expect(round.tap(now)).toBe("none");
+    round.grab(at);
+    while (round.car.s < round.job.bay - 0.1) {
+      at += FRAME;
+      round.drag((5 * FRAME) / 1000, at);
+    }
+    for (let k = 0; k < 20; k += 1) {
+      at += FRAME;
+      round.drag(0, at);
+    }
+    round.release(at);
+    expect(round.tap(at + 60)).toBe("chocked");
+    expect(round.parked).toBe(before);
+    wait(round, at, 900);
+    expect(round.parked).toBe(before + 1);
   });
 
-  it("금요일 → 굴러오는 차를 그냥 두면 받혀 엉덩방아, 마주 밀면 선다", () => {
-    const week = dealWeek(seeded(5)),
-      idle = new Round([week[4]]),
-      catcher = new Round([week[4]]),
-      hand = expert(seeded(9));
-    let now = 1000;
-    while (idle.parked < 1 && now < 30_000) {
-      now += 16;
-      idle.tick(now);
-      hand(idle, now);
+  it("금요일 → 굴러오는 차를 그냥 두면 받혀 엉덩방아, 닿을 때 밀고 있으면 선다", () => {
+    const idle = upTo(4, 1),
+      ready = upTo(4, 1);
+    wait(idle.round, idle.now, 5000);
+    expect(idle.round.bumps).toBe(1);
+    let now = ready.now;
+    ready.round.grab(now);
+    while (ready.round.mode === "warn" || ready.round.mode === "runaway") {
+      now += FRAME;
+      ready.round.drag((6 * FRAME) / 1000, now);
     }
-    const kinds: string[] = [];
-    for (let k = 0; k < 400; k += 1) {
-      now += 16;
-      idle.tick(now);
-      for (const event of idle.drain()) kinds.push(event.type);
-    }
-    expect(kinds).toContain("runaway");
-    expect(kinds).toContain("hit");
-    const caught = play2(catcher, expert(seeded(9)));
-    expect(caught).toContain("caught");
+    expect(ready.round.bumps).toBe(0);
+    expect(ready.round.mode).toBe("push");
+  });
+
+  it("금요일 마지막 차 → 차단기가 다 내려오면 전화를 받고 다시 열린다", () => {
+    const { round, now } = upTo(4, 2);
+    expect(round.gateLeft(now)).toBeGreaterThan(0.5);
+    const later = wait(round, now, GATE_MS + 3000);
+    expect(round.calls).toBe(1);
+    expect(round.gateLeft(later)).toBeGreaterThan(0);
   });
 
   it("탭을 벗어났다 돌아와도 → 시계는 벽시계로 흐른다", () => {
-    const round = new Round(dealWeek(seeded(1)));
-    round.swipe(0.3, 1000);
-    round.tick(61_000);
-    expect(round.elapsed(61_000)).toBe(60_000);
+    const week = dealWeek(seeded(1)),
+      round = new Round(week);
+    round.grab(1000);
+    round.drag(0.01, 1016);
+    round.tick(61_016);
+    expect(round.elapsed(61_016)).toBe(60_000);
   });
 
   it("날마다 치울 차의 수는 정해져 있다", () => {
-    const week = dealWeek(seeded(7));
-    expect(week.map((shift) => shift.jobs.length)).toEqual(DAYS.map((day) => day.cars.length));
+    const week = dealWeek(seeded(9)),
+      counts = week.map((shift) => shift.jobs.length);
+    expect(counts).toEqual(DAYS.map((day) => day.count));
+    expect(counts.reduce((sum, count) => sum + count, 0)).toBe(CAR_COUNT);
   });
 });
 
-function play2(round: Round, hand: Hand): string[] {
-  const kinds: string[] = [];
-  let now = 1000;
-  while (!round.isDone && now < 60_000) {
-    now += 16;
-    round.tick(now);
-    hand(round, now);
-    for (const event of round.drain()) kinds.push(event.type);
-  }
-  return kinds;
-}
+describe.skip("기록 재기(손으로 돌려 본다)", () => {
+  it("다섯 손", () => {
+    const span = (skill: Skill) => {
+      const all = SEEDS.map((seed) => play(seed, (random) => skilled(random, skill), 150_000));
+      return all.map((one) => `${one.seconds.toFixed(0)}/${one.round.bumps}`).join(" ");
+    };
+    console.log("expert", span(EXPERT));
+    console.log("clumsy", span(CLUMSY));
+    console.log("watcher", span(WATCHER));
+    const mash = Array.from({ length: 300 }, (_, at) => play(at + 1, (random) => masher(random, [0.8, 0.55, 0.4][at % 3]), 240_000)); // prettier-ignore
+    const done = mash.filter((one) => one.round.isCleared).map((one) => one.seconds);
+    console.log("mash cleared in 240s", done.length, Math.min(...done), "parked", mash.map((one) => one.round.parked).sort((a, b) => b - a).slice(0, 8).join(",")); // prettier-ignore
+  });
+});

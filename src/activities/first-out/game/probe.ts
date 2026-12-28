@@ -20,14 +20,15 @@ export interface Probed {
   isLeaving: boolean;
   isCleared: boolean;
   isDone: boolean;
-  /** 잘하는 손이 지금 할 손짓 */
+  /** 잘하는 손이 지금 할 손짓 · 화면만 보는 손이 지금 할 손짓 */
   advice: Advice;
-  /** 있는 힘껏 미는 손짓의 길이(px)와, 손짓으로 치는 가장 짧은 길이(px) */
-  fullPx: number;
-  minPx: number;
+  watch: Advice;
+  /** "여기까지" 표시의 자리(없으면 null) · 고르게 읽은 손의 빠르기 · 손가락 1 m 가 화면에서 몇 px 인가 */
+  flag: number | null;
+  hand: number;
+  pxPerM: number;
   /** 아바타의 키가 화면 높이에서 차지하는 비율 */
   heroTall: number;
-  shoves: number;
   bumps: number;
   calls: number;
   parked: number;
@@ -37,8 +38,7 @@ export interface Probed {
 /** 읽기 창에 대 줄 것: 지금 판과 화면에서 잰 것들 */
 export interface ProbeSource {
   round(): Round;
-  fullPx(): number;
-  minPx(): number;
+  pxPerM(): number;
   heroTall(): number;
 }
 
@@ -76,10 +76,11 @@ function readProbe(source: ProbeSource): Probed {
     isCleared: round.isCleared,
     isDone: round.isDone,
     advice: advise(round, now),
-    fullPx: source.fullPx(),
-    minPx: source.minPx(),
+    watch: advise(round, now, "watch"),
+    flag: round.flag,
+    hand: round.hand,
+    pxPerM: source.pxPerM(),
     heroTall: source.heroTall(),
-    shoves: round.shoves,
     bumps: round.bumps,
     calls: round.calls,
     parked: round.parked,
