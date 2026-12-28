@@ -1,14 +1,52 @@
 // 판 캐기: 마구 놓은 층 가운데 "최소 수가 딱 N"인 것만 고른다. pool.ts 의 판은 이것으로 캤다.
-// 돌리기: pnpm exec vite-node src/activities/first-out/game/testing/mine.ts <층 0|1|2> <몇 개> [씨앗]
+// 돌리기: pnpm dlx vite-node src/activities/first-out/game/testing/mine.ts <층 0|1|2|3> <몇 개> [씨앗]
 import type { Board, Car, Cell } from "../board";
 import { occupancy, reachOf, SIZE, slide, writeBoard, isOut } from "../board";
 import { solve } from "../solver";
+import { greedyHand, rushRate } from "./hands";
 
-/** 층마다 캐는 조건: 최소 수 · 차(2칸) 수 · 트럭(3칸) 수 · 기둥 수 · 풀이에서 움직이는 차의 수(적어도) · 마구 미는 손의 수(가운데값)의 범위 */
-export const SPECS = [
-  { moves: 3, cars: 5, trucks: 0, pillars: 0, movers: 3, flail: [35, 60] },
-  { moves: 6, cars: 5, trucks: 3, pillars: 0, movers: 6, flail: [500, 1500] },
-  { moves: 9, cars: 6, trucks: 3, pillars: 2, movers: 7, flail: [800, 2000] },
+interface Spec {
+  moves: number;
+  cars: number;
+  trucks: number;
+  pillars: number;
+  movers: number;
+  flail: readonly [number, number];
+  pushes: number | null;
+  rush: number;
+}
+
+/** 생각 없는 손이 밀기 안에 빼는 비율의 위 끝: 지하 2층 · 지하 1층 */
+export const RUSH = [0.025, 0.004] as const;
+
+/**
+ * 층마다 캐는 조건: 최소 수 · 차(2칸) 수 · 트럭(3칸) 수 · 기둥 수 · 풀이에서 움직이는 차의 수(적어도) ·
+ * 마구 미는 손의 수(가운데값)의 범위 · 전화가 오기 전까지의 밀기와, 생각 없는 손이 그 안에 빼는 비율의 위 끝.
+ * 넷째는 깬 적이 있는 사람의 첫 층(4수)
+ */
+export const SPECS: readonly Spec[] = [
+  { moves: 3, cars: 5, trucks: 0, pillars: 0, movers: 3, flail: [35, 60], pushes: null, rush: 1 },
+  {
+    moves: 6,
+    cars: 5,
+    trucks: 3,
+    pillars: 0,
+    movers: 6,
+    flail: [500, 1500],
+    pushes: 12,
+    rush: RUSH[0],
+  },
+  {
+    moves: 9,
+    cars: 6,
+    trucks: 3,
+    pillars: 2,
+    movers: 7,
+    flail: [800, 2000],
+    pushes: 18,
+    rush: RUSH[1],
+  },
+  { moves: 4, cars: 6, trucks: 0, pillars: 0, movers: 4, flail: [60, 250], pushes: null, rush: 1 },
 ];
 
 /** 씨앗으로 도는 난수(mulberry32) */
@@ -25,7 +63,7 @@ export function seeded(seed: number): () => number {
 
 const HERO_LANE = 2;
 
-function scatter(spec: (typeof SPECS)[number], random: () => number): Board | null {
+function scatter(spec: Spec, random: () => number): Board | null {
   const pick = (n: number) => Math.floor(random() * n);
   const cars: Car[] = [{ axis: "y", lane: HERO_LANE, at: 4, length: 2 }];
   const pillars: Cell[] = [];
@@ -74,27 +112,39 @@ export function flailMedian(board: Board, random: () => number, runs = 101, cap 
   return counts[(runs - 1) / 2];
 }
 
-function main() {
-  const level = Number(process.argv[2] ?? 0),
-    want = Number(process.argv[3] ?? 10),
-    random = seeded(Number(process.argv[4] ?? 1)),
-    spec = SPECS[level];
-  let tries = 0,
-    found = 0;
-  const started = Date.now();
-  while (found < want && tries < 400000) {
-    tries += 1;
+/** 생각 없는 손이 이 판을 밀기 안에 너무 자주 빼나. 먼저 적게 돌려 걸러 내고, 남은 것만 많이 돌린다 */
+function isRushed(board: Board, spec: Spec, random: () => number): boolean {
+  if (spec.pushes === null) return false;
+  const rough = rushRate(board, greedyHand, spec.pushes, 300, random);
+  if (rough > spec.rush * 2.5) return true;
+  return rushRate(board, greedyHand, spec.pushes, 4000, random) > spec.rush;
+}
+
+/** 조건에 맞는 판을 want 개 캔다(글자로) */
+export function mine(level: number, want: number, seed: number, maxTries = 400000): string[] {
+  const random = seeded(seed),
+    spec = SPECS[level],
+    found: string[] = [];
+  for (let tries = 0; found.length < want && tries < maxTries; tries += 1) {
     const board = scatter(spec, random);
     if (!board) continue;
     const moves = solve(board);
     if (!moves || moves.length !== spec.moves) continue;
-    const movers = new Set(moves.map((move) => move.car)).size,
-      flail = flailMedian(board, random);
-    if (movers < spec.movers || flail < spec.flail[0] || flail > spec.flail[1]) continue;
-    found += 1;
-    console.log(`    "${writeBoard(board)}", // 마구 ${flail}수`);
+    const movers = new Set(moves.map((move) => move.car)).size;
+    // 싼 것부터 거른다 — 마구 미는 손의 가운데값이 가장 오래 걸린다
+    if (movers < spec.movers || isRushed(board, spec, random)) continue;
+    const flail = flailMedian(board, random);
+    if (flail < spec.flail[0] || flail > spec.flail[1]) continue;
+    found.push(writeBoard(board));
   }
-  console.error(`tries ${tries}, ${Date.now() - started}ms`);
+  return found;
+}
+
+function main() {
+  const level = Number(process.argv[2] ?? 0),
+    want = Number(process.argv[3] ?? 10),
+    seed = Number(process.argv[4] ?? 1);
+  for (const text of mine(level, want, seed)) console.log(`    "${text}",`);
 }
 
 if (process.argv[1]?.includes("mine")) main();

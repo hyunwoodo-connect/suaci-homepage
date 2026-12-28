@@ -1,13 +1,20 @@
 import type { Board, Car, Cell, Move, Reach } from "./board";
 import { isOut, MINE, reachOf, SIZE, slide } from "./board";
+import type { Pushes } from "./pushes";
+import { countPush, NO_PUSHES } from "./pushes";
 import {
   BUMP_PUSH,
+  CALL_MAX_MS,
+  CALL_MORE_MS,
+  CALL_MS,
   EXIT_FLICK,
   FIRST_HINT_WAIT_MS,
+  FLOORS,
   GRAB_REACH,
   HINT_AGAIN_MS,
   HINT_WAIT_MS,
   LEAVE_MS,
+  NUDGE_WAIT_MS,
 } from "./rules";
 import { solve } from "./solver";
 
@@ -29,8 +36,16 @@ export interface Held {
   grip: number;
 }
 
-/** 놓은 결과: 안 움직였다 · 한 수 뒀다 · 내 차가 층을 빠져나갔다 · 마지막 층까지 다 빠져나갔다 */
-export type Dropped = "none" | "moved" | "out" | "cleared";
+/** 놓은 결과: 안 움직였다 · 한 수 뒀다 · 밀기를 다 써서 전화가 온다 · 내 차가 층을 빠져나갔다 · 마지막 층까지 다 빠져나갔다 */
+export type Dropped = "none" | "moved" | "called" | "out" | "cleared";
+
+/** 판마다 달리 줄 수 있는 것 */
+export interface RoundOptions {
+  /** 층마다 전화가 오기 전까지 밀 수 있는 횟수(null 은 제한 없음). 안 주면 rules 의 FLOORS 대로 */
+  pushes?: readonly (number | null)[];
+  /** 전화가 왔을 때 그 층에 새로 깔 판. 안 주면 같은 판을 처음 모양으로 다시 깐다 */
+  redeal?: (floorAt: number) => Board;
+}
 
 /** 한 판(세 층). boards 는 지하 3층부터 */
 export class Round {
@@ -46,6 +61,16 @@ export class Round {
   clearedAt: number | null = null;
   /** 둔 수 */
   moves = 0;
+  /** 전화가 와서 새 판이 깔리기를 기다리는 중인가(이때는 손을 듣지 않는다) */
+  isCalled = false;
+  /** 이번 판에 받은 전화의 수 */
+  calls = 0;
+  /** 전화가 끝나면 깔릴 판(전화 중이 아니면 null) */
+  incoming: Board | null = null;
+  private pushes: Pushes = NO_PUSHES;
+  private calledAt = 0;
+  private readonly budgets: readonly (number | null)[];
+  private readonly redeal: (floorAt: number) => Board;
   private leftAt = 0;
   // 풀이에 마지막으로 다가선 때 · 그때 남아 있던 수 · 마지막으로 차를 민 때
   private progressAt: number | null = null;
@@ -57,7 +82,12 @@ export class Round {
   // 지금 자리에서의 풀이. 차를 밀면 비운다(null) — 풀이 탐색은 짚어 줄 때가 됐을 때만 돈다
   private way: Move[] | null;
 
-  constructor(private readonly boards: readonly Board[]) {
+  constructor(
+    private readonly boards: readonly Board[],
+    options: RoundOptions = {},
+  ) {
+    this.budgets = options.pushes ?? FLOORS.map((floor) => floor.pushes);
+    this.redeal = options.redeal ?? ((floorAt) => boards[floorAt]);
     this.board = boards[0];
     this.way = solve(this.board) ?? [];
     this.leftThen = this.way.length;
@@ -81,9 +111,29 @@ export class Round {
     return Math.min(1, ratio);
   }
 
+  /** 이 층에서 전화가 오기 전까지 밀 수 있는 횟수. 제한이 없는 층이면 null */
+  get pushLimit(): number | null {
+    return this.budgets[this.floorAt] ?? null;
+  }
+
+  /** 남은 밀기. 제한이 없는 층이면 null */
+  get pushesLeft(): number | null {
+    const limit = this.pushLimit;
+    if (limit === null) return null;
+    const left = limit - this.pushes.used;
+    return Math.max(0, left);
+  }
+
+  /** 전화가 온 지 얼마나 됐나(0..1). 전화 중이 아니면 0 */
+  calling(now: number): number {
+    if (!this.isCalled) return 0;
+    const ratio = (now - this.calledAt) / this.callMs();
+    return Math.min(1, ratio);
+  }
+
   /** spot(칸, 소수) 근처의 차를 잡는다. 잡았으면 true — 첫 잡기에 시계가 켜진다 */
   grab(pointer: number, spot: Cell, now: number): boolean {
-    if (this.held || this.isLeaving || this.isCleared) return false;
+    if (this.held || this.isBusy) return false;
     const index = carNear(this.board, spot);
     if (index === null) return false;
     const car = this.board.cars[index],
@@ -125,9 +175,10 @@ export class Round {
     if (after === this.board) return "none";
     this.board = after;
     this.moves += 1;
+    this.pushes = countPush(this.pushes, held.car, held.from, to);
     this.movedAt = now;
     this.way = null;
-    if (!isOut(after)) return "moved";
+    if (!isOut(after)) return this.ring(now) ? "called" : "moved";
     this.isLeaving = true;
     this.leftAt = now;
     if (this.nextBoard) return "out";
@@ -136,36 +187,35 @@ export class Round {
     return "cleared";
   }
 
-  /** 시간이 흘렀다. 다음 층이 열렸으면 true */
+  /** 시간이 흘렀다. 새 판이 깔렸으면(다음 층이 열렸거나, 전화가 끝나 그 층이 다시 깔렸으면) true */
   tick(now: number): boolean {
+    if (this.isCalled) return this.hangUp(now);
     const next = this.nextBoard;
     if (!this.isLeaving || !next || now - this.leftAt < LEAVE_MS) return false;
     this.isLeaving = false;
     this.floorAt += 1;
-    this.board = next;
-    this.way = null;
-    this.leftThen = Infinity;
-    this.progressAt = now;
-    this.isShown = false;
-    this.isLed = false;
+    this.lay(next, now);
     return true;
   }
 
   /** 짚어 줄 다음 한 수. 아직 손을 안 댔으면 바로, 그 뒤로는 한동안 풀이에 못 다가섰을 때만 */
   hint(now: number): Move | null {
-    if (this.held || this.isLeaving || this.isCleared) return null;
-    if (this.progressAt !== null && now - this.progressAt < this.hintWait()) return null;
+    if (this.held || this.isBusy) return null;
+    if (this.stalled(now) < this.hintWait()) return null;
     this.way ??= solve(this.board) ?? [];
-    // 지난번에 봤을 때보다 풀이에 가까워졌으면 잘 가고 있는 것 — 마지막으로 민 때부터 다시 기다린다
-    if (this.progressAt !== null && this.way.length < this.leftThen) {
-      this.leftThen = this.way.length;
-      this.progressAt = this.movedAt;
-      this.isLed = this.isShown;
-      this.isShown = false;
-      if (now - this.progressAt < this.hintWait()) return null;
-    }
     this.isShown = true;
     return this.way[0] ?? null;
+  }
+
+  /**
+   * 먼저 밀어야 할 차(번호)만 알려 준다 — 2·3층에서 한동안 못 다가섰을 때, 다음 한 수를 짚어 주기 전까지.
+   * 어디로 밀지는 말하지 않는다. 첫 층은 짚어 주기가 더 빨라서 쓰지 않는다
+   */
+  nudge(now: number): number | null {
+    if (this.held || this.isBusy || this.floorAt === 0 || this.progressAt === null) return null;
+    const idle = this.stalled(now);
+    if (idle < NUDGE_WAIT_MS || idle >= this.hintWait()) return null;
+    return this.way?.[0]?.car ?? null;
   }
 
   /** 손에 잡힌 차를 지금 막고 있는 것: 차의 번호, 기둥·벽이면 "wall". 세게 밀고 있지 않으면 null */
@@ -180,6 +230,73 @@ export class Round {
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  // 손을 듣지 않는 때: 층을 빠져나가는 중 · 전화 중 · 다 깬 뒤
+  private get isBusy(): boolean {
+    return this.isLeaving || this.isCalled || this.isCleared;
+  }
+
+  // 밀기를 다 쓰고도 길이 막혀 있으면 전화가 온다
+  private ring(now: number): boolean {
+    if (this.pushesLeft !== 0) return false;
+    // 길이 뚫려 있으면 전화가 안 온다 — 내 차만 올리면 나가는데 거기서 끊기면 억울하다
+    if (reachOf(this.board, MINE).min === 0) return false;
+    this.isCalled = true;
+    this.calledAt = now;
+    this.calls += 1;
+    this.incoming = this.redeal(this.floorAt);
+    return true;
+  }
+
+  private callMs(): number {
+    const longer = CALL_MS + (this.calls - 1) * CALL_MORE_MS;
+    return Math.min(CALL_MAX_MS, longer);
+  }
+
+  // 전화가 끝났으면 그 층에 새 판을 깐다
+  private hangUp(now: number): boolean {
+    if (!this.incoming || now - this.calledAt < this.callMs()) return false;
+    this.isCalled = false;
+    this.lay(this.incoming, now);
+    this.incoming = null;
+    return true;
+  }
+
+  // 새 판을 깐다: 밀기도, 짚어 주기를 기다리는 시간도 처음부터
+  private lay(board: Board, now: number) {
+    this.board = board;
+    this.pushes = NO_PUSHES;
+    this.way = null;
+    this.leftThen = Infinity;
+    this.progressAt = now;
+    // 깔린 때부터 기다린다 — 앞 판의 마지막 수부터가 아니라
+    this.movedAt = now;
+    this.isShown = false;
+    this.isLed = false;
+  }
+
+  // 풀이에 못 다가선 채 흐른 시간(ms). 아직 손을 안 댔으면 끝없이 기다린 것으로 친다
+  private stalled(now: number): number {
+    if (this.progressAt === null) return Infinity;
+    const idle = now - this.progressAt;
+    // 풀이 탐색은 알려 줄 때가 됐을 때만 돈다
+    if (idle < this.cueWait()) return idle;
+    this.way ??= solve(this.board) ?? [];
+    // 지난번에 봤을 때보다 풀이에 가까워졌으면 잘 가고 있는 것 — 마지막으로 민 때부터 다시 기다린다
+    if (this.way.length < this.leftThen) {
+      this.leftThen = this.way.length;
+      this.progressAt = this.movedAt;
+      this.isLed = this.isShown;
+      this.isShown = false;
+    }
+    return now - this.progressAt;
+  }
+
+  // 가장 먼저 알려 주는 때: 2·3층은 먼저 밀 차를 깜빡이는 때, 첫 층은 짚어 주는 때
+  private cueWait(): number {
+    const hintWait = this.hintWait();
+    return this.floorAt === 0 ? hintWait : Math.min(hintWait, NUDGE_WAIT_MS);
+  }
 
   private hintWait(): number {
     if (this.floorAt === 0) return FIRST_HINT_WAIT_MS;

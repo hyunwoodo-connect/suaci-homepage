@@ -6,7 +6,7 @@ import { INK } from "@/lib/game-kit/theme";
 import { FLOORS } from "./rules";
 
 /** 조작 안내 한 줄 */
-const TIP = "앞을 막은 차를 밀어요";
+const TIP = "막은 차를 밀고 내 차를 빼요";
 
 /** 게임 위에 얹는 표시: 같이 쓰는 틀 + 위 판의 층 이름과 차단기 수(점) */
 export class Hud {

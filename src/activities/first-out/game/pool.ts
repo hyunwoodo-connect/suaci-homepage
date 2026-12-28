@@ -3,7 +3,8 @@ import { mirror, readBoard } from "./board";
 
 // 층마다 나올 수 있는 판. 손으로 그리지 않았다 — testing/mine.ts 가 마구 놓은 층 가운데
 // 풀이 탐색으로 "최소 수가 딱 그 층의 수"인 것만 캤다(pool.test 가 판마다 다시 풀어 본다).
-// 한 층의 판은 차의 수도 같고, 마구 밀어서는 좀처럼 안 풀리는 것만 남겼다. 좌우로 뒤집어 두 배로 쓴다
+// 한 층의 판은 차의 수도 같고, 마구 밀어서는 좀처럼 안 풀리는 것만 남겼다 — 밀기에 제한이 있는 층은
+// 생각 없는 손(testing/hands.ts)이 그 밀기 안에 빼는 일이 드문 판만. 좌우로 뒤집어 두 배로 쓴다
 
 /** 층마다의 판(글자로 — readBoard 가 읽는다). 내 차는 늘 첫째 */
 export const POOL: readonly (readonly string[])[] = [
@@ -22,43 +23,79 @@ export const POOL: readonly (readonly string[])[] = [
     "y242 x312 x112 y342 x032",
   ],
   [
-    "y242 y512 y022 x112 y402 y423 y303 x003",
-    "y242 y142 y512 y332 x132 x003 x303 x223",
-    "y242 y412 x402 y342 x322 y513 x103 x203",
-    "y242 x212 x022 x042 y532 x313 y003 x133",
-    "y242 y422 y302 x312 x102 x533 x203 x003",
-    "y242 x312 y422 x502 x032 x123 x203 y323",
-    "y242 x222 x322 x342 x012 y013 y123 x133",
-    "y242 x322 y032 y342 y512 x223 x103 x013",
-    "y242 y522 y032 x012 y012 x223 x123 x313",
-    "y242 x212 y522 x102 x542 x013 x313 x133",
-    "y242 y322 x102 y142 y432 x013 x203 x303",
-    "y242 y032 x322 y302 x202 y533 x003 x103",
+    "y242 y012 x032 x212 y412 y323 y503 x303",
+    "y242 x322 y042 y512 x012 x103 y423 y123",
+    "y242 x342 x232 x502 y402 x103 x433 x003",
+    "y242 x232 y402 y012 x332 y123 x433 x003",
+    "y242 x332 y032 x202 y302 y523 y403 x103",
+    "y242 y302 x332 y032 y002 x203 y403 y523",
+    "y242 x232 y502 x442 x202 x123 x313 x013",
+    "y242 y412 x332 y132 y522 x103 x023 x533",
+    "y242 y112 x322 x122 y522 x003 y403 y013",
+    "y242 y512 y402 y332 y422 x103 x003 y023",
+    "y242 y402 x342 x532 y022 x433 x113 x013",
+    "y242 y332 y412 y432 y502 x113 y023 x003",
   ],
   [
-    "y242 y332 y302 x532 x222 x012 y033 y413 x103 p02 p53",
-    "y242 y302 x542 x312 x202 y422 x003 y503 y033 p34 p33",
-    "y242 x242 x102 y402 x432 x332 y303 x003 x533 p14 p03",
-    "y242 x212 y012 x012 y342 y042 x313 y523 y303 p41 p55",
-    "y242 y322 y122 x402 y402 x342 x113 x003 y503 p55 p45",
-    "y242 x222 x042 y412 y432 x022 y003 x533 x113 p52 p14",
-    "y242 x222 y022 y432 y122 y502 x013 y523 y403 p05 p14",
-    "y242 y402 x112 x332 y122 y502 x013 x223 x533 p05 p04",
-    "y242 x322 y142 y302 x142 x212 y423 y023 x533 p40 p54",
-    "y242 x302 y342 x022 y312 x542 y413 x203 y513 p11 p00",
-    "y242 y512 x342 y412 y122 y022 x013 x113 x533 p44 p14",
-    "y242 x122 y442 x022 y422 x042 y533 x303 y003 p12 p32",
+    "y242 y422 y402 x222 x122 x302 y003 y503 x013 p34 p55",
+    "y242 x302 x122 y112 y432 y042 y503 x013 y403 p55 p02",
+    "y242 x332 x102 y412 x212 x312 y533 x033 y023 p05 p15",
+    "y242 y032 x142 y522 x202 y312 x323 x013 x533 p15 p14",
+    "y242 x532 x242 x332 y402 y122 y003 x113 x013 p15 p53",
+    "y242 x302 x322 x432 x112 y002 y513 x023 x223 p31 p45",
+    "y242 x022 x342 y502 y022 y142 x113 x533 y323 p54 p12",
+    "y242 y402 x532 x332 y022 y302 x223 x003 y523 p11 p51",
+    "y242 y412 y022 y132 y512 x222 x333 x113 x023 p05 p34",
+    "y242 x442 y402 x532 y322 x342 x103 x013 y503 p12 p14",
+    "y242 y312 x242 y502 y442 y012 x003 y533 y123 p33 p03",
+    "y242 y032 x432 x332 y412 y512 x023 x113 y133 p32 p00",
   ],
 ];
 
-/** 한 판에 쓸 세 층을 고른다. avoid 는 바로 앞 판에 나온 것 — 한 번 더 할 때 같은 층이 또 나오지 않는다 */
-export function pickBoards(random: () => number, avoid: readonly string[] = []): string[] {
-  return POOL.map((floor) => {
-    const fresh = floor.filter((text) => !avoid.includes(text)),
-      roll = random() * fresh.length,
-      at = Math.floor(roll);
-    return fresh[at];
+/** 깬 적이 있는 사람의 첫 층(4수) — 두 번째 판부터는 첫 층도 한 번 더 생각하게 */
+export const BACK_POOL: readonly string[] = [
+  "y242 y022 y512 y422 x212 x022",
+  "y242 x142 y002 y542 x212 x112",
+  "y242 y102 y422 x022 x322 x212",
+  "y242 y432 x142 x112 x312 x212",
+  "y242 x212 x012 y142 x322 x032",
+  "y242 x222 x122 x202 y502 y422",
+  "y242 x212 x322 x242 x042 x012",
+  "y242 x112 x342 y512 x212 x012",
+  "y242 x122 y432 x012 x322 y012",
+  "y242 x342 x012 x042 x312 x112",
+  "y242 y432 x042 x122 x222 x312",
+  "y242 x222 y022 x022 y412 y532",
+];
+
+/**
+ * 한 판에 쓸 세 층을 고른다. avoid 는 바로 앞 판에 나온 것 — 한 번 더 할 때 같은 층이 또 나오지 않는다.
+ * isBack 은 깬 적이 있는 사람 — 첫 층을 4수짜리에서 고른다
+ */
+export function pickBoards(
+  random: () => number,
+  avoid: readonly string[] = [],
+  isBack = false,
+): string[] {
+  return POOL.map((floor, at) => {
+    const from = at === 0 && isBack ? BACK_POOL : floor;
+    return pickBoard(from, random, avoid);
   });
+}
+
+/** 한 층의 판 하나를 고른다. avoid 를 다 빼면 남는 것이 없을 때는 맨 끝의 것(지금 깔린 판)만 피한다 */
+export function pickBoard(
+  floor: readonly string[],
+  random: () => number,
+  avoid: readonly string[] = [],
+): string {
+  const current = avoid.at(-1),
+    unseen = floor.filter((text) => !avoid.includes(text)),
+    others = floor.filter((text) => text !== current),
+    fresh = unseen.length > 0 ? unseen : others,
+    roll = random() * fresh.length,
+    at = Math.floor(roll);
+  return fresh[at];
 }
 
 /** 고른 판을 층으로 편다. 반은 좌우로 뒤집는다(어려움은 같다) */

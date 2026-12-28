@@ -5,23 +5,23 @@ import { recordLine, recordText } from "@/lib/game-labels";
 
 import type { Cell, Move } from "./board";
 import { MINE, reachOf, SIZE } from "./board";
+import { dealFree, dealRound } from "./deal";
 import { farewell } from "./farewell";
 import { buzz } from "./feel";
 import { Hud } from "./hud";
 import type { Layout } from "./layout";
 import { layoutOf } from "./layout";
-import type { Scene } from "./paint";
-import { paintGround, paintLot } from "./paint";
-import { openBoard, pickBoards } from "./pool";
-import { Round } from "./round";
-import { FLOORS } from "./rules";
+import type { Bump, Scene } from "./paint";
+import { paintCall, paintGround, paintLot } from "./paint";
+import type { Round } from "./round";
+import { CALL_RING_PART, FLOORS } from "./rules";
 
 /** 화면 배율의 위 끝 — 그 위로는 눈에 안 띄고 느려지기만 한다 */
 const RATIO_MAX = 2;
 /** 놓은 차가 제 칸으로 붙는 빠르기(1/초) */
 const SETTLE_RATE = 28;
 /** 덜컹임이 가라앉는 빠르기(1/초) */
-const BUMP_FADE = 5;
+const BUMP_FADE = 3.6;
 /** 막힌 쪽으로 민 차가 눌리는 만큼(민 것의 비율)과 그 끝(칸) */
 const SQUEEZE = 0.12,
   SQUEEZE_MAX = 0.09;
@@ -36,10 +36,12 @@ const HINT_BEAT_MS = 1500;
 const ENDING_AFTER_MS = 750,
   ENDING_MS = 2300,
   ENDING_FROM = 30;
+/** 전화가 올 때 폰이 떠는 박자(ms: 떨고·쉬고·떨고) */
+const CALL_BUZZ = [70, 90, 70];
 /** 조작 안내 한 줄이 들어갈 아래 자리(px) — 이만큼 안 남으면 안내를 감춘다(눕힌 폰) */
 const TIP_ROOM = 100;
 
-/** 먼저 나갈게요: 주차장 세 층에서 막은 차를 밀고 내 차를 뺀다 */
+/** 차 좀 뺄게요: 주차장 세 층에서 막은 차를 밀고 내 차를 뺀다 */
 export class Game {
   private readonly ctx: CanvasRenderingContext2D | null;
   private readonly hud: Hud;
@@ -56,8 +58,10 @@ export class Game {
   private height = 0;
   private isGoalOn = true;
   private opened = 0;
-  private bump: { car: number | null; power: number } | null = null;
+  private bump: Bump | null = null;
   private wasBlocked = false;
+  // 내 차의 길이 뚫린 때(막혀 있으면 null)
+  private openSince: number | null = null;
   private hinted: { move: Move; since: number } | null = null;
   private raf = 0;
   private last = 0;
@@ -122,21 +126,19 @@ export class Game {
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 새 판: 층마다 하나씩 골라 편다
+  // 새 판: 층마다 하나씩 골라 편다. 깬 적이 있는 사람은 첫 층이 한 수 더 깊다
   private deal() {
-    this.picks = pickBoards(Math.random, this.picks);
-    const boards = this.picks.map((text) => openBoard(text, Math.random));
-    const round = new Round(boards);
-    this.enter(round);
+    const isBack = this.host.best() !== undefined,
+      dealt = dealRound(Math.random, this.picks, isBack);
+    this.picks = dealt.seen;
+    this.enter(dealt.round);
     this.hud.frame.setClock(0);
   }
 
   private dealFree() {
-    const [text] = pickBoards(Math.random, this.picks).slice(-1);
-    this.picks = [text];
-    const board = openBoard(text, Math.random),
-      round = new Round([board]);
-    this.enter(round);
+    const dealt = dealFree(Math.random, this.picks);
+    this.picks = dealt.seen;
+    this.enter(dealt.round);
     this.hud.frame.setClock(null);
   }
 
@@ -145,6 +147,7 @@ export class Game {
     this.opened = 0;
     this.bump = null;
     this.wasBlocked = false;
+    this.openSince = null;
     this.hinted = null;
     this.settle();
     this.showFloor();
@@ -214,16 +217,30 @@ export class Game {
       isBlocked = blocker !== null;
     // 막힌 데 부딪힌 순간에만 한 번 덜컹한다
     if (isBlocked && !this.wasBlocked) {
-      this.bump = { car: blocker === "wall" ? null : blocker, power: 1 };
-      buzz(8);
+      this.bump = this.bumpOf(blocker);
+      buzz(12);
     }
     this.wasBlocked = isBlocked;
   };
+
+  // 막은 것이 밀린 쪽으로 덜컹한다(움직임을 줄였으면 번쩍이기만)
+  private bumpOf(blocker: number | "wall"): Bump {
+    const held = this.round.held,
+      car = blocker === "wall" ? null : blocker;
+    if (!held || REDUCED_MOTION) return { car, power: 1, dx: 0, dy: 0 };
+    const way = Math.sign(held.push),
+      isAcross = this.round.board.cars[held.car].axis === "x";
+    return { car, power: 1, dx: isAcross ? way : 0, dy: isAcross ? 0 : way };
+  }
 
   private readonly onUp = (e: PointerEvent) => {
     const now = performance.now(),
       dropped = this.round.release(e.pointerId, now);
     if (dropped === "none" || dropped === "moved") return;
+    if (dropped === "called") {
+      buzz(CALL_BUZZ);
+      return;
+    }
     buzz(20);
     this.opened += 1;
     this.showFloor();
@@ -318,31 +335,74 @@ export class Game {
       shift = next ? eased * this.height : 0;
     const shown = this.shown.slice();
     shown[MINE] -= drive * drive * DRIVE_CELLS;
+    // 전화가 오면: 울리는 동안은 그대로 있다가, 끊으면 그 층이 내려가고 새 판이 위에서 내려온다
+    const calling = round.calling(now),
+      ring = calling / CALL_RING_PART,
+      swapRaw = (calling - CALL_RING_PART) / (1 - CALL_RING_PART),
+      swap = Math.max(0, swapRaw),
+      swapEased = swap * swap * (3 - 2 * swap),
+      swapShift = REDUCED_MOTION ? 0 : swapEased * this.height;
     const mark = this.isGoalOn ? FLOORS[round.floorAt].mark : "",
-      isOpen = round.isLeaving || reachOf(round.board, MINE).min === 0;
+      limit = round.pushLimit,
+      left = round.pushesLeft ?? 0,
+      time = now / 1000;
     paintLot(ctx, this.layout, {
       board: round.board,
       shown,
       mark,
-      shift,
+      shift: shift + swapShift,
       held: round.held ? round.held.car : null,
       bump: this.bump,
-      isOpen,
+      nudge: round.nudge(now),
+      openFor: this.openFor(now),
+      isLast: next === null,
+      pushes: limit === null ? null : { left, of: limit },
       hint: this.hintAt(now),
-      time: now / 1000,
+      time,
     });
-    if (!next || shift === 0) return;
-    // 다음 층이 위에서 내려온다
-    paintLot(ctx, this.layout, {
-      board: next,
-      shown: next.cars.map((car) => car.at),
-      mark: FLOORS[round.floorAt + 1].mark,
-      shift: shift - this.height,
-      held: null,
-      bump: null,
-      isOpen: false,
-      hint: null,
-      time: now / 1000,
-    });
+    const above = { held: null, bump: null, nudge: null, openFor: null, hint: null, time };
+    if (next && shift > 0) {
+      // 다음 층이 위에서 내려온다
+      const nextLimit = FLOORS[round.floorAt + 1].pushes;
+      paintLot(ctx, this.layout, {
+        ...above,
+        board: next,
+        shown: next.cars.map((car) => car.at),
+        mark: FLOORS[round.floorAt + 1].mark,
+        shift: shift - this.height,
+        isLast: round.floorAt + 2 >= FLOORS.length,
+        pushes: nextLimit === null ? null : { left: nextLimit, of: nextLimit },
+      });
+    }
+    if (calling === 0) return;
+    if (round.incoming && swapShift > 0 && limit !== null)
+      paintLot(ctx, this.layout, {
+        ...above,
+        board: round.incoming,
+        shown: round.incoming.cars.map((car) => car.at),
+        mark,
+        shift: swapShift - this.height,
+        isLast: next === null,
+        pushes: { left: limit, of: limit },
+      });
+    const rung = Math.min(1, ring),
+      shake = REDUCED_MOTION ? 0 : 1;
+    paintCall(ctx, this.layout, { ring: rung, fade: swap, shake });
+  }
+
+  // 내 차의 길이 뚫린 지 몇 초 됐나. 뚫린 순간에 폰이 한 번 떤다
+  private openFor(now: number): number | null {
+    const { round } = this,
+      isOpen = round.isLeaving || reachOf(round.board, MINE).min === 0;
+    if (!isOpen) {
+      this.openSince = null;
+      return null;
+    }
+    if (this.openSince === null) {
+      this.openSince = now;
+      const strength = round.nextBoard ? 15 : 40;
+      buzz(strength);
+    }
+    return (now - this.openSince) / 1000;
   }
 }
