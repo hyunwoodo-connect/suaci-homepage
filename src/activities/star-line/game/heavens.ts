@@ -57,6 +57,8 @@ const STARS = 9,
   LINES = 12,
   PLANES = 3,
   CLOUDS = 2;
+/** 누운 화면의 윗줄: 왼쪽 단추를 비킨 자리 · 가운데 알림을 비킬 폭 · 높이(px) */
+const WIDE_ROW = { left: 68, right: 96, y: 36 };
 /** 가루의 수와 사는 시간(초) */
 const SPARKS = 72,
   SPARK_TRIPLES = SPARKS * 3,
@@ -717,12 +719,18 @@ class Sparks {
 
 // 윗줄의 칸(HUD 아래 한 줄): 다 그린 별자리가 작게 모인다
 function rowSlot(slot: number, width: number, fit: Fit): { x: number; y: number; size: number } {
+  // 누운 화면: 닫기 단추와 가운데 알림 사이의 좁은 틈에 한 줄로
+  if (fit.arena.w > fit.arena.h) {
+    const strip = width / 2 - WIDE_ROW.left - WIDE_ROW.right,
+      step = strip / SLOTS;
+    return { x: WIDE_ROW.left + step * (slot + 0.5), y: WIDE_ROW.y, size: step * 0.8 };
+  }
   const inner = width - 36,
     room = Math.min(inner, 400),
     pitch = room / SLOTS,
     start = (width - room) / 2,
     above = fit.top - 30,
-    y = Math.max(72, above);
+    y = Math.max(88, above);
   return { x: start + pitch * (slot + 0.5), y, size: pitch * 0.72 };
 }
 

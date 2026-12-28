@@ -24,9 +24,14 @@ export interface Fit {
 
 /** 긋는 자리가 화면에서 차지하는 띠: 위는 HUD 아래부터, 아래는 앉은 사람의 머리 위까지(엄지가 닿는 가운데~아래) */
 const TOP_RATIO = 0.14,
-  TOP_MIN = 76,
+  TOP_MIN = 112,
   BOTTOM_RATIO = 0.7,
   SIDE_RATIO = 0.08;
+/** 누운 화면은 위가 좁다 — 다 그린 별자리는 옆으로 비켜 모이므로 HUD 바로 아래부터 쓴다 */
+const WIDE_TOP = 76;
+/** 키 작은 화면(px 미만)은 아바타의 머리가 더 높이 올라온다 — 하늘의 아래 끝을 조금 올린다 */
+const SHORT_HEIGHT = 740,
+  SHORT_BOTTOM_RATIO = 0.65;
 /** 긋는 자리는 짧은 변의 이 배까지만 길어진다 — 눕힌 폰에서 별이 양 끝으로 흩어지지 않게 */
 const LONGEST = { w: 1.8, h: 1.3 };
 
@@ -36,9 +41,13 @@ export const PHONE_ARENA: Arena = { w: 1, h: 1.3 };
 /** 화면 크기에 맞춰 긋는 자리를 잡는다 */
 export function fitSky(width: number, height: number): Fit {
   const side = width * SIDE_RATIO,
+    isWide = width > height,
     high = height * TOP_RATIO,
-    top = Math.max(TOP_MIN, high),
-    bottom = height * BOTTOM_RATIO;
+    upright = Math.max(TOP_MIN, high),
+    top = isWide ? WIDE_TOP : upright,
+    isShort = !isWide && height < SHORT_HEIGHT,
+    low = isShort ? SHORT_BOTTOM_RATIO : BOTTOM_RATIO,
+    bottom = height * low;
   const spanW = width - side * 2,
     spanH = bottom - top,
     roomW = Math.max(1, spanW),
