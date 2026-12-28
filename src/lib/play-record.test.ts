@@ -36,6 +36,33 @@ describe("recordClear · readClear", () => {
     ]);
   });
 
+  it("점수를 알리는 놀이 → 가장 높은 점수를 남긴다(낮은 점수로는 덮지 않는다)", () => {
+    recordClear({
+      eventId: "face01",
+      activityId: "full-face",
+      at: NOON_KST,
+      seconds: 60,
+      score: 70,
+    });
+    recordClear({
+      eventId: "face01",
+      activityId: "full-face",
+      at: NOON_KST + 1,
+      seconds: 50,
+      score: 85,
+    });
+    recordClear({
+      eventId: "face01",
+      activityId: "full-face",
+      at: NOON_KST + 2,
+      seconds: 40,
+      score: 60,
+    });
+    expect(readClear("face01")?.bestScore).toBe(85);
+    recordClear({ eventId: "teum01", activityId: "teum", at: NOON_KST, seconds: 40 });
+    expect(readClear("teum01")).not.toHaveProperty("bestScore");
+  });
+
   it("시간을 재지 않는 놀이 → 가장 빠른 시간 칸이 없다", () => {
     recordClear({ eventId: "booth01", activityId: "take-four", at: NOON_KST });
     expect(readClear("booth01")).not.toHaveProperty("bestSeconds");

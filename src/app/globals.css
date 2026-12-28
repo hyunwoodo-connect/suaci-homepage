@@ -786,6 +786,17 @@ video {
   }
 }
 
+@keyframes game-rise {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
 @keyframes game-spin {
   to {
     transform: rotate(360deg);

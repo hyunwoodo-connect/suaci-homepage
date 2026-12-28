@@ -119,7 +119,7 @@ export class Chimes implements Thing, Tappable {
         c.ringAt = -1;
         c.lit = 1;
         this.s.events.emit("chimeRung", {});
-        hud.sayOnce("chime", "칙 — 가까운 것들이 차례로 울립니다");
+        hud.sayOnce("chime", "칙 하면 둘레 종이 차례로 울려요");
       }
       if (!player.held) player.block(c.v, 2.6, 8);
       const touched =
@@ -136,7 +136,7 @@ export class Chimes implements Thing, Tappable {
         for (const o of this.list)
           if (o.dist === c.dist && o.bear === c.bear && o.lit < 0.2)
             o.ringAt = time + 0.01 + o.v.angleTo(c.v) * S.R * 0.045;
-        hud.sayOnce("chime", "종 — 닿으면 울립니다. 칙 해도 울립니다");
+        hud.sayOnce("chime", "종은 닿아도, 칙 해도 울려요");
       }
       const dimmed = c.lit - dt * 0.7;
       c.lit = Math.max(0, dimmed);

@@ -76,6 +76,12 @@ describe("createRefreshApi", () => {
     ]);
   });
 
+  it("점수로 겨루는 판 → 깼다는 알림에 점수를 같이 싣는다", async () => {
+    fetchMock.mockResolvedValue(answer({ first: false }));
+    await api.clearPlay("p1", 30, true, 85);
+    expect(lastCall().body).toEqual({ seconds: 30, score: 85 });
+  });
+
   it("claim → 로그인 토큰과 기기 토큰을 같이 보낸다", async () => {
     fetchMock.mockResolvedValue(answer({ plays: 1, points: 10, items: [], balance: 10 }));
     expect((await api.claim()).points).toBe(10);

@@ -170,7 +170,7 @@ export class Stars implements Thing, Tappable {
         if (!player.held && close && Math.abs(altGap) < 4.5) {
           st.st = 1;
           this.followers.push(st);
-          hud.sayOnce("star", "별 — 뒤에 따라붙습니다. 칙 하면 터집니다");
+          hud.sayOnce("star", "별이 따라붙었어요. 칙 하면 터져요");
         }
       } else if (st.st === 1) this.follow(st, time, dt);
       else {

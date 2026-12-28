@@ -250,14 +250,14 @@ export class Whale implements Thing, Holder {
     // 가까이 왔다는 안내와 소리
     if (d < HINT_IN && !this.hinted) {
       this.hinted = true;
-      hud.say("고래가 지나갑니다 — 하늘로 올라가 등 위에 내려앉아 보세요", 5.5);
+      hud.say("고래가 지나가요. 하늘로 올라가 등에 앉아 봐요", 5.5);
     } else if (d > HINT_OUT) {
       this.hinted = false;
       this.offered = false;
     }
     if (this.isOffering && !this.offered) {
       this.offered = true;
-      hud.say("고래가 등을 내줍니다 — 등 위로 가면 태워 줍니다", 4.5);
+      hud.say("고래가 등을 내줬어요. 위로 가면 태워 줘요", 4.5);
     }
     const isNear = d < NEAR_SOUND;
     if (isNear && !this.near) events.emit("whaleNear", {});
@@ -429,7 +429,7 @@ export class Whale implements Thing, Holder {
     this.phase = "riding";
     this.t = 0;
     this.sink = TOUCH_SINK;
-    hud.say("고래 등 — 끌면 내립니다");
+    hud.say("고래 등이에요. 끌면 내려요");
   }
 
   // 등에 태우고 간다. 끌거나 오래(90초) 타면 내려 준다

@@ -1,8 +1,24 @@
+import type { MyRank, Ranking } from "@/types";
+
 import type { RefreshApi } from "../refresh";
 
-/** 로컬 개발·테스트 대역: 잠긴 옷(게임마다 한 벌), 판마다 첫 판 보상(10포인트 + 덤 5포인트). 아무것도 남기지 않는다 */
+/** 대역 랭킹에 늘 있는 사람들(빠른 순) — 끝 화면의 "넘었어요"·"○○님까지"를 로컬에서 볼 수 있게 */
+const RIVALS = [
+  { name: "쉬는 사람 0412", value: 18.2 },
+  { name: "라임한조각", value: 28.5 },
+  { name: "쉬는 사람 7731", value: 41 },
+  { name: "느긋", value: 65.3 },
+  { name: "쉬는 사람 2090", value: 120 },
+] as const;
+const WEEK = { eventId: "mock", week: "2026W01", kind: "seconds" } as const;
+
+/**
+ * 로컬 개발·테스트 대역: 잠긴 옷(게임마다 한 벌), 판마다 첫 판 보상(10포인트 + 덤 5포인트), 다섯 사람이 있는 주간 랭킹.
+ * 회원으로 깬 판의 가장 빠른 시간만 이 탭에 들고 있다가 내 순위로 답한다(새로 고치면 사라진다)
+ */
 export function createMockRefreshApi(): RefreshApi {
   let balance = 0;
+  let mine: number | undefined;
   const owned: string[] = [];
   const me = () => ({
     points: { balance, earnedTotal: balance, spentTotal: 0 },
@@ -33,7 +49,8 @@ export function createMockRefreshApi(): RefreshApi {
     },
     me: async () => me(),
     startPlay: async () => "mock-play",
-    async clearPlay() {
+    async clearPlay(_playId, seconds, asMember) {
+      if (asMember) mine = Math.min(mine ?? seconds, seconds);
       balance += 15;
       const boxes = [{ kind: "points" as const, points: 5 }];
       return { first: true, reward: { points: 10, boxes }, balance };
@@ -48,7 +65,25 @@ export function createMockRefreshApi(): RefreshApi {
       owned.push(item);
       return { item, price: 0, balance, owned };
     },
-    ranking: async () => ({ eventId: "mock", week: "2026W01", kind: "seconds", rows: [] }),
-    myRank: async () => ({ eventId: "mock", week: "2026W01", kind: "seconds" }),
+    ranking: async () => mockRanking(),
+    myRank: async () => mockMyRank(mine),
   };
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+function mockRanking(): Ranking {
+  const rows = RIVALS.map((rival, i) => ({ ...rival, rank: i + 1, achievedAt: 0 }));
+  return { ...WEEK, rows };
+}
+
+// 내 기록이 대역 사람들 사이 어디에 서는지(같은 값이면 먼저 있던 사람이 위)
+function mockMyRank(mine: number | undefined): MyRank {
+  if (mine === undefined) return WEEK;
+  const ahead = RIVALS.filter((rival) => rival.value <= mine).length;
+  const rank = ahead + 1;
+  const view: MyRank = { ...WEEK, value: mine, rank };
+  if (ahead > 0) view.above = { ...RIVALS[ahead - 1], rank: ahead };
+  if (ahead < RIVALS.length) view.below = { ...RIVALS[ahead], rank: rank + 1 };
+  return view;
 }

@@ -111,7 +111,7 @@ export class Wings implements Thing, Tappable {
       else if (player.p.angleTo(w.v) * S.R < 2.8 && Math.abs(altOffset) < 4.5) {
         player.giveWings(16);
         w.cool = 12;
-        hud.say("날개 — 칙 할 때마다 날갯짓합니다");
+        hud.say("날개가 생겼어요. 칙 할 때마다 퍼덕");
       }
       w.g.visible = w.cool <= 0;
       const bobPhase = time * 1.8 + w.dist;
