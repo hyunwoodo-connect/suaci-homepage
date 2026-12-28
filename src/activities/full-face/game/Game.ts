@@ -52,6 +52,7 @@ export class Game {
   private startedAt: number | null = null;
   private appliedCount = 0;
   private hasCleared = false;
+  private hasFinished = false;
   private stopped = false;
   private readonly onResize = () => this.layout();
 
@@ -93,6 +94,7 @@ export class Game {
       onHair: (id) => void this.wear(id),
       onLens: (hex) => this.putLens(hex),
       onShutter: () => this.shutter(),
+      isBusy: () => this.stage?.isPainting === true,
     });
     window.addEventListener("resize", this.onResize);
     this.layout();
@@ -110,8 +112,11 @@ export class Game {
     this.startedAt = null;
     this.appliedCount = 0;
     this.hasCleared = false;
+    this.hasFinished = false;
+    this.frame.tip.textContent = TIP;
     const stage = this.stage;
     if (stage) {
+      stage.rearm();
       stage.style = { hair: null, lens: null };
       stage.isLocked = false;
       stage.goTo("full");
@@ -196,6 +201,7 @@ export class Game {
   }
 
   private undo() {
+    if (this.stage?.isPainting) return;
     this.makeup?.undo();
     this.showVanity();
   }
@@ -237,6 +243,8 @@ export class Game {
     if (!stage) return;
     this.hasLens = hex !== null;
     this.sounds.play("pick");
+    // 쓰던 렌즈 종이는 비워서 메모리를 바로 돌려준다
+    if (stage.style.lens) stage.style.lens.canvas.width = 0;
     const lens = hex ? lensSheet(FACE, hex) : null;
     stage.style = { ...stage.style, lens };
     if (stage.preset !== "free") this.goTo("eyes");
@@ -246,7 +254,7 @@ export class Game {
   // 셔터: 일곱 가지를 발랐으면 사진을 찍고, 아니면 몇 가지 남았는지 알린다
   private shutter() {
     const { stage, makeup } = this;
-    if (!stage || !makeup || stage.isLocked) return;
+    if (!stage || !makeup || stage.isLocked || stage.isPainting) return;
     const left = GOAL - this.applied().length;
     if (left > 0) {
       this.frame.tip.textContent = `화장품 ${left}가지 더 발라요`;
@@ -362,8 +370,14 @@ export class Game {
       cursor: "pointer",
     });
     next.type = "button";
-    next.textContent = "선물 받으러 가기";
-    next.addEventListener("click", () => this.host.onFinished());
+    // 선물은 판마다 한 번이다. 계속 놀다가 다시 찍은 사진에서는 화장대로 돌아간다
+    const isFirst = !this.hasFinished;
+    next.textContent = isFirst ? "선물 받으러 가기" : "계속 꾸미기";
+    next.addEventListener("click", () => {
+      if (!isFirst) return this.keepPlaying();
+      this.hasFinished = true;
+      this.host.onFinished();
+    });
     if (REDUCED_MOTION) return;
     const frames = [
       { transform: "translateY(40px) rotate(4deg) scale(.9)", opacity: 0 },

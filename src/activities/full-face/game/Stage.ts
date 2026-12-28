@@ -144,6 +144,16 @@ export class Stage {
     this.isDirty = true;
   }
 
+  /** 지금 긋는 중인가 — 그동안은 화장대의 단추를 받지 않는다 */
+  get isPainting(): boolean {
+    return this.stroke !== null;
+  }
+
+  /** 새 판: 다음 첫 손길을 다시 알린다 */
+  rearm() {
+    this.hasTouched = false;
+  }
+
   /** 다시 그리게 한다 */
   refresh() {
     this.isDirty = true;
@@ -193,7 +203,7 @@ export class Stage {
     bind("pointerdown", this.down);
     bind("pointermove", this.move);
     bind("pointerup", this.up);
-    bind("pointercancel", this.up);
+    bind("pointercancel", this.cancel);
     bind("wheel", this.wheel, { passive: false });
     const resize = () => this.resize();
     window.addEventListener("resize", resize);
@@ -238,6 +248,8 @@ export class Stage {
         this.makeup.cancel();
         this.stroke = null;
         this.showLoupe(false);
+        this.isDirty = true;
+        this.on.onStroke();
       }
       this.startPinch();
       return;
@@ -268,7 +280,7 @@ export class Stage {
       return;
     }
     const stroke = this.stroke;
-    if (!stroke) return;
+    if (!stroke || this.isLocked) return;
     const dx = event.clientX - stroke.startX,
       dy = event.clientY - stroke.startY,
       travelled = Math.hypot(dx, dy);
@@ -296,6 +308,18 @@ export class Stage {
       this.makeup.tap(spot.x, spot.y);
     }
     this.makeup.end();
+    this.stroke = null;
+    this.showLoupe(false);
+    this.isDirty = true;
+    this.on.onStroke();
+  };
+
+  // 브라우저가 손가락을 거둬 갔다(손바닥·시스템 손짓): 하던 획은 물린다
+  private readonly cancel = (event: PointerEvent) => {
+    if (!this.fingers.delete(event.pointerId)) return;
+    if (this.fingers.size < 2) this.pinch = null;
+    if (!this.stroke) return;
+    this.makeup.cancel();
     this.stroke = null;
     this.showLoupe(false);
     this.isDirty = true;

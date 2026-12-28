@@ -88,6 +88,7 @@ export class Makeup {
   private readonly touch = sheet(HALF_W, HALF_H);
   private readonly before = sheet(LAYER_W, LAYER_H);
   private undoStack: Snapshot[] = [];
+  private readonly spare: Sheet[] = [];
   private last: { x: number; y: number } | null = null;
   private angle = 0;
   private width = 1;
@@ -252,6 +253,7 @@ export class Makeup {
     ctx.globalCompositeOperation = "source-over";
     this.amounts = snapshot.amounts;
     this.has = snapshot.has;
+    this.spare.push(snapshot.paper);
   }
 
   /** 민낯으로: 모든 층을 지우고 접시를 처음대로 */
@@ -259,6 +261,7 @@ export class Makeup {
     for (const name of LAYERS) this.layers[name].ctx.clearRect(0, 0, LAYER_W, LAYER_H);
     this.has = {};
     this.amounts = {};
+    for (const snapshot of this.undoStack) this.spare.push(snapshot.paper);
     this.undoStack = [];
     this.tool = "apply";
     this.sizeIndex = 1;
@@ -282,11 +285,15 @@ export class Makeup {
   }
 
   private remember() {
+    // 큰 종이를 획마다 새로 만들면 폰의 캔버스 메모리가 금방 찬다 — 쓰고 난 종이를 돌려 쓴다
     const layer = this.product.layer,
-      paper = sheet(LAYER_W, LAYER_H);
+      paper = this.spare.pop() ?? sheet(LAYER_W, LAYER_H);
+    paper.ctx.globalCompositeOperation = "copy";
     paper.ctx.drawImage(this.layers[layer].canvas, 0, 0);
     this.undoStack.push({ layer, paper, amounts: { ...this.amounts }, has: { ...this.has } });
-    if (this.undoStack.length > UNDO_DEPTH) this.undoStack.shift();
+    if (this.undoStack.length <= UNDO_DEPTH) return;
+    const oldest = this.undoStack.shift();
+    if (oldest) this.spare.push(oldest.paper);
   }
 
   // 제품 도장 하나. 같은 층에 반투명으로 얹으므로 먼저 바른 색과 얼굴 위에서 섞인다
@@ -360,7 +367,11 @@ export class Makeup {
 
   // 지우기는 지금 든 제품의 층만 건드린다
   private erase(x: number, y: number) {
-    const radius = ERASE_RADIUS * SCALE * this.size;
+    const radius = ERASE_RADIUS * SCALE * this.size,
+      id = this.product.id,
+      left = (this.amounts[id] ?? 0) - 1;
+    // 지운 만큼 바른 양도 준다(다 지우고도 '발랐다'로 남지 않게)
+    this.amounts[id] = Math.max(0, left);
     const spec: StampSpec = {
       layer: this.product.layer,
       zone: this.art.zones.any,

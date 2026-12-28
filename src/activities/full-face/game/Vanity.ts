@@ -28,6 +28,8 @@ export interface VanityEvents {
   onHair(id: string | null): void;
   onLens(hex: string | null): void;
   onShutter(): void;
+  /** 얼굴에 긋는 중인가 — 그동안은 제품·도구를 바꾸지 않는다 */
+  isBusy(): boolean;
 }
 
 /** 머리 모양: 헤어밴드(그대로) · 긴 생머리 · 앞머리 단발 · 웨이브 · 포니테일 */
@@ -357,6 +359,7 @@ export class Vanity {
   }
 
   private pick(id: ShelfId) {
+    if (this.on.isBusy()) return;
     this.picked = id;
     this.isMixing = false;
     if (id !== "hair" && id !== "lens") {
@@ -399,6 +402,7 @@ export class Vanity {
   private addTool(rail: HTMLElement, tool: Tool, label: string, html: string) {
     const button = this.addRound(rail, label, html);
     button.addEventListener("click", () => {
+      if (this.on.isBusy()) return;
       // 한 번 더 누르면 다시 바르기로
       this.makeup.tool = this.makeup.tool === tool ? "apply" : tool;
       this.show();
