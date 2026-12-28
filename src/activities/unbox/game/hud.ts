@@ -3,20 +3,23 @@ import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-import type { WordSpot } from "./layout";
 import { TIP } from "./words";
 
-// 이 게임의 글자(DOM): 위 판의 "뜯은 수 / 열 개"와 상자 곁에 잠깐 뜨는 한마디. 나가기·소리·시계·끝 화면은 공용 틀(frame)이 한다.
-// 끝 화면 위에 얹는 캔버스(top)도 여기서 만든다 — 꺼낸 물건이 끝 화면의 글과 함께 남는다
+// 이 게임의 글자(DOM): 위 판의 "뜯은 수 / 열 개"와 사람 머리 위에 잠깐 뜨는 한마디(혼잣말). 나가기·소리·시계·끝 화면은 공용 틀(frame)이 한다.
 
 /** 한마디가 떠 있는 시간(ms) */
 const WORD_MS = 1100;
 
+/** 한마디가 뜨는 자리: 가운데(px)와 넘지 않을 폭(px) */
+export interface WordSpot {
+  x: number;
+  y: number;
+  maxWidth: number;
+}
+
 /** 화면 표시 */
 export class Hud {
   readonly frame: GameFrame;
-  /** 끝 화면(공용 틀의 라임 판) 위에 얹힌 캔버스. 손길은 받지 않는다 */
-  readonly top: HTMLCanvasElement;
   private readonly tally: HTMLElement;
   private readonly word: HTMLElement;
   private wordMotion: Animation | null = null;
@@ -58,15 +61,6 @@ export class Hud {
       transform: "translate(-50%, -50%)",
       opacity: "0",
     });
-    // 끝 화면과 같은 층에 그 뒤로 붙인다 — 끝 화면보다는 위, 나가기·소리 단추보다는 아래
-    this.top = add(root, "canvas", {
-      position: "absolute",
-      inset: "0",
-      zIndex: "2",
-      width: "100%",
-      height: "100%",
-      pointerEvents: "none",
-    });
   }
 
   /** 뜯은 수. null 이면 목표 없이 노는 중 — 수만 보인다 */
@@ -103,7 +97,7 @@ export class Hud {
     this.wordMotion?.cancel();
   }
 
-  /** 눕힌 폰에서는 조작 안내가 상자를 가리므로 왼쪽 아래로 작게 비킨다. 한마디도 상자 옆 좁은 데에 들어가게 작아진다 */
+  /** 눕힌 폰에서는 조작 안내가 상자를 가리므로 왼쪽 아래로 작게 비킨다. 한마디도 작아진다 */
   stepAside(isLow: boolean) {
     const { tip } = this.frame;
     this.word.style.fontSize = isLow ? "15px" : "17px";

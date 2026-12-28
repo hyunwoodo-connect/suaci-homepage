@@ -5,7 +5,10 @@ import { pointAt } from "./path";
 import type { Round } from "./round";
 import { backTo, drag, HOLD, isShortOfSticker, lift, press, reachOf, startRound } from "./round";
 import { seeded } from "./seeded";
-import { FRAGILE_FROM, GOAL, LAND, LAST } from "./tapes";
+import { GOAL, LAND, LAST } from "./tapes";
+
+/** 아홉째 상자(0부터 센 차례) — 곧은 한 줄이 통째로 살살 구간이다 */
+const NINTH = 8;
 import { scribble, STEADY, traceBox } from "./testing/player";
 
 const SEEDS = [1, 7, 42, 1234, 99991];
@@ -498,12 +501,48 @@ describe("round — 살살 구간", () => {
 
   // 아홉째 상자를 살살 구간 바로 앞까지 빠르게 그어 놓는다(손은 누른 채)
   function atGentle(seed = 7) {
-    const round = roundAt(FRAGILE_FROM, seed),
+    const round = roundAt(NINTH, seed),
       zone = round.tape.gentle ?? { from: 0, to: 0 };
     press(round, 1, 0);
     const { at } = glide(round, zone.from, GENTLE_SPEED * 2, 0);
     return { round, zone, at };
   }
+
+  // 손이 늘 같은 빠르기로, 조금 앞을 겨누며 긋는다 — 모서리를 안쪽으로 질러 돈다(뜯긴 데가 손보다 앞서 뛴다)
+  function sweep(round: Round, speed: number, every = 0.016) {
+    const box = round.opened;
+    let at = 0;
+    if (round.finger !== null) lift(round, round.finger);
+    press(round, 1, at);
+    for (let guard = 0; guard < 4000 && round.knife && round.opened === box; guard += 1) {
+      const aim = pointAt(round.tape.line, round.cut + 20),
+        dx = aim.x - round.knife.x,
+        dy = aim.y - round.knife.y,
+        far = Math.hypot(dx, dy) || 1,
+        step = (speed * every) / far;
+      at += every;
+      drag(round, 1, dx * step, dy * step, at);
+    }
+  }
+
+  it("억울한 삐끗이 없다: 손이 한계 바로 아래(95%)로 가면 모서리를 질러 돌아도 삐끗하지 않는다", () => {
+    for (const seed of SEEDS)
+      // 살살 구간 안에서 직각으로 꺾이는 상자들(일곱째·여덟째)
+      for (const index of [6, 7]) {
+        const round = roundAt(index, seed);
+        sweep(round, GENTLE_SPEED * 0.95);
+        expect(round.slips).toBe(0);
+        expect(round.opened).toBe(index + 1);
+      }
+  });
+
+  it("모서리를 질러 돌아도 한계보다 빠른 손(130%)은 삐끗한다", () => {
+    for (const seed of SEEDS) {
+      const round = roundAt(6, seed);
+      sweep(round, GENTLE_SPEED * 1.3);
+      expect(round.slipCause).toBe("rush");
+    }
+  });
 
   it("구간 밖에서는 아무리 빨라도 삐끗하지 않는다", () => {
     for (const seed of SEEDS) {
@@ -517,7 +556,7 @@ describe("round — 살살 구간", () => {
     for (const seed of SEEDS) {
       const { round, zone, at } = atGentle(seed);
       glide(round, zone.to, GENTLE_SPEED * 0.7, at);
-      const isPast = round.opened > FRAGILE_FROM || round.cut >= zone.to - 0.01;
+      const isPast = round.opened > NINTH || round.cut >= zone.to - 0.01;
       expect(round.slips).toBe(0);
       expect(isPast).toBe(true);
     }

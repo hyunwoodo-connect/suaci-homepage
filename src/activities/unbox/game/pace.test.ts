@@ -44,9 +44,9 @@ describe("unbox pace — 한 판의 길이(폰 390×844)", () => {
     expect(expert * 2).toBeLessThan(clumsy);
   });
 
-  it("잘하는 손도 24초는 긋는다(45초는 안 넘는다)", () => {
+  it("잘하는 손도 27초는 긋는다(45초는 안 넘는다)", () => {
     for (const seconds of secondsOf(EXPERT)) {
-      expect(seconds).toBeGreaterThan(24);
+      expect(seconds).toBeGreaterThan(27);
       expect(seconds).toBeLessThan(45);
     }
   });
@@ -55,7 +55,7 @@ describe("unbox pace — 한 판의 길이(폰 390×844)", () => {
     for (const seconds of secondsOf(steady(420))) expect(seconds).toBeGreaterThan(22);
   });
 
-  it("살살 구간을 모르고 제 빠르기로 긋는 빠른 손은 아홉째 상자에서 삐끗한다", () => {
+  it("살살 구간을 모르고 제 빠르기로 긋는 빠른 손은 구간이 처음 나오는 여섯째 상자에서 삐끗한다", () => {
     const round = startRound(7),
       hand = heedless(steady(420));
     let slipped = false;

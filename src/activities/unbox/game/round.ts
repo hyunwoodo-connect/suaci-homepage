@@ -189,7 +189,7 @@ export function drag(round: Round, finger: number, dx: number, dy: number, at?: 
     gap = isOff ? 0 : near.gap / reach;
     isEnd = round.cut >= line.total - END_SLACK;
   }
-  round.haste = hasteOf(round, before, at);
+  round.haste = hasteOf(round, before, far, at);
   // 끝 고리에 닿았어도 빠르기부터 본다 — 마지막 "살살" 구간을 휙 그어 뜯지 못한다
   if (round.haste > 1) return slip(round, spot, "rush");
   if (isEnd) return open(round);
@@ -197,8 +197,10 @@ export function drag(round: Round, finger: number, dx: number, dy: number, at?: 
   return gap > CLOSE || round.haste > HASTY ? "close" : "cut";
 }
 
-// "살살" 구간에서 칼의 빠르기(한계의 몇 배인가). before 는 이번 손길 전에 뜯겨 있던 데. 구간 밖이면 0
-function hasteOf(round: Round, before: number, at: number | undefined): number {
+// "살살" 구간에서 칼의 빠르기(한계의 몇 배인가). before 는 이번 손길 전에 뜯겨 있던 데, far 는 이번에 손이 움직인 길이. 구간 밖이면 0.
+// 뜯긴 길이가 아니라 손이 간 길이까지만 센다 — 모서리를 안쪽으로 돌면 뜯긴 데가 손보다 앞서 뛰는데, 그것을 빠른 손으로 치면 억울하다.
+// 그래서 손이 한계보다 느리면 어디서든 삐끗하지 않는다
+function hasteOf(round: Round, before: number, far: number, at: number | undefined): number {
   const { gentle } = round.tape,
     last = round.movedAt;
   if (at === undefined) return 0;
@@ -209,10 +211,12 @@ function hasteOf(round: Round, before: number, at: number | undefined): number {
   }
   const entered = Math.max(before, gentle.from),
     reached = Math.min(round.cut, gentle.to),
+    torn = Math.min(reached - entered, far),
     // 언제 눌렀는지 모르는 첫 손길은 봐준다 — 거기서부터 잰다
-    from: Stride = { at: last ?? at, along: last === null ? reached : entered };
-  if (round.strides.length === 0) round.strides = [from];
-  round.strides = stride(round.strides, at, reached);
+    gained = last === null ? 0 : torn;
+  if (round.strides.length === 0) round.strides = [{ at: last ?? at, along: 0 }];
+  const tail = round.strides[round.strides.length - 1];
+  round.strides = stride(round.strides, at, tail.along + gained);
   return speedOf(round.strides) / GENTLE_SPEED;
 }
 

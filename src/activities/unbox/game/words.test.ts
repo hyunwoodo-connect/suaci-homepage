@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { FRAGILE_FROM, GOAL, LAST, THIN_FROM } from "./tapes";
+import { FRAGILE_FROM, GOAL, LAST } from "./tapes";
 import { boxWord, OPENING, punchline, slipWord } from "./words";
 
 describe("words", () => {
@@ -9,9 +9,9 @@ describe("words", () => {
       expect(slipWord(count)).not.toBe(slipWord(count + 1));
   });
 
-  it("상자의 한마디는 판이 바뀌는 세 상자에서만", () => {
+  it("상자의 한마디는 판이 바뀌는 두 상자에서만", () => {
     const spoken = Array.from({ length: GOAL }, (_, i) => i).filter((i) => boxWord(i) !== null);
-    expect(spoken).toEqual([THIN_FROM, FRAGILE_FROM, LAST]);
+    expect(spoken).toEqual([FRAGILE_FROM, LAST]);
   });
 
   it("첫 상자 위의 한마디는 목표의 수(열 개)를 말한다", () => {

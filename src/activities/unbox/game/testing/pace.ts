@@ -1,5 +1,4 @@
 import { GENTLE_SPEED } from "../gentle";
-import { layOut } from "../layout";
 import type { Point } from "../path";
 import { pointAt } from "../path";
 import type { Round } from "../round";
@@ -105,6 +104,8 @@ export function heedless(hand: Pacer): Pacer {
   return { ...hand, gentle: Infinity };
 }
 
+/** 390 폭 폰에서 상자 칸 하나의 크기(px) — 상자 윗면(300칸)이 362px 쯤으로 보인다 */
+const PHONE_SCALE = 362 / 300;
 const TICK = 0.008;
 /** "살살" 구간에 이만큼(상자 칸) 못 미친 데서부터 손이 느려진다 — 빗금을 보고 미리 줄인다 */
 const BRAKE = 12;
@@ -115,7 +116,7 @@ const GIVE_UP = 600;
 export function playRound(seed: number, hand: Pacer, handSeed = 1): Pace {
   const round = startRound(seed),
     random = seeded(handSeed),
-    { scale } = layOut(390, 844),
+    scale = PHONE_SCALE,
     boxes: number[] = [];
   let seconds = 0,
     boxFrom = 0;
@@ -132,7 +133,7 @@ export function playRound(seed: number, hand: Pacer, handSeed = 1): Pace {
 
 /** 한 번 대고 긋는다(폰 390×844, 손의 씨앗 1). 그은 뒤 그 판의 마지막 일(삐끗했으면 "slip")을 돌려준다 */
 export function strokeOnce(round: Round, hand: Pacer): "slip" | "moved" {
-  const { scale } = layOut(390, 844),
+  const scale = PHONE_SCALE,
     before = round.slips;
   stroke(round, hand, seeded(1), scale);
   return round.slips > before ? "slip" : "moved";

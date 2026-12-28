@@ -156,11 +156,11 @@ describe("tapes", () => {
     }
   });
 
-  it("살살 구간은 아홉째부터: 아홉째는 곧은 한 줄만, 마지막은 둘째 스티커 너머에서 끝까지", () => {
+  it("살살 구간은 여섯째부터: 아홉째는 곧은 한 줄이 통째로, 마지막은 둘째 스티커 너머에서 끝까지", () => {
     for (const seed of SEEDS) {
       for (const index of BOXES.slice(0, FRAGILE_FROM))
         expect(layTape(index, seed).gentle).toBeNull();
-      const ninth = layTape(FRAGILE_FROM, seed),
+      const ninth = layTape(8, seed),
         last = layTape(LAST, seed),
         zone = ninth.gentle ?? { from: 0, to: 0 };
       expect(ninth.line.marks).toContain(zone.from);
@@ -170,7 +170,7 @@ describe("tapes", () => {
   });
 
   it("공정: 살살 구간의 길이는 어느 판이든 같다", () => {
-    for (const index of [FRAGILE_FROM, LAST]) {
+    for (const index of BOXES.slice(FRAGILE_FROM)) {
       const lengths = SEEDS.map((seed) => {
         const { gentle } = layTape(index, seed);
         return (gentle?.to ?? 0) - (gentle?.from ?? 0);

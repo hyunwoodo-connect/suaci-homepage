@@ -1,4 +1,4 @@
-import { FRAGILE_FROM, GOAL, LAST, THIN_FROM } from "./tapes";
+import { FRAGILE_FROM, GOAL, LAST } from "./tapes";
 
 // 게임 안의 말. 택배 뜯다가 혼잣말로 나올 법한 짧은 말만 쓴다
 
@@ -26,7 +26,6 @@ export function slipWord(count: number): string {
 
 /** 새 상자가 놓일 때의 한마디(index: 그 상자의 차례, 0부터). 판이 바뀌는 상자에서만 말한다 */
 export function boxWord(index: number): string | null {
-  if (index === THIN_FROM) return "이건 테이프가 왜 이렇게 얇아";
   if (index === FRAGILE_FROM) return "빗금은 유리야, 거긴 살살";
   if (index === LAST) return "마지막은 파손주의네, 손 떼고 넘자";
   return null;
