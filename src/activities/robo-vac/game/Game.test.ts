@@ -158,6 +158,20 @@ describe("게임과 틀의 약속", () => {
     expect(host.onFinished).not.toHaveBeenCalled();
   });
 
+  it("남은 먼지가 다섯 개부터는 남은 수를 크게 센다 — 깨면 내린다", () => {
+    const hand = skilled();
+    const big = () => [...parent.querySelectorAll("p")].find((p) => p.style.fontSize === "76px");
+    for (let k = 0; k < 60 * 120 && runOf().eaten < 46; k += 1) {
+      const dir = hand(runOf(), now);
+      if (dir) swipe(dir);
+      frame();
+    }
+    expect(big()?.textContent).toBe("4");
+    expect(big()?.style.opacity).toBe("1");
+    playToClear();
+    expect(big()?.style.opacity).toBe("0");
+  });
+
   it("한 번 더 하면 처음으로 돌아가고, 다시 밀 때 판이 또 시작된다", () => {
     swipe("right");
     playToClear();

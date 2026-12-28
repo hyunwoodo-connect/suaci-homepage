@@ -1,6 +1,6 @@
 import type { Layout } from "./layout";
 import type { Dir } from "./room";
-import { gap, isOpen, opposite, stepFrom } from "./room";
+import { DIRS, gap, isOpen, opposite, stepFrom } from "./room";
 import {
   BONK_MS,
   FIRST_BONK_MS,
@@ -24,8 +24,14 @@ export type RunEvent =
   | { type: "go"; dir: Dir }
   | { type: "eat"; cell: number; eaten: number }
   | { type: "bonk"; cell: number; dir: Dir }
+  /** 첫 벽: 박지 않고 그 앞에 서서 기다린다 */
+  | { type: "wall"; cell: number; dir: Dir }
   | { type: "sock"; cell: number }
   | { type: "wave"; wave: number }
+  /** 민 쪽으로 끝내 길이 열리지 않아, 예약해 둔 손짓을 버렸다 */
+  | { type: "drop"; dir: Dir }
+  /** 지나친 칸으로 뒷걸음친다(거기서 dir 쪽으로 꺾는다) */
+  | { type: "back"; dir: Dir }
   | { type: "clear" };
 
 /** 돌고 있는 한 판 */
@@ -60,6 +66,10 @@ export interface Run {
   eaten: number;
   bonks: number;
   socksEaten: number;
+  /** 마지막으로 뒷걸음쳐 돌아간 칸(없으면 null) — 같은 칸으로 두 번 끌려가지 않는다 */
+  backedTo: number | null;
+  /** 벽을 한 번 만나 봤다 — 첫 묶음의 첫 벽은 벌이 없다 */
+  hasMetWall: boolean;
   isCleared: boolean;
 }
 
@@ -83,6 +93,8 @@ export function newRun(layout: Layout, isEndless = false): Run {
     eaten: 0,
     bonks: 0,
     socksEaten: 0,
+    backedTo: null,
+    hasMetWall: false,
     isCleared: false,
   };
 }
@@ -97,6 +109,25 @@ export function comingDust(run: Run): readonly number[] {
   if (run.isCleared || run.dust.size > PREVIEW_AT) return [];
   const next = nextWave(run);
   return next === null ? [] : run.layout.waves[next];
+}
+
+/** 서 있는 자리에서 밀 만한 쪽(손짓 귀띔이 가리킨다): 먼지가 줄지어 보이는 쪽, 없으면 열려 있는 쪽 */
+export function wayOut(run: Run): Dir | null {
+  const open = DIRS.filter((dir) => {
+    const next = stepFrom(run.at, dir);
+    return isOpen(run.layout.room, next);
+  });
+  return open.find((dir) => seesDust(run, dir)) ?? open[0] ?? null;
+}
+
+// 선 칸에서 dir 쪽으로 막히기 전까지(가구·벽·양말) 먼지가 있나
+function seesDust(run: Run, dir: Dir): boolean {
+  let cell = stepFrom(run.at, dir);
+  while (isOpen(run.layout.room, cell) && !run.socks.has(cell)) {
+    if (run.dust.has(cell)) return true;
+    cell = stepFrom(cell, dir);
+  }
+  return false;
 }
 
 /** 그쪽으로 밀었다 */
@@ -118,6 +149,10 @@ export function turn(run: Run, dir: Dir): RunEvent[] {
     return events;
   }
   if (run.progress > LATE_TURN) {
+    if (dir !== opposite(run.dir) && isJustPassed(run, dir)) {
+      backUp(run, dir, events);
+      return events;
+    }
     // 민 쪽은 다음 칸 한가운데에서 꺾인다(뒤로 돌기도) — 벽 앞 먼지를 먹고 돌아 나올 수 있다
     queue(run, dir);
     return events;
@@ -140,6 +175,32 @@ export function turn(run: Run, dir: Dir): RunEvent[] {
   run.queued = null;
   events.push({ type: "go", dir });
   return events;
+}
+
+// 방금 지난 칸에서 꺾었어야 했나: 그 칸에서 민 쪽 바로 옆에 먼지가 있고, 가던 앞과 그 옆에는 없다(앞에 먹을 것이 있으면 가던 길이 맞다)
+function isJustPassed(run: Run, dir: Dir): boolean {
+  // 방금 그 칸으로 뒷걸음쳤는데 또 지나쳐 민다면, 정말 다음 칸에서 꺾으려는 것이다
+  if (run.dir === null || run.backedTo === run.at) return false;
+  const beside = stepFrom(run.at, dir),
+    ahead = stepFrom(run.at, run.dir);
+  if (beside === null || !run.dust.has(beside)) return false;
+  if (ahead === null) return true;
+  const besideAhead = stepFrom(ahead, dir);
+  return !run.dust.has(ahead) && !(besideAhead !== null && run.dust.has(besideAhead));
+}
+
+// 한 박자 늦게 밀었다: 지나친 만큼 뒷걸음쳐 그 칸에서 꺾는다(늦은 만큼 시간은 든다)
+function backUp(run: Run, dir: Dir, events: RunEvent[]) {
+  if (run.dir === null) return;
+  const ahead = stepFrom(run.at, run.dir);
+  if (ahead === null) return;
+  const back = opposite(run.dir);
+  run.backedTo = run.at;
+  run.at = ahead;
+  run.progress = 1 - run.progress;
+  run.dir = back;
+  queue(run, dir);
+  events.push({ type: "back", dir });
 }
 
 function queue(run: Run, dir: Dir) {
@@ -206,11 +267,17 @@ function head(run: Run, dir: Dir, events: RunEvent[]) {
   events.push({ type: "go", dir });
 }
 
-// 박았다: 멈칫한다
+// 박았다: 멈칫한다. 첫 묶음에서 처음 만난 벽만은 박지 않고 그 앞에 선다 — 벽이 무엇인지 알기 전에는 벌이 없다
 function thud(run: Run, dir: Dir, events: RunEvent[]) {
   run.facing = dir;
   run.dir = null;
   run.progress = 0;
+  const isFirstWall = run.wave === 0 && !run.isEndless && !run.hasMetWall;
+  run.hasMetWall = true;
+  if (isFirstWall) {
+    events.push({ type: "wall", cell: run.at, dir });
+    return;
+  }
   run.stunMs = run.wave === 0 && !run.isEndless ? FIRST_BONK_MS : BONK_MS;
   run.bonks += 1;
   events.push({ type: "bonk", cell: run.at, dir });
@@ -229,10 +296,11 @@ function arrive(run: Run, events: RunEvent[]) {
     events.push({ type: "sock", cell: run.at });
     return;
   }
-  const wanted = pickWay(run, heading);
+  const wanted = pickWay(run, heading, events);
   const next = stepFrom(run.at, wanted);
   if (!isOpen(run.layout.room, next)) {
     // 벽 앞에 닿았다: 바로 박지 않고 한 박자 기다려 준다
+    if (run.queued !== null) events.push({ type: "drop", dir: run.queued });
     run.queued = null;
     run.facing = wanted;
     run.dir = null;
@@ -245,7 +313,7 @@ function arrive(run: Run, events: RunEvent[]) {
 }
 
 // 이 칸에서 갈 쪽: 민 쪽이 열려 있으면 그리로 꺾는다. 막혀 있으면 가던 대로 가면서 몇 칸은 더 기다려 준다
-function pickWay(run: Run, heading: Dir): Dir {
+function pickWay(run: Run, heading: Dir, events: RunEvent[]): Dir {
   const { queued } = run;
   if (queued === null) return heading;
   const side = stepFrom(run.at, queued);
@@ -254,12 +322,16 @@ function pickWay(run: Run, heading: Dir): Dir {
     return queued;
   }
   run.patience -= 1;
-  if (run.patience <= 0) run.queued = null;
+  if (run.patience <= 0) {
+    run.queued = null;
+    events.push({ type: "drop", dir: queued });
+  }
   return heading;
 }
 
 function eat(run: Run, events: RunEvent[]) {
   run.eaten += 1;
+  run.backedTo = null;
   events.push({ type: "eat", cell: run.at, eaten: run.eaten });
   if (run.dust.size > 0) return;
   if (!run.isEndless && run.eaten >= GOAL) {

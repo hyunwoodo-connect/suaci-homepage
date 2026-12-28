@@ -1,6 +1,6 @@
 import type { Room } from "./room";
 import { buildRoom, COLS, DIRS, distancesFrom, PLAN_COUNT, ROWS, stepFrom, xOf, yOf } from "./room";
-import { SOCKS_AT, SPEEDS, WAVE_SIZE, WAVES } from "./rules";
+import { PAR_CELLS, SOCKS_AT, SPEEDS, TRAILS, WAVE_SIZE, WAVES } from "./rules";
 import { seeded } from "./seeded";
 
 // 한 판의 배치: 방 하나, 먼지 다섯 묶음, 양말. 판마다 다르지만 "가장 잘 돌았을 때 걸리는 시간"은 늘 같게 맞춘다 —
@@ -17,8 +17,18 @@ export interface Layout {
   parMs: number;
 }
 
-/** 묶음이 끝날 때마다 맞추려는 "가장 빠른 시간"(ms, 처음부터 쌓은 값) */
-export const PAR_MARKS: readonly number[] = [5667, 16600, 26600, 36100, 44000];
+/** 묶음이 끝날 때마다 맞추려는 "가장 빠른 시간"(ms, 처음부터 쌓은 값) — 묶음의 길(PAR_CELLS)을 그 묶음의 빠르기로 간 시간 */
+export const PAR_MARKS: readonly number[] = parMarks();
+
+function parMarks(): number[] {
+  const marks: number[] = [];
+  let soFar = 0;
+  PAR_CELLS.forEach((cells, wave) => {
+    soFar += (cells * 1000) / SPEEDS[wave];
+    marks.push(soFar);
+  });
+  return marks;
+}
 /** 판마다 가장 빠른 시간이 이만큼(ms)보다 더 벌어지지 않는다 — layout.test 가 지킨다 */
 export const PAR_SPREAD_MS = 400;
 /** 묶음마다 깔아 보는 후보의 수 */
@@ -110,10 +120,66 @@ function draft(
   const taken = new Set<number>([...before, ...avoid]);
   const open = openCells(room).filter((cell) => !taken.has(cell));
   shuffle(open, random);
-  const dust = open.slice(0, WAVE_SIZE);
+  const dust = layTrails(open, TRAILS[wave] ?? [], random);
   const socks = dropSocks(room, random, SOCKS_AT[wave] ?? 0, dust, before, avoid);
   const blocked = new Set<number>([...avoid, ...socks]);
   return { dust, socks, ends: sweepEnds(room, ends, dust, blocked, SPEEDS[wave]) };
+}
+
+// 먼지를 두세 개씩 줄지어 놓는다: 빈 칸에서 시작해 한쪽으로 곧게. 줄이 다 안 놓이면 남은 수는 낱개로 채운다
+function layTrails(
+  open: readonly number[],
+  lengths: readonly number[],
+  random: () => number,
+): number[] {
+  const free = new Set(open);
+  const dust: number[] = [];
+  for (const length of lengths) {
+    const trail = findTrail(open, free, length, random);
+    for (const cell of trail) {
+      free.delete(cell);
+      dust.push(cell);
+    }
+  }
+  for (const cell of open) {
+    if (dust.length >= WAVE_SIZE) break;
+    if (free.delete(cell)) dust.push(cell);
+  }
+  return dust;
+}
+
+function findTrail(
+  open: readonly number[],
+  free: ReadonlySet<number>,
+  length: number,
+  random: () => number,
+): number[] {
+  const turnBy = random() * DIRS.length,
+    first = Math.floor(turnBy);
+  for (const head of open) {
+    for (let k = 0; k < DIRS.length; k += 1) {
+      const dir = DIRS[(first + k) % DIRS.length],
+        trail = lineFrom(head, dir, length, free);
+      if (trail.length === length) return trail;
+    }
+  }
+  return [];
+}
+
+// head 에서 dir 쪽으로 빈 칸이 이어지는 만큼(길어야 length 칸)
+function lineFrom(
+  head: number,
+  dir: (typeof DIRS)[number],
+  length: number,
+  free: ReadonlySet<number>,
+): number[] {
+  const trail: number[] = [];
+  let cell: number | null = head;
+  while (cell !== null && free.has(cell) && trail.length < length) {
+    trail.push(cell);
+    cell = stepFrom(cell, dir);
+  }
+  return trail;
 }
 
 function openCells(room: Room): number[] {

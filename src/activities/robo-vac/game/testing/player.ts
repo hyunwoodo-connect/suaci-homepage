@@ -39,6 +39,8 @@ function decisionCell(run: Run): number {
 /** 그 칸에서 가장 가까운 먼지로 가는 쪽(양말은 돌아간다). 그 칸에 먼지가 있으면 그다음 먼지로 */
 export function towardDust(run: Run, from: number): Dir | null {
   const avoid = new Set([...run.socks, ...run.falling]);
+  // 떨어지려는 양말 자리에 서 있을 수 있다(청소기가 비켜야 놓인다) — 선 칸은 막힌 칸이 아니다
+  avoid.delete(from);
   const far = distancesFrom(run.layout.room, from, avoid);
   let target = -1;
   for (const cell of run.dust) {
@@ -75,6 +77,14 @@ export function skilled(): Hand {
 
 /** 서툰 손: 볼 것은 다 보지만 손이 lagMs 쯤 늦다(들쭉날쭉) — 빨라질수록 지나치고, 가끔 박는다 */
 export function clumsy(lagMs: number, random: () => number): Hand {
+  return sloppy(lagMs, 0, random);
+}
+
+/**
+ * 늦고 가끔 틀리는 손: lagMs 쯤 늦고(들쭉날쭉), 민 것 가운데 slipRate 만큼은 엉뚱한 쪽으로 나간다.
+ * 틀린 것은 그다음에 보고 고쳐 민다(그것도 늦게)
+ */
+export function sloppy(lagMs: number, slipRate: number, random: () => number): Hand {
   let pending: { dir: Dir; dueMs: number } | null = null;
   return (run, ms) => {
     if (pending !== null) {
@@ -83,16 +93,39 @@ export function clumsy(lagMs: number, random: () => number): Hand {
       pending = null;
       return dir;
     }
-    if (run.stunMs > 0 || run.queued !== null) return null;
+    // 멈칫하는 동안에도 다음에 갈 쪽을 민다(풀리자마자 간다) — 사람 손도 멈칫을 기다리지 않는다
+    if (run.queued !== null) return null;
     const isEarly = run.dir !== null && run.progress <= LATE_TURN;
     if (isEarly) return null;
     const from = decisionCell(run),
       want = towardDust(run, from);
     if (want === null || want === run.dir) return null;
-    const lag = lagMs * (0.4 + random());
-    pending = { dir: want, dueMs: ms + lag };
+    const lag = lagMs * (0.4 + random()),
+      isSlip = slipRate > 0 && random() < slipRate,
+      dir = isSlip ? otherThan(want, random) : want;
+    pending = { dir, dueMs: ms + lag };
     return null;
   };
+}
+
+/** 판정용 늦는 손이 늦는 정도(ms)와 잘못 미는 비율 */
+const JUDGED_LAG_MS = 450;
+const JUDGED_SLIP = 0.1;
+
+/**
+ * 판정용 늦는 손: "0.3초 늦고 열 번에 한 번 잘못 미는" 사람을 대신한다(디렉터가 화면에서 재는 손).
+ * 화면을 눈으로 읽고 미는 손은 판정만 도는 이 손보다 더 늦게 닿는다 — 같은 규칙에서 재 보면 화면의 0.3초 손과
+ * 여기의 0.45초 손이 같은 기록을 냈다. 그래서 0.45초로 둔다
+ */
+export function judged(random: () => number): Hand {
+  return sloppy(JUDGED_LAG_MS, JUDGED_SLIP, random);
+}
+
+// want 가 아닌 세 쪽 가운데 하나
+function otherThan(want: Dir, random: () => number): Dir {
+  const others = DIRS.filter((dir) => dir !== want),
+    roll = random() * others.length;
+  return others[Math.floor(roll)];
 }
 
 /** 보지 않고 미는 손: everyMs 마다 pick 이 고른 쪽으로 */

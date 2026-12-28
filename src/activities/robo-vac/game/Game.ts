@@ -14,7 +14,7 @@ import { Painter } from "./paint";
 import type { Dir } from "./room";
 import { stride, xOf, yOf } from "./room";
 import type { Run, RunEvent } from "./run";
-import { advance, newRun, turn } from "./run";
+import { advance, newRun, turn, wayOut } from "./run";
 
 // 청소는 얘가 해요: 청소기는 혼자 가고, 손은 방향만 꺾는다. 판정은 run, 그리기는 paint, 여기는 둘을 잇고 틀에 알린다
 
@@ -25,6 +25,8 @@ type Phase = "ready" | "play" | "home";
 const MAX_FRAME_MS = 100;
 /** 그려지는 청소기가 판정의 자리를 따라붙는 빠르기(1/초) — 꺾는 순간이 튀지 않는다 */
 const GLIDE = 38;
+/** 배우는 동안 이만큼(초) 서 있으면 어디로 밀지 귀띔한다 — 바로 미는 손에게는 뜨지 않는다 */
+const HINT_AFTER = 0.7;
 /** 박았을 때·양말을 먹었을 때 화면이 흔들리는 세기(px) */
 const BONK_SHAKE = 4;
 const SOCK_SHAKE = 6;
@@ -55,6 +57,8 @@ export class Game {
   private robotY = 0;
   private time = 0;
   private waveAge = 0;
+  /** 판이 도는 동안 청소기가 서 있은 시간(초) */
+  private stoodFor = 0;
   private raf = 0;
   private last = 0;
   private stopped = false;
@@ -150,6 +154,8 @@ export class Game {
     // 눕힌 화면에서는 방도 누워 있다 — 화면에서 민 쪽을 방의 쪽으로 바꾼다
     const inRoom = turned(dir, this.painter.isTurned),
       events = turn(this.run, inRoom);
+    // 민 쪽은 그 순간 화살표로 답한다: 예약됐으면 꺾일 때까지 떠 있다
+    this.fx.aimAt(inRoom, this.run.queued === inRoom);
     this.react(events);
   }
 
@@ -173,6 +179,7 @@ export class Game {
       this.hud.frame.setClock(seconds);
     }
     if (this.phase === "home") this.goHome(dt);
+    this.stoodFor = this.phase === "play" && this.run.dir === null ? this.stoodFor + dt : 0;
     this.fx.step(dt);
     this.glide(dt);
     this.painter.draw({
@@ -182,10 +189,18 @@ export class Game {
       time: this.time,
       waveAge: this.waveAge,
       isWaiting: this.phase === "ready",
+      hint: this.hint(),
       sleep: this.homing?.sleep() ?? 0,
       fx: this.fx,
     });
   };
+
+  // 귀띔할 쪽: 첫 묶음에서 멈칫도 없이 한참 서 있을 때만
+  private hint(): Dir | null {
+    const { run } = this,
+      isLearning = run.wave === 0 && !run.isEndless && run.stunMs === 0;
+    return isLearning && this.stoodFor >= HINT_AFTER ? wayOut(run) : null;
+  }
 
   // 판정에서 일어난 일을 화면으로
   private react(events: RunEvent[]) {
@@ -194,8 +209,12 @@ export class Game {
         this.fx.pop(event.cell);
         this.hud.setCount(event.eaten, !this.run.isEndless);
       }
+      if (event.type === "go") this.fx.settle(event.dir, "taken");
+      if (event.type === "drop") this.fx.settle(event.dir, "dropped");
       if (event.type === "bonk") this.thud("쿵", BONK_SHAKE);
       if (event.type === "sock") this.thud("켁", SOCK_SHAKE);
+      // 벽이 답했다 — 화살표는 내린다(다시 밀어야 간다)
+      if (event.type === "bonk" || event.type === "wall") this.fx.aim = null;
       if (event.type === "wave") {
         this.waveAge = 0;
         this.hud.say(WAVE_LINES[event.wave]);
@@ -221,6 +240,8 @@ export class Game {
     this.bestBefore = this.host.best();
     this.hud.frame.setClock(this.record);
     this.hud.hush();
+    this.fx.aim = null;
+    if (!REDUCED_MOTION) this.fx.shine();
     this.homing = new Homing(this.run.layout.room, this.run.at);
     this.phase = "home";
     this.host.onClear({ seconds: this.record });
