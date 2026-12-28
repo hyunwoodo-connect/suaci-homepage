@@ -59,7 +59,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     flexDirection: isWide ? "row" : "column",
     alignItems: "center",
     justifyContent: "center",
-    gap: isWide ? "28px" : "18px",
+    gap: isWide ? "28px" : "14px",
     padding: isWide
       ? "16px calc(72px + env(safe-area-inset-right)) 16px calc(72px + env(safe-area-inset-left))"
       : "calc(64px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom))",
@@ -71,7 +71,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
   const print = add(card, "div", {
     position: "relative",
     flex: "none",
-    width: isWide ? "min(30vw, 54vh, 300px)" : "min(68vw, 40vh, 320px)",
+    width: isWide ? "min(30vw, 54vh, 300px)" : "min(68vw, 34vh, 320px)",
     padding: "10px 10px 46px",
     background: "#fff",
     boxShadow: "0 14px 36px rgba(11,92,53,.28)",

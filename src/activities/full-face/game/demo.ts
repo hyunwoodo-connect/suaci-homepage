@@ -89,7 +89,10 @@ export function showDemo(parent: HTMLElement, path: readonly Spot[], trail?: Tra
 }
 
 /** 시연 꼬리선의 굵기(px) */
-const TAIL_WIDE = 7;
+const TAIL_WIDE = 5;
+/** 꼬리선의 색과 테 */
+const TAIL_COLOR = "#ffffff",
+  TAIL_EDGE = "rgba(11, 92, 53, 0.7)";
 
 /* ─── 내부 ─────────────────────────── */
 
@@ -100,7 +103,10 @@ function paint(ctx: CanvasRenderingContext2D, path: readonly Spot[], share: numb
     whole = Math.floor(last),
     part = last - whole;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = trail.color;
+  // 살색 줄은 얼굴의 금처럼 보였다 — 흰 줄에 어두운 테를 둘러 안내선으로 읽히게 한다
+  ctx.strokeStyle = TAIL_COLOR;
+  ctx.shadowColor = TAIL_EDGE;
+  ctx.shadowBlur = 3;
   // 면으로 칠하지 않는다 — 가는 꼬리선만 남긴다(쿠션처럼 넓은 붓은 얼굴 밖까지 덮었다)
   ctx.lineWidth = Math.min(trail.width, TAIL_WIDE);
   ctx.globalAlpha = 0.85;
