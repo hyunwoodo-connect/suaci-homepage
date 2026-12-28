@@ -25,12 +25,19 @@ export interface CardSpec {
   /** 눕힌 폰인가(사진과 글을 옆으로 놓는다) */
   isWide: boolean;
   onAction(): void;
+  /** 다시 화장하기를 눌렀다(새 손님) */
+  onRetry(): void;
   /** ms 뒤에 한 번 부른다(판이 치워지면 같이 취소된다) */
   later(ms: number, run: () => void): void;
 }
 
-/** 점수가 찍히고도 이만큼(ms)은 단추를 잠가 둔다: 셔터를 연타하던 손이 점수 카드를 그냥 넘기지 않게 */
-const LOCK_AFTER_SCORE_MS = 1500;
+/** 카드가 뜨고 적어도 이만큼(ms)은 단추를 잠가 둔다: 셔터를 연타하던 손이 점수 카드를 그냥 넘기지 않게 */
+const LOCK_MS = 900;
+/** 연출을 다 보여 주고 단추를 열기까지(ms) */
+const AFTER_SHOW_MS = 250;
+/** 사진 귀퉁이의 딱지 */
+const BARE_TAG = "민낯",
+  MADE_TAG = "풀메";
 /** 점수 도장이 찍히는 데 드는 시간(ms) */
 const STAMP_MS = 380;
 /** 민낯을 보여 주다 화장한 얼굴로 넘어가기까지, 그리고 넘어가는 데 드는 시간(ms) */
@@ -91,6 +98,19 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     color: INK,
   });
   stamp.textContent = `${spec.score}점`;
+  const tag = add(print, "span", {
+    position: "absolute",
+    top: "18px",
+    left: "18px",
+    padding: "3px 10px",
+    borderRadius: "999px",
+    background: INK,
+    color: LIME,
+    fontSize: "13px",
+    fontWeight: "800",
+    pointerEvents: "none",
+  });
+  tag.textContent = REDUCED_MOTION ? MADE_TAG : BARE_TAG;
   const side = add(card, "div", {
     display: "flex",
     flexDirection: "column",
@@ -150,50 +170,97 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     wordBreak: "keep-all",
   });
   note.textContent = `${reason}${onTime}${record}`;
-  const next = add(side, "button", {
-    minWidth: "180px",
+  // 엄지 자리에 단추 둘: 다시 하기와 선물(또는 계속 꾸미기)
+  const buttons = add(side, "div", { display: "flex", justifyContent: "center", gap: "8px" });
+  const pill = {
     minHeight: "48px",
-    padding: "14px 26px",
-    border: "0",
+    padding: "13px 18px",
     borderRadius: "999px",
-    background: INK,
-    color: LIME,
-    fontSize: "17px",
+    fontSize: "16px",
     fontWeight: "700",
+    whiteSpace: "nowrap",
     cursor: "pointer",
-  });
-  next.type = "button";
+  };
+  const again = add(buttons, "button", {
+      ...pill,
+      border: `2px solid ${INK}`,
+      background: "transparent",
+      color: INK,
+    }),
+    next = add(buttons, "button", {
+      ...pill,
+      border: `2px solid ${INK}`,
+      background: INK,
+      color: LIME,
+    });
+  again.textContent = "다시 화장하기";
   next.textContent = spec.action;
-  next.disabled = true;
-  next.style.opacity = "0.45";
-  const shown = REDUCED_MOTION ? 0 : BARE_MS + WIPE_MS + STAMP_MS;
-  spec.later(shown + LOCK_AFTER_SCORE_MS, () => {
-    next.disabled = false;
-    next.style.opacity = "1";
-  });
+  again.addEventListener("click", () => spec.onRetry());
   next.addEventListener("click", () => spec.onAction());
+  const lock = (isLocked: boolean) => {
+    for (const button of [again, next]) {
+      button.type = "button";
+      button.disabled = isLocked;
+      button.style.opacity = isLocked ? "0.45" : "1";
+    }
+  };
+  lock(true);
 
   const cover = (isCovered: boolean, ms: number) => {
     const clip = isCovered ? "inset(0 0 0 0)" : "inset(0 100% 0 0)";
     after.style.transition = REDUCED_MOTION ? "none" : `clip-path ${ms}ms ease-in-out`;
     after.style.clipPath = clip;
+    tag.textContent = isCovered ? MADE_TAG : BARE_TAG;
   };
-  print.addEventListener("pointerdown", () => cover(false, 120));
+  const openedAt = performance.now(),
+    moves: Animation[] = [];
+  let isShown = false;
+  // 연출이 끝났다(다 봤거나 톡 쳐서 넘겼다): 화장한 얼굴과 점수를 바로 보이고 단추를 연다
+  const settle = () => {
+    if (isShown) return;
+    isShown = true;
+    cover(true, 0);
+    for (const move of moves) move.finish();
+    const waited = performance.now() - openedAt,
+      short = LOCK_MS - waited,
+      left = Math.max(0, short);
+    spec.later(left, () => lock(false));
+  };
+  // 다 본 뒤에는 사진을 누르고 있는 동안 민낯이 보인다
+  print.addEventListener("pointerdown", () => {
+    if (isShown) cover(false, 120);
+  });
   for (const type of ["pointerup", "pointercancel", "pointerleave"] as const) {
-    print.addEventListener(type, () => cover(true, 120));
+    print.addEventListener(type, () => {
+      if (isShown) cover(true, 120);
+    });
   }
-  if (REDUCED_MOTION) return card;
+  card.addEventListener("pointerdown", settle);
+  if (REDUCED_MOTION) {
+    settle();
+    return card;
+  }
   // 민낯부터 보여 주고 화장한 얼굴로 한 번 넘어간다
   after.style.clipPath = "inset(0 100% 0 0)";
-  spec.later(BARE_MS, () => cover(true, WIPE_MS));
+  spec.later(BARE_MS, () => {
+    if (!isShown) cover(true, WIPE_MS);
+  });
   const frames = [
     { transform: "translateY(40px) rotate(4deg) scale(.9)", opacity: 0 },
     { transform: "rotate(-2deg)", opacity: 1 },
   ];
-  print.animate(frames, { duration: 460, easing: "cubic-bezier(.2,1.3,.4,1)" });
+  const drop = print.animate(frames, { duration: 460, easing: "cubic-bezier(.2,1.3,.4,1)" });
   const pop = [{ scale: "0" }, { scale: "1.25" }, { scale: "1" }];
   const delay = BARE_MS + WIPE_MS;
-  stamp.animate(pop, { duration: STAMP_MS, delay, fill: "backwards", easing: "ease-out" });
+  const press = stamp.animate(pop, {
+    duration: STAMP_MS,
+    delay,
+    fill: "backwards",
+    easing: "ease-out",
+  });
+  moves.push(drop, press);
+  const shown = delay + STAMP_MS + AFTER_SHOW_MS;
+  spec.later(shown, settle);
   return card;
 }
 

@@ -133,7 +133,8 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tap: 8,
       pigments: coverPigments,
       first: 2,
-      need: {},
+      // 두드리면 흩어진다 — 눈 밑 둘레로 조금 번지는 것은 봐준다. 대신 두 눈 밑을 한 줄로 이으면(콧등을 지나면) 안 된다
+      need: { spare: 0.06, mess: 0.4 },
     },
     // 눈썹 펜슬: 결 방향으로 짧게 그어 채운다
     {
@@ -180,7 +181,8 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "블랙", hex: "#241E20" },
       ],
       first: 7,
-      need: {},
+      // 납작한 붓이 눈두덩보다 넓다 — 곱게 발라도 조금은 넘는다
+      need: { spare: 0.07 },
     },
     // 펜: 또렷한 선, 빨리 빼면 가늘어진다
     {
@@ -199,8 +201,8 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "네이비", hex: "#1C2550" },
       ],
       first: 0,
-      // 가는 선은 손이 조금만 비껴도 칸을 놓친다 — 문턱을 낮춘다
-      need: { pass: 0.4 },
+      // 가는 선은 손이 조금만 비껴도 칸을 놓친다 — 문턱을 낮춘다. 떨리는 손이 여러 번 그어도 갇히지 않게 밖에 묻은 것도 넉넉히 봐준다(점수는 깎인다)
+      need: { pass: 0.4, mess: 0.9 },
     },
     // 솔: 쓸어 올릴수록 속눈썹이 짙어진다
     {
@@ -212,7 +214,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       flow: 0.34,
       pigments: [],
       first: 0,
-      need: {},
+      need: { spare: 0.07, mess: 0.8 },
     },
     // 가루, 큰 붓: 넓고 옅게, 가루가 흩어지듯
     {
@@ -233,7 +235,8 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "브릭", hex: "#B8553F" },
       ],
       first: 0,
-      need: {},
+      // 붓이 볼 자리만큼 크다 — 곱게 발라도 둘레로 조금 넘는다
+      need: { spare: 0.05 },
     },
     // 사선 붓: 쓸어 가는 방향으로 길쭉하게
     {
@@ -251,7 +254,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "딥", hex: "#9C7B66" },
       ],
       first: 0,
-      need: { top: 0.7 },
+      need: { top: 0.7, spare: 0.03 },
     },
     // 손끝으로 얹는 빛
     {
@@ -283,7 +286,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tap: 3,
       pigments: [],
       first: 0,
-      need: {},
+      need: { spare: 0.03 },
     },
     // 물: 옅게 스며든다. 여러 번 덧발라야 진해진다
     {

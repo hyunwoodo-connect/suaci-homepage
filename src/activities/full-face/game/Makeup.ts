@@ -71,6 +71,16 @@ const FULL_TURN = Math.PI * 2;
 /** 스며들 때 한 번 줄여 두는 크기(층의 3분의 1) */
 const THIRD_W = 350,
   THIRD_H = 467;
+/** 화면에 올라오는 색은 장부에 적는 양보다 진하게 찍는다(층마다 몇 배) — 한 번 곱게 지나가도 화장이 눈에 보여야 한다 */
+const VIVID: Partial<Record<LayerName, number>> = {
+  cover: 1.2,
+  shade: 3,
+  face: 5.5,
+  light: 3,
+  brow: 3.4,
+  eye: 4.2,
+  lip: 2.4,
+};
 const ROUND: Tip = {},
   GRAIN_TIP: Tip = { hard: 1 };
 
@@ -418,6 +428,8 @@ export class Makeup {
         if (y > lowerLid) alpha *= UNDER_EYE_SHARE;
       }
       amount = alpha;
+      const vivid = alpha * (VIVID[product.layer] ?? 1),
+        seen = Math.min(1, vivid);
       const spec: StampSpec = {
         layer: product.layer,
         zone,
@@ -425,7 +437,7 @@ export class Makeup {
         y,
         radius: radius * scale,
         color,
-        alpha,
+        alpha: seen,
         mode: "source-over",
         tip,
         angle,

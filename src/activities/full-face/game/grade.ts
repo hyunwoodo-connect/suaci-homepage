@@ -37,6 +37,8 @@ export interface Target {
   cells: Uint8Array;
   /** 칸마다 '밖'으로 세는 무게(0~100): 밑그림과 그 둘레는 0, 멀어질수록 커지고, 눈알처럼 묻으면 안 되는 곳은 100 */
   cost: Uint8Array;
+  /** 칸마다 '모양을 벗어났다'고 세는 무게(0~100): cost 보다 훨씬 좁게 봐준다 — 체크가 아니라 점수를 가른다 */
+  stray: Uint8Array;
   /** 칸마다 조각 번호 + 1(밑그림 밖은 0) */
   part: Uint8Array;
   parts: readonly Part[];
@@ -54,6 +56,10 @@ export interface Need {
   rows?: 1 | 2;
   /** 긴 쪽 토막 수를 정해 둔다(없으면 길이를 보고 3이나 4) */
   columns?: number;
+  /** 모양을 벗어나도 더 봐주는 몫: 붓이 자리보다 커서 곱게 발라도 조금은 넘는 것들(섀도·마스카라) */
+  spare?: number;
+  /** 밖에 묻은 넓이가 이만큼을 넘으면 발랐다고 치지 않는다(없으면 SPILL_LIMIT) */
+  mess?: number;
 }
 
 /** 붓 한 번: 가운데(층 px), 반지름, 올라오는 양, 주문한 색인가 */
@@ -82,6 +88,8 @@ export interface Reading {
   cover: number;
   /** 밖에 묻은 넓이 ÷ 밑그림 넓이 */
   spill: number;
+  /** 모양을 벗어난 넓이 ÷ 밑그림 넓이(좁게 잰 것 — 점수가 이것을 본다) */
+  stray: number;
   /** 밖에 묻은 것이 몰린 곳(안 묻었으면 null) */
   spillAt: SpillSpot | null;
   /** 주문한 색으로 댄 붓질의 몫(0~1) */
@@ -91,6 +99,10 @@ export interface Reading {
   /** 조각 하나를 이만큼 덮어야 발랐다고 친다 · 이만큼이면 가득 */
   pass: number;
   top: number;
+  /** 모양을 벗어나도 이만큼까지는 점수를 안 깎는다 */
+  spare: number;
+  /** 밖에 묻은 넓이가 이만큼을 넘으면 지워야 한다 */
+  mess: number;
 }
 
 /** 조각 하나를 이만큼 덮어야 발랐다고 친다 */
@@ -98,10 +110,10 @@ export const PART_PASS = 0.5;
 /** 조각 하나를 이만큼 덮으면 그 조각은 가득 찬 것이다 */
 export const PART_TOP = 0.8;
 /** 밖에 묻은 넓이가 밑그림의 이만큼을 넘으면 발랐다고 치지 않는다(면봉으로 지우면 풀린다) */
-export const SPILL_LIMIT = 0.3;
-/** 밖에 묻은 것이 이만큼까지는 손이 떨린 것으로 보고, 이만큼이면 깔끔함이 0 이다 */
-const SPILL_FREE = 0.04,
-  SPILL_WORST = 0.4;
+const SPILL_LIMIT = 0.45;
+/** 모양을 벗어난 것이 이만큼까지는 손이 떨린 것으로 보고, 거기서 이만큼 더 벗어나면 깔끔함이 반으로 떨어진다 */
+const STRAY_FREE = 0.02,
+  STRAY_HALF = 0.1;
 /** 밖으로 세는 무게의 가장 큰 값 */
 export const FULL_COST = 100;
 /** 조각을 이만큼도 못 덮었으면 그 조각의 모양 점수는 0 이다 */
@@ -147,12 +159,16 @@ export function wipe(ledger: Ledger, grid: Grid, dab: Pick<Dab, "x" | "y" | "rad
 export function read(ledger: Ledger, target: Target, need: Need, enough: number): Reading {
   const { parts } = target,
     filled = parts.map(() => 0);
-  let out = 0;
+  let out = 0,
+    astray = 0;
   for (let index = 0; index < ledger.dose.length; index += 1) {
     if (ledger.dose[index] < enough) continue;
     const part = target.part[index];
     if (part > 0) filled[part - 1] += 1;
-    else out += target.cost[index] / FULL_COST;
+    else {
+      out += target.cost[index] / FULL_COST;
+      astray += target.stray[index] / FULL_COST;
+    }
   }
   const pass = need.pass ?? PART_PASS,
     top = need.top ?? PART_TOP;
@@ -168,18 +184,21 @@ export function read(ledger: Ledger, target: Target, need: Need, enough: number)
   };
   const sides = [sideShare(0), sideShare(1)] as const;
   const tone = ledger.stamps > 0 ? ledger.toned / ledger.stamps : 0,
-    spillAt = out > 0 ? spillSpot(ledger, target, enough) : null;
+    spillAt = astray > 0 ? spillSpot(ledger, target, enough) : null;
   return {
     fills,
     parts,
     sides,
     cover: covered / area,
     spill: out / area,
+    stray: astray / area,
     spillAt,
     tone,
     isTouched: ledger.stamps > 0,
     pass,
     top,
+    spare: STRAY_FREE + (need.spare ?? 0),
+    mess: need.mess ?? SPILL_LIMIT,
   };
 }
 
@@ -206,10 +225,10 @@ export function isSideFilled(reading: Reading, side: 0 | 1): boolean {
 
 /** 밑그림 밖에 너무 많이 묻었나(면봉으로 지워야 풀린다) */
 export function isMessy(reading: Reading): boolean {
-  return reading.spill > SPILL_LIMIT;
+  return reading.spill > reading.mess;
 }
 
-/** 한 가지의 점수를 이루는 것(각 0~1): 밑그림을 덮은 정도 · 깔끔함 · 색 */
+/** 한 가지의 점수를 이루는 것(각 0~1): 밑그림을 덮은 정도 · 모양을 지킨 정도 · 색 */
 export interface Marks {
   shape: number;
   neat: number;
@@ -223,9 +242,10 @@ export function marksOf(reading: Reading): Marks {
     shares = reading.fills.map((fill) => clamp01((fill - PART_FLOOR) / room)),
     sum = shares.reduce((total, share) => total + share, 0),
     shape = sum / shares.length;
-  const span = SPILL_WORST - SPILL_FREE,
-    over = (reading.spill - SPILL_FREE) / span,
-    neat = 1 - clamp01(over);
+  // 조금 벗어난 것은 조금, 많이 벗어난 것은 크게 깎되 0 으로 뚝 떨어지지는 않는다
+  const beyond = reading.stray - reading.spare,
+    over = Math.max(0, beyond) / STRAY_HALF,
+    neat = 1 / (1 + over * over);
   const isToned = reading.tone >= TONE_SHARE,
     tone = isToned ? 1 : reading.tone;
   return { shape, neat, tone };
@@ -282,7 +302,10 @@ function clamp01(value: number): number {
 // 밖에 묻은 칸들의 가운데가, 가까운 쪽 밑그림에서 보아 어느 쪽인가
 function spillSpot(ledger: Ledger, target: Target, enough: number): SpillSpot | null {
   const grid = { w: target.width };
-  const spilt = spiltCells(ledger, target, enough);
+  const spilt: number[] = [];
+  for (let index = 0; index < ledger.dose.length; index += 1) {
+    if (ledger.dose[index] >= enough && target.stray[index] > 0) spilt.push(index);
+  }
   if (spilt.length === 0) return null;
   const out = centreOf(spilt, grid.w),
     middle = grid.w / 2,

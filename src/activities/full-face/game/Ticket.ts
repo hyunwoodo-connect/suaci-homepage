@@ -39,6 +39,8 @@ export class Ticket {
   private readonly rush: HTMLDivElement;
   private readonly rushFill: HTMLDivElement;
   private readonly bonus: HTMLSpanElement;
+  private said = "";
+  private hintTimer = 0;
   private chips: {
     id: ProductId;
     el: HTMLButtonElement;
@@ -126,6 +128,8 @@ export class Ticket {
 
   /** 손님의 말을 바꾼다. isNews 면 흔들어 알린다(사정이 바뀌었다) */
   say(text: string, isNews: boolean) {
+    window.clearTimeout(this.hintTimer);
+    this.said = text;
     this.bubble.textContent = text;
     if (!isNews || REDUCED_MOTION) return;
     const frames = [
@@ -137,6 +141,16 @@ export class Ticket {
     ];
     this.bubble.style.transformOrigin = "50% 0";
     this.bubble.animate(frames, { duration: 1000, easing: "ease-out" });
+  }
+
+  /** 잠깐 다른 말을 한다(막힌 손에게 길을 알려 줄 때). ms 뒤에 하던 말로 돌아간다 */
+  hint(text: string, ms: number) {
+    window.clearTimeout(this.hintTimer);
+    this.bubble.textContent = text;
+    this.hintTimer = window.setTimeout(() => (this.bubble.textContent = this.said), ms);
+    if (REDUCED_MOTION) return;
+    const frames = [{ scale: "1" }, { scale: "1.12" }, { scale: "1" }];
+    this.bubble.animate(frames, { duration: 360, iterations: 2, easing: "ease-in-out" });
   }
 
   /** 칸들을 지금 상태에 맞춘다 */
@@ -199,8 +213,31 @@ export class Ticket {
 
   /** 막판 시간이 다 됐다: 띠 옆 글자를 바꾼다 */
   setLate(isLate: boolean) {
-    this.bonus.textContent = isLate ? "시간 끝" : BONUS_TEXT;
-    this.bonus.style.opacity = isLate ? "0.6" : "1";
+    this.bonus.textContent = isLate ? "+10점 놓쳤어요" : BONUS_TEXT;
+    this.bonus.style.color = isLate ? ALERT : INK;
+    this.rushFill.style.background = INK;
+    if (!isLate || REDUCED_MOTION) return;
+    const frames = [
+      { translate: "0" },
+      { translate: "-6px" },
+      { translate: "6px" },
+      { translate: "-4px" },
+      { translate: "0" },
+    ];
+    this.rush.animate(frames, { duration: 420, easing: "ease-out" });
+  }
+
+  /** 막판의 마지막 몇 초: 띠가 붉어지고 남은 초를 센다. null 이면 평소대로 */
+  setTight(seconds: number | null) {
+    const isTight = seconds !== null,
+      text = isTight ? `${seconds}초!` : BONUS_TEXT;
+    this.rushFill.style.background = isTight ? ALERT : INK;
+    this.bonus.style.color = isTight ? ALERT : INK;
+    if (this.bonus.textContent === text) return;
+    this.bonus.textContent = text;
+    if (!isTight || REDUCED_MOTION) return;
+    const frames = [{ scale: "1.35" }, { scale: "1" }];
+    this.bonus.animate(frames, { duration: 260, easing: "ease-out" });
   }
 
   /** 막판에 남은 시간의 몫(1 → 0). null 이면 감춘다 */
@@ -230,6 +267,7 @@ export class Ticket {
 
   /** 치운다 */
   dispose() {
+    window.clearTimeout(this.hintTimer);
     this.root.remove();
   }
 

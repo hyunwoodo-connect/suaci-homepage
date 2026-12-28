@@ -149,6 +149,40 @@ export function scrub(): Point[] {
   return band(290, 1340, 100);
 }
 
+/** 디렉터의 꼼수: 밑그림을 통째로 덮는 네모(쪽마다 밑그림을 둘러싼 칸을 지그재그로) */
+export function square(hand: Hand): Hand {
+  const target = TARGETS[hand.id],
+    sides = target.isSided ? [0, 1] : [0];
+  for (const side of sides) {
+    let left = Infinity,
+      right = -Infinity,
+      top = Infinity,
+      bottom = -Infinity;
+    target.cells.forEach((value, index) => {
+      const column = index % GRID.w,
+        row = (index - column) / GRID.w;
+      if (value === 0 || (target.isSided && (column < GRID.w / 2 ? 0 : 1) !== side)) return;
+      left = Math.min(left, column * CELL);
+      right = Math.max(right, (column + 1) * CELL);
+      top = Math.min(top, row * CELL);
+      bottom = Math.max(bottom, (row + 1) * CELL);
+    });
+    const gap = Math.max(8, hand.radius * 0.8),
+      path: Point[] = [];
+    for (let y = top; y <= bottom; y += gap) path.push([left, y], [right, y], [left, y]);
+    hand.stroke(path);
+  }
+  return hand;
+}
+
+/** 꼼수의 뒷손: 두 눈알만 면봉으로 지운다 */
+export function wipeEyeballs(hand: Hand): Hand {
+  for (const [x, y, radius] of FACE.iris) {
+    for (const dy of [-12, 0, 12]) hand.erase([[x - radius, y + dy], [x + radius, y + dy]]); // prettier-ignore
+  }
+  return hand;
+}
+
 /* ─── 내부 ─────────────────────────── */
 
 // 얼굴의 점으로 그린 자리 그림(알파 표)

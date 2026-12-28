@@ -17,6 +17,7 @@ import { Painter, lensSheet } from "./painter";
 import { loadImage } from "./paper";
 import type { ProductId, ZoneName } from "./products";
 import { productsFor } from "./products";
+import { RUSH_SECONDS } from "./orders";
 import { Round } from "./round";
 import { bandOf, spineOf } from "./targets";
 import { Stage } from "./Stage";
@@ -25,7 +26,7 @@ import { Ticket } from "./Ticket";
 import { Vanity } from "./Vanity";
 import { verdictOf } from "./verdict";
 import type { Preset } from "./view";
-import { whyOf } from "./why";
+import { NO_FLAW, whyOf } from "./why";
 import { nextEyePreset } from "./view";
 import { GRADE_CELL, GRADE_H, GRADE_W, SCALE, loadFaceArt } from "./zones";
 
@@ -58,12 +59,36 @@ const WIDE_FROM = 0.9;
 const WIDE_STAGE = 0.8,
   WIDE_SHARE = 0.5;
 
-/** 밑그림 밖에 묻은 넓이가 한 획에 이만큼(밑그림의 몫) 늘면 틀렸다고 알린다 */
-const SLIP = 0.03;
+/** 모양을 벗어난 넓이가 한 획에 이만큼(밑그림의 몫) 늘면 틀렸다고 알린다 — 곱게 그은 획에는 울리지 않을 만큼 */
+const SLIP = 0.08;
 /** 틀렸을 때의 소리: 톡 소리를 이만큼 낮춘다 */
 const WRONG_PITCH = 0.5;
 /** 막판 시간이 다 됐을 때 손님이 하는 말 */
 const LATE_SAYS = "늦었어요… 그래도 마저 해 주세요.";
+/** 막판의 마지막 이만큼(초)은 띠가 붉어지고 초마다 소리가 높아지며 조여 온다 */
+const TIGHT_SECONDS = 6;
+/** 한 가지를 다 바른 순간의 반짝 소리: 톡 소리를 높여 두 번 잇는다(높이, 앞 소리와의 간격 ms) */
+const SPARKLE: readonly (readonly [number, number])[] = [
+  [1.9, 110],
+  [2.4, 220],
+];
+/** 밖에 많이 묻어 막혔을 때 손님이 하는 말(자리마다)과, 그 말을 띄워 두는 시간·다시 하기까지의 간격(ms) */
+const MESS_SAYS: Readonly<Record<ZoneName, string>> = {
+  skin: "밖에 묻었어요. 면봉으로 톡!",
+  glow: "밖에 묻었어요. 면봉으로 톡!",
+  any: "눈에 묻었어요. 면봉으로 톡!",
+  brow: "눈썹 밖에 묻었어요. 면봉으로 톡!",
+  eye: "눈에 묻었어요. 면봉으로 톡!",
+  lineZone: "눈에 묻었어요. 면봉으로 톡!",
+  lash: "눈에 묻었어요. 면봉으로 톡!",
+  lip: "입술 밖에 묻었어요. 면봉으로 톡!",
+};
+const HINT_MS = 3200,
+  HINT_EVERY_MS = 5000;
+/** 지울 자리를 보여 주는 손이 짚는 점의 수 */
+const WIPE_SPOTS = 8;
+/** 가는 자리는 점선 대신 이 굵기(층 px)의 띠로 보인다 */
+const WASH: Partial<Record<ProductId, number>> = { brow: 20, liner: 14 };
 /** 채점 표 */
 const GRID = { w: GRADE_W, h: GRADE_H, cell: GRADE_CELL };
 /** 자국이 옅어 발린 줄 모르는 것들: 바른 자리를 잠깐 반짝여 준다 */
@@ -92,9 +117,14 @@ export class Game {
   private hasLens = false;
   private startedAt: number | null = null;
   private doneCount = 0;
-  // 한 획 전에 밖에 묻어 있던 넓이(늘면 틀렸다고 알린다)
+  // 한 획 전에 모양을 벗어나 있던 넓이(늘면 틀렸다고 알린다)
   private spillBefore = 0;
   private isLate = false;
+  // 지금 든 제품이 밖에 많이 묻어 막혀 있나, 그 안내를 마지막으로 띄운 때
+  private isOff = false;
+  private hintedAt = -HINT_EVERY_MS;
+  // 막판에 마지막으로 소리를 낸 초
+  private tickedAt = 0;
   // 시연이 밑그림을 얼마나 채워 보이고 있나(0 이면 시연 중이 아니다)
   private demoShare = 0;
   private hasCleared = false;
@@ -130,7 +160,7 @@ export class Game {
       makeup = new Makeup(FACE, art, products),
       painter = new Painter(art, makeup);
     this.makeup = makeup;
-    if (process.env.NODE_ENV !== "production") openProbe(makeup);
+
     this.stage = new Stage(this.canvas, this.parent, FACE, art, makeup, painter, {
       onStroke: () => this.afterStroke(),
       onFirstTouch: () => this.begin(),
@@ -146,7 +176,8 @@ export class Game {
       onShutter: () => this.shutter(),
       isBusy: () => this.stage?.isPainting === true,
     });
-    this.ticket = new Ticket(this.parent, (id) => this.vanity?.choose(id));
+    this.ticket = new Ticket(this.parent, (id) => this.pickChip(id));
+    if (process.env.NODE_ENV !== "production") openProbe(makeup, this.stage, this.vanity);
     window.addEventListener("resize", this.onResize);
     this.layout();
     this.startRound();
@@ -228,12 +259,15 @@ export class Game {
     this.doneCount = 0;
     this.spillBefore = 0;
     this.isLate = false;
+    this.isOff = false;
+    this.tickedAt = 0;
     this.demoed.clear();
     this.strokes = 0;
     const greeting = `${order.says} ${order.skip}`.trim();
     ticket.say(greeting, false);
     ticket.setRush(null);
     ticket.setLate(false);
+    ticket.setTight(null);
     makeup.pick(order.steps[0].product);
     vanity.reset();
     // 화장대를 처음대로 돌린 뒤에 알린다(먼저 알리면 주문받은 색 표시가 같이 지워진다)
@@ -270,9 +304,10 @@ export class Game {
       radius = product.radius * SCALE,
       band = bandOf(radius),
       target = makeup.target(id),
-      spine = spineOf(target, GRID, band).flat(),
+      // 첫 손짓 하나만 보여 준다(쪽마다 한 획이다) — 실제로 긋게 될 크기 그대로
+      spine = spineOf(target, GRID, band).find((each) => each.length > 1) ?? [],
       path = spine.map(([x, y]) => stage.toScreen(x, y)),
-      reach = radius * 1.2,
+      reach = radius * 1.8,
       edge = stage.toScreen(reach, 0),
       origin = stage.toScreen(0, 0),
       wide = edge.x - origin.x,
@@ -332,18 +367,20 @@ export class Game {
     this.stage?.refresh();
   }
 
-  // 지금 든 제품의 밑그림을 얼굴 위에 건다. 쿠션은 얼굴 전체라 걸지 않는다. 시연 중에는 시연이 지나간 만큼 찬 것으로 보인다
+  // 지금 든 제품의 밑그림을 얼굴 위에 건다. 밖에 묻은 자리는 지워야 할 만큼 묻었을 때만 짚는다(늘 짚으면 눈이 점투성이가 된다).
+  // 시연 중에는 시연이 지나간 만큼 찬 것으로 보인다
   private showGuide() {
     const { makeup, stage } = this;
     if (!makeup || !stage) return;
     const id = makeup.product.id,
       reading = makeup.reading(id),
-      target = id === "base" ? null : makeup.target(id);
-    const spilt = makeup.spilt(id);
-    if (this.demoShare <= 0) return stage.showGuide(target, reading, spilt);
+      target = makeup.target(id),
+      look = { wash: WASH[id], isOuterOnly: id === "base" };
+    const spilt = isMessy(reading) ? makeup.spilt(id) : [];
+    if (this.demoShare <= 0) return stage.showGuide(target, reading, spilt, look);
     const upTo = this.demoShare * reading.fills.length,
       fills = reading.fills.map((fill, index) => (index + 0.6 < upTo ? 1 : fill));
-    stage.showGuide(target, { ...reading, fills }, []);
+    stage.showGuide(target, { ...reading, fills }, [], look);
   }
 
   private afterStroke() {
@@ -375,7 +412,7 @@ export class Game {
       const isComplete = round.isComplete(applied);
       const sound = isComplete ? "ready" : "done";
       this.sounds.play(sound);
-      if (makeup.isApplied(makeup.product.id)) ticket.pop(makeup.product.id);
+      if (makeup.isApplied(makeup.product.id)) this.bloom(makeup.product.id);
       if (isComplete) this.vanity?.celebrate();
     } else {
       // 같은 소리가 이어지면 지루하다 — 높이를 조금씩 바꾼다
@@ -386,14 +423,69 @@ export class Game {
     const reading = makeup.reading(makeup.product.id);
     this.react(reading, isNew);
     this.guide(reading);
+    this.helpOut(reading);
+  }
+
+  // 한 가지를 다 바른 순간: 칸이 튀고, 그 자리가 환해지며 별이 피고, 반짝 소리가 잇따른다
+  private bloom(id: ProductId) {
+    const { makeup, stage, ticket } = this;
+    if (!makeup || !stage || !ticket) return;
+    const target = makeup.target(id);
+    ticket.pop(id);
+    stage.bloom(target);
+    for (const [pitch, wait] of SPARKLE)
+      this.frame.after(wait, () => this.sounds.play("dab", pitch));
+  }
+
+  // 밖에 많이 묻어 체크가 안 뜨는 손을 꺼낸다: 무엇을 하면 되는지 말해 주고 면봉 단추를 깜빡인다.
+  // 면봉으로 다 지웠으면 붓을 다시 쥐여 준다
+  private helpOut(reading: Reading) {
+    const { makeup, ticket, vanity } = this;
+    if (!makeup || !ticket || !vanity) return;
+    const wasOff = this.isOff,
+      now = performance.now();
+    this.isOff = reading.isTouched && isMessy(reading);
+    if (wasOff && !this.isOff && makeup.tool === "erase") vanity.useTool("apply");
+    if (!this.isOff || makeup.tool !== "apply" || now - this.hintedAt < HINT_EVERY_MS) return;
+    this.hintedAt = now;
+    ticket.hint(MESS_SAYS[makeup.product.zone], HINT_MS);
+    vanity.nudge("erase");
+  }
+
+  // 주문표의 칸을 눌렀다: 그 제품을 집는다. 붉은 칸(밖에 많이 묻은 것)이면 면봉을 쥐여 주고 지울 자리를 손이 짚어 보인다
+  private pickChip(id: ProductId) {
+    const { makeup, vanity, stage } = this;
+    if (!makeup || !vanity || !stage) return;
+    vanity.choose(id);
+    const reading = makeup.reading(id);
+    if (!reading.isTouched || !isMessy(reading)) return;
+    vanity.useTool("erase");
+    this.frame.after(DEMO_AFTER_MS, () => {
+      if (stage.isPainting || stage.isLocked || makeup.product.id !== id) return;
+      const cells = makeup.spilt(id),
+        every = cells.length / WIPE_SPOTS,
+        whole = Math.floor(every),
+        stride = Math.max(1, whole),
+        picked = cells.filter((_cell, nth) => nth % stride === 0);
+      const path = picked.map((index) => {
+        const column = index % GRADE_W,
+          row = (index - column) / GRADE_W,
+          x = (column + 0.5) * GRADE_CELL,
+          y = (row + 0.5) * GRADE_CELL;
+        return stage.toScreen(x, y);
+      });
+      if (path.length < 2) return;
+      this.stopDemo?.();
+      this.stopDemo = showDemo(this.parent, path);
+    });
   }
 
   // 방금 그은 획에 답한다: 밑그림 밖에 묻혔으면 낮은 소리와 깜빡임, 자국이 옅은 제품은 바른 자리를 반짝인다
   private react(reading: Reading, isNew: boolean) {
     const { makeup, stage } = this;
     if (!makeup || !stage) return;
-    const slipped = reading.spill - this.spillBefore;
-    this.spillBefore = reading.spill;
+    const slipped = reading.stray - this.spillBefore;
+    this.spillBefore = reading.stray;
     if (makeup.tool !== "apply") return;
     if (slipped > SLIP) {
       this.sounds.play("dab", WRONG_PITCH);
@@ -434,9 +526,26 @@ export class Game {
     const now = performance.now(),
       left = round.rushLeft(now);
     ticket.setRush(left);
+    this.tighten(left);
     if (left !== null && left <= 0 && !this.isLate && round.rushLeft(now) === 0) this.runLate();
     if (left === null || left <= 0) return;
     this.frame.after(RUSH_TICK_MS, () => this.tickRush());
+  }
+
+  // 마지막 몇 초: 띠가 붉어지고 남은 초를 세며, 초마다 소리가 높아진다. 다 발랐으면 조용하다
+  private tighten(left: number | null) {
+    const { round, ticket } = this;
+    if (!round || !ticket) return;
+    const isOpen = this.doneCount < round.steps.length,
+      remaining = (left ?? 0) * RUSH_SECONDS,
+      seconds = Math.ceil(remaining),
+      isTight = isOpen && seconds > 0 && seconds <= TIGHT_SECONDS,
+      shown = isTight ? seconds : null;
+    if (!this.isLate) ticket.setTight(shown);
+    if (!isTight || seconds === this.tickedAt) return;
+    this.tickedAt = seconds;
+    const pitch = 1.1 + (TIGHT_SECONDS - seconds) * 0.14;
+    this.sounds.play("pick", pitch);
   }
 
   // 막판 시간이 다 닳았다: 손님이 한마디 하고, 띠가 끝났다고 알린다(점수는 그대로 받되 제시간 몫은 없다)
@@ -446,6 +555,7 @@ export class Game {
     const applied = this.applied();
     if (round.isComplete(applied)) return;
     this.isLate = true;
+    ticket.setTight(null);
     ticket.say(LATE_SAYS, true);
     ticket.setLate(true);
     this.sounds.play("ready", WRONG_PITCH);
@@ -458,8 +568,10 @@ export class Game {
     const zone = makeup.product.zone;
     // 손으로 옮겨 둔 화면은 건드리지 않는다
     if (stage.preset !== "free") this.goTo(FOCUS[zone]);
-    const id = makeup.product.id;
-    this.spillBefore = makeup.reading(id).spill;
+    const id = makeup.product.id,
+      held = makeup.reading(id);
+    this.isOff = held.isTouched && isMessy(held);
+    this.spillBefore = held.stray;
     this.showGuide();
     this.frame.after(DEMO_AFTER_MS, () => this.demo(id));
   }
@@ -469,7 +581,7 @@ export class Game {
     this.makeup?.undo();
     this.showAll();
     const makeup = this.makeup;
-    if (makeup) this.spillBefore = makeup.reading(makeup.product.id).spill;
+    if (makeup) this.spillBefore = makeup.reading(makeup.product.id).stray;
   }
 
   private goTo(preset: Preset | "eyeNext") {
@@ -572,8 +684,13 @@ export class Game {
     for (const product of makeup.products) readings[product.id] = makeup.reading(product.id);
     const marks = round.steps.map((step) => {
       const id = step.product,
-        flaw = makeup.flaw(id);
-      return { product: id, score: makeup.score(id), why: whyOf(id, flaw) };
+        flaw = makeup.flaw(id),
+        points = makeup.score(id),
+        name = makeup.products.find((each) => each.id === id)?.name ?? "",
+        said = whyOf(id, flaw),
+        // 흠이 없는 판도 다음에 올릴 데를 짚는다(다 만점이면 칭찬만)
+        why = said === NO_FLAW && points < 100 ? `${name} ${points}점만 더 올리면 돼요` : said;
+      return { product: id, score: points, why };
     });
     const low = Math.min(...marks.map((mark) => mark.score)),
       lowest = marks.find((mark) => mark.score === low)?.product ?? null;
@@ -593,6 +710,7 @@ export class Game {
       bonus,
       line,
       action: isFirst ? "선물 받으러 가기" : "계속 꾸미기",
+      onRetry: () => this.playAgain(),
       isWide: this.isWide,
       later: (ms, run) => this.frame.after(ms, run),
       onAction: () => {
@@ -616,8 +734,9 @@ export class Game {
 
 /* ─── 내부 ─────────────────────────── */
 
-// 시험 창구(개발 빌드에만): 대신 발라 보는 스크립트가 밑그림을 따라가는 길과 읽은 값을 꺼내 본다
-function openProbe(makeup: Makeup) {
+// 시험 창구(개발 빌드에만): 대신 발라 보는 스크립트가 밑그림을 따라가는 길과 읽은 값을 꺼내 보고,
+// 주문에 없는 제품도 집어 보고, 층의 점이 화면 어디인지 묻는다
+function openProbe(makeup: Makeup, stage: Stage, vanity: Vanity) {
   const spine = (id: ProductId) => {
     const product = makeup.products.find((each) => each.id === id) ?? makeup.product,
       radius = product.radius * SCALE,
@@ -625,7 +744,9 @@ function openProbe(makeup: Makeup) {
       target = makeup.target(id);
     return spineOf(target, GRID, band);
   };
-  Object.assign(window, { __ffProbe: { makeup, spine } });
+  const choose = (id: ProductId) => vanity.choose(id),
+    toScreen = (x: number, y: number) => stage.toScreen(x, y);
+  Object.assign(window, { __ffProbe: { makeup, spine, choose, toScreen } });
 }
 
 function productsOf() {
