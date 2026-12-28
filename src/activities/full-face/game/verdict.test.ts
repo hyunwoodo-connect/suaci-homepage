@@ -5,7 +5,7 @@ import type { Look } from "./verdict";
 import { verdictOf } from "./verdict";
 
 function reading(left: number, right: number, off = 0): Reading {
-  return { sides: [left, right], off, tone: 1, isTouched: true };
+  return { sides: [left, right], off, tone: 1, isTouched: true, depth: 1, spill: 0 };
 }
 
 function look(readings: Look["readings"], more: Partial<Look> = {}): Look {
@@ -13,7 +13,8 @@ function look(readings: Look["readings"], more: Partial<Look> = {}): Look {
     readings,
     hasAvoided: false,
     isBrowAsked: false,
-    score: 70,
+    ends: { good: "잘 됐다", fine: "무난했다" },
+    score: 60,
     hair: null,
     hasLens: false,
     ...more,
@@ -26,7 +27,14 @@ describe("verdictOf", () => {
   });
 
   it("손도 안 댄 제품은 말하지 않는다", () => {
-    const untouched: Reading = { sides: [0, 0], off: 1, tone: 0, isTouched: false };
+    const untouched: Reading = {
+      sides: [0, 0],
+      off: 1,
+      tone: 0,
+      isTouched: false,
+      depth: 0,
+      spill: 0,
+    };
     expect(verdictOf(look({ liner: untouched }))).toContain("그대로 나갔다");
   });
 
@@ -60,9 +68,14 @@ describe("verdictOf", () => {
     expect(verdictOf(look(readings))).not.toContain("눈썹");
   });
 
-  it("점수가 높으면 → 누구냐고 물었다", () => {
+  it("점수가 높으면 → 그 주문의 잘 된 끝", () => {
     const readings = { base: reading(1, 1), brow: reading(1, 1), stick: reading(1.5, 1.5) };
-    expect(verdictOf(look(readings, { score: 95 }))).toContain("누구냐고");
+    expect(verdictOf(look(readings, { score: 95 }))).toBe("잘 됐다");
+  });
+
+  it("무난한 점수면 → 그 주문의 무난한 끝", () => {
+    const readings = { base: reading(1, 1), brow: reading(1, 1), stick: reading(1.5, 1.5) };
+    expect(verdictOf(look(readings, { score: 70 }))).toBe("무난했다");
   });
 
   it("평범하게 끝났으면 → 가장 공들인 곳을 짚는다", () => {

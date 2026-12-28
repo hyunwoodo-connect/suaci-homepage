@@ -12,6 +12,8 @@ export interface Look {
   hasAvoided: boolean;
   /** 눈썹을 주문받았나(안 받았으면 눈썹 얘기를 하지 않는다) */
   isBrowAsked: boolean;
+  /** 이 주문의 끝 한 줄: 잘 됐을 때와 무난했을 때 */
+  ends: { good: string; fine: string };
   /** 이번 판의 점수(0~100) */
   score: number;
   /** 머리 모양(헤어밴드면 null) */
@@ -20,8 +22,7 @@ export interface Look {
   hasLens: boolean;
 }
 
-const NONE = "그대로 나갔다. 아무도 못 알아본 게 아니라 그냥 그대로였다.",
-  GOOD = "친구가 누구냐고 물었다. 두 번 물었다.";
+const NONE = "그대로 나갔다. 아무도 못 알아본 게 아니라 그냥 그대로였다.";
 const HAIR_LINES: Readonly<Record<string, string>> = {
   long: "머리 풀고 렌즈까지 꼈다. 민증 검사를 두 번 받았다.",
   bob: "앞머리까지 내렸다. 엄마가 현관에서 누구냐고 물었다.",
@@ -29,7 +30,9 @@ const HAIR_LINES: Readonly<Record<string, string>> = {
   pony: "묶었는데 꾸민 티가 난다. 운동 간다는 말은 아무도 안 믿는다.",
 };
 /** 이보다 높으면 잘한 판이다 */
-const GOOD_SCORE = 88;
+const GOOD_SCORE = 85;
+/** 이보다 높으면 무난한 판이다 */
+const FINE_SCORE = 65;
 
 /** 완성한 얼굴에 붙는 한 줄 */
 export function verdictOf(look: Look): string {
@@ -52,8 +55,9 @@ export function verdictOf(look: Look): string {
   if (glitter && fill(glitter) > 3) return "눈두덩이 미러볼이 됐다. 조명이 필요 없다.";
   if (contour && contour.off > 0.4) return "쉐딩이 수염이 됐다. 멀리서 보면 다른 사람이다.";
   if (look.isBrowAsked && !brow) return "눈썹이 아직 집에 있다.";
-  if (look.hair && look.hasLens) return HAIR_LINES[look.hair] ?? GOOD;
-  if (look.score >= GOOD_SCORE) return GOOD;
+  if (look.hair && look.hasLens && look.score >= GOOD_SCORE) return HAIR_LINES[look.hair];
+  if (look.score >= GOOD_SCORE) return look.ends.good;
+  if (look.score >= FINE_SCORE) return look.ends.fine;
   const best = (...ids: ProductId[]) => {
     const fills = ids.map((id) => {
       const reading = of(id);

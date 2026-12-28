@@ -14,6 +14,9 @@ export interface Ledger {
   hits: number;
   misses: number;
   toned: number;
+  /** 제자리 안에 쌓인 양과 밖으로 샌 양 */
+  kept: number;
+  spilt: number;
 }
 
 /** 제품이 올라가야 하는 자리: cells 는 제자리, near 는 그 둘레까지(여기 밖에 대면 엉뚱한 데) */
@@ -46,19 +49,26 @@ export interface Reading {
   tone: number;
   /** 붓을 대 보기는 했나 */
   isTouched: boolean;
+  /** 제자리 모양을 얼마나 덮었나(0~1): 발랐다고 치는 넓이에서 0, 거의 다 덮으면 1 */
+  depth: number;
+  /** 올린 양 가운데 제자리 밖으로 샌 몫(0~1) */
+  spill: number;
 }
 
 /** 엉뚱한 데 댄 붓질이 이 몫을 넘으면 발랐다고 치지 않는다 */
 export const OFF_LIMIT = 0.55;
-/** 넉넉함의 1.5배까지 채우면 채움 점수가 가득 찬다 */
-const FULL_AT = 1.5;
+/** 제자리의 이만큼을 덮으면 모양 점수가 가득 찬다 */
+const COVER_TOP = 0.82;
+/** 샌 몫이 이만큼까지는 붓이 커서 생기는 것으로 보고, 이만큼을 넘으면 깔끔함이 0 이다 */
+const SPILL_FREE = 0.3,
+  SPILL_WORST = 0.75;
 /** 주문한 색으로 친 붓질이 이 몫을 넘어야 색을 맞춘 것이다 */
 export const TONE_SHARE = 0.6;
 
 /** 빈 장부 */
 export function newLedger(grid: Grid): Ledger {
   const cells = grid.w * grid.h;
-  return { dose: new Float32Array(cells), hits: 0, misses: 0, toned: 0 };
+  return { dose: new Float32Array(cells), hits: 0, misses: 0, toned: 0, kept: 0, spilt: 0 };
 }
 
 /** 장부의 사본(되돌리기용) */
@@ -81,7 +91,10 @@ export function pour(ledger: Ledger, grid: Grid, target: Target, dab: Dab) {
   ledger.hits += 1;
   if (dab.isToned) ledger.toned += 1;
   eachCell(grid, dab, (index, closeness) => {
-    ledger.dose[index] += dab.amount * closeness;
+    const amount = dab.amount * closeness;
+    ledger.dose[index] += amount;
+    if (target.cells[index] > 0) ledger.kept += amount;
+    else ledger.spilt += amount;
   });
 }
 
@@ -119,17 +132,29 @@ export function read(
     off = stamps > 0 ? ledger.misses / stamps : 0,
     tone = ledger.hits > 0 ? ledger.toned / ledger.hits : 0;
   const isTouched = ledger.hits > 0;
+  const all = applied[0] + applied[1],
+    whole = total[0] + total[1],
+    wantedAll = "share" in need ? whole * need.share : need.cells,
+    poured = ledger.kept + ledger.spilt,
+    spill = poured > 0 ? ledger.spilt / poured : 0,
+    // 모양 점수: 겨우 발랐다고 쳐 주는 넓이가 0, 제자리를 거의 다 덮으면 1
+    cover = whole > 0 ? all / whole : 0,
+    floor = whole > 0 ? wantedAll / whole : 0,
+    gap = COVER_TOP - floor,
+    room = Math.max(0.05, gap),
+    above = (cover - floor) / room,
+    capped = Math.min(1, above),
+    depth = Math.max(0, capped);
+  const rest = { off, tone, isTouched, depth, spill };
   if (!target.isSided) {
-    const all = applied[0] + applied[1],
-      wanted = "share" in need ? (total[0] + total[1]) * need.share : need.cells,
-      filled = wanted > 0 ? all / wanted : 0;
-    return { sides: [filled, filled], off, tone, isTouched };
+    const filled = wantedAll > 0 ? all / wantedAll : 0;
+    return { sides: [filled, filled], ...rest };
   }
   const fill = (side: 0 | 1) => {
     const wanted = "share" in need ? total[side] * need.share : need.cells / 2;
     return wanted > 0 ? applied[side] / wanted : 0;
   };
-  return { sides: [fill(0), fill(1)], off, tone, isTouched };
+  return { sides: [fill(0), fill(1)], ...rest };
 }
 
 /** 넉넉히, 제자리에 발랐나 */
@@ -137,21 +162,36 @@ export function isApplied(reading: Reading): boolean {
   return reading.sides[0] >= 1 && reading.sides[1] >= 1 && reading.off <= OFF_LIMIT;
 }
 
-/** 한 가지를 얼마나 잘 발랐나(0~100): 채움·좌우 고름·깔끔함, 색을 주문받았으면 색까지 */
-export function stepScore(reading: Reading, hasTone: boolean): number {
+/** 한 가지의 점수를 이루는 것(각 0~1): 모양을 덮은 정도 · 좌우 고름 · 깔끔함 · 색 */
+export interface Marks {
+  shape: number;
+  even: number;
+  neat: number;
+  tone: number;
+}
+
+/** 한 가지를 어떻게 발랐나를 넷으로 나눠 본다 */
+export function marksOf(reading: Reading): Marks {
   const [left, right] = reading.sides,
     low = Math.min(left, right),
     high = Math.max(left, right);
-  if (high <= 0) return 0;
-  const mean = (left + right) / 2,
-    filled = mean / FULL_AT,
-    fill = Math.min(1, filled),
-    even = low / high,
-    neat = 1 - reading.off;
+  if (high <= 0) return { shape: 0, even: 0, neat: 0, tone: 0 };
+  const span = SPILL_WORST - SPILL_FREE,
+    over = (reading.spill - SPILL_FREE) / span,
+    cappedOver = Math.min(1, over),
+    spilt = Math.max(0, cappedOver),
+    neat = (1 - spilt) * (1 - reading.off);
   const isToned = reading.tone >= TONE_SHARE,
     tone = isToned ? 1 : reading.tone;
-  const plain = fill * 0.4 + even * 0.3 + neat * 0.3,
-    withTone = fill * 0.35 + even * 0.25 + neat * 0.25 + tone * 0.15,
+  return { shape: reading.depth, even: low / high, neat, tone };
+}
+
+/** 한 가지를 얼마나 잘 발랐나(0~100). 발랐다고 치는 최소만 채우면 35점쯤에서 시작한다 */
+export function stepScore(reading: Reading, hasTone: boolean): number {
+  const marks = marksOf(reading);
+  if (marks.even <= 0 && marks.shape <= 0 && marks.neat <= 0) return 0;
+  const plain = marks.shape * 0.5 + marks.even * 0.15 + marks.neat * 0.35,
+    withTone = marks.shape * 0.45 + marks.even * 0.1 + marks.neat * 0.3 + marks.tone * 0.15,
     score = hasTone ? withTone : plain;
   const outOf100 = score * 100;
   return Math.round(outOf100);

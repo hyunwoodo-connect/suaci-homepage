@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Dab, Grid, Target } from "./grade";
+import type { Dab, Grid, Reading, Target } from "./grade";
 import { forgive, isApplied, newLedger, pour, read, roundScore, stepScore, wipe } from "./grade";
 
 // 20×10 칸(한 칸 10px). 제자리는 왼쪽 볼(2~5열, 3~6행)과 오른쪽 볼(14~17열, 3~6행), 둘레는 한 칸 더
@@ -105,18 +105,47 @@ describe("grade", () => {
     expect(ledger.misses).toBe(4);
   });
 
+  const made = (more: Partial<Reading>): Reading => ({
+    sides: [1.5, 1.5],
+    off: 0,
+    tone: 1,
+    isTouched: true,
+    depth: 1,
+    spill: 0,
+    ...more,
+  });
+
   it("좌우가 다르거나 삐져나가면 → 점수가 낮다", () => {
-    const even = stepScore({ sides: [1.5, 1.5], off: 0, tone: 1, isTouched: true }, false),
-      lopsided = stepScore({ sides: [1.5, 1], off: 0, tone: 1, isTouched: true }, false),
-      messy = stepScore({ sides: [1.5, 1.5], off: 0.4, tone: 1, isTouched: true }, false);
+    const even = stepScore(made({}), false),
+      lopsided = stepScore(made({ sides: [1.5, 1] }), false),
+      messy = stepScore(made({ off: 0.4 }), false),
+      spilt = stepScore(made({ spill: 0.6 }), false);
     expect(even).toBe(100);
     expect(lopsided).toBeLessThan(even);
     expect(messy).toBeLessThan(even);
+    expect(spilt).toBeLessThan(even);
+  });
+
+  it("발랐다고 치는 최소만 채우면 → 모양 점수가 없어 절반에 그친다", () => {
+    expect(stepScore(made({ sides: [1, 1], depth: 0 }), false)).toBe(50);
+  });
+
+  it("제자리 한가운데 한 줄만 그어 채우면 → 모양을 다 덮은 손보다 한참 낮다", () => {
+    const target = cheeks(),
+      line = newLedger(GRID);
+    for (let pass = 0; pass < 12; pass += 1) {
+      for (let x = 20; x <= 180; x += 5) pour(line, GRID, target, { ...dab(x, 50), radius: 14 });
+    }
+    const full = sweep(target, sweep(target), 140, 180),
+      lineReading = read(line, GRID, target, NEED, ENOUGH),
+      lineScore = stepScore(lineReading, false),
+      fullScore = stepScore(read(full, GRID, target, NEED, ENOUGH), false);
+    expect(fullScore - lineScore).toBeGreaterThan(25);
   });
 
   it("주문한 색이 아니면 → 색 몫만큼 깎인다", () => {
-    const right = stepScore({ sides: [1.5, 1.5], off: 0, tone: 0.9, isTouched: true }, true),
-      wrong = stepScore({ sides: [1.5, 1.5], off: 0, tone: 0, isTouched: true }, true);
+    const right = stepScore(made({ tone: 0.9 }), true),
+      wrong = stepScore(made({ tone: 0 }), true);
     expect(right).toBe(100);
     expect(wrong).toBe(85);
   });

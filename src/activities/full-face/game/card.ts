@@ -1,6 +1,8 @@
 import { add } from "@/lib/game-kit/dom";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
+import { ART } from "./assets";
+
 // 완성 카드: 즉석 사진 한 장. 민낯에서 화장한 얼굴로 한 번 스윽 넘어가고(누르고 있으면 다시 민낯),
 // 사진 아래 흰 여백에 점수가 찍힌다. 그 옆(눕힌 폰)이나 아래(세운 폰)에 한 줄 평과 단추
 
@@ -10,6 +12,8 @@ export interface CardSpec {
   after: HTMLCanvasElement;
   /** 이번 판의 점수(0~100) */
   score: number;
+  /** 주문받은 가지마다의 점수(바른 순서대로) */
+  steps: readonly { product: string; score: number }[];
   /** 한 줄 평 */
   line: string;
   /** 단추의 글자 */
@@ -99,6 +103,34 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     textWrap: "balance",
   });
   line.textContent = spec.line;
+  // 가지마다의 점수: 어디서 깎였는지 보인다. 가장 낮은 칸은 뒤집어 짚는다
+  const lowest = Math.min(...spec.steps.map((step) => step.score));
+  const marks = add(side, "div", {
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: "4px",
+    maxWidth: "320px",
+  });
+  for (const step of spec.steps) {
+    const isLowest = step.score === lowest;
+    const mark = add(marks, "span", {
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      width: "38px",
+      padding: "4px 0 3px",
+      borderRadius: "10px",
+      background: isLowest ? INK : "rgba(255,255,255,.7)",
+      color: isLowest ? LIME : INK,
+      fontSize: "12px",
+      fontWeight: "700",
+      fontVariantNumeric: "tabular-nums",
+      lineHeight: "1.2",
+    });
+    mark.innerHTML = `<img src="${ART}/item/${step.product}.webp" width="26" height="26" alt="" draggable="false">${step.score}`;
+    mark.setAttribute("aria-label", `${step.product} ${step.score}점`);
+  }
   const next = add(side, "button", {
     minWidth: "180px",
     minHeight: "48px",

@@ -15,17 +15,20 @@ export interface ChipState {
   sides: readonly [number, number];
   isDone: boolean;
   isPicked: boolean;
+  /** 고리는 찼는데 삐져나가서 아직인가 */
+  isOff: boolean;
 }
 
 /** 칸의 한 변(px) */
-const CHIP = 42;
+const CHIP = 44;
 /** 고리의 반지름과 반 바퀴 길이 */
-const RING = 19,
+const RING = 20,
   HALF_TURN = Math.PI * RING;
 const CENTER = CHIP / 2,
   TOP = CENTER - RING,
   BOTTOM = CENTER + RING;
-const CREAM = "#FFF7EA";
+const CREAM = "#FFF7EA",
+  ALERT = "#A51D12";
 
 /** 주문표 */
 export class Ticket {
@@ -72,20 +75,36 @@ export class Ticket {
     this.row = add(this.root, "div", {
       display: "flex",
       justifyContent: "center",
-      gap: "5px",
+      gap: "4px",
       padding: "0 6px",
       pointerEvents: "auto",
     });
     this.rush = add(this.root, "div", {
-      width: "min(72vw, 280px)",
-      height: "5px",
-      borderRadius: "3px",
-      background: "rgba(255,255,255,.7)",
-      overflow: "hidden",
+      display: "flex",
+      alignItems: "center",
+      gap: "8px",
+      width: "min(78vw, 300px)",
+      color: INK,
+      fontSize: "12px",
+      fontWeight: "700",
+      whiteSpace: "nowrap",
       opacity: "0",
       transition: "opacity .3s",
     });
-    this.rushFill = add(this.rush, "div", {
+    const track = add(this.rush, "div", {
+      flex: "1",
+      height: "6px",
+      borderRadius: "3px",
+      background: "rgba(255,255,255,.7)",
+      overflow: "hidden",
+    });
+    const bonus = add(this.rush, "span", {
+      padding: "2px 8px",
+      borderRadius: "999px",
+      background: "rgba(255,255,255,.92)",
+    });
+    bonus.textContent = "남기면 +10점";
+    this.rushFill = add(track, "div", {
       width: "100%",
       height: "100%",
       background: INK,
@@ -104,11 +123,13 @@ export class Ticket {
     if (!isNews || REDUCED_MOTION) return;
     const frames = [
       { transform: "scale(1) rotate(0)" },
-      { transform: "scale(1.12) rotate(-2deg)" },
-      { transform: "scale(1.08) rotate(2deg)" },
+      { transform: "scale(1.3) rotate(-3deg)" },
+      { transform: "scale(1.26) rotate(3deg)" },
+      { transform: "scale(1.26) rotate(-2deg)" },
       { transform: "scale(1) rotate(0)" },
     ];
-    this.bubble.animate(frames, { duration: 520, easing: "ease-out" });
+    this.bubble.style.transformOrigin = "50% 0";
+    this.bubble.animate(frames, { duration: 1000, easing: "ease-out" });
   }
 
   /** 칸들을 지금 상태에 맞춘다 */
@@ -128,7 +149,8 @@ export class Ticket {
         rightDash = dash(state.sides[1]);
       left.setAttribute("stroke-dasharray", leftDash);
       right.setAttribute("stroke-dasharray", rightDash);
-      const stroke = state.isDone ? LIME : INK;
+      const calm = state.isDone ? LIME : INK,
+        stroke = state.isOff ? ALERT : calm;
       left.setAttribute("stroke", stroke);
       right.setAttribute("stroke", stroke);
       chip.el.style.background = state.isDone ? INK : CREAM;
@@ -198,7 +220,7 @@ export class Ticket {
         ? `<span style="position:absolute;right:-2px;bottom:-2px;width:14px;height:14px;border-radius:50%;border:2px solid #fff;background:${tone}"></span>`
         : "";
       el.innerHTML =
-        `<img src="${ART}/item/${product}.webp" width="30" height="30" alt="" draggable="false" style="position:absolute;left:6px;top:6px;pointer-events:none">` +
+        `<img src="${ART}/item/${product}.webp" width="30" height="30" alt="" draggable="false" style="position:absolute;left:7px;top:7px;pointer-events:none">` +
         `<svg viewBox="0 0 ${CHIP} ${CHIP}" width="${CHIP}" height="${CHIP}" style="position:absolute;inset:0;pointer-events:none">${arc(0)}${arc(1)}</svg>${dot}`;
       el.addEventListener("click", () => this.onPick(product));
       const arcs = [...el.querySelectorAll("path")];

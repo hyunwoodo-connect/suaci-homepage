@@ -24,6 +24,10 @@ export interface Order {
   steps: readonly Step[];
   /** 하지 말라는 것(바르면 점수가 깎인다) */
   avoid: readonly ProductId[];
+  /** 하지 말라는 것을 손님이 말로 하는 한마디(없으면 빈 글) */
+  skip: string;
+  /** 끝난 뒤의 한 줄: 잘 됐을 때와 무난했을 때 */
+  ends: { good: string; fine: string };
   twist: Twist;
 }
 
@@ -63,6 +67,11 @@ export const ORDERS: readonly Order[] = [
       { product: "high" },
     ],
     avoid: ["glitter"],
+    skip: "반짝이는 빼고요.",
+    ends: {
+      good: "회의에서 아무도 안 졸았다. 얼굴 덕이라고 믿기로 했다.",
+      fine: "사람처럼은 보였다. 9시치고는 선방이다.",
+    },
     twist: {
       says: "발표를 제가 한대요. 입술은 또렷하게요.",
       out: "tint",
@@ -82,6 +91,11 @@ export const ORDERS: readonly Order[] = [
       { product: "gloss" },
     ],
     avoid: ["contour"],
+    skip: "쉐딩은 빼고요.",
+    ends: {
+      good: "상대가 메뉴판을 거꾸로 들고 있었다.",
+      fine: "꾸민 듯 꾸몄다. 안 꾸민 듯은 다음에.",
+    },
     twist: {
       says: "사진보다 실물이 낫대요. 반짝이 조금만요.",
       out: "gloss",
@@ -101,6 +115,11 @@ export const ORDERS: readonly Order[] = [
       { product: "high" },
     ],
     avoid: [],
+    skip: "",
+    ends: {
+      good: "신부보다 사진이 잘 나왔다. 일부러는 아니다.",
+      fine: "하객 사진 뒷줄에서 무난했다.",
+    },
     twist: {
       says: "부케를 제가 받는대요. 볼에 생기도요.",
       out: "high",
@@ -120,6 +139,11 @@ export const ORDERS: readonly Order[] = [
       { product: "gloss" },
     ],
     avoid: ["glitter", "contour"],
+    skip: "반짝이랑 쉐딩은 빼고요.",
+    ends: {
+      good: "편의점 알바가 영수증을 두 번 줬다.",
+      fine: "혹시 모르는 일은 없었다. 삼각김밥은 샀다.",
+    },
     twist: {
       says: "편의점 앞에 걔가 있대요. 눈매도요.",
       out: "gloss",
@@ -139,6 +163,11 @@ export const ORDERS: readonly Order[] = [
       { product: "gloss" },
     ],
     avoid: [],
+    skip: "",
+    ends: {
+      good: "전광판에 3초 잡혔다. 친구들이 캡처했다.",
+      fine: "과해도 된다고 했는데 덜 과했다.",
+    },
     twist: { says: "비 온대요. 속눈썹은 단단히요.", out: "gloss", into: step("lash") },
   },
   {
@@ -154,6 +183,11 @@ export const ORDERS: readonly Order[] = [
       { product: "contour" },
     ],
     avoid: ["glitter"],
+    skip: "반짝이는 빼고요.",
+    ends: {
+      good: "면접관이 눈썹을 보고 끄덕였다. 아마도.",
+      fine: "단정했다. 눈썹이 조금 겸손했다.",
+    },
     twist: {
       says: "화상 면접으로 바뀌었대요. 쉐딩 말고 혈색이요.",
       out: "contour",

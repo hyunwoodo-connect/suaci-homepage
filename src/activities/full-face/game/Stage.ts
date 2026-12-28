@@ -25,6 +25,8 @@ const MAX_PIXEL_RATIO = 2;
 /** 이만큼(px) 안 움직이고 뗐으면 톡 누른 것 */
 const TAP_SLOP = 6;
 /** 자리를 비추는 시간(ms)과 밝기 */
+/** 끝 사진에서 화장을 얼마나 더 또렷하게 찍나 */
+const PHOTO_BOOST = 1.5;
 const HINT_MS = 700,
   HINT_ALPHA = 0.42;
 /** 얼굴 전체가 자리인 제품은 비추지 않는다(얼굴이 통째로 번쩍인다) */
@@ -207,7 +209,16 @@ export class Stage {
       view = presetViews(this.face, aspect).full,
       now = performance.now();
     this.painter.draw(paper.ctx, PHOTO_W, height, view, this.style, isBare, now);
-    if (!isBare) studioLight(paper.ctx, PHOTO_W, height);
+    if (isBare) return paper.canvas;
+    // 사진발: 민낯과 달라진 만큼을 더 또렷하게 찍는다(작은 사진에서도 화장이 보이게)
+    const bare = sheet(PHOTO_W, height);
+    this.painter.draw(bare.ctx, PHOTO_W, height, view, this.style, true, now);
+    const made = paper.ctx.getImageData(0, 0, PHOTO_W, height),
+      plain = bare.ctx.getImageData(0, 0, PHOTO_W, height);
+    deepen(made.data, plain.data);
+    paper.ctx.putImageData(made, 0, 0);
+    bare.canvas.width = 0;
+    studioLight(paper.ctx, PHOTO_W, height);
     return paper.canvas;
   }
 
@@ -506,5 +517,18 @@ export class Stage {
       height,
     );
     ctx.globalAlpha = 1;
+  }
+}
+
+/* ─── 파일 안 도움 함수 ─────────────────────────── */
+
+// 화장한 그림에서 민낯과 다른 만큼을 PHOTO_BOOST 배로 벌린다(색 값은 0~255 로 알아서 잘린다)
+function deepen(made: Uint8ClampedArray, plain: Uint8ClampedArray) {
+  for (let index = 0; index < made.length; index += 4) {
+    for (let channel = 0; channel < 3; channel += 1) {
+      const at = index + channel,
+        change = made[at] - plain[at];
+      made[at] = plain[at] + change * PHOTO_BOOST;
+    }
   }
 }

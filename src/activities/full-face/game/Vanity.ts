@@ -105,6 +105,7 @@ export class Vanity {
   private hair: string | null = null;
   private lens: string | null = null;
   private done = 0;
+  private row: HTMLDivElement | null = null;
   private applied: readonly ProductId[] = [];
   private wanted: Readonly<Partial<Record<ProductId, string>>> = {};
   private wideLeft: number | null = null;
@@ -153,6 +154,7 @@ export class Vanity {
       overflowX: "auto",
       scrollbarWidth: "none",
     });
+    this.row = row;
     for (const product of makeup.products) this.addSlot(row, product.id, product.name);
     this.addSlot(row, "lens", "렌즈");
     this.addSlot(row, "hair", "머리 모양");
@@ -252,6 +254,12 @@ export class Vanity {
   setWanted(wanted: Readonly<Partial<Record<ProductId, string>>>) {
     this.wanted = wanted;
     this.fillPans();
+  }
+
+  /** 선반 맨 앞에 이 제품들을 이 순서로 놓는다(주문받은 것이 먼저 보이게) */
+  setFirst(ids: readonly ProductId[]) {
+    const slots = ids.map((id) => this.slots.get(id)).filter((slot) => slot !== undefined);
+    this.row?.prepend(...slots);
   }
 
   /** 밖에서 제품을 집는다(주문표의 칸을 눌렀다) */
