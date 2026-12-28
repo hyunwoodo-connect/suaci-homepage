@@ -49,7 +49,8 @@ export class Cat {
   /** 빈 상자가 spot 에 놓인다: delay 초 뒤(상자가 닿을 때)에 거기로 뛰어든다 */
   moveTo(spot: THREE.Vector3, delay: number) {
     const isFirst = !this.root.visible;
-    this.from.copy(isFirst ? spot : this.to);
+    const start = isFirst ? spot : this.to;
+    this.from.copy(start);
     this.to.copy(spot);
     this.wait = delay;
     this.leap = isFirst ? 1 : 0;
@@ -74,18 +75,26 @@ export class Cat {
     }
     this.duck += (this.wantDuck - this.duck) * ease(5, dt);
     if (this.leap < 1 && this.wait <= 0) {
-      this.leap = Math.min(1, this.leap + dt / LEAP_SECONDS);
-      const arc = Math.sin(this.leap * Math.PI) * LEAP_HIGH;
+      const leapt = this.leap + dt / LEAP_SECONDS;
+      this.leap = Math.min(1, leapt);
+      const swing = this.leap * Math.PI,
+        arc = Math.sin(swing) * LEAP_HIGH,
+        dx = to.x - from.x,
+        dz = to.z - from.z;
       root.position.lerpVectors(from, to, this.leap);
       root.position.y += SIT_Y + arc;
-      root.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
+      root.rotation.y = Math.atan2(dx, dz);
       return;
     }
-    const bob = Math.sin(this.time * 2.4) * 0.008;
-    root.position.set(to.x, SIT_Y + bob - this.duck * DUCK, to.z);
+    const breath = this.time * 2.4,
+      bob = Math.sin(breath) * 0.008,
+      y = SIT_Y + bob - this.duck * DUCK,
+      towardBox = 0.3 - to.z,
+      sway = this.time * 1.7;
+    root.position.set(to.x, y, to.z);
     // 사람이 뜯는 상자 쪽을 본다
-    root.rotation.y = Math.atan2(-to.x, 0.3 - to.z);
-    this.mesh.rotation.z = Math.sin(this.time * 1.7) * 0.06;
+    root.rotation.y = Math.atan2(-to.x, towardBox);
+    this.mesh.rotation.z = Math.sin(sway) * 0.06;
   }
 
   /** 치운다 */

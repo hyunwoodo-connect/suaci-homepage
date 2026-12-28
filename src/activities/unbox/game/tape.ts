@@ -28,6 +28,8 @@ const THICK = 0.004,
   HATCH_EVERY = 16;
 /** 한 줄에 놓을 수 있는 틈 토막의 가장 많은 수(가장 꺾인 테이프의 마디 수) */
 const PIECES = 8;
+/** 세워 만든 고리를 상자 윗면에 눕히는 돌림(rad) */
+const QUARTER = Math.PI / 2;
 /** 고리가 숨 쉬듯 커졌다 작아지는 빠르기(라디안/초) */
 const PULSE = 6;
 
@@ -53,7 +55,7 @@ export class TapeArt {
     emissiveIntensity: 0.25,
   });
   private readonly piece = new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0, 0);
-  private readonly hoop = new THREE.TorusGeometry(1, 0.16, 8, 28).rotateX(Math.PI / 2);
+  private readonly hoop = new THREE.TorusGeometry(1, 0.16, 8, 28).rotateX(QUARTER);
   private readonly torn: THREE.Mesh[] = [];
   private readonly slits: THREE.Mesh[] = [];
   private readonly rings: THREE.Mesh[] = [];
@@ -97,9 +99,11 @@ export class TapeArt {
         [this.torn[index], 0.62, 1.2],
         [this.slits[index], 0.22, 1.5],
       ] as const) {
-        mesh.position.set(leg.x, TOP_Y + THICK * lift, leg.z);
+        const y = TOP_Y + THICK * lift,
+          across = wide * share;
+        mesh.position.set(leg.x, y, leg.z);
         mesh.rotation.y = leg.turn;
-        mesh.scale.set(0.001, THICK, wide * share);
+        mesh.scale.set(0.001, THICK, across);
       }
     });
     this.torn.forEach((mesh, index) => (mesh.visible = index < this.legs.length));
@@ -114,15 +118,18 @@ export class TapeArt {
     const closing = this.shown + (cut - this.shown) * ease(16, dt);
     this.shown = cut > this.shown ? cut : closing;
     this.legs.forEach((leg, index) => {
-      const done = THREE.MathUtils.clamp(this.shown - leg.from, 0, leg.length),
-        long = Math.max(0.001, done * UNIT);
+      const into = this.shown - leg.from,
+        done = THREE.MathUtils.clamp(into, 0, leg.length),
+        length = done * UNIT,
+        long = Math.max(0.001, length);
       this.torn[index].scale.x = long;
       this.slits[index].scale.x = long;
     });
     this.placeRings(tape, cut);
     // 살살 구간을 빨리 그을수록 빗금이 달아오른다
     const heat = THREE.MathUtils.clamp(haste, 0, 1);
-    this.material.emissive.setRGB(heat * 0.5, 0, 0);
+    const glow = heat * 0.5;
+    this.material.emissive.setRGB(glow, 0, 0);
   }
 
   /** 치운다 */
@@ -140,17 +147,19 @@ export class TapeArt {
   // 고리: 끝(여기 닿으면 뜯긴다)과, 아직 안 넘은 스티커마다 그 앞(여기서 손을 뗀다)
   private placeRings(tape: Tape, cut: number) {
     const { line, stickers, reach } = tape,
-      pulse = Math.sin(this.time * PULSE) * 0.08,
+      beat = this.time * PULSE,
+      pulse = Math.sin(beat) * 0.08,
       ahead = stickers.filter((sticker) => cut < sticker.to),
       lands = ahead.map((sticker) => sticker.from - LAND / 2),
       spots = [line.total, ...lands],
-      size = reach * UNIT * (1.05 + pulse);
+      size = reach * UNIT * (1.05 + pulse),
+      y = TOP_Y + THICK * 2;
     this.rings.forEach((ring, index) => {
       ring.visible = index < spots.length;
       if (!ring.visible) return;
       const spot = pointAt(line, spots[index]),
         { x, z } = toWorld(spot);
-      ring.position.set(x, TOP_Y + THICK * 2, z);
+      ring.position.set(x, y, z);
       ring.scale.setScalar(size);
     });
   }
@@ -163,9 +172,13 @@ function legsOf(line: Line): Leg[] {
     legs: Leg[] = [];
   for (let i = 0; i + 1 < points.length; i += 1) {
     const a = toWorld(points[i]),
-      b = toWorld(points[i + 1]),
-      turn = -Math.atan2(b.z - a.z, b.x - a.x);
-    legs.push({ from: marks[i], length: marks[i + 1] - marks[i], x: a.x, z: a.z, turn });
+      next = points[i + 1],
+      b = toWorld(next),
+      dz = b.z - a.z,
+      dx = b.x - a.x,
+      turn = -Math.atan2(dz, dx),
+      length = marks[i + 1] - marks[i];
+    legs.push({ from: marks[i], length, x: a.x, z: a.z, turn });
   }
   return legs;
 }
@@ -184,7 +197,8 @@ function buildFixed(tape: Tape, legs: readonly Leg[]): Solid {
     solid.box([long, THICK, wide], TAPE, { at: [x, TOP_Y, z], turn: [0, leg.turn, 0] }, 0.001);
     solid.tube(round, round, THICK, TAPE, { at: [leg.x, TOP_Y, leg.z] });
   }
-  const end = toWorld(line.points[line.points.length - 1]);
+  const tip = line.points[line.points.length - 1],
+    end = toWorld(tip);
   solid.tube(round, round, THICK, TAPE, { at: [end.x, TOP_Y, end.z] });
   if (gentle) addHatch(solid, tape, gentle);
   for (const sticker of stickers) addSticker(solid, tape, sticker);
@@ -196,10 +210,12 @@ function addHatch(solid: Solid, tape: Tape, gentle: Span) {
   const { line, reach } = tape,
     long = reach * 2.5 * UNIT,
     y = TOP_Y + THICK * 0.8,
-    count = Math.floor((gentle.to - gentle.from) / HATCH_EVERY);
+    bars = (gentle.to - gentle.from) / HATCH_EVERY,
+    count = Math.floor(bars);
   for (let i = 0; i <= count; i += 1) {
     const along = gentle.from + i * HATCH_EVERY,
-      { x, z } = toWorld(pointAt(line, along)),
+      spot = pointAt(line, along),
+      { x, z } = toWorld(spot),
       turn = headingAt(line, along) + 0.9,
       color = i % 2 === 0 ? HATCH_RED : HATCH_WHITE;
     solid.box([long, THICK, 0.011], color, { at: [x, y, z], turn: [0, turn, 0] }, 0.001);
@@ -210,25 +226,31 @@ function addHatch(solid: Solid, tape: Tape, gentle: Span) {
 function addSticker(solid: Solid, tape: Tape, sticker: Span) {
   const { line, reach } = tape,
     middle = (sticker.from + sticker.to - STICKER_CLEAR) / 2,
-    { x, z } = toWorld(pointAt(line, middle)),
+    spot = pointAt(line, middle),
+    { x, z } = toWorld(spot),
     turn = headingAt(line, middle),
     long = (sticker.to - sticker.from - STICKER_CLEAR) * UNIT,
     wide = reach * 3.4 * UNIT,
     y = TOP_Y + 0.006,
-    eyeY = y + 0.008;
+    eyeY = y + 0.008,
+    pupilY = eyeY + 0.004;
   solid.box([long, 0.012, wide], STICKER_RED, { at: [x, y, z], turn: [0, turn, 0] }, 0.005);
   for (const side of [-1, 1]) {
     const across = side * wide * 0.2,
       ex = x + Math.sin(turn) * across,
       ez = z + Math.cos(turn) * across;
     solid.ball(0.011, GLINT, { at: [ex, eyeY, ez], size: [1, 0.5, 1] });
-    solid.ball(0.006, EYE, { at: [ex, eyeY + 0.004, ez], size: [1, 0.5, 1] });
+    solid.ball(0.006, EYE, { at: [ex, pupilY, ez], size: [1, 0.5, 1] });
   }
 }
 
 // 선의 along 자리에서 테이프가 뻗는 쪽(무대의 y 축 돌림)
 function headingAt(line: Line, along: number): number {
-  const here = pointAt(line, along - 1),
-    there = pointAt(line, along + 1);
-  return -Math.atan2(there.y - here.y, there.x - here.x);
+  const before = along - 1,
+    after = along + 1,
+    here = pointAt(line, before),
+    there = pointAt(line, after),
+    dy = there.y - here.y,
+    dx = there.x - here.x;
+  return -Math.atan2(dy, dx);
 }

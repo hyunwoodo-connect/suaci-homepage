@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
+import { ease } from "@/lib/avatar/motion";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
@@ -36,12 +37,12 @@ const MAX_STEP = 0.05;
 const DEMO_DRAW = 1.3,
   DEMO_REST = 0.7,
   DEMO_LAP = DEMO_DRAW + DEMO_REST;
-/** 끝 연출: 물건에 둘러싸여 벌렁 눕고(SHOW_AT 초) 끝 화면이 뜨고, 그 뒤 SHOWN 초에 박스로 넘어간다 */
+/** 끝 연출: 물건을 앞에 두고 두 팔을 들고(SHOW_AT 초) 끝 화면이 뜨고, 그 뒤 SHOWN 초에 박스로 넘어간다 */
 const SHOW_AT = 2.1,
   SHOWN_SECONDS = 2.4;
 /** 깬 순간부터 이만큼(초)은 눌러도 넘어가지 않는다 — 마지막을 긋던 손이 다시 닿은 것은 넘기는 손짓이 아니다 */
 const SKIP_FROM = 0.8;
-/** 뜯고 번쩍 드는 동안(초) · 삐끗하고 손을 터는 동안(초) */
+/** 뜯고 꺼낸 것을 내밀어 보이는 동안(초) · 삐끗하고 손을 터는 동안(초) */
 const CHEER_SECONDS = 1,
   OOPS_SECONDS = 0.55;
 /** 빈 상자가 고양이 자리에 닿기까지(초) · 긋는 소리 사이(초) */
@@ -125,7 +126,7 @@ export class Game {
         bundle: BUNDLE,
         models: MODELS,
         locks: () => this.host.locks(),
-        onProp: () => {},
+        onProp: (key, scene) => this.goods.deliver(key, scene),
         onProgress: (ratio) => this.host.onProgress(ratio),
         isStopped: () => this.stopped,
       });
@@ -245,7 +246,7 @@ export class Game {
     this.cheerFor -= dt;
     this.oopsFor -= dt;
     this.sinceRip += dt;
-    this.close *= 1 - Math.min(1, dt * 6);
+    this.close *= 1 - ease(6, dt);
     if (this.phase === "ending") this.end();
     if (this.isGoalOn && this.startedAt !== null) {
       const seconds = (performance.now() - this.startedAt) / 1000;
@@ -276,7 +277,7 @@ export class Game {
     stage.render();
   }
 
-  // 사람의 몸짓: 칼을 쥐고 있으면 늘 긋는다 — 번쩍 들기와 손 털기는 손을 뗀 동안만
+  // 사람의 몸짓: 칼을 쥐고 있으면 늘 긋는다 — 내밀어 보이기와 손 털기는 손을 뗀 동안만
   private actNow(): HeroAct {
     if (this.phase === "ending") return "flop";
     if (this.round.knife) return "cut";
@@ -322,7 +323,9 @@ export class Game {
       if (!here || !before) continue;
       // 손길이 온 때로 빠르기를 잰다 — 화면이 끊겨 늦게 받아도 손이 움직인 때 그대로다
       const at = move.timeStamp / 1000,
-        out = drag(this.round, e.pointerId, here.x - before.x, here.y - before.y, at);
+        dx = here.x - before.x,
+        dy = here.y - before.y,
+        out = drag(this.round, e.pointerId, dx, dy, at);
       this.react(out);
       if (out === "slip" || out === "open" || out === "clear") break;
     }
@@ -398,8 +401,12 @@ export class Game {
     this.parcels[next].root.visible = !isLast;
     this.tapeArt.root.visible = !isLast;
     this.tapeArt.lay(round.tape);
-    sounds.play("open", 0.9 + (slot % 5) * 0.06);
-    this.hud.frame.after(FLING_SECONDS * 1000, () => sounds.play("meow", 0.9 + (slot % 3) * 0.12));
+    // 같은 소리가 이어지니 상자마다 높이를 조금씩 바꾼다
+    const openPitch = 0.9 + (slot % 5) * 0.06,
+      meowPitch = 0.9 + (slot % 3) * 0.12,
+      landsIn = FLING_SECONDS * 1000;
+    sounds.play("open", openPitch);
+    this.hud.frame.after(landsIn, () => sounds.play("meow", meowPitch));
     buzz(12);
     if (word) this.say(word);
     else this.hud.hush();
@@ -412,9 +419,12 @@ export class Game {
     if (!hero) return;
     const at = this.stage.project(hero.headSpot),
       width = canvas.clientWidth,
-      x = THREE.MathUtils.clamp(at.x, width * 0.3, width * 0.7),
-      y = Math.max(96, at.y);
-    this.hud.say(word, { x, y, maxWidth: width - 28 }, isStaying);
+      left = width * 0.3,
+      right = width * 0.7,
+      x = THREE.MathUtils.clamp(at.x, left, right),
+      y = Math.max(96, at.y),
+      maxWidth = width - 28;
+    this.hud.say(word, { x, y, maxWidth }, isStaying);
   }
 
   // 깼다: 시계를 멈추고 알린다. 끝 화면에 쓸 글은 이때 정해 둔다(onClear 가 이번 기록을 적기 전에 내 최고를 읽는다)
@@ -435,7 +445,7 @@ export class Game {
     this.host.onClear({ seconds });
   }
 
-  // 끝 연출: 물건에 둘러싸여 벌렁 눕고 → 끝 화면 → 박스
+  // 끝 연출: 물건을 앞에 두고 두 팔을 들고 → 끝 화면 → 박스
   private end() {
     if (this.isEndingShown || this.phaseTime < SHOW_AT) return;
     this.isEndingShown = true;
@@ -470,9 +480,11 @@ export class Game {
       { line, stickers, gentle } = round.tape,
       path: ProbeView["path"] = [];
     for (let along = 0; along <= line.total; along += PROBE_EVERY) {
-      const { x, z } = toWorld(pointAt(line, along));
+      const spot = pointAt(line, along),
+        { x, z } = toWorld(spot);
       this.spot.set(x, TOP_Y, z);
-      path.push({ along, ...stage.project(this.spot) });
+      const onScreen = stage.project(this.spot);
+      path.push({ along, ...onScreen });
     }
     return {
       phase: this.phase,

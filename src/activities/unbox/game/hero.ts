@@ -12,9 +12,9 @@ import { Solid, toyMaterial } from "./solid";
 
 // 상자 너머에 무릎 꿇고 앉은 내 아바타. 오른손이 칼을 쥐고 내가 긋는 대로 테이프를 따라간다 —
 // 팔은 표가 아니라 칼의 자리를 보고 푼다(어깨·팔꿈치를 조금씩 돌려 손바닥을 칼에 맞춘다).
-// 뜯으면 두 손을 번쩍, 삐끗하면 손을 털고, 다 뜯으면 뒤로 벌렁 눕는다
+// 뜯으면 두 손으로 물건을 우리 쪽에 내밀어 보이고, 삐끗하면 손을 털고, 다 뜯으면 두 팔을 번쩍 들고 들썩인다
 
-/** 몸짓: 긋기(칼을 따라간다) · 번쩍 들기 · 앗(손 털기) · 벌렁 눕기 */
+/** 몸짓: 긋기(칼을 따라간다) · 꺼낸 것을 내밀어 보이기 · 앗(손 털기) · 만세 */
 export type HeroAct = "cut" | "cheer" | "oops" | "flop";
 
 /** 이번 프레임 */
@@ -42,10 +42,10 @@ type Arm = [number, number, number, number];
 /** 값마다 갈 수 있는 끝 */
 const ARM_MIN: Arm = [-0.6, -1.3, -1, 0.05],
   ARM_MAX: Arm = [2.3, 1.4, 1.6, 2.4];
-/** 몸짓마다의 두 팔(오른팔 · 왼팔): 번쩍 · 앗 · 벌렁 · 왼손은 무릎에 */
-const UP: Arm = [0.1, -1.05, 0, 0.35],
+/** 몸짓마다의 두 팔(오른팔 · 왼팔): 내밀어 보이기 · 앗 · 만세 · 왼손은 무릎에 */
+const SHOW: Arm = [1.25, 0.2, 0.55, 0.8],
   SHOOK: Arm = [1.1, 0.25, 0.5, 1.7],
-  SPREAD: Arm = [0, -0.1, 0, 0.2],
+  UP: Arm = [0.1, -1.05, 0, 0.35],
   REST: Arm = [0.55, 0.85, 0.4, 1.1];
 /** 팔을 풀 때: 값을 흔들어 보는 폭 · 한 번에 가는 가장 큰 걸음 · 버팀(값이 튀지 않게) */
 const NUDGE = 0.03,
@@ -58,7 +58,7 @@ const AXIS_X = new THREE.Vector3(1, 0, 0);
 /** 내 아바타와 칼 */
 export class Hero {
   readonly root = new THREE.Group();
-  /** 번쩍 든 두 손 사이(무대의 자리) — 꺼낸 물건이 여기 들린다 */
+  /** 내민 두 손 사이(무대의 자리) — 꺼낸 물건이 여기 들린다 */
   readonly hands = new THREE.Vector3(0, 1.2, SEAT_Z);
   /** 머리 위(말풍선이 오는 자리) */
   readonly headSpot = new THREE.Vector3(0, 1.3, SEAT_Z);
@@ -123,8 +123,9 @@ export class Hero {
     // 칼이 우리 쪽으로 올수록 상자 위로 몸을 숙인다
     const near = (knife.z + 0.2) / 0.45,
       wanted = act === "cut" ? THREE.MathUtils.clamp(near, 0, 1) : 0,
-      seatX = knife.x * FOLLOW + SHOULDER,
-      slide = act === "cut" ? ease(7, dt) : 0;
+      // 긋는 동안은 칼을 따라 옆으로 비키고, 다 뜯으면 한가운데로 돌아온다
+      seatX = isFlop ? 0 : knife.x * FOLLOW + SHOULDER,
+      slide = act === "cut" || isFlop ? ease(7, dt) : 0;
     this.lean += (wanted - this.lean) * ease(6, dt);
     this.actor.root.position.x += (seatX - this.actor.root.position.x) * slide;
     this.body(rig);
@@ -152,18 +153,22 @@ export class Hero {
     let lowest = Infinity;
     for (const name of ["LeftLeg", "RightLeg", "LeftFoot", "RightFoot"]) {
       const bone = rig.B[name];
-      if (bone) lowest = Math.min(lowest, bone.getWorldPosition(this.palm).y);
+      if (!bone) continue;
+      const { y } = bone.getWorldPosition(this.palm);
+      lowest = Math.min(lowest, y);
     }
     return Number.isFinite(lowest) ? 0.05 - lowest : -0.4;
   }
 
-  // 칼: 누르면 테이프에 닿고, 떼면 살짝 들린다. 뜯어서 번쩍 드는 동안과 누운 뒤에는 내려놓는다
+  // 칼: 누르면 테이프에 닿고, 떼면 살짝 들린다. 긋는 몸짓이 아닌 동안에는 감춘다
   private placeKnife({ knife, isDown, tension, act }: HeroFrame) {
     const lifted = isDown ? 0.012 : 0.04,
       phase = this.time * 55,
       tremble = REDUCED_MOTION ? 0 : Math.sin(phase) * 0.004 * tension;
     this.knife.visible = act === "cut";
-    this.knife.position.set(knife.x + tremble, knife.y + lifted, knife.z);
+    const x = knife.x + tremble,
+      y = knife.y + lifted;
+    this.knife.position.set(x, y, knife.z);
     // 손이 갈 데: 칼끝에서 몸 쪽으로 자루 길이만큼
     this.goal.copy(GRIP_HOME).add(this.actor.root.position).sub(this.knife.position);
     this.goal.setLength(KNIFE_LONG).add(this.knife.position);
@@ -173,22 +178,27 @@ export class Hero {
   private body(rig: Rig) {
     const { time, lean, flop, cheer, flinch } = this,
       { root, tilt } = this.actor,
-      breath = Math.sin(time * 2.1) * 0.02,
-      hop = Math.abs(Math.sin(time * 11)) * 0.05 * cheer,
-      back = flop * 1.35;
-    root.position.y = this.kneel + hop + flop * 0.16;
-    root.position.z = SEAT_Z - flop * 0.1;
+      inhale = time * 2.1,
+      breath = Math.sin(inhale) * 0.02,
+      beat = time * 11,
+      bounce = Math.sin(beat),
+      hop = Math.abs(bounce) * 0.05 * (cheer + flop),
+      shiver = time * 40,
+      back = flop * 0.18;
+    root.position.y = this.kneel + hop;
+    root.position.z = SEAT_Z;
     root.rotation.x = -back;
-    tilt.rotation.z = Math.sin(time * 40) * 0.03 * flinch;
+    tilt.rotation.z = Math.sin(shiver) * 0.03 * flinch;
     const bend = lean * 0.45 - cheer * 0.2 - flinch * 0.25,
-      nod = -0.3 + lean * 0.1 - cheer * 0.4 - flinch * 0.3 - flop * 0.3;
+      nod = -0.3 + lean * 0.1 - cheer * 0.4 - flinch * 0.3 - flop * 0.3,
+      spine = breath - bend;
     poseBone(rig, "Hips", 0, 0);
-    poseBone(rig, "Spine01", breath - bend, 0);
+    poseBone(rig, "Spine01", spine, 0);
     poseBone(rig, "neck", 0, 0);
     poseBone(rig, "Head", -nod, 0);
     const spread = 0.16 * rig.leftDir,
-      thigh = 0.5 + flop * 0.5,
-      knee = -2.25 + flop * 0.5;
+      thigh = 0.5,
+      knee = -2.25;
     poseBone(rig, "LeftUpLeg", thigh, spread);
     poseBone(rig, "RightUpLeg", thigh, -spread);
     poseBone(rig, "LeftLeg", knee, 0);
@@ -224,7 +234,8 @@ export class Hero {
       for (let i = 0; i < 4; i += 1) {
         const wanted = jacobian[i].dot(this.solved),
           step = THREE.MathUtils.clamp(wanted, -STRIDE, STRIDE);
-        arm[i] = THREE.MathUtils.clamp(arm[i] + step, ARM_MIN[i], ARM_MAX[i]);
+        const moved = arm[i] + step;
+        arm[i] = THREE.MathUtils.clamp(moved, ARM_MIN[i], ARM_MAX[i]);
       }
       this.palmAt(rig, this.palm);
       miss.copy(this.goal).sub(this.palm);
@@ -234,9 +245,10 @@ export class Hero {
 
   // 칼을 놓은 몸짓: 두 팔이 표의 값으로 간다
   private swing(act: HeroAct, dt: number) {
-    const wave = Math.sin(this.time * 26) * 0.35 * this.flinch,
+    const shake = this.time * 26,
+      wave = Math.sin(shake) * 0.35 * this.flinch,
       pull = ease(16, dt),
-      right = act === "oops" ? SHOOK : act === "flop" ? SPREAD : UP,
+      right = act === "oops" ? SHOOK : act === "flop" ? UP : SHOW,
       left = act === "oops" ? REST : right;
     this.ease(this.arm, right, pull);
     this.ease(this.off, left, pull);
@@ -251,9 +263,13 @@ export class Hero {
     const { arm, off } = this,
       side = rig.leftDir,
       inward = rig.faceDir * rig.leftDir;
-    poseBone(rig, "RightArm", arm[0], -arm[1] * side, -arm[2] * inward);
+    const rightDown = -arm[1] * side,
+      rightIn = -arm[2] * inward,
+      leftDown = off[1] * side,
+      leftIn = off[2] * inward;
+    poseBone(rig, "RightArm", arm[0], rightDown, rightIn);
     poseBone(rig, "RightForeArm", arm[3], 0);
-    poseBone(rig, "LeftArm", off[0], off[1] * side, off[2] * inward);
+    poseBone(rig, "LeftArm", off[0], leftDown, leftIn);
     poseBone(rig, "LeftForeArm", off[3], 0);
   }
 
@@ -274,7 +290,8 @@ export class Hero {
     this.solved.copy(this.palm).sub(this.knife.position);
     const long = this.solved.length();
     this.knife.scale.x = long / KNIFE_LONG;
-    this.knife.quaternion.setFromUnitVectors(AXIS_X, this.solved.divideScalar(long || 1));
+    this.solved.divideScalar(long || 1);
+    this.knife.quaternion.setFromUnitVectors(AXIS_X, this.solved);
     rig.B.Head?.getWorldPosition(this.headSpot);
     this.headSpot.y += 0.5;
   }

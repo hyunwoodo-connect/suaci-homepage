@@ -11,21 +11,21 @@ import { WALL } from "./palette";
 // 상자 너머에 무릎 꿇은 사람이 우리를 보고, 상자 앞 바닥에 꺼낸 물건이 놓인다
 
 /** 카메라가 보는 곳(상자 윗면의 조금 뒤) · 내려다보는 각(라디안) */
-const AIM = new THREE.Vector3(0, 0.42, -0.08),
+const AIM = new THREE.Vector3(0, 0.5, -0.08),
   PITCH = 0.7;
 /** 세로 화면 · 가로 화면의 화각 */
 const TALL_FOV = 48,
   WIDE_FOV = 36;
 /** 상자의 우리 쪽 모서리가 화면 폭의 이만큼을 차지한다 · 위아래로 담을 높이(m) */
-const BOX_SHARE = 0.86,
+const BOX_SHARE = 0.73,
   TALL_SPAN = 1.55;
-/** 끝 장면에서 카메라가 물러나는 비율 */
-const PULL_BACK = 0.08;
-/** 끝 장면에서 보는 곳이 사람 쪽으로 옮겨 가는 길이(m): 아래로 · 뒤로 */
-const FAR_DOWN = 0.2,
-  FAR_BACK = 0.5;
+/** 끝 장면에서 카메라가 물러나는 비율 · 그때 보는 곳(사람의 가슴 앞 — 얼굴과 발치의 물건이 같이 담긴다) */
+const PULL_BACK = 0.04,
+  FAR_AIM = new THREE.Vector3(0, 0.5, -0.3);
 /** 그림자가 드는 네모의 반 크기(m) */
 const SHADOW_REACH = 2.4;
+
+const UP = new THREE.Vector3(0, 1, 0);
 
 /** 그리는 틀 */
 export class Stage {
@@ -35,7 +35,7 @@ export class Stage {
   private readonly reflection: THREE.Texture;
   private readonly sun = new THREE.DirectionalLight(0xfff1dd, 1.6);
   private readonly ray = new THREE.Raycaster();
-  private readonly top = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP_Y);
+  private readonly top = new THREE.Plane(UP, -TOP_Y);
   private readonly pointer = new THREE.Vector2();
   private readonly hit = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
@@ -117,8 +117,11 @@ export class Stage {
       reach = this.distance * (1 + PULL_BACK * this.back),
       up = Math.sin(PITCH) * reach,
       out = Math.cos(PITCH) * reach;
-    this.gaze.set(AIM.x, AIM.y - FAR_DOWN * this.back, AIM.z - FAR_BACK * this.back);
-    this.camera.position.set(this.gaze.x + jitter, this.gaze.y + up, this.gaze.z + out);
+    this.gaze.lerpVectors(AIM, FAR_AIM, this.back);
+    this.camera.position.copy(this.gaze);
+    this.camera.position.x += jitter;
+    this.camera.position.y += up;
+    this.camera.position.z += out;
     this.camera.lookAt(this.gaze);
     this.camera.updateMatrixWorld();
   }

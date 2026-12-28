@@ -41,7 +41,9 @@ export class Parcel {
     for (const side of [-1, 1]) {
       const hinge = new THREE.Group(),
         flap = buildFlap(side).mesh(this.material);
-      hinge.position.set((side * BOX_SIZE) / 2, BOX_HEIGHT - FLAP_THICK, 0);
+      const hingeX = (side * BOX_SIZE) / 2,
+        hingeY = BOX_HEIGHT - FLAP_THICK;
+      hinge.position.set(hingeX, hingeY, 0);
       hinge.add(flap);
       this.flaps.push(hinge);
       this.root.add(hinge);
@@ -85,9 +87,11 @@ export class Parcel {
     });
     const { root, from, to } = this;
     if (this.flight < 1) {
-      this.flight = Math.min(1, this.flight + dt / 0.42);
+      const flown = this.flight + dt / 0.42;
+      this.flight = Math.min(1, flown);
       const along = this.flight,
-        arc = Math.sin(along * Math.PI) * FLY_HIGH,
+        swing = along * Math.PI,
+        arc = Math.sin(swing) * FLY_HIGH,
         size = 1 + (EMPTY_SCALE - 1) * along;
       root.position.lerpVectors(from, to, along);
       root.position.y += arc;
@@ -98,8 +102,11 @@ export class Parcel {
     const phase = this.time * 70,
       tremble = Math.sin(phase) * 0.012 * this.shake,
       // 바닥에 닿는 순간 살짝 눌렸다 편다
-      squash = 1 - Math.sin(this.drop * Math.PI) * 0.12;
-    root.position.set(to.x + tremble, to.y + this.drop * DROP_FROM, to.z);
+      press = this.drop * Math.PI,
+      squash = 1 - Math.sin(press) * 0.12,
+      x = to.x + tremble,
+      y = to.y + this.drop * DROP_FROM;
+    root.position.set(x, y, to.z);
     if (to.lengthSq() === 0) root.scale.set(1, squash, 1);
   }
 

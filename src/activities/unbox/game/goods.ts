@@ -1,32 +1,58 @@
 import * as THREE from "three";
 
+import { ease } from "@/lib/avatar/motion";
+
 import { BOX_HEIGHT } from "./field";
-import { CREAM, EYE, GLINT, GOODS, LEAF, SOIL } from "./palette";
+import { EYE, GLINT } from "./palette";
 import { Solid, toyMaterial } from "./solid";
 import { GOAL } from "./tapes";
 
-// 상자에서 나온 물건들: 눈 달린 생활 소품 열 가지. 뜯기면 상자에서 튀어 올라 사람 손에 번쩍 들렸다가,
-// 상자 앞 바닥의 제자리로 통 내려앉는다. 끝에는 사람을 빙 둘러싼다
+// 상자에서 나온 물건들: 눈 달린 풍선 장난감 열 가지(받은 모델). 뜯기면 상자에서 튀어 올라 사람 손에 들려 우리 쪽에 내밀렸다가,
+// 상자 앞 바닥의 제자리로 통 내려앉는다. 끝에는 사람 앞으로 둥글게 모여 들썩인다
 
 /** 튀어 올라 손에 닿기까지(초) · 손에서 바닥에 내려앉기까지(초) */
 const RISE_SECONDS = 0.28,
   LAND_SECONDS = 0.38;
 /** 한 줄에 놓는 수 · 옆 칸까지(m) · 첫 줄과 둘째 줄의 자리(z, m) */
 const PER_ROW = GOAL / 2,
-  GAP = 0.15,
-  ROWS = [0.37, 0.5] as const;
-/** 끝 장면에서 사람을 둘러싸는 원의 가운데(z)와 반지름(m) */
-const CIRCLE_X = 0.1,
-  CIRCLE_Z = -0.62,
-  CIRCLE = 0.5;
+  GAP = 0.135,
+  ROWS = [0.35, 0.45] as const;
+/** 끝 장면: 두 줄이 사람 무릎 앞으로 당겨 와(z, m) 가운데가 우리 쪽으로 불룩한 둥근 줄이 된다 · 불룩한 깊이(m) · 커지는 배 */
+const FRONT_ROWS = [-0.24, -0.03] as const,
+  BULGE = 0.08,
+  GROW = 0.3;
 
-type Build = (solid: Solid, color: string) => void;
+/** 물건 한 가지: 받을 모델의 이름 · 얼굴이 우리 쪽을 보게 돌리는 각(rad) · 눈 높이(키의 몇 배) · 눈 사이의 반(m) */
+interface Kind {
+  key: string;
+  turn: number;
+  eyeY: number;
+  gap: number;
+}
+
+/** 받은 모델은 얼굴이 +x 를 본다 — 우리 쪽(+z)으로 돌린다 */
+const FACE = -Math.PI / 2;
+/** 상자에서 나오는 차례대로 */
+const KINDS: readonly Kind[] = [
+  { key: "teapot", turn: FACE, eyeY: 0.5, gap: 0.026 },
+  { key: "donut", turn: FACE, eyeY: 0.3, gap: 0.03 },
+  { key: "clock", turn: FACE, eyeY: 0.36, gap: 0.024 },
+  { key: "macaron", turn: FACE, eyeY: 0.5, gap: 0.026 },
+  { key: "board", turn: 0, eyeY: 0.5, gap: 0.03 },
+  { key: "cupcake", turn: FACE, eyeY: 0.28, gap: 0.024 },
+  { key: "bag", turn: FACE, eyeY: 0.3, gap: 0.028 },
+  { key: "top", turn: FACE, eyeY: 0.6, gap: 0.028 },
+  { key: "bouquet", turn: FACE, eyeY: 0.25, gap: 0.018 },
+  { key: "pup", turn: FACE, eyeY: 0.8, gap: 0.016 },
+];
+/** 물건의 가장 긴 변(m) */
+const FIT = 0.165;
 
 /** 물건 하나의 움직임: 상자 속 · 올라가는 중 · 손에 들림 · 내려가는 중 · 바닥 */
 type Step = "packed" | "rise" | "held" | "land" | "shelf";
 
 interface Item {
-  mesh: THREE.Mesh;
+  mesh: THREE.Group;
   step: Step;
   age: number;
   from: THREE.Vector3;
@@ -38,20 +64,48 @@ export class Goods {
   private readonly material = toyMaterial(0.3);
   private readonly items: Item[] = [];
   private readonly spot = new THREE.Vector3();
+  private readonly caster = new THREE.Raycaster();
   private time = 0;
   /** 끝 장면: 사람을 둘러싼 만큼(0..1) */
   private gather = 0;
   private isGathering = false;
 
   constructor() {
-    BUILDS.forEach((build, index) => {
-      const solid = new Solid();
-      build(solid, GOODS[index % GOODS.length]);
-      const mesh = solid.mesh(this.material);
+    KINDS.forEach(() => {
+      const mesh = new THREE.Group();
       mesh.visible = false;
-      this.items.push({ mesh, step: "packed", age: 0, from: new THREE.Vector3() });
+      const from = new THREE.Vector3();
+      this.items.push({ mesh, step: "packed", age: 0, from });
       this.root.add(mesh);
     });
+  }
+
+  /** 받은 모델 하나를 제 차례의 물건으로 앉힌다: 바닥에 세우고, 크기를 맞추고, 눈을 붙인다 */
+  deliver(key: string, scene: THREE.Group) {
+    const index = KINDS.findIndex((kind) => kind.key === key);
+    if (index < 0) return;
+    const kind = KINDS[index],
+      box = new THREE.Box3().setFromObject(scene),
+      size = new THREE.Vector3(),
+      middle = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(middle);
+    const longest = Math.max(size.x, size.y, size.z),
+      scale = FIT / longest,
+      holder = new THREE.Group();
+    scene.position.set(-middle.x, -box.min.y, -middle.z).multiplyScalar(scale);
+    scene.scale.setScalar(scale);
+    scene.traverse((part) => {
+      part.castShadow = true;
+      const { material } = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      if (material) material.envMapIntensity = 0.5;
+    });
+    holder.rotation.y = kind.turn;
+    holder.add(scene);
+    holder.updateMatrixWorld(true);
+    const height = size.y * scale,
+      eyes = this.eyesOn(holder, kind, height);
+    this.items[index].mesh.add(holder, eyes);
   }
 
   /** 새 판: 모두 상자 속으로 */
@@ -84,22 +138,51 @@ export class Goods {
     this.isGathering = true;
   }
 
-  /** 한 프레임. hands: 사람이 번쩍 든 손의 자리 */
+  /** 한 프레임. hands: 사람이 내민 두 손의 자리 */
   update(dt: number, hands: THREE.Vector3) {
     this.time += dt;
-    const target = Number(this.isGathering);
-    this.gather += (target - this.gather) * Math.min(1, dt * 3.5);
+    const target = Number(this.isGathering),
+      pull = ease(3.5, dt);
+    this.gather += (target - this.gather) * pull;
     this.items.forEach((item, index) => this.move(item, index, dt, hands));
   }
 
   /** 치운다 */
   dispose() {
     this.root.removeFromParent();
-    for (const item of this.items) item.mesh.geometry.dispose();
+    this.root.traverse((part) => {
+      const { geometry, material } = part as THREE.Mesh<
+        THREE.BufferGeometry,
+        THREE.MeshStandardMaterial
+      >;
+      geometry?.dispose();
+      if (!material || material === this.material) return;
+      material.map?.dispose();
+      material.dispose();
+    });
     this.material.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  // 눈 둘: 모델의 앞면에 빛을 쏘아 닿은 자리에 붙인다(모양이 저마다 달라 자리를 정해 둘 수 없다)
+  private eyesOn(holder: THREE.Group, kind: Kind, height: number): THREE.Mesh {
+    const solid = new Solid(),
+      y = height * kind.eyeY;
+    for (const side of [-1, 1]) {
+      const x = side * kind.gap;
+      this.caster.ray.origin.set(x, y, 1);
+      this.caster.ray.direction.set(0, 0, -1);
+      const [hit] = this.caster.intersectObject(holder, true),
+        z = hit ? hit.point.z : 0,
+        glintX = x + 0.005,
+        glintY = y + 0.006,
+        glintZ = z + 0.011;
+      solid.ball(0.014, EYE, { at: [x, y, z] });
+      solid.ball(0.005, GLINT, { at: [glintX, glintY, glintZ] });
+    }
+    return solid.mesh(this.material);
+  }
 
   private land(item: Item) {
     item.step = "land";
@@ -112,8 +195,10 @@ export class Goods {
     if (item.step === "packed") return;
     item.age += dt;
     if (item.step === "rise") {
-      const along = Math.min(1, item.age / RISE_SECONDS),
-        arc = Math.sin(along * Math.PI) * 0.25,
+      const share = item.age / RISE_SECONDS,
+        along = Math.min(1, share),
+        swing = along * Math.PI,
+        arc = Math.sin(swing) * 0.08,
         size = 0.3 + along * 0.9;
       mesh.position.lerpVectors(item.from, hands, along);
       mesh.position.y += arc;
@@ -124,24 +209,29 @@ export class Goods {
     }
     if (item.step === "held") {
       mesh.position.copy(hands);
-      mesh.rotation.y = Math.sin(this.time * 9) * 0.3;
+      const wiggle = this.time * 9;
+      mesh.rotation.y = Math.sin(wiggle) * 0.3;
       if (item.age > 1.1) this.land(item);
       return;
     }
     const column = index % PER_ROW,
       row = (index - column) / PER_ROW,
       shelfX = (column - (PER_ROW - 1) / 2) * GAP,
-      angle = (index / GOAL) * Math.PI * 2,
-      ringX = CIRCLE_X + Math.sin(angle) * CIRCLE,
-      ringZ = CIRCLE_Z + Math.cos(angle) * CIRCLE * 0.7,
+      fromMiddle = column - (PER_ROW - 1) / 2,
+      edge = (fromMiddle * 2) / (PER_ROW - 1),
+      ringZ = FRONT_ROWS[row] + (1 - edge * edge) * BULGE,
+      size = 0.85 + GROW * this.gather,
       // 깬 뒤에는 저마다 엇박자로 들썩인다
-      hop = Math.abs(Math.sin(this.time * 7 + index)) * 0.06 * this.gather;
+      beat = this.time * 7 + index,
+      bounce = Math.sin(beat),
+      hop = Math.abs(bounce) * 0.06 * this.gather;
     this.spot.set(shelfX, hop, ROWS[row]);
-    this.spot.x += (ringX - shelfX) * this.gather;
     this.spot.z += (ringZ - ROWS[row]) * this.gather;
     if (item.step === "land") {
-      const along = Math.min(1, item.age / LAND_SECONDS),
-        arc = Math.sin(along * Math.PI) * 0.3;
+      const share = item.age / LAND_SECONDS,
+        along = Math.min(1, share),
+        swing = along * Math.PI,
+        arc = Math.sin(swing) * 0.3;
       mesh.position.lerpVectors(item.from, this.spot, along);
       mesh.position.y += arc;
       mesh.rotation.y = (1 - along) * 4;
@@ -149,95 +239,15 @@ export class Goods {
       return;
     }
     // 내려앉은 직후 통 하고 눌렸다 편다
-    const settle = Math.max(0, 1 - (item.age - LAND_SECONDS) * 5),
-      squash = 1 - Math.sin(settle * Math.PI) * 0.22;
+    const left = 1 - (item.age - LAND_SECONDS) * 5,
+      settle = Math.max(0, left),
+      press = settle * Math.PI,
+      squash = 1 - Math.sin(press) * 0.22,
+      tall = size * squash,
+      // 저마다 조금씩 다른 쪽을 본다
+      askew = index * 2.3;
     mesh.position.copy(this.spot);
-    mesh.scale.set(0.85, 0.85 * squash, 0.85);
-    mesh.rotation.y = Math.sin(index * 2.3) * 0.4;
+    mesh.scale.set(size, tall, size);
+    mesh.rotation.y = Math.sin(askew) * 0.4;
   }
 }
-
-/* ─── 내부 ─────────────────────────── */
-
-// 눈 둘(우리 쪽을 본다): 가운데 높이 y, 앞으로 나온 자리 z, 눈 사이의 반 gap
-function eyes(solid: Solid, y: number, z: number, gap = 0.028) {
-  for (const side of [-1, 1]) {
-    const x = side * gap,
-      glintX = x + 0.005;
-    solid.ball(0.013, EYE, { at: [x, y, z] });
-    solid.ball(0.005, GLINT, { at: [glintX, y + 0.006, z + 0.01] });
-  }
-}
-
-const BUILDS: readonly Build[] = [
-  // 텀블러
-  (solid, color) => {
-    solid.tube(0.05, 0.04, 0.15, color, { at: [0, 0.075, 0] });
-    solid.tube(0.054, 0.054, 0.03, CREAM, { at: [0, 0.16, 0] });
-    eyes(solid, 0.09, 0.046);
-  },
-  // 슬리퍼
-  (solid, color) => {
-    solid.box([0.1, 0.03, 0.19], color, { at: [0, 0.015, 0] }, 0.014);
-    solid.tube(0.055, 0.055, 0.1, CREAM, { at: [0, 0.03, 0.04], turn: [0, 0, Math.PI / 2] });
-    eyes(solid, 0.06, 0.092, 0.022);
-  },
-  // 화분
-  (solid, color) => {
-    solid.tube(0.06, 0.045, 0.09, color, { at: [0, 0.045, 0] });
-    solid.tube(0.052, 0.052, 0.01, SOIL, { at: [0, 0.09, 0] });
-    solid.ball(0.045, LEAF, { at: [-0.025, 0.14, 0], size: [0.7, 1.2, 0.5] });
-    solid.ball(0.05, LEAF, { at: [0.03, 0.16, 0], size: [0.7, 1.3, 0.5] });
-    eyes(solid, 0.05, 0.054);
-  },
-  // 이어폰 통
-  (solid, color) => {
-    solid.box([0.12, 0.09, 0.06], CREAM, { at: [0, 0.05, 0] }, 0.028);
-    solid.box([0.124, 0.008, 0.064], color, { at: [0, 0.07, 0] }, 0.003);
-    eyes(solid, 0.045, 0.032);
-  },
-  // 머그잔
-  (solid, color) => {
-    solid.tube(0.055, 0.05, 0.1, color, { at: [0, 0.05, 0] });
-    solid.ring(0.032, 0.011, color, { at: [0.065, 0.05, 0] });
-    solid.tube(0.046, 0.046, 0.006, SOIL, { at: [0, 0.1, 0] });
-    eyes(solid, 0.055, 0.052);
-  },
-  // 향초
-  (solid, color) => {
-    solid.tube(0.055, 0.055, 0.08, CREAM, { at: [0, 0.04, 0] });
-    solid.tube(0.058, 0.058, 0.025, color, { at: [0, 0.05, 0] });
-    solid.ball(0.016, GOODS[3], { at: [0, 0.11, 0], size: [0.8, 1.6, 0.8] });
-    eyes(solid, 0.03, 0.055, 0.024);
-  },
-  // 양말 한 짝
-  (solid, color) => {
-    solid.tube(0.038, 0.038, 0.12, color, { at: [0, 0.09, 0] });
-    solid.ball(0.042, color, { at: [0.03, 0.035, 0], size: [1.7, 0.85, 1] });
-    solid.tube(0.042, 0.042, 0.03, CREAM, { at: [0, 0.15, 0] });
-    eyes(solid, 0.1, 0.036, 0.018);
-  },
-  // 책
-  (solid, color) => {
-    solid.box([0.13, 0.17, 0.035], color, { at: [0, 0.085, 0] }, 0.008);
-    solid.box([0.12, 0.16, 0.026], CREAM, { at: [0.006, 0.085, 0] }, 0.004);
-    solid.box([0.13, 0.17, 0.006], color, { at: [0, 0.085, 0.016] }, 0.003);
-    eyes(solid, 0.1, 0.022);
-  },
-  // 스탠드 조명
-  (solid, color) => {
-    solid.tube(0.05, 0.055, 0.02, CREAM, { at: [0, 0.01, 0] });
-    solid.tube(0.01, 0.01, 0.11, CREAM, { at: [0, 0.07, 0] });
-    solid.tube(0.035, 0.07, 0.08, color, { at: [0, 0.15, 0] });
-    eyes(solid, 0.14, 0.06, 0.022);
-  },
-  // 곰 인형
-  (solid, color) => {
-    solid.ball(0.06, color, { at: [0, 0.06, 0], size: [1, 0.95, 0.9] });
-    solid.ball(0.055, color, { at: [0, 0.15, 0] });
-    solid.ball(0.02, color, { at: [-0.045, 0.195, 0] });
-    solid.ball(0.02, color, { at: [0.045, 0.195, 0] });
-    solid.ball(0.022, CREAM, { at: [0, 0.14, 0.045] });
-    eyes(solid, 0.165, 0.045, 0.022);
-  },
-];

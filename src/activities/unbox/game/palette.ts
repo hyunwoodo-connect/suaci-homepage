@@ -42,9 +42,3 @@ export const EYE = "#2b2b3a",
 export const CAT = "#ff9f43",
   CAT_WHITE = "#fff6e9",
   CAT_PINK = "#ff8fa3";
-/** 물건들의 색(차례대로 돌려 쓴다) */
-export const GOODS = ["#5b8def", "#ff6f91", "#7cd67a", "#ffcf3f", "#b28dff", "#ff8f4f"] as const;
-/** 물건에 곁들이는 색: 흙 · 잎 · 흰 */
-export const SOIL = "#8a5a2b",
-  LEAF = "#4cc46a",
-  CREAM = "#fffaf0";

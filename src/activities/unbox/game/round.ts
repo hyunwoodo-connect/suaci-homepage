@@ -211,12 +211,14 @@ function hasteOf(round: Round, before: number, far: number, at: number | undefin
   }
   const entered = Math.max(before, gentle.from),
     reached = Math.min(round.cut, gentle.to),
-    torn = Math.min(reached - entered, far),
+    crossed = reached - entered,
+    torn = Math.min(crossed, far),
     // 언제 눌렀는지 모르는 첫 손길은 봐준다 — 거기서부터 잰다
     gained = last === null ? 0 : torn;
   if (round.strides.length === 0) round.strides = [{ at: last ?? at, along: 0 }];
   const tail = round.strides[round.strides.length - 1];
-  round.strides = stride(round.strides, at, tail.along + gained);
+  const along = tail.along + gained;
+  round.strides = stride(round.strides, at, along);
   return speedOf(round.strides) / GENTLE_SPEED;
 }
 

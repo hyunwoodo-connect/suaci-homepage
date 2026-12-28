@@ -26,6 +26,8 @@ import { Solid, toyMaterial } from "./solid";
 
 /** 뒷벽의 자리(z, m) */
 const WALL_Z = -1.75;
+/** 세워 만든 고리·원판을 바닥이나 벽에 눕히는 돌림 */
+const FLAT = [Math.PI / 2, 0, 0] as const;
 /** 쌓인 택배의 자리와 크기(m): x · y(바닥에서 가운데까지) · z · 한 변 */
 const PILE: readonly (readonly [number, number, number, number])[] = [
   [0.32, 0.13, -1.15, 0.26],
@@ -48,7 +50,8 @@ export class Room {
   constructor() {
     const shell = buildShell().mesh(this.material);
     shell.castShadow = false;
-    this.root.add(shell, buildFurniture().mesh(this.material));
+    const furniture = buildFurniture().mesh(this.material);
+    this.root.add(shell, furniture);
     for (const [x, y, z, size] of PILE) {
       const parcel = buildParcel(size).mesh(this.material);
       parcel.position.set(x, y, z);
@@ -85,10 +88,12 @@ function buildShell(): Solid {
     const x = i * 0.62;
     solid.box([0.015, 0.004, 6], FLOOR_DARK, { at: [x, 0.001, 0] }, 0.001);
   }
-  solid.box([8, 3, 0.2], WALL, { at: [0, 1.5, WALL_Z - 0.1] }, 0.01);
-  solid.box([8, 0.14, 0.04], WALL_TRIM, { at: [0, 0.07, WALL_Z + 0.02] }, 0.01);
+  const wallZ = WALL_Z - 0.1,
+    trimZ = WALL_Z + 0.02;
+  solid.box([8, 3, 0.2], WALL, { at: [0, 1.5, wallZ] }, 0.01);
+  solid.box([8, 0.14, 0.04], WALL_TRIM, { at: [0, 0.07, trimZ] }, 0.01);
   solid.tube(0.78, 0.78, 0.012, RUG, { at: [0, 0.006, 0.05] });
-  solid.ring(0.66, 0.02, RUG_RING, { at: [0, 0.012, 0.05], turn: [Math.PI / 2, 0, 0] });
+  solid.ring(0.66, 0.02, RUG_RING, { at: [0, 0.012, 0.05], turn: FLAT });
   return solid;
 }
 
@@ -96,34 +101,45 @@ function buildShell(): Solid {
 function buildFurniture(): Solid {
   const solid = new Solid(),
     doorX = -0.62,
-    doorZ = WALL_Z + 0.03;
+    doorZ = WALL_Z + 0.03,
+    panelZ = doorZ + 0.02,
+    glassZ = doorZ + 0.05,
+    rimZ = doorZ + 0.06,
+    knobX = doorX + 0.27,
+    knobZ = doorZ + 0.08,
+    matZ = WALL_Z + 0.36,
+    // 신발장과 우산꽂이가 벽에서 떨어진 자리
+    shelfZ = WALL_Z + 0.2,
+    toeZ = WALL_Z + 0.27,
+    standZ = WALL_Z + 0.22;
   solid.box([0.86, 1.72, 0.06], DOOR_TRIM, { at: [doorX, 0.86, doorZ] }, 0.02);
-  solid.box([0.74, 1.6, 0.06], DOOR, { at: [doorX, 0.83, doorZ + 0.02] }, 0.03);
+  solid.box([0.74, 1.6, 0.06], DOOR, { at: [doorX, 0.83, panelZ] }, 0.03);
   solid.tube(0.15, 0.15, 0.03, DOOR_GLASS, {
-    at: [doorX, 1.25, doorZ + 0.05],
-    turn: [Math.PI / 2, 0, 0],
+    at: [doorX, 1.25, glassZ],
+    turn: FLAT,
   });
-  solid.ring(0.15, 0.022, DOOR_TRIM, { at: [doorX, 1.25, doorZ + 0.06] });
-  solid.ball(0.045, UMBRELLA, { at: [doorX + 0.27, 0.8, doorZ + 0.08] });
-  solid.box([0.7, 0.03, 0.4], MAT, { at: [doorX, 0.015, WALL_Z + 0.36] }, 0.012);
+  solid.ring(0.15, 0.022, DOOR_TRIM, { at: [doorX, 1.25, rimZ] });
+  solid.ball(0.045, UMBRELLA, { at: [knobX, 0.8, knobZ] });
+  solid.box([0.7, 0.03, 0.4], MAT, { at: [doorX, 0.015, matZ] }, 0.012);
   // 신발장: 두 칸에 신발 두 켤레
-  solid.box([0.78, 0.05, 0.3], SHELF, { at: [0.92, 0.62, WALL_Z + 0.2] }, 0.02);
-  solid.box([0.78, 0.05, 0.3], SHELF, { at: [0.92, 0.3, WALL_Z + 0.2] }, 0.02);
-  solid.box([0.05, 0.64, 0.3], SHELF, { at: [0.54, 0.32, WALL_Z + 0.2] }, 0.02);
-  solid.box([0.05, 0.64, 0.3], SHELF, { at: [1.3, 0.32, WALL_Z + 0.2] }, 0.02);
+  solid.box([0.78, 0.05, 0.3], SHELF, { at: [0.92, 0.62, shelfZ] }, 0.02);
+  solid.box([0.78, 0.05, 0.3], SHELF, { at: [0.92, 0.3, shelfZ] }, 0.02);
+  solid.box([0.05, 0.64, 0.3], SHELF, { at: [0.54, 0.32, shelfZ] }, 0.02);
+  solid.box([0.05, 0.64, 0.3], SHELF, { at: [1.3, 0.32, shelfZ] }, 0.02);
   for (const [x, y, color] of [
     [0.74, 0.69, SHOE_A],
     [0.9, 0.69, SHOE_A],
     [1.02, 0.37, SHOE_B],
     [1.16, 0.37, SHOE_B],
   ] as const) {
-    solid.box([0.1, 0.07, 0.22], color, { at: [x, y, WALL_Z + 0.2] }, 0.03);
-    solid.ball(0.05, color, { at: [x, y + 0.02, WALL_Z + 0.27] });
+    const toeY = y + 0.02;
+    solid.box([0.1, 0.07, 0.22], color, { at: [x, y, shelfZ] }, 0.03);
+    solid.ball(0.05, color, { at: [x, toeY, toeZ] });
   }
   // 우산꽂이
-  solid.tube(0.11, 0.09, 0.34, RUG_RING, { at: [-1.3, 0.17, WALL_Z + 0.22] });
-  solid.tube(0.02, 0.02, 0.6, UMBRELLA, { at: [-1.3, 0.5, WALL_Z + 0.22], turn: [0, 0, 0.12] });
-  solid.ring(0.04, 0.014, UMBRELLA, { at: [-1.375, 0.82, WALL_Z + 0.22] });
+  solid.tube(0.11, 0.09, 0.34, RUG_RING, { at: [-1.3, 0.17, standZ] });
+  solid.tube(0.02, 0.02, 0.6, UMBRELLA, { at: [-1.3, 0.5, standZ], turn: [0, 0, 0.12] });
+  solid.ring(0.04, 0.014, UMBRELLA, { at: [-1.375, 0.82, standZ] });
   return solid;
 }
 
