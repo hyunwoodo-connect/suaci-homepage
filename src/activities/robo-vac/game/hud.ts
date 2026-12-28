@@ -33,6 +33,13 @@ const HAND_WIDTH = 38,
   TIP_X = 17,
   TIP_Y = 4;
 const HAND = `<svg viewBox="0 0 40 52" width="${HAND_WIDTH}" height="${HAND_HEIGHT}" fill="${INK}" stroke="${LIME}" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M13 26V8a5 5 0 0 1 10 0v12h6a7 7 0 0 1 7 7v8a13 13 0 0 1-13 13h-3a13 13 0 0 1-11-6L3 33a4 4 0 0 1 6-5z"/></svg>`;
+/** 손 뒤에 끌리는 선과 화살촉: 오른쪽으로 미는 모양으로 그려 두고 미는 쪽으로 돌린다. 선은 손이 간 만큼만 그어진다 */
+const TRAIL_FROM = FINGER / 2 - REACH - 8,
+  TRAIL_TO = FINGER / 2 + REACH + 14,
+  TRAIL_MID = FINGER / 2;
+const TRAIL = `<svg viewBox="0 0 ${FINGER} ${FINGER}" width="${FINGER}" height="${FINGER}" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" stroke-dasharray="1" d="M${TRAIL_FROM} ${TRAIL_MID}L${TRAIL_TO} ${TRAIL_MID}"/><path d="M${TRAIL_TO - 11} ${TRAIL_MID - 11}L${TRAIL_TO} ${TRAIL_MID}l-11 11"/></svg>`;
+/** 이보다 낮은 화면(눕힌 폰)에서는 손 그림이 오른쪽 아래 빈 바닥으로 비킨다(px) */
+const LOW_SCREEN = 480;
 /** 화면 밖의 먼지를 가리키는 표시의 크기와, 화면 가장자리에서 띄우는 틈(px): 위(틀의 단추)·아래(엄지 자리)·옆 */
 const BEACON = 40,
   BEACON_TOP = 76,
@@ -51,6 +58,7 @@ export class Hud {
   private readonly recap: HTMLElement;
   private readonly finger: HTMLElement;
   private readonly hand: HTMLElement;
+  private readonly trail: HTMLElement;
   private readonly beacon: HTMLElement;
   private lineTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -125,6 +133,8 @@ export class Hud {
       pointerEvents: "none",
     });
     this.finger.setAttribute("aria-hidden", "true");
+    this.trail = add(this.finger, "div", { position: "absolute", left: "0", top: "0" });
+    this.trail.innerHTML = TRAIL;
     this.hand = add(this.finger, "div", {
       position: "absolute",
       left: `${FINGER / 2 - TIP_X}px`,
@@ -224,6 +234,16 @@ export class Hud {
     this.finger.style.opacity = "0.94";
     this.hand.style.opacity = String(demo.fade);
     this.hand.style.transform = `translate(${x}px, ${y}px)`;
+    // 끌린 선은 손이 간 만큼 그어지고, 화살촉은 손이 다 갔을 때 찍힌다
+    const [line, head] = this.trail.querySelectorAll("path"),
+      angle = Math.atan2(dy, dx),
+      undrawn = 1 - demo.slide,
+      faded = demo.fade * 0.55,
+      headShown = demo.slide > 0.85 ? "1" : "0";
+    this.trail.style.opacity = `${faded}`;
+    this.trail.style.transform = `rotate(${angle}rad)`;
+    line.setAttribute("stroke-dashoffset", `${undrawn}`);
+    head.setAttribute("opacity", headShown);
   }
 
   /** 한 줄을 잠깐 띄운다 */
@@ -255,16 +275,21 @@ export class Hud {
    * 세운 폰에서 안내는 시연하는 손가락 아래에 작게 놓인다
    */
   stepAside(isTurned: boolean) {
+    // 눕힌 폰은 방이 화면 가운데를 다 쓴다 — 손 그림과 안내는 오른쪽 아래 빈 바닥으로 간다
+    const isLow = !isTurned && this.frame.root.clientHeight < LOW_SCREEN,
+      isAside = isTurned || isLow,
+      fingerFoot = isLow ? "60px" : FINGER_FOOT;
     Object.assign(this.finger.style, {
-      left: isTurned ? "auto" : "50%",
-      right: isTurned ? "48px" : "auto",
-      bottom: isTurned ? "112px" : FINGER_FOOT,
+      left: isAside ? "auto" : "50%",
+      right: isAside ? "48px" : "auto",
+      marginLeft: isAside ? "0" : `${-FINGER / 2}px`,
+      bottom: isTurned ? "112px" : fingerFoot,
     });
     Object.assign(this.frame.tip.style, {
-      left: isTurned ? "auto" : "50%",
-      right: isTurned ? "12px" : "auto",
+      left: isAside ? "auto" : "50%",
+      right: isAside ? "12px" : "auto",
       bottom: isTurned ? "12px" : TIP_FOOT,
-      transform: isTurned ? "none" : "translateX(-50%)",
+      transform: isAside ? "none" : "translateX(-50%)",
       maxWidth: isTurned ? "104px" : "none",
       padding: "8px 14px",
       fontSize: "14px",

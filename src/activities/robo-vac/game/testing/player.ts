@@ -19,10 +19,10 @@ export interface Played {
 /** 손 하나: 지금 판을 보고 밀 쪽을 낸다(안 밀면 null) */
 export type Hand = (run: Run, ms: number) => Dir | null;
 
-/** hand 로 한 판을 limitMs 까지 돌린다 */
-export function play(run: Run, hand: Hand, limitMs: number): Played {
+/** hand 로 한 판을 limitMs 까지(또는 isDone 이 참이 될 때까지) 돌린다 */
+export function play(run: Run, hand: Hand, limitMs: number, isDone?: () => boolean): Played {
   let ms = 0;
-  while (ms < limitMs && !run.isCleared) {
+  while (ms < limitMs && !run.isCleared && !isDone?.()) {
     const dir = hand(run, ms);
     if (dir !== null) turn(run, dir);
     advance(run, TICK);

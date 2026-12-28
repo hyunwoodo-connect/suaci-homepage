@@ -28,6 +28,12 @@ export const BALL_CLEARANCE = 4;
 export const BONK_MS = 400;
 /** 첫 묶음에서는 살짝만 멈칫한다(ms) — 벽이 무엇인지 배우는 동안은 값이 싸다 */
 export const FIRST_BONK_MS = 250;
+/** 한 묶음에서 이만큼 박으면 다음 묶음은 가까이, 한 줄로 이어서 깔아 준다 */
+export const GENTLE_AFTER = 1;
+/** 쉬운 묶음은 먼지가 이만큼 남았을 때 자리를 정한다 — 청소기가 마지막에 설 자리가 그때쯤 보인다 */
+export const GENTLE_AT = 3;
+/** 이보다 많이 박는 손은 보지 않고 미는 손이다 — 쉬운 묶음을 깔아 주지 않는다 */
+export const GENTLE_UNTIL = 6;
 /** 양말을 삼키고 켁켁대는 시간(ms) */
 export const SOCK_MS = 800;
 /** 꺾을 칸을 이만큼(칸) 지나쳐서 밀어도 그 칸에서 꺾은 것으로 쳐 준다 */
@@ -36,8 +42,8 @@ export const LATE_TURN = 0.3;
 export const HOLD_CELLS = 3;
 /** 벽 앞에 닿고 이 시간(ms) 안에 다른 쪽으로 밀면 박지 않는다 — 한 박자 늦은 손은 봐준다 */
 export const GRACE_MS = 400;
-/** 남은 먼지가 이만큼이면 다음 묶음이 떨어질 자리가 흐리게 보인다 */
-export const PREVIEW_AT = 3;
+/** 남은 먼지가 이만큼이면 다음 묶음이 떨어질 자리가 흐리게 보인다 — 일찍 알려야 빈 바닥만 보이는 틈이 없다 */
+export const PREVIEW_AT = 5;
 /** 양말은 청소기에서 이만큼(칸) 떨어져 있어야 바닥에 놓인다 — 코앞에 떨어져 피할 틈도 없이 먹지 않게 */
 export const SOCK_CLEARANCE = 3;
 /**

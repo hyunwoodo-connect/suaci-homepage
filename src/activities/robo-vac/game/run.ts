@@ -1,5 +1,6 @@
 import type { Ball } from "./ball";
 import { ballCell, kick, newBall, roll } from "./ball";
+import { gentleTrail } from "./gentle";
 import type { Layout } from "./layout";
 import type { Dir } from "./room";
 import { DIRS, gap, isOpen, opposite, stepFrom } from "./room";
@@ -8,6 +9,9 @@ import {
   BONK_MS,
   BUMP_MS,
   FIRST_BONK_MS,
+  GENTLE_AFTER,
+  GENTLE_AT,
+  GENTLE_UNTIL,
   GOAL,
   GRACE_MS,
   HOLD_CELLS,
@@ -76,6 +80,10 @@ export interface Run {
   ball: Ball | null;
   eaten: number;
   bonks: number;
+  /** 이번 묶음에서 박은 횟수 */
+  fumbles: number;
+  /** 많이 박은 손에게 다음에 깔아 줄 쉬운 묶음(없으면 배치대로 깔린다) */
+  gentle: readonly number[] | null;
   socksEaten: number;
   /** 공과 부딪힌 횟수 */
   bumps: number;
@@ -106,6 +114,8 @@ export function newRun(layout: Layout, isEndless = false): Run {
     ball: null,
     eaten: 0,
     bonks: 0,
+    fumbles: 0,
+    gentle: null,
     socksEaten: 0,
     bumps: 0,
     backedTo: null,
@@ -123,7 +133,11 @@ export function speedOf(run: Run): number {
 export function comingDust(run: Run): readonly number[] {
   if (run.isCleared || run.dust.size > PREVIEW_AT) return [];
   const next = nextWave(run);
-  return next === null ? [] : run.layout.waves[next];
+  if (next === null) return [];
+  if (run.gentle) return run.gentle;
+  // 쉬운 묶음을 받을 손에게는 그 자리가 정해진 뒤에 알려 준다 — 알려 준 자리가 도중에 바뀌지 않게
+  if (run.dust.size > GENTLE_AT && isStruggling(run)) return [];
+  return run.layout.waves[next];
 }
 
 /** 서 있는 자리에서 밀 만한 쪽(손짓 귀띔이 가리킨다): 먼지가 줄지어 보이는 쪽, 없으면 열려 있는 쪽 */
@@ -333,6 +347,7 @@ function thud(run: Run, dir: Dir, events: RunEvent[]) {
   }
   run.stunMs = run.wave === 0 && !run.isEndless ? FIRST_BONK_MS : BONK_MS;
   run.bonks += 1;
+  run.fumbles += 1;
   events.push({ type: "bonk", cell: run.at, dir });
 }
 
@@ -387,6 +402,7 @@ function eat(run: Run, events: RunEvent[]) {
   run.eaten += 1;
   run.backedTo = null;
   events.push({ type: "eat", cell: run.at, eaten: run.eaten });
+  if (run.dust.size === GENTLE_AT) run.gentle = gentleWave(run);
   if (run.dust.size > 0) return;
   if (!run.isEndless && run.eaten >= GOAL) {
     run.isCleared = true;
@@ -397,8 +413,10 @@ function eat(run: Run, events: RunEvent[]) {
   }
   const next = nextWave(run);
   if (next === null) return;
+  run.dust = new Set(run.gentle ?? run.layout.waves[next]);
   run.wave = next;
-  run.dust = new Set(run.layout.waves[next]);
+  run.fumbles = 0;
+  run.gentle = null;
   // 끝없이 도는 판에서 한 바퀴 돌아온 묶음의 양말은 다시 떨어지지 않는다(이미 먹었거나 그대로 있다)
   const isFirstVisit = run.eaten <= GOAL;
   if (isFirstVisit) for (const sock of run.layout.socks[next]) run.falling.add(sock);
@@ -408,6 +426,23 @@ function eat(run: Run, events: RunEvent[]) {
     run.ball = newBall(cell, dir);
     events.push({ type: "ball", cell });
   }
+}
+
+// 이번 묶음에서 여러 번 박았으면, 다음 묶음은 청소기가 설 자리(가장 멀리 남은 먼지) 옆에서 한 줄로 이어지게 깐다 —
+// 찾아갈 길과 꺾을 일이 줄어든다. 손이 가야 먹는 것은 그대로라, 보지 않고 미는 손은 덕을 못 본다
+function gentleWave(run: Run): readonly number[] | null {
+  const next = nextWave(run);
+  if (next === null || !isStruggling(run)) return null;
+  let last = run.at;
+  for (const cell of run.dust) if (gap(run.at, cell) >= gap(run.at, last)) last = cell;
+  const blocked = new Set([...run.socks, ...run.falling, ...run.layout.socks[next], ...run.dust]);
+  blocked.delete(last);
+  return gentleTrail(run.layout.room, last, blocked);
+}
+
+// 쉬운 묶음을 받을 손인가: 이번 묶음에서 박았지만, 보지 않고 미는 손만큼 많이 박지는 않았다
+function isStruggling(run: Run): boolean {
+  return !run.isEndless && run.fumbles >= GENTLE_AFTER && run.fumbles <= GENTLE_UNTIL;
 }
 
 // 다음에 깔릴 묶음. 목표가 있는 판은 마지막 묶음 뒤가 없고, 끝없는 판은 둘째 묶음으로 돌아간다

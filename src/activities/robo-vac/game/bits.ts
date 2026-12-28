@@ -27,8 +27,10 @@ const SUCK_SECONDS = 0.16,
 /** 먹힌 화살표·버려진 화살표가 사라지는 시간(초) */
 const TAKEN_SECONDS = 0.3,
   DROPPED_SECONDS = 0.6;
-/** 다 치운 바닥을 빛의 띠가 훑는 시간(초) */
+/** 다 치운 바닥을 반짝임이 훑는 시간(초) */
 const SHINE_SECONDS = 0.7;
+/** 위쪽 화살표가 탄 사람의 머리를 넘어가려고 더 나가는 거리(칸) */
+const ARROW_PAST_HEAD = 2.2;
 /** 바닥에 눕히는 각 */
 const FLAT = -Math.PI / 2;
 /** 공은 칸보다 훨씬 크게 굴러 들어온다(판정은 칸 그대로) — 30개째의 큰 일이다 */
@@ -55,6 +57,8 @@ export interface BitsFrame {
   botZ: number;
   /** 화살표를 띄울 쪽(방의 쪽): 민 쪽이 없으면 귀띔 */
   hint: Dir | null;
+  /** 시연하는 손이 민 정도(0..1) — 귀띔 화살표가 손과 같이 나아간다. 시연이 아니면 null */
+  handSlide: number | null;
 }
 
 interface Aim {
@@ -77,7 +81,6 @@ export class Bits {
   private readonly wordMaps: Record<WordKey, THREE.CanvasTexture>;
   private readonly sparks: { sprite: THREE.Sprite; age: number }[] = [];
   private readonly sparkMap = wordTexture("✦", C.SPARK, "#ffd75e");
-  private readonly band: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly spotMaterial = new THREE.MeshBasicMaterial({
     color: C.DUST_DARK,
     transparent: true,
@@ -133,18 +136,7 @@ export class Bits {
       const sprite = this.sprite(this.sparkMap);
       this.sparks.push({ sprite, age: 9 });
     }
-    const bandShape = new THREE.PlaneGeometry(1, 1),
-      bandLook = new THREE.MeshBasicMaterial({
-        color: "#ffffff",
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-      });
-    this.band = new THREE.Mesh(bandShape, bandLook);
-    this.band.rotation.x = -Math.PI / 2;
-    this.band.position.y = 0.06;
-    this.band.visible = false;
-    this.root.add(this.ball, this.arrow, this.band);
+    this.root.add(this.ball, this.arrow);
   }
 
   /** cell 의 먼지가 먹혔다: 청소기로 빨려 든다 */
@@ -179,7 +171,7 @@ export class Bits {
     this.aim = null;
   }
 
-  /** 다 치웠다: 빛의 띠가 바닥을 훑고 반짝임이 튄다 */
+  /** 다 치웠다: 반짝임이 바닥을 훑고 지나간다 */
   shine() {
     this.shineAge = 0;
   }
@@ -205,8 +197,6 @@ export class Bits {
   dispose() {
     for (const mesh of [this.dust[0], this.socks[0], this.spots[0], this.ball, this.arrow])
       mesh.geometry.dispose();
-    this.band.geometry.dispose();
-    this.band.material.dispose();
     this.arrow.material.dispose();
     for (const { sprite } of [...this.words, ...this.sparks]) sprite.material.dispose();
     for (const map of Object.values(this.wordMaps)) map.dispose();
@@ -320,7 +310,7 @@ export class Bits {
     this.ball.scale.setScalar(big);
   }
 
-  private placeArrow({ dt, time, hint, botX, botZ }: BitsFrame) {
+  private placeArrow({ dt, time, hint, handSlide, botX, botZ }: BitsFrame) {
     const { aim, arrow } = this;
     if (aim) aim.age += dt;
     const lasts = aim?.state === "taken" ? TAKEN_SECONDS : DROPPED_SECONDS;
@@ -333,9 +323,12 @@ export class Bits {
       gone = shown && shown.state !== "held" ? shown.age / lasts : 0,
       pulse = sway(time, 9) * 0.07,
       // 먹힌 화살표는 그쪽으로 날아가며, 버려진 화살표는 제자리에서 흐려진다. 귀띔은 깜빡인다
-      slide = shown?.state === "taken" ? gone * 0.7 : pulse,
-      reach = 1.2 + slide,
-      hinting = 0.8 + sway(time, 6) * 0.2,
+      resting = handSlide === null ? pulse : handSlide * 0.8 - 0.3,
+      slide = shown?.state === "taken" ? gone * 0.7 : resting,
+      // 화면 안쪽(위)을 가리킬 때는 탄 사람의 머리 뒤로 넘어가야 보인다
+      past = dz < 0 ? ARROW_PAST_HEAD : 0,
+      reach = 1.2 + past + slide,
+      hinting = handSlide === null ? 0.8 + sway(time, 6) * 0.2 : 1,
       blink = shown ? 1 : hinting,
       x = botX + dx * reach,
       z = botZ + dz * reach,
@@ -362,7 +355,7 @@ export class Bits {
     }
   }
 
-  // 다 치운 바닥: 빛의 띠가 충전대 쪽에서 소파 쪽으로 훑고, 지나간 자리에 반짝임이 튄다
+  // 다 치운 바닥: 반짝임이 충전대 쪽에서 소파 쪽으로 훑고 지나간다
   private sweep(dt: number) {
     for (const spark of this.sparks) {
       spark.age += dt;
@@ -377,14 +370,9 @@ export class Bits {
     this.shineAge += dt;
     const share = this.shineAge / SHINE_SECONDS,
       z = 7.5 - share * 15;
-    this.band.visible = share < 1;
-    this.band.position.z = z;
-    this.band.scale.set(9, 2.2, 1);
-    const swing = Math.min(1, share) * Math.PI,
-      made = share * SPARK_MAX,
+    const made = share * SPARK_MAX,
       madeBefore = before * SPARK_MAX,
       due = Math.floor(made) - Math.floor(madeBefore);
-    this.band.material.opacity = 0.5 * Math.sin(swing);
     for (let k = 0; k < due; k += 1) {
       const spark = this.sparks.reduce((oldest, each) => (each.age > oldest.age ? each : oldest));
       spark.age = 0;

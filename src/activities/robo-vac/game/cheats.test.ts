@@ -6,7 +6,7 @@ import { DIRS } from "./room";
 import { WAVES } from "./rules";
 import { newRun } from "./run";
 import { seeded } from "./seeded";
-import { blind, clumsy, judged, play, skilled } from "./testing/player";
+import { blind, clumsy, judged, play, skilled, sloppy } from "./testing/player";
 
 // 꼼수가 안 통하고, 실력이 기록에 실린다는 것을 손 여럿으로 돌려서 지킨다
 
@@ -111,6 +111,18 @@ describe("실력", () => {
     for (const played of late) {
       expect(played.isCleared).toBe(true);
       expect(played.ms).toBeLessThan(LATE_LIMIT_MS);
+    }
+  });
+
+  it("훨씬 늦고 넷에 한 번 잘못 미는 손도 1분 50초 안에 깬다 — 박은 묶음 뒤에는 먼지가 가까이 한 줄로 깔린다", () => {
+    for (const seed of SEEDS) {
+      for (const luck of [1, 2]) {
+        const random = seeded(seed * 13 + luck),
+          hand = sloppy(600, 0.25, random),
+          played = play(run(seed), hand, 5 * MINUTE);
+        expect(played.isCleared).toBe(true);
+        expect(played.ms).toBeLessThan(LATE_LIMIT_MS);
+      }
     }
   });
 

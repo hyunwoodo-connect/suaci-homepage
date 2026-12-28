@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { newBall } from "./ball";
 import { makeLayout } from "./layout";
-import { stepFrom } from "./room";
+import { gap, stepFrom } from "./room";
 import {
   BONK_MS,
   FIRST_BONK_MS,
+  GENTLE_AT,
   GOAL,
   GRACE_MS,
   HOLD_CELLS,
@@ -253,7 +254,7 @@ describe("판정", () => {
     expect(speedOf(run)).toBeGreaterThan(SPEEDS[0]);
   });
 
-  it("먼지가 세 개 남으면 다음 묶음의 자리를 미리 알려 준다", () => {
+  it("먼지가 몇 개 안 남으면 다음 묶음의 자리를 미리 알려 준다", () => {
     const run = fresh();
     expect(comingDust(run)).toEqual([]);
     const hand = skilled();
@@ -263,6 +264,29 @@ describe("판정", () => {
       advance(run, 16);
     }
     expect(comingDust(run)).toEqual(run.layout.waves[1]);
+  });
+
+  it("한 묶음에서 박은 손에게는 다음 묶음이 가까이, 한 줄로 이어져 깔린다 — 미리 알려 주는 자리도 그 자리다", () => {
+    const run = fresh();
+    run.fumbles = 1;
+    play(run, skilled(), 60_000 * 5, () => run.dust.size <= GENTLE_AT && run.wave === 0);
+    const coming = [...comingDust(run)],
+      left = [...run.dust];
+    expect(coming).not.toEqual(run.layout.waves[1]);
+    expect(left.some((cell) => gap(cell, coming[0]) === 1)).toBe(true);
+    for (let k = 1; k < coming.length; k += 1) expect(gap(coming[k - 1], coming[k])).toBe(1);
+    play(run, skilled(), 60_000 * 5, () => run.wave === 1);
+    expect([...run.dust].sort()).toEqual(coming.sort());
+    expect(run.fumbles).toBe(0);
+  });
+
+  it("안 박은 손과, 보지 않고 미는 듯 너무 많이 박은 손에게는 배치대로 깔린다", () => {
+    for (const fumbles of [0, 7]) {
+      const run = fresh();
+      run.fumbles = fumbles;
+      play(run, skilled(), 60_000 * 5, () => run.wave === 1);
+      expect([...run.dust].sort()).toEqual([...run.layout.waves[1]].sort());
+    }
   });
 
   it("양말을 밟으면 켁 — 벽보다 오래 멈추고 양말은 사라진다", () => {

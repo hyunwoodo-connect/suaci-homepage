@@ -59,6 +59,8 @@ const DODGE = 0.24;
 /** 짝이 올라타는 자리: 탄 사람의 등 뒤(앉는 자리 기준 뒤로·위로) */
 const PET_BEHIND = 0.62,
   PET_LIFT = 0.12;
+/** "쿵" 이 청소기에서 부딪힌 쪽으로 비켜 뜨는 거리(칸) */
+const WORD_ASIDE = 1.25;
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** 내 아바타를 받아 무대를 세운다. 받는 사이에 게임이 멈췄으면 null, 못 받으면 던진다 */
@@ -177,7 +179,7 @@ class World implements View {
     if (event.type === "eat") this.ate(event.cell);
     if (event.type === "go") this.bits.settle(event.dir, "taken");
     if (event.type === "drop") this.bits.settle(event.dir, "dropped");
-    if (event.type === "bonk") this.thud("bonk", "bonk", run);
+    if (event.type === "bonk") this.thud("bonk", "bonk", run, event.dir);
     if (event.type === "sock") this.thud("sock", "sock", run);
     if (event.type === "bump") this.thud("bump", "bump", run);
     // 벌 없는 첫 벽에도 몸은 휘청인다 — 벽이 무엇인지 몸으로 안다
@@ -255,6 +257,7 @@ class World implements View {
       botX: x,
       botZ: z,
       hint: demo ? shown : frame.hint,
+      handSlide: demo ? demo.slide : null,
     });
     this.back.set(0, PET_LIFT, -PET_BEHIND).applyAxisAngle(UP, this.bot.yaw).add(this.seat);
     this.pet.update(dt, this.time, this.back, this.bot.yaw, frame.sleep);
@@ -390,10 +393,12 @@ class World implements View {
     if (this.streak % STREAK_CHEER === 0) this.rider.cheer();
   }
 
-  private thud(word: WordKey, sound: SoundKey, run: Run) {
+  // 한 글자는 부딪힌 쪽(벽 쪽 dir)에 뜬다 — 탄 사람을 덮지 않는다
+  private thud(word: WordKey, sound: SoundKey, run: Run, dir?: Dir) {
     this.streak = 0;
-    const x = cellX(run.at),
-      z = cellZ(run.at);
+    const [dx, dz] = dir ? stride(dir) : [0, 0],
+      x = cellX(run.at) + dx * WORD_ASIDE,
+      z = cellZ(run.at) + dz * WORD_ASIDE;
     this.bits.say(word, x, z);
     this.stage.bump(SHAKES[word]);
     this.rider.ouch();

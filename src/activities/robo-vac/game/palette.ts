@@ -17,7 +17,8 @@ export const RUG = "#93dcc6",
 export const SOFA = "#ff8fa6",
   SOFA_DARK = "#f0718c",
   CUSHION = "#ffd75e",
-  BLANKET = "#7fb8ff";
+  BLANKET = "#7fb8ff",
+  BLANKET_CUFF = "#fff6e0";
 /** 청소기: 몸·범퍼·뚜껑·눈·불빛 */
 export const BOT = "#ffcf3d",
   BOT_BUMPER = "#f29a2e",
@@ -47,7 +48,7 @@ export const DOCK = "#6c7bd9",
 export const CAT = "#f4a340",
   CAT_BELLY = "#fff3dc",
   CAT_EAR = "#ff9fb0";
-/** 민 쪽 화살표와 반짝임 */
-export const ARROW = "#ffffff",
+/** 민 쪽 화살표(밝은 바닥 위에서 또렷한 짙은 초록)와 반짝임 */
+export const ARROW = "#0b5c35",
   ARROW_DROPPED = "#9aa0b5",
   SPARK = "#fffbe0";
