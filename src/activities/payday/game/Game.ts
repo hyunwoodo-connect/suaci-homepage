@@ -301,7 +301,7 @@ export class Game {
     if (event.type === "magnetOff") hud.hideBanner();
     if (event.type === "bonusOn") {
       sounds.play("bonus");
-      hud.showBanner("보너스 타임", BONUS_SHOWN);
+      hud.showBanner("상여금 떴다", BONUS_SHOWN);
     }
     if (event.type === "bonusOff" && round.magnet <= 0) hud.hideBanner();
     if (event.type === "clear") this.clear();
@@ -352,7 +352,7 @@ export class Game {
       sounds.play("magnet");
       hero?.bear(1);
       sparks.burst(x, mouth, 12, this.blue, 1.4);
-      hud.showBanner("자석", MAGNET_SECONDS);
+      hud.showBanner("돈이 붙는다", MAGNET_SECONDS);
     }
     if (combo % COMBO_SHOUT === 0 && kind === "coin") this.say(`${combo} 연속`, "good");
   }

@@ -143,7 +143,7 @@ export class Slings implements Thing, Holder {
           const inc = player.vel.dot(sg.d) >= 0 ? 1 : -1;
           this.s0.copy(p);
           this.ride = { sg, t: 0, inc, s0: this.s0 };
-          hud.say("고무줄 — 쭉 늘어났다가 튕겨 날아갑니다");
+          hud.say("고무줄이 쭉 늘어났다가 팅, 날아가요");
         }
       }
       const fadedLit = sg.lit - dt * 0.8;

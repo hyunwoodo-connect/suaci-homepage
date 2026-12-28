@@ -169,8 +169,8 @@ export class Jets implements Thing {
     if (inJet && !this.wasJet) {
       const isFarFromPlaza = p.angleTo(START) * S.R > 560;
       const message = isFarFromPlaza
-        ? "오로라 길 — 광장 쪽으로 실려 갑니다. 옆으로 끌면 빠져나옵니다"
-        : "제트 기류 — 하늘에서 멀리 실려 갑니다. 옆으로 끌면 빠져나옵니다";
+        ? "오로라 길이 광장까지 태워 줘요. 옆으로 끌면 내려요"
+        : "제트 기류가 멀리 태워 줘요. 옆으로 끌면 내려요";
       hud.say(message);
     }
     this.wasJet = inJet;

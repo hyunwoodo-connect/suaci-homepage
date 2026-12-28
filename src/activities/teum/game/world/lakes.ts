@@ -110,7 +110,7 @@ export class Lakes implements Thing {
         ripples.splash(player.p, 0.75, 3); // 수면을 스치면 물이 갈라지며 튄다
       }
     }
-    if (inL && !this.wasL) hud.say("호수 — 수면을 스치며 달립니다");
+    if (inL && !this.wasL) hud.say("호수 위를 스치면서 달려요");
     this.wasL = inL;
   }
 

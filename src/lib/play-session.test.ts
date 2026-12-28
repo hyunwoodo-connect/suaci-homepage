@@ -23,7 +23,7 @@ describe("createPlaySession", () => {
     s.begin();
     const outcome = await s.clear(31.2);
     expect(api.startPlay).toHaveBeenCalledWith({ slug: "teum", previewToken: "pv" }, true);
-    expect(api.clearPlay).toHaveBeenCalledWith("play-1", 31.2, true);
+    expect(api.clearPlay).toHaveBeenCalledWith("play-1", 31.2, true, undefined);
     expect(outcome).toEqual({
       status: "rewarded",
       points: 10,

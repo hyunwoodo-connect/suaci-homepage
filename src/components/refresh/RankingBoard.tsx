@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { refreshApi } from "@/lib/api/refresh";
 import { useAuth } from "@/lib/auth/auth-context";
+import { gapBetween } from "@/lib/compete";
 import type { MyRank, Ranking } from "@/types";
 
 import { formatRankValue } from "./rank-format";
@@ -89,7 +90,7 @@ export default function RankingBoard({ slug }: RankingBoardProps) {
 
 /* ─── 내부 ─────────────────────────── */
 
-// 내 기록 한 줄: 기록이 없으면 그렇다고, 있으면 값과 등수(서버가 세는 1,000위 밖이면 그렇게)
+// 내 기록 한 줄: 기록이 없으면 그렇다고, 있으면 값과 등수(서버가 세는 1,000위 밖이면 그렇게), 바로 위 사람이 있으면 그 사람까지의 차이
 function myLine(
   mine: MyRank | null | undefined,
   kind: Ranking["kind"],
@@ -99,5 +100,11 @@ function myLine(
   if (!mine || mine.value === undefined || mine.isHidden) return t("mineNone");
   const value = formatRankValue(kind, mine.value);
   if (mine.rank === undefined) return t("mineBeyond", { value });
-  return t("mine", { value, rank: mine.rank });
+  const line = t("mine", { value, rank: mine.rank });
+  // 바로 위 사람이 있으면 그 사람까지 남은 차이를 붙인다(서버가 준 이름·기록)
+  if (!mine.above || kind === "none") return line;
+  const gap = gapBetween(kind, mine.value, mine.above.value);
+  const chaseKey = kind === "seconds" ? "chaseSeconds" : "chaseScore";
+  const chase = t(chaseKey, { name: mine.above.name, gap });
+  return `${line} · ${chase}`;
 }

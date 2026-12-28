@@ -125,7 +125,7 @@ export class Arches implements Thing {
           break;
         }
       }
-    if (onRail && !this.wasR) hud.say("구름 다리 — 타고 넘어갑니다");
+    if (onRail && !this.wasR) hud.say("구름 다리, 타고 넘어가요");
     this.wasR = onRail;
   }
 

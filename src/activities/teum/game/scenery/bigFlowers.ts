@@ -99,7 +99,7 @@ export class BigFlowers implements Thing, HasHeights {
         player.bounce(7.5);
         this.squash(f);
         fx.burst(P, 5, 6);
-        hud.sayOnce("flower", "큰 풍선 꽃 — 밟으면 통 튑니다");
+        hud.sayOnce("flower", "큰 풍선 꽃은 밟으면 통 튀어요");
       } else if (!held && d < 2.6 && a < f.H * 0.55 && f.sq < 0.3) {
         // 줄기에 닿으면 꽃이 움츠렸다가 꽃송이 높이까지 쏘아 올린다
         this.squash(f);
@@ -108,7 +108,7 @@ export class BigFlowers implements Thing, HasHeights {
           launch = Math.sqrt(launchSquared);
         player.lift(launch);
         fx.burst(P, 8, 8);
-        hud.sayOnce("flower", "큰 풍선 꽃 — 줄기에 닿으면 꽃 위로 쏘아 올립니다");
+        hud.sayOnce("flower", "줄기에 닿으면 꽃 위로 올려 줘요");
       }
     }
     for (const f of this.squashing) {

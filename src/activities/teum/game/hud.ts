@@ -63,7 +63,7 @@ export class Hud {
   constructor(parent: HTMLElement) {
     this.parent = parent;
     this.hint = document.createElement("div");
-    this.hint.textContent = "정처 없이 떠다니세요";
+    this.hint.textContent = "정처 없이 떠다녀요";
     Object.assign(this.hint.style, {
       position: "fixed",
       left: "50%",

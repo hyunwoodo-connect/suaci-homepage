@@ -23,8 +23,8 @@ export interface PlayOutcome {
 export interface PlaySession {
   /** 판을 연다(시작·다시 하기). 앞의 판은 버린다 */
   begin(): void;
-  /** 깼다(게임이 잰 초). 판을 열지 못했어도 던지지 않는다 */
-  clear(seconds: number): Promise<PlayOutcome>;
+  /** 깼다(게임이 잰 초와, 점수로 겨루는 게임이면 점수). 판을 열지 못했어도 던지지 않는다 */
+  clear(seconds: number, score?: number): Promise<PlayOutcome>;
 }
 
 interface PlaySessionDeps {
@@ -58,13 +58,13 @@ export function createPlaySession({
       playId.catch(() => {});
       open = { playId, asMember };
     },
-    async clear(seconds) {
+    async clear(seconds, score) {
       const play = open;
       const base = { points: 0, prizes: [], isMember: play?.asMember ?? isMember() };
       if (!play) return { ...base, status: "failed" };
       try {
         const playId = await play.playId;
-        const cleared = await api.clearPlay(playId, seconds, play.asMember);
+        const cleared = await api.clearPlay(playId, seconds, play.asMember, score);
         if (!cleared.first || !cleared.reward) return { ...base, status: "repeat" };
         const { points, boxes } = cleared.reward;
         return { ...base, status: "rewarded", points, prizes: boxes, balance: cleared.balance };
