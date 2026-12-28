@@ -36,31 +36,18 @@ export interface BotFrame {
 export const GULP_SECONDS = 0.22;
 
 /** 보이는 몸의 지름(칸). 판정은 한 칸이다 */
-export const BOT_WIDE = 1.5;
-/** 사람이 앉는 등의 높이(칸) */
-const SEAT_TALL = 0.6;
+export const BOT_WIDE = 1.7;
+/** 사람이 올라서는 발판 윗면의 높이(칸) */
+const DECK_TALL = 0.74;
+/** 발판: 등에 깐 납작하고 둥근 깔개의 반지름·두께(칸) — 두 발이 다 올라간다. 앞의 눈은 덮지 않는다 */
+const DECK_WIDE = 0.56,
+  DECK_THICK = 0.1;
+/** 먼지를 삼킬 때 폴짝 뜨는 높이(칸) — 올라선 사람도 같이 뜬다 */
+const GULP_HOP = 0.16;
 /** 박고 튕겨 나오는 거리(칸)·솟는 높이와 그 시간(초) */
 const RECOIL = 0.42,
   RECOIL_HOP = 0.3,
   RECOIL_SECONDS = 0.38;
-/**
- * 등에 얹은 통(범퍼카의 자리): 아래가 좁고 위로 벌어진 둥근 그릇에 라임 테. 탄 사람의 허리 아래가 이 안에 들어간다.
- * 앞의 눈과 뒤의 더듬이를 덮지 않게 바닥은 좁다. 옆모습의 점들: [반지름, 높이](칸) — 바깥을 올라가 테를 넘고 안쪽을 내려온다
- */
-const TUB_SIDE: readonly (readonly [number, number])[] = [
-  [0.04, 0],
-  [0.34, 0],
-  [0.46, 0.06],
-  [0.55, 0.18],
-  [0.58, 0.3],
-  [0.5, 0.3],
-  [0.46, 0.18],
-  [0.36, 0.1],
-  [0.04, 0.1],
-];
-/** 통의 바닥이 놓이는 높이(칸)와 테의 굵기 */
-const TUB_FOOT = 0.5,
-  TUB_RIM = 0.07;
 /** 받은 모델의 지름과 바닥에서 가운데까지의 높이(모델 단위) — 얹는 것들은 이 단위로 놓는다 */
 const MODEL_WIDE = 0.948,
   MODEL_LIFT = 0.231;
@@ -75,7 +62,7 @@ const EYE_SIDE = 0.15,
 const TIP: readonly [number, number, number] = [0, MODEL_LIFT + 0.205, -0.268];
 /** 눈꺼풀의 색(모델의 몸 색) */
 const LID = "#f3ecdc";
-/** 통의 테(모델의 범퍼 색) */
+/** 발판의 색(모델의 범퍼 색) */
 const RIM = "#a5cf5a";
 
 /** 청소기 */
@@ -84,7 +71,7 @@ export class Bot {
   private readonly eyes: Lump;
   private readonly lids: Lump;
   private readonly stars: Lump;
-  private readonly tub: Lump;
+  private readonly deck: Lump;
   private readonly siren: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   private readonly material = toyMaterial(0.3);
   /** 몸이 보는 쪽(라디안) */
@@ -123,8 +110,8 @@ export class Bot {
     const face = new THREE.Group();
     face.scale.setScalar(MODEL_SCALE);
     face.add(this.eyes, this.lids, this.stars, this.siren);
-    this.tub = buildTub(this.material);
-    this.root.add(body, face, this.tub);
+    this.deck = buildDeck(this.material);
+    this.root.add(body, face, this.deck);
   }
 
   /** 한 프레임 */
@@ -149,13 +136,10 @@ export class Bot {
       away = kick * RECOIL,
       px = x - dx * away,
       pz = z - dz * away,
-      py = kick * RECOIL_HOP;
+      py = kick * RECOIL_HOP + gulp * GULP_HOP;
     this.root.position.set(px, py, pz);
     this.root.rotation.set(0, spin, lean);
     this.root.scale.set(wide, tall, wide);
-    // 통은 몸만큼 부풀지 않는다 — 탄 사람은 그대로라 통만 커지면 헐렁해 보인다
-    const snug = 1 / (1 + gulp * 0.2);
-    this.tub.scale.set(snug, 1, snug);
     // 깜빡임: 2.6초마다 한 번. 멈칫하면 질끈, 잠들면 감는다 — 감은 눈은 그려진 눈을 덮는 눈꺼풀이다
     const isBlinking = time % 2.6 < 0.1,
       isShut = isStunned || isBlinking || sleep > 0.5;
@@ -169,16 +153,16 @@ export class Bot {
     this.siren.scale.setScalar(1.5);
   }
 
-  /** 사람이 앉는 자리(세계)를 out 에 담는다 — 부풀고 튕기는 몸을 따라간다 */
+  /** 사람이 올라서는 발판 윗면(세계)을 out 에 담는다 — 부풀고 튕기는 몸을 따라간다 */
   seat(out: THREE.Vector3) {
     const { position, scale } = this.root,
-      y = position.y + SEAT_TALL * scale.y;
+      y = position.y + DECK_TALL * scale.y;
     out.set(position.x, y, position.z);
   }
 
   /** 치운다 */
   dispose() {
-    for (const part of [this.eyes, this.lids, this.stars, this.siren, this.tub])
+    for (const part of [this.eyes, this.lids, this.stars, this.siren, this.deck])
       part.geometry.dispose();
     this.material.dispose();
     this.siren.material.dispose();
@@ -188,17 +172,15 @@ export class Bot {
 
 /* ─── 내부 ─────────────────────────── */
 
-// 등에 얹는 통: 옆모습을 한 바퀴 돌려 그릇을 빚고, 벌어진 입에 라임 테를 두른다
-function buildTub(material: THREE.MeshStandardMaterial): Lump {
-  const side = TUB_SIDE.map(([radius, height]) => new THREE.Vector2(radius, height)),
-    bowl = new THREE.LatheGeometry(side, 32),
-    [reach, top] = TUB_SIDE[4],
-    around = reach - TUB_RIM / 2,
-    rimTall = TUB_FOOT + top,
+// 등에 까는 발판: 윗면이 평평한 둥근 깔개 — 가장자리는 테를 둘러 둥글린다
+function buildDeck(material: THREE.MeshStandardMaterial): Lump {
+  const solid = new Solid(),
+    half = DECK_THICK / 2,
+    middle = DECK_TALL - half,
+    inner = DECK_WIDE - half,
     flat = Math.PI / 2,
-    rim = new THREE.TorusGeometry(around, TUB_RIM, 10, 32),
-    solid = new Solid();
-  solid.add(bowl, LID, { at: [0, TUB_FOOT, 0] });
-  solid.add(rim, RIM, { at: [0, rimTall, 0], turn: [flat, 0, 0] });
+    rim = new THREE.TorusGeometry(inner, half, 10, 32);
+  solid.tube(inner, inner, DECK_THICK, RIM, { at: [0, middle, 0] });
+  solid.add(rim, RIM, { at: [0, middle, 0], turn: [flat, 0, 0] });
   return solid.mesh(material);
 }

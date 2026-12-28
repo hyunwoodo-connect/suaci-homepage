@@ -29,8 +29,12 @@ const TAKEN_SECONDS = 0.3,
   DROPPED_SECONDS = 0.6;
 /** 다 치운 바닥을 반짝임이 훑는 시간(초) */
 const SHINE_SECONDS = 0.7;
-/** 위쪽 화살표가 탄 사람의 머리를 넘어가려고 더 나가는 거리(칸) */
-const ARROW_PAST_HEAD = 2.2;
+/** 화살표는 청소기의 테두리 바로 밖 바닥에 붙는다: 가운데에서의 거리와 바닥에서 뜬 높이(칸) */
+const ARROW_REACH = 1.15,
+  ARROW_LIFT = 0.12;
+/** 위쪽 화살표는 올라선 사람의 다리에 가리지 않게 둘로 갈라 양옆에 붙인다: 옆으로·뒤로(칸) */
+const ARROW_SPLIT = 1.05,
+  ARROW_SPLIT_BACK = 0.55;
 /** 바닥에 눕히는 각 */
 const FLAT = -Math.PI / 2;
 /** 공은 칸보다 훨씬 크게 굴러 들어온다(판정은 칸 그대로) — 30개째의 큰 일이다 */
@@ -77,6 +81,8 @@ export class Bits {
   private readonly socks: Lump[] = [];
   private readonly ball: Lump;
   private readonly arrow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** 위쪽을 가리킬 때만 쓰는 짝 화살표(같은 재질) */
+  private readonly arrowTwin: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly words: { sprite: THREE.Sprite; age: number }[] = [];
   private readonly wordMaps: Record<WordKey, THREE.CanvasTexture>;
   private readonly sparks: { sprite: THREE.Sprite; age: number }[] = [];
@@ -122,6 +128,7 @@ export class Bits {
     this.ball = ball.mesh(this.toy);
     this.ball.visible = false;
     this.arrow = buildArrow();
+    this.arrowTwin = this.arrow.clone();
     this.wordMaps = {
       bonk: wordTexture(WORDS.bonk, "#ffffff", C.EYE),
       sock: wordTexture(WORDS.sock, "#ffffff", C.EYE),
@@ -136,7 +143,7 @@ export class Bits {
       const sprite = this.sprite(this.sparkMap);
       this.sparks.push({ sprite, age: 9 });
     }
-    this.root.add(this.ball, this.arrow);
+    this.root.add(this.ball, this.arrow, this.arrowTwin);
   }
 
   /** cell 의 먼지가 먹혔다: 청소기로 빨려 든다 */
@@ -311,33 +318,39 @@ export class Bits {
   }
 
   private placeArrow({ dt, time, hint, handSlide, botX, botZ }: BitsFrame) {
-    const { aim, arrow } = this;
+    const { aim, arrow, arrowTwin } = this;
     if (aim) aim.age += dt;
     const lasts = aim?.state === "taken" ? TAKEN_SECONDS : DROPPED_SECONDS;
     if (aim && aim.state !== "held" && aim.age >= lasts) this.aim = null;
     const shown = this.aim,
       dir = shown?.dir ?? hint;
     arrow.visible = dir !== null;
+    arrowTwin.visible = false;
     if (dir === null) return;
     const [dx, dz] = stride(dir),
       gone = shown && shown.state !== "held" ? shown.age / lasts : 0,
       pulse = sway(time, 9) * 0.07,
       // 먹힌 화살표는 그쪽으로 날아가며, 버려진 화살표는 제자리에서 흐려진다. 귀띔은 깜빡인다
-      resting = handSlide === null ? pulse : handSlide * 0.8 - 0.3,
+      resting = handSlide === null ? pulse : handSlide * 0.5 - 0.1,
       slide = shown?.state === "taken" ? gone * 0.7 : resting,
-      // 화면 안쪽(위)을 가리킬 때는 탄 사람의 머리 뒤로 넘어가야 보인다
-      past = dz < 0 ? ARROW_PAST_HEAD : 0,
-      reach = 1.2 + past + slide,
+      isSplit = dz < 0,
+      reach = (isSplit ? ARROW_SPLIT_BACK : ARROW_REACH) + slide,
       hinting = handSlide === null ? 0.8 + sway(time, 6) * 0.2 : 1,
       blink = shown ? 1 : hinting,
       x = botX + dx * reach,
       z = botZ + dz * reach,
       heading = Math.atan2(-dx, -dz),
       color = shown?.state === "dropped" ? C.ARROW_DROPPED : C.ARROW;
-    arrow.position.set(x, 0.5, z);
+    arrow.position.set(x, ARROW_LIFT, z);
     arrow.rotation.set(FLAT, 0, heading);
     arrow.material.color.set(color);
     arrow.material.opacity = blink * (1 - gone);
+    if (!isSplit) return;
+    arrow.position.x = x - ARROW_SPLIT;
+    arrowTwin.visible = true;
+    arrowTwin.position.set(x, ARROW_LIFT, z);
+    arrowTwin.position.x = x + ARROW_SPLIT;
+    arrowTwin.rotation.copy(arrow.rotation);
   }
 
   private floatWords(dt: number) {
@@ -347,7 +360,7 @@ export class Bits {
         rising = share * 5,
         pop = Math.min(1, rising),
         fading = (1 - share) * 3,
-        size = 1.3 * pop;
+        size = 1.05 * pop;
       word.sprite.visible = share < 1;
       word.sprite.position.y += dt * 1.2;
       word.sprite.scale.setScalar(size);

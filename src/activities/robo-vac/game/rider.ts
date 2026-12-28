@@ -5,21 +5,21 @@ import type { Rig } from "@/lib/avatar/rig-body";
 import { followHand } from "@/lib/avatar/rig-hand";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
-import { BODY_CENTER } from "@/lib/game-kit/actor";
 
 import { wrapAngle } from "./fit";
-import { BLANKET, BLANKET_CUFF } from "./palette";
+import { BLANKET } from "./palette";
 import type { Lump } from "./solid";
 import { Solid, toyMaterial } from "./solid";
 
-// 청소기에 올라탄 내 아바타: 청소기 등의 통(범퍼카)에 허리까지 들어앉아 방을 돈다 — 다리는 통 안이라 보이지 않는다(어떤 신발·치마든 같다).
-// 몸은 화면 쪽을 보는 반쪽 안에서만 돌고, 화면 안쪽으로 달릴 때는 어깨 너머로 고개를 돌린다 — 얼굴이 늘 남는다.
-// 밀면 그쪽으로 몸이 쏠리고, 박으면 상체가 벽 쪽으로 크게 쏠렸다 돌아오고, 먼지를 먹으면 들썩이며 팔을 번쩍 들고, 터보에는 뒤로 젖혀진다.
-// 판이 깔리면 소파에서 웅크렸다 폴짝 뛰어 올라타고, 다 치우면 소파로 뛰어 돌아가 이불을 덮고 눕는다.
-// 몸을 통째로 움직일 때(눕기·뛰기·쏠림)는 뼈가 아니라 뿌리와 기울기 자리를 돌린다 — 머리카락·안경은 머리뼈에 끼워져 있어 같이 간다
+// 청소기에 올라탄 내 아바타: 청소기 등의 발판에 보드처럼 서서 방을 돈다 — 무릎을 살짝 굽히고 두 팔을 벌려 균형을 잡는다.
+// 몸은 늘 화면 쪽을 보고(좌우로 조금만 돈다) 가는 쪽으로는 몸을 기울이고 고개를 돌린다 — 얼굴이 늘 남는다.
+// 밀면 그쪽으로 몸이 쏠리고, 박으면 가던 쪽으로 휘청하며 팔을 허우적대고, 먼지를 먹으면 한 팔을 번쩍 들고, 터보에는 더 숙인다.
+// 판이 깔리면 소파 앞에 서 있다가 폴짝 뛰어 올라서고, 다 치우면 소파로 뛰어 올라가 털썩 누워 이불을 덮는다.
+// 뼈의 길이는 건드리지 않는다. 기울 때는 발밑을 축으로 몸을 통째로 기울이고, 발바닥은 발판에 평평하게 붙여 둔다(무릎이 그만큼 굽는다)
 
-/** nap: 소파에 누워 있다 · on: 청소기로 뛰는 중 · ride: 타고 있다 · off: 소파로 뛰는 중 */
-type Mode = "nap" | "on" | "ride" | "off";
+/** wait: 소파 앞에 서 있다 · on: 청소기로 뛰는 중 · ride: 타고 있다 · off: 소파로 뛰는 중 · flop: 눕는 중 · nap: 누워 있다 */
+type Mode = "wait" | "on" | "ride" | "off" | "flop" | "nap";
+type Side = "Left" | "Right";
 
 /** 한쪽 팔: 내림(음수면 든다)·뒤로 젖힘(음수면 앞으로)·팔꿈치를 위로 접음·앞으로 접음 */
 interface Arm {
@@ -32,75 +32,100 @@ interface Arm {
 /** 이번 프레임 */
 export interface RiderFrame {
   dt: number;
-  /** 청소기 등의 자리(세계)와 청소기가 보는 쪽 */
+  /** 청소기 발판의 윗면(세계)과 청소기가 보는 쪽 */
   seat: THREE.Vector3;
   yaw: number;
   isTurbo: boolean;
 }
 
+/** 집의 자리들(세계) */
+export interface RiderHome {
+  /** 판이 깔리기 전에 서 있는 자리(발밑) */
+  wait: THREE.Vector3;
+  /** 소파로 뛰어 올라서는 자리(발밑, 좌석 위) */
+  couch: THREE.Vector3;
+  /** 누웠을 때 발이 놓이는 자리 */
+  bed: THREE.Vector3;
+}
+
 /** 탄 몸의 크기 — 청소기보다 사람이 크게 읽힌다 */
-export const BODY_SCALE = 2;
+export const BODY_SCALE = 1.8;
 /** 뛰기: 웅크리는 시간·날아가는 시간(초)과 솟는 높이 */
 const CROUCH_SECONDS = 0.26,
   LEAP_SECONDS = 0.7,
-  LEAP_TALL = 3.2;
+  LEAP_TALL = 2.6;
 /** 뛰기 전체에서 웅크리는 몫 */
 const CROUCH_SHARE = CROUCH_SECONDS / (CROUCH_SECONDS + LEAP_SECONDS);
-/** 앉았을 때 몸 가운데(허리)의 높이 — 통의 테 바로 아래라 허리부터 위만 보인다 */
-const SIT_LIFT = 0.1;
-/** 통 안에 든 다리의 크기(몸의 몇 배) — 접어 넣는 대신 줄여 감춘다. 어떤 신발도 통 밖으로 나오지 않는다 */
-const LEGS_STOWED = 0.02;
-/** 공중에서 무릎을 끌어안는 각: 허벅지를 앞으로 든 각과 무릎을 접은 각 */
-const TUCK_THIGH = 1.25,
-  TUCK_KNEE = 1.9;
-/** 몸이 화면 쪽에서 좌우로 도는 한도(라디안) — 이보다 더 도는 길은 고개가 맡는다 */
-const TURN_MAX = 0.6;
-/** 어깨 너머로 고개가 더 도는 한도(라디안) — 몸과 합쳐도 옆얼굴까지는 가지 않는다(머리카락이 얼굴을 덮지 않게) */
-const GLANCE_MAX = 0.3;
-/** 박았을 때 상체가 쏠렸다 돌아오는 시간(초)과 쏠리는 정도 */
+/** 소파에 올라선 뒤 털썩 눕는 시간(초) */
+const FLOP_SECONDS = 0.5;
+/** 무릎을 굽힌 각(라디안): 타고 있을 때·터보에 더·뛰기 전 웅크릴 때·공중에서 */
+const KNEE_RIDE = 0.34,
+  KNEE_TURBO = 0.16,
+  KNEE_CROUCH = 0.62,
+  KNEE_AIR = 0.3;
+/** 몸이 화면 쪽에서 좌우로 도는 한도(라디안, 17도) */
+const TURN_MAX = 0.3;
+/** 가는 쪽으로 고개가 도는 한도(라디안) */
+const GLANCE_MAX = 0.14;
+/** 가는 쪽으로 기운 정도(라디안): 늘·터보에 더, 그리고 다 합친 한도 */
+const LEAN_GO = 0.13,
+  LEAN_TURBO = 0.13,
+  LEAN_MAX = 0.4;
+/** 박았을 때 가던 쪽으로 휘청했다 돌아오는 시간(초)과 휘청하는 정도(라디안) */
 const LURCH_SECONDS = 0.3,
-  LURCH = 0.8;
-/** 먼지를 먹으면 몸이 들썩이는 세기 */
-const MUNCH_HOP = 1.5;
-/** 앉아서는 고개를 조금 든다 — 위에서 내려다보는 화면에 얼굴이 보인다 */
-const HEAD_UP = 0.24;
+  LURCH = 0.3;
+/** 타고 있을 때는 고개를 조금 든다 — 위에서 내려다보는 화면에 얼굴이 보인다 */
+const HEAD_UP = 0.2;
 /** 쏠림이 되돌아오는 세기와 잦아드는 정도 */
 const STIFF = 130,
   DAMP = 9;
 /** 밀었을 때·박았을 때 몸이 쏠리는 세기 */
-const STEER_KICK = 4,
-  BONK_KICK = 3;
-/** 몸짓이 이어지는 시간(초): 먹고 팔 들기·좋아하기·휘청 */
+const STEER_KICK = 2.2,
+  BONK_KICK = 1.4;
+/** 몸짓이 이어지는 시간(초): 먹고 팔 들기·좋아하기·허우적 */
 const MUNCH_SECONDS = 0.34,
   CHEER_SECONDS = 0.9,
-  OUCH_SECONDS = 0.55;
+  OUCH_SECONDS = 0.3;
 /** 누운 몸이 화면 쪽으로 돌아누운 각 — 얼굴이 비스듬히 위에서 보는 화면을 향한다 */
-const LYING_ROLL = 0.95;
+const LYING_ROLL = 0.5;
 
-const ARM_REST: Arm = { down: 0.55, back: -0.25, bend: 0.3, fold: 0.5 };
-const ARM_UP: Arm = { down: -1.1, back: 0, bend: 0.4, fold: 0 };
-const ARM_FLUNG: Arm = { down: 0.2, back: -1.1, bend: 0, fold: 0.1 };
-const ARM_BLOWN: Arm = { down: -0.7, back: 0.45, bend: 0.25, fold: 0 };
-const ARM_ASLEEP: Arm = { down: 0.85, back: -0.2, bend: 0.2, fold: 0.5 };
-/** 이불 밖으로 내놓아 머리맡에 올린 팔 */
-const ARM_OVER: Arm = { down: -0.9, back: -0.2, bend: 1.2, fold: 0 };
+/** 보드 위에서 균형을 잡는 팔 */
+const ARM_BALANCE: Arm = { down: 0.14, back: -0.1, bend: 0.25, fold: 0.15 };
+const ARM_UP: Arm = { down: -0.85, back: 0, bend: 0.35, fold: 0 };
+/** 터보: 뒤로 쓸린 팔 */
+const ARM_SWEPT: Arm = { down: 0.5, back: 0.55, bend: 0.1, fold: 0 };
+/** 서 있을 때 내린 팔 */
+const ARM_DOWN: Arm = { down: 1.05, back: -0.05, bend: 0.12, fold: 0.1 };
 /** 뛰기 전에 뒤로 젖힌 팔 */
-const ARM_WOUND: Arm = { down: 0.9, back: 0.9, bend: 0.1, fold: 0 };
+const ARM_WOUND: Arm = { down: 0.9, back: 0.6, bend: 0.1, fold: 0 };
+/** 공중에서 벌린 팔 */
+const ARM_AIR: Arm = { down: -0.25, back: 0, bend: 0.25, fold: 0 };
+/** 누워서 이불 밖 가슴 위에 모은 팔 */
+const ARM_ASLEEP: Arm = { down: 1, back: -0.25, bend: 0.1, fold: 2.1 };
+/** 누우면 무릎을 세워 웅크린다(허벅지·정강이, 라디안) — 소파 안에 몸이 다 들어간다. 발끝은 편다 */
+const CURL_THIGH = 0.55,
+  CURL_SHIN = -1.1,
+  CURL_TOES = -0.5;
 
-/** 이불: 발치의 자리(누운 발 기준 x)·좌석 위로 뜬 높이·앞으로 나온 거리, 화면 쪽으로 기운 각 */
-const COVER_FOOT = 0.2,
-  COVER_LIFT = 0.3,
-  COVER_FRONT = 0.34,
-  COVER_ROLL = 0.62;
-/** 이불의 길이(발치에서 가슴까지)와 폭 */
-const COVER_LONG = 1.75,
-  COVER_WIDE = 1.5;
+/** 이불: 발치의 자리(누운 발 기준 x)·누운 몸의 가운데보다 낮춘 높이·앞으로 나온 거리 */
+const COVER_FOOT = 0.4,
+  COVER_DROP = 0,
+  COVER_FRONT = 0.05;
+/** 이불의 길이(발치에서 가슴까지)·폭·두께 */
+const COVER_LONG = 2.15,
+  COVER_WIDE = 1.6,
+  COVER_THICK = 1.46;
 
 const AX = new THREE.Vector3(1, 0, 0),
   AY = new THREE.Vector3(0, 1, 0),
   AZ = new THREE.Vector3(0, 0, 1),
   RIDING = new THREE.Quaternion(),
-  LYING = lyingTurn();
+  UPRIGHT = new THREE.Quaternion(),
+  LYING = lyingTurn(),
+  SPOT = new THREE.Vector3(),
+  HELD = new THREE.Quaternion(),
+  FLAT = new THREE.Quaternion();
+const SIDES: readonly Side[] = ["Left", "Right"];
 
 /** 청소기에 탄 사람 */
 export class Rider {
@@ -108,27 +133,31 @@ export class Rider {
   readonly root = new THREE.Group();
   /** 누우면 덮이는 이불 — 장면에 따로 넣는다 */
   readonly cover: Lump;
-  private mode: Mode = "nap";
+  private mode: Mode = "wait";
   private leap = 1;
+  private flop = 0;
   private readonly from = new THREE.Vector3();
   private readonly fromTurn = new THREE.Quaternion();
-  /** 누웠을 때 발이 놓이는 자리(세계) */
-  private readonly bed = new THREE.Vector3();
+  private readonly home: RiderHome = {
+    wait: new THREE.Vector3(),
+    couch: new THREE.Vector3(),
+    bed: new THREE.Vector3(),
+  };
   private yaw = 0;
-  /** 몸이 도는 각(화면 쪽 반쪽 안)과, 등지고 달릴 때 고개를 돌리는 어깨(+1·-1) */
+  /** 몸이 도는 각(화면 쪽에서 좌우로) */
   private turn = 0;
-  private shoulder = 1;
   /** 웅크린 정도와 공중에 뜬 정도(0..1) */
   private crouch = 0;
   private air = 0;
   /** 박은 지(초) */
   private lurchAge = 9;
-  /** 들썩이는 높이와 그 빠르기 */
-  private readonly bob = { x: 0, v: 0 };
-  /** 옆으로(왼쪽이 +)·앞으로(+) 쏠린 정도와 그 빠르기 */
+  /** 무릎이 더 눌린 정도와 그 빠르기 */
+  private readonly dip = { x: 0, v: 0 };
+  /** 옆으로(몸의 왼쪽이 +)·앞으로(+) 쏠린 정도(라디안)와 그 빠르기 */
   private readonly sway = { x: 0, v: 0 };
   private readonly pitch = { x: 0, v: 0 };
-  private readonly arms: [Arm, Arm] = [{ ...ARM_ASLEEP }, { ...ARM_ASLEEP }];
+  private readonly arms: [Arm, Arm] = [{ ...ARM_DOWN }, { ...ARM_DOWN }];
+  private readonly flail: [Arm, Arm] = [{ ...ARM_BALANCE }, { ...ARM_BALANCE }];
   private thrill = 0;
   private time = 0;
   private munchFor = 0;
@@ -138,6 +167,8 @@ export class Rider {
   private raised = 0;
   /** 누워서 이불을 덮은 정도(0..1) */
   private tucked = 0;
+  /** 곧게 섰을 때의 발목 높이와 발의 방향(뿌리 기준), 다리 길이 — 몸을 받으면 한 번 잰다 */
+  private stood: { ankle: number; leg: number; feet: Record<Side, THREE.Quaternion> } | null = null;
 
   constructor(private readonly actor: Actor) {
     actor.root.scale.setScalar(BODY_SCALE);
@@ -147,10 +178,11 @@ export class Rider {
     this.root.add(actor.root);
   }
 
-  /** 누울 자리: 발이 놓이는 곳(세계). 머리는 화면 왼쪽으로 간다 */
-  setBed(feet: THREE.Vector3) {
-    this.bed.copy(feet);
-    if (this.mode === "nap") this.root.position.copy(feet);
+  /** 집의 자리들을 알려 준다. 누우면 머리는 화면 왼쪽으로 간다 */
+  setHome({ wait, couch, bed }: RiderHome) {
+    this.home.wait.copy(wait);
+    this.home.couch.copy(couch);
+    this.home.bed.copy(bed);
   }
 
   /** 누워 잠든 정도(0..1) */
@@ -158,7 +190,7 @@ export class Rider {
     return this.tucked;
   }
 
-  /** 청소기로 뛰어 올라탄다 */
+  /** 청소기로 뛰어 올라선다 */
   mount() {
     this.jump("on");
   }
@@ -173,10 +205,10 @@ export class Rider {
     const gap = angle - this.turn,
       rel = wrapAngle(gap);
     this.sway.v += Math.sin(rel) * STEER_KICK;
-    this.pitch.v += Math.cos(rel) * 1.6;
+    this.pitch.v += Math.cos(rel) * STEER_KICK;
   }
 
-  /** 박았다: 상체가 가던 쪽(벽 쪽)으로 크게 쏠렸다 돌아온다 */
+  /** 박았다: 가던 쪽(벽 쪽)으로 휘청하며 두 팔을 허우적댄다 */
   ouch() {
     this.lurchAge = 0;
     const wobble = this.time * 31;
@@ -184,12 +216,11 @@ export class Rider {
     this.ouchFor = OUCH_SECONDS;
   }
 
-  /** 먼지 하나를 먹었다: 몸이 들썩이고 한 팔을 번쩍 든다 */
+  /** 먼지 하나를 먹었다: 청소기와 같이 폴짝 뜨고 한 팔을 번쩍 든다 */
   munch() {
     this.raised = 1 - this.raised;
     this.munchFor = MUNCH_SECONDS;
-    this.pitch.v -= 1.4;
-    this.bob.v += MUNCH_HOP;
+    this.dip.v += 1.6;
   }
 
   /** 좋아한다: 두 팔을 든다 */
@@ -209,16 +240,19 @@ export class Rider {
     const gap = yaw - this.yaw,
       turn = wrapAngle(gap);
     this.yaw += turn * ease(12, dt);
-    this.face(dt);
-    spring(this.bob, 0, dt);
-    // 꺾는 동안은 꺾는 쪽으로, 터보에는 뒤로 쏠린다
+    // 몸은 화면 쪽을 본 채 가는 쪽으로 조금만 돈다 — 화면 안쪽으로 달려도 등을 보이지 않는다
+    const want = Math.sin(this.yaw) * TURN_MAX;
+    this.turn += (want - this.turn) * ease(10, dt);
+    // 가는 쪽으로 늘 조금 기울고, 터보에는 더 숙인다
     const isRiding = this.mode === "ride",
-      turning = turn * 0.45,
-      lean = isRiding ? THREE.MathUtils.clamp(turning, -0.3, 0.3) : 0,
-      back = isRiding ? 0.04 - this.thrill * 0.2 : 0;
-    spring(this.sway, lean, dt);
-    spring(this.pitch, back, dt);
-    const seated = this.place(seat);
+      toward = this.yaw - this.turn,
+      lean = isRiding ? LEAN_GO + this.thrill * LEAN_TURBO : 0,
+      aside = Math.sin(toward) * lean,
+      ahead = Math.cos(toward) * lean;
+    spring(this.dip, 0, dt);
+    spring(this.sway, aside, dt);
+    spring(this.pitch, ahead, dt);
+    const stance = this.place(seat);
     this.tuck(dt);
     const { rig } = this.actor;
     if (!rig) return;
@@ -226,7 +260,7 @@ export class Rider {
     const { hand } = rig.worn;
     if (hand) hand.visible = false;
     this.bend(dt);
-    this.pose(rig, seated);
+    this.pose(rig, stance);
   }
 
   /** 치운다 */
@@ -240,17 +274,6 @@ export class Rider {
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 몸이 도는 각을 정한다: 화면 쪽 반쪽에서는 청소기를 따라 돌되 한도까지만, 화면 안쪽으로 달릴 때는 한쪽 어깨를 내준 채 버틴다
-  private face(dt: number) {
-    const heading = wrapAngle(this.yaw),
-      aside = Math.sin(heading);
-    if (Math.abs(aside) > 0.3) this.shoulder = Math.sign(aside);
-    const isAway = Math.cos(heading) < -0.5,
-      held = THREE.MathUtils.clamp(heading, -TURN_MAX, TURN_MAX),
-      want = isAway ? this.shoulder * TURN_MAX : held;
-    this.turn += (want - this.turn) * ease(10, dt);
-  }
-
   private jump(mode: "on" | "off") {
     this.from.copy(this.root.position);
     this.fromTurn.copy(this.root.quaternion);
@@ -258,21 +281,27 @@ export class Rider {
     this.leap = 0;
   }
 
-  // 뛰는 중이면 나아가고, 닿으면 앉거나 눕는다
+  // 뛰는 중이면 나아가고, 닿으면 올라서거나 눕기 시작한다. 눕는 중이면 마저 눕는다
   private fly(dt: number) {
+    if (this.mode === "flop") {
+      this.flop += dt / FLOP_SECONDS;
+      if (this.flop >= 1) this.mode = "nap";
+      return;
+    }
     if (this.mode !== "on" && this.mode !== "off") return;
     const stepped = this.leap + dt / (CROUCH_SECONDS + LEAP_SECONDS);
     this.leap = Math.min(1, stepped);
     if (this.leap < 1) return;
-    const hasLanded = this.mode === "on";
-    this.mode = hasLanded ? "ride" : "nap";
-    // 내려앉는 순간 몸이 한 번 눌린다
-    if (hasLanded) this.pitch.v += 5;
+    const hasBoarded = this.mode === "on";
+    this.mode = hasBoarded ? "ride" : "flop";
+    this.flop = 0;
+    // 내려서는 순간 무릎이 한 번 눌린다
+    this.dip.v += 3;
   }
 
-  // 몸의 자리와 방향을 놓는다. 돌려주는 것: 앉은 정도(0..1)
+  // 몸의 자리와 방향을 놓는다. 돌려주는 것: 보드 타는 자세인 정도(0..1)
   private place(seat: THREE.Vector3): number {
-    const { root, mode } = this;
+    const { root, mode, home } = this;
     RIDING.setFromAxisAngle(AY, this.turn);
     this.crouch = 0;
     this.air = 0;
@@ -281,15 +310,23 @@ export class Rider {
       root.quaternion.copy(RIDING);
       return 1;
     }
-    if (mode === "nap") {
-      root.position.copy(this.bed);
-      root.quaternion.copy(LYING);
+    if (mode === "wait") {
+      root.position.copy(home.wait);
+      root.quaternion.copy(UPRIGHT);
       return 0;
     }
-    // 먼저 제자리에서 웅크리고(팔을 뒤로), 그다음 튀어 오른다
+    if (mode === "flop" || mode === "nap") {
+      // 발을 축으로 옆으로 넘어가 눕는다
+      const share = Math.min(1, this.flop),
+        t = share * share * (3 - 2 * share);
+      root.position.lerpVectors(home.couch, home.bed, t);
+      root.quaternion.slerpQuaternions(UPRIGHT, LYING, t);
+      return 0;
+    }
+    // 먼저 제자리에서 웅크리고(팔을 뒤로), 그다음 선 채로 뛰어 건너간다
     const isBoarding = mode === "on",
-      goal = isBoarding ? seat : this.bed,
-      goalTurn = isBoarding ? RIDING : LYING,
+      goal = isBoarding ? seat : home.couch,
+      goalTurn = isBoarding ? RIDING : UPRIGHT,
       wound = this.leap / CROUCH_SHARE,
       flown = (this.leap - CROUCH_SHARE) / (1 - CROUCH_SHARE),
       air = THREE.MathUtils.clamp(flown, 0, 1),
@@ -299,25 +336,24 @@ export class Rider {
     this.crouch = air > 0 ? Math.max(0, release) : Math.min(1, wound);
     this.air = Math.sin(swing);
     root.position.lerpVectors(this.from, goal, t);
-    root.position.y += Math.sin(swing) * LEAP_TALL;
+    root.position.y += this.air * LEAP_TALL;
     root.quaternion.slerpQuaternions(this.fromTurn, goalTurn, t);
     return isBoarding ? t : 1 - t;
   }
 
-  // 누우면 이불이 발끝에서부터 덮인다
+  // 누우면 이불이 발치에서 부풀어 올라 덮인다
   private tuck(dt: number) {
     const isLying = this.mode === "nap";
     this.tucked += (Number(isLying) - this.tucked) * ease(5, dt);
-    // 이불의 발치는 제자리에 있고 가슴 쪽 끝이 펴지며 올라온다
     const shown = Math.max(0.01, this.tucked),
-      { cover, bed } = this,
+      { cover } = this,
+      { bed } = this.home,
       x = bed.x + COVER_FOOT,
-      y = bed.y + COVER_LIFT,
+      y = bed.y - COVER_DROP,
       z = bed.z + COVER_FRONT;
     cover.visible = this.tucked > 0.05;
-    cover.scale.set(shown, 1, 1);
+    cover.scale.setScalar(shown);
     cover.position.set(x, y, z);
-    cover.rotation.x = COVER_ROLL;
   }
 
   // 팔이 이번 몸짓으로 따라간다
@@ -334,58 +370,77 @@ export class Rider {
   }
 
   private armsWanted(): readonly [Arm, Arm] {
-    if (this.mode === "nap") return [ARM_ASLEEP, ARM_OVER];
+    const { mode } = this;
+    if (mode === "nap" || mode === "flop") return [ARM_ASLEEP, ARM_ASLEEP];
+    if (mode === "wait") return [ARM_DOWN, ARM_DOWN];
     if (this.crouch > 0.3) return [ARM_WOUND, ARM_WOUND];
-    if (this.mode !== "ride" || this.cheerFor > 0) return [ARM_UP, ARM_UP];
-    if (this.ouchFor > 0) return [ARM_FLUNG, ARM_FLUNG];
-    const rest = this.thrill > 0.5 ? ARM_BLOWN : ARM_REST;
+    if (mode !== "ride") return [ARM_AIR, ARM_AIR];
+    if (this.ouchFor > 0) return this.flailing();
+    if (this.cheerFor > 0) return [ARM_UP, ARM_UP];
+    const rest = this.thrill > 0.5 ? ARM_SWEPT : ARM_BALANCE;
     if (this.munchFor <= 0) return [rest, rest];
     return this.raised === 0 ? [ARM_UP, rest] : [rest, ARM_UP];
   }
 
-  private pose(rig: Rig, seated: number) {
+  // 허우적: 두 팔이 엇갈려 위아래로 젓는다
+  private flailing(): readonly [Arm, Arm] {
+    const beat = this.time * 34,
+      wave = Math.sin(beat) * 0.55;
+    this.flail[0].down = ARM_BALANCE.down - 0.35 + wave;
+    this.flail[1].down = ARM_BALANCE.down - 0.35 - wave;
+    return this.flail;
+  }
+
+  private pose(rig: Rig, stance: number) {
     const { faceDir, leftDir } = rig,
-      { tilt } = this.actor,
+      { tilt, root: body } = this.actor,
       side = faceDir * leftDir,
-      beat = this.time * 11,
-      rattle = Math.sin(beat),
       breathPhase = this.time * 2.1,
       breath = Math.sin(breathPhase) * 0.025,
-      hop = Math.abs(rattle) * 0.03 * this.thrill * seated + this.bob.x * seated,
-      height = BODY_CENTER + (SIT_LIFT - BODY_CENTER) * seated + hop - this.crouch * 0.14,
       // 박으면 가던 쪽으로 왈칵 쏠렸다(앞 4분의 1) 제자리로 돌아온다
       lurchShare = this.lurchAge / LURCH_SECONDS,
       lurched = Math.min(1, lurchShare),
       lurchPhase = Math.sqrt(lurched) * Math.PI,
       lurch = Math.sin(lurchPhase) * LURCH,
       toward = this.yaw - this.turn,
-      lean = this.pitch.x + lurch * Math.cos(toward) + this.crouch * 0.5 + this.air * 0.35,
-      tip = this.sway.x + lurch * Math.sin(toward),
-      forward = lean * 0.6 * Math.max(seated, this.crouch, this.air),
-      aside = -tip * 0.7 * seated;
-    tilt.position.set(0, height, 0);
-    tilt.rotation.set(forward, 0, aside);
-    const squash = 1 - this.crouch * 0.16;
-    tilt.scale.set(1, squash, 1);
+      ahead = this.pitch.x + lurch * Math.cos(toward),
+      aside = this.sway.x + lurch * Math.sin(toward),
+      forward = THREE.MathUtils.clamp(ahead, -LEAN_MAX, LEAN_MAX) * stance,
+      tip = THREE.MathUtils.clamp(aside, -LEAN_MAX, LEAN_MAX) * stance,
+      // 발이 땅(발판·바닥)에 붙어 있는 정도: 공중과 누운 동안은 0
+      lifted = this.air * 6,
+      isDown = this.mode === "flop" || this.mode === "nap",
+      grounded = isDown ? 0 : 1 - Math.min(1, lifted);
+    // 발밑을 축으로 몸을 통째로 기울인다(+x 로 기울면 z 로는 거꾸로 돈다)
+    body.rotation.set(forward, 0, -tip);
+    body.position.set(0, 0, 0);
+    tilt.rotation.set(0, 0, 0);
+    tilt.scale.setScalar(1);
     poseBone(rig, "Hips", 0, 0);
-    const spine = breath - lean * 0.5 * Math.max(seated, this.crouch);
+    // 허리는 기운 쪽으로 조금 더 숙이고, 고개는 그만큼 들어 얼굴을 남긴다. 가는 쪽으로는 고개가 돈다
+    const waist = this.crouch * 0.35 + forward * 0.5,
+      spine = breath - waist,
+      glance = Math.sin(toward) * GLANCE_MAX * stance,
+      nod = HEAD_UP * stance + forward * 0.4,
+      look = -(glance + tip * 0.3) * side,
+      neck = -glance * 0.3 * side;
     poseBone(rig, "Spine01", spine, 0);
-    // 고개는 쏠리는 쪽을 보고, 터보에는 뒤로 젖혀진다. 몸이 못 따라간 만큼은 고개가 어깨 너머로 돈다
-    const over = wrapAngle(toward) * 0.5,
-      glance = THREE.MathUtils.clamp(over, -GLANCE_MAX, GLANCE_MAX),
-      nod = (HEAD_UP + this.thrill * 0.2 - lean * 0.4) * seated,
-      look = -(tip * 0.7 + glance * 0.7) * seated * side,
-      neck = -glance * 0.3 * seated * side;
     poseBone(rig, "neck", 0, 0, neck);
     poseBone(rig, "Head", nod, 0, look);
-    this.stow(rig, "Left", seated);
-    this.stow(rig, "Right", seated);
+    const knee =
+      stance * (KNEE_RIDE + this.thrill * KNEE_TURBO) +
+      this.crouch * KNEE_CROUCH +
+      this.air * KNEE_AIR +
+      this.dip.x;
+    this.stand(rig, knee, grounded);
+    // 균형: 기운 쪽 팔은 내려가고 반대쪽 팔은 올라간다(몸의 왼쪽이 +x)
     const [right, left] = this.arms,
-      rightDown = -right.down * leftDir,
+      counter = tip * 0.9,
+      rightDown = -(right.down - counter) * leftDir,
       rightBack = right.back * side,
       rightBend = right.bend * leftDir,
       rightFold = -right.fold * side,
-      leftDown = left.down * leftDir,
+      leftDown = (left.down + counter) * leftDir,
       leftBack = -left.back * side,
       leftBend = -left.bend * leftDir,
       leftFold = left.fold * side;
@@ -396,18 +451,90 @@ export class Rider {
     followHand(rig);
   }
 
-  // 한쪽 다리: 통에 앉으면 줄여서 통 안에 감추고, 뛰는 동안에는 도로 자라 무릎을 끌어안는다
-  private stow(rig: Rig, name: "Left" | "Right", seated: number) {
-    const out = (1 - seated) * 2.5,
-      grown = Math.min(1, out),
-      size = LEGS_STOWED + (1 - LEGS_STOWED) * grown,
-      thigh = TUCK_THIGH * this.air,
-      knee = -TUCK_KNEE * this.air;
-    rig.B[`${name}UpLeg`]?.scale.setScalar(size);
-    poseBone(rig, `${name}UpLeg`, thigh, 0);
-    poseBone(rig, `${name}Leg`, knee, 0);
-    poseBone(rig, `${name}Foot`, 0, 0);
+  // 두 다리: 무릎을 knee 만큼 굽히고, 땅에 있으면(grounded) 두 발바닥이 제자리에 평평하게 붙도록 몸의 높이와 무릎을 맞춘다
+  private stand(rig: Rig, knee: number, grounded: number) {
+    const stood = this.stood ?? this.measure(rig),
+      bent = THREE.MathUtils.clamp(knee, 0.02, 1.2);
+    for (const name of SIDES) fold(rig, name, bent);
+    if (this.mode === "flop" || this.mode === "nap") this.curl(rig);
+    if (grounded <= 0) return;
+    // 기울면 한쪽 엉덩이가 올라간다 — 그쪽 다리는 펴고 반대쪽은 더 굽혀 두 발목의 높이를 맞춘다
+    this.root.updateMatrixWorld(true);
+    const left = this.ankle(rig, "Left"),
+      right = this.ankle(rig, "Right"),
+      uneven = (left - right) / 2,
+      slack = stood.leg * Math.sin(bent),
+      fix = uneven / slack,
+      leftBent = bent - fix,
+      rightBent = bent + fix,
+      leftKnee = THREE.MathUtils.clamp(leftBent, 0.02, 1.2),
+      rightKnee = THREE.MathUtils.clamp(rightBent, 0.02, 1.2);
+    fold(rig, "Left", leftKnee);
+    fold(rig, "Right", rightKnee);
+    this.root.updateMatrixWorld(true);
+    const mean = (this.ankle(rig, "Left") + this.ankle(rig, "Right")) / 2;
+    this.actor.root.position.y = (stood.ankle - mean) * grounded;
+    // 발바닥은 기울지 않는다: 발의 방향을 뿌리 기준으로 곧게 섰을 때 그대로 둔다
+    this.root.getWorldQuaternion(HELD);
+    for (const name of SIDES) {
+      const foot = rig.B[`${name}Foot`];
+      if (!foot?.parent) continue;
+      foot.parent.getWorldQuaternion(FLAT);
+      FLAT.invert().multiply(HELD).multiply(stood.feet[name]);
+      foot.quaternion.slerp(FLAT, grounded);
+    }
   }
+
+  // 누운 다리: 눕는 동안 무릎이 서며 웅크린다
+  private curl(rig: Rig) {
+    const share = Math.min(1, this.flop),
+      thigh = CURL_THIGH * share,
+      shin = CURL_SHIN * share,
+      toes = CURL_TOES * share;
+    for (const name of SIDES) {
+      poseBone(rig, `${name}UpLeg`, thigh, 0);
+      poseBone(rig, `${name}Leg`, shin, 0);
+      poseBone(rig, `${name}Foot`, toes, 0);
+    }
+  }
+
+  // 곧게 선 몸을 한 번 잰다: 발목 높이·다리 길이·발의 방향(모두 뿌리 기준)
+  private measure(rig: Rig) {
+    const { root: body } = this.actor;
+    body.rotation.set(0, 0, 0);
+    body.position.set(0, 0, 0);
+    for (const name of SIDES) fold(rig, name, 0);
+    this.root.updateMatrixWorld(true);
+    const ankle = (this.ankle(rig, "Left") + this.ankle(rig, "Right")) / 2,
+      hip = rig.B.LeftUpLeg?.getWorldPosition(SPOT),
+      hipTall = hip ? this.root.worldToLocal(hip).y : ankle,
+      reach = hipTall - ankle,
+      leg = Math.max(0.2, reach),
+      upright = this.root.getWorldQuaternion(HELD).invert(),
+      feet = { Left: new THREE.Quaternion(), Right: new THREE.Quaternion() };
+    for (const name of SIDES) {
+      rig.B[`${name}Foot`]?.getWorldQuaternion(feet[name]);
+      feet[name].premultiply(upright);
+    }
+    this.stood = { ankle, leg, feet };
+    return this.stood;
+  }
+
+  // 한쪽 발목의 높이(뿌리 기준)
+  private ankle(rig: Rig, name: Side): number {
+    const foot = rig.B[`${name}Foot`];
+    if (!foot) return 0;
+    foot.getWorldPosition(SPOT);
+    return this.root.worldToLocal(SPOT).y;
+  }
+}
+
+// 한쪽 다리의 무릎을 굽힌다: 허벅지는 앞으로, 정강이는 그 두 배만큼 뒤로 — 발이 엉덩이 바로 아래에 남는다
+function fold(rig: Rig, name: Side, knee: number) {
+  const shin = -knee * 2;
+  poseBone(rig, `${name}UpLeg`, knee, 0);
+  poseBone(rig, `${name}Leg`, shin, 0);
+  poseBone(rig, `${name}Foot`, knee, 0);
 }
 
 // 용수철 한 걸음: at 이 goal 로 출렁이며 돌아간다(프레임이 길어도 터지지 않게 잘게 나눠 센다)
@@ -422,7 +549,7 @@ function spring(at: { x: number; v: number }, goal: number, dt: number) {
   }
 }
 
-// 누운 몸의 방향: 머리가 화면 왼쪽으로 가게 눕히고, 얼굴이 화면을 향하게 돌아눕힌다
+// 누운 몸의 방향: 머리가 화면 왼쪽으로 가게 눕히고, 얼굴이 화면을 향하게 조금 돌아눕힌다
 function lyingTurn(): THREE.Quaternion {
   const quarter = Math.PI / 2,
     roll = new THREE.Quaternion().setFromAxisAngle(AX, -LYING_ROLL),
@@ -430,21 +557,12 @@ function lyingTurn(): THREE.Quaternion {
   return roll.multiply(down);
 }
 
-// 이불: 발치(원점)에서 가슴 쪽(-x)으로 뻗는다. 가장자리가 둥근 얇은 깔개 위에 몸과 발의 둔덕이 볼록 솟고, 가슴 쪽 끝은 접어 넘긴 단이다
+// 이불: 발치(원점)에서 가슴 쪽(-x)으로 뻗는 볼록하고 둥근 한 장 — 웅크려 누운 몸을 통째로 품고 가슴에서 둥글게 잦아든다
 function buildCover(material: THREE.MeshStandardMaterial): Lump {
   const cover = new Solid(),
-    mid = -COVER_LONG / 2,
-    chest = -COVER_LONG,
-    cuffLong = COVER_WIDE - 0.3,
-    cuffEnd = cuffLong / 2;
-  // 깔개는 두껍게 빚어 납작하게 누른다 — 위에서 본 네 귀가 둥글어진다
-  cover.box([COVER_LONG, 0.6, COVER_WIDE], BLANKET, { at: [mid, 0, 0], size: [1, 0.22, 1] }, 0.3);
-  cover.ball(0.5, BLANKET, { at: [mid, 0.02, -0.05], size: [1.6, 0.6, 1] });
-  cover.ball(0.3, BLANKET, { at: [-0.3, 0.02, -0.05], size: [1.2, 0.7, 1.1] });
-  cover.tube(0.11, 0.11, cuffLong, BLANKET_CUFF, {
-    at: [chest, 0.03, 0],
-    turn: [Math.PI / 2, 0, 0],
-  });
-  for (const end of [-cuffEnd, cuffEnd]) cover.ball(0.11, BLANKET_CUFF, { at: [chest, 0.03, end] });
+    long = COVER_LONG / 2,
+    wide = COVER_WIDE / 2,
+    thick = COVER_THICK / 2;
+  cover.ball(1, BLANKET, { at: [-long, 0, 0], size: [long, thick, wide] });
   return cover.mesh(material);
 }

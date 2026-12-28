@@ -37,13 +37,17 @@ const SHAKES: Readonly<Record<WordKey, number>> = { bonk: 0.7, sock: 0.9, bump: 
 /** 화면에 들어와야 하는 방의 가장자리: 칸 끝에서 앞뒤로, 옆벽 쪽으로 */
 const EDGE = 0.3,
   SIDE_EDGE = 0.5;
-/** 누웠을 때 발이 놓이는 자리(소파 자리 기준 x·좌석 위로 뜬 높이·앞으로 나온 거리)와 머리맡 */
-const BED_X = 2.35,
-  BED_LIFT = 0.75,
-  BED_FRONT = 0.35,
+/** 판이 깔리기 전에 서 있는 자리(소파 자리 기준: 소파 앞 단 위) */
+const WAIT: readonly [number, number, number] = [1.3, 0.3, -0.55];
+/** 누웠을 때 발이 놓이는 자리(소파 자리 기준 x·SEAT_HEIGHT 위로 몸 가운데가 뜬 높이·앞으로 나온 거리)와 머리맡 */
+const BED_X = 2,
+  BED_LIFT = 1.3,
+  BED_FRONT = 0.6,
   PILLOW_X = -2.4;
 /** 끝 장면에서 화면이 바라보는 소파의 높이(소파 자리 기준) */
 const SOFA_GAZE = 2.4;
+/** 소파로 뛰어 올라설 때 발이 닿는 좌석 윗면의 높이(소파 자리 기준) */
+const COUCH_TALL = 2.12;
 /** 잠든 동안 "z" 가 떠오르는 간격(초) */
 const SNORE_EVERY = 0.5;
 /** 판이 깔릴 때 방 전체를 보여 주다 다가가는 시간(초) */
@@ -55,10 +59,10 @@ const GLANCE_SECONDS = 1.8,
 const LEAD_SHARE = 0.4,
   LEAD_MAX = 2.4;
 /** 가구 옆을 지날 때 그려지는 청소기가 가구에서 비켜서는 거리(칸) — 한 칸보다 큰 몸이 가구 밑으로 파고들지 않는다 */
-const DODGE = 0.24;
-/** 짝이 올라타는 자리: 탄 사람의 등 뒤(앉는 자리 기준 뒤로·위로) */
-const PET_BEHIND = 0.62,
-  PET_LIFT = 0.12;
+const DODGE = 0.34;
+/** 짝이 올라타는 자리: 올라선 사람의 발 뒤, 청소기의 뒤 테두리(발판 윗면 기준 뒤로·아래로) */
+const PET_BEHIND = 0.86,
+  PET_LIFT = -0.3;
 /** "쿵" 이 청소기에서 부딪힌 쪽으로 비켜 뜨는 거리(칸) */
 const WORD_ASIDE = 1.25;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -96,7 +100,7 @@ class World implements View {
   private readonly sofa = new THREE.Vector3();
   private readonly bed = new THREE.Vector3();
   private readonly pillow = new THREE.Vector3();
-  /** 청소기 등의 앉는 자리와 화면이 따라갈 곳 */
+  /** 청소기 등의 발판 윗면과 화면이 따라갈 곳 */
   private readonly seat = new THREE.Vector3();
   private readonly lead = new THREE.Vector3();
   /** 가구에서 비켜선 정도(칸) */
@@ -154,7 +158,9 @@ class World implements View {
     this.sofa.set(0, SOFA_GAZE, SEAT_Z).applyMatrix4(lounge.matrixWorld);
     this.bed.set(BED_X, bedY, bedZ).applyMatrix4(lounge.matrixWorld);
     this.pillow.set(PILLOW_X, pillowY, bedZ).applyMatrix4(lounge.matrixWorld);
-    this.rider.setBed(this.bed);
+    const wait = new THREE.Vector3(...WAIT).applyMatrix4(lounge.matrixWorld),
+      couch = new THREE.Vector3(BED_X, COUCH_TALL, bedZ).applyMatrix4(lounge.matrixWorld);
+    this.rider.setHome({ wait, couch, bed: this.bed });
   }
 
   deal(run: Run) {
@@ -397,7 +403,9 @@ class World implements View {
   private thud(word: WordKey, sound: SoundKey, run: Run, dir?: Dir) {
     this.streak = 0;
     const [dx, dz] = dir ? stride(dir) : [0, 0],
-      x = cellX(run.at) + dx * WORD_ASIDE,
+      // 화면 안쪽 벽에 박으면 글자가 올라선 사람 뒤에 묻힌다 — 옆으로 비켜 띄운다
+      dodge = dz < 0 ? WORD_ASIDE : 0,
+      x = cellX(run.at) + dx * WORD_ASIDE + dodge,
       z = cellZ(run.at) + dz * WORD_ASIDE;
     this.bits.say(word, x, z);
     this.stage.bump(SHAKES[word]);
