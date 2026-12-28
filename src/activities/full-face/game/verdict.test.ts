@@ -11,11 +11,15 @@ function reading(left: number, right: number, spill = 0): Reading {
     sides: [left, right],
     cover: (left + right) / 2,
     spill,
+    stray: spill,
     spillAt: null,
     tone: 1,
     isTouched: true,
     pass: 0.5,
     top: 0.8,
+    spare: 0.02,
+    half: 0.2,
+    mess: 0.45,
   };
 }
 

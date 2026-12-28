@@ -1,28 +1,45 @@
 import { RUSH_BONUS, roundScore } from "./grade";
 import type { Order, Step } from "./orders";
-import { RUSH_SECONDS, TWIST_AFTER, twisted } from "./orders";
+import { TWIST_AFTER, twisted } from "./orders";
 import type { ProductId } from "./products";
 
-// 한 판의 흐름: 주문의 바를 것을 따라가다가, 네 가지를 바르면 사정이 한 번 바뀌고 그때부터 막판이다
+// 한 판의 흐름: 첫 손길부터 마감 시간이 흐른다. 주문의 바를 것을 따라가다가 네 가지를 바르면 사정이 한 번 바뀐다.
+// 마감이 되면 손님은 지금 얼굴 그대로 사진을 찍고 나간다. 다 바르고 일찍 찍으면 남긴 시간이 덤 점수가 된다
+
+/** 손님이 기다려 주는 시간(초): 서툰 손도 일곱 가지를 한 번씩 만져 볼 만큼 */
+export const DEADLINE_SECONDS = 100;
+/** 시간을 이만큼(몫) 넘게 남기고 찍으면 덤 점수를 다 받는다 */
+const FULL_BONUS_LEFT = 0.3;
+/** 이만큼(가지 수)은 발랐고 가지마다의 점수 평균이 이만큼은 돼야 사진을 찍는다 —
+ * 가만히 두거나, 마구 누르거나, 네모로 덮어 놓고 마감만 기다린 손은 판을 깨지 못한다 */
+const SHOOT_ITEMS = 3,
+  SHOOT_MEAN = 20;
 
 /** 한 판 */
 export class Round {
   steps: readonly Step[];
-  /** 사정이 바뀐 때(ms). 아직이면 null */
-  private twistedAt: number | null = null;
-  /** 다 바른 때(ms). 아직이면 null */
-  private doneAt: number | null = null;
+  /** 사정이 바뀌었나 */
+  private hasTwisted = false;
+  /** 첫 손길의 때(ms). 아직이면 null */
+  private startedAt: number | null = null;
+  /** 사진을 찍은 때(ms). 아직이면 null */
+  private shotAt: number | null = null;
 
   constructor(readonly order: Order) {
     this.steps = order.steps;
   }
 
-  /** 사정이 바뀌었나 */
-  get isTwisted(): boolean {
-    return this.twistedAt !== null;
+  /** 첫 손길: 마감 시간이 흐르기 시작한다 */
+  start(now: number) {
+    this.startedAt ??= now;
   }
 
-  /** 바를 것 가운데 다 바른 것 */
+  /** 사진을 찍었다: 시간이 멈춘다(그 뒤로 더 꾸며도 덤 점수는 그대로다) */
+  shoot(now: number) {
+    this.shotAt ??= now;
+  }
+
+  /** 바를 것 가운데 바른 것 */
   done(applied: readonly ProductId[]): ProductId[] {
     return this.steps.map((step) => step.product).filter((id) => applied.includes(id));
   }
@@ -33,26 +50,20 @@ export class Round {
   }
 
   /** 바른 것이 달라질 때마다 부른다. 이번에 사정이 바뀌었으면 true */
-  update(applied: readonly ProductId[], now: number): boolean {
+  update(applied: readonly ProductId[]): boolean {
     const done = this.done(applied);
-    let hasTwisted = false;
-    if (this.twistedAt === null && done.length >= TWIST_AFTER && !this.isComplete(applied)) {
-      this.steps = twisted(this.steps, done, this.order.twist);
-      this.twistedAt = now;
-      hasTwisted = true;
-    }
-    const isComplete = this.isComplete(applied);
-    if (isComplete && this.doneAt === null) this.doneAt = now;
-    if (!isComplete) this.doneAt = null;
-    return hasTwisted;
+    if (this.hasTwisted || done.length < TWIST_AFTER || this.isComplete(applied)) return false;
+    this.steps = twisted(this.steps, done, this.order.twist);
+    this.hasTwisted = true;
+    return true;
   }
 
-  /** 막판에 남은 시간의 몫(1 → 0). 사정이 바뀌기 전이면 null */
-  rushLeft(now: number): number | null {
-    if (this.twistedAt === null) return null;
-    const until = this.doneAt ?? now,
-      spent = (until - this.twistedAt) / 1000,
-      left = 1 - spent / RUSH_SECONDS;
+  /** 마감까지 남은 시간의 몫(1 → 0). 손을 대기 전이면 null */
+  timeLeft(now: number): number | null {
+    if (this.startedAt === null) return null;
+    const until = this.shotAt ?? now,
+      spent = (until - this.startedAt) / 1000,
+      left = 1 - spent / DEADLINE_SECONDS;
     return Math.max(0, left);
   }
 
@@ -61,24 +72,42 @@ export class Round {
     return this.order.avoid.filter((id) => applied.includes(id));
   }
 
-  /** 막판을 제시간에 끝낸 몫(0~1): 반 넘게 남기고 끝냈으면 다 받고, 시간을 넘겼으면 못 받는다 */
-  rushShare(now: number): number {
-    const left = this.rushLeft(now),
-      doubled = (left ?? 0) * 2;
-    return Math.min(1, doubled);
+  /** 시간을 남긴 몫(0~1): 넉넉히 남기고 찍었으면 다 받고, 마감에 찍혔으면 못 받는다 */
+  timeShare(now: number): number {
+    const left = this.timeLeft(now) ?? 0,
+      share = left / FULL_BONUS_LEFT;
+    return Math.min(1, share);
   }
 
-  /** 막판을 제시간에 끝내 얹는 점수(끝 카드에 찍는다) */
-  rushBonus(now: number): number {
-    const points = this.rushShare(now) * RUSH_BONUS;
+  /** 시간을 남겨 얹는 점수(끝 카드에 찍는다) */
+  timeBonus(now: number): number {
+    const points = this.timeShare(now) * RUSH_BONUS;
     return Math.round(points);
   }
 
-  /** 이번 판의 점수(0~100). scoreOf 는 제품 하나를 얼마나 잘 발랐나 */
-  score(applied: readonly ProductId[], scoreOf: (id: ProductId) => number, now: number): number {
-    const steps = this.steps.map((step) => scoreOf(step.product)),
-      rush = this.rushShare(now),
-      avoided = this.avoided(applied).length;
-    return roundScore(steps, rush, avoided);
+  /** 가지마다의 점수. 안 바른 것은 0점이다. scoreOf 는 제품 하나를 얼마나 잘 발랐나 */
+  marks(applied: readonly ProductId[], scoreOf: (id: ProductId) => number): number[] {
+    return this.steps.map((step) => (applied.includes(step.product) ? scoreOf(step.product) : 0));
+  }
+
+  /** 이 얼굴로 사진을 찍을 만한가: 몇 가지는 발랐고, 서툴러도 제자리에 바른 만큼의 점수는 돼야 한다 */
+  canShoot(marks: readonly number[]): boolean {
+    const painted = marks.filter((score) => score > 0),
+      sum = marks.reduce((total, score) => total + score, 0),
+      mean = sum / Math.max(1, marks.length);
+    return painted.length >= SHOOT_ITEMS && mean >= SHOOT_MEAN;
+  }
+
+  /** 이번 판의 점수(0~100). offTone 은 주문한 색이 아닌 색으로 바른 가지 수 — 하지 말라는 것을 바른 것처럼 주문을 어긴 것으로 센다 */
+  score(
+    applied: readonly ProductId[],
+    scoreOf: (id: ProductId) => number,
+    now: number,
+    offTone = 0,
+  ): number {
+    const marks = this.marks(applied, scoreOf),
+      share = this.timeShare(now),
+      broken = this.avoided(applied).length + offTone;
+    return roundScore(marks, share, broken);
   }
 }

@@ -6,10 +6,11 @@ import type { Makeup } from "./Makeup";
 import type { Painter, Style } from "./painter";
 import { studioLight } from "./painter";
 import { sheet } from "./paper";
+import { spineOf } from "./targets";
 import type { Preset, View } from "./view";
 import { clampView, presetViews } from "./view";
 import type { FaceArt } from "./zones";
-import { GRADE_CELL, GRADE_W, HALF_H, HALF_W, LAYER_W, isInZone } from "./zones";
+import { GRADE_CELL, GRADE_H, GRADE_W, LAYER_W, isInZone } from "./zones";
 
 // 얼굴이 보이는 무대. 한 손가락은 바르고, 두 손가락은 벌려서 키우고 끌어서 옮긴다.
 // 화면 아래는 화장대가 덮으므로 얼굴은 그 위 칸에만 그린다
@@ -20,6 +21,8 @@ export interface StageEvents {
   onStroke(): void;
   /** 처음으로 얼굴에 손을 댔다 */
   onFirstTouch(): void;
+  /** 얼굴에 손을 댔다(획을 시작한다) */
+  onTouch(): void;
 }
 
 /** 화면 배율의 위(폰의 3배 화면은 층을 그리기에 너무 크다) */
@@ -27,13 +30,17 @@ const MAX_PIXEL_RATIO = 2;
 /** 이만큼(px) 안 움직이고 뗐으면 톡 누른 것 */
 const TAP_SLOP = 6;
 /** 끝 사진에서 화장을 얼마나 더 또렷하게 찍나. 눈썹과 눈두덩은 자리가 작고 색이 옅어 작은 사진에서 묻힌다 — 그 자리만 더 올린다 */
-const PHOTO_BOOST = 1.5,
-  EYE_BOOST = 2.4;
+const PHOTO_BOOST = 1.25,
+  EYE_BOOST = 1.6;
 /** 밑그림이 틀렸다고 깜빡이는 시간(ms) */
 const BLINK_MS = 520;
-/** 방금 바른 자리가 반짝이는 시간(ms)과 밝기 */
-const SHINE_MS = 1000,
-  SHINE_ALPHA = 0.5;
+/** 한 가지를 발랐을 때: 별이 피는 시간(ms)과 가장 많을 때의 수, 별 하나의 크기(화면 px) */
+const BLOOM_MS = 1200,
+  STAR_MS = 620,
+  STARS = 14,
+  STAR_SIZE = 9;
+/** 채점 표 */
+const GRID = { w: GRADE_W, h: GRADE_H, cell: GRADE_CELL };
 /** 반짝이가 숨 쉬는 동안 다시 그리는 간격(ms) */
 const TWINKLE_FRAME_MS = 70;
 /** 돋보기: 지름(px)과 키우는 배율 */
@@ -43,7 +50,8 @@ const LOUPE = 112,
 const GLIDE = 0.24;
 /** 휠 한 칸에 키우는 정도 */
 const WHEEL_ZOOM = 0.0015;
-const FULL_TURN = Math.PI * 2;
+const FULL_TURN = Math.PI * 2,
+  QUARTER_TURN = Math.PI / 2;
 /** 완성 사진의 너비(px) */
 const PHOTO_W = 900;
 
@@ -69,19 +77,21 @@ export class Stage {
   isLocked = false;
   /** 지금 잡힌 자리(손으로 옮겼으면 free) */
   preset: Preset | "free" = "full";
+  /** 얼굴 전체를 볼 때 둘레가 다 들어오게 물러나 잡을까(쿠션을 들었을 때) */
+  isRoomy = false;
 
   private readonly ctx: CanvasRenderingContext2D;
   private readonly loupe: HTMLCanvasElement;
   private readonly loupeCtx: CanvasRenderingContext2D;
-  private readonly shinePaper = sheet(HALF_W, HALF_H);
   private guide: {
     dots: OutlineDot[];
     reading: Reading;
     spilt: { x: number; y: number }[];
+    wash?: { paths: OutlineDot[][]; width: number };
   } | null = null;
+  private stars: { x: number; y: number; from: number; size: number }[] = [];
   private guideOf: Target | null = null;
   private blinkUntil = 0;
-  private shineUntil = 0;
   private readonly fingers = new Map<number, Finger>();
   private readonly cleanups: (() => void)[] = [];
   private view: View = { x: 0, y: 0, w: LAYER_W, h: LAYER_W };
@@ -158,8 +168,14 @@ export class Stage {
     return { x: shareX * this.stageWidth, y: shareY * this.stageHeight };
   }
 
-  /** 밑그림을 건다: 그 제품의 윤곽과 지금까지 채운 정도, 밖에 묻은 칸들. target 이 null 이면 걷는다 */
-  showGuide(target: Target | null, reading: Reading, spiltCells: readonly number[]) {
+  /** 밑그림을 건다: 그 제품의 윤곽과 지금까지 채운 정도, 밖에 묻은 칸들. target 이 null 이면 걷는다.
+   * look.wash(층 px)를 주면 점선 대신 그 굵기의 띠로 그리고(가는 자리), look.isOuterOnly 면 바깥 둘레만 그린다 */
+  showGuide(
+    target: Target | null,
+    reading: Reading,
+    spiltCells: readonly number[],
+    look: { wash?: number; isOuterOnly?: boolean } = {},
+  ) {
     if (!target) {
       this.guide = null;
       this.guideOf = null;
@@ -167,14 +183,19 @@ export class Stage {
       return;
     }
     const isSame = this.guideOf === target && this.guide !== null,
-      dots = isSame && this.guide ? this.guide.dots : outlineOf(target, GRADE_CELL);
+      dots =
+        isSame && this.guide
+          ? this.guide.dots
+          : outlineOf(target, GRADE_CELL, look.isOuterOnly === true);
     const spilt = spiltCells.map((index) => {
       const column = index % GRADE_W,
         row = (index - column) / GRADE_W;
       return { x: (column + 0.5) * GRADE_CELL, y: (row + 0.5) * GRADE_CELL };
     });
+    const old = isSame ? this.guide?.wash : undefined,
+      wash = look.wash === undefined ? undefined : (old ?? washOf(target, look.wash));
     this.guideOf = target;
-    this.guide = { dots, reading, spilt };
+    this.guide = { dots, reading, spilt, wash };
     this.isDirty = true;
   }
 
@@ -184,26 +205,36 @@ export class Stage {
     this.isDirty = true;
   }
 
-  /** 방금 바른 자리를 잠깐 반짝인다(자국이 옅은 제품이 발린 것을 알아보게). touched 는 이번 획이 닿은 자리(반 크기) */
-  shine(touched: HTMLCanvasElement) {
-    const { ctx } = this.shinePaper,
-      zone = this.art.zones[this.makeup.product.zone];
-    ctx.globalCompositeOperation = "copy";
-    ctx.drawImage(touched, 0, 0, HALF_W, HALF_H);
-    ctx.globalCompositeOperation = "destination-in";
-    ctx.drawImage(zone, 0, 0, HALF_W, HALF_H);
-    ctx.globalCompositeOperation = "source-in";
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, HALF_W, HALF_H);
-    ctx.globalCompositeOperation = "source-over";
-    this.shineUntil = performance.now() + SHINE_MS;
+  /** 한 가지를 발랐다: 그 자리에 별이 핀다. share(0~1) 는 얼마나 곱게 발랐나 — 고울수록 별이 많다 */
+  bloom(target: Target, share: number) {
+    const cells: number[] = [];
+    target.cells.forEach((value, index) => {
+      if (value > 0) cells.push(index);
+    });
+    const many = STARS * share,
+      wanted = Math.round(many),
+      count = Math.min(wanted, cells.length),
+      now = performance.now();
+    this.stars = Array.from({ length: count }, (_star, nth) => {
+      const roll = Math.random() * cells.length,
+        pick = Math.floor(roll),
+        index = cells[pick],
+        column = index % GRADE_W,
+        row = (index - column) / GRADE_W;
+      return {
+        x: (column + 0.5) * GRADE_CELL,
+        y: (row + 0.5) * GRADE_CELL,
+        from: now + (nth / STARS) * (BLOOM_MS - STAR_MS),
+        size: STAR_SIZE * (0.6 + Math.random() * 0.8),
+      };
+    });
     this.isDirty = true;
   }
 
   /** 미리 잡아 둔 자리로 옮겨 간다 */
   goTo(preset: Preset) {
     this.preset = preset;
-    this.target = presetViews(this.face, this.aspect, this.head)[preset];
+    this.target = presetViews(this.face, this.aspect, this.head, this.isRoomy)[preset];
     this.isDirty = true;
   }
 
@@ -313,7 +344,7 @@ export class Stage {
     canvas.height = Math.round(tall);
     this.loupe.width = LOUPE * this.pixelRatio;
     this.loupe.height = LOUPE * this.pixelRatio;
-    const views = presetViews(this.face, this.aspect, this.head);
+    const views = presetViews(this.face, this.aspect, this.head, this.isRoomy);
     const next =
       this.preset === "free"
         ? clampView(this.view.x, this.view.y, this.view.w, this.aspect)
@@ -353,6 +384,7 @@ export class Stage {
       this.hasTouched = true;
       this.on.onFirstTouch();
     }
+    this.on.onTouch();
     const { product, tool } = this.makeup;
     if (tool === "apply" && !isInZone(this.art, product.zone, spot.x, spot.y)) this.blink();
     this.makeup.begin();
@@ -404,6 +436,18 @@ export class Stage {
     this.isDirty = true;
     this.on.onStroke();
   };
+
+  /** 긋던 획을 그 자리에서 맺는다(마감 시간이 다 됐다) */
+  letGo() {
+    this.fingers.clear();
+    this.pinch = null;
+    if (!this.stroke) return;
+    this.makeup.end();
+    this.stroke = null;
+    this.showLoupe(false);
+    this.isDirty = true;
+    this.on.onStroke();
+  }
 
   // 브라우저가 손가락을 거둬 갔다(손바닥·시스템 손짓): 하던 획은 물린다
   private readonly cancel = (event: PointerEvent) => {
@@ -507,7 +551,7 @@ export class Stage {
     this.glide();
     const isTwinkling =
         this.makeup.has.glitter === true && now - this.lastTwinkle > TWINKLE_FRAME_MS,
-      isLit = now < this.blinkUntil || now < this.shineUntil;
+      isLit = now < this.blinkUntil || this.stars.length > 0;
     if (!this.isDirty && !isTwinkling && !isLit) return;
     this.isDirty = false;
     this.lastTwinkle = now;
@@ -541,45 +585,71 @@ export class Stage {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.painter.draw(ctx, width, height, view, this.style, this.isBare, now);
     if (this.isBare) return;
-    const shine = (this.shineUntil - now) / SHINE_MS;
-    if (shine > 0) {
-      // 반짝: 켜졌다가 스르르 꺼진다
-      const swell = shine * Math.PI;
-      ctx.globalAlpha = SHINE_ALPHA * Math.sin(swell);
-      ctx.globalCompositeOperation = "soft-light";
-      this.putHalf(this.shinePaper.canvas, width, height);
-      ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha *= 0.5;
-      this.putHalf(this.shinePaper.canvas, width, height);
-      ctx.globalAlpha = 1;
-    }
-    const guide = this.guide;
-    if (!guide || this.makeup.tool === "smudge") return;
-    const left = (this.blinkUntil - now) / BLINK_MS,
-      turn = left * Math.PI * 2,
-      wave = Math.sin(turn),
-      blink = left > 0 ? Math.abs(wave) : 0;
-    // 눕힌 폰에서는 얼굴 칸 오른쪽이 화장대다 — 밑그림이 그 위로 넘어가지 않게 얼굴 칸으로 오린다
+    // 눕힌 폰에서는 얼굴 칸 오른쪽이 화장대다 — 별과 밑그림이 그 위로 넘어가지 않게 얼굴 칸으로 오린다
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, width, height);
     ctx.clip();
+    this.drawStars(now, width);
+    const guide = this.guide;
+    if (!guide || this.makeup.tool === "smudge") return ctx.restore();
+    const left = (this.blinkUntil - now) / BLINK_MS,
+      turn = left * Math.PI * 2,
+      wave = Math.sin(turn),
+      blink = left > 0 ? Math.abs(wave) : 0;
     drawGuide(ctx, view, width, this.pixelRatio, { ...guide, blink });
     ctx.restore();
   }
 
-  // 반 크기 종이에서 지금 보는 자리를 화면에 옮긴다
-  private putHalf(paper: HTMLCanvasElement, width: number, height: number) {
+  // 다 바른 자리에 피는 별: 커졌다 작아지며 살짝 돈다
+  private drawStars(now: number, width: number) {
     const { ctx, view } = this,
-      x = view.x / 2,
-      y = view.y / 2,
-      w = view.w / 2,
-      h = view.h / 2;
-    ctx.drawImage(paper, x, y, w, h, 0, 0, width, height);
+      scale = width / view.w;
+    this.stars = this.stars.filter((star) => now < star.from + STAR_MS);
+    ctx.fillStyle = "#fff";
+    ctx.shadowColor = "rgba(255,240,200,.9)";
+    ctx.shadowBlur = 6 * this.pixelRatio;
+    for (const star of this.stars) {
+      const age = (now - star.from) / STAR_MS;
+      if (age < 0) continue;
+      const swell = age * Math.PI,
+        size = star.size * this.pixelRatio * Math.sin(swell),
+        thin = size * 0.22,
+        x = (star.x - view.x) * scale,
+        y = (star.y - view.y) * scale,
+        turn = age * 0.9;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(turn);
+      ctx.beginPath();
+      for (let point = 0; point < 4; point += 1) {
+        ctx.lineTo(0, -size);
+        ctx.lineTo(thin, -thin);
+        ctx.rotate(QUARTER_TURN);
+      }
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.shadowBlur = 0;
   }
 }
 
 /* ─── 파일 안 도움 함수 ─────────────────────────── */
+
+// 가는 자리의 한가운데를 지나는 길(쪽마다)과, 길의 점마다 속한 조각
+function washOf(target: Target, width: number): { paths: OutlineDot[][]; width: number } {
+  const paths = spineOf(target, GRID, width * 1.3).map((path) =>
+    path.map(([x, y]): OutlineDot => {
+      const across = x / GRADE_CELL,
+        down = y / GRADE_CELL,
+        column = Math.floor(across),
+        row = Math.floor(down),
+        part = target.part[row * GRADE_W + column] - 1;
+      return { x, y, part: Math.max(0, part) };
+    }),
+  );
+  return { paths, width };
+}
 
 // 화장한 그림에서 민낯과 다른 만큼을 벌린다(색 값은 0~255 로 알아서 잘린다). eyes 의 알파가 진한 곳은 더 벌린다
 function deepen(made: Uint8ClampedArray, plain: Uint8ClampedArray, eyes: Uint8ClampedArray) {

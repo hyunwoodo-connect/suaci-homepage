@@ -6,6 +6,7 @@ import { sheet } from "./paper";
 import { brushesOf, enoughOf } from "./brush";
 import type { Flaw, Ledger, Reading, Target } from "./grade";
 import {
+  TONE_SHARE,
   copyLedger,
   flawOf,
   isApplied,
@@ -71,6 +72,16 @@ const FULL_TURN = Math.PI * 2;
 /** 스며들 때 한 번 줄여 두는 크기(층의 3분의 1) */
 const THIRD_W = 350,
   THIRD_H = 467;
+/** 화면에 올라오는 색은 장부에 적는 양보다 진하게 찍는다(층마다 몇 배) — 한 번 곱게 지나가도 화장이 눈에 보여야 한다 */
+const VIVID: Partial<Record<LayerName, number>> = {
+  cover: 1.2,
+  shade: 3,
+  face: 5.5,
+  light: 3,
+  brow: 3.4,
+  eye: 4.2,
+  lip: 2.4,
+};
 const ROUND: Tip = {},
   GRAIN_TIP: Tip = { hard: 1 };
 
@@ -160,11 +171,6 @@ export class Makeup {
     return mixPaint(parts);
   }
 
-  /** 이번 획이 닿은 자리(반 크기 종이) */
-  get touched(): HTMLCanvasElement {
-    return this.touch.canvas;
-  }
-
   /** 되돌릴 획이 있나 */
   get canUndo(): boolean {
     return this.undoStack.length > 0;
@@ -191,7 +197,7 @@ export class Makeup {
     return spiltCells(ledger, this.targets[id], enough);
   }
 
-  /** 넉넉히, 제자리에 발랐나 */
+  /** 발랐나(곱게 발랐는지는 점수가 말한다) */
   isApplied(id: ProductId): boolean {
     const reading = this.reading(id);
     return isApplied(reading);
@@ -202,6 +208,12 @@ export class Makeup {
     const reading = this.reading(id),
       hasTone = this.wanted[id] !== undefined;
     return stepScore(reading, hasTone);
+  }
+
+  /** 주문받은 색이 있는데 다른 색으로 발랐나 */
+  isOffTone(id: ProductId): boolean {
+    const reading = this.reading(id);
+    return this.wanted[id] !== undefined && reading.isTouched && reading.tone < TONE_SHARE;
   }
 
   /** 그 제품에서 가장 아쉬웠던 것(흠잡을 데 없으면 null) */
@@ -338,6 +350,19 @@ export class Makeup {
     this.spare.push(snapshot.paper);
   }
 
+  /** 그 제품만 다시 바르게 비운다: 그 층과 장부를 지우고 붓을 쥐여 준다(되돌리기로 무를 수 있다) */
+  redo(id: ProductId) {
+    this.pick(id);
+    this.remember();
+    const layer = this.product.layer;
+    this.layers[layer].ctx.clearRect(0, 0, LAYER_W, LAYER_H);
+    this.has = { ...this.has, [layer]: false };
+    for (const product of this.sharing(layer)) {
+      const blank = newLedger(GRID);
+      this.ledgers.set(product.id, blank);
+    }
+  }
+
   /** 민낯으로: 모든 층을 지우고 접시를 처음대로 */
   reset() {
     for (const name of LAYERS) this.layers[name].ctx.clearRect(0, 0, LAYER_W, LAYER_H);
@@ -418,6 +443,8 @@ export class Makeup {
         if (y > lowerLid) alpha *= UNDER_EYE_SHARE;
       }
       amount = alpha;
+      const vivid = alpha * (VIVID[product.layer] ?? 1),
+        seen = Math.min(1, vivid);
       const spec: StampSpec = {
         layer: product.layer,
         zone,
@@ -425,7 +452,7 @@ export class Makeup {
         y,
         radius: radius * scale,
         color,
-        alpha,
+        alpha: seen,
         mode: "source-over",
         tip,
         angle,

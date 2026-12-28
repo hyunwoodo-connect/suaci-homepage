@@ -39,6 +39,11 @@ const FRINGE_SHARE = 0.35,
 /** 둘레를 벗어나 이만큼(붓 반지름의 몫, 적어도 RAMP_MIN px) 더 가면 온전히 밖이다 — 가까이 삐져나온 것은 덜 센다 */
 const RAMP_SHARE = 0.5,
   RAMP_MIN = 24;
+/** 점수가 보는 둘레는 훨씬 좁다: 붓 반지름의 이 몫(적어도 이만큼 px)까지만 봐주고, 그만큼 더 가면 온전히 벗어난 것이다 */
+const TIGHT_SHARE = 0.08,
+  TIGHT_MIN = 6,
+  STEEP_SHARE = 0.2,
+  STEEP_MIN = 10;
 /** 붓 한 번이 덮는 띠의 너비: 붓 반지름의 이 배 */
 const BAND = 1.4;
 /** 밑그림의 굵기가 붓 띠의 이 배를 넘으면 짧은 쪽으로도 둘로 나눈다(가로줄 한 번으로 못 채우게) */
@@ -115,10 +120,11 @@ export function targetsFor(
     cheeks = on(cheekOvals),
     shade = on(hollows),
     ridge = on([bridgeOval]);
-  const onEye: Shape = { never: eyeball };
+  const onEye: Shape = { never: eyeball },
+    noCushion = either(eyeball, lip);
   return {
-    // 쿠션은 얼굴 어디에 묻어도 밖이 아니다
-    base: make("base", skin, true, { isAnywhere: true }),
+    // 쿠션은 얼굴 어디에 발라도 되지만, 얼굴 밖(머리띠·배경)과 눈알·입술에 묻은 것은 점수가 센다
+    base: make("base", skin, true, { isAnywhere: true, never: noCushion }),
     conceal: make("conceal", under, true),
     cheek: make("cheek", cheeks, true),
     contour: make("contour", shade, true),
@@ -149,6 +155,13 @@ export function targetOf(
     ramp = Math.max(RAMP_MIN, slope),
     nowhere = new Uint8Array(cells.length),
     cost = how.isAnywhere ? nowhere : costOf(cells, grid, { fringe, ramp, ...how });
+  const tightWanted = reach * TIGHT_SHARE,
+    tight = Math.max(TIGHT_MIN, tightWanted),
+    steepWanted = reach * STEEP_SHARE,
+    steep = Math.max(STEEP_MIN, steepWanted),
+    stray = how.isAnywhere
+      ? costOf(cells, grid, { fringe, ramp, never: how.never })
+      : costOf(cells, grid, { fringe: tight, ramp: steep, also: how.also, never: how.never });
   const band = reach * BAND,
     { isSided } = how,
     { part, parts } = partition(cells, grid, {
@@ -157,7 +170,7 @@ export function targetOf(
       rows: brush.need.rows,
       columns: brush.need.columns,
     });
-  return { cells, cost, part, parts, isSided, width: grid.w };
+  return { cells, cost, stray, part, parts, isSided, width: grid.w };
 }
 
 /** 붓 한 번이 덮는 띠의 너비(층 px) */
@@ -250,6 +263,10 @@ function maskOf(table: Uint8Array, above: number): Uint8Array {
 
 function both(a: Uint8Array, b: Uint8Array): Uint8Array {
   return a.map((value, index) => (value > 0 && b[index] > 0 ? 1 : 0));
+}
+
+function either(a: Uint8Array, b: Uint8Array): Uint8Array {
+  return a.map((value, index) => (value > 0 || b[index] > 0 ? 1 : 0));
 }
 
 function ovalsMask(ovals: readonly Oval[], grid: Grid): Uint8Array {
