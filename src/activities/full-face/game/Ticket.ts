@@ -13,9 +13,12 @@ export interface ChipState {
   step: Step;
   /** 왼쪽·오른쪽 밑그림을 채운 정도(0~1). 체크가 뜬 뒤에도 같은 값이 이어서 찬다 — 가득이면 조각을 다 채운 것 */
   sides: readonly [number, number];
+  /** 발랐나 */
   isDone: boolean;
+  /** 바른 것에 붙는 별(0~3). 발랐는데 0 이면 삐뚤게 바른 것이다 */
+  stars: number;
   isPicked: boolean;
-  /** 밖에 너무 묻어서 아직인가 */
+  /** 삐뚤거나 밖에 많이 묻었나 — 칸이 붉어지고, 누르면 이것만 다시 바른다 */
   isOff: boolean;
 }
 
@@ -28,6 +31,9 @@ const CENTER = CHIP / 2,
   TOP = CENTER - RING,
   BOTTOM = CENTER + RING;
 const BONUS_TEXT = "남기면 +10점";
+/** 칸 아래 딱지: 별, 또는 다시 바르라는 말 */
+const STAR = "★",
+  REDO_TEXT = "다시";
 const CREAM = "#FFF7EA",
   ALERT = "#A51D12";
 
@@ -45,6 +51,7 @@ export class Ticket {
     id: ProductId;
     el: HTMLButtonElement;
     arcs: SVGPathElement[];
+    mark: HTMLSpanElement;
     badge?: HTMLSpanElement;
   }[] = [];
 
@@ -170,16 +177,24 @@ export class Ticket {
         rightDash = dash(state.sides[1]);
       left.setAttribute("stroke-dasharray", leftDash);
       right.setAttribute("stroke-dasharray", rightDash);
-      const calm = state.isDone ? LIME : INK,
+      // 초록 칸은 별이 붙은 것만: 삐뚤게 바른 것은 발랐어도 붉다
+      const isGood = state.isDone && state.stars > 0,
+        calm = isGood ? LIME : INK,
         stroke = state.isOff ? ALERT : calm;
       left.setAttribute("stroke", stroke);
       right.setAttribute("stroke", stroke);
-      chip.el.style.background = state.isDone ? INK : CREAM;
+      chip.el.style.background = isGood ? INK : CREAM;
+      const shown = isGood ? state.stars : 0,
+        note = state.isOff ? REDO_TEXT : STAR.repeat(shown);
+      chip.mark.textContent = note;
+      chip.mark.style.display = note ? "block" : "none";
+      chip.mark.style.background = state.isOff ? ALERT : INK;
+      chip.mark.style.color = state.isOff ? "#fff" : LIME;
       chip.el.style.transform = state.isPicked ? "translateY(-3px) scale(1.1)" : "none";
       chip.el.style.outline = state.isPicked ? `2px solid ${INK}` : "none";
-      const value = state.isDone ? "true" : "false";
+      const value = isGood ? "true" : "false";
       chip.el.setAttribute("aria-checked", value);
-      if (state.isDone || state.isPicked) chip.badge?.remove();
+      if (state.isDone || state.isOff || state.isPicked) chip.badge?.remove();
     });
   }
 
@@ -211,23 +226,7 @@ export class Ticket {
     chip.el.animate(frames, { duration: 700, iterations: 2, easing: "ease-in-out" });
   }
 
-  /** 막판 시간이 다 됐다: 띠 옆 글자를 바꾼다 */
-  setLate(isLate: boolean) {
-    this.bonus.textContent = isLate ? "+10점 놓쳤어요" : BONUS_TEXT;
-    this.bonus.style.color = isLate ? ALERT : INK;
-    this.rushFill.style.background = INK;
-    if (!isLate || REDUCED_MOTION) return;
-    const frames = [
-      { translate: "0" },
-      { translate: "-6px" },
-      { translate: "6px" },
-      { translate: "-4px" },
-      { translate: "0" },
-    ];
-    this.rush.animate(frames, { duration: 420, easing: "ease-out" });
-  }
-
-  /** 막판의 마지막 몇 초: 띠가 붉어지고 남은 초를 센다. null 이면 평소대로 */
+  /** 마감 직전의 몇 초: 띠가 붉어지고 남은 초를 센다. null 이면 평소대로 */
   setTight(seconds: number | null) {
     const isTight = seconds !== null,
       text = isTight ? `${seconds}초!` : BONUS_TEXT;
@@ -240,7 +239,7 @@ export class Ticket {
     this.bonus.animate(frames, { duration: 260, easing: "ease-out" });
   }
 
-  /** 막판에 남은 시간의 몫(1 → 0). null 이면 감춘다 */
+  /** 마감까지 남은 시간의 몫(1 → 0). null 이면 감춘다 */
   setRush(left: number | null) {
     this.rush.style.opacity = left === null ? "0" : "1";
     if (left !== null) this.rushFill.style.transform = `scaleX(${left})`;
@@ -304,7 +303,22 @@ export class Ticket {
         `<svg viewBox="0 0 ${CHIP} ${CHIP}" width="${CHIP}" height="${CHIP}" style="position:absolute;inset:0;pointer-events:none">${arc(0)}${arc(1)}</svg>${dot}`;
       el.addEventListener("click", () => this.onPick(product));
       const arcs = [...el.querySelectorAll("path")];
-      return { id: product, el, arcs };
+      const mark = add(el, "span", {
+        display: "none",
+        position: "absolute",
+        left: "50%",
+        bottom: "-9px",
+        translate: "-50% 0",
+        padding: "1px 5px",
+        borderRadius: "999px",
+        fontSize: "9px",
+        fontWeight: "800",
+        lineHeight: "1.3",
+        letterSpacing: "-1px",
+        whiteSpace: "nowrap",
+        pointerEvents: "none",
+      });
+      return { id: product, el, arcs, mark };
     });
   }
 }

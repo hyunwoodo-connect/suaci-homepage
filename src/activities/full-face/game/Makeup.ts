@@ -6,6 +6,7 @@ import { sheet } from "./paper";
 import { brushesOf, enoughOf } from "./brush";
 import type { Flaw, Ledger, Reading, Target } from "./grade";
 import {
+  TONE_SHARE,
   copyLedger,
   flawOf,
   isApplied,
@@ -170,11 +171,6 @@ export class Makeup {
     return mixPaint(parts);
   }
 
-  /** 이번 획이 닿은 자리(반 크기 종이) */
-  get touched(): HTMLCanvasElement {
-    return this.touch.canvas;
-  }
-
   /** 되돌릴 획이 있나 */
   get canUndo(): boolean {
     return this.undoStack.length > 0;
@@ -201,7 +197,7 @@ export class Makeup {
     return spiltCells(ledger, this.targets[id], enough);
   }
 
-  /** 넉넉히, 제자리에 발랐나 */
+  /** 발랐나(곱게 발랐는지는 점수가 말한다) */
   isApplied(id: ProductId): boolean {
     const reading = this.reading(id);
     return isApplied(reading);
@@ -212,6 +208,12 @@ export class Makeup {
     const reading = this.reading(id),
       hasTone = this.wanted[id] !== undefined;
     return stepScore(reading, hasTone);
+  }
+
+  /** 주문받은 색이 있는데 다른 색으로 발랐나 */
+  isOffTone(id: ProductId): boolean {
+    const reading = this.reading(id);
+    return this.wanted[id] !== undefined && reading.isTouched && reading.tone < TONE_SHARE;
   }
 
   /** 그 제품에서 가장 아쉬웠던 것(흠잡을 데 없으면 null) */
@@ -346,6 +348,19 @@ export class Makeup {
     this.has = snapshot.has;
     for (const [id, ledger] of snapshot.ledgers) this.ledgers.set(id, ledger);
     this.spare.push(snapshot.paper);
+  }
+
+  /** 그 제품만 다시 바르게 비운다: 그 층과 장부를 지우고 붓을 쥐여 준다(되돌리기로 무를 수 있다) */
+  redo(id: ProductId) {
+    this.pick(id);
+    this.remember();
+    const layer = this.product.layer;
+    this.layers[layer].ctx.clearRect(0, 0, LAYER_W, LAYER_H);
+    this.has = { ...this.has, [layer]: false };
+    for (const product of this.sharing(layer)) {
+      const blank = newLedger(GRID);
+      this.ledgers.set(product.id, blank);
+    }
   }
 
   /** 민낯으로: 모든 층을 지우고 접시를 처음대로 */

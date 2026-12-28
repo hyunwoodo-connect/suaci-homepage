@@ -13,8 +13,6 @@ export interface Spot {
 const HAND = 40,
   TIP_X = 15,
   TIP_Y = 3;
-/** 몇 번 보여 주고 사라지나 */
-const TIMES = 2;
 /** 한 번 보여 주는 데 드는 시간(ms) */
 const LAP_MS = 2200;
 /** 길에서 이보다 멀리(px) 건너뛰는 곳은 손을 뗀 것으로 보고 자국을 잇지 않는다 */
@@ -33,8 +31,8 @@ export interface Trail {
   onDone(): void;
 }
 
-/** 손이 path 를 따라 두 번 움직여 보이고 사라진다. trail 이 있으면 손 뒤로 색이 남는다(진짜 층에는 칠하지 않는다).
- * 돌려주는 함수를 부르면 바로 치운다 */
+/** 손이 path 를 따라 움직여 보인다 — 치울 때까지 되풀이한다(손을 대기 전에 사라지면 못 본 사람은 길을 모른다).
+ * trail 이 있으면 손 뒤로 색이 남는다(진짜 층에는 칠하지 않는다). 돌려주는 함수를 부르면 치운다 */
 export function showDemo(parent: HTMLElement, path: readonly Spot[], trail?: Trail): () => void {
   const paper = add(parent, "canvas", {
     position: "absolute",
@@ -66,8 +64,7 @@ export function showDemo(parent: HTMLElement, path: readonly Spot[], trail?: Tra
   hand.style.transform = at(first);
   if (REDUCED_MOTION || path.length < 2) return remove;
   const frames = path.map((spot) => ({ transform: at(spot) }));
-  const move = hand.animate(frames, { duration: LAP_MS, iterations: TIMES, easing: "linear" });
-  move.onfinish = remove;
+  const move = hand.animate(frames, { duration: LAP_MS, iterations: Infinity, easing: "linear" });
   if (!trail) return remove;
   paper.width = parent.clientWidth;
   paper.height = parent.clientHeight;
@@ -83,7 +80,7 @@ export function showDemo(parent: HTMLElement, path: readonly Spot[], trail?: Tra
       lap = nowLap;
       trail.onDone();
     }
-    if (!ctx || nowLap >= TIMES) return;
+    if (!ctx) return;
     paint(ctx, path, share, trail);
     trail.onProgress(share);
   };

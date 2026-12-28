@@ -16,8 +16,10 @@ export interface CardSpec {
   steps: readonly { product: string; score: number; why: string }[];
   /** 이 판 전까지 이 기기에서 낸 가장 높은 점수(처음이면 없다) */
   best?: number;
-  /** 막판을 제시간에 끝내 얹은 점수(없으면 0) */
+  /** 시간을 남겨 얹은 점수(없으면 0) */
   bonus: number;
+  /** 다음 손님의 한마디(다시 할 이유). 없으면 안 보인다 */
+  next?: string;
   /** 한 줄 평 */
   line: string;
   /** 단추의 글자 */
@@ -162,7 +164,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
   // 가장 낮은 칸이 왜 낮은지 한마디(다 잘했으면 칭찬), 제시간에 끝낸 몫, 지난 최고와 견준 말
   const weak = spec.steps.find((step) => step.score === lowest),
     reason = weak ? weak.why : "",
-    onTime = spec.bonus > 0 ? ` · +${spec.bonus} 제시간` : "",
+    onTime = spec.bonus > 0 ? ` · +${spec.bonus} 남긴 시간` : "",
     record = recordNote(spec.score, spec.best);
   const note = add(side, "p", {
     margin: "0",
@@ -172,6 +174,16 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     wordBreak: "keep-all",
   });
   note.textContent = `${reason}${onTime}${record}`;
+  if (spec.next) {
+    const teaser = add(side, "p", {
+      margin: "0",
+      fontSize: "13px",
+      fontWeight: "800",
+      textAlign: "center",
+      wordBreak: "keep-all",
+    });
+    teaser.textContent = `다음 손님: “${spec.next}”`;
+  }
   // 엄지 자리에 단추 둘: 다시 하기와 선물(또는 계속 꾸미기)
   const buttons = add(side, "div", { display: "flex", justifyContent: "center", gap: "8px" });
   const pill = {
@@ -198,8 +210,18 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
   again.textContent = "다시 화장하기";
   if (!spec.canRetry) again.style.display = "none";
   next.textContent = spec.action;
-  again.addEventListener("click", () => spec.onRetry());
-  next.addEventListener("click", () => spec.onAction());
+  // 누름이 켜진 단추 위에서 새로 시작돼야 먹는다 — 단추가 켜지기 전부터 누르고 있던 손은 그대로 넘어가지 않는다.
+  // 글쇠로 누른 것(detail 0)은 그대로 받는다
+  const armed = new Set<HTMLButtonElement>();
+  const wire = (button: HTMLButtonElement, run: () => void) => {
+    button.addEventListener("pointerdown", () => armed.add(button));
+    button.addEventListener("click", (event) => {
+      if (event.detail > 0 && !armed.has(button)) return;
+      run();
+    });
+  };
+  wire(again, () => spec.onRetry());
+  wire(next, () => spec.onAction());
   const lock = (isLocked: boolean) => {
     for (const button of [again, next]) {
       button.type = "button";

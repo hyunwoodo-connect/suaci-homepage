@@ -18,6 +18,7 @@ function reading(left: number, right: number, spill = 0): Reading {
     pass: 0.5,
     top: 0.8,
     spare: 0.02,
+    half: 0.2,
     mess: 0.45,
   };
 }

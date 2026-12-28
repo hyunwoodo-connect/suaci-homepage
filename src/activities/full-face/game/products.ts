@@ -152,7 +152,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "블랙", hex: "#2A2220" },
       ],
       first: 1,
-      need: {},
+      need: { spare: 0.08, half: 0.5 },
     },
     // 납작한 붓: 눈두덩 모양대로 옆으로 넓게
     {
@@ -182,7 +182,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       ],
       first: 7,
       // 납작한 붓이 눈두덩보다 넓다 — 곱게 발라도 조금은 넘는다
-      need: { spare: 0.07 },
+      need: { spare: 0.07, half: 0.4 },
     },
     // 펜: 또렷한 선, 빨리 빼면 가늘어진다
     {
@@ -202,7 +202,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       ],
       first: 0,
       // 가는 선은 손이 조금만 비껴도 칸을 놓친다 — 문턱을 낮춘다. 떨리는 손이 여러 번 그어도 갇히지 않게 밖에 묻은 것도 넉넉히 봐준다(점수는 깎인다)
-      need: { pass: 0.4, mess: 0.9 },
+      need: { pass: 0.4, mess: 0.9, spare: 0.08, half: 0.9 },
     },
     // 솔: 쓸어 올릴수록 속눈썹이 짙어진다
     {
@@ -214,7 +214,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       flow: 0.34,
       pigments: [],
       first: 0,
-      need: { spare: 0.07, mess: 0.8 },
+      need: { spare: 0.07, mess: 0.8, half: 0.3 },
     },
     // 가루, 큰 붓: 넓고 옅게, 가루가 흩어지듯
     {
@@ -286,7 +286,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tap: 3,
       pigments: [],
       first: 0,
-      need: { spare: 0.03 },
+      need: { spare: 0.03, half: 0.45 },
     },
     // 물: 옅게 스며든다. 여러 번 덧발라야 진해진다
     {

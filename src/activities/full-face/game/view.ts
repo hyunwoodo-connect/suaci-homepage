@@ -43,8 +43,19 @@ export function viewAround(cx: number, cy: number, width: number, aspect: number
 const EYE_ABOVE = 1.1,
   EYE_BELOW = 0.5;
 
-/** 미리 잡아 둔 자리들. head 는 무대 위쪽을 주문표가 덮은 몫(0~1) — 한쪽 눈을 볼 때 눈썹이 그 밑에 깔리지 않게 내려 잡는다 */
-export function presetViews(face: FaceData, aspect: number, head = 0): Record<Preset, View> {
+/** 얼굴 둘레(양 볼 끝)가 다 들어오는 너비(층 px) */
+const ROOMY_WIDTH = 880;
+
+/**
+ * 미리 잡아 둔 자리들. head 는 무대 위쪽을 주문표가 덮은 몫(0~1) — 한쪽 눈을 볼 때 눈썹이 그 밑에 깔리지 않게 내려 잡는다.
+ * isRoomy 면 얼굴 전체를 볼 때 둘레가 다 들어오게 조금 물러난다(쿠션) — 세운 폰에서는 그림 위쪽 밖이 조금 보인다
+ */
+export function presetViews(
+  face: FaceData,
+  aspect: number,
+  head = 0,
+  isRoomy = false,
+): Record<Preset, View> {
   const [left, right] = face.eyes,
     [lipLeft, lipTop, lipRight, lipBottom] = face.lipBox;
   const eyesX = (left.center[0] + right.center[0]) / 2,
@@ -67,8 +78,17 @@ export function presetViews(face: FaceData, aspect: number, head = 0): Record<Pr
   };
   const eyesLiftedY = eyesY - left.width * 0.1,
     middleX = LAYER_W / 2;
+  const fit = viewAround(middleX, faceY, LAYER_W, aspect),
+    roomyHeight = ROOMY_WIDTH * aspect,
+    // 그림 아래쪽에 맞춰 물러난다(남는 칸은 위, 주문표 뒤로 간다)
+    roomy: View = {
+      x: middleX - ROOMY_WIDTH / 2,
+      y: LAYER_H - roomyHeight,
+      w: ROOMY_WIDTH,
+      h: roomyHeight,
+    };
   return {
-    full: viewAround(middleX, faceY, LAYER_W, aspect),
+    full: isRoomy && fit.w < ROOMY_WIDTH ? roomy : fit,
     eyes: viewAround(eyesX, eyesLiftedY, eyesWidth, aspect),
     eye0: oneEye(0),
     eye1: oneEye(1),

@@ -120,10 +120,11 @@ export function targetsFor(
     cheeks = on(cheekOvals),
     shade = on(hollows),
     ridge = on([bridgeOval]);
-  const onEye: Shape = { never: eyeball };
+  const onEye: Shape = { never: eyeball },
+    noCushion = either(eyeball, lip);
   return {
-    // 쿠션은 얼굴 어디에 묻어도 밖이 아니다
-    base: make("base", skin, true, { isAnywhere: true }),
+    // 쿠션은 얼굴 어디에 발라도 되지만, 얼굴 밖(머리띠·배경)과 눈알·입술에 묻은 것은 점수가 센다
+    base: make("base", skin, true, { isAnywhere: true, never: noCushion }),
     conceal: make("conceal", under, true),
     cheek: make("cheek", cheeks, true),
     contour: make("contour", shade, true),
@@ -159,7 +160,7 @@ export function targetOf(
     steepWanted = reach * STEEP_SHARE,
     steep = Math.max(STEEP_MIN, steepWanted),
     stray = how.isAnywhere
-      ? nowhere
+      ? costOf(cells, grid, { fringe, ramp, never: how.never })
       : costOf(cells, grid, { fringe: tight, ramp: steep, also: how.also, never: how.never });
   const band = reach * BAND,
     { isSided } = how,
@@ -262,6 +263,10 @@ function maskOf(table: Uint8Array, above: number): Uint8Array {
 
 function both(a: Uint8Array, b: Uint8Array): Uint8Array {
   return a.map((value, index) => (value > 0 && b[index] > 0 ? 1 : 0));
+}
+
+function either(a: Uint8Array, b: Uint8Array): Uint8Array {
+  return a.map((value, index) => (value > 0 || b[index] > 0 ? 1 : 0));
 }
 
 function ovalsMask(ovals: readonly Oval[], grid: Grid): Uint8Array {
