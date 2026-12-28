@@ -4,8 +4,8 @@ import { seeded } from "./seeded";
 
 // 상자 열 개의 테이프. 칸마다 모양이 두세 개 있고 판마다 하나를 뽑아 뒤집고 돌린다 —
 // 두 번째 판은 다르게 보이지만, 한 칸의 모양들은 길이·꺾임 수·굵기가 같아 운으로 기록이 갈리지 않는다.
-// 뒤로 갈수록 꺾이고 길어지고, 여섯째부터 테이프가 얇고 깨지는 것이 든 "살살" 구간(빗금)이 있고,
-// 마지막 상자에는 파손주의 스티커가 둘 붙어 있다
+// 뒤로 갈수록 꺾이고 길어진다. 셋째에는 고양이가 테이프 위에 앉아 있고, 넷째부터 깨지는 것이 든 "살살" 구간(빗금)이 있고,
+// 여섯째부터 테이프가 얇고, 마지막 상자에는 파손주의 스티커가 둘 붙어 있다
 
 /** 테이프가 놓이는 칸의 한 변(상자 칸의 단위). 상자는 이보다 둘레 MARGIN 만큼 크다 */
 export const FIELD = 240;
@@ -34,6 +34,8 @@ export interface Tape {
   stickers: readonly Span[];
   /** "살살" 구간: 깨지는 것이 든 토막. 여기서는 칼이 빠르면 삐끗한다. 없으면 null */
   gentle: Span | null;
+  /** 고양이가 앉은 자리(처음부터 잰 길이): 칼이 여기서 멈춘다 — 콕 건드리면 잠깐 뒤에 비킨다. 없으면 null */
+  paw: number | null;
 }
 
 interface Shape {
@@ -52,6 +54,8 @@ interface Pattern {
   shapes: readonly Shape[];
   reach: number;
   isGuided: boolean;
+  /** 고양이가 앉는 자리(처음부터 잰 길이) */
+  catAt?: number;
 }
 
 const WIDE = 24,
@@ -67,25 +71,38 @@ const PATTERNS: readonly Pattern[] = [
     shapes: [{ corners: "0,60 180,60 180,240" }, { corners: "0,120 240,120 240,240" }],
     reach: WIDE,
     isGuided: false,
+    catAt: 216,
   },
+  // 빗금이 처음 나온다: 계단의 가운데 한 줄
   {
     shapes: [
-      { corners: "0,40 120,40 120,140 240,140 240,220" },
-      { corners: "20,40 140,40 140,140 20,140 20,220" },
+      { corners: "0,40 120,40 120,140 240,140 240,220", gentle: { from: 110, to: 330 } },
+      { corners: "20,40 140,40 140,140 20,140 20,220", gentle: { from: 110, to: 330 } },
     ],
     reach: WIDE,
     isGuided: false,
   },
   {
-    shapes: [{ corners: "0,0 120,0 120,240 240,240" }, { corners: "180,0 60,0 60,240 180,240" }],
+    shapes: [
+      { corners: "0,0 120,0 120,240 240,240", gentle: { from: 120, to: 420 } },
+      { corners: "180,0 60,0 60,240 180,240", gentle: { from: 120, to: 420 } },
+    ],
     reach: 22,
     isGuided: false,
   },
-  // 얇은 테이프: Z · ㄹ · 성벽 — 곧은 한 줄씩이 "살살" 구간이다(깨지는 것이 든 상자가 여기서부터 온다)
+  // 얇은 테이프: Z · ㄹ · 성벽 — 뒤로 갈수록 길고 "살살" 구간도 길다
   {
     shapes: [
-      { corners: "0,50 200,50 40,190 240,190", gentle: { from: 230, to: 602 } },
-      { corners: "0,50 240,50 80,190 240,190", gentle: { from: 60, to: 432 } },
+      { corners: "0,50 200,50 40,190 240,190", gentle: { from: 120, to: 600 } },
+      { corners: "0,50 240,50 80,190 240,190", gentle: { from: 60, to: 540 } },
+    ],
+    reach: THIN,
+    isGuided: false,
+  },
+  {
+    shapes: [
+      { corners: "0,40 240,40 240,100 40,100 40,160 240,160", gentle: { from: 180, to: 740 } },
+      { corners: "0,0 240,0 240,200 40,200 40,140 100,140", gentle: { from: 180, to: 740 } },
     ],
     reach: THIN,
     isGuided: false,
@@ -93,26 +110,12 @@ const PATTERNS: readonly Pattern[] = [
   {
     shapes: [
       {
-        corners: "20,40 220,40 220,110 60,110 60,180 160,180 160,220",
-        gentle: { from: 210, to: 500 },
+        corners: "0,220 0,40 80,40 80,220 160,220 160,40 240,40 240,120",
+        gentle: { from: 120, to: 840 },
       },
       {
-        corners: "200,40 20,40 20,190 170,190 170,110 120,110 120,140",
-        gentle: { from: 190, to: 480 },
-      },
-    ],
-    reach: THIN,
-    isGuided: false,
-  },
-  {
-    shapes: [
-      {
-        corners: "0,190 0,70 80,70 80,190 160,190 160,70 240,70 240,170",
-        gentle: { from: 330, to: 600 },
-      },
-      {
-        corners: "20,20 210,20 210,90 60,90 60,160 180,160 180,220 140,220",
-        gentle: { from: 420, to: 690 },
+        corners: "20,0 220,0 220,80 40,80 40,160 220,160 220,240 160,240",
+        gentle: { from: 120, to: 840 },
       },
     ],
     reach: THIN,
@@ -158,8 +161,10 @@ const PATTERNS: readonly Pattern[] = [
 export const GOAL = PATTERNS.length;
 /** 테이프가 얇아지는 상자 · "살살" 구간이 처음 나오는 상자 · 마지막 상자(0부터 센 차례) — 판이 바뀌는 자리 */
 export const THIN_FROM = 5,
-  FRAGILE_FROM = 5,
+  FRAGILE_FROM = 3,
   LAST = GOAL - 1;
+/** 고양이가 테이프 위에 앉아 있는 상자(0부터 센 차례) */
+export const CAT_BOX = 2;
 /** 목표 없이 계속 뜯을 때 되풀이하는 모양의 처음(배우는 상자는 다시 나오지 않는다) */
 const LOOP_FROM = 2;
 
@@ -170,7 +175,7 @@ export function shapeCount(index: number): number {
 
 /** index 번째(0부터) 상자의 테이프. 같은 씨앗이면 늘 같은 모양이다. 열 개를 넘으면 뒤의 모양이 되풀이된다 */
 export function layTape(index: number, seed: number): Tape {
-  const { shapes, reach, isGuided } = patternAt(index),
+  const { shapes, reach, isGuided, catAt } = patternAt(index),
     // 첫 상자는 늘 같은 자리 — 시작 화면의 손짓 시연과 처음 긋는 손이 같은 것을 본다
     salt = seed * 31 + index * 7919,
     random = index === 0 ? null : seeded(salt),
@@ -186,7 +191,19 @@ export function layTape(index: number, seed: number): Tape {
     facing = (span: Span) => (flip.isBackward ? mirrored(span, line.total) : span),
     stickers = (shape.stickersAt ?? []).map(stickerOn).map(facing),
     gentle = shape.gentle ? facing(shape.gentle) : null;
-  return { line, reach, isGuided, stickers, gentle };
+  return { line, reach, isGuided, stickers, gentle, paw: catAt ?? null };
+}
+
+/** 같은 테이프를 반대쪽 끝에서 긋게 뒤집는다 — 배우는 상자는 어느 끝에서 그어도 뜯긴다 */
+export function reversed(tape: Tape): Tape {
+  const { total } = tape.line,
+    points = [...tape.line.points].reverse(),
+    line = lineOf(points),
+    back = (span: Span) => mirrored(span, total),
+    stickers = tape.stickers.map(back).reverse(),
+    gentle = tape.gentle ? back(tape.gentle) : null,
+    paw = tape.paw === null ? null : total - tape.paw;
+  return { ...tape, line, stickers, gentle, paw };
 }
 
 function patternAt(index: number): Pattern {

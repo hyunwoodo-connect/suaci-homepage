@@ -1,12 +1,12 @@
 import type { BundleAddress, Manifest } from "@/lib/asset-kit/manifest";
 import type { SoundSet } from "@/lib/game-kit/sound";
 
-// 이 게임의 에셋. 상자에서 나오는 물건만 받은 모델이고 나머지는 도형으로 짓는다. 모두 합쳐 1MB 남짓이라 사이트와 같이 싣는다(public/events/unbox)
+// 이 게임의 에셋. 상자에서 나오는 물건만 받은 모델이고 나머지는 도형으로 짓는다. 모두 합쳐 1.3MB 쯤이라 사이트와 같이 싣는다(public/events/unbox)
 
 /** 에셋 주소: /events/unbox/<파일> */
 export const BUNDLE: BundleAddress = { base: "/events", version: "unbox" };
 
-/** 상자에서 나오는 물건 열 가지(bytes 는 받는 동안의 진행 막대에 쓴다) */
+/** 상자에서 나오는 물건의 묶음 열여섯 가지 — 판마다 열 개가 나온다(bytes 는 받는 동안의 진행 막대에 쓴다) */
 export const MODELS: Manifest = {
   version: BUNDLE.version,
   assets: {
@@ -20,6 +20,12 @@ export const MODELS: Manifest = {
     top: { file: "top.glb", category: "goods", bytes: 58928 },
     bouquet: { file: "bouquet.glb", category: "goods", bytes: 76576 },
     pup: { file: "pup.glb", category: "goods", bytes: 56192 },
+    lime: { file: "lime.glb", category: "goods", bytes: 35984 },
+    sofa: { file: "sofa.glb", category: "goods", bytes: 41068 },
+    sheep: { file: "sheep.glb", category: "goods", bytes: 39992 },
+    gumball: { file: "gumball.glb", category: "goods", bytes: 84160 },
+    lollipop: { file: "lollipop.glb", category: "goods", bytes: 31776 },
+    bell: { file: "bell.glb", category: "goods", bytes: 50972 },
   },
 };
 

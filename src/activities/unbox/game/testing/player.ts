@@ -29,6 +29,10 @@ export function traceBox(round: Round, hand: Hand, finger = 1): Outcome {
       shakeX = (hand.random() - 0.5) * 2 * hand.wobble,
       shakeY = (hand.random() - 0.5) * 2 * hand.wobble,
       out = drag(round, finger, aim.x - round.knife.x + shakeX, aim.y - round.knife.y + shakeY);
+    if (out === "astray") {
+      lift(round, finger);
+      return "slip";
+    }
     if (out === "slip" || out === "open" || out === "clear") {
       lift(round, finger);
       return out;

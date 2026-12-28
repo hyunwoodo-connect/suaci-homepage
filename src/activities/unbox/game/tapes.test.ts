@@ -4,6 +4,7 @@ import { UNBOX_GOAL } from "../goal";
 import { turnsOf } from "./path";
 import { HOLD } from "./round";
 import {
+  CAT_BOX,
   FIELD,
   FRAGILE_FROM,
   GOAL,
@@ -11,6 +12,7 @@ import {
   LAST,
   layTape,
   MARGIN,
+  reversed,
   shapeCount,
   STICKER,
   THIN_FROM,
@@ -156,7 +158,7 @@ describe("tapes", () => {
     }
   });
 
-  it("살살 구간은 여섯째부터: 아홉째는 곧은 한 줄이 통째로, 마지막은 둘째 스티커 너머에서 끝까지", () => {
+  it("살살 구간은 넷째부터: 아홉째는 곧은 한 줄이 통째로, 마지막은 둘째 스티커 너머에서 끝까지", () => {
     for (const seed of SEEDS) {
       for (const index of BOXES.slice(0, FRAGILE_FROM))
         expect(layTape(index, seed).gentle).toBeNull();
@@ -178,6 +180,33 @@ describe("tapes", () => {
       expect(new Set(lengths).size).toBe(1);
       expect(lengths[0]).toBeGreaterThan(0);
     }
+  });
+
+  it("고양이는 셋째 상자에만 앉는다 — 처음과 끝에서 떨어진 곧은 줄 위에", () => {
+    for (const seed of SEEDS)
+      for (const index of BOXES) {
+        const { paw, line } = layTape(index, seed);
+        if (index !== CAT_BOX) expect(paw).toBeNull();
+        else {
+          expect(paw).toBeGreaterThan(60);
+          expect(paw).toBeLessThan(line.total - 60);
+        }
+      }
+  });
+
+  it("뒤집은 테이프는 같은 길이를 반대쪽 끝에서 긋는다(두 번 뒤집으면 처음 그대로)", () => {
+    const tape = layTape(LAST, 7),
+      back = reversed(tape),
+      [first] = tape.stickers,
+      [, mirrored] = back.stickers;
+    expect(back.line.total).toBe(tape.line.total);
+    expect(back.line.points[0]).toEqual(tape.line.points[tape.line.points.length - 1]);
+    expect(mirrored).toEqual({
+      from: tape.line.total - first.to,
+      to: tape.line.total - first.from,
+    });
+    expect(reversed(back).line.points).toEqual(tape.line.points);
+    expect(reversed(back).gentle).toEqual(tape.gentle);
   });
 
   it("열 개를 넘으면(계속 놀기) 뒤의 모양이 되풀이되고 배우는 상자는 다시 나오지 않는다", () => {

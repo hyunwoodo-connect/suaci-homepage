@@ -7,8 +7,7 @@ export const WALL = "#ffd9c2",
   FLOOR_DARK = "#d9a273";
 /** 현관문 · 문틀과 손잡이 · 문의 둥근 창 */
 export const DOOR = "#7fd6c2",
-  DOOR_TRIM = "#fff4e8",
-  DOOR_GLASS = "#ffe58a";
+  DOOR_TRIM = "#fff4e8";
 /** 발판 · 깔개 · 깔개의 띠 */
 export const MAT = "#ff8f7a",
   RUG = "#fff1d6",
@@ -32,6 +31,23 @@ export const HATCH_RED = "#ff5a5f",
   HATCH_WHITE = "#ffffff",
   STICKER = "#ff5a5f",
   RING = "#7cf29a";
+/** 처음 자리의 손 그림과 흐르는 화살표 · 끝의 깃발과 깃대 · 잡아 둔 모서리의 단추(아직 · 잡음) */
+export const ARROW = "#12a150",
+  FLAG = "#ff5a5f",
+  POLE = "#fffaf0",
+  PIN_OFF = "#e9d98f",
+  PIN_ON = "#2fd36b";
+/** 살살 구간의 빠르기 표시: 느긋 · 아슬 · 넘침 */
+export const CALM = "#2fd36b",
+  WARM = "#ffc400",
+  HOT = "#ff3b30";
+/** 창밖의 하늘: 낮 · 노을 · 밤 */
+export const SKY_DAY = "#bfe6ff",
+  SKY_DUSK = "#ff9552",
+  SKY_NIGHT = "#4b4a8f";
+/** 스탠드: 갓 · 켜진 빛 */
+export const SHADE = "#fff1d6",
+  LAMP_GLOW = "#ffc35c";
 /** 칼: 몸 · 날 */
 export const KNIFE = "#ffb400",
   BLADE = "#e8eef5";

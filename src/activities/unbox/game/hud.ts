@@ -76,6 +76,14 @@ export class Hud {
     word.style.left = `${spot.x}px`;
     word.style.top = `${spot.y}px`;
     word.style.maxWidth = `${spot.maxWidth}px`;
+    // 긴 말이 화면 밖으로 잘리지 않게 가운데로 당긴다
+    const half = word.offsetWidth / 2 + 8,
+      room = this.frame.root.clientWidth,
+      gap = room - half,
+      right = Math.max(half, gap),
+      atLeast = Math.max(spot.x, half),
+      x = Math.min(atLeast, right);
+    word.style.left = `${x}px`;
     this.wordMotion?.cancel();
     const rise = REDUCED_MOTION || isStaying ? "-50%" : "-90%",
       shown = { opacity: 1, transform: `translate(-50%, ${rise}) scale(1)` },
@@ -97,9 +105,12 @@ export class Hud {
     this.wordMotion?.cancel();
   }
 
-  /** 눕힌 폰에서는 조작 안내가 상자를 가리므로 왼쪽 아래로 작게 비킨다. 한마디도 작아진다 */
+  /** 눕힌 폰에서는 조작 안내가 상자를 가리므로 왼쪽 아래로 작게 비킨다. 위 판도 옆으로 비키고, 한마디도 작아진다 */
   stepAside(isLow: boolean) {
-    const { tip } = this.frame;
+    const { tip, pill } = this.frame;
+    // 위 판(뜯은 수·시계)은 눕힌 폰에서 사람 머리를 가린다 — 나가기 단추 옆으로 비킨다
+    pill.style.left = isLow ? "calc(68px + env(safe-area-inset-left))" : "50%";
+    pill.style.transform = isLow ? "none" : "translateX(-50%)";
     this.word.style.fontSize = isLow ? "15px" : "17px";
     this.word.style.borderRadius = isLow ? "18px" : "999px";
     tip.style.left = isLow ? "calc(16px + env(safe-area-inset-left))" : "50%";

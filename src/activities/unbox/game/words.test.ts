@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { FRAGILE_FROM, GOAL, LAST } from "./tapes";
+import { CAT_BOX, FRAGILE_FROM, GOAL, LAST } from "./tapes";
 import { boxWord, OPENING, punchline, slipWord } from "./words";
 
 describe("words", () => {
@@ -9,9 +9,9 @@ describe("words", () => {
       expect(slipWord(count)).not.toBe(slipWord(count + 1));
   });
 
-  it("상자의 한마디는 판이 바뀌는 두 상자에서만", () => {
+  it("상자의 한마디는 판이 바뀌는 세 상자에서만: 고양이 · 빗금 · 파손주의", () => {
     const spoken = Array.from({ length: GOAL }, (_, i) => i).filter((i) => boxWord(i) !== null);
-    expect(spoken).toEqual([FRAGILE_FROM, LAST]);
+    expect(spoken).toEqual([CAT_BOX, FRAGILE_FROM, LAST]);
   });
 
   it("첫 상자 위의 한마디는 목표의 수(열 개)를 말한다", () => {
@@ -25,14 +25,17 @@ describe("words", () => {
       return slipsBy;
     };
     expect(punchline(0, [])).toBe("한 번도 안 긁음, 손이 칼이네");
-    expect(punchline(1, at(9, 1))).toBe("삐끗 딱 1번, 9번 상자에서");
-    expect(punchline(2, at(9, 2))).toBe("삐끗 2번, 전부 9번 상자에서");
+    expect(punchline(1, at(9, 1))).toBe("9번 상자에서 삐끗 딱 1번");
+    const rushed: ("rush" | "edge")[] = [];
+    rushed[8] = "rush";
+    expect(punchline(1, at(9, 1), rushed)).toBe("9번 상자에서 삐끗 딱 1번, 빗금에서");
+    expect(punchline(2, at(9, 2))).toBe("9번 상자에서만 삐끗 2번");
     const spread = at(8, 4);
     spread[9] = 3;
-    expect(punchline(7, spread)).toBe("삐끗 7번, 그중 4번이 8번 상자");
+    expect(punchline(7, spread)).toBe("삐끗 7번, 8번 상자에서 4번");
   });
 
-  it("판이 바뀌는 말: 아홉째는 살살 구간을, 마지막은 손을 떼고 넘는 것을 말한다", () => {
+  it("판이 바뀌는 말: 넷째는 살살 구간을, 마지막은 손을 떼고 넘는 것을 말한다", () => {
     expect(boxWord(FRAGILE_FROM)).toContain("살살");
     expect(boxWord(LAST)).toContain("손 떼고 넘자");
   });

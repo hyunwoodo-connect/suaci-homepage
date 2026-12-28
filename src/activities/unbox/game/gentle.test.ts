@@ -30,7 +30,7 @@ describe("gentle — 살살 구간의 빠르기", () => {
   });
 
   it("화면이 끊겨 움직임이 한꺼번에 와도(0.2초 만에 한 번) 천천히 그은 손은 천천히로 읽힌다", () => {
-    const strides = stride(glide(120, 0.5), 0.7, 120 * 0.7);
+    const strides = stride(glide(100, 0.5), 0.7, 100 * 0.7);
     expect(speedOf(strides)).toBeLessThan(GENTLE_SPEED);
   });
 

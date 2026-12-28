@@ -4,7 +4,6 @@ import {
   CARDBOARD,
   CARDBOARD_DARK,
   DOOR,
-  DOOR_GLASS,
   DOOR_TRIM,
   FLOOR,
   FLOOR_DARK,
@@ -12,9 +11,14 @@ import {
   MAT,
   RUG,
   RUG_RING,
+  LAMP_GLOW,
+  SHADE,
   SHELF,
   SHOE_A,
   SHOE_B,
+  SKY_DAY,
+  SKY_DUSK,
+  SKY_NIGHT,
   TAPE,
   UMBRELLA,
   WALL,
@@ -22,10 +26,18 @@ import {
 } from "./palette";
 import { Solid, toyMaterial } from "./solid";
 
-// 현관: 뒤에 민트 문과 신발장, 바닥에 둥근 깔개. 문 옆에 아직 안 뜯은 택배가 쌓여 있고 하나 뜯을 때마다 줄어든다
+// 현관: 뒤에 민트 문과 신발장, 바닥에 둥근 깔개. 문 옆에 아직 안 뜯은 택배가 쌓여 있고 하나 뜯을 때마다 줄어든다.
+// 문의 둥근 창으로 저녁이 온다 — 하늘이 노을로, 다 뜯으면 밤이 되고 스탠드가 켜진다
 
 /** 뒷벽의 자리(z, m) */
 const WALL_Z = -1.75;
+/** 스탠드가 선 자리(x·z, m) · 갓의 높이(m) */
+const LAMP_X = 0.22,
+  LAMP_Z = -1.2,
+  LAMP_Y = 0.98;
+/** 문의 자리(x, m) · 창의 높이(m) */
+const DOOR_X = -0.62,
+  GLASS_Y = 1.25;
 /** 세워 만든 고리·원판을 바닥이나 벽에 눕히는 돌림 */
 const FLAT = [Math.PI / 2, 0, 0] as const;
 /** 쌓인 택배의 자리와 크기(m): x · y(바닥에서 가운데까지) · z · 한 변 */
@@ -46,8 +58,32 @@ export class Room {
   readonly root = new THREE.Group();
   private readonly material = toyMaterial(0.6);
   private readonly pile: THREE.Mesh[] = [];
+  private readonly glass = new THREE.MeshStandardMaterial({ color: "#000000", roughness: 0.4 });
+  private readonly shade = new THREE.MeshStandardMaterial({
+    color: SHADE,
+    emissive: LAMP_GLOW,
+    emissiveIntensity: 0,
+    roughness: 0.6,
+  });
+  private readonly glow = new THREE.PointLight(LAMP_GLOW, 0, 4, 1.4);
+  private readonly pane = new THREE.CylinderGeometry(0.15, 0.15, 0.03, 24);
+  private readonly cone = new THREE.CylinderGeometry(0.09, 0.17, 0.2, 20, 1, true);
+  private readonly day = new THREE.Color(SKY_DAY);
+  private readonly dusk = new THREE.Color(SKY_DUSK);
+  private readonly night = new THREE.Color(SKY_NIGHT);
 
   constructor() {
+    const window = new THREE.Mesh(this.pane, this.glass),
+      lampshade = new THREE.Mesh(this.cone, this.shade),
+      glassZ = WALL_Z + 0.08,
+      glowZ = LAMP_Z + 0.3;
+    window.position.set(DOOR_X, GLASS_Y, glassZ);
+    window.rotation.x = Math.PI / 2;
+    lampshade.position.set(LAMP_X, LAMP_Y, LAMP_Z);
+    this.shade.side = THREE.DoubleSide;
+    this.glow.position.set(LAMP_X, LAMP_Y, glowZ);
+    this.root.add(window, lampshade, this.glow);
+    this.setDusk(0, 0);
     const shell = buildShell().mesh(this.material);
     shell.castShadow = false;
     const furniture = buildFurniture().mesh(this.material);
@@ -68,13 +104,23 @@ export class Room {
     });
   }
 
+  /** 저녁이 온 만큼(level 0..1: 낮 → 노을)과 밤(night 0..1: 스탠드가 켜진다) */
+  setDusk(level: number, night: number) {
+    const { emissive } = this.glass;
+    emissive.lerpColors(this.day, this.dusk, level).lerp(this.night, night);
+    this.glass.emissiveIntensity = 1 - night * 0.3;
+    this.shade.emissiveIntensity = night * 2.2;
+    this.glow.intensity = night * 7;
+  }
+
   /** 치운다 */
   dispose() {
     this.root.removeFromParent();
     this.root.traverse((child) => {
       if (child instanceof THREE.Mesh) child.geometry.dispose();
     });
-    this.material.dispose();
+    for (const material of [this.material, this.glass, this.shade]) material.dispose();
+    this.glow.dispose();
   }
 }
 
@@ -100,10 +146,9 @@ function buildShell(): Solid {
 // 문·발판·신발장·우산꽂이
 function buildFurniture(): Solid {
   const solid = new Solid(),
-    doorX = -0.62,
+    doorX = DOOR_X,
     doorZ = WALL_Z + 0.03,
     panelZ = doorZ + 0.02,
-    glassZ = doorZ + 0.05,
     rimZ = doorZ + 0.06,
     knobX = doorX + 0.27,
     knobZ = doorZ + 0.08,
@@ -114,11 +159,7 @@ function buildFurniture(): Solid {
     standZ = WALL_Z + 0.22;
   solid.box([0.86, 1.72, 0.06], DOOR_TRIM, { at: [doorX, 0.86, doorZ] }, 0.02);
   solid.box([0.74, 1.6, 0.06], DOOR, { at: [doorX, 0.83, panelZ] }, 0.03);
-  solid.tube(0.15, 0.15, 0.03, DOOR_GLASS, {
-    at: [doorX, 1.25, glassZ],
-    turn: FLAT,
-  });
-  solid.ring(0.15, 0.022, DOOR_TRIM, { at: [doorX, 1.25, rimZ] });
+  solid.ring(0.15, 0.022, DOOR_TRIM, { at: [doorX, GLASS_Y, rimZ] });
   solid.ball(0.045, UMBRELLA, { at: [knobX, 0.8, knobZ] });
   solid.box([0.7, 0.03, 0.4], MAT, { at: [doorX, 0.015, matZ] }, 0.012);
   // 신발장: 두 칸에 신발 두 켤레
@@ -140,6 +181,10 @@ function buildFurniture(): Solid {
   solid.tube(0.11, 0.09, 0.34, RUG_RING, { at: [-1.3, 0.17, standZ] });
   solid.tube(0.02, 0.02, 0.6, UMBRELLA, { at: [-1.3, 0.5, standZ], turn: [0, 0, 0.12] });
   solid.ring(0.04, 0.014, UMBRELLA, { at: [-1.375, 0.82, standZ] });
+  // 스탠드: 받침과 대(갓은 따로 — 켜지면 빛난다)
+  const poleY = LAMP_Y / 2;
+  solid.tube(0.1, 0.12, 0.03, SHELF, { at: [LAMP_X, 0.015, LAMP_Z] });
+  solid.tube(0.014, 0.014, LAMP_Y, SHELF, { at: [LAMP_X, poleY, LAMP_Z] });
   return solid;
 }
 

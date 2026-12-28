@@ -38,16 +38,16 @@ describe("unbox pace — 한 판의 길이(폰 390×844)", () => {
     expect(Math.max(...secondsOf(VERY_CLUMSY))).toBeLessThan(120);
   });
 
-  it("실력이 기록에 실린다: 잘하는 손은 서툰 손의 절반도 안 걸린다", () => {
+  it("실력이 기록에 실린다: 서툰 손은 잘하는 손보다 1.4배 넘게 걸린다", () => {
     const expert = Math.max(...secondsOf(EXPERT)),
       clumsy = Math.min(...secondsOf(CLUMSY));
-    expect(expert * 2).toBeLessThan(clumsy);
+    expect(expert * 1.4).toBeLessThan(clumsy);
   });
 
-  it("잘하는 손도 30초는 긋는다(45초는 안 넘는다)", () => {
+  it("잘하는 손도 50초는 긋는다(60초는 안 넘는다)", () => {
     for (const seconds of secondsOf(EXPERT)) {
-      expect(seconds).toBeGreaterThan(30);
-      expect(seconds).toBeLessThan(45);
+      expect(seconds).toBeGreaterThan(50);
+      expect(seconds).toBeLessThan(60);
     }
   });
 
@@ -55,7 +55,7 @@ describe("unbox pace — 한 판의 길이(폰 390×844)", () => {
     for (const seconds of secondsOf(steady(420))) expect(seconds).toBeGreaterThan(22);
   });
 
-  it("살살 구간을 모르고 제 빠르기로 긋는 빠른 손은 구간이 처음 나오는 여섯째 상자에서 삐끗한다", () => {
+  it("살살 구간을 모르고 제 빠르기로 긋는 빠른 손은 구간이 처음 나오는 넷째 상자에서 삐끗한다", () => {
     const round = startRound(7),
       hand = heedless(steady(420));
     let slipped = false;

@@ -3,9 +3,21 @@ import { describe, expect, it } from "vitest";
 import { GENTLE_SPEED } from "./gentle";
 import { pointAt } from "./path";
 import type { Round } from "./round";
-import { backTo, drag, HOLD, isShortOfSticker, lift, press, reachOf, startRound } from "./round";
+import {
+  backTo,
+  drag,
+  HOLD,
+  isShortOfSticker,
+  lift,
+  PAW_SECONDS,
+  pawStop,
+  press,
+  reachOf,
+  shoo,
+  startRound,
+} from "./round";
 import { seeded } from "./seeded";
-import { GOAL, LAND, LAST } from "./tapes";
+import { CAT_BOX, GOAL, LAND, LAST } from "./tapes";
 
 /** 아홉째 상자(0부터 센 차례) — 곧은 한 줄이 통째로 살살 구간이다 */
 const NINTH = 8;
@@ -34,7 +46,10 @@ function veer(round: Round, finger = 1) {
   const { line } = round.tape,
     a = pointAt(line, round.cut),
     b = pointAt(line, round.cut + 1);
-  return drag(round, finger, -(b.y - a.y) * 100, (b.x - a.x) * 100);
+  const out = drag(round, finger, -(b.y - a.y) * 100, (b.x - a.x) * 100);
+  // 모서리 바로 뒤에서는 한쪽 옆이 앞줄의 굵기 안이다 — 그러면 반대쪽으로 벗어난다
+  if (out === "slip" || out === "astray" || out === "bump") return out;
+  return drag(round, finger, (b.y - a.y) * 300, -(b.x - a.x) * 300);
 }
 
 describe("round — 긋기", () => {
@@ -171,7 +186,8 @@ describe("round — 삐끗", () => {
   it("삐끗한 손가락은 뗐다가 다시 눌러야 한다 — 누른 채 비벼서는 이어지지 않는다", () => {
     const round = roundAt(2);
     press(round, 1);
-    drag(round, 1, 0, -200);
+    traceTo(round, 30);
+    veer(round);
     drag(round, 1, 0, 200);
     expect(round.slips).toBe(1);
     const aim = pointAt(round.tape.line, 30),
@@ -212,7 +228,9 @@ describe("round — 꼼수는 안 통한다", () => {
         from = pointAt(line, 0),
         to = pointAt(line, line.total);
       press(round, 1);
-      expect(drag(round, 1, to.x - from.x, to.y - from.y)).toBe("slip");
+      // 첫 줄을 조금 타다 벗어나면 삐끗, 처음부터 엉뚱한 쪽이면 칼만 놓친다 — 어느 쪽이든 뜯기지 않는다
+      expect(["slip", "astray"]).toContain(drag(round, 1, to.x - from.x, to.y - from.y));
+      expect(round.cut).toBe(0);
       expect(round.opened).toBe(index);
     }
   });
@@ -639,5 +657,125 @@ describe("round — 깬 뒤", () => {
     expect(round.knife).toBeNull();
     expect(drag(round, 1, 400, 400)).toBe("none");
     expect(round.cut).toBe(0);
+  });
+});
+
+describe("round — 어느 끝에서 그어도(배우는 두 상자)", () => {
+  it("끝 쪽에 손을 대면 그 끝이 처음이 된다: 거기서 반대쪽으로 그으면 뜯긴다", () => {
+    for (const index of [0, 1]) {
+      const round = roundAt(index),
+        { line } = round.tape,
+        tail = pointAt(line, line.total),
+        head = pointAt(line, 0);
+      press(round, 1, 0, tail);
+      expect(round.knife).toEqual(tail);
+      expect(drag(round, 1, head.x - tail.x, head.y - tail.y)).toBe("open");
+    }
+  });
+
+  it("어디에 댔든 거꾸로 그으면 반대쪽 끝에서부터 뜯긴다", () => {
+    const round = startRound(5),
+      { line } = round.tape,
+      tail = pointAt(line, line.total),
+      head = pointAt(line, 0);
+    press(round, 1);
+    expect(drag(round, 1, (head.x - tail.x) / 2, (head.y - tail.y) / 2)).toBe("cut");
+    expect(round.cut).toBeCloseTo(line.total / 2);
+    expect(round.knife?.x).toBeCloseTo((head.x + tail.x) / 2);
+  });
+
+  it("조금이라도 뜯은 뒤에는 뒤집히지 않는다 — 왔다 갔다 비벼서 양쪽에서 뜯지 못한다", () => {
+    const round = startRound(5),
+      { line } = round.tape;
+    press(round, 1);
+    drag(round, 1, 60, 0);
+    drag(round, 1, -200, 0);
+    expect(round.tape.line).toBe(line);
+    expect(round.cut).toBeCloseTo(60);
+  });
+
+  it("셋째 상자부터는 정해진 끝에서만 긋는다: 끝 쪽에 대도 뒤집히지 않는다", () => {
+    const round = roundAt(2),
+      { line } = round.tape;
+    press(round, 1, 0, pointAt(line, line.total));
+    expect(round.tape.line).toBe(line);
+    expect(round.knife).toEqual(pointAt(line, 0));
+  });
+});
+
+describe("round — 엉뚱한 데서 그었다", () => {
+  it("상자를 하나도 못 뜯은 채 테이프 밖으로 나가면 삐끗이 아니다: 칼만 놓치고, 뗐다가 다시 눌러야 한다", () => {
+    const round = roundAt(3);
+    press(round, 1);
+    expect(veer(round)).toBe("astray");
+    expect(round.slips).toBe(0);
+    expect(round.cut).toBe(0);
+    expect(round.knife).toBeNull();
+    expect(drag(round, 1, 5, 0)).toBe("none");
+  });
+
+  it("뜯다 만 데서는 봐주지 않는다(톡톡 끊어 긋는 손이 삐끗을 피하지 못한다)", () => {
+    const round = roundAt(3);
+    press(round, 1);
+    traceTo(round, 100);
+    lift(round, 1);
+    press(round, 1);
+    expect(veer(round)).toBe("slip");
+    expect(round.slips).toBe(1);
+  });
+
+  it("조금이라도 뜯고 나가면 삐끗이다", () => {
+    const round = roundAt(3);
+    press(round, 1);
+    traceTo(round, 40);
+    expect(veer(round)).toBe("slip");
+    expect(round.slips).toBe(1);
+  });
+});
+
+describe("round — 고양이가 앉은 상자", () => {
+  // 고양이 앞까지 긋고 더 민다(손은 누른 채)
+  function upToCat(at: number) {
+    const round = roundAt(CAT_BOX),
+      wall = pawStop(round),
+      { line } = round.tape,
+      here = pointAt(line, wall - 10),
+      there = pointAt(line, wall + 30);
+    press(round, 1, at);
+    traceTo(round, wall - 10);
+    const out = drag(round, 1, there.x - here.x, there.y - here.y, at);
+    return { round, wall, out };
+  }
+
+  it("칼이 고양이 앞에서 멈춘다 — 밀어도 옆으로 비껴도 삐끗이 아니다", () => {
+    const { round, wall, out } = upToCat(1);
+    expect(out).toBe("bump");
+    expect(round.cut).toBeLessThanOrEqual(wall);
+    expect(round.cut).toBeGreaterThan(wall - 3);
+    expect(veer(round)).toBe("bump");
+    expect(round.slips).toBe(0);
+    expect(round.knife).not.toBeNull();
+  });
+
+  it("건드리고 0.9초 뒤에 비킨다: 그 전에는 못 지나가고, 그 뒤에는 끝까지 뜯긴다", () => {
+    const { round, wall } = upToCat(0);
+    expect(shoo(round, PAW_SECONDS - 0.1)).toBe(false);
+    expect(pawStop(round)).toBe(wall);
+    expect(shoo(round, PAW_SECONDS)).toBe(true);
+    expect(shoo(round, 9)).toBe(false);
+    expect(pawStop(round)).toBe(Infinity);
+    traceTo(round, round.tape.line.total);
+    expect(round.opened).toBe(CAT_BOX + 1);
+  });
+
+  it("건드리기 전에는 기다려도 안 비킨다", () => {
+    const round = roundAt(CAT_BOX);
+    expect(shoo(round, 100)).toBe(false);
+    expect(pawStop(round)).toBeLessThan(Infinity);
+  });
+
+  it("다음 상자에는 고양이가 없다", () => {
+    const round = roundAt(CAT_BOX + 1);
+    expect(pawStop(round)).toBe(Infinity);
   });
 });

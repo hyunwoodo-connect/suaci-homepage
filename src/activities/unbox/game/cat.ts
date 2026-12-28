@@ -8,7 +8,7 @@ import { EMPTY_SCALE } from "./parcel";
 import { Solid, toyMaterial } from "./solid";
 
 // 짝: 빈 상자만 보면 들어가는 고양이. 상자가 하나 뜯길 때마다 방금 빈 상자로 폴짝 옮겨 가 고개만 내민다.
-// 삐끗하면 놀라서 쏙 숨는다
+// 삐끗하면 놀라서 쏙 숨는다. 셋째 상자에서는 뜯을 상자 위에 올라앉아 테이프를 깔고 앉는다 — 칼로 콕 건드리면 제 상자로 돌아간다
 
 /** 빈 상자가 놓이는 두 자리(m) — 번갈아 쓴다 */
 export const NOOKS = [new THREE.Vector3(-0.42, 0, -0.98), new THREE.Vector3(-0.52, 0, -0.42)];
@@ -30,6 +30,12 @@ export class Cat {
   private wait = 0;
   private duck = 1;
   private wantDuck = 1;
+  /** 앉은 높이(m): 떠난 데 · 갈 데 */
+  private fromSit = SIT_Y;
+  private sit = SIT_Y;
+  /** 건드려져 꿈틀하는 만큼(0..1) */
+  private wiggle = 0;
+  private readonly home = new THREE.Vector3();
   private time = 0;
 
   constructor() {
@@ -44,6 +50,9 @@ export class Cat {
     this.root.visible = false;
     this.leap = 1;
     this.wait = 0;
+    this.sit = SIT_Y;
+    this.fromSit = SIT_Y;
+    this.wiggle = 0;
   }
 
   /** 빈 상자가 spot 에 놓인다: delay 초 뒤(상자가 닿을 때)에 거기로 뛰어든다 */
@@ -52,15 +61,47 @@ export class Cat {
     const start = isFirst ? spot : this.to;
     this.from.copy(start);
     this.to.copy(spot);
+    this.home.copy(spot);
+    this.fromSit = this.sit;
+    this.sit = SIT_Y;
     this.wait = delay;
     this.leap = isFirst ? 1 : 0;
     this.duck = 1;
     this.wantDuck = 0;
   }
 
-  /** 놀랐다: 상자 속으로 쏙 숨었다가 다시 내민다 */
+  /** 뜯을 상자 위(spot)에 올라앉는다: delay 초 뒤(상자가 놓일 때)에 뛰어오른다 */
+  perch(spot: THREE.Vector3, delay: number) {
+    this.from.copy(this.to);
+    this.to.copy(spot);
+    this.fromSit = this.sit;
+    this.sit = spot.y;
+    this.to.y = 0;
+    this.wait = delay;
+    this.leap = 0;
+    this.wantDuck = 0;
+  }
+
+  /** 상자 위에 앉아 있나 */
+  get isPerched(): boolean {
+    return this.sit !== SIT_Y;
+  }
+
+  /** 건드려졌다: 꿈틀한다 */
+  poke() {
+    this.wiggle = 1;
+  }
+
+  /** 제 상자로 돌아간다 */
+  goHome() {
+    this.moveTo(this.home, 0);
+    this.leap = 0;
+  }
+
+  /** 놀랐다: 상자 속으로 쏙 숨었다가 다시 내민다(상자 위에 앉아 있을 때는 꿈틀만 한다) */
   startle() {
-    this.duck = 1;
+    if (this.isPerched) this.poke();
+    else this.duck = 1;
   }
 
   /** 한 프레임 */
@@ -74,6 +115,7 @@ export class Cat {
       if (this.leap >= 1) return;
     }
     this.duck += (this.wantDuck - this.duck) * ease(5, dt);
+    this.wiggle *= 1 - ease(4, dt);
     if (this.leap < 1 && this.wait <= 0) {
       const leapt = this.leap + dt / LEAP_SECONDS;
       this.leap = Math.min(1, leapt);
@@ -81,20 +123,23 @@ export class Cat {
         arc = Math.sin(swing) * LEAP_HIGH,
         dx = to.x - from.x,
         dz = to.z - from.z;
+      const sitY = this.fromSit + (this.sit - this.fromSit) * this.leap;
       root.position.lerpVectors(from, to, this.leap);
-      root.position.y += SIT_Y + arc;
+      root.position.y += sitY + arc;
       root.rotation.y = Math.atan2(dx, dz);
       return;
     }
     const breath = this.time * 2.4,
       bob = Math.sin(breath) * 0.008,
-      y = SIT_Y + bob - this.duck * DUCK,
+      y = this.sit + bob - this.duck * DUCK,
       towardBox = 0.3 - to.z,
-      sway = this.time * 1.7;
+      sway = this.time * 1.7,
+      shiver = this.time * 30,
+      squirm = Math.sin(shiver) * 0.25 * this.wiggle;
     root.position.set(to.x, y, to.z);
-    // 사람이 뜯는 상자 쪽을 본다
-    root.rotation.y = Math.atan2(-to.x, towardBox);
-    this.mesh.rotation.z = Math.sin(sway) * 0.06;
+    // 사람이 뜯는 상자 쪽을 본다(상자 위에서는 우리 쪽)
+    root.rotation.y = this.isPerched ? 0 : Math.atan2(-to.x, towardBox);
+    this.mesh.rotation.z = Math.sin(sway) * 0.06 + squirm;
   }
 
   /** 치운다 */

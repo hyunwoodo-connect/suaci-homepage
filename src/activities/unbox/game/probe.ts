@@ -11,6 +11,11 @@ export interface ProbeView {
   cut: number;
   total: number;
   isHeld: boolean;
+  /** 지금 누르면 칼을 쥐나(다음 상자가 놓이는 동안은 아니다) · 고양이가 앉은 자리(길이, 없으면 null) */
+  canPress: boolean;
+  paw: number | null;
+  /** 저녁이 온 만큼(0..1) */
+  dusk: number;
   slips: number;
   stickers: readonly Span[];
   gentle: Span | null;

@@ -13,15 +13,32 @@ import { WALL } from "./palette";
 /** 카메라가 보는 곳(상자 윗면의 조금 뒤) · 내려다보는 각(라디안) */
 const AIM = new THREE.Vector3(0, 0.5, -0.08),
   PITCH = 0.7;
+/** 눕힌 폰: 더 위에서 가까이 내려다본다 — 상자가 화면 높이의 절반을 넘는다 */
+const WIDE_AIM = new THREE.Vector3(0, 0.3, -0.18),
+  WIDE_PITCH = 1.2;
 /** 세로 화면 · 가로 화면의 화각 */
 const TALL_FOV = 48,
   WIDE_FOV = 36;
-/** 상자의 우리 쪽 모서리가 화면 폭의 이만큼을 차지한다 · 위아래로 담을 높이(m) */
+/** 상자의 우리 쪽 모서리가 화면 폭의 이만큼을 차지한다 · 위아래로 담을 높이(m): 세로 화면 · 눕힌 폰 */
 const BOX_SHARE = 0.73,
-  TALL_SPAN = 1.55;
-/** 끝 장면에서 카메라가 물러나는 비율 · 그때 보는 곳(사람의 가슴 앞 — 얼굴과 발치의 물건이 같이 담긴다) */
-const PULL_BACK = 0.04,
-  FAR_AIM = new THREE.Vector3(0, 0.5, -0.3);
+  TALL_SPAN = 1.55,
+  WIDE_SPAN = 1.06;
+/** 끝 장면: 천장에서 내려다본다(누운 사람의 얼굴이 정면으로 보인다) — 그 각 · 보는 곳(누운 몸의 한가운데) · 위아래로 담을 높이(m) */
+const END_PITCH = 1.36,
+  END_AIM = new THREE.Vector3(0, 0.15, -0.47),
+  END_SPAN = 1.78;
+/** 머리 장식이 큰 사람에게 물러날 때 한 번에 물러나는 비율 · 가장 멀리 */
+const BACK_OFF = 1.03,
+  BACK_MOST = 1.3;
+/** 해: 낮 · 노을 / 하늘빛: 낮 · 노을 · 밤 / 바닥에서 되비치는 빛: 낮 · 노을 · 밤 */
+const SUN_DAY = new THREE.Color(0xfff1dd),
+  SUN_DUSK = new THREE.Color(0xff6a2e),
+  AIR_DAY = new THREE.Color(0xfff6ea),
+  AIR_DUSK = new THREE.Color(0xff9a6c),
+  AIR_NIGHT = new THREE.Color(0x9a94e0),
+  BOUNCE_DAY = new THREE.Color(0xffb48a),
+  BOUNCE_DUSK = new THREE.Color(0xd06a78),
+  BOUNCE_NIGHT = new THREE.Color(0x6a5a92);
 /** 그림자가 드는 네모의 반 크기(m) */
 const SHADOW_REACH = 2.4;
 
@@ -34,6 +51,12 @@ export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   private readonly reflection: THREE.Texture;
   private readonly sun = new THREE.DirectionalLight(0xfff1dd, 1.6);
+  private readonly sky = new THREE.HemisphereLight(0xfff6ea, 0xffb48a, 1);
+  private readonly aim = new THREE.Vector3();
+  private pitch = PITCH;
+  /** 끝 장면에서 물러날 거리(m) · 머리 장식 때문에 더 물러난 비율 */
+  private farDistance = 2;
+  private extra = 1;
   private readonly ray = new THREE.Raycaster();
   private readonly top = new THREE.Plane(UP, -TOP_Y);
   private readonly pointer = new THREE.Vector2();
@@ -59,8 +82,7 @@ export class Stage {
     this.reflection = pmrem.fromScene(room, 0.04).texture;
     pmrem.dispose();
     this.scene.environment = this.reflection;
-    const sky = new THREE.HemisphereLight(0xfff6ea, 0xffb48a, 1);
-    const { sun } = this;
+    const { sun, sky } = this;
     sun.position.set(-1.6, 4.5, 2.6);
     sun.target.position.set(0, 0, -0.2);
     sun.castShadow = true;
@@ -92,9 +114,18 @@ export class Stage {
       // 우리 쪽 모서리는 보는 곳보다 가까워 더 크게 보인다 — 그만큼 더 물러난다
       nearer = (BOX_SIZE / 2) * Math.cos(PITCH),
       forWidth = BOX_SIZE / (2 * slope * aspect * BOX_SHARE) + nearer,
-      forHeight = TALL_SPAN / (2 * slope);
+      span = isWide ? WIDE_SPAN : TALL_SPAN,
+      forHeight = span / (2 * slope),
+      forBody = END_SPAN / (2 * slope),
+      // 누운 사람 양옆의 물건까지 담기게
+      forRing = 1 / (2 * slope * aspect);
     this.renderer.setSize(width, height, false);
     this.distance = Math.max(forWidth, forHeight);
+    this.farDistance = Math.max(forBody, forRing);
+    this.extra = 1;
+    const aim = isWide ? WIDE_AIM : AIM;
+    this.aim.copy(aim);
+    this.pitch = isWide ? WIDE_PITCH : PITCH;
     this.camera.aspect = aspect;
     this.camera.fov = fov;
     this.camera.updateProjectionMatrix();
@@ -106,7 +137,28 @@ export class Stage {
     if (!REDUCED_MOTION) this.shake = Math.max(this.shake, power);
   }
 
-  /** 한 프레임. isFar: 끝 장면 — 물러나서 물건에 둘러싸인 사람을 다 담는다 */
+  /** 머리 꼭대기가 위 판에 가리면 부른다: 조금 물러난다(더 물러날 수 없으면 false) */
+  backOff(): boolean {
+    if (this.extra >= BACK_MOST) return false;
+    this.extra *= BACK_OFF;
+    this.update(0, false);
+    return true;
+  }
+
+  /** 저녁이 온 만큼(level 0..1: 낮 → 노을)과 밤(night 0..1) — 해가 기울고 붉어지고, 밤에는 방이 어둑해진다 */
+  setDusk(level: number, night: number) {
+    const { sun, sky } = this,
+      sunX = -1.6 - level * 2.4,
+      sunY = 4.5 - level * 2.3;
+    sun.color.lerpColors(SUN_DAY, SUN_DUSK, level);
+    sun.intensity = (1.6 - level * 0.35) * (1 - night * 0.82);
+    sun.position.set(sunX, sunY, 2.6);
+    sky.color.lerpColors(AIR_DAY, AIR_DUSK, level).lerp(AIR_NIGHT, night);
+    sky.groundColor.lerpColors(BOUNCE_DAY, BOUNCE_DUSK, level).lerp(BOUNCE_NIGHT, night);
+    sky.intensity = 1 - level * 0.2 - night * 0.3;
+  }
+
+  /** 한 프레임. isFar: 끝 장면 — 천장으로 올라가 물건 사이에 누운 사람을 내려다본다 */
   update(dt: number, isFar: boolean) {
     this.time += dt;
     this.shake *= 1 - ease(9, dt);
@@ -114,10 +166,12 @@ export class Stage {
     this.back += (far - this.back) * ease(3, dt);
     const phase = this.time * 62,
       jitter = Math.sin(phase) * 0.012 * this.shake,
-      reach = this.distance * (1 + PULL_BACK * this.back),
-      up = Math.sin(PITCH) * reach,
-      out = Math.cos(PITCH) * reach;
-    this.gaze.lerpVectors(AIM, FAR_AIM, this.back);
+      near = this.distance * this.extra,
+      reach = near + (this.farDistance - near) * this.back,
+      pitch = this.pitch + (END_PITCH - this.pitch) * this.back,
+      up = Math.sin(pitch) * reach,
+      out = Math.cos(pitch) * reach;
+    this.gaze.lerpVectors(this.aim, END_AIM, this.back);
     this.camera.position.copy(this.gaze);
     this.camera.position.x += jitter;
     this.camera.position.y += up;

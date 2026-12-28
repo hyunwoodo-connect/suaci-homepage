@@ -15,6 +15,8 @@ const FLAP_THICK = 0.012,
 /** 새 상자가 떨어져 놓이는 높이(m) · 빈 상자가 날아가며 솟는 높이(m) */
 const DROP_FROM = 0.5,
   FLY_HIGH = 0.45;
+/** 빈 상자가 날아가며 왼쪽으로 비키는 폭(m) — 사람 얼굴 앞을 지나지 않는다 */
+const FLY_ASIDE = 0.3;
 /** 빈 상자의 크기(배) — 뒤에 놓이면 작아 보이게 */
 export const EMPTY_SCALE = 0.62;
 
@@ -95,6 +97,7 @@ export class Parcel {
         size = 1 + (EMPTY_SCALE - 1) * along;
       root.position.lerpVectors(from, to, along);
       root.position.y += arc;
+      root.position.x -= Math.sin(swing) * FLY_ASIDE;
       root.rotation.y = along * Math.PI * 2 + to.x;
       root.scale.setScalar(size);
       return;

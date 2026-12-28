@@ -2,7 +2,7 @@ import { GENTLE_SPEED } from "../gentle";
 import type { Point } from "../path";
 import { pointAt } from "../path";
 import type { Round } from "../round";
-import { drag, lift, press, reachOf, startRound } from "../round";
+import { drag, lift, NEXT_BOX_SECONDS, pawStop, press, reachOf, shoo, startRound } from "../round";
 import { seeded } from "../seeded";
 import { GOAL } from "../tapes";
 
@@ -124,6 +124,8 @@ export function playRound(seed: number, hand: Pacer, handSeed = 1): Pace {
     const before = round.opened;
     seconds += stroke(round, hand, random, scale);
     if (round.opened > before) {
+      // 다음 상자가 놓일 때까지는 긋지 못한다
+      if (round.opened < GOAL) seconds += NEXT_BOX_SECONDS;
       boxes.push(seconds - boxFrom);
       boxFrom = seconds;
     }
@@ -163,15 +165,18 @@ function stroke(round: Round, hand: Pacer, random: () => number, scale: number):
       turning = isTurning ? cruise * hand.corner : cruise,
       pace = isGentle ? Math.min(turning, careful) : turning,
       ahead = along + (pace * TICK) / scale,
-      capped = Math.min(ahead, stop);
+      // 고양이 앞에서는 비킬 때까지 기다린다
+      wall = pawStop(round),
+      capped = Math.min(ahead, stop, wall);
     along = Math.min(capped, line.total);
+    shoo(round, spent);
     phase += TICK * hand.wobbleHz * 6.28;
     const jerked = random() < hand.jerkRate * TICK ? sign(random) * hand.jerk : 0,
       sway = Math.sin(phase) * hand.wobble + (random() - 0.5) * hand.jitter + jerked,
       next = aside(round, along, sway / scale),
       out = drag(round, 1, next.x - finger.x, next.y - finger.y, spent);
     finger = next;
-    if (out === "slip") {
+    if (out === "slip" || out === "astray") {
       lift(round, 1);
       return spent + hand.slipPause;
     }
