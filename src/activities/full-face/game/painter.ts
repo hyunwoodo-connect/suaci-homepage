@@ -97,7 +97,7 @@ export class Painter {
       }
       if (has.gloss) {
         const shine = this.cut([[this.art.gloss, 1]], "gloss");
-        put(shine, "screen", 0.7);
+        put(shine, "screen", 0.5);
       }
       if (has.glitter) {
         const phase = now / TWINKLE_MS,

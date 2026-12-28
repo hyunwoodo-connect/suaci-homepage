@@ -3,10 +3,22 @@ import { WHITE, hexToRgb, mixPaint, rgba } from "./color";
 import type { FaceData } from "./faceData";
 import type { Sheet } from "./paper";
 import { sheet } from "./paper";
-import type { LayerName, Pigment, Product, ProductId, Tip } from "./products";
+import type { LayerName, Pigment, Product, ProductId, Sides, Tip, ZoneName } from "./products";
 import { LAYERS, UNDER_EYE_SHARE } from "./products";
 import type { FaceArt, ZoneArt } from "./zones";
-import { HALF_H, HALF_W, LAYER_H, LAYER_W, SCALE, isInZone } from "./zones";
+import {
+  HALF_H,
+  HALF_W,
+  HIT_ALPHA,
+  HIT_CELL,
+  HIT_CELLS,
+  HIT_H,
+  HIT_W,
+  LAYER_H,
+  LAYER_W,
+  SCALE,
+  isInZone,
+} from "./zones";
 
 // 얼굴 위의 화장: 층마다 종이 한 장. 붓은 도장(둥근 그러데이션)을 자리 그림으로 오려 층에 찍는다.
 // 손을 떼면 방금 바른 자리만 피부에 스며들고(settle), 펴기는 지나온 자리의 색을 끌어다 얹는다(smudge)
@@ -50,6 +62,9 @@ interface Snapshot {
   layer: LayerName;
   paper: Sheet;
   amounts: Record<string, number>;
+  /** 이 획이 건드릴 제품의 덮은 칸(획 전) */
+  product: ProductId;
+  cells: Uint8Array;
   has: Partial<Record<LayerName, boolean>>;
 }
 
@@ -87,6 +102,8 @@ export class Makeup {
   /** 이번 획이 닿은 자리(반 크기) */
   private readonly touch = sheet(HALF_W, HALF_H);
   private readonly before = sheet(LAYER_W, LAYER_H);
+  /** 제품마다 덮은 칸(성긴 표) — '발랐다'는 도장 수가 아니라 이 넓이로 본다 */
+  private readonly cells = new Map<ProductId, Uint8Array>();
   private undoStack: Snapshot[] = [];
   private readonly spare: Sheet[] = [];
   private last: { x: number; y: number } | null = null;
@@ -127,6 +144,29 @@ export class Makeup {
   /** 되돌릴 획이 있나 */
   get canUndo(): boolean {
     return this.undoStack.length > 0;
+  }
+
+  /** 제품마다 덮은 칸 수: [왼쪽 반, 오른쪽 반] */
+  covered(): Record<string, Sides> {
+    const out: Record<string, Sides> = {};
+    for (const [id, cells] of this.cells) out[id] = countSides(cells, null);
+    return out;
+  }
+
+  /** 자리마다의 칸 수: [왼쪽 반, 오른쪽 반] */
+  zoneCells(): Record<ZoneName, Sides> {
+    const { hit } = this.art;
+    const count = (zone: ZoneName) => countSides(hit[zone], HIT_ALPHA);
+    return {
+      skin: count("skin"),
+      glow: count("glow"),
+      brow: count("brow"),
+      eye: count("eye"),
+      any: count("any"),
+      lineZone: count("lineZone"),
+      lash: count("lash"),
+      lip: count("lip"),
+    };
   }
 
   /** 제품을 든다(바르기로 돌아간다) */
@@ -253,6 +293,7 @@ export class Makeup {
     ctx.globalCompositeOperation = "source-over";
     this.amounts = snapshot.amounts;
     this.has = snapshot.has;
+    this.cells.set(snapshot.product, snapshot.cells);
     this.spare.push(snapshot.paper);
   }
 
@@ -261,6 +302,7 @@ export class Makeup {
     for (const name of LAYERS) this.layers[name].ctx.clearRect(0, 0, LAYER_W, LAYER_H);
     this.has = {};
     this.amounts = {};
+    this.cells.clear();
     for (const snapshot of this.undoStack) this.spare.push(snapshot.paper);
     this.undoStack = [];
     this.tool = "apply";
@@ -270,6 +312,45 @@ export class Makeup {
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  private cellsOf(id: ProductId): Uint8Array {
+    const known = this.cells.get(id);
+    if (known) return known;
+    const made = new Uint8Array(HIT_CELLS);
+    this.cells.set(id, made);
+    return made;
+  }
+
+  // 붓이 닿은 칸을 적는다(value 0 이면 지운다). 그 제품의 자리 안인 칸만 센다
+  private mark(x: number, y: number, radius: number, value: 0 | 1) {
+    const cells = this.cellsOf(this.product.id),
+      zone = this.art.hit[this.product.zone],
+      reach = Math.max(HIT_CELL, radius);
+    const lastColumn = HIT_W - 1,
+      lastRow = HIT_H - 1,
+      minX = x - reach,
+      maxX = x + reach,
+      minY = y - reach,
+      maxY = y + reach;
+    const cell = (at: number) => Math.floor(at / HIT_CELL);
+    const left = cell(minX),
+      right = cell(maxX),
+      top = cell(minY),
+      bottom = cell(maxY);
+    const fromX = Math.max(0, left),
+      toX = Math.min(lastColumn, right),
+      fromY = Math.max(0, top),
+      toY = Math.min(lastRow, bottom);
+    for (let row = fromY; row <= toY; row += 1) {
+      for (let column = fromX; column <= toX; column += 1) {
+        const dx = (column + 0.5) * HIT_CELL - x,
+          dy = (row + 0.5) * HIT_CELL - y,
+          index = row * HIT_W + column;
+        if (dx * dx + dy * dy > reach * reach || zone[index] <= HIT_ALPHA) continue;
+        cells[index] = value;
+      }
+    }
+  }
 
   private fillDish() {
     this.dish.clear();
@@ -290,7 +371,11 @@ export class Makeup {
       paper = this.spare.pop() ?? sheet(LAYER_W, LAYER_H);
     paper.ctx.globalCompositeOperation = "copy";
     paper.ctx.drawImage(this.layers[layer].canvas, 0, 0);
-    this.undoStack.push({ layer, paper, amounts: { ...this.amounts }, has: { ...this.has } });
+    const product = this.product.id,
+      cells = this.cellsOf(product).slice(),
+      amounts = { ...this.amounts },
+      has = { ...this.has };
+    this.undoStack.push({ layer, paper, amounts, product, cells, has });
     if (this.undoStack.length <= UNDO_DEPTH) return;
     const oldest = this.undoStack.shift();
     if (oldest) this.spare.push(oldest.paper);
@@ -338,6 +423,8 @@ export class Makeup {
     }
     this.has[product.layer] = true;
     if (!isOnZone) return;
+    const touched = radius * scale;
+    this.mark(x, y, touched, 1);
     this.count(product.id);
     if (product.id === "liner") this.count(`liner${side}`);
   }
@@ -372,6 +459,7 @@ export class Makeup {
       left = (this.amounts[id] ?? 0) - 1;
     // 지운 만큼 바른 양도 준다(다 지우고도 '발랐다'로 남지 않게)
     this.amounts[id] = Math.max(0, left);
+    this.mark(x, y, radius, 0);
     const spec: StampSpec = {
       layer: this.product.layer,
       zone: this.art.zones.any,
@@ -559,4 +647,20 @@ export class Makeup {
     ctx.drawImage(this.before.canvas, 0, 0);
     ctx.globalCompositeOperation = "source-over";
   }
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 표에서 켜진 칸을 왼쪽 반·오른쪽 반으로 센다(above: 이 값보다 커야 켜진 것, null 이면 0 이 아니면)
+function countSides(table: Uint8Array, above: number | null): Sides {
+  const floor = above ?? 0,
+    middle = HIT_W / 2;
+  let left = 0,
+    right = 0;
+  for (let index = 0; index < table.length; index += 1) {
+    if (table[index] <= floor) continue;
+    if (index % HIT_W < middle) left += 1;
+    else right += 1;
+  }
+  return [left, right];
 }

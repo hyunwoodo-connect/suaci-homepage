@@ -9,7 +9,7 @@ import { FACE } from "./face";
 import { Makeup } from "./Makeup";
 import { Painter, lensSheet } from "./painter";
 import { loadImage } from "./paper";
-import type { ProductId, ZoneName } from "./products";
+import type { ProductId, Sides, ZoneName } from "./products";
 import { GOAL, appliedProducts, productsFor } from "./products";
 import { Stage } from "./Stage";
 import { Vanity } from "./Vanity";
@@ -53,6 +53,7 @@ export class Game {
   private appliedCount = 0;
   private hasCleared = false;
   private hasFinished = false;
+  private zoneCells: Record<ZoneName, Sides> | null = null;
   private stopped = false;
   private readonly onResize = () => this.layout();
 
@@ -164,7 +165,10 @@ export class Game {
 
   private applied(): ProductId[] {
     const makeup = this.makeup;
-    return makeup ? appliedProducts(makeup.products, makeup.amounts) : [];
+    if (!makeup) return [];
+    this.zoneCells ??= makeup.zoneCells();
+    const covered = makeup.covered();
+    return appliedProducts(makeup.products, covered, this.zoneCells);
   }
 
   private showVanity() {
@@ -373,6 +377,9 @@ export class Game {
     // 선물은 판마다 한 번이다. 계속 놀다가 다시 찍은 사진에서는 화장대로 돌아간다
     const isFirst = !this.hasFinished;
     next.textContent = isFirst ? "선물 받으러 가기" : "계속 꾸미기";
+    // 셔터를 연타하던 손이 사진을 그냥 넘기지 않게 잠깐 잠근다
+    next.disabled = true;
+    this.frame.after(1200, () => (next.disabled = false));
     next.addEventListener("click", () => {
       if (!isFirst) return this.keepPlaying();
       this.hasFinished = true;

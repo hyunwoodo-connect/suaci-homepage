@@ -42,12 +42,33 @@ describe("verdictOf", () => {
 
 describe("appliedProducts", () => {
   const products = productsFor([216, 171, 146]);
+  const zones = {
+    skin: [3000, 3000],
+    glow: [3200, 3200],
+    any: [3500, 3500],
+    brow: [40, 40],
+    eye: [120, 120],
+    lineZone: [150, 150],
+    lash: [30, 30],
+    lip: [100, 100],
+  } as const;
 
-  it("넉넉히 바른 제품만 센다", () => {
-    expect(appliedProducts(products, { base: 28, brow: 3, stick: 100 })).toEqual(["base", "stick"]);
+  it("자리의 넓이를 양쪽 다 채운 제품만 센다", () => {
+    const covered = { base: [1300, 1250], stick: [70, 65], brow: [5, 5] } as const;
+    expect(appliedProducts(products, covered, zones)).toEqual(["base", "stick"]);
+  });
+
+  it("한쪽만 바르면 세지 않는다(한쪽 눈, 한쪽 볼)", () => {
+    const covered = { eye: [110, 0], cheek: [600, 10] } as const;
+    expect(appliedProducts(products, covered, zones)).toEqual([]);
+  });
+
+  it("칸 수로 보는 제품은 양쪽에 반씩", () => {
+    const covered = { cheek: [215, 212] } as const;
+    expect(appliedProducts(products, covered, zones)).toEqual(["cheek"]);
   });
 
   it("아무것도 안 발랐으면 비어 있다", () => {
-    expect(appliedProducts(products, {})).toEqual([]);
+    expect(appliedProducts(products, {}, zones)).toEqual([]);
   });
 });

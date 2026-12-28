@@ -46,12 +46,16 @@ const FILES = [
 ] as const;
 
 /** 성긴 표의 칸 수 */
-const HIT_CELL = 10,
-  HIT_W = LAYER_W / HIT_CELL,
-  HIT_H = LAYER_H / HIT_CELL,
-  HIT_CELLS = HIT_W * HIT_H;
+/** 성긴 표 한 칸의 크기(층 px) */
+export const HIT_CELL = 10;
+/** 성긴 표의 가로 칸 수 */
+export const HIT_W = LAYER_W / HIT_CELL;
+/** 성긴 표의 세로 칸 수 */
+export const HIT_H = LAYER_H / HIT_CELL;
+/** 성긴 표의 칸 수 */
+export const HIT_CELLS = HIT_W * HIT_H;
 /** 이 알파보다 진해야 자리 안이다 */
-const HIT_ALPHA = 24;
+export const HIT_ALPHA = 24;
 
 /** 얼굴 그림들을 받아 자리 그림을 짓는다. onLoaded 는 한 장 받을 때마다(받은 수, 전체) */
 export async function loadFaceArt(
