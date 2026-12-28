@@ -45,7 +45,8 @@ const MINE_BEHIND = 3.1,
 /** 판의 첫머리에 갇힌 내 차까지 한 화면에 담는 시간(ms) · 그때 뒤로 더 담는 길이(m) · 내 차 위의 말 */
 const INTRO_MS = 2400,
   INTRO_ROOM = 3.6,
-  MINE_SAYS = "내 차";
+  MINE_SAYS = "내 차",
+  MINE_LIFT = 0.2;
 /** 주차한 차가 굴러 들어가는 자리(건너편 칸, x) */
 const SCOOT_X = -SLOT_X - 0.15;
 /** 마지막 차의 화면에 차단기까지 더 담는 길이(m) · 미는 아바타가 판정의 자리보다 물러서는 거리(m) · 주차한 차가 머리를 돌릴 때는 이만큼 물러선다(도는 차의 모서리가 몸을 스치지 않게) · 나갈 때 차 옆(카메라 쪽)으로 비켜서는 시간(ms) · 끝 장면에서 카메라를 보는 각 · 나갈 때 카메라가 따라가는 끝(차단기에서, m) */
@@ -717,7 +718,10 @@ export class Game {
     this.hud.warn(gateSays);
     if (this.mine && this.introLeft > 0 && round.startedAt === null) {
       text = MINE_SAYS;
-      this.aboveCar(this.mine);
+      // 높이 띄우면 옆에서 본 화면에서 뒤차 위에 얹혀 보인다 — 지붕에 바로 붙인다
+      const roof = this.mine.tall + MINE_LIFT,
+        { z } = this.mine.root.position;
+      this.spot.set(0, roof, z);
     }
     if (now < this.honkUntil) {
       text = HONK_SAYS;

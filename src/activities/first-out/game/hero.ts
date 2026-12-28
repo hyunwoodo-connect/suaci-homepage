@@ -63,7 +63,8 @@ const PARTS = Object.keys(POSES.stand) as (keyof Pose)[];
 /** 전화를 얼굴 앞에 든 오른팔(윗팔은 어깨 아래에 둔다 — 소매가 늘어나지 않는다): 앞으로 든 각·옆으로 내린 각·팔꿈치 */
 const CALL_ARM = { reach: 1.05, drop: 1.25, elbow: 1.7 };
 /** 손을 흔드는 오른팔: 윗팔은 어깨 아래에 둔 채(소매가 늘어나지 않는다) 팔꿈치를 접어 손만 가슴 앞에 든다 · 흔드는 박자(라디안/초)와 폭 */
-const HI_ARM = { reach: 1.2, drop: 1.2, elbow: 1.3 },
+// 팔꿈치를 접으면 소매가 조각난다 — 편 팔을 낮게 흔든다
+const HI_ARM = { reach: 0.8, drop: 1.25, elbow: 0.04 },
   HI_BEAT = 13,
   HI_SWAY = 0.32;
 /** 휘청: 뒤로 밀려났다 돌아오는 거리(m) · 몸이 앞뒤로 흔들리는 폭(라디안)과 횟수 */
