@@ -1,7 +1,7 @@
 import type { BundleAddress, Manifest } from "@/lib/asset-kit/manifest";
 import type { SoundSet } from "@/lib/game-kit/sound";
 
-// 이 게임의 에셋. 거실의 소품과 짝(양 인형)은 힉스필드에 만들어 둔 장난감 모델을 줄여서 쓴다 —
+// 이 게임의 에셋. 청소기와 거실의 소품, 짝(양 인형)은 힉스필드에 만들어 둔 장난감 모델을 줄여서 쓴다 —
 // 모두 합쳐 1MB 가 안 되어 사이트와 같이 싣는다(public/events/robo-vac)
 
 /** 에셋 주소: /events/robo-vac/<파일> */
@@ -11,6 +11,7 @@ export const BUNDLE: BundleAddress = { base: "/events", version: "robo-vac" };
 export const MODELS: Manifest = {
   version: BUNDLE.version,
   assets: {
+    bot: { file: "bot.glb", category: "den", bytes: 124016 },
     sofa: { file: "sofa.glb", category: "den", bytes: 46584 },
     sheep: { file: "sheep.glb", category: "den", bytes: 36116 },
     macaron: { file: "macaron.glb", category: "den", bytes: 48352 },

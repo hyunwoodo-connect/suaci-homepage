@@ -22,8 +22,8 @@ const SIDE_TOP = "calc(72px + env(safe-area-inset-top))";
 const TIP_FOOT = "calc(8px + env(safe-area-inset-bottom))";
 /** 끝 화면 위에 얹는 것의 층 — 틀의 끝 화면(2)보다 위 */
 const OVER_ENDING = "3";
-/** 세운 폰에서 시연하는 손가락의 자리: 조작 안내 위 */
-const FINGER_FOOT = "calc(66px + env(safe-area-inset-bottom))";
+/** 세운 폰에서 시연하는 손가락의 자리: 조작 안내 위 — 아래로 밀어도 안내 한 줄에 닿지 않게 띄운다 */
+const FINGER_FOOT = "calc(72px + env(safe-area-inset-bottom))";
 /** 시연하는 손가락의 크기와 미는 거리(px) */
 const FINGER = 44,
   REACH = 26;
@@ -195,7 +195,7 @@ export class Hud {
     Object.assign(this.finger.style, {
       left: isTurned ? "auto" : "50%",
       right: isTurned ? "48px" : "auto",
-      bottom: isTurned ? "96px" : FINGER_FOOT,
+      bottom: isTurned ? "112px" : FINGER_FOOT,
     });
     Object.assign(this.frame.tip.style, {
       left: isTurned ? "auto" : "50%",

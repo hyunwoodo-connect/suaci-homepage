@@ -35,6 +35,11 @@ const STREAK_CHEER = 4;
 const SHAKES: Readonly<Record<WordKey, number>> = { bonk: 0.6, sock: 0.9, bump: 0.4, nap: 0 };
 /** 끝 장면에서 화면이 다가가는 곳(소파 자리 기준 x): 앉은 사람과 소파의 가운데 사이 */
 const SOFA_MIDDLE = SEAT_X + 1.2;
+/** 화면에 들어와야 하는 방의 가장자리: 칸 끝에서 앞뒤로, 옆벽 쪽으로 */
+const EDGE = 0.3,
+  SIDE_EDGE = 0.5;
+/** 청소기 등의 높이(양이 올라타는 곳) */
+const BOT_BACK = 0.6;
 /** 잠든 동안 "z" 가 떠오르는 간격(초) */
 const SNORE_EVERY = 0.5;
 
@@ -61,8 +66,8 @@ export async function openWorld(
 class World implements View {
   private readonly stage: Stage;
   private readonly den: Den;
-  private readonly bot = new Bot();
-  private readonly ghost = new Bot(true);
+  private readonly bot: Bot;
+  private readonly ghost: Bot;
   private readonly bits = new Bits();
   private readonly pet: Pet;
   private readonly sounds = new Sounds(SOUNDS);
@@ -89,6 +94,8 @@ class World implements View {
     this.stage = new Stage(canvas);
     this.den = new Den(props);
     this.pet = new Pet(props);
+    this.bot = new Bot(props);
+    this.ghost = new Bot(props, true);
     this.den.lounge.add(lounger.root);
     this.stage.scene.add(this.den.root, this.bits.root, this.bot.root, this.ghost.root);
     this.stage.scene.add(this.pet.root);
@@ -210,7 +217,7 @@ class World implements View {
       hint: demo ? demo.aim : frame.hint,
     });
     this.lounger.update(dt, isTurbo, frame.sleep);
-    this.back.set(x, 0.3, z);
+    this.back.set(x, BOT_BACK, z);
     this.pet.update(dt, this.time, this.back, this.bot.root.rotation.y, frame.sleep);
     this.snore(dt, frame.sleep, x, z);
     this.stage.update(dt, frame.zoom, this.sofa);
@@ -237,8 +244,8 @@ class World implements View {
   // 화면에 다 들어와야 하는 점들: 방의 네 귀와 소파에 앉은 사람의 머리 위
   private mustSee(isTurned: boolean): THREE.Vector3[] {
     this.den.turn(isTurned);
-    const halfX = COLS / 2 + 0.3,
-      halfZ = ROWS / 2 + 0.3,
+    const halfX = COLS / 2 + (isTurned ? EDGE : SIDE_EDGE),
+      halfZ = ROWS / 2 + (isTurned ? SIDE_EDGE : EDGE),
       points = [
         new THREE.Vector3(-halfX, 0, -halfZ),
         new THREE.Vector3(halfX, 0, -halfZ),

@@ -13,6 +13,8 @@ import { Solid, toyMaterial, wordTexture } from "./solid";
 // 민 쪽의 화살표, "쿵"·"켁" 같은 한 글자, 다 치운 바닥의 반짝임. 모두 미리 만들어 둔 것을 돌려쓴다
 
 /** 한 번에 보이는 먼지·양말·빨려 드는 먼지·한 글자·반짝임의 한도 */
+/** 먼지 뭉치가 바닥에서 뜬 높이 */
+const DUST_LIFT = 0.28;
 const DUST_MAX = 24,
   SOCK_MAX = 8,
   SUCK_MAX = 4,
@@ -238,7 +240,7 @@ export class Bits {
         size = grown * (1 + Math.sin(swing) * 0.4),
         beat = time * 3 + cell,
         hop = Math.sin(beat),
-        height = 0.2 + Math.abs(hop) * 0.06,
+        height = DUST_LIFT + Math.abs(hop) * 0.08,
         x = cellX(cell),
         z = cellZ(cell);
       mesh.visible = grown > 0;
@@ -255,7 +257,7 @@ export class Bits {
       const x = item.x + (botX - item.x) * done,
         z = item.z + (botZ - item.z) * done,
         size = 1 - done * 0.8;
-      item.mesh.position.set(x, 0.2, z);
+      item.mesh.position.set(x, DUST_LIFT, z);
       item.mesh.scale.setScalar(size);
     }
     this.placeSpots(coming, 0, 0.9);
@@ -394,18 +396,18 @@ export class Bits {
 
 /* ─── 내부 ─────────────────────────── */
 
-// 먼지 뭉치: 올록볼록한 보랏빛 덩이에 눈 둘
+// 먼지 뭉치: 올록볼록한 보랏빛 덩이에 큰 눈 둘(칸의 2/3 쯤 — 멀리서도 눈이 보이게)
 function buildDust(material: THREE.MeshStandardMaterial): Lump {
   const solid = new Solid();
-  solid.ball(0.2, C.DUST);
-  solid.ball(0.12, C.DUST, { at: [-0.14, 0.06, -0.04] });
-  solid.ball(0.12, C.DUST, { at: [0.14, 0.05, -0.03] });
-  solid.ball(0.11, C.DUST_DARK, { at: [0, 0.14, -0.08] });
-  solid.ball(0.1, C.DUST_DARK, { at: [0.05, -0.06, 0.1] });
-  solid.ball(0.055, C.TRIM, { at: [-0.08, 0.07, 0.16] });
-  solid.ball(0.055, C.TRIM, { at: [0.08, 0.07, 0.16] });
-  solid.ball(0.028, C.EYE, { at: [-0.08, 0.07, 0.205] });
-  solid.ball(0.028, C.EYE, { at: [0.08, 0.07, 0.205] });
+  solid.ball(0.29, C.DUST);
+  solid.ball(0.17, C.DUST, { at: [-0.2, 0.08, -0.05] });
+  solid.ball(0.17, C.DUST, { at: [0.2, 0.07, -0.04] });
+  solid.ball(0.16, C.DUST_DARK, { at: [0, 0.2, -0.11] });
+  solid.ball(0.14, C.DUST_DARK, { at: [0.07, -0.08, 0.14] });
+  solid.ball(0.1, C.TRIM, { at: [-0.12, 0.11, 0.21] });
+  solid.ball(0.1, C.TRIM, { at: [0.12, 0.11, 0.21] });
+  solid.ball(0.052, C.EYE, { at: [-0.12, 0.12, 0.285] });
+  solid.ball(0.052, C.EYE, { at: [0.12, 0.12, 0.285] });
   return solid.mesh(material);
 }
 

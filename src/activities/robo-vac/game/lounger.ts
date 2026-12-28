@@ -63,12 +63,15 @@ const REST: Pose = {
 };
 /** 턱을 괸다 */
 const MUNCH: Partial<Pose> = { offDown: 0.1, offBack: -0.7, offElbowUp: 1.7, nod: -0.05 };
-/** 화면의 쪽마다 가리키는 몸짓 */
+/**
+ * 화면의 쪽마다 가리키는 몸짓. 고개는 든 채로 둔다 — 숙이거나 많이 돌리면 앞머리가 긴 얼굴이 가려진다.
+ * 팔은 몸 바깥쪽으로만 뻗는다(얼굴 앞을 지나가지 않게)
+ */
 const POINT: Readonly<Record<Dir, Partial<Pose>>> = {
-  left: { side: 0.22, look: 0.5, armDown: -0.62, armBack: 0, elbowUp: 0, elbowFront: 0 },
-  right: { side: -0.22, look: -0.5, offDown: -0.62, offBack: 0, offElbowUp: 0, offElbowFront: 0 },
-  up: { lean: -0.2, nod: -0.25, armDown: -1.4, armBack: 0, elbowUp: 0, elbowFront: 0 },
-  down: { lean: 0.05, nod: 0, armDown: -0.45, armBack: -1.25, elbowUp: 0, elbowFront: 0 },
+  left: { side: 0.2, look: 0.28, armDown: -0.62, armBack: 0, elbowUp: 0, elbowFront: 0 },
+  right: { side: -0.2, look: -0.28, offDown: -0.62, offBack: 0, offElbowUp: 0, offElbowFront: 0 },
+  up: { lean: -0.2, nod: -0.36, armDown: -1.15, armBack: 0.15, elbowUp: 0, elbowFront: 0 },
+  down: { lean: -0.04, nod: -0.3, armDown: -0.1, armBack: -1.05, elbowUp: 0, elbowFront: 0 },
 };
 /** 아이고: 두 손을 볼에 대고 움찔한다 */
 const OUCH: Partial<Pose> = {

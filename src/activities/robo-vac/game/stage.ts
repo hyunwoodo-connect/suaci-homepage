@@ -11,8 +11,8 @@ import { WALL } from "./palette";
 // 눕힌 화면은 방을 옆에서 본다. 담아야 할 점들(방의 네 귀와 소파에 앉은 사람의 머리)이 틀의 단추와 엄지 자리를 비키고 다 들어오게 거리를 맞춘다
 
 /** 내려다보는 각(라디안): 세운 폰·눕힌 화면 */
-const TALL_TILT = 0.8,
-  WIDE_TILT = 0.8;
+const TALL_TILT = 0.72,
+  WIDE_TILT = 0.7;
 /** 화각과, 화면 높이의 절반이 거리 1 에서 차지하는 길이 */
 const FOV = 30,
   HALF_VIEW = 0.2679;
@@ -103,7 +103,10 @@ export class Stage {
       this.far = far;
       const box = this.boxAt(far, all),
         reach = far * HALF_VIEW,
-        off = ((box.centerY - middle) * reach) / Math.sin(this.tilt),
+        // 세운 폰은 방의 앞 끝을 엄지 자리 바로 위에 붙인다 — 남는 높이는 소파 쪽이 갖는다
+        lowest = 2 * (foot / height) - 1,
+        slip = this.isTurned ? box.centerY - middle : box.bottom - lowest,
+        off = (slip * reach) / Math.sin(this.tilt),
         side = box.centerX * reach * this.camera.aspect;
       if (this.isTurned) this.spot.set(off, 0, side);
       else this.spot.set(side, 0, -off);
@@ -186,6 +189,7 @@ export class Stage {
     return {
       wide: right - left,
       tall: top - bottom,
+      bottom,
       centerX: (left + right) / 2,
       centerY: (bottom + top) / 2,
     };
