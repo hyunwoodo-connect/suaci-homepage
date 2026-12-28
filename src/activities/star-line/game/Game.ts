@@ -1,577 +1,574 @@
+import * as THREE from "three";
+
 import type { GameHost } from "@/activities/game";
+import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
 import { isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
-import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
 
-import { SOUNDS } from "./assets";
+import { BUNDLE, MODELS, SOUNDS } from "./assets";
+import type { CatAct } from "./cat";
+import { Cat } from "./cat";
+import { Heavens } from "./heavens";
+import type { HeroAct } from "./hero";
+import { Hero, REACH_AHEAD } from "./hero";
 import { Hud } from "./hud";
-import type { Dust } from "./paint";
+import type { Snapshot } from "./probe";
+import { openProbe } from "./probe";
+import { Roof } from "./roof";
+import type { Round, RoundEvent } from "./round";
 import {
-  paintBed,
-  paintCross,
-  paintFinger,
-  paintGuide,
-  paintLeft,
-  paintNight,
-  paintRipple,
-  paintRubber,
-  paintSky,
-  paintStreak,
-  scatterDust,
-} from "./paint";
-import { pick } from "./rng";
-import type { Round, Slip, Stroke } from "./round";
-import {
+  BRIGHT_STREAK,
   GOAL,
-  NEXT_MS,
-  SLIP_MS,
+  HIT,
+  cometAt,
   drag,
-  goOn,
-  guideLine,
-  isCleared,
-  isGuiding,
+  isStunned,
   lift,
-  prepare,
+  litStars,
+  needsHelp,
   press,
-  ringStars,
+  resizeArena,
   startRound,
+  targetStar,
+  tick,
+  tipStar,
 } from "./round";
-import type { Point, Sky } from "./sky";
-import { STAGES } from "./sky";
-import type { View } from "./view";
-import { fitView, skyAngle, toScreen, toSky } from "./view";
+import { cloudAt, isHidden, planeAt, starAt } from "./sky";
+import { Stage } from "./stage";
+import type { Fit, Point } from "./view";
+import { fitSky, toScreen, toSky } from "./view";
 import {
-  GUIDE_WORD,
-  NO_HINT_WORD,
-  ONE_WAY_WORD,
-  REFUSED_WORD,
+  BRIGHT_WORD,
+  CLOUD_WORD,
+  COMET_WORD,
+  COST_WORD,
+  DRIFT_WORD,
+  DROP_WORD,
+  FIRST_WORD,
+  NUDGE_WORD,
+  PLANE_WORD,
   RESUME_WORD,
-  SLIP_WORDS,
-  SPIN_WORD,
-  THINK_WORD,
+  TIP_WORD,
   farewell,
   namedWord,
-  shuffleNames,
+  slipWord,
 } from "./words";
 
-// 별 보러 갈래: 별을 누른 채 선을 따라 이어 별자리를 한 번에 그린다. 여덟을 그리면 깬다.
-// 굴곡은 sky 의 STAGES 가 정한다: 배우는 둘 → 막힐 수 있다 → 일방통행 → 시작 별 찾기 → 도는 하늘
-// 판정은 round, 별자리 짓기는 sky, 그리기는 paint, 글자는 hud 가 한다. 여기서는 손가락을 받아 한 판의 흐름을 잡는다
+// 게임의 진행: 받기 → 첫 별을 누른다(시계 시작) → 손을 떼지 않고 별을 이어 별자리 여덟을 그린다 → 눕는다.
+// 판정은 round, 하늘은 heavens, 무대는 roof·stage, 사람과 고양이는 hero·cat, 글자는 hud 가 한다.
+// 여기서는 손가락을 받아 판정에 넘기고, 일어난 일을 순서대로 그들에게 알린다.
+// 기록은 벽시계로 잰다 — 화면을 떠난 시간도 흐르고, 떠나면 긋던 손은 놓은 것으로 친다
 
-/** 시연 한 바퀴의 길이(ms)와 그 안의 때(0..1): 누른다 · 다 그었다 */
-const DEMO_MS = 2600,
-  DEMO_PRESS = 0.14,
-  DEMO_DONE = 0.8;
-/** 다 그린 별자리가 번쩍이며 퍼지는 시간(ms) */
-const FLASH_MS = 520;
-/** 별이 아닌 데를 눌렀을 때 물결이 퍼지는 시간(ms) */
-const RIPPLE_MS = 320;
-/** 별자리 이름을 말하고 나서, 판이 바뀐다는 말을 잇기까지(ms) */
-const TURN_WORD_MS = 950;
-/** 별자리가 뜨고 이만큼(ms) 지나 손이 쉬고 있으면 다음 별자리를 미리 짓는다 */
-const PREPARE_MS = 700;
-/** 끝 연출(초): 돗자리가 올라오고(BED) 별똥별이 지나가고(STREAK) 끝 화면이 뜨고(SHOW) 박스로 넘어간다(SHOWN 뒤) */
-const BED_AT = 0.25,
-  BED_SECONDS = 0.7,
-  STREAK_AT = 0.7,
-  STREAK_SECONDS = 0.8,
-  SHOW_AT = 1.9,
-  SHOWN_SECONDS = 2.2;
-/** 깬 순간부터 이만큼(초)은 눌러도 넘어가지 않는다 — 긋던 손에 끝 장면이 날아가지 않게 */
-const SKIP_FROM = 0.8;
-/** 끝 화면이 번져 나오는 자리(화면 높이의 %) — 돗자리 */
-const ENDING_FROM = 92;
-/** 배경 잔별의 수 */
-const DUST = 46;
-/** 선을 그었을 때·틀렸을 때의 떨림(ms) */
-const BUZZ_LINE = 8,
+/** 한 프레임은 길어도 이만큼(초) */
+const MAX_STEP = 0.05;
+/** 깬 뒤(초): 박수가 끝나 눕기 시작한다 · 끝 화면이 뜬다 · 끝 화면이 떠 있는 시간 */
+const LIE_AFTER = 1.1,
+  ENDING_AFTER = 3.4,
+  ENDING_SECONDS = 2.3;
+/** 깬 뒤 이만큼은 지나야 끝 연출을 넘길 수 있다(초) — 긋던 손이 넘겨 버리지 않게 */
+const SKIP_AFTER = 0.8;
+/** 끝 화면이 번져 나오는 자리(화면 높이의 %) */
+const ENDING_FROM = 30;
+/** 별자리가 뜨고 박수를 치는 시간(초), 별똥별을 잡고 고양이가 신난 시간(초) */
+const CLAP_SECONDS = 1,
+  HAPPY_SECONDS = 0.9;
+/** 손 모양이 긋는 법을 보여 주는 한 바퀴(초)와 그 안의 때(0..1): 누른다 · 다 그었다 */
+const DEMO_SECONDS = 1.9,
+  DEMO_PRESS = 0.18,
+  DEMO_DONE = 0.78;
+/** 선을 이었을 때·손을 놓쳤을 때의 떨림(ms) */
+const BUZZ_LINK = 8,
   BUZZ_SLIP = 40;
-
-/** 무엇을 하는 중: 첫 손길 기다리기 · 놀기 · 깨고 나서 */
-type Phase = "ready" | "play" | "ending";
-
-/** 틀려서 떨어지는 선들 */
-interface Fall {
-  slip: Slip;
-  taken: boolean[];
-  star: number | null;
-  at: number;
-}
-
-/** 때를 기다리는 것: 별이 아닌 데를 누른 자리의 물결, 조금 뒤에 할 말 */
-interface Ripple {
-  spot: Point;
-  at: number;
-}
-interface Later {
-  word: string;
-  at: number;
-}
-
-/** 다 그려서 번쩍이는 별자리 */
-interface Flash {
-  sky: Sky;
-  view: View;
-  at: number;
-}
+/** 굴곡이 바뀌는 별자리(몇 번째인가)에 하는 말 */
+const STAGE_WORDS: Readonly<Record<number, string>> = {
+  2: COST_WORD,
+  3: PLANE_WORD,
+  4: CLOUD_WORD,
+  5: DRIFT_WORD,
+};
 
 /** 별 보러 갈래 */
 export class Game {
-  private readonly ctx: CanvasRenderingContext2D | null;
+  private readonly stage: Stage;
+  private readonly roof = new Roof();
+  private readonly heavens = new Heavens();
+  private readonly cat = new Cat();
   private readonly sounds = new Sounds(SOUNDS);
   private readonly hud: Hud;
   private readonly sizer: ResizeObserver;
+  private readonly closeProbe: () => void;
+  private hero: Hero | null = null;
+  private fit: Fit;
   private round: Round;
-  private names: string[] = [];
-  private phase: Phase = "ready";
+  /** 판정의 '지금'은 여기서부터 잰 벽시계(ms) */
+  private epoch = performance.now();
   private isGoalOn = true;
-  /** 첫 별을 누른 때(performance.now). 기록은 벽시계로 잰다 — 화면을 떠난 시간도 흐른다 */
+  /** 첫 별을 누른 때(performance.now). 누르기 전에는 null */
   private startedAt: number | null = null;
-  private width = 0;
-  private height = 0;
-  private base: View = fitView(1, 1);
-  private dust: Dust[] = [];
-  /** 긋는 손가락의 화면 자리와, 마지막으로 판정에 넘긴 자리(별자리 단위) */
-  private fingerAt: Point | null = null;
-  private lastSky: Point | null = null;
-  private fall: Fall | null = null;
-  private flash: Flash | null = null;
-  private ripple: Ripple | null = null;
-  private later: Later | null = null;
-  /** 길을 짚어 준다고 이미 말한 별자리 */
-  private guided: Sky | null = null;
-  private clearedAt = 0;
-  /** 끝 연출의 어디까지 왔나: 0 장면 · 1 끝 화면 · 2 넘어갔다 */
-  private endStep = 0;
-  private endNote = "";
-  private endTitle = "";
-  private endExtra = "";
+  /** 긋는 손가락: 그 포인터와 화면의 자리(px). 두 번째 손가락은 받지 않는다 */
+  private pointer: number | null = null;
+  private finger: Point | null = null;
+  /** 손을 놓쳤을 때 못 잡는 시간의 전체(ms) — 남은 시간 고리가 쓴다 */
+  private stunTotal = 1;
+  /** 박수·신남이 남은 시간(초) */
+  private clapLeft = 0;
+  private happyLeft = 0;
+  /** 이번에 걸린 시간과 그전까지의 내 최고(초) */
+  private record: { seconds: number; before: number | undefined } = {
+    seconds: 0,
+    before: undefined,
+  };
+  /** 깬 뒤 지난 시간(초). 깨기 전에는 null */
+  private wonFor: number | null = null;
+  private isEndingShown = false;
+  private isFinished = false;
+  private time = 0;
   private raf = 0;
+  private last = 0;
   private stopped = false;
+  private readonly aim = new THREE.Vector3();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly host: GameHost,
   ) {
-    this.ctx = canvas.getContext("2d");
+    this.stage = new Stage(canvas);
+    this.stage.scene.add(this.roof.root, this.cat.root);
+    this.stage.sky.add(this.heavens.root);
+    this.fit = fitSky(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
+    this.round = startRound(GOAL, newSeed(), this.fit.arena);
     const parent = canvas.parentElement ?? document.body;
     this.hud = new Hud(parent, this.sounds.isMuted, {
       onLeave: () => host.onLeave(),
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
-    this.round = this.fresh();
-    // 긋는 동안 화면이 같이 밀리지 않게
+    this.hud.setDone(0, GOAL);
+    this.hud.frame.setClock(0);
     canvas.style.touchAction = "none";
     canvas.addEventListener("pointerdown", this.onDown);
     canvas.addEventListener("pointermove", this.onMove);
     canvas.addEventListener("pointerup", this.onUp);
     canvas.addEventListener("pointercancel", this.onUp);
+    // 끝 화면이 뜨면 손길이 캔버스가 아니라 그 위의 끝 화면에 떨어진다 — 넘기기는 창에서 듣는다
+    addEventListener("pointerdown", this.onTap);
+    addEventListener("blur", this.onAway);
+    document.addEventListener("visibilitychange", this.onAway);
     this.sizer = new ResizeObserver(() => this.resize());
     this.sizer.observe(canvas);
     this.resize();
-    this.raf = requestAnimationFrame(this.tick);
-    host.onProgress(1);
+    this.closeProbe = openProbe(() => this.snapshot());
   }
 
-  /** 한 번 더: 새 판을 깔고 첫 손길을 기다린다 */
+  /** 아바타를 받아 돗자리에 앉힌다 */
+  async open() {
+    try {
+      const actor = await fetchCast({
+        bundle: BUNDLE,
+        models: MODELS,
+        locks: () => this.host.locks(),
+        onProp: () => {},
+        onProgress: (ratio) => this.host.onProgress(ratio),
+        isStopped: () => this.stopped,
+      });
+      if (!actor) return;
+      this.hero = new Hero(actor);
+      this.stage.scene.add(this.hero.root, this.hero.wand);
+      this.last = performance.now();
+      this.raf = requestAnimationFrame(this.tick);
+      this.host.onProgress(1);
+    } catch (err) {
+      console.error("star-line", err);
+      if (!this.stopped) this.host.onFail();
+    }
+  }
+
+  /** 한 번 더: 첫 별자리부터 */
   playAgain() {
-    this.hud.frame.clear();
+    this.reset(GOAL, 0);
     this.isGoalOn = true;
-    this.round = this.fresh();
+    this.hud.frame.setClock(0);
+    this.hud.frame.showTip(true);
   }
 
-  /** 박스를 닫고 목표 없이 계속 논다 */
+  /** 박스를 닫고 계속 논다: 목표 없이 뒤쪽 별자리가 끝없이 뜬다 */
   keepPlaying() {
-    const now = performance.now();
-    this.hud.frame.clear();
+    this.reset(null, GOAL);
     this.isGoalOn = false;
-    this.phase = "play";
-    goOn(this.round, now);
     this.hud.frame.setClock(null);
-    this.hud.setDone(this.round.done, null);
+    this.hud.frame.showTip(false);
   }
 
-  /** 멈추고 만든 것을 치운다 */
+  /** 멈추고 만든 것을 모두 치운다 */
   stop() {
-    const { canvas } = this;
     this.stopped = true;
     cancelAnimationFrame(this.raf);
     this.sizer.disconnect();
+    this.closeProbe();
+    const { canvas } = this;
     canvas.removeEventListener("pointerdown", this.onDown);
     canvas.removeEventListener("pointermove", this.onMove);
     canvas.removeEventListener("pointerup", this.onUp);
     canvas.removeEventListener("pointercancel", this.onUp);
+    removeEventListener("pointerdown", this.onTap);
+    removeEventListener("blur", this.onAway);
+    document.removeEventListener("visibilitychange", this.onAway);
     this.hud.dispose();
     this.sounds.dispose();
+    this.hero?.dispose();
+    for (const part of [this.roof, this.heavens, this.cat]) part.dispose();
+    this.stage.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 새 판: 별자리와 이름을 새로 섞고 시계를 0 으로
-  private fresh(): Round {
-    const now = performance.now(),
-      round = startRound(Math.random, now);
-    this.names = shuffleNames(Math.random);
-    this.phase = "ready";
+  private now(): number {
+    return performance.now() - this.epoch;
+  }
+
+  private reset(goal: number | null, first: number) {
+    this.hud.clear();
+    this.epoch = performance.now();
+    this.round = startRound(goal, newSeed(), this.fit.arena, 0, first);
     this.startedAt = null;
-    this.fingerAt = null;
-    this.lastSky = null;
-    this.fall = null;
-    this.flash = null;
-    this.ripple = null;
-    this.later = null;
-    this.guided = null;
-    this.endStep = 0;
-    this.hud.quiet();
-    this.hud.frame.setClock(0);
-    this.hud.frame.showTip(true);
-    this.hud.setDone(0, GOAL);
-    return round;
+    this.pointer = null;
+    this.finger = null;
+    this.clapLeft = 0;
+    this.happyLeft = 0;
+    this.wonFor = null;
+    this.isEndingShown = false;
+    this.isFinished = false;
+    this.heavens.clear();
+    this.heavens.rise();
+    this.hud.setDone(0, goal);
   }
 
   private resize() {
-    const { canvas, ctx } = this;
-    const width = canvas.clientWidth,
-      height = canvas.clientHeight,
-      ratio = Math.min(window.devicePixelRatio || 1, 3);
-    if (width === 0 || height === 0) return;
-    this.width = width;
-    this.height = height;
-    const pixelsWide = width * ratio,
-      pixelsHigh = height * ratio;
-    canvas.width = Math.round(pixelsWide);
-    canvas.height = Math.round(pixelsHigh);
-    ctx?.setTransform(ratio, 0, 0, ratio, 0, 0);
-    this.base = fitView(width, height);
-    this.dust = scatterDust(DUST);
-    this.hud.stepAside(height < width);
+    const { canvas } = this,
+      width = canvas.clientWidth || innerWidth,
+      height = canvas.clientHeight || innerHeight;
+    this.stage.resize();
+    this.fit = fitSky(width, height);
+    this.heavens.resize(width, height);
+    resizeArena(this.round, this.fit.arena);
+    if (this.hero) this.stage.render();
   }
 
-  // 지금 별자리가 놓인 자리(하늘이 돈 만큼 돌아가 있다)
-  private view(now: number): View {
-    const { round } = this,
-      spin = STAGES[round.stage].spin,
-      since = now - round.openedAt,
-      angle = skyAngle(spin, since);
-    return { ...this.base, angle };
-  }
+  private readonly tick = (stamp: number) => {
+    if (this.stopped) return;
+    this.raf = requestAnimationFrame(this.tick);
+    const elapsed = (stamp - this.last) / 1000;
+    this.last = stamp;
+    const dt = Math.min(MAX_STEP, elapsed);
+    this.update(dt);
+    this.stage.render();
+  };
 
-  private spot(e: PointerEvent): Point {
+  /* ---- 손가락 ---- */
+
+  private spotOf(event: PointerEvent): Point {
     const box = this.canvas.getBoundingClientRect();
-    return { x: e.clientX - box.left, y: e.clientY - box.top };
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
   }
 
-  private readonly onDown = (e: PointerEvent) => {
-    if (!isOnTop(this.canvas)) return;
-    const now = performance.now();
-    if (this.phase === "ending") return this.skip(now);
-    const at = this.spot(e),
-      view = this.view(now),
-      sky = toSky(view, at.x, at.y),
-      result = press(this.round, e.pointerId, sky, now);
-    if (result === "refused") this.hud.say(REFUSED_WORD);
-    // 별이 아닌 데·아직 못 누르는 때에도 눌린 것은 보여 준다
-    if (result === "miss" || result === "locked") this.ripple = { spot: at, at: now };
-    if (result !== "start") return;
-    this.canvas.setPointerCapture(e.pointerId);
-    this.fingerAt = at;
-    this.lastSky = sky;
+  private readonly onDown = (event: PointerEvent) => {
+    // 긋는 손가락은 하나다 — 두 번째 손가락으로 다른 별을 짚어 건너뛸 수 없다
+    if (this.pointer !== null || !isOnTop(this.canvas) || this.wonFor !== null) return;
+    this.pointer = event.pointerId;
+    this.canvas.setPointerCapture(event.pointerId);
+    const at = this.spotOf(event),
+      now = this.now();
+    this.finger = at;
+    const spot = toSky(this.fit, at.x, at.y);
+    this.react(press(this.round, spot, now));
+  };
+
+  private readonly onMove = (event: PointerEvent) => {
+    if (event.pointerId !== this.pointer) return;
+    const now = this.now();
+    // 한 프레임 사이에 지나간 자리를 다 본다 — 빠른 손이 별을 건너뛰지 않게
+    const steps = event.getCoalescedEvents?.() ?? [];
+    for (const step of steps.length > 0 ? steps : [event]) {
+      const at = this.spotOf(step);
+      this.finger = at;
+      const spot = toSky(this.fit, at.x, at.y);
+      this.react(drag(this.round, spot, now));
+    }
+  };
+
+  private readonly onUp = (event: PointerEvent) => {
+    if (event.pointerId !== this.pointer) return;
+    this.letGo();
+  };
+
+  // 화면을 떠나면(탭을 숨기거나 다른 창으로) 긋던 손은 놓은 것이다
+  private readonly onAway = () => {
+    if (document.hidden || !document.hasFocus()) this.letGo();
+  };
+
+  private letGo() {
+    if (this.pointer === null) return;
+    this.pointer = null;
+    this.finger = null;
+    this.react(lift(this.round, this.now()));
+  }
+
+  /* ---- 일어난 일 ---- */
+
+  private react(events: RoundEvent[]) {
+    for (const event of events) this.reactTo(event);
+  }
+
+  private reactTo(event: RoundEvent) {
+    const { round, hud, sounds, heavens, fit } = this,
+      now = this.now();
+    if (event.type === "link") {
+      const at = toScreen(fit, starAt(round.sky, event.star, now)),
+        lively = Math.min(event.streak, 8);
+      heavens.pop(event.star, at, lively);
+      sounds.play("link", 1 + lively * 0.07);
+      navigator.vibrate?.(BUZZ_LINK);
+      if (event.node === 0) this.begin();
+      if (event.streak === BRIGHT_STREAK) {
+        hud.say(BRIGHT_WORD);
+        sounds.play("bright");
+      }
+    }
+    if (event.type === "slip") {
+      this.stunTotal = Math.max(1, round.stunUntil - now);
+      this.finger = null;
+      heavens.wince();
+      this.stage.bump(0.7);
+      hud.say(slipWord(event.why, Math.random));
+      sounds.play("slip");
+      navigator.vibrate?.(BUZZ_SLIP);
+    }
+    if (event.type === "nudge") hud.say(NUDGE_WORD);
+    if (event.type === "drop") {
+      hud.say(event.isUndone ? DROP_WORD : RESUME_WORD);
+      sounds.play("drop");
+    }
+    if (event.type === "refuse" && event.why !== "stun") {
+      hud.say(event.why === "first" ? FIRST_WORD : TIP_WORD);
+      sounds.play("drop", 0.8);
+    }
+    if (event.type === "comet") {
+      heavens.flash(toScreen(fit, event.at));
+      hud.say(COMET_WORD);
+      sounds.play("comet");
+      this.happyLeft = HAPPY_SECONDS;
+    }
+    if (event.type === "named") {
+      heavens.name(round.sky, now, fit, round.done - 1);
+      hud.setDone(round.done, round.goal);
+      hud.say(namedWord(event.shape.name, event.isClean));
+      sounds.play("named", event.isClean ? 1.12 : 1);
+      this.clapLeft = CLAP_SECONDS;
+      this.happyLeft = HAPPY_SECONDS;
+      this.finger = null;
+    }
+    if (event.type === "next") {
+      heavens.rise();
+      const word = this.isGoalOn ? STAGE_WORDS[round.done] : undefined;
+      if (word) hud.say(word);
+    }
+    if (event.type === "clear") this.finish();
+  }
+
+  // 첫 별을 눌렀다: 시계를 켠다. 끝없이 놀 때는 시계가 없다
+  private begin() {
     this.hud.frame.showTip(false);
-    if (this.phase === "ready") this.begin(now);
-  };
-
-  private readonly onMove = (e: PointerEvent) => {
-    if (e.pointerId !== this.round.finger) return;
-    this.fingerAt = this.spot(e);
-    const now = performance.now();
-    this.feed(now);
-  };
-
-  private readonly onUp = (e: PointerEvent) => {
-    if (e.pointerId !== this.round.finger) return;
-    const now = performance.now(),
-      taken = [...this.round.taken],
-      slip = lift(this.round, e.pointerId, now);
-    this.fingerAt = null;
-    this.lastSky = null;
-    if (slip) this.slipped(slip, taken, null, now);
-    else if (this.round.trail.length > 1) this.hud.say(RESUME_WORD);
-  };
-
-  // 첫 별을 눌렀다: 시계를 켜고 틀에 판이 시작됐다고 알린다(목표 없이 놀 때는 시계가 없다)
-  private begin(now: number) {
-    this.phase = "play";
-    if (!this.isGoalOn) return;
-    this.startedAt = now;
+    if (!this.isGoalOn || this.startedAt !== null || this.round.done > 0) return;
+    this.startedAt = performance.now();
     this.host.onRound();
   }
 
-  // 손가락이 간 만큼(그리고 하늘이 돈 만큼) 판정에 넘기고, 생긴 일을 화면에 옮긴다
-  private feed(now: number) {
-    const { round, fingerAt, lastSky } = this;
-    if (round.finger === null || !fingerAt || !lastSky) return;
-    const view = this.view(now),
-      to = toSky(view, fingerAt.x, fingerAt.y),
-      before = [...round.taken],
-      stage = round.stage;
-    const stroke = drag(round, round.finger, lastSky, to, now);
-    this.lastSky = to;
-    if (stroke.lines.length > 0) buzz(BUZZ_LINE);
-    const drawn = mark(before, stroke);
-    if (stroke.slip) this.slipped(stroke.slip, drawn, stroke.slipStar, now);
-    if (stroke.finished) this.finished(stroke.finished, view, stage, now);
-  }
-
-  private slipped(slip: Stroke["slip"], taken: boolean[], star: number | null, now: number) {
-    if (!slip) return;
-    this.fingerAt = null;
-    this.fall = { slip, taken, star, at: now };
-    // 틀린 까닭이 먼저다 — 미뤄 둔 말이 그 위를 덮지 않게
-    this.later = null;
-    buzz(BUZZ_SLIP);
-    const word = pick(SLIP_WORDS[slip], Math.random);
-    this.hud.say(word);
-  }
-
-  private finished(sky: Sky, view: View, stage: number, now: number) {
-    const { round, hud } = this;
-    this.fingerAt = null;
-    this.fall = null;
-    this.flash = { sky, view, at: now };
-    const goal = this.isGoalOn ? GOAL : null;
-    hud.setDone(round.done, goal);
-    if (isCleared(round)) return this.win(now);
-    const name = this.names[(round.done - 1) % this.names.length],
-      word = namedWord(name),
-      turn = turnWord(stage, round.stage);
-    hud.say(word);
-    this.later = turn ? { word: turn, at: now + TURN_WORD_MS } : null;
-  }
-
-  // 때가 된 말을 하고, 오래 헤맨 별자리는 길을 짚어 준다고 한 번 말하고, 손이 쉬는 틈에 다음 별자리를 지어 둔다
-  private attend(now: number) {
-    const { round, later } = this;
-    if (later && now >= later.at) {
-      this.later = null;
-      this.hud.say(later.word);
-    }
-    if (this.phase !== "play") return;
-    if (isGuiding(round, now) && this.guided !== round.sky) {
-      this.guided = round.sky;
-      this.later = null;
-      this.hud.say(GUIDE_WORD);
-    }
-    if (round.finger === null && now - round.openedAt >= PREPARE_MS) prepare(round);
-  }
-
-  // 깼다: 기록을 틀에 알리고(그 전에 지난 최고를 읽어 둔다) 끝 연출로
-  private win(now: number) {
-    const started = this.startedAt ?? now,
-      elapsed = now - started,
-      seconds = recordSeconds(elapsed),
-      before = this.host.best();
-    this.phase = "ending";
-    this.clearedAt = now;
-    this.endStep = 0;
-    this.endNote = farewell(seconds);
-    this.endTitle = recordText(seconds);
-    this.endExtra = recordLine(seconds, before) ?? "";
-    this.hud.frame.setClock(seconds);
-    this.hud.quiet();
-    this.host.onClear({ seconds });
-  }
-
-  // 급한 손은 끝 연출을 한 단계씩 넘긴다
-  private skip(now: number) {
-    const since = (now - this.clearedAt) / 1000;
-    if (since < SKIP_FROM) return;
-    if (this.endStep === 0) this.showEnding();
-    else this.finish();
-  }
-
-  private showEnding() {
-    if (this.endStep !== 0) return;
-    this.endStep = 1;
-    this.hud.frame.showEnding(this.endNote, this.endTitle, ENDING_FROM, this.endExtra);
-    this.hud.frame.after(SHOWN_SECONDS * 1000, () => this.finish());
-  }
-
+  // 깬 순간: 기록을 알린다
   private finish() {
-    if (this.endStep !== 1) return;
-    this.endStep = 2;
+    const started = this.startedAt ?? performance.now();
+    const elapsed = performance.now() - started;
+    this.startedAt = null;
+    const seconds = recordSeconds(elapsed);
+    this.hud.frame.setClock(seconds);
+    // 틀이 이번 기록을 적기 전에 그전까지의 내 최고를 읽어 둔다
+    const before = this.host.best();
+    this.host.onClear({ seconds });
+    this.record = { seconds, before };
+    this.wonFor = 0;
+    this.sounds.play("win");
+  }
+
+  private end() {
+    const wonFor = this.wonFor ?? 0;
+    if (!this.isEndingShown && wonFor > ENDING_AFTER) {
+      this.isEndingShown = true;
+      const { seconds, before } = this.record;
+      const note = farewell(seconds, this.round.slips),
+        title = recordText(seconds),
+        extra = recordLine(seconds, before) ?? "";
+      this.hud.quiet();
+      this.hud.frame.showEnding(note, title, ENDING_FROM, extra);
+    }
+    if (this.isFinished || wonFor < ENDING_AFTER + ENDING_SECONDS) return;
+    this.isFinished = true;
     this.host.onFinished();
   }
 
-  private readonly tick = () => {
-    if (this.stopped) return;
-    this.raf = requestAnimationFrame(this.tick);
-    const now = performance.now();
-    this.feed(now);
-    if (this.phase === "play" && this.startedAt !== null) {
-      const elapsed = (now - this.startedAt) / 1000;
-      this.hud.frame.setClock(elapsed);
-    }
-    if (this.phase === "ending" && now - this.clearedAt >= SHOW_AT * 1000) this.showEnding();
-    this.attend(now);
-    this.paint(now);
+  // 끝 연출 넘기기: 한 번 누르면 끝 화면으로, 한 번 더 누르면 박스로(단추를 누른 것은 넘기기가 아니다)
+  private readonly onTap = (event: PointerEvent) => {
+    const wonFor = this.wonFor;
+    const isButton = event.target instanceof Element && event.target.closest("button") !== null;
+    // 깬 적이 있는 사람만 넘길 수 있다(처음 깬 판은 다 본다)
+    if (wonFor === null || isButton || this.isFinished) return;
+    if (this.record.before === undefined || wonFor < SKIP_AFTER) return;
+    const next = this.isEndingShown ? ENDING_AFTER + ENDING_SECONDS : ENDING_AFTER;
+    this.wonFor = Math.max(wonFor, next);
   };
 
-  private paint(now: number) {
-    const { ctx, round, width, height } = this;
-    if (!ctx) return;
-    paintNight(ctx, width, height, this.dust);
-    const view = this.view(now),
-      opened = (now - round.openedAt) / NEXT_MS,
-      alpha = round.done === 0 ? 1 : Math.min(1, opened),
-      isLocked = now < round.lockedUntil,
-      ringed = isLocked ? [] : ringStars(round, now),
-      beat = (now % 1100) / 1100;
-    paintSky(ctx, view, round.sky, {
-      taken: round.taken,
-      trail: round.trail,
-      ringed: this.phase === "ending" ? [] : ringed,
-      beat,
-      alpha,
-      drop: 0,
-    });
-    this.paintFall(ctx, view, now);
-    this.paintFlash(ctx, now);
-    const here = round.trail[round.trail.length - 1];
-    if (round.finger !== null && this.fingerAt && here !== undefined) {
-      const from = toScreen(view, round.sky.stars[here]),
-        guide = guideLine(round, now);
-      if (guide !== null) {
-        const [a, b] = round.sky.lines[guide],
-          next = a === here ? b : a,
-          to = toScreen(view, round.sky.stars[next]);
-        paintGuide(ctx, from, to, beat);
-      }
-      paintRubber(ctx, from, this.fingerAt);
+  /* ---- 한 프레임 ---- */
+
+  private update(dt: number) {
+    const hero = this.hero;
+    if (!hero) return;
+    this.time += dt;
+    const { round, hud, fit } = this,
+      now = this.now();
+    this.react(tick(round, now));
+    if (this.wonFor !== null) {
+      this.wonFor += dt;
+      this.end();
     }
-    this.paintRipple(ctx, now);
-    if (this.phase === "ready" && round.finger === null) this.paintDemo(ctx, view, now);
-    if (this.phase === "ending") this.paintEnding(ctx, now);
+    if (this.isGoalOn && this.startedAt !== null) {
+      const seconds = (performance.now() - this.startedAt) / 1000;
+      hud.frame.setClock(seconds);
+    }
+    this.clapLeft -= dt;
+    this.happyLeft -= dt;
+    const wonFor = this.wonFor ?? 0,
+      isLying = wonFor > LIE_AFTER,
+      isHurt = isStunned(round, now);
+    this.stage.update(dt, isLying);
+    this.heavens.update({ round, now, dt, fit, finger: this.finger, isEnding: isLying });
+    this.roof.update(dt);
+    // 사람: 긋는 손가락을, 안 긋는 동안에는 이을 별을 짚는다
+    const pointed = this.pointedAt(now);
+    if (pointed) this.aimAt(pointed, hero);
+    const act: HeroAct = isLying
+      ? "sleep"
+      : this.clapLeft > 0
+        ? "clap"
+        : isHurt
+          ? "ouch"
+          : round.isHeld
+            ? "draw"
+            : "wait";
+    hero.update({ dt, act, aim: pointed ? this.aim : null });
+    // 고양이: 별똥별이 지나가는 동안 앞발을 휘젓는다
+    const flying = cometAt(round, now),
+      watched = flying ? toScreen(fit, flying) : pointed,
+      look = watched ? (watched.x / this.canvas.clientWidth) * 2 - 1 : 0;
+    const mood: CatAct = isLying
+      ? "sleep"
+      : isHurt
+        ? "flinch"
+        : this.happyLeft > 0
+          ? "happy"
+          : flying
+            ? "swat"
+            : "watch";
+    this.cat.update({ dt, act: mood, look });
+    this.showHints(now, isHurt);
   }
 
-  private paintRipple(ctx: CanvasRenderingContext2D, now: number) {
-    const { ripple } = this;
-    if (!ripple) return;
-    const along = (now - ripple.at) / RIPPLE_MS;
-    if (along >= 1) this.ripple = null;
-    else paintRipple(ctx, ripple.spot, along);
+  // 화면의 그 자리를 보는 눈길이 사람 바로 앞의 면과 만나는 곳 — 팔이 그리로 뻗는다
+  private aimAt(at: Point, hero: Hero) {
+    const { stage, aim } = this,
+      eye = stage.camera.position;
+    stage.toSky(at.x, at.y, aim);
+    stage.sky.localToWorld(aim);
+    const plane = hero.root.position.z - REACH_AHEAD,
+      along = (plane - eye.z) / (aim.z - eye.z);
+    aim.sub(eye).multiplyScalar(along).add(eye);
   }
 
-  // 틀렸다: 그었던 선이 옅어지며 떨어지고, 틀린 별에 큰 가위표가 뜬다. 막힌 것이면 못 그은 선이 깜빡인다
-  private paintFall(ctx: CanvasRenderingContext2D, view: View, now: number) {
-    const { fall, round } = this;
-    if (!fall) return;
-    const along = (now - fall.at) / SLIP_MS;
-    if (along >= 1) {
-      this.fall = null;
+  // 손끝이 짚을 화면의 자리: 긋는 손가락, 아니면 손끝이 걸린 별이나 첫 별
+  private pointedAt(now: number): Point | null {
+    const { round, fit } = this;
+    if (round.phase !== "draw") return null;
+    if (round.isHeld && this.finger) return this.finger;
+    const star = tipStar(round) ?? round.sky.path[0];
+    return toScreen(fit, starAt(round.sky, star, now));
+  }
+
+  // 긋는 법을 보여 주는 손 모양과, 못 잡는 동안의 고리
+  private showHints(now: number, isHurt: boolean) {
+    const { round, hud, fit } = this,
+      tip = tipStar(round),
+      target = targetStar(round);
+    const tipAt = tip === null ? null : toScreen(fit, starAt(round.sky, tip, now));
+    const left = (round.stunUntil - now) / this.stunTotal;
+    hud.showStun(isHurt ? tipAt : null, left);
+    // 아직 한 번도 안 그어 본 손에게, 그리고 한참 못 나아간 손에게
+    const isNew = round.done === 0 && round.reached < 2 && !round.isHeld,
+      isLost = needsHelp(round, now);
+    if (round.phase !== "draw" || isHurt || (!isNew && !isLost)) {
+      hud.showHand(null);
       return;
     }
-    const drop = REDUCED_MOTION ? 0 : along * along * 46;
-    paintSky(ctx, view, round.sky, {
-      taken: fall.taken,
-      trail: [],
-      ringed: [],
-      beat: 0,
-      alpha: 1 - along,
-      drop,
-    });
-    if (fall.slip === "stuck") paintLeft(ctx, view, round.sky, fall.taken, along);
-    if (fall.star === null) return;
-    const at = toScreen(view, round.sky.stars[fall.star]);
-    paintCross(ctx, at, along);
+    const from = tip ?? round.sky.path[0],
+      to = tip === null ? round.sky.path[1] : (target ?? from),
+      a = toScreen(fit, starAt(round.sky, from, now)),
+      b = toScreen(fit, starAt(round.sky, to, now));
+    const lap = (this.time % DEMO_SECONDS) / DEMO_SECONDS,
+      along = (lap - DEMO_PRESS) / (DEMO_DONE - DEMO_PRESS),
+      t = Math.min(1, Math.max(0, along)),
+      smooth = t * t * (3 - 2 * t);
+    hud.showHand(
+      { x: a.x + (b.x - a.x) * smooth, y: a.y + (b.y - a.y) * smooth },
+      lap > DEMO_PRESS,
+    );
   }
 
-  // 다 그렸다: 그 별자리가 환하게 퍼지며 사라진다
-  private paintFlash(ctx: CanvasRenderingContext2D, now: number) {
-    const { flash } = this;
-    if (!flash) return;
-    const along = (now - flash.at) / FLASH_MS;
-    if (along >= 1) {
-      this.flash = null;
-      return;
-    }
-    const grow = REDUCED_MOTION ? 1 : 1 + along * 0.22,
-      view = { ...flash.view, unit: flash.view.unit * grow },
-      trail = flash.sky.stars.map((_, star) => star);
-    paintSky(ctx, view, flash.sky, {
-      taken: flash.sky.lines.map(() => true),
-      trail,
-      ringed: [],
-      beat: 0,
-      alpha: 1 - along,
-      drop: 0,
-    });
-  }
-
-  // 시연: 손 모양이 첫 별을 누르고, 누른 채 끌어 첫 별자리를 실제 손짓대로 한 번에 긋는다(되풀이). 선 끝에 늘 손끝이 붙어 있다
-  private paintDemo(ctx: CanvasRenderingContext2D, view: View, now: number) {
-    const { sky } = this.round;
-    const turn = (now % DEMO_MS) / DEMO_MS,
-      span = DEMO_DONE - DEMO_PRESS,
-      raw = (turn - DEMO_PRESS) / span,
-      along = clamp(raw) * sky.lines.length,
-      line = Math.floor(along),
-      last = sky.lines.length - 1,
-      whole = Math.min(last, line),
-      part = along - whole;
-    // 별자리의 선은 지은 순서(한 번에 걸은 순서)로 놓여 있다 — 그 순서가 곧 그리는 길이다
-    const [a, b] = sky.lines[whole],
-      from = toScreen(view, sky.stars[a]),
-      to = toScreen(view, sky.stars[b]),
-      at = { x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part };
-    const taken = sky.lines.map((_, index) => index < whole),
-      fade = turn > DEMO_DONE ? 1 - (turn - DEMO_DONE) / (1 - DEMO_DONE) : 1,
-      pressed = turn / DEMO_PRESS,
-      press = clamp(pressed) * fade,
-      alpha = fade * 0.7;
-    paintSky(ctx, view, sky, { taken, trail: [], ringed: [], beat: 0, alpha, drop: 0 });
-    ctx.globalAlpha = fade;
-    if (raw > 0) paintRubber(ctx, from, at);
-    paintFinger(ctx, at, press, fade);
-  }
-
-  private paintEnding(ctx: CanvasRenderingContext2D, now: number) {
-    const since = (now - this.clearedAt) / 1000,
-      risen = (since - BED_AT) / BED_SECONDS,
-      rise = clamp(risen),
-      eased = 1 - (1 - rise) * (1 - rise),
-      streak = (since - STREAK_AT) / STREAK_SECONDS;
-    paintStreak(ctx, this.width, this.height, streak);
-    paintBed(ctx, this.width, this.height, eased);
+  // 읽기 창에 내주는 것
+  private snapshot(): Snapshot {
+    const { round, fit } = this,
+      now = this.now(),
+      { sky } = round,
+      lit = litStars(round),
+      target = targetStar(round),
+      tip = tipStar(round),
+      flying = cometAt(round, now);
+    return {
+      phase: this.wonFor === null ? round.phase : "cleared",
+      done: round.done,
+      goal: round.goal,
+      reached: round.reached,
+      steps: sky.path.length,
+      isHeld: round.isHeld,
+      stunMs: Math.max(0, round.stunUntil - now),
+      hit: HIT * fit.unit,
+      stars: sky.stars.map((_, i) => ({
+        ...toScreen(fit, starAt(sky, i, now)),
+        isLit: lit[i],
+        isNext: i === target,
+        isTip: i === tip,
+        isHidden: isHidden(sky, i, now),
+      })),
+      planes: sky.planes.map((plane) => toScreen(fit, planeAt(plane, now))),
+      clouds: sky.clouds.map((cloud) => ({
+        ...toScreen(fit, cloudAt(cloud, sky.arena, now)),
+        rx: cloud.rx * fit.unit,
+        ry: cloud.ry * fit.unit,
+      })),
+      comet: flying ? toScreen(fit, flying) : null,
+      seconds: this.startedAt === null ? null : (performance.now() - this.startedAt) / 1000,
+    };
   }
 }
 
 /* ─── 내부 ─────────────────────────── */
 
-// 틀리기 직전에 그어져 있던 선(이번 움직임으로 그은 것까지)
-function mark(before: boolean[], stroke: Stroke): boolean[] {
-  for (const line of stroke.lines) before[line] = true;
-  return before;
-}
-
-// 판이 바뀌는 자리의 한마디: 틀리면 처음부터가 될 때, 일방통행이 나올 때, 시작 별을 안 알려 주기 시작할 때, 하늘이 돌기 시작할 때
-function turnWord(from: number, to: number): string | null {
-  const was = STAGES[from],
-    next = STAGES[to];
-  if (was.isForgiving && !next.isForgiving) return THINK_WORD;
-  if (was.oneWay === 0 && next.oneWay > 0) return ONE_WAY_WORD;
-  if (was.isHinted && !next.isHinted) return NO_HINT_WORD;
-  if (was.spin === 0 && next.spin !== 0) return SPIN_WORD;
-  return null;
-}
-
-function clamp(value: number): number {
-  if (value < 0) return 0;
-  return value > 1 ? 1 : value;
-}
-
-function buzz(ms: number) {
-  if (REDUCED_MOTION || typeof navigator.vibrate !== "function") return;
-  navigator.vibrate(ms);
+function newSeed(): number {
+  return Math.floor(Math.random() * 0xffffffff);
 }

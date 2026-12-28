@@ -1,63 +1,75 @@
-import type { Point } from "./sky";
-import { REACH, SKY_RADIUS } from "./sky";
+// 하늘의 자리(별자리 단위)와 화면의 자리(px) 사이. 별자리 단위 1 은 긋는 자리의 짧은 변 —
+// 판정은 모두 이 단위로 해서, 화면이 크든 작든 별의 크기와 손가락의 여유가 같은 비율이다
 
-// 별자리 단위 ↔ 화면(px). 하늘이 돌면 별자리 전체가 화면 가운데를 축으로 돈다
+/** 한 점 */
+export interface Point {
+  x: number;
+  y: number;
+}
 
-/** 지금 별자리가 화면의 어디에 얼마나 크게, 얼마나 돌아가 있나 */
-export interface View {
-  /** 가운데(px) */
-  cx: number;
-  cy: number;
-  /** 별자리 단위 1 이 몇 px 인가 */
+/** 긋는 자리의 크기(별자리 단위). 왼쪽 위가 (0, 0), y 는 아래로 */
+export interface Arena {
+  w: number;
+  h: number;
+}
+
+/** 긋는 자리가 화면의 어디에 얼마나 크게 놓이나 */
+export interface Fit {
+  arena: Arena;
+  /** 별자리 단위 1 의 길이(px) */
   unit: number;
-  /** 돌아간 각(라디안) */
-  angle: number;
+  left: number;
+  top: number;
 }
 
-/** 위(시계·나가기)와 아래(안내 한 줄)에 비워 두는 높이(px). 낮은 화면(눕힌 폰)은 덜 비운다 */
-const TOP = 72,
-  BOTTOM = 112,
-  LOW_TOP = 60,
-  LOW_BOTTOM = 12;
-/** 이보다 낮으면 낮은 화면 */
-const LOW_HEIGHT = 520;
-/** 옆으로 비워 두는 너비(px) */
-const SIDE = 14;
+/** 긋는 자리가 화면에서 차지하는 띠: 위는 HUD 아래부터, 아래는 앉은 사람의 머리 위까지(엄지가 닿는 가운데~아래) */
+const TOP_RATIO = 0.14,
+  TOP_MIN = 76,
+  BOTTOM_RATIO = 0.7,
+  SIDE_RATIO = 0.08;
+/** 긋는 자리는 짧은 변의 이 배까지만 길어진다 — 눕힌 폰에서 별이 양 끝으로 흩어지지 않게 */
+const LONGEST = { w: 1.8, h: 1.3 };
 
-/** 화면 크기에 맞춰 별자리가 놓일 자리(돌지 않은 채) */
-export function fitView(width: number, height: number): View {
-  const isLow = height < LOW_HEIGHT,
-    top = isLow ? LOW_TOP : TOP,
-    bottom = isLow ? LOW_BOTTOM : BOTTOM;
-  const room = height - top - bottom,
-    half = width / 2 - SIDE,
-    tall = room / 2,
-    radius = Math.min(half, tall);
-  // 가장 바깥 별도 손가락 닿는 원까지 화면에 든다
-  const unit = radius / (SKY_RADIUS + REACH / 2);
-  return { cx: width / 2, cy: top + room / 2, unit, angle: 0 };
+/** 세로 화면의 본보기 자리(390×844 에서 나오는 값) — 판정 테스트와 손 모형이 쓴다 */
+export const PHONE_ARENA: Arena = { w: 1, h: 1.3 };
+
+/** 화면 크기에 맞춰 긋는 자리를 잡는다 */
+export function fitSky(width: number, height: number): Fit {
+  const side = width * SIDE_RATIO,
+    top = Math.max(TOP_MIN, height * TOP_RATIO),
+    bottom = height * BOTTOM_RATIO;
+  const roomW = Math.max(1, width - side * 2),
+    roomH = Math.max(1, bottom - top);
+  const unit = Math.min(roomW, roomH);
+  const w = Math.min(roomW / unit, LONGEST.w),
+    h = Math.min(roomH / unit, LONGEST.h);
+  const spareW = roomW - w * unit,
+    spareH = roomH - h * unit;
+  return { arena: { w, h }, unit, left: side + spareW / 2, top: top + spareH / 2 };
 }
 
-/** 하늘이 돈 각(라디안): 도/초 × 별자리가 뜬 뒤 흐른 ms */
-export function skyAngle(spin: number, sinceMs: number): number {
-  return (spin * Math.PI * sinceMs) / 180000;
+/** 하늘의 자리 → 화면의 자리(px) */
+export function toScreen(fit: Fit, at: Point): Point {
+  return { x: fit.left + at.x * fit.unit, y: fit.top + at.y * fit.unit };
 }
 
-/** 화면의 점 → 별자리 단위 */
-export function toSky(view: View, x: number, y: number): Point {
-  const dx = (x - view.cx) / view.unit,
-    dy = (y - view.cy) / view.unit,
-    cos = Math.cos(-view.angle),
-    sin = Math.sin(-view.angle);
-  return { x: dx * cos - dy * sin, y: dx * sin + dy * cos };
+/** 화면의 자리(px) → 하늘의 자리 */
+export function toSky(fit: Fit, x: number, y: number): Point {
+  return { x: (x - fit.left) / fit.unit, y: (y - fit.top) / fit.unit };
 }
 
-/** 별자리 단위 → 화면의 점 */
-export function toScreen(view: View, point: Point): Point {
-  const cos = Math.cos(view.angle),
-    sin = Math.sin(view.angle);
-  return {
-    x: view.cx + (point.x * cos - point.y * sin) * view.unit,
-    y: view.cy + (point.x * sin + point.y * cos) * view.unit,
-  };
+/** 두 점 사이의 거리 */
+export function gap(a: Point, b: Point): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+/** 점에서 선분까지의 거리 */
+export function gapToLine(at: Point, from: Point, to: Point): number {
+  const dx = to.x - from.x,
+    dy = to.y - from.y,
+    length = dx * dx + dy * dy;
+  if (length === 0) return gap(at, from);
+  const along = ((at.x - from.x) * dx + (at.y - from.y) * dy) / length,
+    t = Math.min(1, Math.max(0, along));
+  return Math.hypot(at.x - from.x - dx * t, at.y - from.y - dy * t);
 }

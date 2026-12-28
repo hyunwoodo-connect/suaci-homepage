@@ -1,322 +1,220 @@
-import type { Line } from "./graph";
-import { chances, isOneStroke, lineKey, oddStars } from "./graph";
 import type { Rng } from "./rng";
-import { pick, seeded } from "./rng";
+import type { Shape } from "./shapes";
+import { SHAPES } from "./shapes";
+import type { Arena, Point } from "./view";
+import { gapToLine } from "./view";
 
-// 별자리 하나를 짓는다. 실제 별자리를 옮기지 않고, 모눈 위를 '한 번에 걸어서' 만든다 — 걸어서 만든 모양은 늘 한 번에 그려진다.
-// 판마다 선의 수·별의 수·홀수 별의 수·운(luck)이 같은 틀 안에 들게 해서 어떤 판이 유독 쉽지 않게 한다
+// 한 별자리가 뜬 하늘: 별의 자리와 긋는 순서, 그리고 방해 — 지나가는 비행기 불빛, 별을 가리는 구름, 살살 흐르는 별.
+// 무엇이 언제 나오는지(굴곡)는 STAGES 가 정한다. 모든 자리는 '지금'을 넣으면 나오는 식이라 판정과 그림이 같은 값을 본다
 
-/** 하늘의 한 점(별자리 단위 — 화면에서는 Game 이 px 로 바꾼다) */
-export interface Point {
-  x: number;
-  y: number;
+/** 굴곡 한 단: 벌이 있나(없으면 엉뚱한 별을 건드려도, 손을 떼도 괜찮다) · 비행기 · 구름 · 별이 흐르는 폭 · 별똥별이 오나 */
+export interface Stage {
+  isFree: boolean;
+  planes: number;
+  clouds: number;
+  drift: number;
+  hasComets: boolean;
 }
 
-/** 별자리 하나 */
-export interface Sky {
-  stars: readonly Point[];
-  lines: readonly Line[];
-  /** 선마다 일방통행인가 — 참이면 그 선은 앞 별에서 뒤 별로만 간다 */
-  oneWay: readonly boolean[];
-  /** 첫 손을 댈 수 있는 별 */
-  starts: readonly number[];
-}
-
-/** 몇 번째 별자리가 어떤 모양이어야 하나 */
-export interface StageSpec {
-  /** 선의 수 */
-  lines: number;
-  /** 별의 수 */
-  stars: number;
-  /** 홀수 별의 수: 0 이면 어디서 시작해도 되고, 2 면 그 둘 중 하나에서 시작해야 한다 */
-  odd: 0 | 2;
-  /** 일방통행 선의 수 */
-  oneWay: number;
-  /** 배우는 별자리인가 — 손을 떼도 그은 선이 남고, 틀릴 일이 없다 */
-  isForgiving: boolean;
-  /** 시작할 별을 처음부터 알려 주나 */
-  isHinted: boolean;
-  /** 하늘이 도는 빠르기(도/초, 음수는 반대쪽) */
-  spin: number;
-  /** 운의 범위: 아무렇게나 그어 끝까지 갈 확률이 이 안에 든다 */
-  luck: readonly [number, number];
-}
-
-/**
- * 한 판의 여덟 별자리. 굴곡: 1·2 는 배우는 별자리(틀릴 일이 없다), 3 부터 막히면 처음부터,
- * 4 부터 일방통행 선이 나오고, 5 부터 시작 별을 스스로 찾고, 7·8 은 하늘이 돈다.
- * 운은 5 부터 0.25 아래 — 갈림길을 아무렇게나 고르면 넷에 셋은 막힌다(모눈 걷기만으로는 0.4 아래가 안 나와 일방통행을 넣었다)
- */
-export const STAGES: readonly StageSpec[] = [
-  {
-    lines: 3,
-    stars: 3,
-    odd: 0,
-    oneWay: 0,
-    isForgiving: true,
-    isHinted: true,
-    spin: 0,
-    luck: [1, 1],
-  },
-  {
-    lines: 5,
-    stars: 4,
-    odd: 2,
-    oneWay: 0,
-    isForgiving: true,
-    isHinted: true,
-    spin: 0,
-    luck: [1, 1],
-  },
-  {
-    lines: 8,
-    stars: 6,
-    odd: 2,
-    oneWay: 0,
-    isForgiving: false,
-    isHinted: true,
-    spin: 0,
-    luck: [0.5, 0.68],
-  },
-  {
-    lines: 9,
-    stars: 7,
-    odd: 2,
-    oneWay: 1,
-    isForgiving: false,
-    isHinted: true,
-    spin: 0,
-    luck: [0.28, 0.45],
-  },
-  {
-    lines: 9,
-    stars: 7,
-    odd: 2,
-    oneWay: 2,
-    isForgiving: false,
-    isHinted: false,
-    spin: 0,
-    luck: [0.12, 0.25],
-  },
-  {
-    lines: 10,
-    stars: 7,
-    odd: 2,
-    oneWay: 3,
-    isForgiving: false,
-    isHinted: false,
-    spin: 0,
-    luck: [0.1, 0.2],
-  },
-  {
-    lines: 10,
-    stars: 7,
-    odd: 2,
-    oneWay: 4,
-    isForgiving: false,
-    isHinted: false,
-    spin: 8,
-    luck: [0.08, 0.2],
-  },
-  {
-    lines: 11,
-    stars: 8,
-    odd: 2,
-    oneWay: 4,
-    isForgiving: false,
-    isHinted: false,
-    spin: -11,
-    luck: [0.08, 0.18],
-  },
+/** 여덟 별자리의 굴곡: 배우는 둘 → 값을 치른다 → 비행기 → 구름 → 흐르는 별 → 다 같이 */
+export const STAGES: readonly Stage[] = [
+  { isFree: true, planes: 0, clouds: 0, drift: 0, hasComets: false },
+  { isFree: true, planes: 0, clouds: 0, drift: 0, hasComets: false },
+  { isFree: false, planes: 0, clouds: 0, drift: 0, hasComets: true },
+  { isFree: false, planes: 1, clouds: 0, drift: 0, hasComets: true },
+  { isFree: false, planes: 1, clouds: 1, drift: 0, hasComets: true },
+  { isFree: false, planes: 2, clouds: 0, drift: 0.03, hasComets: true },
+  { isFree: false, planes: 2, clouds: 1, drift: 0.03, hasComets: true },
+  { isFree: false, planes: 3, clouds: 2, drift: 0.03, hasComets: true },
 ];
 
-/** 손가락이 별에 닿았다고 치는 거리(별자리 단위) */
-export const REACH = 0.3;
-/** 선이 없는 별을 '건드렸다'고 치는 거리 — REACH 보다 좁다(스친 것은 봐주고 밟은 것만 잡는다) */
-export const CORE = 0.18;
-/** 별자리가 차지하는 원의 반지름(별자리 단위) — 화면은 이 원이 들어가게 잡는다. 도는 하늘도 이 원 안에서 돈다 */
-export const SKY_RADIUS = 2.1;
-
-/** 모눈의 칸 수(가로·세로) */
-const GRID = 4;
-/** 모눈에서 별이 흐트러지는 정도(칸) */
-const JITTER = 0.14;
-/** 선 하나의 가장 긴 길이(칸) */
-const MAX_LENGTH = 2.4;
-/** 선과, 그 선에 닿지 않은 별 사이에 둘 틈(칸) — 선을 따라가다 엉뚱한 별을 건드리지 않게 */
-const CLEARANCE = 0.46;
-/** 한 별에서 나가는 두 선 사이의 가장 좁은 각(라디안) — 겹쳐 보이지 않게 */
-const MIN_ANGLE = 0.42;
-/** 작은 별자리는 이만큼까지 키운다 */
-const MAX_ZOOM = 1.7;
-/** 한 별자리를 지어 보는 횟수 — 넘으면 늘 지어지는 씨앗(SAFE_SEED)으로 짓는다 */
-const TRIES = 6000;
-/** 어느 틀이든 TRIES 안에 지어지는 씨앗(sky.test 가 지킨다) */
-const SAFE_SEED = 7;
-
-/** 틀에 맞는 별자리를 하나 짓는다 */
-export function drawSky(spec: StageSpec, rng: Rng): Sky {
-  const safe = seeded(SAFE_SEED),
-    made = attempt(spec, rng) ?? attempt(spec, safe);
-  if (!made) throw new Error("star-line: 별자리를 짓지 못했다");
-  return made;
+/** 지나가는 비행기 불빛: from 에서 to 로 period(ms) 마다 한 번 건너간다 */
+export interface Plane {
+  from: Point;
+  to: Point;
+  period: number;
+  offset: number;
 }
 
-/** 틀에 맞는 별자리인가(테스트와 짓는 쪽이 같은 자로 잰다) */
-export function fits(sky: Sky, spec: StageSpec): boolean {
-  const { stars, lines, oneWay } = sky;
-  if (stars.length !== spec.stars || lines.length !== spec.lines) return false;
-  if (oneWay.filter(Boolean).length !== spec.oneWay) return false;
-  if (oddStars(stars.length, lines).length !== spec.odd) return false;
-  if (!isOneStroke(stars.length, lines, oneWay)) return false;
-  const chance = skyLuck(sky),
-    [low, high] = spec.luck;
-  return chance >= low - 1e-9 && chance <= high + 1e-9;
+/** 흘러가는 구름: 높이 y 에서 옆으로. rx·ry 는 반지름, dir 은 가는 쪽(1 = 오른쪽) */
+export interface Cloud {
+  y: number;
+  rx: number;
+  ry: number;
+  period: number;
+  offset: number;
+  dir: 1 | -1;
 }
 
-/** 이 별자리의 운: 맞는 별에서 시작해 갈 수 있는 선을 아무거나 골라 끝까지 갈 확률 */
-export function skyLuck(sky: Sky): number {
-  const open = chances(sky.stars.length, sky.lines, sky.oneWay).filter((chance) => chance > 0);
-  if (open.length === 0) return 0;
-  return open.reduce((acc, chance) => acc + chance, 0) / open.length;
+/** 별자리 하나가 뜬 하늘 */
+export interface Sky {
+  shape: Shape;
+  stage: Stage;
+  /** 별이 쉬는 자리(별자리 단위) — 흐르는 별은 이 둘레를 돈다 */
+  stars: Point[];
+  /** 별마다 흐르는 박자의 어긋남(라디안) */
+  phases: number[];
+  path: readonly number[];
+  planes: Plane[];
+  clouds: Cloud[];
+  arena: Arena;
 }
 
-/** 점 p 에서 선분 a–b 까지의 거리 */
-export function distanceToSegment(p: Point, a: Point, b: Point): number {
-  const t = nearestAlong(p, a, b),
-    x = a.x + (b.x - a.x) * t,
-    y = a.y + (b.y - a.y) * t,
-    dx = p.x - x,
-    dy = p.y - y;
-  return Math.hypot(dx, dy);
+/** 별자리가 긋는 자리에서 차지하는 비율, 살짝 돌리는 폭(라디안) */
+const FILL = 0.84,
+  TURN = 0.1;
+/** 네모는 짧은 변의 이 배까지만 늘인다 — 모양이 찌그러져 못 알아보지 않게 */
+const STRETCH = 1.2;
+/** 별이 흐르는 빠르기(라디안/ms) */
+const DRIFT_RATE = 0.0012;
+/** 비행기: 빠르기(단위/ms) · 긋는 자리 밖으로 나가 있는 거리 · 별에서 이만큼은 떨어져 난다 */
+const PLANE_SPEED = 0.00017,
+  PLANE_OUTSIDE = 0.18,
+  PLANE_CLEAR = 0.12;
+/** 구름: 빠르기(단위/ms) · 반지름 */
+const CLOUD_SPEED = 0.00008,
+  CLOUD_RX = 0.24,
+  CLOUD_RY = 0.12;
+/** 구름의 테두리는 성겨서, 가운데 이만큼(반지름의 비율) 안에 든 별만 가려진 것으로 친다 */
+const CLOUD_CORE = 0.8;
+
+/** 굴곡에서 index 번째(0 부터) 별자리의 단. 여덟을 넘으면(계속 놀 때) 뒤쪽 셋을 돈다 */
+export function stageAt(index: number): Stage {
+  if (index < STAGES.length) return STAGES[index];
+  const loop = 3,
+    back = (index - STAGES.length) % loop;
+  return STAGES[STAGES.length - loop + back];
+}
+
+/** 한 판에 그릴 별자리의 순서: 배우는 둘, 가운데에서 셋, 뒤쪽 셋(그 안에서는 섞는다) */
+export function lineUp(rng: Rng): Shape[] {
+  const tier = (level: number) => SHAPES.filter((shape) => shape.tier === level);
+  const easy = shuffle(tier(0), rng),
+    middle = shuffle(tier(1), rng),
+    hard = shuffle(tier(2), rng);
+  return [...easy.slice(0, 2), ...middle.slice(0, 3), ...hard.slice(0, 3)];
+}
+
+/** 계속 놀 때의 다음 별자리: 배우는 것만 빼고 아무거나 */
+export function anyShape(rng: Rng): Shape {
+  const pool = SHAPES.filter((shape) => shape.tier > 0),
+    scaled = rng() * pool.length,
+    index = Math.floor(scaled);
+  return pool[index];
+}
+
+/** 별자리를 하늘에 띄운다: 좌우를 뒤집거나 살짝 돌려 판마다 다르게, 그 단의 방해를 얹는다 */
+export function buildSky(shape: Shape, stage: Stage, arena: Arena, rng: Rng): Sky {
+  const isFlipped = rng() < 0.5,
+    turn = (rng() * 2 - 1) * TURN;
+  const stars = shape.points.map((point) => place(point, arena, isFlipped, turn));
+  const phases = stars.map(() => rng() * Math.PI * 2);
+  const sky: Sky = { shape, stage, stars, phases, path: shape.path, planes: [], clouds: [], arena };
+  for (let i = 0; i < stage.planes; i += 1) {
+    const plane = routePlane(sky, rng);
+    if (plane) sky.planes.push(plane);
+  }
+  for (let i = 0; i < stage.clouds; i += 1) sky.clouds.push(floatCloud(sky, i, rng));
+  return sky;
+}
+
+/** 지금 별 하나의 자리 */
+export function starAt(sky: Sky, index: number, now: number): Point {
+  const base = sky.stars[index],
+    amp = sky.stage.drift;
+  if (amp === 0) return base;
+  const angle = now * DRIFT_RATE + sky.phases[index];
+  return { x: base.x + Math.cos(angle) * amp, y: base.y + Math.sin(angle) * amp };
+}
+
+/** 지금 비행기의 자리 */
+export function planeAt(plane: Plane, now: number): Point {
+  const along = ((now + plane.offset) % plane.period) / plane.period,
+    { from, to } = plane;
+  return { x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along };
+}
+
+/** 지금 구름의 가운데 */
+export function cloudAt(cloud: Cloud, arena: Arena, now: number): Point {
+  const along = ((now + cloud.offset) % cloud.period) / cloud.period,
+    span = arena.w + cloud.rx * 2,
+    run = cloud.dir > 0 ? along : 1 - along;
+  return { x: -cloud.rx + span * run, y: cloud.y };
+}
+
+/** 지금 그 별이 구름에 가려 있나(가려도 이을 수는 있다 — 어디 있었는지 기억하는 손이 빠르다) */
+export function isHidden(sky: Sky, index: number, now: number): boolean {
+  const star = starAt(sky, index, now);
+  return sky.clouds.some((cloud) => {
+    const center = cloudAt(cloud, sky.arena, now),
+      dx = (star.x - center.x) / (cloud.rx * CLOUD_CORE),
+      dy = (star.y - center.y) / (cloud.ry * CLOUD_CORE);
+    return dx * dx + dy * dy < 1;
+  });
 }
 
 /* ─── 내부 ─────────────────────────── */
 
-function attempt(spec: StageSpec, rng: Rng): Sky | null {
-  for (let i = 0; i < TRIES; i += 1) {
-    const walked = walk(spec, rng);
-    if (!walked) continue;
-    // 싼 것부터 거른다: 보기에 헷갈리는 모양과 홀수 별의 수를 먼저 보고, 운은 남은 것만 잰다
-    const stars = frame(walked.points),
-      { lines } = walked;
-    if (!isTidy(stars, lines) || oddStars(stars.length, lines).length !== spec.odd) continue;
-    const oneWay = pickOneWay(spec, rng),
-      open = chances(stars.length, lines, oneWay),
-      starts = open.flatMap((chance, star) => (chance > 0 ? [star] : [])),
-      sky = { stars, lines, oneWay, starts };
-    if (fits(sky, spec)) return sky;
+function shuffle<T>(list: readonly T[], rng: Rng): T[] {
+  const mixed = [...list];
+  for (let i = mixed.length - 1; i > 0; i -= 1) {
+    const scaled = rng() * (i + 1),
+      j = Math.floor(scaled);
+    [mixed[i], mixed[j]] = [mixed[j], mixed[i]];
+  }
+  return mixed;
+}
+
+// 네모 안의 점을 긋는 자리의 한가운데에 놓는다
+function place(point: Point, arena: Arena, isFlipped: boolean, turn: number): Point {
+  const longW = arena.h * STRETCH,
+    longH = arena.w * STRETCH,
+    boxW = Math.min(arena.w, longW) * FILL,
+    boxH = Math.min(arena.h, longH) * FILL;
+  const side = isFlipped ? 1 - point.x : point.x,
+    x = (side - 0.5) * boxW,
+    y = (point.y - 0.5) * boxH;
+  const cos = Math.cos(turn),
+    sin = Math.sin(turn);
+  return { x: arena.w / 2 + x * cos - y * sin, y: arena.h / 2 + x * sin + y * cos };
+}
+
+// 비행기의 길: 긋는 자리를 가로지르되 어느 별에서도 떨어져 난다(별 위에 앉으면 이을 수가 없다). 못 찾으면 안 띄운다
+function routePlane(sky: Sky, rng: Rng): Plane | null {
+  const { stars } = sky,
+    clear = PLANE_CLEAR + sky.stage.drift;
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const from = edgePoint(sky.arena, rng),
+      to = edgePoint(sky.arena, rng),
+      length = Math.hypot(to.x - from.x, to.y - from.y);
+    // 한 귀퉁이만 스치고 나가는 길은 방해가 못 된다
+    if (length < sky.arena.w) continue;
+    if (stars.some((star) => gapToLine(star, from, to) < clear)) continue;
+    const period = length / PLANE_SPEED;
+    return { from, to, period, offset: rng() * period };
   }
   return null;
 }
 
-// 모눈의 점 위를 선의 수만큼 걷는다. 지나간 선은 다시 안 밟는다
-function walk(spec: StageSpec, rng: Rng): { points: Point[]; lines: Line[] } | null {
-  const grid = scatter(rng);
-  const first = pick(grid, rng);
-  const points = [first],
-    lines: Line[] = [],
-    used = new Set<string>();
-  let at = 0;
-  for (let step = 0; step < spec.lines; step += 1) {
-    const left = spec.lines - step,
-      missing = spec.stars - points.length;
-    // 남은 걸음보다 모자란 별이 많으면 못 채운다
-    if (missing > left) return null;
-    const isNewOnly = missing === left;
-    const here = points[at];
-    const options = grid.filter((spot) => {
-      const index = points.indexOf(spot);
-      const isNew = index === -1;
-      if (isNew ? missing === 0 : isNewOnly || index === at) return false;
-      const key = lineKey(at, index);
-      if (!isNew && used.has(key)) return false;
-      const dx = spot.x - here.x,
-        dy = spot.y - here.y;
-      return Math.hypot(dx, dy) <= MAX_LENGTH;
-    });
-    if (options.length === 0) return null;
-    const next = pick(options, rng);
-    let index = points.indexOf(next);
-    if (index === -1) index = points.push(next) - 1;
-    const key = lineKey(at, index);
-    used.add(key);
-    lines.push([at, index]);
-    at = index;
-  }
-  return { points, lines };
+// 긋는 자리를 조금 벗어난 테두리 위의 한 점
+function edgePoint(arena: Arena, rng: Rng): Point {
+  const side = Math.floor(rng() * 4),
+    along = rng(),
+    x = -PLANE_OUTSIDE + (arena.w + PLANE_OUTSIDE * 2) * along,
+    y = -PLANE_OUTSIDE + (arena.h + PLANE_OUTSIDE * 2) * along;
+  if (side === 0) return { x, y: -PLANE_OUTSIDE };
+  if (side === 1) return { x, y: arena.h + PLANE_OUTSIDE };
+  if (side === 2) return { x: -PLANE_OUTSIDE, y };
+  return { x: arena.w + PLANE_OUTSIDE, y };
 }
 
-// 걸은 방향 그대로 일방통행을 건다 — 걸은 길이 곧 답이라 늘 그려진다
-function pickOneWay(spec: StageSpec, rng: Rng): boolean[] {
-  const oneWay = new Array<boolean>(spec.lines).fill(false);
-  for (let left = spec.oneWay; left > 0;) {
-    const scaled = rng() * spec.lines,
-      index = Math.floor(scaled);
-    if (oneWay[index]) continue;
-    oneWay[index] = true;
-    left -= 1;
-  }
-  return oneWay;
-}
-
-function scatter(rng: Rng): Point[] {
-  const spots: Point[] = [];
-  for (let row = 0; row < GRID; row += 1)
-    for (let column = 0; column < GRID; column += 1) {
-      const dx = (rng() * 2 - 1) * JITTER,
-        dy = (rng() * 2 - 1) * JITTER;
-      const spot = { x: column + dx, y: row + dy };
-      spots.push(spot);
-    }
-  return spots;
-}
-
-// 가운데로 옮기고, 작으면 키운다(가운데에서 가장 먼 별이 SKY_RADIUS 를 넘지 않게)
-function frame(points: readonly Point[]): Point[] {
-  const xs = points.map((p) => p.x),
-    ys = points.map((p) => p.y);
-  const midX = (Math.min(...xs) + Math.max(...xs)) / 2,
-    midY = (Math.min(...ys) + Math.max(...ys)) / 2;
-  const farthest = Math.max(...points.map((p) => Math.hypot(p.x - midX, p.y - midY)));
-  const fit = SKY_RADIUS / farthest,
-    zoom = Math.min(MAX_ZOOM, fit);
-  return points.map((p) => ({ x: (p.x - midX) * zoom, y: (p.y - midY) * zoom }));
-}
-
-// 보기에 헷갈리지 않나: 선이 남의 별을 스치지 않고, 한 별에서 나가는 선끼리 너무 붙지 않는다
-function isTidy(stars: readonly Point[], lines: readonly Line[]): boolean {
-  for (const [a, b] of lines) {
-    const isGrazing = stars.some((star, index) => {
-      if (index === a || index === b) return false;
-      return distanceToSegment(star, stars[a], stars[b]) < CLEARANCE;
-    });
-    if (isGrazing) return false;
-  }
-  return stars.every((star, index) => {
-    const angles = lines
-      .filter(([a, b]) => a === index || b === index)
-      .map(([a, b]) => {
-        const other = stars[a === index ? b : a];
-        const dy = other.y - star.y,
-          dx = other.x - star.x;
-        return Math.atan2(dy, dx);
-      })
-      .sort((p, q) => p - q);
-    return angles.every((angle, k) => {
-      const next = angles[(k + 1) % angles.length];
-      const gap = k + 1 < angles.length ? next - angle : next + Math.PI * 2 - angle;
-      return angles.length < 2 || gap >= MIN_ANGLE;
-    });
-  });
-}
-
-function nearestAlong(p: Point, a: Point, b: Point): number {
-  const dx = b.x - a.x,
-    dy = b.y - a.y,
-    lengthSq = dx * dx + dy * dy;
-  if (lengthSq === 0) return 0;
-  const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSq;
-  if (t < 0) return 0;
-  return t > 1 ? 1 : t;
+// 구름 하나: 별이 있는 높이를 지나가게 띄운다(둘이면 위아래로 나눠서)
+function floatCloud(sky: Sky, index: number, rng: Rng): Cloud {
+  const { arena } = sky,
+    band = arena.h / 2,
+    y = arena.h * 0.18 + band * index + rng() * band * 0.5,
+    span = arena.w + CLOUD_RX * 2,
+    period = span / CLOUD_SPEED;
+  const dir = rng() < 0.5 ? 1 : -1;
+  return { y, rx: CLOUD_RX, ry: CLOUD_RY, period, offset: rng() * period, dir };
 }

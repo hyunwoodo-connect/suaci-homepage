@@ -1,69 +1,71 @@
 import type { Rng } from "./rng";
+import { pick } from "./rng";
 import type { Slip } from "./round";
 
-// 게임이 하는 말. 옥상에 같이 올라간 친구가 옆에서 하는 말투로, 그 순간에 붙은 짧은 말만
+// 게임이 하는 말. 옥상 돗자리에 같이 누운 친구가 옆에서 하는 말투로, 그 순간에 붙은 짧은 말만
 
 /** 시작 전 안내 한 줄 */
-export const TIP = "손 떼지 말고 한 번에 이어 봐";
+export const TIP = "숨 쉬는 별부터, 손 떼지 말고 이어 봐";
 
-/** 틀렸을 때 */
-export const SLIP_WORDS: Readonly<Record<Slip, readonly string[]>> = {
-  stuck: ["아 막혔다", "어 갈 데가 없네", "여기 막다른 길이네"],
-  astray: ["거긴 선 없어", "선 따라가야지"],
-  against: ["거긴 일방통행이야", "화살표 반대로는 못 가"],
-  dropped: ["어 손 뗐다", "떼면 처음부터야"],
+/** 손을 놓쳤을 때 */
+const SLIP_WORDS: Readonly<Record<Slip, readonly string[]>> = {
+  star: ["그 별은 아직이야", "어 순서가 아니야", "숨 쉬는 별로 가야지"],
+  plane: ["그건 비행기야", "아 비행기 불빛이었네", "깜빡이는 건 비행기야"],
 };
 
-/** 알려 준 별이 아닌 데를 눌렀을 때 */
-export const REFUSED_WORD = "반짝이는 별부터";
-/** 배우는 별자리에서 긋다 손을 뗐을 때 */
-export const RESUME_WORD = "괜찮아, 거기서 이어 그어";
-/** 배우는 별자리가 끝나고, 틀리면 처음부터인 별자리가 떴을 때 */
-export const THINK_WORD = "이제 막히면 처음부터야";
-/** 일방통행 선이 처음 나올 때 */
-export const ONE_WAY_WORD = "화살표 선은 그쪽으로만 가";
-/** 오래 헤매서 길을 짚어 줄 때 */
-export const GUIDE_WORD = "같이 가자, 밝은 선 따라와";
-/** 시작 별을 더는 안 알려 주는 별자리가 떴을 때 */
-export const NO_HINT_WORD = "이제 어디서 시작할지는 네가 찾아";
-/** 하늘이 돌기 시작할 때 */
-export const SPIN_WORD = "밤이 깊어서 하늘이 돈다";
+/** 긋다가 손을 뗐을 때(한 줄이 풀린다) */
+export const DROP_WORD = "손 떼면 한 줄 풀려";
+/** 배우는 별자리에서 손을 뗐을 때 */
+export const RESUME_WORD = "괜찮아, 손끝 별에서 이어 그어";
+/** 배우는 별자리에서 엉뚱한 별을 건드렸을 때 */
+export const NUDGE_WORD = "숨 쉬는 별로 가 봐";
+/** 첫 별이 아닌 데를 눌렀을 때, 손끝 별이 아닌 데를 눌렀을 때 */
+export const FIRST_WORD = "숨 쉬는 별부터 눌러",
+  TIP_WORD = "손끝이 걸린 별을 다시 잡아";
+/** 굴곡이 바뀔 때: 벌이 생긴다 · 비행기 · 구름 · 흐르는 별 */
+export const COST_WORD = "이제 엉뚱한 별 건드리면 한 줄 풀려",
+  PLANE_WORD = "깜빡이는 건 비행기야. 피해 가",
+  CLOUD_WORD = "구름 뒤에도 별은 있어",
+  DRIFT_WORD = "밤이 깊어서 별이 흐른다";
+/** 별똥별을 잡았을 때 */
+export const COMET_WORD = "별똥별! 한 줄 공짜";
+/** 연달아 이어 별이 밝아졌을 때 */
+export const BRIGHT_WORD = "쭉쭉 간다, 별이 밝아졌어";
 
-/** 다 그린 별자리에 붙이는 이름(진짜 별자리가 아니라 오늘 하루에서 온 것) */
-const NAMES: readonly string[] = [
-  "치킨자리",
-  "칼퇴자리",
-  "늦잠자리",
-  "월급자리",
-  "이불자리",
-  "라면자리",
-  "주말자리",
-  "연차자리",
-  "떡볶이자리",
-  "낮잠자리",
-  "택배자리",
-  "맥주자리",
-];
-
-/** 한 판에 쓸 별자리 이름을 섞어서 낸다(한 판 안에서는 안 겹친다) */
-export function shuffleNames(rng: Rng): string[] {
-  const names = [...NAMES];
-  for (let i = names.length - 1; i > 0; i -= 1) {
-    const scaled = rng() * (i + 1),
-      j = Math.floor(scaled);
-    [names[i], names[j]] = [names[j], names[i]];
-  }
-  return names;
+/** 손을 놓쳤을 때의 한마디 */
+export function slipWord(why: Slip, rng: Rng): string {
+  return pick(SLIP_WORDS[why], rng);
 }
 
 /** 별자리를 다 그렸을 때의 한마디 */
-export function namedWord(name: string): string {
-  return `${name} 떴다`;
+export function namedWord(name: string, isClean: boolean): string {
+  return isClean ? `한 번에! ${name} 떴다` : `${name} 떴다`;
 }
 
-/** 끝 화면의 한 줄(기록에 따라) */
-export function farewell(seconds: number): string {
-  if (seconds < 60) return "별자리 박사네. 이제 눕자";
-  if (seconds < 105) return "별 다 이었다. 이제 눕자";
-  return "오래도 봤다. 이제 진짜 눕자";
+/** 수를 세는 말(열까지) */
+const COUNTS: readonly string[] = [
+  "한",
+  "두",
+  "세",
+  "네",
+  "다섯",
+  "여섯",
+  "일곱",
+  "여덟",
+  "아홉",
+  "열",
+];
+
+/** 끝 화면의 한 줄: 이번 판의 사실을 싣는다 — 몇 번 놓쳤나, 한 번도 안 놓쳤으면 기록에 따라 */
+export function farewell(seconds: number, slips: number): string {
+  if (slips > 0) return `${countWord(slips)} 놓쳤어. 그래도 다 떴다, 이제 눕자`;
+  if (seconds < 60) return "한 번도 안 놓쳤어. 별자리 박사네";
+  return "한 번도 안 놓쳤어. 이제 눕자";
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+function countWord(count: number): string {
+  const word = COUNTS[count - 1];
+  return word ? `${word} 번` : `${count}번`;
 }

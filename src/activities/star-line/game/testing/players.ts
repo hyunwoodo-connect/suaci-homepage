@@ -1,208 +1,212 @@
-import { farEnd } from "../graph";
 import type { Rng } from "../rng";
-import { pick, seeded } from "../rng";
+import { seeded } from "../rng";
 import type { Round } from "../round";
-import {
-  drag,
-  freeLines,
-  guideLine,
-  isCleared,
-  isHinting,
-  lift,
-  press,
-  startRound,
-} from "../round";
-import type { Sky } from "../sky";
+import { drag, isStunned, lift, press, startRound, targetStar, tick, tipStar } from "../round";
+import { isHidden, planeAt, starAt } from "../sky";
+import type { Point } from "../view";
+import { PHONE_ARENA, gap, gapToLine } from "../view";
 
-// 사람 모형. 가정이다 — 숫자는 '이 가정에서 이렇다'는 뜻이다. 손은 별의 한가운데에서 한가운데로 곧게 긋는다
+// 사람 모형. 가정이다 — 숫자는 '이 가정에서 이렇다'는 뜻이다.
+// 손은 16ms 마다 한 번 움직인다. 잘하는 손은 비행기가 지나갈 길을 보고 기다리고, 구름 뒤의 별을 기억한다.
+// 서툰 손은 느리고 떨리며, 구름이 걷힐 때까지 기다리고, 비행기를 가끔 못 보고, 가끔 손이 떨어진다.
+// 마구 긋는 손은 아무 데나 누르고 아무 데로나 긋는다
 
 /** 손 하나 */
 export interface Hand {
-  /** 별자리를 보고 첫 손을 대기까지(ms): 밑값 + 선 하나마다 */
+  /** 새 별자리를 보고 첫 별에 손을 대기까지(ms) */
   lookMs: number;
-  lookPerLineMs: number;
-  /** 선 하나를 긋는 데(ms) */
-  lineMs: number;
-  /** 틀린 것을 알아채는 데(ms) */
-  reactMs: number;
-  /** 몇 걸음 앞까지 보고 막히는 선을 피하나. 0 = 갈 수 있는 선을 아무거나, Infinity = 끝까지 읽는다 */
-  foresight: number;
-  /** 시작할 별을 스스로 찾나(아니면 알려 줄 때까지 아무 별이나 누른다) */
-  findsStart: boolean;
+  /** 별 하나에 닿고 다음 별로 떠나기까지(ms) */
+  aimMs: number;
+  /** 긋는 빠르기(단위/초) */
+  speed: number;
+  /** 긋는 손이 옆으로 떨리는 폭(단위) */
+  wobble: number;
+  /** 구름에 가린 별을 기억해서 그냥 긋나(아니면 걷힐 때까지 기다린다) */
+  remembers: boolean;
+  /** 선을 긋기 전에 비행기를 살필 확률 */
+  watchful: number;
+  /** 별에 닿을 때마다 손이 떨어질 확률 */
+  fumble: number;
+  /** 손을 놓친 뒤 다시 잡기까지(ms, 못 잡는 시간이 끝나고부터) */
+  regrabMs: number;
 }
 
-/** 읽는 손(자동 손의 빠르기): 시작 별을 찾고 길을 끝까지 읽은 뒤 긋는다 */
+/** 잘하는 손: 몇 판 해 본 사람 */
 export const SKILLED: Hand = {
   lookMs: 500,
-  lookPerLineMs: 110,
-  lineMs: 240,
-  reactMs: 250,
-  foresight: Infinity,
-  findsStart: true,
+  aimMs: 200,
+  speed: 1.2,
+  wobble: 0,
+  remembers: true,
+  watchful: 1,
+  fumble: 0,
+  regrabMs: 350,
 };
-/** 읽는 사람(추정): 같은 손인데 길을 읽는 데 사람만큼 걸린다 */
-export const SKILLED_PERSON: Hand = { ...SKILLED, lookMs: 800, lookPerLineMs: 380, lineMs: 300 };
-/** 서툰 손: 규칙을 모르고 느리다. 두 걸음 앞까지만 보고, 시작 별은 알려 줘야 안다 */
+
+/** 서툰 손: 처음 해 보는, 느리고 조심성 없는 사람 */
 export const CLUMSY: Hand = {
   lookMs: 1100,
-  lookPerLineMs: 60,
-  lineMs: 520,
-  reactMs: 600,
-  foresight: 2,
-  findsStart: false,
+  aimMs: 450,
+  speed: 0.75,
+  wobble: 0.03,
+  remembers: false,
+  watchful: 0.5,
+  fumble: 0.05,
+  regrabMs: 800,
 };
-/** 아무 선이나 긋는 빠른 손: 보지 않고 바로 누르고, 갈림길마다 갈 수 있는 선을 아무거나 빠르게 긋는다 */
-export const RUSHING: Hand = {
-  lookMs: 150,
-  lookPerLineMs: 0,
-  lineMs: 180,
-  reactMs: 100,
-  foresight: 0,
-  findsStart: false,
-};
-/** 시작 별만 아는 빠른 손: 홀수 별 규칙은 알지만 길은 안 읽는다 */
-export const RUSHING_FROM_START: Hand = { ...RUSHING, findsStart: true };
 
-/** 한 판의 결과 */
-export interface Run {
+/** 한 판을 돈 결과: 깼나, 걸린 시간(ms), 놓친 수 */
+export interface Result {
   isCleared: boolean;
-  seconds: number;
+  ms: number;
   slips: number;
 }
 
-/** 손 하나가 한 판을 논다(limit 초를 넘기면 그만둔다) */
-export function playHand(hand: Hand, seed: number, limit = 600): Run {
-  const rng = seeded(seed),
-    round = startRound(rng, 0);
-  let now = 0,
-    slips = 0;
-  while (!isCleared(round) && now < limit * 1000) {
-    now = Math.max(now, round.lockedUntil);
-    // 첫 별자리는 시계가 돌기 전에 본다
-    if (round.done > 0 || slips > 0)
-      now += hand.lookMs + hand.lookPerLineMs * round.sky.lines.length;
-    const first = firstStar(hand, round, now, rng);
-    if (press(round, 1, round.sky.stars[first], now) !== "start") continue;
-    let at = first;
-    while (round.finger !== null) {
-      // 들어오는 일방통행뿐인 별을 눌렀으면 갈 데가 없다 — 떼고 다른 별을 누른다(벌은 없다)
-      if (freeLines(round, at).length === 0) {
-        lift(round, 1, now);
-        break;
-      }
-      const next = nextStar(hand, round, at, now, rng);
-      now += hand.lineMs;
-      const stroke = drag(round, 1, round.sky.stars[at], round.sky.stars[next], now);
-      at = next;
-      if (stroke.slip) {
-        slips += 1;
-        now += hand.reactMs;
-      }
-    }
+const STEP = 16;
+
+/** 손 모형으로 한 판을 돈다(limitMs 안에 못 깨면 그만둔다) */
+export function playRound(hand: Hand, seed: number, limitMs = 300000): Result {
+  const round = startRound(8, seed, PHONE_ARENA),
+    rng = seeded(seed * 7919 + 13);
+  const player = new Player(hand, round, rng);
+  let now = 0;
+  while (round.phase !== "cleared" && now < limitMs) {
+    now += STEP;
+    tick(round, now);
+    player.step(now);
   }
-  return { isCleared: isCleared(round), seconds: now / 1000, slips };
+  return { isCleared: round.phase === "cleared", ms: now, slips: round.slips };
 }
 
-/** 보지 않고 마구 긋는 손: 아무 별이나 누르고 0.11초마다 아무 별로나 간다 */
-export function playScribble(seed: number, limit: number): Run {
-  const rng = seeded(seed),
-    round = startRound(rng, 0);
+/** 마구 긋는 손으로 한 판을 돈다: 아무 데나 누르고 아무 데로나 빠르게 긋는다 */
+export function scribbleRound(seed: number, limitMs = 300000): Result {
+  const round = startRound(8, seed, PHONE_ARENA),
+    rng = seeded(seed * 104729 + 7),
+    { w, h } = PHONE_ARENA;
   let now = 0,
-    slips = 0;
-  while (!isCleared(round) && now < limit * 1000) {
-    now = Math.max(now, round.lockedUntil) + 150;
-    const { stars } = round.sky;
-    let at = pick(stars, rng);
-    if (press(round, 1, at, now) !== "start") continue;
-    while (round.finger !== null) {
-      const next = pick(stars, rng);
-      now += 110;
-      const stroke = drag(round, 1, at, next, now);
-      at = next;
-      if (stroke.slip) slips += 1;
-    }
+    finger: Point = { x: w / 2, y: h / 2 },
+    goal: Point = finger;
+  while (round.phase !== "cleared" && now < limitMs) {
+    now += STEP;
+    tick(round, now);
+    if (gap(finger, goal) < 0.02) goal = { x: rng() * w, y: rng() * h };
+    finger = toward(finger, goal, 2.5 * (STEP / 1000));
+    if (round.isHeld) drag(round, finger, now);
+    else if (rng() < 0.15) press(round, finger, now);
+    if (round.isHeld && rng() < 0.01) lift(round, now);
   }
-  return { isCleared: isCleared(round), seconds: now / 1000, slips };
+  return { isCleared: round.phase === "cleared", ms: now, slips: round.slips };
 }
 
-/** 별 하나를 누른 채 가만히 있는 손 */
-export function playIdle(seed: number, seconds: number): Run {
-  const round = startRound(seeded(seed), 0);
-  const spot = round.sky.stars[0];
-  press(round, 1, spot, 0);
-  for (let now = 16; now < seconds * 1000; now += 16) drag(round, 1, spot, spot, now);
-  lift(round, 1, seconds * 1000);
-  return { isCleared: isCleared(round), seconds, slips: 0 };
-}
-
-/** 별자리를 한 번에 그리는 길 하나(별의 순서) */
-export function readRoute(sky: Sky): number[] {
-  const { lines, oneWay, starts } = sky;
-  const taken = lines.map(() => false);
-  const route = [starts[0]];
-  const search = (): boolean => {
-    if (route.length === lines.length + 1) return true;
-    const at = route[route.length - 1];
-    for (let index = 0; index < lines.length; index += 1) {
-      const other = farEnd(lines[index], oneWay[index], at);
-      if (taken[index] || other === null) continue;
-      taken[index] = true;
-      route.push(other);
-      if (search()) return true;
-      route.pop();
-      taken[index] = false;
-    }
-    return false;
-  };
-  if (!search()) throw new Error("그릴 수 없는 별자리");
-  return route;
-}
-
-/** 중앙값·가장 빠른 값·가장 느린 값 */
-export function spread(values: readonly number[]) {
-  const sorted = [...values].sort((a, b) => a - b);
-  return {
-    min: sorted[0],
-    median: sorted[Math.floor(sorted.length / 2)],
-    max: sorted[sorted.length - 1],
-  };
+/** 가만히 두는 손으로 한 판을 돈다 */
+export function idleRound(seed: number, limitMs = 300000): Result {
+  const round = startRound(8, seed, PHONE_ARENA);
+  let now = 0;
+  while (round.phase !== "cleared" && now < limitMs) {
+    now += STEP * 10;
+    tick(round, now);
+  }
+  return { isCleared: round.phase === "cleared", ms: now, slips: round.slips };
 }
 
 /* ─── 내부 ─────────────────────────── */
 
-function firstStar(hand: Hand, round: Round, now: number, rng: Rng): number {
-  const { sky } = round;
-  if (round.trail.length > 0) return round.trail[round.trail.length - 1];
-  if (hand.findsStart || isHinting(round, now)) return pick(sky.starts, rng);
-  return Math.floor(rng() * sky.stars.length);
+class Player {
+  private finger: Point = { x: 0.5, y: 1.2 };
+  /** 이때까지는 쉰다(보는 중, 겨누는 중, 다시 잡으러 가는 중) */
+  private restUntil: number;
+  private sky: Round["sky"];
+  private wobblePhase = 0;
+  /** 이번 선에서 비행기를 살피기로 했나 */
+  private isWatching = true;
+
+  constructor(
+    private readonly hand: Hand,
+    private readonly round: Round,
+    private readonly rng: Rng,
+  ) {
+    this.sky = round.sky;
+    this.restUntil = hand.lookMs;
+  }
+
+  step(now: number) {
+    const { round, hand } = this;
+    if (round.phase !== "draw") return;
+    if (round.sky !== this.sky) {
+      this.sky = round.sky;
+      this.restUntil = now + hand.lookMs;
+    }
+    if (now < this.restUntil) return;
+    if (!round.isHeld) {
+      this.grab(now);
+      return;
+    }
+    const target = targetStar(round);
+    if (target === null) return;
+    if (!hand.remembers && isHidden(round.sky, target, now)) return;
+    const goal = starAt(round.sky, target, now);
+    if (this.isWatching && this.isPlaneComing(goal, now)) return;
+    const before = round.reached;
+    this.wobblePhase += 0.5;
+    const aim = this.shaky(goal);
+    this.finger = toward(this.finger, aim, hand.speed * (STEP / 1000));
+    const events = drag(round, this.finger, now);
+    if (events.some((event) => event.type === "slip")) {
+      this.restUntil = round.stunUntil + hand.regrabMs;
+      return;
+    }
+    if (round.reached > before) this.arrived(now);
+  }
+
+  // 손을 댄다: 첫 별이나 손끝 별에(못 잡는 중이면 기다린다)
+  private grab(now: number) {
+    const { round, hand } = this;
+    if (isStunned(round, now)) return;
+    const tip = tipStar(round),
+      star = tip ?? round.sky.path[0],
+      at = starAt(round.sky, star, now);
+    this.finger = at;
+    press(round, at, now);
+    this.restUntil = now + hand.aimMs;
+    this.isWatching = this.rng() < hand.watchful;
+  }
+
+  private arrived(now: number) {
+    const { round, hand } = this;
+    this.restUntil = now + hand.aimMs;
+    this.isWatching = this.rng() < hand.watchful;
+    if (round.phase !== "draw" || this.rng() >= hand.fumble) return;
+    lift(round, now);
+    this.restUntil = now + hand.regrabMs;
+  }
+
+  // 떨리는 손은 가는 길의 옆으로 흔들린다(별 가까이에서는 모은다)
+  private shaky(goal: Point): Point {
+    const { hand, finger } = this,
+      far = gap(finger, goal);
+    if (hand.wobble === 0 || far < 0.1) return goal;
+    const sway = Math.sin(this.wobblePhase) * hand.wobble,
+      dx = (goal.x - finger.x) / far,
+      dy = (goal.y - finger.y) / far;
+    return { x: goal.x - dy * sway, y: goal.y + dx * sway };
+  }
+
+  // 가려는 길에, 가는 동안 비행기가 들어오나
+  private isPlaneComing(goal: Point, now: number): boolean {
+    const { round, hand, finger } = this,
+      travel = (gap(finger, goal) / hand.speed) * 1000;
+    for (const plane of round.sky.planes)
+      for (let ahead = 0; ahead <= travel + 200; ahead += 50) {
+        const at = planeAt(plane, now + ahead);
+        if (gapToLine(at, finger, goal) < 0.12) return true;
+      }
+    return false;
+  }
 }
 
-// 짚어 주는 선이 있으면 그 선. 없으면 갈 수 있는 선 가운데, 손이 보는 걸음 안에서 막히지 않는 선을 아무거나(다 막히면 아무 선)
-function nextStar(hand: Hand, round: Round, at: number, now: number, rng: Rng): number {
-  const { sky } = round,
-    open = freeLines(round, at),
-    safe = open.filter((line) => survives(sky, round.taken, at, line, hand.foresight)),
-    guessed = pick(safe.length > 0 ? safe : open, rng),
-    line = guideLine(round, now) ?? guessed,
-    other = farEnd(sky.lines[line], sky.oneWay[line], at);
-  if (other === null) throw new Error("갈 수 없는 선을 골랐다");
-  return other;
-}
-
-// 이 선을 긋고도 depth 걸음을 더 갈 수 있나(그 안에 다 그리면 된 것이다)
-function survives(
-  sky: Sky,
-  taken: readonly boolean[],
-  at: number,
-  line: number,
-  depth: number,
-): boolean {
-  const after = taken.map((isTaken, index) => isTaken || index === line),
-    here = farEnd(sky.lines[line], sky.oneWay[line], at);
-  if (here === null) return false;
-  if (depth <= 0 || after.every(Boolean)) return true;
-  return sky.lines.some((next, index) => {
-    const isOpen = !after[index] && farEnd(next, sky.oneWay[index], here) !== null;
-    return isOpen && survives(sky, after, here, index, depth - 1);
-  });
+function toward(from: Point, to: Point, reach: number): Point {
+  const far = gap(from, to);
+  if (far <= reach) return to;
+  const t = reach / far;
+  return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
 }

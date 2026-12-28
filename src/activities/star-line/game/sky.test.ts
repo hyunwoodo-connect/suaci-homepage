@@ -1,95 +1,90 @@
 import { describe, expect, it } from "vitest";
 
-import { isOneStroke } from "./graph";
 import { seeded } from "./rng";
-import { CORE, REACH, SKY_RADIUS, STAGES, distanceToSegment, drawSky, fits, skyLuck } from "./sky";
-import { readRoute } from "./testing/players";
+import { WRONG_HIT } from "./round";
+import { SHAPES } from "./shapes";
+import { STAGES, buildSky, cloudAt, isHidden, lineUp, planeAt, stageAt, starAt } from "./sky";
+import { PHONE_ARENA, gap, gapToLine } from "./view";
 
-const seeds = Array.from({ length: 80 }, (_, i) => i + 1);
-/** 틀마다 여러 씨앗으로 지은 별자리 */
-const skies = STAGES.map((spec) => seeds.map((seed) => drawSky(spec, seeded(seed))));
+const WIDE_ARENA = { w: 1.8, h: 1 };
 
-describe("별자리 짓기", () => {
-  it("어느 씨앗이든 한 번에 그려지는 모양만 나온다(깰 수 없는 판이 없다)", () => {
-    for (const sky of skies.flat()) {
-      expect(isOneStroke(sky.stars.length, sky.lines, sky.oneWay)).toBe(true);
-      expect(readRoute(sky)).toHaveLength(sky.lines.length + 1);
+describe("sky", () => {
+  it("lineUp: 여덟 별자리, 겹치지 않고 배우는 둘이 앞에 온다", () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const shapes = lineUp(seeded(seed)),
+        ids = new Set(shapes.map((shape) => shape.id));
+      expect(shapes).toHaveLength(STAGES.length);
+      expect(ids.size).toBe(shapes.length);
+      expect(shapes.slice(0, 2).every((shape) => shape.tier === 0)).toBe(true);
     }
   });
 
-  it("같은 자리의 별자리는 선·별·홀수 별의 수와 운이 같은 틀 안이다(유독 쉬운 판이 없다)", () => {
-    skies.forEach((made, stage) => {
-      for (const sky of made) expect(fits(sky, STAGES[stage])).toBe(true);
-    });
+  it("모든 모양: 긋는 길이 아직 안 이은 별을 스치지 않는다(세로·가로 화면, 뒤집고 돌려도)", () => {
+    for (const arena of [PHONE_ARENA, WIDE_ARENA])
+      for (const shape of SHAPES)
+        for (let seed = 1; seed <= 12; seed += 1) {
+          const sky = buildSky(shape, STAGES[7], arena, seeded(seed)),
+            seen = new Set<number>([sky.path[0]]);
+          for (let i = 1; i < sky.path.length; i += 1) {
+            const from = sky.stars[sky.path[i - 1]],
+              to = sky.stars[sky.path[i]];
+            sky.stars.forEach((star, index) => {
+              if (seen.has(index) || index === sky.path[i]) return;
+              const room = gapToLine(star, from, to);
+              // 흐르는 별 둘의 폭과 떨리는 손의 여유를 빼고도 엉뚱한 별에 닿지 않는다
+              expect(room, `${shape.id} ${i}`).toBeGreaterThan(WRONG_HIT + 0.03 * 2 + 0.03);
+            });
+            seen.add(sky.path[i]);
+          }
+        }
   });
 
-  it("굴곡: 선은 줄지 않고 3 에서 11 로 는다 · 첫 별자리는 막힐 수 없다", () => {
-    const counts = STAGES.map((spec) => spec.lines);
-    expect(counts).toEqual([...counts].sort((a, b) => a - b));
-    expect(counts[counts.length - 1]).toBeGreaterThan(counts[0] * 3);
-    expect(STAGES[0]).toMatchObject({ odd: 0, luck: [1, 1] });
-  });
-
-  it("굴곡: 처음 둘만 배우는 별자리 · 4번째부터 일방통행 · 5번째부터 시작 별을 안 알려 준다 · 마지막 둘은 하늘이 돈다", () => {
-    const from = (isOn: (spec: (typeof STAGES)[number]) => boolean) =>
-      STAGES.map((spec) => (isOn(spec) ? "o" : "-")).join("");
-    expect(from((spec) => spec.isForgiving)).toBe("oo------");
-    expect(from((spec) => spec.oneWay > 0)).toBe("---ooooo");
-    expect(from((spec) => !spec.isHinted)).toBe("----oooo");
-    expect(from((spec) => spec.spin !== 0)).toBe("------oo");
-  });
-
-  it("배우는 별자리는 아무렇게나 그어도 막히지 않는다(운 1)", () => {
-    skies.forEach((made, stage) => {
-      if (!STAGES[stage].isForgiving) return;
-      for (const sky of made) expect(skyLuck(sky)).toBe(1);
-    });
-  });
-
-  it("5번째부터는 갈림길을 아무렇게나 고르면 넷에 셋은 막힌다(운 0.25 아래) — 생각해야 그려진다", () => {
-    skies.forEach((made, stage) => {
-      if (stage < 4) return;
-      for (const sky of made) expect(skyLuck(sky)).toBeLessThanOrEqual(0.25 + 1e-9);
-    });
-  });
-
-  it("일방통행 선의 수는 틀대로이고, 시작할 수 있는 별은 하나나 둘이다", () => {
-    skies.forEach((made, stage) => {
-      for (const sky of made) {
-        expect(sky.oneWay.filter(Boolean)).toHaveLength(STAGES[stage].oneWay);
-        if (STAGES[stage].odd === 2) expect([1, 2]).toContain(sky.starts.length);
-      }
-    });
-  });
-
-  it("별은 화면의 원 안에 들고, 서로 손가락 둘이 겹치지 않을 만큼 떨어져 있다", () => {
-    for (const { stars } of skies.flat())
-      stars.forEach((star, index) => {
-        expect(Math.hypot(star.x, star.y)).toBeLessThanOrEqual(SKY_RADIUS + 1e-9);
-        for (const other of stars.slice(index + 1))
-          expect(Math.hypot(star.x - other.x, star.y - other.y)).toBeGreaterThan(REACH * 2);
+  it("모든 모양: 별이 긋는 자리 안에 있고 서로 떨어져 있다", () => {
+    for (const shape of SHAPES) {
+      const sky = buildSky(shape, STAGES[0], PHONE_ARENA, seeded(3));
+      sky.stars.forEach((star, i) => {
+        expect(star.x).toBeGreaterThan(0);
+        expect(star.x).toBeLessThan(PHONE_ARENA.w);
+        expect(star.y).toBeGreaterThan(0);
+        expect(star.y).toBeLessThan(PHONE_ARENA.h);
+        for (let j = 0; j < i; j += 1) expect(gap(star, sky.stars[j])).toBeGreaterThan(0.2);
       });
-  });
-
-  it("선을 곧게 따라가면 남의 별을 건드리지 않는다(틈이 손가락 떨림보다 넓다)", () => {
-    for (const { stars, lines } of skies.flat())
-      for (const [a, b] of lines)
-        stars.forEach((star, index) => {
-          if (index === a || index === b) return;
-          expect(distanceToSegment(star, stars[a], stars[b])).toBeGreaterThan(CORE * 2);
-        });
-  });
-
-  it("씨앗이 다르면 모양이 다르다(두 번째 판이 같지 않다)", () => {
-    const last = skies[STAGES.length - 1].map((sky) => JSON.stringify(sky.stars));
-    expect(new Set(last).size).toBeGreaterThan(seeds.length * 0.9);
-  });
-
-  it("난수가 한쪽으로 쏠려도 별자리는 나온다(못 지으면 늘 지어지는 씨앗으로 짓는다)", () => {
-    for (const spec of STAGES) {
-      const sky = drawSky(spec, () => 0);
-      expect(fits(sky, spec)).toBe(true);
     }
-    // 틀마다 TRIES 번을 다 헛돌고 나서야 짓는다 — 바쁜 기계에서도 시간 안에 들게 넉넉히 준다
-  }, 30000);
+  });
+
+  it("비행기: 어느 별에서도 떨어져 난다(흐르는 별이어도)", () => {
+    for (let seed = 1; seed <= 30; seed += 1) {
+      const sky = buildSky(SHAPES[8], STAGES[7], PHONE_ARENA, seeded(seed));
+      for (const plane of sky.planes)
+        for (let now = 0; now < plane.period; now += 100) {
+          const at = planeAt(plane, now);
+          sky.stars.forEach((_, i) => {
+            expect(gap(at, starAt(sky, i, now))).toBeGreaterThan(0.11);
+          });
+        }
+    }
+  });
+
+  it("구름: 가운데에 든 별은 가려지고, 지나가면 다시 보인다", () => {
+    const sky = buildSky(SHAPES[2], STAGES[4], PHONE_ARENA, seeded(5)),
+      [cloud] = sky.clouds;
+    let hidden = 0,
+      shown = 0;
+    for (let now = 0; now < cloud.period; now += 200) {
+      const center = cloudAt(cloud, PHONE_ARENA, now);
+      expect(center.y).toBe(cloud.y);
+      if (sky.stars.some((_, i) => isHidden(sky, i, now))) hidden += 1;
+      else shown += 1;
+    }
+    expect(shown).toBeGreaterThan(0);
+    expect(hidden + shown).toBeGreaterThan(10);
+  });
+
+  it("stageAt: 배우는 둘은 벌이 없고, 여덟을 넘으면 뒤쪽 셋을 돈다", () => {
+    expect(stageAt(0).isFree).toBe(true);
+    expect(stageAt(1).isFree).toBe(true);
+    expect(stageAt(2).isFree).toBe(false);
+    expect(stageAt(8)).toBe(STAGES[5]);
+    expect(stageAt(11)).toBe(STAGES[5]);
+  });
 });

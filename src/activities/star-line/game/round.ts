@@ -1,297 +1,389 @@
-import { farEnd, lineKey, nextOnRoute } from "./graph";
 import type { Rng } from "./rng";
-import type { Point, Sky } from "./sky";
-import { CORE, REACH, STAGES, drawSky } from "./sky";
+import { seeded } from "./rng";
+import type { Shape } from "./shapes";
+import type { Sky } from "./sky";
+import { anyShape, buildSky, lineUp, planeAt, stageAt, starAt } from "./sky";
+import type { Arena, Point } from "./view";
+import { gap, gapToLine } from "./view";
 
-// 한 판의 판정. 그림도 시계도 모른다 — 손가락이 어디를 눌렀고 어디로 갔는지(별자리 단위)와 지금 시각(ms)만 받는다.
-// 규칙: 별을 눌러 시작하고, 떼지 않은 채 선이 있는 별로만 간다. 그은 선을 되밟는 것은 봐주고(아무 일도 없다),
-// 선이 없는 별을 밟거나·일방통행을 거스르거나·갈 선이 없는 별에 갇히거나·다 긋기 전에 떼면 그 별자리를 처음부터 다시 그린다(잠깐 못 누른다).
-// 배우는 별자리(STAGES 의 isForgiving)는 틀릴 일이 없다 — 손을 떼도 그은 선이 남아 그 별에서 이어 긋고, 선이 없는 별은 없는 셈 친다
+// 한 판의 판정. 숨 쉬는 별을 누른 채, 다음 별로 손을 떼지 않고 이어 가면 선이 남아 그림이 된다.
+// 엉뚱한 별이나 비행기 불빛을 건드리면 손을 놓치고(잠깐 못 잡는다) 마지막 한 줄이 풀린다. 손을 떼도 한 줄이 풀린다.
+// 그래서 가만히 두면 아무 일도 없고, 마구 문지르면 풀리기만 한다. 별똥별을 잡으면 한 줄이 공짜다.
+// 시간은 모두 '지금'(ms)으로 받는다 — 판정은 시계를 스스로 보지 않는다
 
-/** 깨려면 그릴 별자리의 수 */
-export const GOAL = STAGES.length;
-/** 틀리고 나서 다시 누를 수 있기까지(ms) — 길을 안 읽고 긋는 손이 치르는 값. 읽는 데 드는 시간보다 길어야 읽는 쪽이 이긴다 */
-export const SLIP_MS = 1400;
-/** 다음 별자리가 뜨고 누를 수 있기까지(ms) */
-export const NEXT_MS = 500;
-/**
- * 한 별자리에서 이만큼(ms) 헤매면 시작할 별과 길을 짚어 준다. 틀린 수가 아니라 벽시계로 잰다 —
- * 빨리 여러 번 틀려서 앞당길 수 없고, 기다렸다 따라 긋는 것은 읽고 긋는 것보다 느리다
- */
-export const HELP_MS = 10000;
+/** 깨는 데 그릴 별자리의 수 */
+export const GOAL = 8;
+/** 별에 닿았다고 치는 거리(별자리 단위): 보통 · 연달아 이어 별이 밝아졌을 때 · 손끝 별을 다시 잡을 때 */
+export const HIT = 0.085,
+  HIT_BRIGHT = 0.1,
+  HIT_GRAB = 0.11;
+/** 엉뚱한 별·비행기에 닿았다고 치는 거리 — 이을 별보다 좁다(스치기만 한 손은 봐준다) */
+export const WRONG_HIT = 0.062,
+  PLANE_HIT = 0.05;
+/** 별똥별을 잡았다고 치는 거리 */
+export const COMET_HIT = 0.11;
+/** 이 수만큼 연달아 이으면 별이 밝아진다(닿는 거리가 넓어진다) */
+export const BRIGHT_STREAK = 4;
+/** 연달아 이은 것으로 치는 사이(ms) */
+export const FLOW_MS = 1500;
+/** 손을 놓치고 다시 못 잡는 시간(ms): 같은 별자리에서 거듭 놓칠수록 길다 */
+export const STUN_MS: readonly number[] = [900, 1400, 1900];
+/** 별자리가 뜨고 다음 별자리가 나오기까지(ms): 한 번도 안 놓치고 그렸으면 짧다 */
+export const NEXT_MS = 1700,
+  NEXT_CLEAN_MS = 1300;
+/** 이만큼(ms) 나아가지 못하면 손 모양이 길을 다시 보여 준다 */
+export const HELP_MS = 5000;
+/** 별똥별: 지나가는 시간 · 처음 오기까지 · 그 뒤의 사이(ms, 밑값과 흔들리는 폭) */
+export const COMET_MS = 2200;
+const COMET_FIRST = 2500,
+  COMET_EVERY = 6500,
+  COMET_SPREAD = 4000;
+/** 배우는 별자리에서 엉뚱한 별을 건드렸다는 말을 거듭하지 않는 사이(ms) */
+const NUDGE_EVERY = 900;
+/** 손가락이 지나간 길을 이 간격(단위)으로 끊어 본다 — 빠르게 그어도 별을 건너뛰지 않게 */
+const SWEEP = 0.02;
 
-/** 왜 처음부터인가: 갈 선이 없는 별에 갇혔다 · 선이 없는 별을 밟았다 · 일방통행을 거슬렀다 · 다 긋기 전에 손을 뗐다 */
-export type Slip = "stuck" | "astray" | "against" | "dropped";
+/** 지나가는 별똥별 */
+export interface Comet {
+  from: Point;
+  to: Point;
+  bornAt: number;
+}
 
-/** 누른 결과: 긋기 시작 · 다른 손가락이 긋는 중 · 아직 못 누르는 때 · 별이 아닌 곳 · 여기서는 시작 못 한다(알려 준 별이 따로 있다) */
-export type Press = "start" | "busy" | "locked" | "miss" | "refused";
+/** 손을 놓친 까닭: 아직 아닌 별 · 비행기 불빛 */
+export type Slip = "star" | "plane";
+
+/** 판정이 알리는 일 */
+export type RoundEvent =
+  /** 선 하나가 이어졌다(node: 닿은 순서, 0 은 첫 별). isFree 는 별똥별이 이어 준 것 */
+  | { type: "link"; node: number; star: number; streak: number; isFree: boolean }
+  /** 손을 놓쳤다. isUndone 이면 마지막 한 줄이 풀렸다 */
+  | { type: "slip"; why: Slip; at: Point; isUndone: boolean }
+  /** 배우는 별자리에서 엉뚱한 별을 건드렸다(벌은 없다) */
+  | { type: "nudge"; star: number }
+  /** 긋다가 손을 뗐다 */
+  | { type: "drop"; isUndone: boolean }
+  /** 누른 자리가 잡을 데가 아니다: 아직 못 잡는다 · 첫 별이 아니다 · 손끝 별이 아니다 */
+  | { type: "refuse"; why: "stun" | "first" | "tip" }
+  | { type: "comet"; at: Point }
+  /** 별자리를 다 그렸다. isClean 이면 한 번도 안 놓치고 */
+  | { type: "named"; shape: Shape; isClean: boolean }
+  | { type: "next" }
+  | { type: "clear" };
 
 /** 한 판 */
 export interface Round {
-  rng: Rng;
-  /** 지금 별자리 */
-  sky: Sky;
-  /** 미리 지어 둔 다음 별자리(없으면 넘어갈 때 짓는다) */
-  upcoming: Sky | null;
-  /** 지금 별자리가 몇 번째 틀인가(STAGES 의 자리) */
-  stage: number;
-  /** 선마다 그었나 */
-  taken: boolean[];
-  /** 지나온 별(순서대로). 비어 있으면 아직 안 누른 것 */
-  trail: number[];
-  /** 긋고 있는 손가락(pointerId). 한 번에 하나만 받는다 */
-  finger: number | null;
-  /** 이 시각(ms)까지는 누를 수 없다 */
-  lockedUntil: number;
-  /** 지금 별자리가 뜬 시각(ms) — 도는 하늘의 각을 여기서부터 잰다 */
-  openedAt: number;
-  /** 다 그린 별자리의 수 */
+  /** 깨는 데 그릴 수. null 이면 끝없이 */
+  goal: number | null;
   done: number;
-  /** 깬 뒤 목표 없이 계속 노는 중인가 */
-  isEndless: boolean;
+  sky: Sky;
+  /** 긋는 순서에서 닿은 수(0 이면 아직 첫 별을 안 눌렀다) */
+  reached: number;
+  isHeld: boolean;
+  finger: Point | null;
+  /** 이때까지는 다시 못 잡는다 */
+  stunUntil: number;
+  /** 이 별자리에서 놓친 수, 한 판에서 놓친 수(뗀 것도 센다) */
+  slipsHere: number;
+  slips: number;
+  streak: number;
+  lastLinkAt: number;
+  /** 이 별자리를 한 번도 안 놓치고 그리고 있나 */
+  isClean: boolean;
+  phase: "draw" | "named" | "cleared";
+  namedAt: number;
+  /** 마지막으로 나아간 때 */
+  progressAt: number;
+  comet: Comet | null;
+  cometAt: number;
+  nudgedAt: number;
+  /** 한 번도 안 놓치고 그린 별자리의 수, 잡은 별똥별의 수 */
+  cleans: number;
+  caught: number;
+  arena: Arena;
+  queue: Shape[];
+  rng: Rng;
 }
 
-/** 손가락이 한 번 움직여 생긴 일 */
-export interface Stroke {
-  /** 새로 그은 선(sky.lines 의 자리, 그은 순서) */
-  lines: number[];
-  /** 틀렸으면 그 까닭 */
-  slip: Slip | null;
-  /** 틀린 자리의 별(astray·against: 밟은 별, stuck: 갇힌 별) */
-  slipStar: number | null;
-  /** 이 움직임으로 다 그린 별자리(다음 별자리로 넘어가기 전의 것) */
-  finished: Sky | null;
-}
-
-/** 새 판 */
-export function startRound(rng: Rng, now: number): Round {
-  const sky = drawSky(STAGES[0], rng);
+/** 새 판. first: 굴곡의 몇 번째부터인가(계속 놀 때는 뒤쪽부터) */
+export function startRound(
+  goal: number | null,
+  seed: number,
+  arena: Arena,
+  now = 0,
+  first = 0,
+): Round {
+  const rng = seeded(seed),
+    queue = goal === null ? [] : lineUp(rng);
+  const shape = queue.shift() ?? anyShape(rng),
+    stage = stageAt(first),
+    sky = buildSky(shape, stage, arena, rng);
   return {
-    rng,
+    goal,
+    done: first,
     sky,
-    upcoming: null,
-    stage: 0,
-    taken: sky.lines.map(() => false),
-    trail: [],
+    reached: 0,
+    isHeld: false,
     finger: null,
-    lockedUntil: 0,
-    openedAt: now,
-    done: 0,
-    isEndless: false,
+    stunUntil: 0,
+    slipsHere: 0,
+    slips: 0,
+    streak: 0,
+    lastLinkAt: 0,
+    isClean: true,
+    phase: "draw",
+    namedAt: 0,
+    progressAt: now,
+    comet: null,
+    cometAt: now + COMET_FIRST + rng() * COMET_SPREAD,
+    nudgedAt: -NUDGE_EVERY,
+    cleans: 0,
+    caught: 0,
+    arena,
+    queue,
+    rng,
   };
 }
 
-/** 깼나(여덟 별자리를 다 그렸나) */
-export function isCleared(round: Round): boolean {
-  return !round.isEndless && round.done >= GOAL;
+/** 이을 다음 별(별의 번호). 다 그렸으면 null */
+export function targetStar(round: Round): number | null {
+  const { path } = round.sky;
+  return round.reached < path.length ? path[round.reached] : null;
 }
 
-/** 길을 짚어 주는 중인가: 이 별자리에서 HELP_MS 넘게 헤맸다(배우는 별자리는 짚을 것이 없다) */
-export function isGuiding(round: Round, now: number): boolean {
-  const { isForgiving } = STAGES[round.stage];
-  return !isForgiving && !isCleared(round) && now - round.openedAt >= HELP_MS;
+/** 손끝이 걸려 있는 별. 아직 첫 별을 안 눌렀으면 null */
+export function tipStar(round: Round): number | null {
+  return round.reached > 0 ? round.sky.path[round.reached - 1] : null;
 }
 
-/** 시작할 별을 알려 주는 중인가 — 그때는 그 별에서만 시작할 수 있다 */
-export function isHinting(round: Round, now: number): boolean {
-  return STAGES[round.stage].isHinted || isGuiding(round, now);
+/** 별마다: 이미 이은 별인가 */
+export function litStars(round: Round): boolean[] {
+  const lit = round.sky.stars.map(() => false);
+  for (let i = 0; i < round.reached; i += 1) lit[round.sky.path[i]] = true;
+  return lit;
 }
 
-/** 지금 고리로 알려 줄 별: 긋다 뗀 별자리면 이어 그을 별, 시작 별을 알려 주는 중이면 그 별들 */
-export function ringStars(round: Round, now: number): readonly number[] {
-  if (round.finger !== null) return [];
-  if (round.trail.length > 0) return round.trail.slice(-1);
-  return isHinting(round, now) ? round.sky.starts : [];
+/** 별이 밝아졌나(연달아 잘 잇는 중) */
+export function isBright(round: Round): boolean {
+  return round.streak >= BRIGHT_STREAK;
 }
 
-/** 길을 짚어 주는 중이면 지금 별에서 다음에 그을 선(sky.lines 의 자리). 긋는 중이 아니거나 이미 틀린 길이면 null */
-export function guideLine(round: Round, now: number): number | null {
-  const here = round.trail[round.trail.length - 1];
-  if (here === undefined || round.finger === null || !isGuiding(round, now)) return null;
-  return nextOnRoute(round.sky.lines, round.sky.oneWay, round.taken, here);
+/** 지금 손을 놓쳐서 못 잡는 중인가 */
+export function isStunned(round: Round, now: number): boolean {
+  return now < round.stunUntil;
 }
 
-/** 손가락을 댔다 */
-export function press(round: Round, finger: number, at: Point, now: number): Press {
-  if (round.finger !== null) return "busy";
-  if (isCleared(round) || now < round.lockedUntil) return "locked";
-  const star = round.sky.stars.findIndex((s) => Math.hypot(s.x - at.x, s.y - at.y) <= REACH);
-  if (star === -1) return "miss";
-  // 배우는 별자리에서 긋다 뗐으면 뗀 그 별에서만 이어 긋는다
-  const resume = round.trail[round.trail.length - 1];
-  if (resume !== undefined) {
-    if (star !== resume) return "refused";
-    round.finger = finger;
-    return "start";
+/** 지금 손 모양이 길을 보여 줄 때인가(한참 나아가지 못했다) */
+export function needsHelp(round: Round, now: number): boolean {
+  return round.phase === "draw" && !round.isHeld && now - round.progressAt > HELP_MS;
+}
+
+/** 지금 별똥별의 자리. 없으면 null */
+export function cometAt(round: Round, now: number): Point | null {
+  const { comet } = round;
+  if (!comet) return null;
+  const along = (now - comet.bornAt) / COMET_MS;
+  if (along < 0 || along > 1) return null;
+  const { from, to } = comet;
+  return { x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along };
+}
+
+/** 누른다 */
+export function press(round: Round, at: Point, now: number): RoundEvent[] {
+  if (round.phase !== "draw") return [];
+  if (isStunned(round, now)) return [{ type: "refuse", why: "stun" }];
+  const events: RoundEvent[] = [];
+  const tip = tipStar(round);
+  if (tip === null) {
+    const first = starAt(round.sky, round.sky.path[0], now);
+    if (gap(at, first) > HIT_GRAB) return [{ type: "refuse", why: "first" }];
+    round.isHeld = true;
+    round.finger = at;
+    reach(round, now, false, events);
+    return events;
   }
-  if (isHinting(round, now) && !round.sky.starts.includes(star)) return "refused";
-  round.finger = finger;
-  round.trail = [star];
-  return "start";
+  if (catchComet(round, at, now, events)) return events;
+  const tipAt = starAt(round.sky, tip, now);
+  if (gap(at, tipAt) > HIT_GRAB) return [{ type: "refuse", why: "tip" }];
+  round.isHeld = true;
+  round.finger = at;
+  return events;
 }
 
-/** 손가락이 from 에서 to 로 갔다(그 사이에 지난 별을 지난 순서대로 본다 — 빨리 그어도 건너뛰지 않는다) */
-export function drag(round: Round, finger: number, from: Point, to: Point, now: number): Stroke {
-  const stroke: Stroke = { lines: [], slip: null, slipStar: null, finished: null };
-  if (round.finger !== finger) return stroke;
-  const { sky } = round;
-  let since = 0;
-  for (;;) {
-    const here = round.trail[round.trail.length - 1];
-    const next = nextStar(round, here, from, to, since);
-    if (!next) return stroke;
-    if (next.slip) return slipped(round, stroke, next.slip, next.star, now);
-    round.taken[next.line] = true;
-    round.trail.push(next.star);
-    stroke.lines.push(next.line);
-    since = next.along;
-    if (round.taken.every(Boolean)) {
-      stroke.finished = sky;
-      advance(round, now);
-      return stroke;
-    }
-    if (freeLines(round, next.star).length === 0)
-      return slipped(round, stroke, "stuck", next.star, now);
+/** 누른 채 옮긴다 */
+export function drag(round: Round, to: Point, now: number): RoundEvent[] {
+  const from = round.finger;
+  if (!round.isHeld || !from || round.phase !== "draw") return [];
+  const events: RoundEvent[] = [];
+  const length = gap(from, to),
+    steps = Math.max(1, Math.ceil(length / SWEEP));
+  for (let i = 1; i <= steps && round.isHeld; i += 1) {
+    const t = i / steps,
+      spot = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+    touch(round, spot, now, events);
   }
+  if (round.isHeld) round.finger = to;
+  return events;
 }
 
-/** 손가락을 뗐다(화면 밖으로 나가거나 끊긴 것도 뗀 것이다). 긋던 선이 있었으면 "dropped" — 배우는 별자리에서는 선이 남는다 */
-export function lift(round: Round, finger: number, now: number): Slip | null {
-  if (round.finger !== finger) return null;
-  const hadLines = round.trail.length > 1;
+/** 손을 뗀다 */
+export function lift(round: Round, now: number): RoundEvent[] {
+  if (!round.isHeld || round.phase !== "draw") return [];
+  round.isHeld = false;
   round.finger = null;
-  if (hadLines && STAGES[round.stage].isForgiving) return null;
-  round.trail = [];
-  if (!hadLines) return null;
-  restart(round, now);
-  return "dropped";
+  round.streak = 0;
+  if (round.sky.stage.isFree) return [{ type: "drop", isUndone: false }];
+  round.isClean = false;
+  round.slips += 1;
+  round.progressAt = now;
+  return [{ type: "drop", isUndone: undo(round) }];
 }
 
-/** 깬 뒤 목표 없이 계속 논다: 마지막 틀의 별자리가 이어서 나온다 */
-export function goOn(round: Round, now: number) {
-  round.isEndless = true;
-  open(round, now);
+/** 시간이 흐른다: 별똥별이 오고 가고, 다 그린 별자리 다음에 새 별자리가 뜬다 */
+export function tick(round: Round, now: number): RoundEvent[] {
+  if (round.phase === "named") {
+    const wait = round.isClean ? NEXT_CLEAN_MS : NEXT_MS;
+    if (now - round.namedAt < wait) return [];
+    nextSky(round, now);
+    return [{ type: "next" }];
+  }
+  if (round.phase !== "draw") return [];
+  const { comet } = round;
+  if (comet && now - comet.bornAt > COMET_MS) round.comet = null;
+  if (!round.comet && now >= round.cometAt) launchComet(round, now);
+  return [];
 }
 
-/** 다음 별자리를 미리 지어 둔다 — 짓는 데 수십 ms 가 걸릴 수 있어, 넘어가는 순간이 아니라 손이 쉬는 때에 부른다 */
-export function prepare(round: Round) {
-  const next = round.done + 1,
-    isLast = !round.isEndless && next >= GOAL;
-  if (round.upcoming || isLast) return;
-  const last = GOAL - 1,
-    stage = Math.min(next, last);
-  round.upcoming = drawSky(STAGES[stage], round.rng);
-}
-
-/** 별에서 갈 수 있는, 아직 안 그은 선들(sky.lines 의 자리). 일방통행을 거스르는 선은 뺀다 */
-export function freeLines(round: Round, star: number): number[] {
-  const { lines, oneWay } = round.sky;
-  return lines.flatMap((line, index) => {
-    const isOpen = !round.taken[index] && farEnd(line, oneWay[index], star) !== null;
-    return isOpen ? [index] : [];
-  });
+/** 화면이 바뀌어 긋는 자리의 크기가 달라졌다 — 다음 별자리부터 그 크기로 뜬다 */
+export function resizeArena(round: Round, arena: Arena) {
+  round.arena = arena;
 }
 
 /* ─── 내부 ─────────────────────────── */
 
-interface Entered {
-  star: number;
-  /** 그 별로 가는 안 그은 선. 갈 수 없는 별이면 -1 */
-  line: number;
-  /** 갈 수 없는 별이면 그 까닭 */
-  slip: Slip | null;
-  /** from→to 의 어디에서 닿았나(0..1) */
-  along: number;
+// 손가락이 지나간 한 점에서 일어나는 일: 별똥별 → 이을 별 → 엉뚱한 별 → 비행기
+function touch(round: Round, spot: Point, now: number, events: RoundEvent[]) {
+  const { sky } = round;
+  if (catchComet(round, spot, now, events)) return;
+  const target = targetStar(round);
+  if (target === null) return;
+  const reachable = isBright(round) ? HIT_BRIGHT : HIT,
+    targetAt = starAt(sky, target, now);
+  if (gap(spot, targetAt) <= reachable) {
+    reach(round, now, false, events);
+    return;
+  }
+  const lit = litStars(round);
+  for (let i = 0; i < sky.stars.length; i += 1) {
+    if (lit[i] || i === target) continue;
+    const wrongAt = starAt(sky, i, now);
+    if (gap(spot, wrongAt) > WRONG_HIT) continue;
+    if (sky.stage.isFree) nudge(round, i, now, events);
+    else slip(round, "star", spot, now, events);
+    return;
+  }
+  for (const plane of sky.planes) {
+    const planeNow = planeAt(plane, now);
+    if (gap(spot, planeNow) > PLANE_HIT) continue;
+    slip(round, "plane", spot, now, events);
+    return;
+  }
 }
 
-// since 뒤로 가장 먼저 닿는 별. 그은 선으로 이어진 별은 없는 셈 친다(되밟기는 봐준다)
-function nextStar(
-  round: Round,
-  here: number,
-  from: Point,
-  to: Point,
-  since: number,
-): Entered | null {
-  const { stars, lines, oneWay } = round.sky,
-    { isForgiving } = STAGES[round.stage];
-  const lineOf = new Map(lines.map(([a, b], index) => [lineKey(a, b), index] as const));
-  let first: Entered | null = null;
-  stars.forEach((center, star) => {
-    if (star === here) return;
-    const key = lineKey(here, star),
-      index = lineOf.get(key);
-    if (index !== undefined && round.taken[index]) return;
-    const canGo = index !== undefined && farEnd(lines[index], oneWay[index], here) !== null,
-      line = canGo ? index : -1,
-      isOpen = line !== -1;
-    // 배우는 별자리에서는 갈 수 없는 별을 밟아도 아무 일이 없다
-    if (!isOpen && isForgiving) return;
-    // 갈 수 없는 별은 한가운데를 밟아야 틀린 것이다(스친 것은 봐준다)
-    const radius = isOpen ? REACH : CORE;
-    const along = entryAlong(from, to, center, radius, since);
-    if (along === null || (first && first.along <= along)) return;
-    const wrong: Slip = index === undefined ? "astray" : "against";
-    first = { star, line, slip: isOpen ? null : wrong, along };
-  });
-  return first;
-}
-
-// 선분 from→to 가 since 뒤로 원(center, radius)에 처음 들어서는 자리(0..1). 안 닿으면 null
-function entryAlong(
-  from: Point,
-  to: Point,
-  center: Point,
-  radius: number,
-  since: number,
-): number | null {
-  const dx = to.x - from.x,
-    dy = to.y - from.y,
-    fx = from.x - center.x,
-    fy = from.y - center.y;
-  const a = dx * dx + dy * dy,
-    b = 2 * (fx * dx + fy * dy),
-    c = fx * fx + fy * fy - radius * radius;
-  if (a === 0) return c <= 0 ? since : null;
-  const inside = b * b - 4 * a * c;
-  if (inside < 0) return null;
-  const root = Math.sqrt(inside),
-    enter = (-b - root) / (2 * a),
-    leave = (-b + root) / (2 * a);
-  if (leave < since) return null;
-  const along = Math.max(enter, since);
-  return along <= 1 ? along : null;
-}
-
-function slipped(round: Round, stroke: Stroke, slip: Slip, star: number, now: number): Stroke {
-  stroke.slip = slip;
-  stroke.slipStar = star;
-  restart(round, now);
-  return stroke;
-}
-
-// 이 별자리를 처음부터: 그은 선을 지우고 잠깐 못 누르게 한다
-function restart(round: Round, now: number) {
-  round.taken.fill(false);
-  round.trail = [];
-  round.finger = null;
-  round.lockedUntil = now + SLIP_MS;
-}
-
-function advance(round: Round, now: number) {
+// 다음 별에 닿았다
+function reach(round: Round, now: number, isFree: boolean, events: RoundEvent[]) {
+  const { sky } = round,
+    node = round.reached,
+    isFlowing = node > 0 && now - round.lastLinkAt <= FLOW_MS;
+  round.reached += 1;
+  round.streak = isFlowing ? round.streak + 1 : 1;
+  round.lastLinkAt = now;
+  round.progressAt = now;
+  events.push({ type: "link", node, star: sky.path[node], streak: round.streak, isFree });
+  if (round.reached < sky.path.length) return;
   round.done += 1;
+  round.isHeld = false;
   round.finger = null;
-  if (isCleared(round)) return;
-  open(round, now);
+  round.comet = null;
+  round.namedAt = now;
+  if (round.isClean) round.cleans += 1;
+  events.push({ type: "named", shape: sky.shape, isClean: round.isClean });
+  const isCleared = round.goal !== null && round.done >= round.goal;
+  round.phase = isCleared ? "cleared" : "named";
+  if (isCleared) events.push({ type: "clear" });
 }
 
-function open(round: Round, now: number) {
-  const last = GOAL - 1;
-  round.stage = Math.min(round.done, last);
-  round.sky = round.upcoming ?? drawSky(STAGES[round.stage], round.rng);
-  round.upcoming = null;
-  round.taken = round.sky.lines.map(() => false);
-  round.trail = [];
+function slip(round: Round, why: Slip, at: Point, now: number, events: RoundEvent[]) {
+  const worst = STUN_MS.length - 1,
+    index = Math.min(round.slipsHere, worst);
+  round.isHeld = false;
   round.finger = null;
-  round.lockedUntil = now + NEXT_MS;
-  round.openedAt = now;
+  round.streak = 0;
+  round.isClean = false;
+  round.slipsHere += 1;
+  round.slips += 1;
+  round.stunUntil = now + STUN_MS[index];
+  round.progressAt = round.stunUntil;
+  events.push({ type: "slip", why, at, isUndone: undo(round) });
+}
+
+function nudge(round: Round, star: number, now: number, events: RoundEvent[]) {
+  if (now - round.nudgedAt < NUDGE_EVERY) return;
+  round.nudgedAt = now;
+  events.push({ type: "nudge", star });
+}
+
+// 마지막 한 줄을 푼다(첫 별은 남긴다)
+function undo(round: Round): boolean {
+  if (round.reached <= 1) return false;
+  round.reached -= 1;
+  return true;
+}
+
+function catchComet(round: Round, spot: Point, now: number, events: RoundEvent[]): boolean {
+  const at = cometAt(round, now);
+  if (!at || round.reached === 0 || gap(spot, at) > COMET_HIT) return false;
+  round.comet = null;
+  round.caught += 1;
+  round.cometAt = now + COMET_EVERY + round.rng() * COMET_SPREAD;
+  events.push({ type: "comet", at });
+  reach(round, now, true, events);
+  return true;
+}
+
+// 별똥별을 띄운다: 아직 안 이은 별을 스치지 않는 길로(잡으러 가다 손을 놓치면 억울하다). 못 찾으면 이번은 거른다
+function launchComet(round: Round, now: number) {
+  const { sky, arena, rng } = round;
+  round.cometAt = now + COMET_EVERY + rng() * COMET_SPREAD;
+  const left = sky.path.length - round.reached;
+  if (!sky.stage.hasComets || round.reached === 0 || left < 2) return;
+  const lit = litStars(round),
+    clear = COMET_HIT + WRONG_HIT + sky.stage.drift;
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const isLeftward = rng() < 0.5,
+      high = { x: arena.w * (0.1 + rng() * 0.3), y: arena.h * rng() * 0.3 },
+      low = { x: arena.w * (0.6 + rng() * 0.3), y: arena.h * (0.45 + rng() * 0.4) },
+      from = isLeftward ? { x: arena.w - high.x, y: high.y } : high,
+      to = isLeftward ? { x: arena.w - low.x, y: low.y } : low;
+    const isNearStar = sky.stars.some((star, i) => !lit[i] && gapToLine(star, from, to) < clear);
+    if (isNearStar) continue;
+    round.comet = { from, to, bornAt: now };
+    return;
+  }
+}
+
+function nextSky(round: Round, now: number) {
+  const shape = round.queue.shift() ?? anyShape(round.rng),
+    stage = stageAt(round.done);
+  round.sky = buildSky(shape, stage, round.arena, round.rng);
+  round.reached = 0;
+  round.isHeld = false;
+  round.finger = null;
+  round.slipsHere = 0;
+  round.streak = 0;
+  round.isClean = true;
+  round.phase = "draw";
+  round.progressAt = now;
+  round.comet = null;
+  round.cometAt = now + COMET_FIRST + round.rng() * COMET_SPREAD;
 }
