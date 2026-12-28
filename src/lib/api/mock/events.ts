@@ -210,6 +210,17 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "firstout01",
+    slug: "first-out",
+    activityId: "first-out",
+    card: { title: "먼저 나갈게요", summary: "퇴근길 주차장, 이중주차는 밀고 나가요.", order: 19 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "앞을 막은 차를 밀어요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {
