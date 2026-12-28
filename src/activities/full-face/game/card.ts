@@ -25,6 +25,8 @@ export interface CardSpec {
   /** 눕힌 폰인가(사진과 글을 옆으로 놓는다) */
   isWide: boolean;
   onAction(): void;
+  /** 다시 화장하기 단추를 보일까 */
+  canRetry: boolean;
   /** 다시 화장하기를 눌렀다(새 손님) */
   onRetry(): void;
   /** ms 뒤에 한 번 부른다(판이 치워지면 같이 취소된다) */
@@ -194,6 +196,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
       color: LIME,
     });
   again.textContent = "다시 화장하기";
+  if (!spec.canRetry) again.style.display = "none";
   next.textContent = spec.action;
   again.addEventListener("click", () => spec.onRetry());
   next.addEventListener("click", () => spec.onAction());

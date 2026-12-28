@@ -127,6 +127,8 @@ export class Game {
   private tickedAt = 0;
   // 시연이 밑그림을 얼마나 채워 보이고 있나(0 이면 시연 중이 아니다)
   private demoShare = 0;
+  // 이 화면에서 선물(랜덤박스)을 한 번이라도 열어 봤는가. 그 전에는 카드에서 바로 새 판으로 못 간다 — 하루 첫 판의 선물을 못 보고 지나치게 된다
+  private hasSeenGift = false;
   private hasCleared = false;
   private hasFinished = false;
   // 이 판을 시작할 때의 내 최고 점수(끝 카드가 넘을 점수로 보여 준다)
@@ -710,12 +712,14 @@ export class Game {
       bonus,
       line,
       action: isFirst ? "선물 받으러 가기" : "계속 꾸미기",
+      canRetry: this.hasSeenGift,
       onRetry: () => this.playAgain(),
       isWide: this.isWide,
       later: (ms, run) => this.frame.after(ms, run),
       onAction: () => {
         if (!isFirst) return this.keepPlaying();
         this.hasFinished = true;
+        this.hasSeenGift = true;
         this.host.onFinished();
       },
     });
