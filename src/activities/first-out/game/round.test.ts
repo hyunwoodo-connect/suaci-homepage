@@ -349,6 +349,20 @@ describe("round", () => {
     expect(ready.round.mode).toBe("push");
   });
 
+  it("받혀서 뒤로 밀린 차 → 살짝 당겨도 제자리로 건너뛰지 않는다", () => {
+    const { round, now } = upTo(4, 1);
+    let at = wait(round, now, 5000);
+    expect(round.bumps).toBe(1);
+    const stood = round.car.s;
+    expect(stood).toBeLessThan(round.job.from - 1);
+    round.grab(at);
+    for (let k = 0; k < 6; k += 1) {
+      at += FRAME;
+      round.drag(-0.01, at);
+    }
+    expect(round.car.s).toBeLessThanOrEqual(stood + 0.01);
+  });
+
   it("금요일 마지막 차 → 차단기가 다 내려오면 전화를 받고 다시 열린다", () => {
     const { round, now } = upTo(4, 2);
     expect(round.gateLeft(now)).toBeGreaterThan(0.5);

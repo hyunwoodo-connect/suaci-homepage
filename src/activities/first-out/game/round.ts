@@ -328,9 +328,11 @@ export class Round {
     }
     this.attach(now);
     if (this.mode === "push") {
+      // 굴러와 받힌 차는 제자리보다 뒤에 서 있다 — 당긴다고 앞으로 건너뛰지 않게 지금 자리도 하한이다
+      const floor = Math.min(this.job.from, car.s);
       shove(car, this.hand, this.make.mass, this.ground, dt);
-      if (car.s < this.job.from && car.v < 0) {
-        car.s = this.job.from;
+      if (car.s < floor && car.v < 0) {
+        car.s = floor;
         car.v = 0;
       }
     } else if (this.mode === "roll") roll(car, this.ground, dt);

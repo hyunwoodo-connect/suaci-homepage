@@ -140,6 +140,7 @@ export class Game {
     canvas.addEventListener("pointermove", this.onMove);
     canvas.addEventListener("pointerup", this.onUp);
     canvas.addEventListener("pointercancel", this.onCancel);
+    canvas.addEventListener("lostpointercapture", this.onCancel);
     this.closeProbe = openProbe({
       round: () => this.round,
       pxPerM: () => this.pxPerM(),
@@ -204,6 +205,7 @@ export class Game {
     this.canvas.removeEventListener("pointermove", this.onMove);
     this.canvas.removeEventListener("pointerup", this.onUp);
     this.canvas.removeEventListener("pointercancel", this.onCancel);
+    this.canvas.removeEventListener("lostpointercapture", this.onCancel);
     this.canvas.style.touchAction = this.touchAction;
     this.hud.frame.dispose();
     this.sounds.dispose();
