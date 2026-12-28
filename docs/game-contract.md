@@ -33,6 +33,8 @@ API 와 관리 툴의 코드는 고치지 않는다.
 5. **나가기를 누르면** `host.onLeave()`. 어디로 갈지는 틀이 정한다.
 6. 돌려주는 것: `playAgain()`(목표를 처음으로), `keepPlaying()`(박스를 닫고 계속), `stop()`(만든 것·리스너·DOM 을 모두 치운다).
 
+**그 판의 한 줄.** 깬 순간 `note` 를 같이 실으면(`host.onClear({ seconds, note: "박음 5번 · 양말 2짝" })`) 틀이 마지막 화면(다시 하기가 있는 곳)의 기록 아래에 그대로 적는다. 그 판에서 잃은 것·아쉬운 것을 짧게 — 게임이 자기 끝 장면에서 보여 준 줄과 같은 말이면 된다.
+
 **최고 기록은 틀이 든다.** 게임은 `suaci.<id>.best` 같은 칸을 만들지 않는다. 이 놀거리에서 가장 빨랐던 초는 `host.best()`(깬 적이 없으면 `undefined`)로 읽는다 — `onClear` 가 이번 기록을 적으므로 **`onClear` 를 부르기 전에** 읽어 둔다. "깬 적 있는 사람"을 가릴 때도 `host.best() !== undefined`.
 
 **끝 화면의 자리**(`frame.showEnding(note, title, fromY, extra)`): `note` = 게임의 재치 한 줄, `title` = 걸린 시간 `recordText(seconds)`(가장 크게), `extra` = 내 최고와 견준 줄 `recordLine(seconds, before) ?? ""`(둘 다 `lib/game-labels` — 처음이면 줄 없음, 더 빨랐으면 "내 최고 기록! 2.2초 줄였어요", 아니면 "내 최고 49.4초까지 2.6초"). 게임마다 "신기록!" 같은 자기 말을 만들지 않는다.

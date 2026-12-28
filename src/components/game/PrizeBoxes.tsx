@@ -393,6 +393,9 @@ function EndScene({
             {GAME_LABELS.cleared}
           </h2>
           {record ? <RecordHero record={record} /> : null}
+          {record?.note ? (
+            <p className="m-0 max-w-[320px] text-center text-[14px] text-grey">{record.note}</p>
+          ) : null}
         </div>
         <div className={RESULT_HALF}>
           {standing ? <WeekLadder standing={standing} /> : null}

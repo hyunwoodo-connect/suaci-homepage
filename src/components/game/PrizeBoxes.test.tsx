@@ -134,6 +134,11 @@ describe("PrizeBoxes", () => {
     expect([on.onAgain, on.onLeave, on.onClose].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
   });
 
+  it("게임이 그 판의 한 줄을 실었다 → 마지막 화면의 기록 아래에 그대로", () => {
+    mount([], {}, { kind: "seconds", value: 42.3, note: "박음 5번 · 양말 2짝" });
+    expect(!!screen.getByText("박음 5번 · 양말 2짝")).toBe(true);
+  });
+
   it("처음 깬 판 → 걸린 시간을 크게, 첫 기록이라고", () => {
     mount([], {}, { kind: "seconds", value: 49.4 });
     expect(screen.getByText("49.4초")).toBeTruthy();
