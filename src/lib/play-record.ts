@@ -17,6 +17,8 @@ interface ClearRecord {
   lastDtm: string;
   /** 가장 빨리 깬 시간(초). 시간을 재지 않는 놀이에는 없다 */
   bestSeconds?: number;
+  /** 가장 높았던 점수. 점수를 알리지 않는 놀이에는 없다 */
+  bestScore?: number;
 }
 
 /** 깬 일 하나(놀이가 알린 것) */
@@ -27,6 +29,8 @@ interface Clear {
   at: number;
   /** 걸린 시간(초) — 시간을 재는 놀이만 */
   seconds?: number;
+  /** 점수 — 점수로 겨루는 놀이만 */
+  score?: number;
 }
 
 /** 이 기기의 놀이 결과를 두는 자리 */
@@ -60,6 +64,9 @@ export function recordClear(clear: Clear): boolean {
   const seconds = Number.isFinite(clear.seconds) ? clear.seconds : undefined;
   const best = fastest(before?.bestSeconds, seconds);
   if (best !== undefined) record.bestSeconds = best;
+  const score = Number.isFinite(clear.score) ? clear.score : undefined;
+  const top = highest(before?.bestScore, score);
+  if (top !== undefined) record.bestScore = top;
   clears[clear.eventId] = record;
   try {
     const text = JSON.stringify({ v: 1, clears });
@@ -100,7 +107,8 @@ function isClearRecord(v: unknown): v is ClearRecord {
     typeof v.firstDtm === "string" &&
     typeof v.lastAt === "number" &&
     typeof v.lastDtm === "string" &&
-    (v.bestSeconds === undefined || typeof v.bestSeconds === "number")
+    (v.bestSeconds === undefined || typeof v.bestSeconds === "number") &&
+    (v.bestScore === undefined || typeof v.bestScore === "number")
   );
 }
 
@@ -113,6 +121,13 @@ function fastest(a: number | undefined, b: number | undefined): number | undefin
   if (a === undefined) return b;
   if (b === undefined) return a;
   return Math.min(a, b);
+}
+
+// 둘 가운데 더 높은 쪽(없는 쪽은 뺀다)
+function highest(a: number | undefined, b: number | undefined): number | undefined {
+  if (a === undefined) return b;
+  if (b === undefined) return a;
+  return Math.max(a, b);
 }
 
 // UTC 밀리초 → 한국 시각 ISO(+09:00) — 서버 기록의 Dtm 과 같은 모양

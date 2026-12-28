@@ -761,6 +761,8 @@
       "empty": "まだ記録がありません。最初の記録を残してみてください。",
       "mine": "マイ記録 {value} · {rank}位",
       "mineBeyond": "マイ記録 {value} · 1,000位圏外",
+      "chaseSeconds": "{name}さんまであと{gap}秒",
+      "chaseScore": "{name}さんまであと{gap}点",
       "mineNone": "今週のマイ記録はまだありません。",
       "guest": "ログインしてクリアするとランキングに載ります。"
     },

@@ -52,7 +52,7 @@ export const LENSES: readonly { hex: string | null; name: string }[] = [
 /** 그림이 있는 곳 */
 const ART = "/events/full-face";
 /** 색 칸과 선반 한 칸의 크기(px) */
-const PAN = 42,
+const PAN = 44,
   SLOT = 62;
 /** 화장대의 판 색(상아)과 그늘 */
 const BOARD = "#FFF8EE",
@@ -104,6 +104,11 @@ export class Vanity {
   private isMixing = false;
   private hair: string | null = null;
   private lens: string | null = null;
+  private done = 0;
+  private row: HTMLDivElement | null = null;
+  private applied: readonly ProductId[] = [];
+  private wanted: Readonly<Partial<Record<ProductId, string>>> = {};
+  private wideLeft: number | null = null;
 
   constructor(
     private readonly parent: HTMLElement,
@@ -149,6 +154,7 @@ export class Vanity {
       overflowX: "auto",
       scrollbarWidth: "none",
     });
+    this.row = row;
     for (const product of makeup.products) this.addSlot(row, product.id, product.name);
     this.addSlot(row, "lens", "렌즈");
     this.addSlot(row, "hair", "머리 모양");
@@ -239,8 +245,38 @@ export class Vanity {
     return this.root.offsetHeight;
   }
 
+  /** 주문받은 것 가운데 다 바른 수를 알린다(셔터의 숫자) */
+  setTally(done: number) {
+    this.done = done;
+  }
+
+  /** 주문받은 색(제품마다)을 알린다. 그 색 칸에 표시가 붙는다 */
+  setWanted(wanted: Readonly<Partial<Record<ProductId, string>>>) {
+    this.wanted = wanted;
+    this.fillPans();
+  }
+
+  /** 선반 맨 앞에 이 제품들을 이 순서로 놓는다(주문받은 것이 먼저 보이게) */
+  setFirst(ids: readonly ProductId[]) {
+    const slots = ids.map((id) => this.slots.get(id)).filter((slot) => slot !== undefined);
+    this.row?.prepend(...slots);
+  }
+
+  /** 밖에서 제품을 집는다(주문표의 칸을 눌렀다) */
+  choose(id: ProductId) {
+    this.pick(id);
+  }
+
+  /** 눕힌 폰이면 화장대를 얼굴 칸 오른쪽(left px 부터)에 세운다. 세운 폰이면 null */
+  setWide(left: number | null) {
+    this.root.style.left = left === null ? "0" : `${left}px`;
+    this.root.style.borderRadius = left === null ? "22px 22px 0 0" : "22px 0 0 0";
+    this.wideLeft = left;
+  }
+
   /** 보이는 것을 지금 상태에 맞춘다. applied 는 넉넉히 바른 제품들 */
-  show(applied: readonly ProductId[] = []) {
+  show(applied: readonly ProductId[] = this.applied) {
+    this.applied = applied;
     const { makeup } = this;
     for (const [id, slot] of this.slots) {
       const isPicked = id === this.picked;
@@ -267,7 +303,7 @@ export class Vanity {
     this.sizeDot.style.width = `${dot}px`;
     this.sizeDot.style.height = `${dot}px`;
     this.undoButton.style.opacity = makeup.canUndo ? "1" : "0.4";
-    const done = Math.min(GOAL, applied.length),
+    const done = Math.min(GOAL, this.done),
       isReady = done >= GOAL;
     this.tally.textContent = `${done}/${GOAL}`;
     this.shutter.style.background = isReady ? INK : "transparent";
@@ -309,6 +345,9 @@ export class Vanity {
     this.lens = null;
     this.isMixing = false;
     this.picked = this.makeup.product.id;
+    this.done = 0;
+    this.applied = [];
+    this.wanted = {};
     this.fillPans();
     this.show();
   }
@@ -387,8 +426,17 @@ export class Vanity {
 
   /** 옆 단추들을 화장대 바로 위에 붙인다 */
   placeRails() {
-    const bottom = `${this.height + 12}px`;
-    for (const rail of this.rails) rail.style.bottom = bottom;
+    const wide = this.wideLeft,
+      isWide = wide !== null,
+      bottom = `${this.height + 12}px`,
+      [first, second] = this.rails;
+    // 눕힌 폰: 단추 줄이 얼굴(볼)을 가리지 않게 화장대 칸 위에 가로로 눕힌다
+    for (const rail of this.rails) {
+      rail.style.bottom = bottom;
+      rail.style.flexDirection = isWide ? "row" : "column";
+    }
+    first.style.left = isWide ? `${wide + 12}px` : "10px";
+    second.style.right = "10px";
   }
 
   private addRound(rail: HTMLElement, label: string, html: string): HTMLButtonElement {
@@ -430,7 +478,13 @@ export class Vanity {
       return;
     }
     this.addDish();
-    for (const pigment of product.pigments) this.addPan(pigment);
+    // 주문받은 색을 맨 앞에 둔다(열몇 개 사이에서 찾느라 헤매지 않게)
+    const wanted = this.wanted[product.id]?.toLowerCase(),
+      isWanted = (pigment: Pigment) => pigment.hex.toLowerCase() === wanted,
+      first = product.pigments.filter(isWanted),
+      rest = product.pigments.filter((pigment) => !isWanted(pigment));
+    for (const pigment of first) this.addPan(pigment, true);
+    for (const pigment of rest) this.addPan(pigment, false);
   }
 
   // 접시: 지금 붓에 묻은 색. 누르면 섞기(다음에 고르는 색이 접시에 더해진다)
@@ -476,10 +530,11 @@ export class Vanity {
     });
   }
 
-  private addPan(pigment: Pigment) {
+  private addPan(pigment: Pigment, isWanted: boolean) {
     const drops = this.makeup.dish.get(this.makeup.product.id) ?? [],
       isIn = drops.some((drop) => drop.hex === pigment.hex);
     const pan = add(this.pans, "button", {
+      position: "relative",
       flex: "none",
       width: `${PAN}px`,
       height: `${PAN}px`,
@@ -495,8 +550,24 @@ export class Vanity {
       touchAction: "manipulation",
     });
     pan.type = "button";
-    pan.setAttribute("aria-label", pigment.name);
+    const label = isWanted ? `${pigment.name}(주문받은 색)` : pigment.name;
+    pan.setAttribute("aria-label", label);
     flag(pan, "aria-pressed", isIn);
+    if (isWanted) {
+      const mark = add(pan, "span", {
+        position: "absolute",
+        left: "50%",
+        top: "-11px",
+        width: "9px",
+        height: "9px",
+        marginLeft: "-4.5px",
+        borderRadius: "50%",
+        background: INK,
+        pointerEvents: "none",
+      });
+      const frames = [{ translate: "0 0" }, { translate: "0 -4px" }, { translate: "0 0" }];
+      if (!REDUCED_MOTION) mark.animate(frames, { duration: 900, iterations: Infinity });
+    }
     pan.addEventListener("click", () => {
       if (this.isMixing) this.makeup.drop(pigment);
       else this.makeup.only(pigment);

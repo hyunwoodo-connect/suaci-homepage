@@ -206,7 +206,7 @@ const MOCK_EVENTS: MockEvent[] = [
     card: { title: "풀메 하고 갈게요", summary: "민낯으로 왔다가 풀메로 나가요.", order: 18 },
     copy: {
       upcoming: "곧 문을 열어요.",
-      live: "화장품을 집어 얼굴에 발라요.",
+      live: "주문받은 일곱 가지를 발라 줘요. 꼼꼼할수록 점수가 높아요.",
       ended: "이벤트가 끝났어요.",
     },
   },

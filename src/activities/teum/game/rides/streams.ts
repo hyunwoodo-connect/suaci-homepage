@@ -147,7 +147,7 @@ export class Streams implements Thing {
           break;
         }
       }
-    if (inS && !this.wasS) hud.say("바람길 — 흐름에 실려 갑니다");
+    if (inS && !this.wasS) hud.say("바람길에 올라탔어요");
     this.wasS = inS;
     const mesh = this.mesh;
     if (!mesh) return;
