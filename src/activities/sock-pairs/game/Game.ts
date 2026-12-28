@@ -32,7 +32,7 @@ import { Hud } from "./hud";
 import type { SockKind } from "./kinds";
 import { GOAL, seeded } from "./kinds";
 import { CAT_SEAT, Nooks } from "./nooks";
-import { BED_REST, HOME, Room } from "./room";
+import { HOME, Room } from "./room";
 import type { Hunt, Nook, Place, RoundEvent } from "./round";
 import { Rope } from "./rope";
 import { CAT_LIMIT, JUNK_MS, NOOKS, Round, SLIP_MS } from "./round";
@@ -700,25 +700,16 @@ export class Game {
     this.result = { title, extra, tally };
     this.hud.frame.after(800, () => this.sounds.play("win"));
     this.hud.frame.after(REST_AT_MS, () => {
-      const isOn = still();
-      this.room.showBed(isOn);
-      this.hero?.rest();
-      this.hud.frame.after(620, () => {
-        this.sounds.play("plop", 0.85);
-        const isTucked = still();
-        this.room.tuckIn(isTucked);
-      });
+      // 눕히지 않는다 — 방 한가운데로 돌아와 두 팔을 번쩍 든다(누운 몸은 침대에서 접혀 보였다)
+      if (!still()) return;
+      this.hero?.goTo(HOME.x, HOME.z);
+      this.hero?.gasp(60);
     });
     this.hud.frame.after(CUDDLE_AT_MS, () => {
-      // 고양이도 따라와 발치의 이불 위에 식빵처럼 앉는다
-      this.spot.copy(BED_REST);
-      this.spot.x -= 0.95;
-      this.spot.y += 0.36;
-      this.spot.z += 0.1;
-      const side = this.spot.clone();
-      side.y = 0;
-      side.z = BED_REST.z + 1.2;
-      this.cat?.put(side, 0.4);
+      // 고양이도 옆으로 폴짝 뛰어와 앉는다
+      this.spot.copy(HOME);
+      this.spot.x += 0.75;
+      this.spot.z += 0.25;
       this.cat?.hopTo(this.spot, 0.5, 0.4);
       this.cat?.then(() => this.sounds.play("mew", 0.9));
     });
@@ -848,7 +839,7 @@ export class Game {
     if (this.clearedAt === null || !this.isGoalOn) return null;
     const since = now - this.clearedAt;
     if (since < CHEST_CUT_AT_MS) return null;
-    return since < REST_AT_MS ? "chest" : "bed";
+    return since < REST_AT_MS ? "chest" : null;
   }
 
   // 시작 시연: 처음 뒤지기 전에는 손이 같은 무늬의 발끝을 잡아 아래로 쭉 끈다
