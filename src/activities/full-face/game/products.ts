@@ -1,5 +1,6 @@
 import type { Rgb } from "./color";
 import { blend, lighten, rgbToHex, tone } from "./color";
+import type { Need } from "./grade";
 
 // 화장품. 제품마다 자기 층에 올라간다 — 같은 층에 다른 색을 덧바르면 얼굴 위에서 섞이고, 다른 층은 위에 겹친다.
 // 붓의 성격(크기·한 번에 올라오는 양·모양)이 제품마다 다르다: 쿠션은 크고 얇게, 립스틱은 한 번에, 틴트는 여러 번
@@ -37,12 +38,6 @@ export interface Pigment {
   name: string;
   hex: string;
 }
-
-/** 발랐다고 치는 넓이: 자리가 얼굴 전체인 제품은 칸 수로, 자리가 좁은 제품은 그 자리의 몇 분의 일로 */
-export type Need = { share: number } | { cells: number };
-
-/** 왼쪽·오른쪽 반의 칸 수 */
-export type Sides = readonly [number, number];
 
 /** 제품 이름 */
 export type ProductId =
@@ -85,7 +80,7 @@ export interface Product {
   pigments: readonly Pigment[];
   /** 처음 접시에 담겨 있는 색 */
   first: number;
-  /** 이만큼 덮어야 '발랐다'고 친다: 그 자리 넓이의 몇 분의 일(share) 또는 칸 수(cells, 한 칸은 10×10px) */
+  /** 이만큼 덮어야 '발랐다'고 친다: 제자리 넓이의 몇 분의 일(share) 또는 칸 수(cells, 한 칸은 10×10px) */
   need: Need;
 }
 
@@ -124,7 +119,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tap: 4,
       pigments: basePigments,
       first: 1,
-      need: { share: 0.4 },
+      need: { share: 0.5 },
     },
     // 크림: 톡톡 두드리면 잘 가려진다
     {
@@ -138,7 +133,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tap: 8,
       pigments: coverPigments,
       first: 2,
-      need: { cells: 160 },
+      need: { share: 0.5 },
     },
     // 눈썹 펜슬: 결 방향으로 짧게 그어 채운다
     {
@@ -156,7 +151,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "블랙", hex: "#2A2220" },
       ],
       first: 1,
-      need: { share: 0.5 },
+      need: { share: 0.25 },
     },
     // 납작한 붓: 눈두덩 모양대로 옆으로 넓게
     {
@@ -185,7 +180,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "블랙", hex: "#241E20" },
       ],
       first: 7,
-      need: { share: 0.3 },
+      need: { share: 0.4 },
     },
     // 펜: 또렷한 선, 빨리 빼면 가늘어진다
     {
@@ -216,7 +211,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       flow: 0.34,
       pigments: [],
       first: 0,
-      need: { share: 0.45 },
+      need: { share: 0.4 },
     },
     // 가루, 큰 붓: 넓고 옅게, 가루가 흩어지듯
     {
@@ -237,7 +232,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "브릭", hex: "#B8553F" },
       ],
       first: 0,
-      need: { cells: 420 },
+      need: { share: 0.5 },
     },
     // 사선 붓: 쓸어 가는 방향으로 길쭉하게
     {
@@ -255,7 +250,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "딥", hex: "#9C7B66" },
       ],
       first: 0,
-      need: { cells: 360 },
+      need: { share: 0.4 },
     },
     // 손끝으로 얹는 빛
     {
@@ -273,7 +268,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "골드", hex: "#F5D58A" },
       ],
       first: 0,
-      need: { cells: 90 },
+      need: { share: 0.5 },
     },
     // 알갱이: 번지지 않고 톡톡 박힌다
     {
@@ -287,7 +282,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tap: 3,
       pigments: [],
       first: 0,
-      need: { cells: 40 },
+      need: { share: 0.2 },
     },
     // 물: 옅게 스며든다. 여러 번 덧발라야 진해진다
     {
@@ -307,7 +302,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "핑크", hex: "#F0709A" },
       ],
       first: 0,
-      need: { share: 0.55 },
+      need: { share: 0.5 },
     },
     // 납작한 단면: 한 번에 색이 올라오고 가장자리가 또렷하다
     {
@@ -332,7 +327,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: "플럼", hex: "#6B2A5A" },
       ],
       first: 2,
-      need: { share: 0.6 },
+      need: { share: 0.55 },
     },
     // 투명한 막: 색은 그대로 두고 빛만 얹는다
     {
@@ -345,28 +340,9 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tip: { flat: 0.6 },
       pigments: [],
       first: 0,
-      need: { share: 0.45 },
+      need: { share: 0.4 },
     },
   ];
-}
-
-/**
- * 넉넉히 바른 제품들. covered 는 제품마다 덮은 칸 수(왼쪽 반, 오른쪽 반), zoneCells 는 자리마다의 칸 수.
- * 같은 자리를 덧칠한 것은 늘지 않고, 얼굴의 왼쪽과 오른쪽을 각각 채워야 한다(한쪽 눈만 하고 깨지 않게)
- */
-export function appliedProducts(
-  products: readonly Product[],
-  covered: Readonly<Record<string, Sides>>,
-  zoneCells: Readonly<Record<ZoneName, Sides>>,
-): ProductId[] {
-  const isEnough = (product: Product) => {
-    const done = covered[product.id] ?? [0, 0],
-      zone = zoneCells[product.zone],
-      need = product.need;
-    const sideNeed = (side: 0 | 1) => ("share" in need ? zone[side] * need.share : need.cells / 2);
-    return done[0] >= sideNeed(0) && done[1] >= sideNeed(1);
-  };
-  return products.filter(isEnough).map((product) => product.id);
 }
 
 /* ─── 내부 ─────────────────────────── */

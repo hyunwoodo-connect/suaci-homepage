@@ -74,6 +74,7 @@ export class Stage {
   private view: View = { x: 0, y: 0, w: LAYER_W, h: LAYER_W };
   private target: View = this.view;
   private trayHeight = 0;
+  private trayWidth = 0;
   private pixelRatio = 1;
   private pinch: Pinch | null = null;
   private stroke: { startX: number; startY: number; hasMoved: boolean } | null = null;
@@ -117,10 +118,49 @@ export class Stage {
     this.frame = requestAnimationFrame(this.tick);
   }
 
-  /** 화장대의 높이(px)를 알린다 — 얼굴은 그 위에만 그린다 */
-  setTrayHeight(height: number) {
+  /** 화장대가 차지한 자리(px)를 알린다 — 얼굴은 그 위(세운 폰)나 그 왼쪽(눕힌 폰)에만 그린다 */
+  setTray(height: number, width: number) {
     this.trayHeight = height;
+    this.trayWidth = width;
     this.resize();
+  }
+
+  /** 얼굴을 그리는 칸의 너비(px) */
+  get stageWidth(): number {
+    const width = this.canvas.clientWidth - this.trayWidth;
+    return Math.max(120, width);
+  }
+
+  /** 층 좌표의 점이 화면(무대)의 어디인가(px) */
+  toScreen(x: number, y: number): { x: number; y: number } {
+    const { view } = this,
+      shareX = (x - view.x) / view.w,
+      shareY = (y - view.y) / view.h;
+    return { x: shareX * this.stageWidth, y: shareY * this.stageHeight };
+  }
+
+  /** 제품이 올라갈 자리를 잠깐 비춘다. cells 는 성긴 표(칸 한 변 cell px, 가로 columns 칸) */
+  hintCells(cells: Uint8Array, columns: number, cell: number) {
+    const { ctx } = this.hintPaper,
+      half = cell / 2,
+      dot = half * 0.9;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, HALF_W, HALF_H);
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    for (let index = 0; index < cells.length; index += 1) {
+      if (cells[index] === 0) continue;
+      const column = index % columns,
+        row = (index - column) / columns,
+        x = (column + 0.5) * half,
+        y = (row + 0.5) * half,
+        edge = x + dot;
+      ctx.moveTo(edge, y);
+      ctx.arc(x, y, dot, 0, FULL_TURN);
+    }
+    ctx.fill();
+    this.hintUntil = performance.now() + HINT_MS;
+    this.isDirty = true;
   }
 
   /** 미리 잡아 둔 자리로 옮겨 간다 */
@@ -186,8 +226,7 @@ export class Stage {
   }
 
   private get aspect(): number {
-    const width = Math.max(1, this.canvas.clientWidth);
-    return this.stageHeight / width;
+    return this.stageHeight / this.stageWidth;
   }
 
   private listen() {
@@ -233,7 +272,7 @@ export class Stage {
   // 화면의 점 → 층 좌표
   private toLayer(event: PointerEvent | WheelEvent): Finger {
     const box = this.canvas.getBoundingClientRect(),
-      shareX = (event.clientX - box.left) / box.width,
+      shareX = (event.clientX - box.left) / this.stageWidth,
       shareY = (event.clientY - box.top) / this.stageHeight;
     return { x: this.view.x + shareX * this.view.w, y: this.view.y + shareY * this.view.h };
   }
@@ -370,7 +409,7 @@ export class Stage {
     const box = this.canvas.getBoundingClientRect(),
       x = (first.x + second.x) / 2 - box.left,
       y = (first.y + second.y) / 2 - box.top;
-    return { shareX: x / box.width, shareY: y / this.stageHeight };
+    return { shareX: x / this.stageWidth, shareY: y / this.stageHeight };
   }
 
   // 층의 점 anchor 가 무대의 (shareX, shareY) 에 오게, 너비 width 로 본다
@@ -395,8 +434,8 @@ export class Stage {
       shareX = (spot.x - view.x) / view.w,
       isLeft = shareX > 0.5;
     this.loupe.style.left = isLeft ? "12px" : "";
-    this.loupe.style.right = isLeft ? "" : "12px";
-    const span = (view.w * LOUPE) / this.canvas.clientWidth / LOUPE_ZOOM,
+    this.loupe.style.right = isLeft ? "" : `${this.trayWidth + 12}px`;
+    const span = (view.w * LOUPE) / this.stageWidth / LOUPE_ZOOM,
       half = span / 2,
       around: View = { x: spot.x - half, y: spot.y - half, w: span, h: span },
       now = performance.now();
@@ -442,8 +481,9 @@ export class Stage {
   }
 
   private draw(now: number) {
-    const { ctx, canvas, view } = this,
-      width = canvas.width,
+    const { ctx, view } = this,
+      wide = this.stageWidth * this.pixelRatio,
+      width = Math.round(wide),
       tall = this.stageHeight * this.pixelRatio,
       height = Math.round(tall);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
