@@ -63,3 +63,7 @@ export const SIDEWALK = "#fff1dc",
 export const BLOCKS: readonly string[] = ["#ffd59a", "#ffb7c9", "#b9d9ff", "#d8c4ff"],
   PANE = "#fffbe6",
   BLOCK_ROOF = "#fff6e6";
+
+/** 빗길: 웅덩이 · 빗줄기 */
+export const PUDDLE = "#8fa6e8",
+  RAIN = "#ffffff";

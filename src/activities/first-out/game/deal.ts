@@ -1,33 +1,62 @@
-import { openBoard, pickBoard, pickBoards, POOL } from "./pool";
-import { Round } from "./round";
-import { DAYS } from "./rules";
+import { kickOf, reachOf } from "./push";
+import type { Ground, Kind } from "./rules";
+import { BAY_HALF, CAR_GAP, DAYS, FIRST_REAR, MAKES } from "./rules";
 
-// 판 돌리기: 날마다 판을 골라 한 판(닷새)을 만든다
+// 닷새 치 판을 짠다: 날마다 치울 차의 차례와 빈 칸까지의 거리가 판마다 다르다
 
-/** 돌린 한 판과, 거기 나온 판들(글자) — 다음 판이 피한다 */
-export interface Dealt {
-  round: Round;
-  seen: string[];
+/** 치울 차 한 대: 종류 · 처음 선 자리(차의 가운데, m) · 빈 칸의 가운데 · 사이드가 풀려 굴러오나 */
+export interface Job {
+  kind: Kind;
+  from: number;
+  bay: number;
+  isRunaway: boolean;
 }
 
-/**
- * 닷새짜리 한 판. avoid 는 바로 앞 판에 나온 것들, isBack 은 깬 적이 있는 사람(월요일이 3수).
- * 금요일에는 길이 뚫린 순간 차 한 대가 굴러온다
- */
-export function dealRound(random: () => number, avoid: readonly string[], isBack: boolean): Dealt {
-  const seen = pickBoards(random, avoid, isBack),
-    boards = seen.map((text) => openBoard(text, random)),
-    rollAt = DAYS.length - 1,
-    round = new Round(boards, { rollAt });
-  return { round, seen };
+/** 하루 치: 차들과 그날의 바닥, 차단기의 자리(마지막 빈 칸의 끝) */
+export interface Shift {
+  jobs: Job[];
+  ground: Ground;
+  gate: number;
 }
 
-/** 목표 없이 계속 놀 때의 한 판: 수요일부터의 판 가운데 하나(시계 없이) */
-export function dealFree(random: () => number, avoid: readonly string[]): Dealt {
-  const roll = 2 + random() * (POOL.length - 2),
-    day = Math.floor(roll),
-    text = pickBoard(POOL[day], random, avoid),
-    board = openBoard(text, random),
-    round = new Round([board]);
-  return { round, seen: [text] };
+/** 오르막의 빈 칸은 있는 힘껏 한 번 밀어 닿는 거리의 이만큼 안에 둔다(오르막에서는 밀기를 이어 붙일 수 없다) */
+const SLOPE_NEAR = 0.45,
+  SLOPE_FAR = 0.85;
+
+/** 닷새 치 판 */
+export function dealWeek(random: () => number): Shift[] {
+  return DAYS.map((day, dayAt) => {
+    // 월요일은 배우는 날이라 차례를 섞지 않는다
+    const kinds = dayAt === 0 ? [...day.cars] : shuffle(day.cars, random),
+      jobs: Job[] = [];
+    let rear = FIRST_REAR;
+    for (const [at, kind] of kinds.entries()) {
+      const make = MAKES[kind],
+        chance = random(),
+        span = make.near + (make.far - make.near) * chance,
+        hardest = kickOf(1, make.mass),
+        most = reachOf(hardest, day.ground),
+        uphill = most * (SLOPE_NEAR + (SLOPE_FAR - SLOPE_NEAR) * chance),
+        gap = day.ground.slope > 0 ? uphill : span,
+        from = rear + make.long / 2,
+        bay = from + gap,
+        // 굴러오는 차는 뒤쪽 차례에만 둔다(첫 차는 손에 닿아 있다)
+        isRunaway = at >= kinds.length - day.runaways;
+      jobs.push({ kind, from, bay, isRunaway });
+      rear = bay + BAY_HALF + make.long / 2 + CAR_GAP;
+    }
+    return { jobs, ground: day.ground, gate: rear - CAR_GAP };
+  });
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+function shuffle<T>(items: readonly T[], random: () => number): T[] {
+  const mixed = [...items];
+  for (let at = mixed.length - 1; at > 0; at -= 1) {
+    const roll = random() * (at + 1),
+      other = Math.floor(roll);
+    [mixed[at], mixed[other]] = [mixed[other], mixed[at]];
+  }
+  return mixed;
 }

@@ -39,4 +39,12 @@ describe("끝 화면의 한 줄", () => {
       expect(line).not.toMatch(/성공|완벽|좋아요|대단|축하/);
     }
   });
+
+  it("전화는 없이 쿵만 한 판 → 쿵 한 수가 실린다", () => {
+    expect(farewell(() => 0, "", 0, 2)).toContain("쿵 2번");
+  });
+
+  it("전화를 받은 판 → 쿵보다 전화가 먼저다", () => {
+    expect(farewell(() => 0, "", 1, 4)).toContain("전화 1통");
+  });
 });

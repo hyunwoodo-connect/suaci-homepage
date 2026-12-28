@@ -1,43 +1,45 @@
-import type { Board } from "./board";
-import { rollTo, slide } from "./board";
-import { middleOf } from "./grid";
-import type { Round, Shove } from "./round";
-import { solve } from "./solver";
+import type { Advice } from "./hands";
+import { advise } from "./hands";
+import type { CarMode, Round } from "./round";
 
 // 개발 중 시험용 읽기 창 — 운영 빌드에서는 NODE_ENV 비교가 상수가 되어 통째로 빠진다.
-// ?probe 로 열면 window.__firstOut.read() 가 지금 놓인 것들의 화면 자리와 상태를 내준다(읽기만 한다 — 판을 바꾸지 않는다).
-// 대신 하는 손은 이것을 읽고 진짜 손가락처럼 화면을 쓸어 한 판을 돈다
-
-/** 차 한 대: 화면의 자리(px)와, 양쪽으로 밀 때 손가락이 쓸 거리(px) · 그쪽으로 굴러가나 */
-export interface ProbedCar {
-  index: number;
-  x: number;
-  y: number;
-  swipes: { toward: -1 | 1; dx: number; dy: number; rolls: boolean }[];
-}
+// ?probe 로 열면 window.__firstOut.read() 가 지금 판의 상태를 내준다(읽기만 한다 — 판을 바꾸지 않는다).
+// 대신 하는 손은 이것을 읽고 진짜 손가락처럼 화면을 쓸고 눌러 한 판을 돈다
 
 /** 읽기 창이 내주는 것 */
 export interface Probed {
   day: number;
-  cars: ProbedCar[];
-  /** 몸이 묶여 있나 · 굴러오는 차(없으면 null) · 짚어 주는 밀기(없으면 null) */
+  job: number;
+  mode: CarMode;
+  /** 차의 자리·빠르기, 빈 칸의 가운데, 아바타의 자리 */
+  s: number;
+  v: number;
+  bay: number;
+  hero: number;
   isTied: boolean;
-  rolling: number | null;
-  hint: Shove | null;
-  /** 풀이의 다음 밀기(대신 하는 잘하는 손이 따라 민다). 굴러오는 중이면 마주 미는 밀기 */
-  next: Shove | null;
-  moves: number;
-  flops: number;
-  calls: number;
+  isLeaving: boolean;
   isCleared: boolean;
+  isDone: boolean;
+  /** 잘하는 손이 지금 할 손짓 */
+  advice: Advice;
+  /** 있는 힘껏 미는 손짓의 길이(px)와, 손짓으로 치는 가장 짧은 길이(px) */
+  fullPx: number;
+  minPx: number;
+  /** 아바타의 키가 화면 높이에서 차지하는 비율 */
+  heroTall: number;
+  shoves: number;
+  bumps: number;
+  calls: number;
+  parked: number;
   seconds: number;
 }
 
-/** 읽기 창에 대 줄 것: 지금 판과, 무대의 자리를 화면의 자리로 옮기는 법 */
+/** 읽기 창에 대 줄 것: 지금 판과 화면에서 잰 것들 */
 export interface ProbeSource {
   round(): Round;
-  hint(): Shove | null;
-  project(x: number, z: number): { x: number; y: number };
+  fullPx(): number;
+  minPx(): number;
+  heroTall(): number;
 }
 
 declare global {
@@ -60,49 +62,27 @@ export function openProbe(source: ProbeSource): () => void {
 
 function readProbe(source: ProbeSource): Probed {
   const round = source.round(),
-    now = performance.now(),
-    { board } = round;
+    now = performance.now();
   return {
     day: round.dayAt,
-    cars: board.cars.map((_car, index) => probeCar(source, board, index)),
+    job: round.jobAt,
+    mode: round.mode,
+    s: round.car.s,
+    v: round.car.v,
+    bay: round.job.bay,
+    hero: round.heroAt,
     isTied: round.isTied(now),
-    rolling: round.rolling ? round.rolling.car : null,
-    hint: source.hint(),
-    next: nextOf(round),
-    moves: round.moves,
-    flops: round.flops,
-    calls: round.calls,
+    isLeaving: round.isLeaving,
     isCleared: round.isCleared,
+    isDone: round.isDone,
+    advice: advise(round, now),
+    fullPx: source.fullPx(),
+    minPx: source.minPx(),
+    heroTall: source.heroTall(),
+    shoves: round.shoves,
+    bumps: round.bumps,
+    calls: round.calls,
+    parked: round.parked,
     seconds: round.elapsed(now) / 1000,
   };
-}
-
-function probeCar(source: ProbeSource, board: Board, index: number): ProbedCar {
-  const car = board.cars[index],
-    middle = middleOf(car, car.at),
-    here = source.project(middle.x, middle.z);
-  const swipes = ([-1, 1] as const).map((toward) => {
-    // 한 칸 반쯤 쓴다
-    const reach = toward * 1.5,
-      thereX = car.axis === "x" ? middle.x + reach : middle.x,
-      thereZ = car.axis === "x" ? middle.z : middle.z + reach,
-      there = source.project(thereX, thereZ),
-      rolls = rollTo(board, index, toward) !== car.at;
-    return { toward, dx: there.x - here.x, dy: there.y - here.y, rolls };
-  });
-  return { index, x: here.x, y: here.y, swipes };
-}
-
-// 풀이의 다음 밀기. 굴러오는 차가 있으면 그것을 마주 민다
-function nextOf(round: Round): Shove | null {
-  const { board, rolling } = round;
-  if (rolling) {
-    const came = board.cars[rolling.car].at - rolling.from;
-    return { car: rolling.car, toward: came > 0 ? -1 : 1 };
-  }
-  const move = solve(board)?.[0];
-  if (!move) return null;
-  const after = slide(board, move),
-    isForward = after.cars[move.car].at > board.cars[move.car].at;
-  return { car: move.car, toward: isForward ? 1 : -1 };
 }

@@ -1,4 +1,4 @@
-/** 전화 한 통 안 받고 나온 판의 한 줄들 — 주차장을 빠져나온 사람이 단톡방에 쓸 말 */
+/** 쿵도 전화도 없이 나온 판의 한 줄들 — 주차장을 빠져나온 사람이 단톡방에 쓸 말 */
 export const FAREWELLS = [
   "전화 한 통 없이 뺐다",
   "사이드 풀어 두셔서 살았다",
@@ -18,12 +18,18 @@ export function calledFarewells(calls: number): string[] {
   ];
 }
 
+/** 전화는 안 왔지만 쿵 한 판의 한 줄들: 몇 번 박았는지를 싣는다 */
+export function bumpedFarewells(bumps: number): string[] {
+  return [`쿵 ${bumps}번, 전화는 안 왔다`, `쿵 ${bumps}번은 비밀로 해 주세요`];
+}
+
 /**
  * 끝 화면의 한 줄을 고른다. last 는 바로 앞 판에 나온 줄(연달아 같은 말을 하지 않는다),
- * calls 는 이번 판에 받은 전화의 수
+ * calls 는 이번 판에 받은 전화의 수, bumps 는 쿵 한 수
  */
-export function farewell(random: () => number, last = "", calls = 0): string {
-  const lines = calls > 0 ? calledFarewells(calls) : FAREWELLS,
+export function farewell(random: () => number, last = "", calls = 0, bumps = 0): string {
+  const clean: readonly string[] = bumps > 0 ? bumpedFarewells(bumps) : FAREWELLS,
+    lines = calls > 0 ? calledFarewells(calls) : clean,
     fresh = lines.filter((line) => line !== last),
     roll = random() * fresh.length,
     at = Math.floor(roll);

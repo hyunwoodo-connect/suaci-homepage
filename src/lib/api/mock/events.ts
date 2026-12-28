@@ -216,12 +216,12 @@ const MOCK_EVENTS: MockEvent[] = [
     activityId: "first-out",
     card: {
       title: "차 좀 뺄게요",
-      summary: "퇴근길, 내 차 앞에 이중주차. 밀고 빼요.",
+      summary: "퇴근길, 내 차 앞에 이중주차. 으쌰 밀어요.",
       order: 19,
     },
     copy: {
       upcoming: "곧 문을 열어요.",
-      live: "퇴근길, 내 차 앞에 이중주차. 막은 차를 밀고 내 차를 빼요.",
+      live: "퇴근길, 내 차 앞에 이중주차. 막은 차를 빈 칸까지 으쌰 밀고 내 차를 빼요.",
       ended: "이벤트가 끝났어요.",
     },
   },

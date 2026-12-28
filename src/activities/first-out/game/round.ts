@@ -1,347 +1,432 @@
-import type { Board, Cell } from "./board";
-import { isOut, rollTo, SIZE, slide } from "./board";
-import { rollIn } from "./roll";
+import type { Job, Shift } from "./deal";
+import type { Rolling } from "./push";
+import { clampPower, kickOf, roll } from "./push";
+import type { Ground, Make } from "./rules";
 import {
+  ARM,
+  BAY_HALF,
+  BOUNCE,
+  BOUNCE_BACK,
+  BUMP_SPEED,
+  BUMPS_TO_CALL,
   CALL_MAX_MS,
   CALL_MORE_MS,
   CALL_MS,
-  FIRST_HINT_WAIT_MS,
+  CATCH_ARM,
+  CATCH_POWER,
+  CHOCK_MISS_MS,
+  CHOCK_SPEED,
+  FINALE_MS,
+  FLOP_MAX_MS,
+  FLOP_MORE_MS,
   FLOP_MS,
-  FLOPS_TO_CALL,
-  GRAB_REACH,
-  HINT_AGAIN_MS,
-  HINT_WAIT_MS,
+  HEAVE_MS,
+  JOG,
+  KEEP_UP,
   LEAVE_MS,
-  NUDGE_WAIT_MS,
-  PUSH_MS,
-  ROLL_MS,
+  MAKES,
+  RUNAWAY_SPEED,
+  RUNAWAY_WARN_MS,
+  SCOOT_MS,
+  STAND_OFF,
+  STOP_AT,
+  STUCK_MS,
+  WHIFF_MS,
 } from "./rules";
-import { solve } from "./solver";
 
-// 한 판의 판정: 차를 미는 것과, 날이 넘어가고 깨는 때. 그림을 모른다 — 자리는 칸, 시간은 받은 ms.
-// 민 차는 막히는 데까지 굴러간다. 막힌 쪽으로 밀면 엉덩방아고, 한 번 밀 때마다 몸이 잠깐 묶인다 —
-// 그래서 보지 않고 마구 미는 손은 느리다(횟수를 세어 벌주지 않는다)
+// 한 판의 판정 — 그림 없이 숫자만. 시간은 바깥에서 받는다(ms, 벽시계).
+// 아바타는 통로에 한 줄로 선 차를 한 대씩 밀어 빈 칸에 세운다. 겨루는 것은 힘 조절과 때맞춤이다
 
-/** 한 번의 밀기: 몇째 차를 어느 쪽으로(-1 은 머리 쪽 = 왼쪽·위, 1 은 꼬리 쪽 = 오른쪽·아래) */
-export interface Shove {
-  car: number;
-  toward: -1 | 1;
-}
+/** 차의 지금: 서 있다 · 굴러간다 · (금요일) 곧 굴러올 참 · 굴러온다 · 고깔로 괴었다 · 아바타가 받치고 있다 */
+export type CarMode = "rest" | "roll" | "warn" | "runaway" | "chocked" | "held";
 
-/**
- * 민 결과: 몸이 묶여 있어 못 밀었다 · 막힌 쪽이라 엉덩방아 · 엉덩방아가 이어져 전화가 왔다 · 차가 굴러갔다 ·
- * 길을 뚫었는데 사이드 풀린 차가 굴러온다 · 굴러오는 차를 붙잡았다 · 내 차가 빠져나갔다 · 금요일까지 다 빠져나갔다
- */
-export type Pushed = "busy" | "flop" | "called" | "moved" | "rolled" | "caught" | "out" | "cleared";
+/** 쓸었을 때의 답: 묶여 있다 · 기억해 뒀다 · 헛손질 · 꿈쩍 안 한다 · 밀었다 · 굴러오는 차를 붙잡았다 · 힘이 모자라 못 붙잡았다 */
+export type Swiped = "busy" | "queued" | "whiff" | "stuck" | "shoved" | "caught" | "weak";
 
-/** 지금 굴러오고 있는 차: 번호 · 굴러오기 전의 칸 · 굴러오기 전의 판 */
-export interface Rolling {
-  car: number;
-  from: number;
-  before: Board;
-}
+/** 톡 눌렀을 때의 답: 묶여 있다 · 괼 것이 없다 · 괴었다 · 빨라서 고깔이 튕겨 나갔다 */
+export type Tapped = "busy" | "none" | "chocked" | "kicked";
 
-/** 판마다 달리 줄 수 있는 것 */
-export interface RoundOptions {
-  /** 길이 뚫린 순간 차 한 대가 굴러오는 날(한 판에 한 번). 안 주면 그런 일은 없다 */
-  rollAt?: number;
-}
+/** 판에서 일어난 일(그리는 쪽이 몸짓과 소리로 옮긴다) */
+export type RoundEvent =
+  | { type: "shoved"; power: number }
+  | { type: "stuck" | "whiff" | "weak" | "caught" | "chocked" | "kicked" | "held" | "settled" }
+  | { type: "parked"; car: number; isSnug: boolean }
+  | { type: "bump" | "hit"; isCalled: boolean }
+  | { type: "next"; car: number }
+  | { type: "runaway"; car: number }
+  | { type: "leave" | "day" | "done" };
 
-/** 한 판(닷새). boards 는 월요일부터 */
+/** 한 걸음의 길이(ms)와, 한 번에 따라잡는 시간의 끝(탭을 벗어났다 돌아와도 차가 튀지 않는다) */
+const STEP_MS = 8,
+  CATCH_UP_MS = 250;
+
+/** 한 판: 월요일부터 금요일까지 */
 export class Round {
   dayAt = 0;
-  board: Board;
-  /** 내 차가 빠져나가 다음 날을 기다리는 중인가(이때는 손을 듣지 않는다) */
-  isLeaving = false;
-  isCleared = false;
-  /** 시계를 켠 때 — 처음으로 차를 민 순간 */
+  jobAt = 0;
+  /** 지금 미는 차의 자리·빠르기와 상태 */
+  readonly car: Rolling = { s: 0, v: 0 };
+  mode: CarMode = "rest";
+  /** 아바타의 자리(m) */
+  heroAt = 0;
   startedAt: number | null = null;
-  /** 금요일을 빠져나간 때 */
   clearedAt: number | null = null;
-  /** 굴린 수 */
-  moves = 0;
-  /** 이번 판에 찧은 엉덩방아의 수 */
-  flops = 0;
-  /** 전화를 받는 중인가(이때는 손을 듣지 않는다) */
-  isCalled = false;
-  /** 이번 판에 받은 전화의 수 */
+  shoves = 0;
+  bumps = 0;
   calls = 0;
-  /** 지금 굴러오고 있는 차(굴러오는 동안만 — 이때는 그 차를 마주 미는 것만 듣는다) */
-  rolling: Rolling | null = null;
-  private rolledAt = 0;
-  private hasRolled = false;
-  private readonly rollAt: number | null;
-  // 이어진 엉덩방아의 수 · 전화가 온 때 · 몸이 풀리는 때
+  parked = 0;
+  /** 다 깨고 주말 장면까지 끝났다 */
+  isDone = false;
+  private phase: "play" | "scoot" | "leave" = "play";
+  private phaseEnd = 0;
+  private simAt: number | null = null;
+  private tiedUntil = 0;
+  private callFrom = 0;
+  private callUntil = 0;
   private streak = 0;
-  private calledAt = 0;
-  private freeAt = 0;
-  private leftAt = 0;
-  // 풀이에 마지막으로 다가선 때 · 그때 남아 있던 수 · 마지막으로 차를 민 때
-  private progressAt: number | null = null;
-  private leftThen: number;
-  private movedAt = 0;
-  // 화면에 짚어 준 밀기(없으면 null) · 마지막 밀기가 그것을 그대로 따른 것인가
-  private shown: Shove | null = null;
-  private isLed = false;
-  // 지금 자리에서의 풀이. 차를 밀면 비운다(null) — 풀이 탐색은 짚어 줄 때가 됐을 때만 돈다
-  private way: Shove[] | null;
+  private queued: number | null = null;
+  private warnUntil = 0;
+  private bounceTo = Infinity;
+  private events: RoundEvent[] = [];
 
-  constructor(
-    private readonly boards: readonly Board[],
-    options: RoundOptions = {},
-  ) {
-    this.rollAt = options.rollAt ?? null;
-    this.board = boards[0];
-    this.way = wayOf(this.board);
-    this.leftThen = this.way.length;
+  constructor(readonly week: readonly Shift[]) {
+    this.place();
   }
 
-  /** 걸린 시간(ms) — 벽시계로 흐른다. 깬 뒤에는 멈춘다 */
+  get shift(): Shift {
+    return this.week[this.dayAt];
+  }
+
+  get job(): Job {
+    return this.shift.jobs[this.jobAt];
+  }
+
+  get make(): Make {
+    return MAKES[this.job.kind];
+  }
+
+  get ground(): Ground {
+    return this.shift.ground;
+  }
+
+  /** 닷새를 다 치웠다(시계가 섰다) */
+  get isCleared(): boolean {
+    return this.clearedAt !== null;
+  }
+
+  /** 그날의 차를 다 치우고 내 차를 타고 나가는 중이다 */
+  get isLeaving(): boolean {
+    return this.phase === "leave";
+  }
+
+  /** 주차한 차가 옆 칸으로 비켜 들어가는 중이다 */
+  get isScooting(): boolean {
+    return this.phase === "scoot";
+  }
+
+  /** 차의 꽁무니 */
+  get rear(): number {
+    return this.car.s - this.make.long / 2;
+  }
+
+  /** 손이 차에 닿나 */
+  get isInReach(): boolean {
+    return this.rear - this.heroAt <= ARM;
+  }
+
+  /** 차의 가운데가 빈 칸 안에 있나 */
+  get isOverBay(): boolean {
+    const off = this.car.s - this.job.bay;
+    return Math.abs(off) <= BAY_HALF;
+  }
+
+  /** 손이 묶여 있나(미는 중·엉덩방아·전화) */
+  isTied(now: number): boolean {
+    return now < this.tiedUntil;
+  }
+
+  /** 전화를 받는 중인가 */
+  isCalling(now: number): boolean {
+    return now >= this.callFrom && now < this.callUntil;
+  }
+
+  /** 나가는 길의 어디쯤인가(0..1) */
+  leaving(now: number): number {
+    if (this.phase !== "leave") return 0;
+    const whole = this.isCleared ? LEAVE_MS + FINALE_MS : LEAVE_MS,
+      left = this.phaseEnd - now;
+    const gone = 1 - left / whole,
+      raised = Math.max(0, gone);
+    return Math.min(1, raised);
+  }
+
+  /** 지금까지 걸린 시간(ms). 첫 손짓부터 마지막 차를 세울 때까지 */
   elapsed(now: number): number {
     if (this.startedAt === null) return 0;
     return (this.clearedAt ?? now) - this.startedAt;
   }
 
-  /** 다음 날의 판(넘어가는 동안 미리 세운다). 금요일이면 null */
-  get nextBoard(): Board | null {
-    return this.boards[this.dayAt + 1] ?? null;
+  /** 그동안 일어난 일을 꺼낸다 */
+  drain(): RoundEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
   }
 
-  /** 빠져나가기 시작한 지 얼마나 됐나(0..1). 넘어가는 중이 아니면 0 */
-  leaving(now: number): number {
-    if (!this.isLeaving) return 0;
-    const ratio = (now - this.leftAt) / LEAVE_MS;
-    return Math.min(1, ratio);
-  }
-
-  /** 전화를 받은 지 얼마나 됐나(0..1). 전화 중이 아니면 0 */
-  calling(now: number): number {
-    if (!this.isCalled) return 0;
-    // 엉덩방아에서 일어나기 전에는 아직 안 울린다
-    const ratio = (now - this.calledAt) / this.callMs(),
-      rung = Math.max(0, ratio);
-    return Math.min(1, rung);
-  }
-
-  /** 차가 굴러온 만큼(0..1). 굴러오는 중이 아니면 0 */
-  rolled(now: number): number {
-    if (!this.rolling) return 0;
-    const ratio = (now - this.rolledAt) / ROLL_MS;
-    return Math.min(1, ratio);
-  }
-
-  /** 몸이 묶여 있나(밀고 난 직후 · 엉덩방아 · 전화 · 넘어가는 중 · 다 깬 뒤) */
-  isTied(now: number): boolean {
-    return this.isLeaving || this.isCalled || this.isCleared || now < this.freeAt;
-  }
-
-  /** 차를 민다. 첫 밀기에 시계가 켜진다 */
-  push(shove: Shove, now: number): Pushed {
-    if (this.isTied(now) || !this.board.cars[shove.car]) return "busy";
-    if (this.rolling) return this.catch(shove, now);
-    if (this.startedAt === null) {
-      this.startedAt = now;
-      this.progressAt = now;
+  /** 아래에서 위로 쓸었다 — 그 세기(0..1)로 민다 */
+  swipe(power: number, now: number): Swiped {
+    this.tick(now);
+    if (this.phase !== "play" || this.isCleared) return "busy";
+    if (this.isTied(now)) {
+      // 미는 중에 넣은 손짓 하나는 기억했다가 잇는다(엉덩방아·전화 중에는 안 받는다)
+      if (now >= this.callUntil && this.tiedUntil - now <= HEAVE_MS) this.queued = power;
+      return this.queued === null ? "busy" : "queued";
     }
-    const to = rollTo(this.board, shove.car, shove.toward),
-      after = slide(this.board, { car: shove.car, to });
-    if (after === this.board) return this.flop(now);
-    this.board = after;
-    this.moves += 1;
-    this.streak = 0;
-    this.freeAt = now + PUSH_MS;
-    this.isLed = this.shown?.car === shove.car && this.shown.toward === shove.toward;
-    this.shown = null;
-    this.movedAt = now;
-    this.way = null;
-    if (!isOut(after)) return this.rollsIn(shove.car, now) ? "rolled" : "moved";
-    this.isLeaving = true;
-    this.leftAt = now;
-    if (this.nextBoard) return "out";
-    this.isCleared = true;
-    this.clearedAt = now;
-    return "cleared";
+    this.startedAt ??= now;
+    if (this.mode === "warn" || this.mode === "runaway") return this.catchCar(power, now);
+    const canPush = this.mode === "rest" || this.mode === "chocked" || this.mode === "held",
+      isClose = this.isInReach && (canPush || this.car.v <= KEEP_UP);
+    if (!isClose) {
+      this.queued = power;
+      return "queued";
+    }
+    return this.shove(power, now);
   }
 
-  /** 시간이 흘렀다. 다음 날의 판이 섰으면 true */
-  tick(now: number): boolean {
-    if (this.rolling && now - this.rolledAt >= ROLL_MS) this.rolling = null;
-    if (this.isCalled && now - this.calledAt >= this.callMs()) this.isCalled = false;
-    const next = this.nextBoard;
-    if (!this.isLeaving || !next || now - this.leftAt < LEAVE_MS) return false;
-    this.isLeaving = false;
-    this.dayAt += 1;
-    this.lay(next, now);
-    return true;
+  /** 톡 눌렀다 — 오르막에서 굴러가는 차의 바퀴에 고깔을 괸다 */
+  tap(now: number): Tapped {
+    this.tick(now);
+    if (this.phase !== "play" || this.isTied(now)) return "busy";
+    if (this.ground.slope === 0 || this.mode !== "roll") return "none";
+    if (Math.abs(this.car.v) > CHOCK_SPEED) {
+      this.tiedUntil = now + CHOCK_MISS_MS;
+      this.events.push({ type: "kicked" });
+      return "kicked";
+    }
+    this.car.v = 0;
+    this.mode = "chocked";
+    this.events.push({ type: "chocked" });
+    if (this.isOverBay) this.park(now, false);
+    return "chocked";
   }
 
-  /** 짚어 줄 다음 밀기. 아직 손을 안 댔으면 바로, 그 뒤로는 한동안 풀이에 못 다가섰을 때만 */
-  hint(now: number): Shove | null {
-    if (this.isTied(now) || this.rolling) return null;
-    if (this.stalled(now) < this.hintWait()) return null;
-    this.way ??= wayOf(this.board);
-    this.shown = this.way[0] ?? null;
-    return this.shown;
-  }
-
-  /**
-   * 먼저 밀어야 할 차(번호)만 알려 준다 — 한동안 못 다가섰을 때, 다음 밀기를 짚어 주기 전까지.
-   * 어느 쪽으로 밀지는 말하지 않는다. 월요일은 짚어 주기가 더 빨라서 쓰지 않는다
-   */
-  nudge(now: number): number | null {
-    if (this.isTied(now) || this.rolling || this.dayAt === 0 || this.progressAt === null)
-      return null;
-    const idle = this.stalled(now);
-    if (idle < NUDGE_WAIT_MS || idle >= this.hintWait()) return null;
-    return this.way?.[0]?.car ?? null;
+  /** 시계를 그때까지 돌린다 */
+  tick(now: number) {
+    this.simAt ??= now;
+    if (now - this.simAt > CATCH_UP_MS) this.simAt = now - CATCH_UP_MS;
+    while (this.simAt + STEP_MS <= now) {
+      this.simAt += STEP_MS;
+      this.step(this.simAt);
+    }
   }
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 굴러오는 차를 마주 밀면 붙잡는다 — 차는 제자리로 돌아가고 길은 뚫린 채다. 다른 밀기는 듣지 않는다
-  private catch(shove: Shove, now: number): Pushed {
-    const rolling = this.rolling;
-    if (!rolling || shove.car !== rolling.car) return "busy";
-    const came = this.board.cars[rolling.car].at - rolling.from;
-    if (Math.sign(came) === shove.toward) return "busy";
-    this.board = rolling.before;
-    this.rolling = null;
-    this.moves += 1;
-    this.freeAt = now + PUSH_MS;
-    this.movedAt = now;
-    this.way = null;
+  // 지금 차례의 차를 제자리에 세운다
+  private place() {
+    const { job } = this;
+    this.car.s = job.from;
+    this.car.v = 0;
+    this.mode = "rest";
+    this.queued = null;
+    this.bounceTo = Infinity;
+    // 하루의 첫 차에는 처음부터 손이 닿아 있다
+    if (this.jobAt === 0) this.heroAt = this.rear - STAND_OFF;
+  }
+
+  private shove(power: number, now: number): Swiped {
+    const gained = kickOf(power, this.make.mass);
+    this.queued = null;
+    if (gained === 0) {
+      this.tiedUntil = now + STUCK_MS;
+      this.events.push({ type: "stuck" });
+      return "stuck";
+    }
+    const rolling = Math.max(0, this.car.v);
+    this.car.v = rolling + gained;
+    this.mode = "roll";
+    this.shoves += 1;
+    this.tiedUntil = now + HEAVE_MS;
+    const clamped = clampPower(power);
+    this.events.push({ type: "shoved", power: clamped });
+    return "shoved";
+  }
+
+  // 굴러오는 차를 마주 민다: 손이 닿을 때, 넉넉한 힘이어야 선다
+  private catchCar(power: number, now: number): Swiped {
+    const isNear = this.mode === "runaway" && this.rear - this.heroAt <= CATCH_ARM;
+    if (!isNear) {
+      this.tiedUntil = now + WHIFF_MS;
+      this.events.push({ type: "whiff" });
+      return "whiff";
+    }
+    this.tiedUntil = now + HEAVE_MS;
+    if (clampPower(power) < CATCH_POWER) {
+      this.events.push({ type: "weak" });
+      return "weak";
+    }
+    this.car.v = 0;
+    this.mode = "rest";
+    this.events.push({ type: "caught" });
     return "caught";
   }
 
-  // 막힌 쪽으로 밀었다: 엉덩방아. 이어서 찧으면 전화가 온다
-  private flop(now: number): Pushed {
-    this.flops += 1;
-    this.streak += 1;
-    this.freeAt = now + FLOP_MS;
-    if (this.streak < FLOPS_TO_CALL) return "flop";
-    this.streak = 0;
-    this.calls += 1;
-    this.isCalled = true;
-    // 일어나자마자 전화를 받는다
-    this.calledAt = now + FLOP_MS;
-    return "called";
-  }
-
-  // 굴러오는 날에 길이 처음 뚫렸으면 차 한 대가 굴러와 다시 막는다(한 판에 한 번)
-  private rollsIn(moved: number, now: number): boolean {
-    if (this.dayAt !== this.rollAt || this.hasRolled) return false;
-    const rolled = rollIn(this.board, moved);
-    if (!rolled) return false;
-    this.rolling = { car: rolled.car, from: rolled.from, before: this.board };
-    this.board = rolled.board;
-    this.rolledAt = now;
-    this.hasRolled = true;
-    this.leftThen = Infinity;
-    this.progressAt = now;
-    return true;
-  }
-
-  private callMs(): number {
-    const longer = CALL_MS + (this.calls - 1) * CALL_MORE_MS;
-    return Math.min(CALL_MAX_MS, longer);
-  }
-
-  // 다음 날의 판을 세운다: 짚어 주기를 기다리는 시간도 처음부터
-  private lay(board: Board, now: number) {
-    this.board = board;
-    this.streak = 0;
-    this.way = null;
-    this.leftThen = Infinity;
-    this.progressAt = now;
-    // 선 때부터 기다린다 — 앞 판의 마지막 밀기부터가 아니라
-    this.movedAt = now;
-    this.shown = null;
-    this.isLed = false;
-  }
-
-  // 풀이에 못 다가선 채 흐른 시간(ms). 아직 손을 안 댔으면 끝없이 기다린 것으로 친다
-  private stalled(now: number): number {
-    if (this.progressAt === null) return Infinity;
-    const idle = now - this.progressAt;
-    // 풀이 탐색은 알려 줄 때가 됐을 때만 돈다
-    if (idle < this.cueWait()) return idle;
-    this.way ??= wayOf(this.board);
-    // 지난번에 봤을 때보다 풀이에 가까워졌으면 잘 가고 있는 것 — 마지막으로 민 때부터 다시 기다린다
-    if (this.way.length < this.leftThen) {
-      this.leftThen = this.way.length;
-      this.progressAt = this.movedAt;
+  private step(now: number) {
+    if (this.isDone) return;
+    if (this.phase === "scoot") {
+      if (now >= this.phaseEnd) this.afterScoot(now);
+      return;
     }
-    return now - this.progressAt;
+    if (this.phase === "leave") {
+      if (now >= this.phaseEnd) this.afterLeave();
+      return;
+    }
+    const dt = STEP_MS / 1000;
+    this.moveCar(now, dt);
+    if (this.phase !== "play") return;
+    this.moveHero(now, dt);
+    const canPush = this.mode === "rest" || this.mode === "chocked" || this.mode === "held";
+    if (this.queued !== null && canPush && this.isInReach && !this.isTied(now))
+      this.shove(this.queued, now);
   }
 
-  // 가장 먼저 알려 주는 때: 먼저 밀 차가 들썩이는 때, 월요일은 짚어 주는 때
-  private cueWait(): number {
-    const hintWait = this.hintWait();
-    return this.dayAt === 0 ? hintWait : Math.min(hintWait, NUDGE_WAIT_MS);
+  private moveCar(now: number, dt: number) {
+    const { car, job } = this;
+    if (this.mode === "warn" && now >= this.warnUntil) {
+      this.mode = "runaway";
+      car.v = -RUNAWAY_SPEED;
+    }
+    if (this.mode === "runaway") {
+      car.s += car.v * dt;
+      if (this.rear - this.heroAt <= 0.2) this.crash(now, "hit");
+      return;
+    }
+    if (this.mode !== "roll") return;
+    const wasForward = car.v > 0;
+    roll(car, this.ground, dt);
+    const wall = job.bay + BAY_HALF,
+      stop = job.bay + STOP_AT;
+    if (wasForward && this.ground.hasStops && car.s >= stop) {
+      car.s = stop;
+      car.v = 0;
+      this.park(now, true);
+    } else if (wasForward && car.s >= wall) {
+      car.s = wall;
+      if (car.v > BUMP_SPEED) this.crash(now, "bump");
+      else car.v = 0;
+    }
+    if (this.phase !== "play") return;
+    if (car.v < 0 && this.rear - this.heroAt <= STAND_OFF) {
+      // 튕겨 나온 차는 엉덩방아 찧은 아바타를 밀고 나온다(빈 칸 앞까지)
+      if (car.s > this.bounceTo) this.heroAt = this.rear - STAND_OFF;
+      else this.hold();
+    } else if (car.v === 0 && this.mode === "roll") this.settle(now);
   }
 
-  // 짚어 준 대로 따라온 손에게는 다음 것을 조금 일찍 짚는다(스스로 밀면 다시 오래 기다린다)
-  private hintWait(): number {
-    if (this.dayAt === 0) return FIRST_HINT_WAIT_MS;
-    return this.isLed ? HINT_AGAIN_MS : HINT_WAIT_MS;
+  // 굴러오던 차가 아바타의 손에 닿았다: 받쳐 세운다
+  private hold() {
+    this.car.v = 0;
+    this.car.s = this.heroAt + STAND_OFF + this.make.long / 2;
+    this.mode = this.ground.slope > 0 ? "held" : "rest";
+    this.events.push({ type: "held" });
   }
-}
 
-/** spot(칸, 소수)에서 가장 가까운 차의 번호(GRAB_REACH 안). 없으면 null */
-export function carNear(board: Board, spot: Cell): number | null {
-  let best: number | null = null,
-    bestGap = GRAB_REACH;
-  for (const [index, car] of board.cars.entries()) {
-    const gap = gapTo(car, spot);
-    if (gap > bestGap) continue;
-    // 같은 거리면 먼저 찾은 것 — 차 위를 누른 것(0)이 늘 이긴다
-    if (best !== null && gap === bestGap) continue;
-    best = index;
-    bestGap = gap;
+  // 차가 섰다: 빈 칸 안이면 주차, 오르막이면 도로 굴러 내려온다
+  private settle(now: number) {
+    if (this.ground.slope > 0) {
+      this.car.v = -0.01;
+      return;
+    }
+    this.mode = "rest";
+    if (this.isOverBay) this.park(now, false);
+    else this.events.push({ type: "settled" });
   }
-  return best;
-}
 
-/** 이 차를 toward 쪽으로 밀 때 바로 앞을 막고 있는 것: 차의 번호, 기둥·벽이면 "wall", 비어 있으면 null */
-export function blockerOf(board: Board, shove: Shove): number | "wall" | null {
-  const car = board.cars[shove.car],
-    beyond = shove.toward < 0 ? car.at - 1 : car.at + car.length,
-    spot = car.axis === "x" ? { x: beyond, y: car.lane } : { x: car.lane, y: beyond };
-  const isInside = spot.x >= 0 && spot.x < SIZE && spot.y >= 0 && spot.y < SIZE;
-  if (!isInside) return "wall";
-  const middle = { x: spot.x + 0.5, y: spot.y + 0.5 },
-    index = board.cars.findIndex((each) => gapTo(each, middle) === 0);
-  if (index >= 0) return index;
-  const isPillar = board.pillars.some((cell) => cell.x === spot.x && cell.y === spot.y);
-  return isPillar ? "wall" : null;
-}
-
-/* ─── 내부 ─────────────────────────── */
-
-// 지금 판의 풀이를 밀기의 순서로
-function wayOf(start: Board): Shove[] {
-  const shoves: Shove[] = [];
-  let board = start;
-  for (const move of solve(board) ?? []) {
-    const toward = move.to < board.cars[move.car].at ? -1 : 1;
-    shoves.push({ car: move.car, toward });
-    board = slide(board, move);
+  // 쿵: 뒤차를 들이받았거나(bump) 굴러온 차에 받혔다(hit). 놀라 엉덩방아를 찧고, 쌓이면 전화가 온다
+  private crash(now: number, type: "bump" | "hit") {
+    const { car } = this;
+    if (type === "bump") {
+      car.v = -BOUNCE;
+      this.bounceTo = car.s - BOUNCE_BACK;
+    } else {
+      car.v = 0;
+      car.s = this.heroAt + STAND_OFF + this.make.long / 2;
+      this.mode = "rest";
+    }
+    this.bumps += 1;
+    this.streak += 1;
+    this.queued = null;
+    const longer = FLOP_MS + (this.bumps - 1) * FLOP_MORE_MS;
+    this.tiedUntil = now + Math.min(FLOP_MAX_MS, longer);
+    const isCalled = this.streak >= BUMPS_TO_CALL;
+    if (isCalled) {
+      const ring = CALL_MS + this.calls * CALL_MORE_MS;
+      this.streak = 0;
+      this.calls += 1;
+      this.callFrom = this.tiedUntil;
+      this.callUntil = this.callFrom + Math.min(CALL_MAX_MS, ring);
+      this.tiedUntil = this.callUntil;
+    }
+    this.events.push({ type, isCalled });
   }
-  return shoves;
-}
 
-// spot 에서 차의 네모까지의 거리(칸). 차 위면 0
-function gapTo(car: Board["cars"][number], spot: Cell): number {
-  const isAcross = car.axis === "x",
-    left = isAcross ? car.at : car.lane,
-    top = isAcross ? car.lane : car.at,
-    right = left + (isAcross ? car.length : 1),
-    bottom = top + (isAcross ? 1 : car.length);
-  const toLeft = left - spot.x,
-    toRight = spot.x - right,
-    toTop = top - spot.y,
-    toBottom = spot.y - bottom;
-  const dx = Math.max(toLeft, 0, toRight),
-    dy = Math.max(toTop, 0, toBottom);
-  return Math.hypot(dx, dy);
+  private park(now: number, isSnug: boolean) {
+    const { shift } = this,
+      isLastCar = this.jobAt === shift.jobs.length - 1,
+      isLastDay = this.dayAt === this.week.length - 1;
+    this.car.v = 0;
+    this.mode = "rest";
+    this.parked += 1;
+    this.queued = null;
+    this.phase = "scoot";
+    this.phaseEnd = now + SCOOT_MS;
+    if (isLastCar && isLastDay) this.clearedAt = now;
+    this.events.push({ type: "parked", car: this.jobAt, isSnug });
+  }
+
+  private afterScoot(now: number) {
+    const { jobs } = this.shift;
+    if (this.jobAt < jobs.length - 1) {
+      this.jobAt += 1;
+      this.place();
+      this.phase = "play";
+      this.events.push({ type: "next", car: this.jobAt });
+      if (!this.job.isRunaway) return;
+      this.mode = "warn";
+      this.warnUntil = now + RUNAWAY_WARN_MS;
+      this.events.push({ type: "runaway", car: this.jobAt });
+      return;
+    }
+    const whole = this.isCleared ? LEAVE_MS + FINALE_MS : LEAVE_MS;
+    this.phase = "leave";
+    this.phaseEnd = now + whole;
+    this.events.push({ type: "leave" });
+  }
+
+  private afterLeave() {
+    if (this.isCleared) {
+      this.isDone = true;
+      this.events.push({ type: "done" });
+      return;
+    }
+    this.dayAt += 1;
+    this.jobAt = 0;
+    this.phase = "play";
+    this.place();
+    this.events.push({ type: "day" });
+  }
+
+  // 아바타는 선 차로 걸어가 붙고, 느린 차는 붙어서 따라간다. 굴러오는 차는 제자리에서 기다린다
+  private moveHero(now: number, dt: number) {
+    if (now < this.tiedUntil - HEAVE_MS) return;
+    const { mode } = this,
+      isSettled = mode === "rest" || mode === "chocked" || mode === "held",
+      isSlow = mode === "roll" && this.ground.slope === 0 && this.car.v >= 0,
+      follows = isSettled || (isSlow && this.car.v <= KEEP_UP);
+    if (!follows) return;
+    const goal = this.rear - STAND_OFF,
+      stride = JOG * dt;
+    const stepped = this.heroAt + stride;
+    if (goal > this.heroAt) this.heroAt = Math.min(goal, stepped);
+  }
 }
