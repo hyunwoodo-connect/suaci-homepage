@@ -79,6 +79,9 @@ interface Item {
   slot: number;
 }
 
+/** 끝 장면에 물건이 모일 때 넘어가는 높이(m) — 누운 몸보다 높다 */
+const LEAP = 0.6;
+
 /** 꺼낸 물건들 */
 export class Goods {
   readonly root = new THREE.Group();
@@ -240,8 +243,12 @@ export class Goods {
       // 깬 뒤에는 저마다 엇박자로 들썩인다
       beat = this.time * 7 + slot,
       bounce = Math.sin(beat),
-      hop = Math.abs(bounce) * 0.05 * this.gather;
-    this.spot.set(shelfX, hop, shelfZ);
+      hop = Math.abs(bounce) * 0.05 * this.gather,
+      // 모이는 길은 누운 다리 위를 넘어간다 — 바닥으로 곧장 가면 다리를 뚫는다
+      turn = this.gather * Math.PI,
+      leap = Math.sin(turn) * LEAP,
+      lift = hop + leap;
+    this.spot.set(shelfX, lift, shelfZ);
     this.spot.x += (sideX - shelfX) * this.gather;
     this.spot.z += (sideZ - shelfZ) * this.gather;
   }
