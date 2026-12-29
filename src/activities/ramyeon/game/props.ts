@@ -2,7 +2,6 @@ import * as THREE from "three";
 
 import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 
-import { buildWisp } from "./pot";
 import type { Step } from "./rules";
 import { DIAL, PACK, PHONE, POT, SUPPER } from "./stage";
 
@@ -21,9 +20,11 @@ export const BOWL_NEAR = 0.11;
 const BOWL_GAP = 0.27,
   BOWL_ASIDE = 0.31,
   BOWL_FAR = 0.14;
-/** 후루룩 올라오는 면 가닥의 수, 그릇에서 오르는 김 덩이의 수 */
-const STRANDS = 5,
-  WISPS = 5;
+/** 후루룩 올라오는 면 가닥의 수 */
+const STRANDS = 5;
+/** 저녁상의 김: 작고 옅은 둥근 뭉치 몇 개가 그릇 바로 위에서 조금만 오르다 사라진다(얼굴과 가슴 앞을 지나지 않는다).
+ * 뭉치의 수 · 반지름 · 오르는 높이 · 뭉치 사이(m) · 가장 짙을 때의 불투명도 */
+const PUFF = { count: 3, size: 0.017, rise: 0.07, apart: 0.055, most: 0.34 } as const;
 /** 다이얼이 도는 폭(rad): 약한 불 · 센 불 */
 const DIAL_WEAK = 0.95,
   DIAL_STRONG = -0.95;
@@ -270,33 +271,40 @@ export class Table {
     return strands.mesh(this.material);
   }
 
-  // 그릇에서 오르는 김(저녁상에서만 보인다)
+  // 그릇에서 오르는 김(저녁상에서만 보인다): 둥근 뭉치
   private buildWisps() {
-    for (let index = 0; index < WISPS; index += 1) {
-      const wisp = buildWisp();
+    const ball = new THREE.SphereGeometry(1, 14, 10);
+    for (let index = 0; index < PUFF.count; index += 1) {
+      const paint = new THREE.MeshStandardMaterial({
+          color: "#ffffff",
+          roughness: 1,
+          transparent: true,
+          depthWrite: false,
+        }),
+        wisp = new THREE.Mesh(ball, paint);
       wisp.visible = false;
+      wisp.castShadow = false;
       this.wisps.push(wisp);
       this.root.add(wisp);
     }
   }
 
-  // 김이 먹는 그릇 위로 흔들리며 오른다
+  // 김이 먹는 그릇 위로 조금 오르다 사라진다
   private waft() {
     this.bowls[1].getWorldPosition(this.bowlAt);
+    const middle = (PUFF.count - 1) / 2;
     this.wisps.forEach((wisp, index) => {
-      const drift = (this.time * 0.45 + index / WISPS) % 1,
-        swayPhase = this.time * 1.8 + index * 2.1,
-        x = this.bowlAt.x + Math.sin(swayPhase) * 0.035 + (index - 2) * 0.018,
-        y = this.bowlAt.y + 0.06 + drift * 0.22,
-        z = this.bowlAt.z + (index % 2) * 0.03 - 0.03,
-        size = 0.55 + drift * 0.9,
+      const drift = (this.time * 0.5 + index / PUFF.count) % 1,
+        swayPhase = this.time * 1.6 + index * 2.1,
+        x = this.bowlAt.x + (index - middle) * PUFF.apart + Math.sin(swayPhase) * 0.008,
+        y = this.bowlAt.y + 0.1 + drift * PUFF.rise,
+        size = PUFF.size * (0.7 + drift * 0.7),
         arc = drift * Math.PI;
       // 그릇을 손에 든 동안은 김을 거둔다(얼굴 앞에 걸리지 않게)
       wisp.visible = this.isSupper && this.carried < 0.05;
-      wisp.position.set(x, y, z);
+      wisp.position.set(x, y, this.bowlAt.z);
       wisp.scale.setScalar(size);
-      wisp.rotation.z = Math.cos(swayPhase) * 0.4;
-      wisp.material.opacity = Math.sin(arc) * 0.5;
+      wisp.material.opacity = Math.sin(arc) * PUFF.most;
     });
   }
 

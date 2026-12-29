@@ -24,28 +24,28 @@ const MAX_STEP = 0.05;
 /** 깬 뒤(초): 막이 덮이는 때 · 이보다 이른 손은 흘려보낸다(먹는 장면을 다 본다) · 끝 화면이 뜨는 때 · 틀에 넘기는 때 */
 const CUT = 0.3,
   DEAF = 2.5,
-  ENDING = 6.2,
-  FINISH = 9.6;
+  ENDING = 5,
+  FINISH = 8;
 /** 저녁상의 한 입(자리에 앉은 뒤, 초): 숙이기 시작 · 그릇 앞에 닿음 · 고개를 들기 시작 · 다 듦 · 면을 다 빨아들임 · 뒤로 기대기 시작 · 다 기댐.
  * 그 사이에 국물을 마신다: 그릇으로 손이 감(grab) · 받침(held) · 턱까지 듦(raised) · 다 기울임(tipped) · 내리기 시작(lower) · 상에 놓음(down) · 손을 뗌(free) */
 const BITE = {
   from: 0.25,
-  low: 0.6,
-  lift: 0.8,
-  up: 1.15,
-  gone: 1.8,
-  grab: 2.0,
-  held: 2.3,
-  raised: 2.8,
-  tipped: 3.15,
-  lower: 3.9,
-  down: 4.4,
-  free: 4.7,
-  ease: 4.4,
-  eased: 5.0,
+  low: 0.55,
+  lift: 0.7,
+  up: 1.0,
+  gone: 1.55,
+  grab: 1.6,
+  held: 1.85,
+  raised: 2.3,
+  tipped: 2.55,
+  lower: 3.2,
+  down: 3.65,
+  free: 3.9,
+  ease: 3.9,
+  eased: 4.4,
 } as const;
 /** "크아": 그릇을 내려놓는 때부터 고개를 젖혔다가(초) 돌아온다 */
-const AAH = { from: 4.3, top: 4.55, hold: 5.0, over: 5.5 } as const;
+const AAH = { from: 3.55, top: 3.8, hold: 4.15, over: 4.6 } as const;
 /** 시작 전 시연의 한 바퀴(초)와 그중 불을 맞추는 동안(초) — 나머지는 손을 떼고 쉰다.
  * 두 바퀴에 한 번은 over 부터 손을 떼지 않고 버텨 넘치는 모습까지 보여 준다 */
 const DEMO = { lap: 5.4, tend: 3.9, over: 2.1 } as const;
@@ -240,7 +240,7 @@ export class Game implements RunningGame {
   // 그릇이 상에 놓이며 "크아"
   private sigh(before: number) {
     const mark = CUT + 0.17 + AAH.from;
-    if (before < mark && this.cheer >= mark && this.isSeated) this.hud.say("크아—", 1300);
+    if (before < mark && this.cheer >= mark && this.isSeated) this.hud.say("크아—", 1000);
   }
 
   // 누름: 첫 손가락만 센다(둘째 손가락이 닿아도 불은 그대로다)
@@ -522,7 +522,7 @@ export class Game implements RunningGame {
         if (this.round.phase !== "done") return;
         this.seat(true);
         this.table.serve(true);
-        this.hud.say("후루룩— 이 맛이지", 1700);
+        this.hud.say("후루룩— 이 맛이지", 1500);
       });
     if (!this.isEndingShown && this.cheer > ENDING && this.ending) {
       this.isEndingShown = true;

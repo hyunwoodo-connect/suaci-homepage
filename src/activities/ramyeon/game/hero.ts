@@ -5,6 +5,7 @@ import { followHand } from "@/lib/avatar/rig-hand";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
+import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { BOWL_NEAR, SEAT_BACK, SUPPER_PULL } from "./props";
 import { SUPPER } from "./stage";
@@ -42,8 +43,6 @@ const ELBOW_OUT: Way = [1, -0.2, -0.4],
   ELBOW_DOWN: Way = [0.55, -1, -0.45];
 /** 앉으며 내려가는 높이 */
 const SEAT_DROP = 0.45;
-/** 저녁상: 편 손의 손목을 얹는 자리 — 그릇 옆으로, 상 윗면에서 위로, 앉은 자리에서 앞으로(m) */
-const REST = { x: 0.2, y: 0.045, z: SEAT_BACK - BOWL_NEAR - 0.1 } as const;
 /** 다 먹고 몸통을 뒤로 젖히는 각과 고개를 드는 각(rad) — 두 손은 상 위에 그대로 둔다(뒤로 짚으면 정면에서 팔이 사라진다) */
 const RECLINE = 0.13,
   CHIN_UP = 0.13;
@@ -51,15 +50,23 @@ const RECLINE = 0.13,
 const DIP = { hips: 0.11, head: 0.05 } as const;
 /** 배부른 한숨: 젖힌 채 어깨가 한 번 크게 오르내리는 높이(m) */
 const SIGH = 0.012;
-/** 국물을 마실 때 그릇 옆을 받치는 손목의 자리: 그릇 가운데에서 옆으로 · 그릇 바닥에서 위로 · 사람 쪽으로(m) */
-const CUP = { x: 0.165, y: 0.005, back: 0.07 } as const;
-/** 든 그릇: 테두리가 입보다 이만큼 아래(턱 높이)까지만 오르고, 가운데는 입에서 이만큼 앞에 있다(얼굴을 뚫지 않는다). 그릇의 높이(m) */
-const SIP = { under: 0.02, front: 0.125, tall: 0.077 } as const;
-/** 마실 때 그릇을 기울이는 각(rad)과, 기울인 만큼 그릇을 올리고 앞으로 빼는 거리(m) — 입 쪽 테두리가 제자리에 있다 */
-const SIP_TIP = { turn: 0.3, up: 0.03, front: 0.02 } as const;
-/** 마시려고 몸과 고개를 그릇으로 내미는 각, 기울일수록 고개가 젖혀지는 각, "크아" 하며 몸과 고개를 젖히는 각(rad) */
-const SIP_BOW = { hips: 0.13, head: 0.1, back: 0.08 } as const,
-  AAH = { hips: 0.06, head: 0.15 } as const;
+/** 그릇 옆을 감싼 손목의 자리: 그릇 가운데에서 옆으로 · 그릇 바닥에서 위로 · 사람 쪽으로(m) — 저녁상 내내 두 손은 여기 있다 */
+const CUP = { x: 0.135, y: 0.04, back: 0.035 } as const;
+/** 그릇을 감싼 손: 손끝이 앞에서 안쪽(그릇 쪽)으로 모이는 정도, 손바닥이 그릇을 보게 손목을 돌리는 각(rad) */
+const GRIP = { inward: 0.25, roll: -0.6 } as const;
+/** 든 그릇: 입 쪽 테두리가 입보다 이만큼 아래 · 입보다 이만큼 앞에 온다. 그릇 가운데는 입에서 이만큼 앞보다 안으로 오지 않는다(얼굴을 뚫지 않는다).
+ * 그릇의 높이와 테두리의 반지름(m) */
+const SIP = { under: 0.02, gap: 0.015, front: 0.125, tall: 0.077, wide: 0.11 } as const;
+/** 마실 때 그릇을 기울이는 각(rad)과, 기울인 만큼 그릇 가운데가 앞으로 나와도 되는 거리(m) — 입 쪽 테두리가 제자리에 있다 */
+const SIP_TIP = { turn: 0.56, front: 0.02 } as const;
+/** 마시려고 몸과 고개를 그릇으로 내미는 각(얕게 — 깊으면 앞머리가 눈을 덮는다), 기울일수록 고개가 젖혀지는 각, "크아" 하며 몸과 고개를 젖히는 각(rad) */
+const SIP_BOW = { hips: 0.16, head: 0.06, back: 0.14 } as const,
+  AAH = { hips: 0.04, head: 0.05 } as const;
+/** 그릇을 든 손목이 어깨 관절보다 이만큼 위까지만 오른다(m) — 손이 턱 높이에서 멈춘다 */
+const WRIST_TOP = 0.025;
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+/** 움직임 줄이기가 켜져 있으면 0: 폴짝·동동·까딱·흔들거림을 멈춘다(누름/뗌 자세와 불은 그대로 바뀐다) */
+const LIVELY = REDUCED_MOTION ? 0 : 1;
 /** 머리뼈에서 입까지(머리 기준: 위·앞, m) */
 const MOUTH = { up: 0.058, front: 0.2 } as const;
 
@@ -103,6 +110,9 @@ export class Hero {
   private readonly way = new THREE.Vector3();
   private readonly bent = { elbow: new THREE.Vector3() };
   private readonly wrist = new THREE.Vector3();
+  private readonly spin = new THREE.Quaternion();
+  private readonly roll = new THREE.Quaternion();
+  private readonly base = new THREE.Quaternion();
   private time = 0;
   private fuss = 0;
   private fright = 0;
@@ -163,33 +173,34 @@ export class Hero {
     this.root.position.set(0, y, z);
     // 누르면 무릎을 굽혀 냄비 높이로 낮춘다(다리는 조리대 뒤에 있다)
     const crouch = this.fire * CROUCH * (1 - this.glad) * (1 - this.fright),
-      bounce = hop + stamp + leap + bob - crouch;
+      bounce = (hop + stamp + leap + bob) * LIVELY - crouch;
     // 국물을 넘길 때마다 어깨가 꿀꺽꿀꺽 들썩인다
     const sighPhase = rest * Math.PI,
       gulpPhase = time * 13,
-      gulp = Math.sin(gulpPhase) * 0.005 * tip,
-      sigh = Math.sin(sighPhase) * SIGH + gulp;
+      gulp = Math.sin(gulpPhase) * 0.005 * tip * LIVELY,
+      sigh = Math.sin(sighPhase) * SIGH * LIVELY + gulp;
     this.tilt.position.y = BODY_CENTER + (isEating ? sigh : bounce);
     // 누르면 냄비 쪽으로 조금만 숙이고, 놀라면 뒤로 젖힌다. 뼈의 앞뒤 값은 음수가 앞으로 숙이는 쪽이다
     const swayPhase = time * (isGrooving ? 3.2 : 2.2),
-      sway = Math.sin(swayPhase) * (isGrooving ? 0.06 : 0.02),
+      swing = isGrooving ? 0.06 : 0.02,
+      sway = Math.sin(swayPhase) * swing * LIVELY,
       cookBow = this.fire * 0.12 - 0.02 - this.fright * 0.14,
       // 먹을 때: 그릇으로 숙였다가 들고, 국물을 마시고, 다 먹으면 몸통만 살짝 젖힌다. 든 동안은 맛있어서 좌우로 흔들거린다
       sipBow = lift * SIP_BOW.hips - aah * AAH.hips,
       eatBow = 0.02 + dip * DIP.hips + sipBow - rest * RECLINE,
       bow = isEating ? eatBow : cookBow * (1 - this.glad);
     const yumPhase = time * 5,
-      yum = Math.sin(yumPhase) * 0.05 * (1 - dip) * (1 - rest) * (1 - hold),
+      yum = Math.sin(yumPhase) * 0.05 * (1 - dip) * (1 - rest) * (1 - hold) * LIVELY,
       // 다 먹고 기댄 뒤에도 배부르게 느릿느릿 흔들린다(멈춘 그림이 되지 않는다)
       fullPhase = time * 1.7,
-      full = Math.sin(fullPhase) * 0.03 * rest,
+      full = Math.sin(fullPhase) * 0.03 * rest * LIVELY,
       lean = isEating ? yum + full : sway;
     poseBone(rig, "Hips", -bow, lean);
     poseBone(rig, "Spine01", 0, 0);
     const turned = frame.isGlancing ? 1 : 0;
     this.look += (turned - this.look) * ease;
     const droop = mood === "cold" ? 0.16 : 0,
-      peer = beat * 0.06 + droop - this.fire * 0.08 - this.fright * 0.12,
+      peer = beat * 0.06 * LIVELY + droop - this.fire * 0.08 - this.fright * 0.12,
       // 먹을 때 든 얼굴은 조금 젖혀 눈이 보이게 한다. 그릇을 기울일수록 고개가 젖혀지고, "크아" 에서 한 번 크게 젖힌다
       sipNod = lift * SIP_BOW.head - tip * SIP_BOW.back - aah * AAH.head,
       eatNod = dip * DIP.head - 0.06 + sipNod - rest * CHIN_UP,
@@ -219,11 +230,11 @@ export class Hero {
     if (!rig) return;
     const press = mood === "cook" ? this.fire : 0,
       shakePhase = this.time * 23,
-      shake = Math.sin(shakePhase) * 0.07 * this.fuss,
+      shake = Math.sin(shakePhase) * 0.07 * this.fuss * LIVELY,
       wavePhase = this.time * 8,
-      wave = Math.sin(wavePhase) * 0.1 * this.glad,
+      wave = Math.sin(wavePhase) * 0.1 * this.glad * LIVELY,
       flapPhase = this.time * FLAP.pace,
-      flap = Math.sin(flapPhase) * FLAP.wide,
+      flap = Math.sin(flapPhase) * FLAP.wide * LIVELY,
       // 넘칠 듯하면 안 눌러도 두 손이 올라온다(어쩔 줄 모르는 손)
       fret = this.fuss * 0.8,
       calm = (1 - this.fright) * (1 - this.glad);
@@ -250,33 +261,39 @@ export class Hero {
     }
   }
 
-  // 먹는다: 편 두 손을 상 위, 그릇 양옆에 얹는다(얼굴만 그릇으로 오르내린다). 국물을 마실 때는 두 손이 그릇 옆을 받쳐
-  // 턱 높이까지 든다 — 손목은 어깨보다 낮게 둔다. 다 먹고 몸을 젖힐 때는 두 손이 상 위로 돌아와 있다
-  private eat({ hold, lift, tip }: HeroFrame) {
+  // 먹는다: 두 손은 상 위에서 그릇 양옆을 감싸고 있다(얼굴만 그릇으로 오르내린다). 국물을 마실 때는 그대로 그릇을 턱 높이까지 들어
+  // 입 쪽 테두리를 입에 대고 기울인다 — 손목은 어깨보다 낮게 둔다. 그릇은 늘 두 손목 사이에 있다(손을 떠나 혼자 움직이지 않는다)
+  private eat({ lift, tip }: HeroFrame) {
     const rig = this.actor.rig;
     if (!rig) return;
     const { lerp } = THREE.MathUtils,
       bowlZ = SUPPER.z + SUPPER_PULL - BOWL_NEAR,
-      restY = SUPPER.y + REST.y,
-      restZ = this.root.position.z + REST.z,
-      cupY = SUPPER.y + CUP.y,
-      cupZ = bowlZ - CUP.back;
+      turn = -tip * SIP_TIP.turn,
+      sin = Math.sin(turn),
+      cos = Math.cos(turn),
+      // 기울인 그릇을 따라 돈 자리(그릇 바닥의 가운데에서): 손목 · 입 쪽 테두리
+      gripY = CUP.y * cos + CUP.back * sin,
+      gripZ = CUP.y * sin - CUP.back * cos,
+      rimY = SIP.tall * cos + SIP.wide * sin,
+      rimZ = SIP.tall * sin - SIP.wide * cos,
+      lowY = SUPPER.y + CUP.y,
+      lowZ = bowlZ - CUP.back;
     shoulderAt(rig, "left", this.aim);
-    const ceiling = this.aim.y - 0.01,
-      rim = this.mouthAt.y - SIP.under,
-      raised = rim - SIP.tall + CUP.y,
+    const ceiling = this.aim.y + WRIST_TOP,
+      lipY = this.mouthAt.y - SIP.under,
+      lipZ = this.mouthAt.z + SIP.gap,
+      raised = lipY - rimY + gripY,
       highY = Math.min(raised, ceiling),
-      highZ = this.mouthAt.z + SIP.front - CUP.back,
-      lowY = lerp(restY, cupY, hold),
-      lowZ = lerp(restZ, cupZ, hold),
-      x = lerp(REST.x, CUP.x, hold),
+      highZ = lipZ - rimZ + gripZ,
       y = lerp(lowY, highY, lift),
       z = lerp(lowZ, highZ, lift);
-    this.goal.set(x, y, z);
+    this.goal.set(CUP.x, y, z);
     reachHand(rig, "left", this.goal);
-    this.goal.set(-x, y, z);
+    this.goal.set(-CUP.x, y, z);
     reachHand(rig, "right", this.goal);
-    // 그릇은 두 손목 사이에 얹힌다(손이 닿은 자리를 따른다). 얼굴 앞보다 안으로는 들어오지 않고 상 아래로도 내려가지 않는다
+    this.cup("left", turn);
+    this.cup("right", turn);
+    // 그릇은 두 손목 사이에 있다(손이 닿은 자리를 따른다). 얼굴 앞보다 안으로는 들어오지 않고 상 아래로도 내려가지 않는다
     const left = rig.B.LeftHand,
       right = rig.B.RightHand;
     if (!left || !right) return;
@@ -285,13 +302,35 @@ export class Hero {
     this.wrist.setFromMatrixPosition(left.matrixWorld);
     this.aim.setFromMatrixPosition(right.matrixWorld);
     this.wrist.add(this.aim).multiplyScalar(0.5);
-    const face = this.mouthAt.z + SIP.front,
-      heldY = this.wrist.y - CUP.y + tip * SIP_TIP.up,
-      heldZ = this.wrist.z + CUP.back + tip * SIP_TIP.front,
+    const face = this.mouthAt.z + SIP.front + tip * SIP_TIP.front,
+      heldY = this.wrist.y - gripY,
+      heldZ = this.wrist.z - gripZ,
       bowlY = Math.max(SUPPER.y, heldY),
       near = Math.max(face, heldZ);
     this.bowlAt.set(this.wrist.x, bowlY, near);
-    this.bowlTip = -tip * SIP_TIP.turn;
+    this.bowlTip = turn;
+  }
+
+  // 손을 그릇 옆에 붙인다: 손끝은 앞으로 나가 그릇을 감싸고 손바닥은 그릇을 본다. turn: 그릇을 기울인 각 — 손도 같이 돈다
+  private cup(side: "left" | "right", turn: number) {
+    const rig = this.actor.rig,
+      fore = rig?.B[side === "left" ? "LeftForeArm" : "RightForeArm"],
+      hand = rig?.B[side === "left" ? "LeftHand" : "RightHand"];
+    if (!fore || !hand || !hand.parent) return;
+    const out = side === "left" ? 1 : -1,
+      inward = -out * GRIP.inward,
+      roll = out * GRIP.roll;
+    fore.updateWorldMatrix(true, true);
+    this.aim.setFromMatrixPosition(fore.matrixWorld);
+    this.way.setFromMatrixPosition(hand.matrixWorld).sub(this.aim).normalize();
+    this.goal.set(inward, 0, 1).normalize().applyAxisAngle(X_AXIS, turn);
+    this.spin.setFromUnitVectors(this.way, this.goal);
+    this.roll.setFromAxisAngle(this.goal, roll);
+    this.spin.premultiply(this.roll);
+    hand.parent.getWorldQuaternion(this.base);
+    hand.quaternion.premultiply(this.base).premultiply(this.spin);
+    this.base.invert();
+    hand.quaternion.premultiply(this.base);
   }
 
   // way 에 from → to 를 share 만큼 섞어 담고(out: 왼팔 1 · 오른팔 -1) 접는 정도를 돌려준다
