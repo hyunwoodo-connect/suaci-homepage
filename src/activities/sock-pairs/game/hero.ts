@@ -265,6 +265,8 @@ export class Hero {
   private time = 0;
   /** 깡충 뛴 정도 */
   private bounce = 0;
+  /** 헛당겨 고개를 젓는 세기(0..1, 저절로 잦아든다) */
+  private nope = 0;
   /** 팔 길이(어깨에서 손목까지, m) — 처음 한 번 잰다 */
   private armLong = 0;
   /** 서 있을 때 발뼈가 돌아가 있는 정도의 거꾸로 — 발이 얼마나 돌았는지 잰다 */
@@ -303,6 +305,11 @@ export class Hero {
     this.pull = pull;
     this.tension = tension;
     this.far.copy(far);
+  }
+
+  /** 헛당겼다(아직 안 풀렸다): 고개를 짧게 젓는다 */
+  refuse() {
+    this.nope = REDUCED_MOTION ? 0 : 1;
   }
 
   /** 양말을 놓는다(손가락을 뗐다) */
@@ -396,6 +403,7 @@ export class Hero {
     for (const key of Object.keys(pose) as (keyof Pose)[])
       pose[key] += (want[key] - pose[key]) * ease(rate, dt);
     this.bounce *= 1 - ease(7, dt);
+    this.nope *= 1 - ease(5, dt);
     this.place();
     const { rig } = this.actor;
     if (!rig) return;
@@ -528,7 +536,10 @@ export class Hero {
     poseBone(rig, "Spine01", spineLean, spineSide, hipTwist);
     const neckSide = pose.cock * leftDir;
     poseBone(rig, "neck", 0, neckSide);
-    const headTurn = pose.look * faceDir * leftDir;
+    // 헛당기면 고개를 짧게 젓는다
+    const shakePhase = this.time * 26,
+      shake = Math.sin(shakePhase) * 0.45 * this.nope,
+      headTurn = pose.look * faceDir * leftDir + shake;
     poseBone(rig, "Head", -pose.nod, 0, headTurn);
     // 다리: 뛰면 번갈아 젓는다
     const swing = Math.sin(this.stride) * run,

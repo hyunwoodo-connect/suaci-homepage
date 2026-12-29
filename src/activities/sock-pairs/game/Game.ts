@@ -17,6 +17,7 @@ import {
   FOOT_WORD,
   FOUND_WORDS,
   HOLD_WORD,
+  LATE_WORD,
   JUNK_WORDS,
   LOST_WORD,
   OFF_WORD,
@@ -410,7 +411,7 @@ export class Game {
     if (step === "out") this.pluck(place, now);
     if (step === "slip") this.slip(now);
     if (step === "yank") this.heave();
-    if (step === "late") this.countMiss(hunt);
+    if (step === "late") this.balk(now);
     if (step !== "none" && step !== "late") return;
     const isLoose = beat.holds.length > 0 && isSlack(beat, tug);
     grab.tension = tensionAt(beat, tug);
@@ -430,6 +431,15 @@ export class Game {
     if (this.hasSeenHold) return;
     this.hasSeenHold = true;
     this.hud.say(HOLD_WORD, 2);
+  }
+
+  // 헛당겼다(저쪽이 막 붙든 참): 양말이 팅 튕기고 고개를 젓는다 — 왜 안 뽑히는지 보인다. 벌은 없다
+  private balk(now: number) {
+    const time = now / 1000;
+    this.rope.twang(time);
+    this.hero?.refuse();
+    this.sounds.play("pat", 0.8);
+    this.hud.say(LATE_WORD, 0.6);
   }
 
   // 한 번 딸려 나왔다: 고양이가 물고 있으면 질질 끌려온다
@@ -471,7 +481,7 @@ export class Game {
     if (this.isBitten) this.cat?.hopTo(CAT_SEAT, 0.3, CAT_GLARE);
   }
 
-  // 그 양말에서 놓쳤거나 헛당겼다: 쌓이면 느슨한 틈이 길어진다
+  // 그 양말에서 놓쳤다(엉덩방아): 쌓이면 느슨한 틈이 길어진다
   private countMiss(hunt: Hunt) {
     const before = this.fallen?.hunt === hunt ? this.fallen.count : 0;
     this.fallen = { hunt, count: before + 1 };

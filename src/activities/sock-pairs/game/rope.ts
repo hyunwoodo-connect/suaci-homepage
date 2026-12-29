@@ -33,6 +33,8 @@ export class Rope {
   private readonly along = new THREE.Vector3();
   private readonly wide = new THREE.Vector3();
   private readonly thick = new THREE.Vector3();
+  /** 헛당겨 팅 튕긴 때(초). 튕긴 적이 없으면 아주 옛날 */
+  private twangedAt = -Infinity;
 
   constructor() {
     this.material.envMapIntensity = 0.35;
@@ -76,6 +78,11 @@ export class Rope {
     this.material.needsUpdate = true;
   }
 
+  /** 헛당겼다: 양말이 팅 하고 튕긴다. time: 지금(초) */
+  twang(time: number) {
+    this.twangedAt = time;
+  }
+
   /** from(물린 끝)에서 to(내 두 주먹)까지 늘인다. tension: 저쪽의 힘(0..1), isLoose: 풀려서 출렁이는 중인가.
    *  via: 물린 끝이 덮개 뒤에 있을 때 거쳐 나오는 자리(덮개의 가장자리 뒤) — 거기까지는 곧게 가서 끝이 덮개 밖으로 보이지 않는다 */
   stretch(
@@ -103,7 +110,13 @@ export class Rope {
       thinned = 0.3 + stretched + tension * 0.4,
       narrow = Math.min(0.8, thinned),
       plump = isLoose ? 1.3 + wobble * 0.08 : 1,
-      shade = 1 - tension * 0.4;
+      shade = 1 - tension * 0.4,
+      // 헛당기면 0.35초 동안 크게 튕기다 잦아든다
+      sinceTwang = time - this.twangedAt,
+      twangLeft = 1 - sinceTwang / 0.35,
+      twangFade = Math.max(0, twangLeft),
+      twangPhase = sinceTwang * 70,
+      twang = Math.sin(twangPhase) * 0.05 * twangFade * still;
     // 발끝은 주먹을 지나 조금 더 나온다
     tip.subVectors(to, from).normalize().multiplyScalar(TIP).add(to);
     bend.addVectors(from, tip).multiplyScalar(0.5);
@@ -152,7 +165,8 @@ export class Rope {
         deep = half * FLAT + 0.012 * closed,
         shiverPhase = time * 52 + t * 9,
         shiver = Math.sin(shiverPhase) * 0.012 * tension * swell * still;
-      at.addScaledVector(thick, shiver);
+      const shake = shiver + twang * swell;
+      at.addScaledVector(thick, shake);
       for (let step = 0; step <= AROUND; step += 1) {
         const id = ring * (AROUND + 1) + step,
           angle = (step / AROUND) * Math.PI * 2,
