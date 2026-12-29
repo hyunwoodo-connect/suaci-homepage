@@ -17,18 +17,20 @@ const TRACK = 70;
 /** 손 시연에서 손가락이 가는 거리(px) */
 const DEMO_REACH = 58;
 /** 손 시연의 종류: 왼쪽으로 밀기 · 오른쪽으로 밀기 · 위로 밀기(빨리 걷기) · 꾹 대고 좌우로(손을 대기 전) */
-export type Demo = "left" | "right" | "up" | "hold";
+export type Demo = "left" | "right" | "up" | "down" | "hold";
 const DEMO_HINT = {
-    hold: "기울면 반대로 밀기",
+    hold: "꾹 대고 걷기 · 기울면 반대로",
     left: "← 반대로 밀기",
     right: "반대로 밀기 →",
     up: "↑ 위로 밀면 빨리",
+    down: "↓ 당기면 살살",
   } as const,
   DEMO_MOVE = {
     hold: "scale(0.9)",
     left: `translateX(-${DEMO_REACH}px)`,
     right: `translateX(${DEMO_REACH}px)`,
     up: `translateY(-${DEMO_REACH}px)`,
+    down: `translateY(${DEMO_REACH}px)`,
   } as const;
 /** 손을 대기 전의 시연: 손가락이 내려와 꾹 대고(작아진다), 댄 채로 왼쪽·오른쪽으로 밀었다가 뗀다 */
 const HOLD_SLIDE = 44,

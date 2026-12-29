@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LAUNDRY_GOAL } from "../goal";
 import { recapNote, restLine } from "./recap";
-import type { Round, RoundEvent } from "./rules";
+import type { Mix, Round, RoundEvent } from "./rules";
 import {
   begin,
   bumpsOf,
@@ -12,6 +12,7 @@ import {
   HALL,
   helpOf,
   lightAt,
+  mixUp,
   newRound,
   REFOLD,
   RUG,
@@ -27,8 +28,8 @@ import {
 const STEP = 1 / 60;
 
 /** 손 하나로 seconds 초를 논다. hand: 판을 보고 밀 세기를 고른다 */
-function play(hand: (round: Round, time: number) => number, seconds: number, drive = 1) {
-  const round = newRound(),
+function play(hand: (round: Round, time: number) => number, seconds: number, drive = 1, mix?: Mix) {
+  const round = newRound(1, 0, mix),
     events: RoundEvent[] = [];
   begin(round);
   for (let time = 0; time < seconds && round.phase !== "done"; time += STEP) {
@@ -346,6 +347,57 @@ describe("빨래 끝", () => {
     for (let dist = DARK.from; dist < DARK.from + DARK.flicker; dist += 0.02)
       blinks.add(lightAt({ trip: 3, dist }));
     expect(blinks.size).toBe(2);
+  });
+
+  it("방해물 섞기: 탑마다의 수와 자리는 그대로, 종류와 불 나가는 탑만 판마다 다르다", () => {
+    const plain = newRound();
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 40; seed += 1) {
+      let state = seed * 7919;
+      const random = () => {
+        state = (state * 48271) % 2147483647;
+        return state / 2147483647;
+      };
+      const mix = mixUp(random);
+      expect([2, 3]).toContain(mix.dark);
+      mix.bumps.forEach((slots, trip) => {
+        const kinds = slots.map((slot) => slot.kind),
+          strolls = kinds.filter((kind) => kind === "stroll").length,
+          toys = kinds.filter((kind) => kind === "toy").length,
+          cats = kinds.filter((kind) => kind === "cat").length;
+        expect(slots.map((slot) => slot.at)).toEqual(plain.bumps[trip].map((slot) => slot.at));
+        expect(toys).toBeLessThanOrEqual(2);
+        expect(cats).toBeLessThanOrEqual(2);
+        expect(strolls).toBeLessThanOrEqual(1);
+        if (trip === mix.dark || trip === 4) expect(strolls).toBe(0);
+      });
+      const round = newRound(1, 0, mix),
+        mid = (DARK.from + DARK.to) / 2;
+      expect(lightAt({ ...round, trip: mix.dark, dist: mid })).toBe(0);
+      expect(lightAt({ ...round, trip: 5 - mix.dark, dist: mid })).toBe(1);
+      const label = mix.bumps.map((slots) => slots.map((slot) => slot.kind[0]).join("")).join("/");
+      seen.add(`${mix.dark}:${label}`);
+    }
+    expect(seen.size).toBeGreaterThan(8);
+  });
+
+  it("섞인 판에서도 잘하는 손은 50초 안에, 서툰 손은 2분 안에 깬다", () => {
+    for (let seed = 1; seed <= 12; seed += 1) {
+      let state = seed * 104729;
+      const random = () => {
+        state = (state * 48271) % 2147483647;
+        return state / 2147483647;
+      };
+      const mix = mixUp(random);
+      const goodHand = steadyHand(0.1, 4),
+        poorHand = steadyHand(0.4, 1.3, 0.6);
+      const good = play(goodHand, 240, 1, mix).round,
+        poor = play(poorHand, 240, 1, mix).round;
+      expect(good.phase).toBe("done");
+      expect(good.time).toBeLessThan(50);
+      expect(poor.phase).toBe("done");
+      expect(poor.time).toBeLessThan(120);
+    }
   });
 
   it("움직임 줄이기: 불이 깜빡이지 않고 한 번에 나갔다가 한 번에 들어온다", () => {

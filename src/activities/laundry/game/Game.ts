@@ -10,7 +10,7 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Closet } from "./closet";
-import { Hero, RESTED, slideShare } from "./hero";
+import { Hero, LET_GO, RESTED, slideShare } from "./hero";
 import type { Demo } from "./hud";
 import { Hud } from "./hud";
 import { Things, Tower } from "./props";
@@ -22,6 +22,7 @@ import {
   FALL,
   keepGoing,
   lightAt,
+  mixUp,
   newRound,
   REFOLD,
   stepRound,
@@ -41,7 +42,7 @@ const MAX_STEP = 0.05;
 const REACH = 64;
 /** 깬 뒤(초): 털썩 앉은 뒤 앉아 쉬는 모습을 가리지 않고 보여 주는 시간, 옷장 문이 닫히는 때.
  * 누르면 넘어간다 — 깬 적이 있는 사람은 SKIP_AFTER 뒤부터, 처음 깬 사람은 앉은 뒤부터 */
-const REST_HOLD = 2.6,
+const REST_HOLD = 2.2,
   SKIP_AFTER = 0.8,
   DOOR_SHUT = [0.5, 1.1] as const;
 /** 넘어가기 직전의 삐걱 소리: 기욺이 한계의 60% 를 넘으면 이 간격(초)으로, 기울수록 잦고 높게 */
@@ -56,6 +57,8 @@ const TRIPPED = { toy: "오리…", cat: "고양이…", stroll: "고양이…",
 const DEMO_LEAN = 0.15;
 /** 복도의 불이 바뀌는 빠르기(1/s): 깜빡일 때 · 움직임 줄이기에서 한 번에 바뀔 때 */
 const LIGHT_EASE = { blink: 16, calm: 5 } as const;
+/** 첫 방해물이 이만큼 앞에 오면(m) 아래로 당기는 손 시연을 보인다 */
+const SLOW_DEMO = 2.6;
 /** 마지막 탑: 문이 닫혀 가는 동안 카메라가 옷장이 보이는 자리로 물러나는 빠르기(1/s) */
 const WATCH_EASE = 2.4;
 
@@ -195,11 +198,13 @@ export class Game implements RunningGame {
   private restart() {
     const mirror = Math.random() < 0.5 ? -1 : 1,
       shift = Math.random() * 0.9 - 0.45;
-    this.round = newRound(mirror, shift);
+    const mix = mixUp(Math.random);
+    this.round = newRound(mirror, shift, mix);
     this.startedAt = null;
     this.resetScene();
     this.hud.setTrip(0);
-    this.hud.frame.showTip(true);
+    // 시작 글은 손 시연의 한 줄 하나뿐이다(틀의 안내 한 줄은 겹치므로 감춘다)
+    this.hud.frame.showTip(false);
     this.layTrip(true);
   }
 
@@ -379,7 +384,7 @@ export class Game implements RunningGame {
     if (event.type === "clear") this.finish();
   }
 
-  // 깬 순간: 기록을 알리고 만세를 한다
+  // 깬 순간: 기록을 알린다
   private finish() {
     if (!this.isGoalOn) {
       // 목표 없이 노는 중에는 마지막 탑을 끝없이 다시 든다
@@ -426,11 +431,16 @@ export class Game implements RunningGame {
       pushSide: Demo = lean > 0 ? "left" : "right",
       firstMove: Demo = Math.abs(lean) > DEMO_LEAN ? pushSide : "hold";
     if (isFirst && round.hasPushed && this.drive > 0.9) this.hasSped = true;
-    const speedUp: Demo | null = isFirst && !this.hasSped ? "up" : null,
+    // 첫 방해물 앞에서 한 번: 아래로 당겨 살살 지나가는 손을 보인다
+    const ahead = bumpsOf(round)[0],
+      gap = ahead ? ahead.at - dist : 0,
+      isNearFirst = round.trip === 1 && round.passed === 0 && gap > 0 && gap < SLOW_DEMO,
+      slowDown: Demo | null = isNearFirst && phase === "walk" && this.isGoalOn ? "down" : null,
+      speedUp: Demo | null = isFirst && !this.hasSped ? "up" : slowDown,
       taught = isWaiting ? firstMove : speedUp,
       demo = isReady ? "hold" : taught;
     hud.showDemo(demo);
-    // 4번째 탑: 복도의 불이 깜빡 나간다 — 길에 놓인 것은 반짝임으로 보인다
+    // 불이 나가는 탑: 복도의 불이 깜빡 나간다 — 길에 놓인 것은 반짝임으로 보인다
     // 움직임 줄이기: 깜빡이지 않고 한 번에 천천히 어두워지고 한 번에 밝아진다
     const lit = lightAt(round, REDUCED_MOTION),
       bright = phase === "walk" || phase === "spill" ? lit : 1,
@@ -462,7 +472,9 @@ export class Game implements RunningGame {
       zest,
       shelfY,
     });
-    tower.hang(hero.left, hero.right);
+    // 다 넣고 손을 뗀 뒤에는 바구니가 그 자리 바닥에 내려앉아 있다
+    if (phase === "done" && this.cheer >= LET_GO) tower.settle(dt);
+    else tower.hang(hero.left, hero.right);
     const tilt = Math.abs(lean) / FALL,
       over = (tilt - 0.6) / 0.4,
       alarm = Math.max(0, over);
@@ -566,7 +578,7 @@ export class Game implements RunningGame {
     this.cheer = Math.max(this.cheer, over);
   }
 
-  // 깬 뒤: 폴짝 → 털썩 앉아 쉼(웃긴 한 줄과 기록, 화면을 덮지 않는다) → 틀에 넘긴다
+  // 깬 뒤: 바구니를 내려놓고 빈손 기지개 → 털썩 앉아 쉼(웃긴 한 줄과 기록, 화면을 덮지 않는다) → 틀에 넘긴다
   private end(dt: number) {
     this.cheer += dt;
     if (!this.isEndingShown && this.cheer > RESTED && this.ending) {

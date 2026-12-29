@@ -58,7 +58,7 @@ export interface Bump {
   side: -1 | 1;
 }
 
-/** 탑마다 길에 놓인 것. 판마다 좌우가 뒤집히고 자리가 조금 밀린다(수와 종류는 같다 — 기록을 다투므로) */
+/** 탑마다 길에 놓인 것(기본 차림). 판마다 좌우가 뒤집히고 자리가 조금 밀리고, 종류와 순서가 섞인다(mixUp) — 탑마다의 수와 자리는 같다(기록을 다투므로) */
 const BUMPS: readonly (readonly Bump[])[] = [
   [],
   [{ at: 7.6, kind: "toy", side: -1 }],
@@ -89,14 +89,43 @@ const STILL = { sway: 0.35, tip: 0.6 } as const;
 /** 첫 탑은 이 각을 넘어 기울지 않는다(엎지 않는다, rad) */
 const FIRST_CAP = 0.5;
 /** 이 판에서 지금 탑의 길에 놓인 것(좌우와 자리를 판에 맞춘 것) */
-export function bumpsOf(round: Pick<Round, "trip" | "mirror" | "shift">): Bump[] {
-  const last = BUMPS.length - 1,
+export function bumpsOf(round: Pick<Round, "trip" | "mirror" | "shift"> & Partial<Mix>): Bump[] {
+  const all = round.bumps ?? BUMPS,
+    last = all.length - 1,
     trip = Math.min(round.trip, last);
-  return BUMPS[trip].map((bump) => {
+  return all[trip].map((bump) => {
     const side = bump.side * round.mirror > 0 ? 1 : -1,
       at = bump.at + round.shift;
     return { kind: bump.kind, at, side };
   });
+}
+
+/** 그 판의 방해물 차림: 탑마다 길에 놓인 것(좌우·밀림을 입히기 전)과 불이 나가는 탑(0부터) */
+export interface Mix {
+  bumps: readonly (readonly Bump[])[];
+  dark: number;
+}
+
+/** 방해물을 섞는다: 불이 나가는 탑(3·4번째 중 하나), 고양이가 오가는 탑(2~4번째 중 불이 안 나가는 하나)과 그 자리, 나머지 자리의 오리·고양이.
+ * 탑마다 놓인 수와 자리는 그대로다. 첫 탑은 비어 있고 다섯째 탑은 닫히는 문이다. random: 0 이상 1 미만의 수를 주는 것 */
+export function mixUp(random: () => number): Mix {
+  const pick = (count: number) => Math.floor(random() * count);
+  const dark = 2 + pick(2),
+    free = [1, 2, 3].filter((trip) => trip !== dark),
+    strollTrip = free[pick(free.length)];
+  const bumps = BUMPS.map((slots, trip) => {
+    const strollAt = trip === strollTrip ? pick(slots.length) : -1;
+    // 오리와 고양이는 한 탑에 둘씩까지 있다(소품의 수) — 남은 것 중에서 고른다
+    const left = { toy: 2, cat: 2 };
+    return slots.map((slot, at): Bump => {
+      if (at === strollAt) return { ...slot, kind: "stroll" };
+      const isToy = random() * (left.toy + left.cat) < left.toy,
+        kind = isToy ? "toy" : "cat";
+      left[kind] -= 1;
+      return { ...slot, kind };
+    });
+  });
+  return { bumps, dark };
 }
 
 /** 걸렸을 때 탑이 쏠리는 각(rad) */
@@ -112,13 +141,17 @@ export function strollX(round: Pick<Round, "time" | "mirror">): number {
   return round.mirror * STROLL.reach * swing;
 }
 
-/** 4번째 탑: 복도 가운데(from~to m)에서 불이 나간다. 들어설 때 flicker(m) 동안 깜빡인다 */
+/** 불이 나가는 탑(기본은 4번째, 판마다 섞인다): 복도 가운데(from~to m)에서 불이 나간다. 들어설 때 flicker(m) 동안 깜빡인다 */
 export const DARK = { trip: 3, from: 2, to: 9.3, flicker: 0.7 } as const;
 const BLINK = [1, 0, 1, 1, 0, 1, 0] as const;
 /** 지금 복도의 밝기(0 어둠..1 환함). isSteady: 깜빡이지 않고 한 번에 어두워진다(움직임 줄이기) */
-export function lightAt(round: Pick<Round, "trip" | "dist">, isSteady = false): number {
-  const { trip, dist } = round;
-  if (trip !== DARK.trip || dist < DARK.from || dist > DARK.to) return 1;
+export function lightAt(
+  round: Pick<Round, "trip" | "dist"> & Partial<Mix>,
+  isSteady = false,
+): number {
+  const { trip, dist } = round,
+    darkTrip = round.dark ?? DARK.trip;
+  if (trip !== darkTrip || dist < DARK.from || dist > DARK.to) return 1;
   const into = (dist - DARK.from) / DARK.flicker;
   if (into >= 1 || isSteady) return 0;
   const beats = into * BLINK.length,
@@ -126,9 +159,12 @@ export function lightAt(round: Pick<Round, "trip" | "dist">, isSteady = false): 
   return BLINK[beat];
 }
 
+/** 섞지 않은 기본 차림 */
+const PLAIN: Mix = { bumps: BUMPS, dark: DARK.trip };
+
 /** 5번째 탑: from(m)을 지나면 옷장 문이 저절로 닫히기 시작해 seconds 초 뒤에 다 닫힌다(엎을 때마다 ease 만큼 느려진다).
  * 닫힌 뒤에 닿으면 문이 다시 열리는 reopen 초를 기다린다. 엎으면 문은 다시 열린다 */
-export const DOOR = { from: 6, seconds: 5.2, ease: 0.35, reopen: 2 } as const;
+export const DOOR = { from: 6, seconds: 6.5, ease: 0.35, reopen: 2 } as const;
 
 /** 엎은 뒤 다시 드는 자리: 같은 탑을 두 번째 엎은 때부터는, 탑을 가눈 채(든 지 GRACE 초가 지나서) 가 본 가장 먼 곳에서 BACK 만큼 물러난 데서 든다.
  * 가만히 두거나 마구 흔드는 손은 GRACE 를 못 버텨 얻는 것이 없다 */
@@ -186,6 +222,9 @@ export interface Round {
   /** 이 판의 좌우(1 그대로, -1 뒤집힘)와 방해물이 밀린 거리(m) */
   mirror: number;
   shift: number;
+  /** 이 판의 방해물 차림: 탑마다 길에 놓인 것과 불이 나가는 탑 */
+  bumps: Mix["bumps"];
+  dark: number;
   /** 앞 탑에서 넘어온 돕기 단계(서툰 손 돕기) */
   aid: number;
   /** 탑마다 실제로 있었던 일(끝 한 줄이 탓할 것) */
@@ -211,7 +250,7 @@ export type RoundEvent =
   | { type: "clear"; seconds: number };
 
 /** 새 판 */
-export function newRound(mirror = 1, shift = 0): Round {
+export function newRound(mirror = 1, shift = 0, mix: Mix = PLAIN): Round {
   return {
     phase: "ready",
     trip: 0,
@@ -232,6 +271,8 @@ export function newRound(mirror = 1, shift = 0): Round {
     stall: 0,
     mirror,
     shift,
+    bumps: mix.bumps,
+    dark: mix.dark,
     aid: 0,
     marks: [],
     hitKind: null,

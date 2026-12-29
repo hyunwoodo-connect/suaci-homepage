@@ -37,7 +37,15 @@ const BEND = { base: 0.4, shear: 0.035 } as const;
 /** 길에서 비켜난 것이 가 있는 자리(x, m)와, 어둠 속 반짝임(작고 둥근 불빛)이 떠 있는 높이·반지름(m) */
 const ASIDE = 1.08,
   GLINT_Y = 0.42,
-  GLINT_SIZE = 0.04;
+  GLINT_SIZE = 0.05;
+/** 엎은 빨래가 흩어지는 네 갈래의 빠르기(m/s): 옆으로(out, 위 장일수록 far 만큼 더) · 카메라 쪽으로(back).
+ * 뒤로는 가지 않는다(바구니가 몸 앞에 있어서, 뒤로 날면 몸을 지나간다) */
+const SPILL = [
+  { out: 0.22, far: 0.08, back: 1.2 },
+  { out: 0.6, far: 0.12, back: 0.35 },
+  { out: -0.25, far: -0.08, back: 1.7 },
+  { out: -0.6, far: -0.12, back: 0.6 },
+] as const;
 /** 선반의 두 줄: 안쪽 줄에 처음 세 더미, 앞줄에 나머지 */
 const BACK_ROW = 3;
 
@@ -198,15 +206,17 @@ export class Tower {
     });
   }
 
-  /** 엎었다: 기운 쪽으로 쏟아진다 */
+  /** 엎었다: 기운 쪽으로 쏟아진다 — 모든 장이 화면 안(아바타 옆·앞 바닥)에 떨어져 탑의 장 수 그대로 보인다 */
   scatter(lean: number) {
     const way = Math.sign(lean) || 1,
       pile = this.piles[this.trip];
     pile.forEach((sheet, i) => {
+      // 네 갈래로 흩어진다: 발 앞 두 곳과 양옆(좁은 화면에서도 다 보이는 자리)
       const rise = (i + 1) / pile.length,
-        out = way * (0.5 + rise * 1.2),
+        lane = SPILL[i % SPILL.length],
+        out = way * (lane.out + rise * lane.far),
         up = 1 + rise * 1.2,
-        back = ((i % 3) - 1) * 0.4;
+        back = lane.back;
       sheet.speed.set(out, up, back);
       sheet.roll = way * (2 + i);
     });
