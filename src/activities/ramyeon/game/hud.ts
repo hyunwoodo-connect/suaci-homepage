@@ -11,12 +11,16 @@ const BOWL_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M9 7c0-1.5 1.5-1.5 1.5-3M14 7c0-1.5 1.5-1.5 1.5-3"/></svg>';
 /** 누르는 손 그림 */
 const HAND_ICON = `<svg viewBox="0 0 64 72" width="54" height="60" aria-hidden="true"><path d="M25 38V14a5.5 5.5 0 0111 0v15l12 2.6a7 7 0 015.5 8L51 56a9 9 0 01-9 7H32a10 10 0 01-7.6-3.6L13 45a4.4 4.4 0 016.6-5.8z" fill="${LIME}" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/></svg>`;
+/** 진행 막대 앞의 그릇 그림: 이 막대가 차면 재료 하나가 익는다 */
+const GOAL_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" fill="${LIME}" stroke="${LIME}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M9 7c0-1.5 1.5-1.5 1.5-3M14 7c0-1.5 1.5-1.5 1.5-3" fill="none"/></svg>`;
 /** 이보다 낮은 화면(눕힌 전화)은 아래 표시를 구석으로 옮긴다(px) */
 const LOW_SCREEN = 480;
 
 /** 화면 표시 */
 export class Hud extends TallyHud {
   private readonly fill: HTMLElement;
+  private readonly goal: HTMLElement;
+  private isFull = false;
   private readonly guide: HTMLElement;
   private readonly hand: HTMLElement;
   private readonly ring: HTMLElement;
@@ -25,18 +29,42 @@ export class Hud extends TallyHud {
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
     super(parent, "꾹 누르면 센 불, 떼면 약한 불", BOWL_ICON, isMuted, on);
     const isLow = window.innerHeight < LOW_SCREEN;
-    const track = add(this.frame.root, "div", {
+    // 한마디(말풍선)는 지금 틀의 맨 끝(막) 바로 앞에 놓인 요소다 — 다른 것을 덧붙이기 전에 찾아 둔다
+    const bubble = this.frame.root.lastElementChild?.previousElementSibling;
+    if (isLow) this.layLow(bubble);
+    // 진행 막대: 그릇 그림 + 막대. 눕힌 화면에서는 오른쪽 아래 구석에 둔다
+    this.goal = add(this.frame.root, "div", {
       position: "absolute",
       left: isLow ? "auto" : "50%",
       right: isLow ? "calc(env(safe-area-inset-right) + 24px)" : "auto",
       top: isLow ? "auto" : "80.5%",
-      bottom: isLow ? "16px" : "auto",
-      width: "168px",
-      height: "12px",
-      marginLeft: isLow ? "0" : "-84px",
-      borderRadius: "6px",
+      bottom: isLow ? "14px" : "auto",
+      marginLeft: isLow ? "0" : "-106px",
+      marginTop: isLow ? "0" : "-9px",
+      display: "flex",
+      alignItems: "center",
+      gap: "6px",
+      transition: "transform .18s",
+    });
+    const badge = add(this.goal, "div", {
+      width: "30px",
+      height: "30px",
+      borderRadius: "50%",
+      background: INK,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      flex: "none",
+    });
+    badge.innerHTML = GOAL_ICON;
+    const track = add(this.goal, "div", {
+      width: "176px",
+      height: "14px",
+      borderRadius: "7px",
       background: INK,
       overflow: "hidden",
+      boxSizing: "border-box",
+      border: `2px solid ${INK}`,
     });
     this.fill = add(track, "div", {
       width: "100%",
@@ -45,11 +73,11 @@ export class Hud extends TallyHud {
       transformOrigin: "left center",
       transform: "scaleX(0)",
     });
-    // 손 그림은 냄비 옆(화면 오른쪽)에 둔다 — 냄비와 불을 가리지 않는다
+    // 손 그림은 아바타의 어깨 옆(화면 오른쪽)에 둔다 — 냄비·불·라면 봉지를 가리지 않는다
     this.guide = add(this.frame.root, "div", {
       position: "absolute",
       right: isLow ? "calc(env(safe-area-inset-right) + 150px)" : "10px",
-      top: isLow ? "38%" : "50%",
+      top: isLow ? "38%" : "39%",
       display: "none",
       flexDirection: "column",
       alignItems: "center",
@@ -101,8 +129,28 @@ export class Hud extends TallyHud {
     this.setTally(`${nth}/${BOWLS}`);
   }
 
-  /** 이 단계를 채운 정도(0..1) */
+  /** 이 단계를 채운 정도(0..1). 다 차면 막대가 통 튄다 */
   setDone(done: number) {
     this.fill.style.transform = `scaleX(${done})`;
+    const isFull = done >= 0.995;
+    if (isFull === this.isFull) return;
+    this.isFull = isFull;
+    this.goal.style.transform = isFull ? "scale(1.12)" : "none";
+  }
+
+  /* ─── 내부 ─────────────────────────── */
+
+  // 눕힌 화면: 한마디는 얼굴을 덮지 않는 오른쪽 빈 곳에, 조작 안내는 화구·다이얼을 덮지 않는 오른쪽 아래(막대 위)에 둔다
+  private layLow(bubble: Element | null | undefined) {
+    style(this.frame.tip, {
+      left: "auto",
+      right: "calc(env(safe-area-inset-right) + 24px)",
+      bottom: "56px",
+      transform: "none",
+      padding: "10px 16px",
+      fontSize: "15px",
+    });
+    if (!(bubble instanceof HTMLElement)) return;
+    style(bubble, { left: "66%", top: "calc(env(safe-area-inset-top) + 74px)" });
   }
 }

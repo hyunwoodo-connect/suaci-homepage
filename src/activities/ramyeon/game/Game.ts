@@ -24,12 +24,25 @@ const MAX_STEP = 0.05;
 /** 깬 뒤(초): 막이 덮이는 때 · 이보다 이른 손은 흘려보낸다 · 끝 화면이 뜨는 때 · 틀에 넘기는 때 */
 const CUT = 0.3,
   DEAF = 0.9,
-  ENDING = 2.4,
-  FINISH = 3.9;
-/** 저녁상: 한 입의 길이(초) — 얼굴을 숙이고, 면을 물고 들고, 후루룩 빨아들인다 */
-const BITE = 1.9;
-/** 시작 전 손 시연의 한 바퀴(초) — 이 중 앞의 반을 누른다 */
-const DEMO = 2.4;
+  ENDING = 4.7,
+  FINISH = 6.2;
+/** 저녁상의 한 입(자리에 앉은 뒤, 초): 숙이기 시작 · 그릇 앞에 닿음 · 고개를 들기 시작 · 다 듦 · 면을 다 빨아들임 · 뒤로 기대기 시작 · 다 기댐 */
+const BITE = {
+  from: 0.25,
+  low: 0.6,
+  lift: 0.8,
+  up: 1.15,
+  gone: 1.8,
+  ease: 2.5,
+  eased: 3.3,
+} as const;
+/** 시작 전 시연의 한 바퀴(초)와 그중 불을 맞추는 동안(초) — 나머지는 손을 떼고 쉰다 */
+const DEMO = { lap: 5.4, tend: 3.9 } as const;
+/** 시연의 손: 끓는 높이가 이 아래면 누르고, 이 위면 뗀다(0 = 띠의 아래 끝, 1 = 테두리) */
+const DEMO_PRESS = 0.35,
+  DEMO_LET = 0.72;
+/** 시연에서 막대가 다 차는 데 드는 시간(초) */
+const DEMO_FILL = 2.5;
 /** 단계가 바뀔 때의 한마디 */
 const LINES: Readonly<Record<Step, string>> = {
   boil: "물부터 팔팔",
@@ -42,6 +55,15 @@ const TWIST_LINES: Readonly<Record<TwistKind, readonly [string, string]>> = {
   dumpling: ["냉동만두 들어간다!", "식는다, 불 올려!"],
   phone: ["지잉— 카톡 왔나?", "한눈판 사이 불이 확!"],
 };
+
+/** 냄비에 옮길 끓음: 열, 거품, 끓는 높이, 띠 안인가, 띠가 반짝이는 정도 */
+interface Boil {
+  heat: number;
+  foam: number;
+  level: number;
+  isRight: boolean;
+  twinkle: number;
+}
 
 /** 게임 하나 */
 export class Game implements RunningGame {
@@ -64,6 +86,8 @@ export class Game implements RunningGame {
   private mess: "spill" | "cold" | null = null;
   private glance = 0;
   private demo = 0;
+  private demoFill = 0;
+  private isDemoDown = false;
   private simmer = 0;
   private cheer = 0;
   private isSeated = false;
@@ -167,6 +191,7 @@ export class Game implements RunningGame {
     this.finger = null;
     this.mess = null;
     this.glance = 0;
+    this.demoFill = 0;
     this.resetEnding();
     this.table.setBowls(0);
     this.hud.setBowl(0);
@@ -318,17 +343,16 @@ export class Game implements RunningGame {
       const seconds = (performance.now() - this.startedAt) / 1000;
       hud.frame.setClock(seconds);
     }
-    // 시작 전: 손 그림이 눌렀다 떼는 박자에 맞춰 불과 냄비의 거품이 오르내린다
+    // 시작 전: 손 그림이 눌렀다 뗐다 하며 거품을 초록 띠에 붙들고, 그러는 동안 띠가 반짝이고 막대가 찬다
     const isWaiting = round.phase === "ready",
-      beat = (performance.now() / 1000) % DEMO,
-      isShowing = isWaiting && beat < DEMO / 2,
+      boil = isWaiting ? this.rehearse(dt) : this.boiling(),
+      isShowing = isWaiting && this.isDemoDown,
       isDown = isWaiting ? isShowing : this.isDown;
     if (isWaiting) hud.pressGuide(isShowing);
     const isDone = round.phase === "done",
       isServing = round.phase === "serve" || (isDone && !this.isSeated),
       left = this.glance - dt;
     this.glance = Math.max(0, left);
-    const boil = isWaiting ? this.rehearse(dt, isShowing) : this.boiling();
     const cooking: HeroFrame["mood"] = isServing ? "serve" : (this.mess ?? "cook"),
       mood = this.isSeated ? "eat" : cooking,
       chew = this.chew();
@@ -340,6 +364,7 @@ export class Game implements RunningGame {
       isGlancing: this.glance > 0,
       mood,
       dip: chew.dip,
+      rest: chew.rest,
     });
     const isOff = isServing || this.isSeated,
       flame = isOff ? 0 : hero.fire,
@@ -357,41 +382,50 @@ export class Game implements RunningGame {
       hasEgg: added.includes("egg"),
       fire: flame,
       isSpilt: this.mess === "spill",
+      twinkle: boil.twinkle,
       isServing: isOff,
     });
     this.dial.turn(flame);
     this.table.update(dt);
     this.table.slurp(hero.mouthAt, chew.left);
     this.bubble(dt, boil.heat);
-    const done = isServing ? 1 : doneOf(round);
+    const cooked = isWaiting ? this.demoFill : doneOf(round),
+      done = isServing ? 1 : cooked;
     hud.setDone(done);
     stage.render(dt, round.time);
     if (isDone) this.end(dt);
   }
 
   // 지금 냄비: 열, 거품, 끓는 높이(0 = 알맞은 띠의 아래 끝, 1 = 테두리)
-  private boiling(): { heat: number; foam: number; level: number; isRight: boolean } {
+  private boiling(): Boil {
     const { round } = this,
       band = bandOf(round),
       room = band.high - band.low,
       level = (round.heat - band.low) / room;
-    return { heat: round.heat, foam: round.foam, level, isRight: round.isRight };
+    return { heat: round.heat, foam: round.foam, level, isRight: round.isRight, twinkle: 0 };
   }
 
-  // 시작 전의 시연: 누르면 물이 띠를 지나 테두리까지 오르고, 떼면 띠 아래로 꺼진다(판은 아직 안 돈다)
-  private rehearse(
-    dt: number,
-    isShowing: boolean,
-  ): { heat: number; foam: number; level: number; isRight: boolean } {
-    const goal = isShowing ? 1 : 0,
-      step = dt * 2.2,
+  // 시작 전의 시연(판은 아직 안 돈다): 손이 눌렀다 뗐다 하며 물을 띠 안에 붙든다 → 띠가 반짝이고 막대가 찬다 →
+  // 다 차면 손을 떼고 쉰다(물이 띠 아래로 꺼지고 막대가 비워진다). 글 없이 "띠에 맞추면 막대가 찬다"를 보여 준다
+  private rehearse(dt: number): Boil {
+    const beat = (performance.now() / 1000) % DEMO.lap,
+      isTending = beat < DEMO.tend,
+      before = this.demo * 1.5 - 0.4;
+    if (!isTending || before > DEMO_LET) this.isDemoDown = false;
+    else if (before < DEMO_PRESS) this.isDemoDown = true;
+    const goal = this.isDemoDown ? 1 : 0,
+      step = dt * 1.5,
       share = Math.min(1, step);
     this.demo += (goal - this.demo) * share;
     const level = this.demo * 1.5 - 0.4,
-      over = (level - 0.8) * 3,
-      foam = THREE.MathUtils.clamp(over, 0, 0.6),
+      isRight = level >= 0 && level <= 1,
+      filled = this.demoFill + dt / DEMO_FILL,
+      drained = this.demoFill - dt * 3,
+      fill = isRight ? filled : drained;
+    this.demoFill = THREE.MathUtils.clamp(fill, 0, 1);
+    const twinkle = isRight ? 0.45 + this.demoFill * 0.55 : 0,
       heat = 0.3 + this.demo * 0.6;
-    return { heat, foam, level, isRight: level >= 0 && level <= 1 };
+    return { heat, foam: 0, level, isRight, twinkle };
   }
 
   // 보글보글: 뜨거울수록 잦고 높다
@@ -405,19 +439,21 @@ export class Game implements RunningGame {
     this.sounds.play("bubble", pitch);
   }
 
-  // 저녁상의 한 입: 얼굴을 그릇으로 숙이고(dip), 면을 물고 들어 올리고, 후루룩 빨아들인다(left 가 준다)
-  private chew(): { dip: number; left: number } {
-    if (!this.isSeated) return { dip: 0, left: 0 };
-    const at = (this.cheer - CUT) % BITE,
-      down = at / 0.45,
-      up = 1 - (at - 0.65) / 0.4,
+  // 저녁상의 한 입: 얼굴을 그릇으로 숙이고(dip), 면을 물고 들어 올리고, 후루룩 빨아들인다(left 가 준다).
+  // 그러고는 얼굴을 든 채 맛을 보다가 뒤로 기대어 풀어진다(rest) — 든 얼굴이 숙인 얼굴보다 훨씬 오래 보인다
+  private chew(): { dip: number; left: number; rest: number } {
+    if (!this.isSeated) return { dip: 0, left: 0, rest: 0 };
+    const at = this.cheer - CUT - 0.17,
+      down = (at - BITE.from) / (BITE.low - BITE.from),
+      up = 1 - (at - BITE.lift) / (BITE.up - BITE.lift),
       bowed = Math.min(1, down, up),
-      low = Math.max(0.12, bowed),
+      low = Math.max(0, bowed),
       dip = THREE.MathUtils.smoothstep(low, 0, 1),
-      eaten = (at - 1.05) / 0.6,
-      rest = 1 - THREE.MathUtils.clamp(eaten, 0, 1),
-      left = at < 0.5 ? 0 : rest;
-    return { dip, left };
+      eaten = (at - BITE.up) / (BITE.gone - BITE.up),
+      strand = 1 - THREE.MathUtils.clamp(eaten, 0, 1),
+      left = at < BITE.low ? 0 : strand,
+      rest = THREE.MathUtils.smoothstep(at, BITE.ease, BITE.eased);
+    return { dip, left, rest };
   }
 
   // 깬 뒤: 막이 덮였다 걷히면 저녁상 → 후루룩 → 끝 화면 → 틀에 넘긴다

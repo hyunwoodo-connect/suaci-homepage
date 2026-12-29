@@ -5,7 +5,7 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 // 무대: 퇴근 뒤의 작은 부엌. 아바타는 낮은 조리대 뒤에 서 있고, 냄비는 그 앞(카메라 쪽)에 있다
 
-/** 조리대 윗면의 높이(m) — 낮다: 냄비를 들여다보는 얼굴과 두 주먹이 조리대 위로 다 보인다 */
+/** 조리대 윗면의 높이(m) — 낮다: 냄비를 들여다보는 얼굴과 두 손이 조리대 위로 다 보인다 */
 export const COUNTER = 0.48;
 /** 냄비의 가운데(바닥) */
 export const POT = { x: 0.08, y: COUNTER + 0.05, z: 0.45 } as const;
@@ -19,10 +19,24 @@ export const PHONE = { x: -0.44, y: COUNTER + 0.012, z: 0.42 } as const;
 export const SUPPER = { y: 0.325, z: 1.25 } as const;
 /** 끓일 때와 저녁상에서의 카메라: 자리와 보는 곳 */
 const COOK = { eye: [0, 2.6, 3.3], look: [0, 0.72, 0.2] } as const,
-  EAT = { eye: [0, 1.4, 3.95], look: [0, 0.6, 1.35] } as const;
-/** 눕힌 화면의 카메라: 낮고 멀리서 본다 — 머리 위부터 앞의 밥상까지 든다. 무대를 왼쪽으로 비켜 세워 가운데의 시계·한마디가 얼굴을 덮지 않는다 */
-const COOK_WIDE = { eye: [0.55, 1.75, 3.05], look: [0.55, 0.86, 0.4] } as const,
-  EAT_WIDE = { eye: [0.55, 1.15, 3.75], look: [0.55, 0.62, 1.35] } as const;
+  EAT = { eye: [0, 1.05, 3.9], look: [0, 0.6, 1.3] } as const;
+/** 눕힌 화면의 카메라: 낮고 가까이서 본다 — 아바타와 냄비가 화면 높이를 채운다. 무대를 왼쪽으로 비켜 세워 가운데의 시계가 얼굴을 덮지 않고, 오른쪽 빈 곳에 한마디와 안내가 놓인다 */
+const COOK_WIDE = { eye: [0.5, 1.58, 2.65], look: [0.5, 0.74, 0.3] } as const,
+  EAT_WIDE = { eye: [0.45, 0.95, 3.25], look: [0.45, 0.58, 1.3] } as const;
+/** 뒷벽의 밤 창: 가운데와 크기(m) — 퇴근한 밤이다. 달은 눕힌 화면에서도 보이게 낮게 건다 */
+const WINDOW = { x: 0, y: 1.3, wide: 1.9, tall: 0.86 } as const,
+  MOON = { x: 0.6, y: 0.955 } as const;
+/** 창밖의 별(창 가운데에서, m) */
+const STARS: readonly (readonly [number, number, number])[] = [
+  [-0.82, 0.3, 0.014],
+  [-0.4, -0.3, 0.011],
+  [-0.3, 0.2, 0.012],
+  [0.36, 0.33, 0.012],
+  [0.3, -0.3, 0.014],
+  [0.8, 0.12, 0.011],
+  [-0.6, 0.02, 0.009],
+  [-0.84, -0.12, 0.009],
+];
 
 /** 장면과 카메라 */
 export class Stage {
@@ -139,7 +153,7 @@ export class Stage {
       tall = COUNTER - 0.06;
     solid.box([14, 0.2, 9], "#f3c9a0", { at: [0, -0.1, 1.5] }, 0.01);
     solid.box([14, 3.2, 0.2], "#fff1dc", { at: [0, 1.6, -1.1] }, 0.01);
-    for (let column = -3; column <= 3; column += 1)
+    for (const column of [-3, 3])
       for (const row of [1.05, 1.5]) {
         const x = column * 0.46,
           tint = (column + row * 2) % 2 === 0 ? "#bfe6d8" : "#d7f0e6";
@@ -149,16 +163,32 @@ export class Stage {
     solid.tube(0.08, 0.06, 0.16, "#ff8a5c", { at: [-1.2, 2.13, -0.88] });
     solid.tube(0.07, 0.07, 0.2, "#8fd6c0", { at: [-0.9, 2.15, -0.88] });
     solid.ball(0.09, "#ffd23f", { at: [-0.55, 2.13, -0.88] });
-    solid.box([0.5, 0.62, 0.04], "#ffffff", { at: [1.25, 1.95, -0.98] }, 0.03);
-    solid.box([0.42, 0.54, 0.05], "#2f5d8a", { at: [1.25, 1.95, -0.97] }, 0.02);
-    solid.ball(0.07, "#fff3b0", { at: [1.33, 2.08, -0.94], size: [1, 1, 0.3] });
+    this.nightWindow(solid);
     // 조리대는 낮다 — 아바타의 손이 얼굴을 가리지 않고 냄비 위에 온다
     solid.box([1.9, tall, 0.5], "#ffffff", { at: [0, body, 0.42] }, 0.04);
     solid.box([1.96, 0.06, 0.56], "#e8b184", { at: [0, top, 0.42] }, 0.02);
-    // 앞의 낮은 밥상: 다 끓인 그릇이 여기 놓인다
     const room = solid.mesh(this.material);
     room.castShadow = false;
     return room;
+  }
+
+  // 밤 창: 흰 틀 안에 짙은 밤하늘, 달과 별, 창살 하나
+  private nightWindow(solid: Solid) {
+    const { x, y, wide, tall } = WINDOW,
+      frameWide = wide + 0.1,
+      frameTall = tall + 0.1,
+      sill = y - tall / 2 - 0.05,
+      sillWide = wide + 0.22;
+    solid.box([frameWide, frameTall, 0.04], "#ffffff", { at: [x, y, -0.99] }, 0.03);
+    solid.box([wide, tall, 0.05], "#31407c", { at: [x, y, -0.985] }, 0.02);
+    solid.box([0.035, tall, 0.06], "#ffffff", { at: [x, y, -0.98] }, 0.01);
+    solid.box([sillWide, 0.05, 0.12], "#ffffff", { at: [x, sill, -0.95] }, 0.02);
+    solid.ball(0.075, "#fff3b0", { at: [MOON.x, MOON.y, -0.955], size: [1, 1, 0.25] });
+    for (const [dx, dy, radius] of STARS) {
+      const starX = x + dx,
+        starY = y + dy;
+      solid.ball(radius, "#fff8d6", { at: [starX, starY, -0.955], size: [1, 1, 0.4] });
+    }
   }
 
   // 가스레인지(화구와 앞면), 전화, 라면 봉지. 앞면의 다이얼 양옆에 약한 불(작은 파란 점)과 센 불(큰 주황 점)이 있다

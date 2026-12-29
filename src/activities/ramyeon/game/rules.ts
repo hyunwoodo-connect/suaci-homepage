@@ -42,9 +42,14 @@ const CHILL_UP = 0.4,
 /** 넘치거나 식은 뒤 손을 못 쓰는 시간(초), 넘친 뒤 남는 거품 */
 export const MESS = 1.3;
 const FOAM_LEFT = 0.25;
-/** 같은 단계에서 망칠 때마다 띠가 이만큼 넓어진다(한도까지) */
+/** 같은 단계에서 한 번 망치면 띠가 이만큼 넓어지고, 두 번 망치면 바로 한도까지 넓어진다 */
 const MERCY = 0.18,
   MERCY_MAX = 1;
+/** 첫 그릇의 처음 이 시간(초)은 넘치지 않는다 — 거품이 이 높이(테두리 바로 아래)에서 멈춘다 */
+export const CALM = 10;
+const CALM_FOAM = 0.6;
+/** 그릇마다 물이 끓는 데 드는 시간의 몫 — 둘째·셋째 그릇은 물 끓이기가 짧다 */
+const BOIL_SHARE = [1, 0.7, 0.5] as const;
 /** 재료를 넣은 직후 이 시간(초)은 거품도 식음도 차지 않는다 — 불을 맞출 틈 */
 const GRACE = 1.4;
 /** 고비의 종류: 냉동만두가 날아든다(식는다) · 전화가 울려 한눈판다(불이 확 오른다) */
@@ -173,7 +178,7 @@ export function addedOf(round: Round): Step[] {
 export function bandOf(round: Round): { low: number; high: number } {
   const stage = stageOf(round),
     index = Math.min(round.bowl, LAST),
-    eased = round.slips * MERCY,
+    eased = round.slips >= 2 ? MERCY_MAX : round.slips * MERCY,
     mercy = Math.min(MERCY_MAX, eased),
     mid = (stage.low + stage.high) / 2,
     half = ((stage.high - stage.low) / 2) * NARROW[index] * (1 + mercy);
@@ -182,9 +187,16 @@ export function bandOf(round: Round): { low: number; high: number } {
   return { low: mid - half, high: mid + half };
 }
 
+/** 지금 단계에서 채워야 하는 시간(초) */
+export function needOf(round: Round): number {
+  const { need } = stageOf(round),
+    index = Math.min(round.bowl, LAST);
+  return round.stage === 0 ? need * BOIL_SHARE[index] : need;
+}
+
 /** 지금 단계를 채운 정도(0..1) */
 export function doneOf(round: Round): number {
-  const share = round.cooked / stageOf(round).need;
+  const share = round.cooked / needOf(round);
   return Math.min(1, share);
 }
 
@@ -234,11 +246,15 @@ export function stepRound(round: Round, dt: number, isDown: boolean): RoundEvent
     // 물을 끓이는 동안은 식는 벌이 없다
     round.chill += CHILL_UP * dt;
   }
-  round.foam = Math.max(0, round.foam);
+  // 첫 그릇의 처음 얼마 동안은 거품이 테두리 아래에서 멈춘다(넘침을 배우기 전에 벌부터 받지 않게)
+  const isCalm = round.bowl === 0 && round.time < CALM,
+    roof = isCalm ? CALM_FOAM : 1;
+  const held = Math.max(0, round.foam);
+  round.foam = Math.min(roof, held);
   round.chill = Math.max(0, round.chill);
   if (round.foam >= 1) return fail(round, "spill", events);
   if (round.chill >= 1) return fail(round, "cold", events);
-  if (round.cooked < stageOf(round).need) return events;
+  if (round.cooked < needOf(round)) return events;
   nextStage(round, events);
   return events;
 }

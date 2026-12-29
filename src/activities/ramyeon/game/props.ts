@@ -6,7 +6,7 @@ import type { Step } from "./rules";
 import { DIAL, PACK, PHONE, POT, SUPPER } from "./stage";
 
 // 소품: 가스레인지 앞면의 불 다이얼, 냄비로 날아드는 재료, 전화, 다 끓인 그릇과 후루룩 올라오는 면.
-// 아바타의 손에 쥐여 주는 것은 없다 — 손가락이 없는 손은 무엇을 쥐어도 어색하다
+// 아바타의 손에 쥐여 주는 것은 없다 — 손은 손가락이 보이는 그대로 편 채로 둔다
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 /** 그릇의 크기(1 = 반지름 13cm) — 세 그릇이 좁은 화면에 나란히 들어온다 */
@@ -15,11 +15,14 @@ const BOWL = 0.85;
 export const SUPPER_PULL = 0.45;
 /** 상 가운데에서 앉는 자리까지(m) */
 export const SEAT_BACK = 0.53;
-/** 저녁상에서 먹는 그릇을 사람 쪽으로 당기는 거리, 옆의 두 그릇을 비켜 놓는 거리(m) — 그 사이에 두 주먹을 얹는다 */
+/** 저녁상에서 먹는 그릇을 사람 쪽으로 당기는 거리, 옆의 두 그릇을 비켜 놓는 거리(m) — 그 사이에 편 두 손을 얹는다 */
 export const BOWL_NEAR = 0.11;
 const BOWL_GAP = 0.27,
   BOWL_ASIDE = 0.34,
   BOWL_FAR = 0.11;
+/** 후루룩 올라오는 면 가닥의 수, 그릇에서 오르는 김 덩이의 수 */
+const STRANDS = 5,
+  WISPS = 5;
 /** 다이얼이 도는 폭(rad): 약한 불 · 센 불 */
 const DIAL_WEAK = 0.95,
   DIAL_STRONG = -0.95;
@@ -59,6 +62,8 @@ export class Table {
   private readonly supper = new THREE.Group();
   private readonly cushion: THREE.Mesh;
   private readonly strands: THREE.Mesh;
+  private readonly wisps: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private isSupper = false;
   private readonly bowlAt = new THREE.Vector3();
   private readonly way = new THREE.Vector3();
   private readonly screen: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -111,16 +116,10 @@ export class Table {
     this.supper.add(board, this.cushion);
     this.supper.position.z = SUPPER.z;
     this.root.add(this.supper);
-    // 후루룩 올라오는 면: 원점이 입이고 -y 로 1m 늘어져 있다(길이는 그때그때 맞춘다)
-    const strands = new Solid();
-    for (let index = 0; index < 4; index += 1) {
-      const x = index * 0.013 - 0.0195,
-        z = (index % 2) * 0.01;
-      strands.tube(0.0065, 0.0065, 1, "#ffe08a", { at: [x, -0.5, z] });
-    }
-    this.strands = strands.mesh(this.material);
+    this.strands = this.buildStrands();
     this.strands.visible = false;
     this.root.add(this.strands);
+    this.buildWisps();
     const glass = new THREE.BoxGeometry(0.084, 0.004, 0.16),
       light = new THREE.MeshBasicMaterial({ color: "#46566a" });
     this.screen = new THREE.Mesh(glass, light);
@@ -170,13 +169,17 @@ export class Table {
     this.way.normalize();
     this.strands.position.copy(mouth);
     this.strands.quaternion.setFromUnitVectors(DOWN, this.way);
-    this.strands.scale.set(1, long, 1);
+    // 가닥들이 후루룩 떨린다
+    const quiverPhase = this.time * 26,
+      quiver = 1 + Math.sin(quiverPhase) * 0.22;
+    this.strands.scale.set(quiver, long, 1);
   }
 
   /** 저녁상을 차린다: 상을 앞으로 당기고 방석을 편다 · 제자리로 */
   setSupper(isOn: boolean) {
     this.supper.position.z = isOn ? SUPPER.z + SUPPER_PULL : SUPPER.z;
     this.cushion.visible = isOn;
+    this.isSupper = isOn;
     this.screen.visible = !isOn;
     if (!isOn) this.serve(false);
   }
@@ -200,6 +203,7 @@ export class Table {
       glow = isRinging ? "#d2f074" : "#46566a";
     this.screen.material.color.set(glow);
     this.screen.position.x = PHONE.x + shiver;
+    this.waft();
   }
 
   dispose() {
@@ -207,10 +211,70 @@ export class Table {
       if (node instanceof THREE.Mesh) node.geometry.dispose();
     });
     this.screen.material.dispose();
+    for (const wisp of this.wisps) wisp.material.dispose();
     this.material.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  // 후루룩 올라오는 면: 원점이 입이고 -y 로 1m 늘어져 있다(길이는 그때그때 맞춘다). 가닥마다 다르게 휜다
+  private buildStrands(): THREE.Mesh {
+    const strands = new Solid();
+    for (let index = 0; index < STRANDS; index += 1) {
+      const points: THREE.Vector3[] = [],
+        side = index - (STRANDS - 1) / 2,
+        swing = 0.012 + (index % 3) * 0.006;
+      for (let knot = 0; knot <= 8; knot += 1) {
+        const along = knot / 8,
+          curl = along * (5 + index * 1.3) + index * 1.7,
+          // 입에서는 모이고 그릇 쪽으로 갈수록 벌어지며 구불거린다
+          spread = side * (0.006 + along * 0.012),
+          twist = curl * 0.8,
+          x = spread + Math.sin(curl) * swing * along,
+          z = Math.cos(twist) * swing * along * 0.8;
+        const point = new THREE.Vector3(x, -along, z);
+        points.push(point);
+      }
+      const curve = new THREE.CatmullRomCurve3(points),
+        tube = new THREE.TubeGeometry(curve, 24, 0.0065, 6);
+      strands.add(tube, "#ffe08a", {});
+    }
+    return strands.mesh(this.material);
+  }
+
+  // 그릇에서 오르는 김(저녁상에서만 보인다)
+  private buildWisps() {
+    const puff = new THREE.SphereGeometry(0.03, 10, 8);
+    for (let index = 0; index < WISPS; index += 1) {
+      const paint = new THREE.MeshBasicMaterial({
+          color: "#ffffff",
+          transparent: true,
+          depthWrite: false,
+        }),
+        wisp = new THREE.Mesh(puff, paint);
+      wisp.visible = false;
+      this.wisps.push(wisp);
+      this.root.add(wisp);
+    }
+  }
+
+  // 김이 먹는 그릇 위로 흔들리며 오른다
+  private waft() {
+    this.bowls[1].getWorldPosition(this.bowlAt);
+    this.wisps.forEach((wisp, index) => {
+      const drift = (this.time * 0.45 + index / WISPS) % 1,
+        swayPhase = this.time * 1.8 + index * 2.1,
+        x = this.bowlAt.x + Math.sin(swayPhase) * 0.035 + (index - 2) * 0.018,
+        y = this.bowlAt.y + 0.1 + drift * 0.24,
+        z = this.bowlAt.z + (index % 2) * 0.03 - 0.03,
+        size = 0.55 + drift * 0.9,
+        arc = drift * Math.PI;
+      wisp.visible = this.isSupper;
+      wisp.position.set(x, y, z);
+      wisp.scale.setScalar(size);
+      wisp.material.opacity = Math.sin(arc) * 0.42;
+    });
+  }
 
   private fly(dt: number) {
     const drop = this.flying;

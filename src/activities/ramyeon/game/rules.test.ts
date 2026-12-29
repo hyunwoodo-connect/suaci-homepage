@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Round } from "./rules";
-import { addedOf, bandOf, begin, BOWLS, newRound, stepRound, WARN } from "./rules";
+import { addedOf, bandOf, begin, BOWLS, needOf, newRound, stageOf, stepRound, WARN } from "./rules";
 
 const STEP = 1 / 60;
 
@@ -55,6 +55,42 @@ describe("라면 물 올렸어", () => {
     const round = play(() => true, 300);
     expect(round.bowl).toBe(0);
     expect(round.spills).toBeGreaterThan(10);
+  });
+
+  it("첫 그릇의 처음 10초는 계속 눌러도 안 넘친다 — 거품이 테두리 아래에서 멈춘다", () => {
+    const early = play(() => true, 9.9);
+    expect(early.spills).toBe(0);
+    expect(early.foam).toBeLessThan(0.7);
+    expect(early.foam).toBeGreaterThan(0.3);
+    const late = play(() => true, 13);
+    expect(late.spills).toBeGreaterThan(0);
+  });
+
+  it("같은 단계에서 두 번 망치면 띠가 바로 가장 넓어진다", () => {
+    const round = newRound(dice(3));
+    begin(round);
+    round.stage = 1;
+    round.slips = 1;
+    const once = bandOf(round);
+    round.slips = 2;
+    const twice = bandOf(round);
+    round.slips = 9;
+    const most = bandOf(round);
+    expect(twice.high - twice.low).toBeGreaterThan(once.high - once.low);
+    expect(twice).toEqual(most);
+  });
+
+  it("둘째·셋째 그릇은 물이 더 빨리 끓는다", () => {
+    const round = newRound(dice(3));
+    const first = needOf(round);
+    round.bowl = 1;
+    const second = needOf(round);
+    round.bowl = 2;
+    const third = needOf(round);
+    expect(second).toBeLessThan(first);
+    expect(third).toBeLessThan(second);
+    round.stage = 1;
+    expect(needOf(round)).toBe(stageOf(round).need);
   });
 
   it("같은 박자로 마구 누른다 → 어떤 박자로도 못 깬다", () => {

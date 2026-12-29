@@ -7,7 +7,7 @@ import { POT } from "./stage";
 // 냄비: 끓는 정도를 냄비만 보고 읽는다.
 // 안쪽 벽의 굵은 초록 띠가 알맞은 높이다 — 물이 띠 안에 있으면 띠가 라임빛으로 켜지고 김이 오른다.
 // 띠 아래로 꺼지면 식는 것이다: 김이 끊기고 물이 파래지고 살얼음 같은 테가 낀다.
-// 띠 위(테두리)에 닿으면 흰 거품 뚜껑이 부풀다가 벽을 타고 흘러내린다
+// 띠 위(테두리)에 닿으면 흰 거품 뚜껑이 부풀다가, 둥근 거품 방울들이 줄줄이 벽을 타고 흘러내려 바닥에 고인다
 
 /** 냄비의 반지름과 높이(m) */
 export const RIM = 0.19;
@@ -15,19 +15,38 @@ export const RIM = 0.19;
 export const DEEP = 0.2;
 /** 바닥의 반지름, 불꽃이 도는 반지름, 손잡이의 자리 */
 const FLOOR = RIM * 0.92,
-  FLAME_AT = RIM + 0.025,
+  FLAME_AT = RIM,
   EAR = RIM + 0.04,
   EAR_Y = DEEP - 0.035;
 /** 알맞은 띠의 아래 끝 높이, 물이 가장 낮을 때 띠 아래로 꺼지는 깊이, 띠의 위 끝이 테두리에서 내려온 거리 */
 const MARK = 0.105,
   SINK = 0.055,
   BAND_GAP = 0.014;
-/** 잔거품의 수, 김 덩이의 수, 벽을 타고 흐르는 거품 줄기의 수 */
+/** 잔거품의 수, 김 덩이의 수, 벽을 타고 흐르는 거품 줄기의 수, 줄기 하나를 잇는 방울의 수, 바닥에 고이는 덩이의 수 */
 const BUBBLES = 46,
   PUFFS = 7,
-  DRIPS = 6;
+  DRIPS = 7,
+  BEADS = 9,
+  POOLS = 11;
+/** 거품이 이만큼 차야 벽을 타고 흐르기 시작한다 — 그 아래에서는 테두리 안에서만 부푼다 */
+const RUN_FROM = 0.62;
+/** 화구의 윗면(냄비 바닥에서 아래로, m) — 불꽃이 여기서 솟고 넘친 거품이 여기 고인다 */
+const HOB = -0.03;
+/** 불꽃 한 줄기의 옆모습(반지름 몫, 높이 몫): 아래가 통통하고 끝이 가는 물방울 꼴 */
+const FLAME_SHAPE: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [0.75, 0.08],
+  [1, 0.28],
+  [0.8, 0.52],
+  [0.4, 0.8],
+  [0, 1],
+];
+/** 불꽃의 굵기와 키(m) — 가장 커도 화구 안에 든다 */
+const FLAME_WIDE = 0.02,
+  FLAME_TALL = 0.07;
 /** 거품 뚜껑이 가장 부풀었을 때의 높이(m) */
 const DOME = 0.1;
+const UP = new THREE.Vector3(0, 1, 0);
 
 /** 이번 프레임의 냄비 */
 export interface PotFrame {
@@ -49,6 +68,8 @@ export interface PotFrame {
   fire: number;
   /** 방금 넘쳤는가(수습 중) */
   isSpilt: boolean;
+  /** 알맞은 띠가 반짝이는 정도(0..1) — 시작 전 시연이 "여기에 맞춘다"를 보여 줄 때 쓴다 */
+  twinkle: number;
   /** 그릇에 담는 중인가 */
   isServing: boolean;
 }
@@ -78,13 +99,15 @@ export class Pot {
   private readonly material = toyMaterial();
   private readonly soup: THREE.Mesh<THREE.BufferGeometry, Paint>;
   private readonly cap: THREE.Mesh<THREE.BufferGeometry, Paint>;
-  private readonly puddle: THREE.Mesh<THREE.BufferGeometry, Paint>;
+  private readonly suds: THREE.InstancedMesh;
+  private readonly lip: THREE.Mesh;
   private readonly noodle: THREE.Mesh;
   private readonly egg: THREE.Mesh;
   private readonly bubbles: THREE.InstancedMesh;
-  private readonly drips: THREE.Mesh[] = [];
   private readonly steam: THREE.Mesh<THREE.BufferGeometry, Glow>[] = [];
   private readonly flames: THREE.Mesh<THREE.BufferGeometry, Glow>[] = [];
+  private readonly hearts: THREE.Mesh<THREE.BufferGeometry, Glow>[] = [];
+  private readonly white = new THREE.Color("#ffffff");
   private readonly clear = new THREE.Color("#a9dcf5");
   private readonly red = new THREE.Color("#ff7a3c");
   private readonly cold = new THREE.Color("#4f86e0");
@@ -139,9 +162,18 @@ export class Pot {
       quarter = Math.PI / 2,
       dome = new THREE.SphereGeometry(1, 28, 12, 0, around, 0, quarter);
     this.cap = new THREE.Mesh(dome, froth);
-    const pool = new THREE.CylinderGeometry(1, 1, 0.008, 28);
-    this.puddle = new THREE.Mesh(pool, froth);
-    this.puddle.position.y = -0.03;
+    const blob = new THREE.SphereGeometry(1, 12, 9),
+      lather = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.5 });
+    const beads = DRIPS * BEADS + POOLS;
+    this.suds = new THREE.InstancedMesh(blob, lather, beads);
+    this.suds.frustumCulled = false;
+    // 테두리를 덮는 거품 입술: 넘치기 시작하면 테두리 한 바퀴가 흰 거품으로 덮인다
+    const lipWide = RIM + 0.004,
+      brim = new THREE.TorusGeometry(lipWide, 0.027, 8, 36);
+    this.lip = new THREE.Mesh(brim, lather);
+    this.lip.rotation.x = Math.PI / 2;
+    this.lip.position.y = DEEP + 0.004;
+    this.root.add(this.lip);
     this.noodle = this.buildNoodle();
     this.egg = new Solid()
       .ball(0.06, "#ffffff", { at: [0, 0, 0], size: [1.2, 0.3, 1] })
@@ -156,8 +188,7 @@ export class Pot {
       });
     this.bubbles = new THREE.InstancedMesh(bead, sheen, BUBBLES);
     this.bubbles.frustumCulled = false;
-    this.root.add(body, this.soup, this.cap, this.puddle, this.noodle, this.egg, this.bubbles);
-    this.buildDrips(froth);
+    this.root.add(body, this.soup, this.cap, this.suds, this.noodle, this.egg, this.bubbles);
     this.buildSteam();
     this.buildFlames();
   }
@@ -190,8 +221,11 @@ export class Pot {
     this.wanted.copy(tinted).lerp(this.cold, dull);
     this.soup.material.color.lerp(this.wanted, ease);
     // 알맞은 띠: 그 안에 있으면 라임빛으로 켜진다. 식으면 물 가장자리에 흰 살얼음 테가 낀다
-    const glow = frame.isRight ? this.lit : this.dim;
-    this.band.material.color.lerp(glow, ease);
+    const glow = frame.isRight ? this.lit : this.dim,
+      glintPhase = time * 12,
+      glint = (0.5 + Math.sin(glintPhase) * 0.5) * frame.twinkle * 0.75;
+    this.wanted.copy(glow).lerp(this.white, glint);
+    this.band.material.color.lerp(this.wanted, ease);
     this.band.visible = !isServing;
     const icy = THREE.MathUtils.clamp(sunk, 0, 1) * 0.55 + chill * 0.45,
       rimeWide = wide - 0.012;
@@ -227,21 +261,23 @@ export class Pot {
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 불꽃: 손잡이를 밀수록 크고 붉다
+  // 불꽃: 셀수록 크고 붉다. 물방울 꼴의 겉불 안에 밝은 속불이 있다
   private burn({ time, fire }: PotFrame) {
-    const glow = fire > 0.5 ? "#ff8a3c" : "#3aa8ff";
+    const isStrong = fire > 0.5,
+      glow = isStrong ? "#ff7a2c" : "#3aa8ff",
+      core = isStrong ? "#ffe066" : "#c8ecff";
     this.flames.forEach((flame, index) => {
       const phase = time * 17 + index * 1.9,
-        lick = 1 + Math.sin(phase) * 0.18,
-        tall = (0.5 + fire * 1.6) * lick,
-        wide = 1 + fire * 0.8;
+        lick = 1 + Math.sin(phase) * 0.16,
+        tall = (0.5 + fire * 0.8) * lick,
+        wide = 1 + fire * 0.3;
       flame.scale.set(wide, tall, wide);
-      flame.position.y = -0.045 + tall * 0.04;
       flame.material.color.set(glow);
+      this.hearts[index].material.color.set(core);
     });
   }
 
-  // 거품 뚜껑: 테두리에 닿으면 부풀고, 더 차면 벽을 타고 흘러내린다. 넘치면 바닥에 고인다
+  // 거품 뚜껑: 테두리에 닿으면 부풀고, 더 차면 방울들이 줄줄이 벽을 타고 흘러내린다. 넘치면 바닥에 뭉게뭉게 고인다
   private froth(frame: PotFrame, top: number, wide: number) {
     const { dt, time, foam, level, isSpilt, isServing } = frame;
     const near = (level - 0.8) / 0.2,
@@ -257,26 +293,82 @@ export class Pot {
     this.cap.visible = !isServing && (brim > 0.02 || swell > 0.02);
     this.cap.position.y = top + 0.004;
     this.cap.scale.set(girth, tall, girth);
-    const run = (foam - 0.3) / 0.7,
-      flowing = isSpilt ? 1 : THREE.MathUtils.clamp(run, 0, 1);
-    this.drips.forEach((drip, index) => {
-      const lag = scatter(index, 3) * 0.4,
-        share = 0.45 + scatter(index, 9) * 0.55,
-        ahead = flowing - lag,
-        run = Math.max(0.001, ahead) / (1 - lag),
-        long = run * share * (DEEP + 0.03),
-        fat = 0.7 + scatter(index, 5) * 0.8;
-      drip.visible = flowing > lag && !isServing;
-      drip.scale.set(fat, long, fat);
-      drip.position.y = DEEP - long / 2;
-    });
+    const run = (foam - RUN_FROM) / (1 - RUN_FROM),
+      running = isSpilt ? 1 : THREE.MathUtils.clamp(run, 0, 1),
+      flowing = isServing ? 0 : running;
     const spiltGoal = isSpilt ? 1 : 0,
       slow = dt * 4,
       ease = Math.min(1, slow);
     this.spilt += (spiltGoal - this.spilt) * ease;
-    const pool = RIM * (1 + this.spilt * 0.42);
-    this.puddle.visible = this.spilt > 0.03;
-    this.puddle.scale.set(pool, 1, pool);
+    const lipGrow = flowing * 3,
+      lipTall = Math.min(1, lipGrow);
+    this.lip.visible = flowing > 0.02;
+    this.lip.scale.set(1, 1, lipTall);
+    for (let index = 0; index < DRIPS; index += 1) this.drip(index, flowing, time);
+    this.pool(time);
+    this.suds.instanceMatrix.needsUpdate = true;
+  }
+
+  // 거품 줄기 하나: 테두리의 큰 방울에서 시작해 작은 방울들이 이어 내려가고, 맨 앞 방울이 통통하다
+  private drip(index: number, flowing: number, time: number) {
+    const turn = 0.2 + (index / (DRIPS - 1)) * 2.74,
+      lag = scatter(index, 3) * 0.35,
+      share = 0.3 + scatter(index, 9) * 0.7,
+      ahead = flowing - lag,
+      run = Math.max(0, ahead) / (1 - lag),
+      long = run * share * (DEEP - HOB - 0.02),
+      cos = Math.cos(turn),
+      sin = Math.sin(turn),
+      facing = Math.PI / 2 - turn;
+    for (let bead = 0; bead < BEADS; bead += 1) {
+      const along = bead / (BEADS - 1),
+        seed = index * 11 + bead,
+        wobblePhase = time * 9 + seed,
+        wobble = 1 + Math.sin(wobblePhase) * 0.08,
+        // 테두리에서 굵게 시작해 내려갈수록 가늘어지고, 맨 앞 방울만 통통하다
+        isHead = bead === BEADS - 1,
+        taper = 0.028 - along * 0.009 + scatter(seed, 2) * 0.006,
+        base = isHead ? 0.031 : taper,
+        sprout = run * 4,
+        grown = Math.min(1, sprout),
+        radius = run > 0.001 ? base * grown * wobble : 0,
+        y = DEEP + 0.004 - long * along,
+        height = y / DEEP,
+        slant = THREE.MathUtils.clamp(height, 0, 1),
+        out = FLOOR + (RIM - FLOOR) * slant + 0.008,
+        meanderPhase = along * 5 + index * 2.3,
+        sideways = Math.sin(meanderPhase) * 0.016 * along,
+        x = cos * out - sin * sideways,
+        z = sin * out + cos * sideways,
+        thick = radius * 0.8;
+      this.at.set(x, y, z);
+      this.size.set(radius, radius, thick);
+      this.still.setFromAxisAngle(UP, facing);
+      this.spot.compose(this.at, this.still, this.size);
+      const slot = index * BEADS + bead;
+      this.suds.setMatrixAt(slot, this.spot);
+    }
+  }
+
+  // 바닥에 고인 거품: 납작한 덩이들이 냄비 앞쪽 둘레에 뭉게뭉게 붙는다
+  private pool(time: number) {
+    this.still.identity();
+    for (let index = 0; index < POOLS; index += 1) {
+      const turn = 0.05 + (index / (POOLS - 1)) * 3.04,
+        reach = FLOOR + 0.035 + scatter(index, 21) * 0.03,
+        heavePhase = time * 5 + index,
+        heave = 1 + Math.sin(heavePhase) * 0.05,
+        radius = (0.036 + scatter(index, 23) * 0.022) * this.spilt * heave,
+        flat = radius * 0.5,
+        x = Math.cos(turn) * reach,
+        z = Math.sin(turn) * reach;
+      const y = HOB + flat * 0.6;
+      this.at.set(x, y, z);
+      this.size.set(radius, flat, radius);
+      this.spot.compose(this.at, this.still, this.size);
+      const slot = DRIPS * BEADS + index;
+      this.suds.setMatrixAt(slot, this.spot);
+    }
   }
 
   // 잔거품: 작고 많고 터진다. 뜨거울수록 많이, 빨리 올라온다
@@ -346,13 +438,13 @@ export class Pot {
     return solid.mesh(this.material);
   }
 
-  // 거품의 결: 크림빛 바탕에 크고 작은 방울을 빽빽이 그린다 — 한 덩어리 찐빵이 아니라 거품으로 읽힌다
+  // 거품의 결: 흰 바탕에 크고 작은 방울을 빽빽이 그린다 — 한 덩어리 찐빵이 아니라 거품으로 읽힌다
   private buildFroth(): Paint {
     const map = drawTexture(256, 256, (pen) => {
-      pen.fillStyle = "#fff4dc";
+      pen.fillStyle = "#fbfdff";
       pen.fillRect(0, 0, 256, 256);
       pen.lineWidth = 2;
-      pen.strokeStyle = "#e3cfa6";
+      pen.strokeStyle = "#d3dde8";
       pen.fillStyle = "#ffffff";
       for (let index = 0; index < 150; index += 1) {
         const x = scatter(index, 0.3) * 256,
@@ -372,22 +464,6 @@ export class Pot {
     return new THREE.MeshStandardMaterial({ map, roughness: 0.6 });
   }
 
-  // 벽을 타고 흐르는 거품 줄기: 카메라 쪽 반 바퀴에 둔다
-  private buildDrips(froth: Paint) {
-    const streak = new THREE.CapsuleGeometry(0.016, 1, 4, 8);
-    for (let index = 0; index < DRIPS; index += 1) {
-      const turn = 0.25 + (index / (DRIPS - 1)) * 2.64,
-        drip = new THREE.Mesh(streak, froth),
-        out = RIM + 0.004;
-      const x = Math.cos(turn) * out,
-        z = Math.sin(turn) * out;
-      drip.position.set(x, DEEP, z);
-      drip.visible = false;
-      this.drips.push(drip);
-      this.root.add(drip);
-    }
-  }
-
   private buildSteam() {
     const puff = new THREE.SphereGeometry(0.032, 10, 8);
     for (let index = 0; index < PUFFS; index += 1) {
@@ -403,15 +479,29 @@ export class Pot {
   }
 
   private buildFlames() {
-    const tongue = new THREE.ConeGeometry(0.03, 0.09, 8);
+    const outline = FLAME_SHAPE.map(([wide, tall]) => {
+        const x = wide * FLAME_WIDE,
+          y = tall * FLAME_TALL;
+        return new THREE.Vector2(x, y);
+      }),
+      tongue = new THREE.LatheGeometry(outline, 10);
     for (let index = 0; index < 8; index += 1) {
       const glow = new THREE.MeshBasicMaterial({ color: "#3aa8ff" }),
+        core = new THREE.MeshBasicMaterial({ color: "#c8ecff" }),
         flame = new THREE.Mesh(tongue, glow),
-        turn = (index / 8) * Math.PI * 2;
+        heart = new THREE.Mesh(tongue, core),
+        turn = ((index + 0.5) / 8) * Math.PI * 2;
       const x = Math.cos(turn) * FLAME_AT,
         z = Math.sin(turn) * FLAME_AT;
-      flame.position.set(x, -0.02, z);
+      flame.position.set(x, HOB, z);
+      // 속불은 겉불 앞(바깥쪽)에 조금 나와 있어 어느 쪽에서 봐도 보인다
+      heart.scale.set(0.5, 0.55, 0.5);
+      const outX = x * 0.065,
+        outZ = z * 0.065;
+      heart.position.set(outX, 0.004, outZ);
+      flame.add(heart);
       this.flames.push(flame);
+      this.hearts.push(heart);
       this.root.add(flame);
     }
   }
