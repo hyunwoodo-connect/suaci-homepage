@@ -37,8 +37,7 @@ import { HOME, Room } from "./room";
 import type { Hunt, Nook, Place, RoundEvent } from "./round";
 import { Rope } from "./rope";
 import { CAT_LIMIT, JUNK_MS, NOOKS, Round, SLIP_MS } from "./round";
-import { KIND_COLORS } from "./patterns";
-import { ROLL_MS, SOCK_LENGTH, Socks } from "./socks";
+import { ROLL_MS, SOCK_LENGTH, Socks, trimOf } from "./socks";
 import type { Cut } from "./stage";
 import { Stage } from "./stage";
 import type { Tug } from "./tug";
@@ -84,8 +83,6 @@ const SKIP_FROM_MS = 1600,
 /** 깬 뒤 내가 비켜서는 자리(러그의 왼쪽) — 서랍을 가까이서 볼 때 화면을 가리지 않는다 */
 const ASIDE = { x: -0.95, z: 0.6 } as const;
 const QUARTER_TURN = Math.PI / 2;
-/** 덧신은 양말의 앞코·뒤꿈치 띠: 바탕색을 이만큼 짙게 */
-const TRIM_SHADE = 0.62;
 /** 고양이가 문 양말: 크기, 입 옆으로 늘어진 각(라디안)과 고양이가 보는 쪽에 따라 더 눕는 정도 */
 const BITTEN_SIZE = 0.46,
   BITTEN_DROOP = -0.75,
@@ -564,12 +561,14 @@ export class Game {
     const { round } = this,
       pattern = this.socks.materialOf(hunt.kind);
     this.held.material = pattern;
+    this.socks.tint(this.held, hunt.kind);
     this.isHolding = true;
     this.nooks.show(hunt.toes);
     this.pulled.visible = false;
     if (pattern.map) this.hud.setWanted(pattern.map.image as CanvasImageSource);
     if (hunt.isBitten && this.cat) {
       this.bitten.material = pattern;
+      this.socks.tint(this.bitten, hunt.kind);
       this.wad.material = pattern;
       this.isBitten = true;
       this.cat.hopTo(CAT_SEAT, 0.3, CAT_GLARE);
@@ -579,10 +578,7 @@ export class Game {
       this.sounds.play("mew", 1.2);
     }
     if (hunt.home !== "foot") return;
-    // 앞코·뒤꿈치 띠는 무늬색, 무늬가 없는 양말은 바탕을 짙게
-    const [base, mark] = KIND_COLORS[hunt.kind],
-      trim = new THREE.Color(mark);
-    if (mark === base) trim.multiplyScalar(TRIM_SHADE);
+    const trim = trimOf(hunt.kind);
     this.worn.wear(pattern, trim);
     this.isOnFoot = true;
     this.hud.frame.after(LOST_AFTER_MS, () => {
@@ -601,6 +597,7 @@ export class Game {
     this.nooks.show([]);
     if (place !== "foot") this.nooks.rummage(place);
     this.pulled.material = this.socks.materialOf(kind);
+    this.socks.tint(this.pulled, kind);
     this.pulled.visible = true;
     this.isOnFoot = false;
     this.isBitten = false;
@@ -656,6 +653,7 @@ export class Game {
     this.nooks.rummage(nook);
     this.streak = 0;
     this.pulled.material = this.socks.materialOf(kind);
+    this.socks.tint(this.pulled, kind);
     this.pulled.visible = true;
     hero.frown(0.45);
     this.nooks.fling(nook);
@@ -743,6 +741,8 @@ export class Game {
         pattern = this.socks.materialOf(last);
       this.held.material = pattern;
       this.pulled.material = pattern;
+      this.socks.tint(this.held, last);
+      this.socks.tint(this.pulled, last);
       this.isHolding = true;
       this.pulled.visible = true;
       this.hero?.goTo(HOME.x, HOME.z);
@@ -906,11 +906,14 @@ export class Game {
       isPulling = lap < 0.35,
       press = isPulling ? 1 : 0,
       taut = Math.min(1, beat) * press,
-      at = this.pointOf(hunt.home);
-    at.y += taut * PULL_REACH;
+      at = this.pointOf(hunt.home),
+      // 화면 아래쪽의 발끝은 위로 끈다 — 손이 화면 밖으로 나가지 않는다
+      isLow = at.y > this.canvas.clientHeight * 0.6,
+      way = isLow ? -1 : 1;
+    at.y += taut * PULL_REACH * way;
     // 시연의 손도 발끝을 끌어낸다(내 손가락이 잡고 있지 않을 때만)
     if (!this.grab && hunt.home !== "foot") this.nooks.tug(hunt.home, taut);
-    at.y += taut * 20;
+    at.y += taut * 20 * way;
     this.hud.showFinger(at, press);
   }
 

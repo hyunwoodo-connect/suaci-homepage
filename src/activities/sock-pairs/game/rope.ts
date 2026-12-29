@@ -100,9 +100,9 @@ export class Rope {
       sag = length * slack,
       // 늘어날수록, 팽팽할수록 가운데가 가늘다
       stretched = length * 0.18,
-      thinned = 0.3 + stretched + tension * 0.25,
-      narrow = Math.min(0.72, thinned),
-      plump = isLoose ? 1.12 + wobble * 0.08 : 1,
+      thinned = 0.3 + stretched + tension * 0.4,
+      narrow = Math.min(0.8, thinned),
+      plump = isLoose ? 1.3 + wobble * 0.08 : 1,
       shade = 1 - tension * 0.4;
     // 발끝은 주먹을 지나 조금 더 나온다
     tip.subVectors(to, from).normalize().multiplyScalar(TIP).add(to);
@@ -111,6 +111,10 @@ export class Rope {
     const low = FLOOR * 3,
       lowest = Math.min(from.y, to.y, low) - sag;
     bend.y = Math.max(bend.y, lowest);
+    // 풀리면 가운데가 바닥에 닿도록 축 처진다 — 멈춘 그림에서도 팽팽한 것과 갈린다
+    const ends = (from.y + tip.y) / 2,
+      onFloor = FLOOR * 2 - ends;
+    if (isLoose) bend.y = Math.min(bend.y, onFloor);
     for (let ring = 0; ring <= RINGS; ring += 1) {
       const whole = ring / RINGS,
         past = (ring - lead) / (RINGS - lead),

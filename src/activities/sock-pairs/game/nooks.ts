@@ -338,7 +338,7 @@ export class Nooks {
       side = new THREE.Vector3().crossVectors(out, top),
       frame = new THREE.Matrix4().makeBasis(out, top, side),
       base = new THREE.Quaternion().setFromRotationMatrix(frame);
-    const mesh = this.socks.sock(material),
+    const mesh = this.socks.sock(material, plane),
       pivot = new THREE.Group();
     mesh.visible = false;
     const size = TOE_SCALE * (spec.size ?? 1);
@@ -392,6 +392,7 @@ export class Nooks {
       peeker.kind = peeker.want;
       peeker.shown = 0;
       if (peeker.kind) peeker.material.map = this.socks.materialOf(peeker.kind).map;
+      if (peeker.kind) this.socks.tint(peeker.mesh, peeker.kind);
       peeker.material.needsUpdate = true;
     }
     peeker.mesh.visible = peeker.kind !== null && peeker.shown > 0.02 && !isRoped;

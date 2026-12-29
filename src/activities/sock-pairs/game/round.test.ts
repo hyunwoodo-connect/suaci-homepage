@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { GOAL, TWINS, seeded } from "./kinds";
 import type { Hunt, Place, RoundEvent } from "./round";
-import { CAT_LIMIT, FOUND_MS, JUNK_MS, NOOKS, Round, SLIP_MS, SWIPE_MS } from "./round";
+import {
+  CAT_LIMIT,
+  FOUND_MS,
+  JUNK_MS,
+  NOOKS,
+  Round,
+  SLIP_MS,
+  SWIPE_LIMIT,
+  SWIPE_MS,
+} from "./round";
 
 const LONG = FOUND_MS + JUNK_MS + SWIPE_MS + 1;
 
@@ -162,6 +171,21 @@ describe("round — 누르기", () => {
     round.settle(clock.now + JUNK_MS);
     expect(round.hunt?.kind).toBe(hunt.kind);
     expect(round.hunt?.home).not.toBe(hunt.home);
+  });
+
+  it("가짜를 여덟 번 뒤짐 → 고양이는 한 판에 두 켤레까지만 꺼내 간다(그 뒤로는 세지 않는다)", () => {
+    const { round, clock } = fresh();
+    for (let turn = 0; turn < 5; turn += 1) findOne(round, clock);
+    const swipes: number[] = [];
+    for (let turn = 0; turn < 8; turn += 1) {
+      const events = fumbleOne(round, clock);
+      swipes.push(events.filter((event) => event.type === "swipe").length);
+    }
+    expect(swipes).toEqual([0, 1, 0, 1, 0, 0, 0, 0]);
+    expect(round.swipeCount).toBe(SWIPE_LIMIT);
+    expect(round.count).toBe(3);
+    expect(round.strikes).toBe(0);
+    expect(round.missCount).toBe(8);
   });
 
   it("가짜를 두 번 뒤짐 → 고양이가 마지막 켤레를 꺼내고, 그 무늬는 나중에 다시 찾는다", () => {

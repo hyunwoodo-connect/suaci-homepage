@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { ease } from "@/lib/avatar/motion";
 
 import type { SockKind } from "./kinds";
-import { PATTERN_SIZE, paintPattern } from "./patterns";
+import { KIND_COLORS, PATTERN_SIZE, paintPattern } from "./patterns";
 import { drawTexture } from "./solid";
 
 // 양말을 빚는 곳: 무늬마다의 재질, 납작하고 통통한 양말 한 짝, 돌돌 만 켤레 뭉치.
@@ -20,7 +20,19 @@ export const PAIR_RADIUS = 0.075;
 export const ROLL_MS = 220,
   THROW_MS = 460;
 const THROW_LIFT = 1.2;
+/** 앞코 띠가 덮는 둥근 끝의 각(라디안) */
+const CAP_SWEEP = 1.7;
 const QUARTER_TURN = Math.PI / 2;
+/** 앞코·뒤꿈치 띠: 무늬가 없는 양말은 바탕을 이만큼 짙게 */
+const TRIM_SHADE = 0.62;
+
+/** 그 무늬 양말의 앞코·뒤꿈치 띠의 색: 무늬색(무늬가 없으면 짙은 바탕색) */
+export function trimOf(kind: SockKind): THREE.Color {
+  const [base, mark] = KIND_COLORS[kind],
+    trim = new THREE.Color(mark);
+  if (mark === base) trim.multiplyScalar(TRIM_SHADE);
+  return trim;
+}
 
 /** 날아가는 뭉치 하나 */
 interface Flier {
@@ -40,6 +52,8 @@ export class Socks {
   readonly root = new THREE.Group();
   private fliers: Flier[] = [];
   private readonly sockGeometry = buildSock();
+  private readonly capGeometry = buildCaps();
+  private readonly bands: THREE.MeshStandardMaterial[] = [];
   private readonly pairGeometry = new THREE.SphereGeometry(PAIR_RADIUS, 14, 10);
   private readonly materials = new Map<SockKind, THREE.MeshStandardMaterial>();
 
@@ -62,11 +76,27 @@ export class Socks {
     return mesh;
   }
 
-  /** 바닥에 누운 양말 한 짝(발끝이 +x). 재질은 부르는 쪽이 갈아 끼운다 */
-  sock(material: THREE.Material): THREE.Mesh {
-    const mesh = new THREE.Mesh(this.sockGeometry, material);
+  /** 바닥에 누운 양말 한 짝(발끝이 +x). 재질은 부르는 쪽이 갈아 끼우고, 앞코·뒤꿈치 띠의 색은 tint 로 맞춘다.
+   *  clip: 숨은 양말을 자르는 면(띠도 같이 잘린다) */
+  sock(material: THREE.Material, clip: THREE.Plane | null = null): THREE.Mesh {
+    const mesh = new THREE.Mesh(this.sockGeometry, material),
+      band = new THREE.MeshStandardMaterial({ roughness: 0.82, side: THREE.DoubleSide }),
+      caps = new THREE.Mesh(this.capGeometry, band);
+    band.envMapIntensity = 0.35;
+    if (clip) band.clippingPlanes = [clip];
+    band.clipShadows = true;
+    this.bands.push(band);
     mesh.castShadow = true;
+    caps.castShadow = true;
+    mesh.add(caps);
     return mesh;
+  }
+
+  /** 그 양말의 앞코·뒤꿈치 띠를 그 무늬의 색으로 물들인다 */
+  tint(sock: THREE.Mesh, kind: SockKind) {
+    const [caps] = sock.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[],
+      trim = trimOf(kind);
+    caps?.material.color.copy(trim);
   }
 
   /** 켤레 뭉치를 from(내 손)에서 말다가 since 에 to(서랍 칸)로 던진다 */
@@ -119,6 +149,8 @@ export class Socks {
     this.clear();
     this.root.removeFromParent();
     this.sockGeometry.dispose();
+    this.capGeometry.dispose();
+    for (const band of this.bands) band.dispose();
     this.pairGeometry.dispose();
     for (const material of this.materials.values()) {
       material.map?.dispose();
@@ -128,6 +160,39 @@ export class Socks {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 앞코와 뒤꿈치의 색 띠: 양말 모양에서 발끝의 둥근 끝과 뒤꿈치 모퉁이만 떼어 양말보다 살짝 도톰하게 민다 — 양말 위에 덧씌운 띠로 보인다
+function buildCaps(): THREE.BufferGeometry {
+  const toe: THREE.Vector2[] = [],
+    heel: THREE.Vector2[] = [];
+  for (let step = 0; step <= 8; step += 1) {
+    const along = step / 8,
+      angle = (along - 0.5) * CAP_SWEEP,
+      toeX = 0.8 + Math.cos(angle) * 0.23,
+      toeY = 0.23 + Math.sin(angle) * 0.23,
+      // 뒤꿈치: 양말 모양의 그 모퉁이 곡선을 따라간다
+      t = 0.12 + along * 0.6,
+      rest = 1 - t,
+      heelX = rest * rest * 0.26 + t * t * 0.03,
+      heelY = t * t * 0.3,
+      toePoint = new THREE.Vector2(toeX, toeY),
+      heelPoint = new THREE.Vector2(heelX, heelY);
+    toe.push(toePoint);
+    heel.push(heelPoint);
+  }
+  const shapes = [new THREE.Shape(toe), new THREE.Shape(heel)],
+    geometry = new THREE.ExtrudeGeometry(shapes, {
+      depth: 0.1,
+      bevelEnabled: true,
+      bevelSize: 0.078,
+      bevelThickness: 0.098,
+      bevelSegments: 3,
+    });
+  geometry.translate(-0.5, -0.5, 0.09);
+  geometry.rotateX(-QUARTER_TURN);
+  geometry.scale(SOCK_LENGTH, SOCK_LENGTH, SOCK_LENGTH);
+  return geometry;
+}
 
 // 통통한 양말: 양말 모양을 두껍게 밀어 올리고 가장자리를 둥글린 뒤 바닥에 눕힌다. 무늬는 위에서 본 그대로 입힌다
 function buildSock(): THREE.BufferGeometry {

@@ -97,6 +97,12 @@ describe("tug", () => {
     expect(easedBeat(BEAT, 2)).toEqual({ holds: BEAT.holds, slackMs: 750 });
   });
 
+  it("네 번 놓친 양말 → 느슨한 틈이 2배가 된다(아주 굼뜬 손도 끝내 뽑는다)", () => {
+    expect(easedBeat(BEAT, 3)).toEqual({ holds: BEAT.holds, slackMs: 750 });
+    expect(easedBeat(BEAT, 4)).toEqual({ holds: BEAT.holds, slackMs: 1000 });
+    expect(easedBeat(BEAT, 9)).toEqual({ holds: BEAT.holds, slackMs: 1000 });
+  });
+
   it("틈이 길어진 뒤에도 마구 당기는 손 → 가장 질긴 양말을 60초에 뽑지 못한다(100판에 열 판 아래)", () => {
     let wins = 0;
     for (let seed = 0; seed < 100; seed += 1) {

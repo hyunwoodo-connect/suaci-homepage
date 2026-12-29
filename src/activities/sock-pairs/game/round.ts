@@ -53,6 +53,10 @@ export const FOUND_MS = 450,
   SLIP_MS = 900;
 /** 가짜를 이만큼 뒤지면 고양이가 한 켤레를 꺼낸다 */
 export const CAT_LIMIT = 2;
+/** 첫 한 짝이 숨는 곳 */
+export const FIRST_HOME: Nook = "basket";
+/** 고양이가 한 판에 꺼내 가는 켤레는 여기까지 — 그 뒤로는 헛짚어도 세지 않는다(아주 굼뜬 손도 판을 끝낸다) */
+export const SWIPE_LIMIT = 2;
 
 /** 판의 모양: 가짜 발끝의 수와 굴곡 */
 interface Shape {
@@ -157,7 +161,7 @@ export class Round {
   }
 
   private fumble(hunt: Hunt, toe: Toe, now: number): RoundEvent[] {
-    this.strikes += 1;
+    if (this.swipeCount < SWIPE_LIMIT) this.strikes += 1;
     this.missCount += 1;
     this.hunt = null;
     this.next = { kind: hunt.kind, avoid: hunt.home };
@@ -202,6 +206,8 @@ function makeHunt(count: number, kind: SockKind, rng: Rng, avoid: Place | null):
     open = NOOKS.filter((nook) => nook !== "cat" || !isCatOut),
     fresh = open.filter((nook) => nook !== avoid);
   let home: Place = fresh[pickIndex(fresh.length, rng)];
+  // 첫 발끝은 통째로 보이는 자리(바구니 위)에 나온다 — 시작 시연의 손이 그 위를 가리킨다
+  if (count === 0) home = FIRST_HOME;
   if (isBitten) home = "cat";
   if (shape.isOnFoot) home = "foot";
   const others = open.filter((nook) => nook !== home),
