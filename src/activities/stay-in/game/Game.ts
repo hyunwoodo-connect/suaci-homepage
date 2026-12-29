@@ -19,7 +19,9 @@ import { Stage } from "./stage";
 /** 한 프레임이 이보다 길면 잘라 계산한다(초) */
 const MAX_STEP = 0.05;
 /** 깬 뒤: 만세를 보여 주는 시간, 끝 화면을 보여 주는 시간(초) */
-const CHEER = 1.5,
+/** 끝 장면에서 고양이가 눕는 자리(이불 앞 옆) */
+const NAP = { x: 0.5, z: 0.5 } as const;
+const CHEER = 3.4,
   ENDING = 1.5;
 const CLAW_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V11"/><path d="M12 11c-4 0-6-2.5-6-6"/><path d="M12 11c4 0 6-2.5 6-6"/></svg>';
@@ -259,6 +261,7 @@ export class Game implements RunningGame {
       ].filter(Boolean),
       stats = parts.length > 0 ? parts.join(" · ") : "한 번도 안 놓쳤다",
       note = `외출 거리 0m · ${stats}`;
+    this.hud.say("오늘 외출 거리 0m", 3200);
     this.host.onClear({ seconds, note });
     this.ending = { note, title: recordText(seconds), extra: recordLine(seconds, before) ?? "" };
   }
@@ -288,7 +291,15 @@ export class Game implements RunningGame {
     this.blanket.update(dt, isCold, round.time, aside);
     this.blanket.grip(this.grip);
     const isAsleep = waveOf(round.got) === 0;
-    this.cat.update(dt, round.cat, round.time, isAsleep);
+    // 다 끌어오면 고양이가 이불 곁으로 와서 같이 잔다
+    if (isDone) {
+      const pull = dt * 2.2,
+        near = Math.min(1, pull);
+      round.cat.x += (NAP.x - round.cat.x) * near;
+      round.cat.z += (NAP.z - round.cat.z) * near;
+    }
+    const isNapping = isDone && this.cheer > 1.6;
+    this.cat.update(dt, round.cat, round.time, isAsleep || isNapping);
     stage.render();
     if (isDone) this.end(dt);
   }

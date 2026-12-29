@@ -270,7 +270,8 @@ export class Game implements RunningGame {
     }
     if (event.type === "dodge") {
       this.things.hit(event, round.dist, true);
-      const hush = event.kind === "cat" ? "살금살금…" : "오리 조심";
+      const soft = event.kind === "cat" ? "살금살금…" : "오리 조심",
+        hush = event.isQuick ? "휙! 칼각 통과" : soft;
       hud.say(hush, 700);
     }
     if (event.type === "rug") {

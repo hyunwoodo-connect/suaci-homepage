@@ -25,6 +25,8 @@ export interface PotFrame {
   /** 열, 거품, 식음(0..1) */
   heat: number;
   foam: number;
+  /** 끓는 높이: 0 이면 알맞은 띠의 아래 끝, 1 이면 냄비 테두리(넘치기 직전) */
+  level: number;
   chill: number;
   /** 지금 단계의 번호(0 물 · 1 면 · 2 스프 · 3 달걀) */
   stage: number;
@@ -100,7 +102,7 @@ export class Pot {
     }
   }
 
-  update({ dt, time, heat, foam, chill, stage, isDown, isServing }: PotFrame) {
+  update({ dt, time, heat, foam, level, chill, stage, isDown, isServing }: PotFrame) {
     const goal = isDown ? 1 : 0.22,
       quick = dt * 10,
       ease = Math.min(1, quick);
@@ -129,17 +131,18 @@ export class Pot {
     const spinPhase = time * 0.9;
     this.noodle.rotation.y = spinPhase;
     this.noodle.position.y = DEEP - 0.05 + wave * 2;
-    // 거품: 찰수록 냄비 위로 부풀어 오른다
+    // 끓는 거품이 곧 불의 세기다: 알맞으면 테두리 아래에서 보글거리고, 세면 테두리를 넘고, 약하면 가라앉는다
+    const boil = THREE.MathUtils.clamp(level, 0, 1.15);
     this.foam.forEach((ball, index) => {
       const turn = index * 2.4,
         ringAt = 0.04 + (index % 4) * 0.04,
         popPhase = time * 6 + index,
         pop = Math.sin(popPhase) * 0.012,
-        rise = DEEP - 0.07 + foam * 0.13 + pop,
-        size = 0.3 + foam * 1.35 + (index % 3) * 0.12,
+        rise = DEEP - 0.085 + boil * 0.075 + foam * 0.12 + pop,
+        size = 0.22 + boil * 0.62 + foam * 1.1 + (index % 3) * 0.1,
         x = Math.cos(turn) * ringAt,
         z = Math.sin(turn) * ringAt;
-      ball.visible = foam > 0.06 && !isServing;
+      ball.visible = (level > 0.04 || foam > 0.06) && !isServing;
       ball.position.set(x, rise, z);
       ball.scale.setScalar(size);
     });

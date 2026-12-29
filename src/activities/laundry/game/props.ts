@@ -14,7 +14,7 @@ import { CLOSET } from "./stage";
 const BASKET = { wide: 0.5, deep: 0.36, tall: 0.13 } as const;
 /** 바구니 속 깔개의 두께(m) */
 const LINER = 0.09;
-const SHEET = { wide: 0.4, thick: 0.06, deep: 0.3 } as const;
+const SHEET = { wide: 0.33, thick: 0.06, deep: 0.27 } as const;
 const MOST = 8;
 const COLORS = [
   "#ffffff",
@@ -181,7 +181,7 @@ export class Tower {
     }
   }
 
-  /** 옷장에 넣는다: progress(0..1) 동안 위에서부터 한 장씩 선반으로 날아간다. shelf: 몇 번째 선반(0..2) */
+  /** 옷장에 넣는다: progress(0..1) 동안 더미째 선반으로 밀려 들어간다(낱장이 날지 않는다). shelf: 몇 번째 선반(0..2) */
   stow(progress: number, shelf: number) {
     const y = 0.5 + (shelf % 3) * 0.5,
       third = shelf / 3,
@@ -191,20 +191,15 @@ export class Tower {
       shelfZ = CLOSET.z + along;
     for (let i = 0; i < this.count; i += 1) {
       const { mesh } = this.sheets[i];
-      const order = this.count - 1 - i,
-        from = (order / this.count) * 0.6,
-        turn = (progress - from) / 0.4,
+      const turn = (progress - 0.15) / 0.6,
         share = THREE.MathUtils.clamp(turn, 0, 1);
       if (share <= 0) continue;
-      const arc = share * Math.PI,
-        hop = Math.sin(arc) * 0.18,
-        shelfY = y + i * 0.02,
-        eased = share * share;
+      const size = 1 - share * 0.4,
+        shelfY = y + i * SHEET.thick * size,
+        eased = share * share * (3 - 2 * share);
       this.spot.set(shelfX, shelfY, shelfZ);
       mesh.position.lerp(this.spot, eased);
-      mesh.position.y += hop;
       mesh.rotation.z = 0;
-      const size = 1 - share * 0.45;
       mesh.scale.setScalar(size);
     }
   }

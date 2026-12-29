@@ -20,6 +20,8 @@ export const STAGES: readonly Stage[] = [
   { step: "soup", low: 0.62, high: 0.8, need: 3, jolt: 0.2 },
   { step: "egg", low: 0.24, high: 0.42, need: 2.8, jolt: 0 },
 ];
+/** 알맞은 띠의 맨 위(넘치기 직전)에서 익는 빠르기가 이만큼 더해진다 */
+const EAGER = 0.8;
 /** 끓여야 하는 그릇 수 */
 export const BOWLS = 3;
 const LAST = BOWLS - 1;
@@ -163,7 +165,10 @@ export function stepRound(round: Round, dt: number, isDown: boolean): RoundEvent
     band = bandOf(round);
   round.isRight = felt >= band.low && felt <= band.high;
   if (round.isRight) {
-    round.cooked += dt;
+    // 넘치기 직전에 붙들수록 빨리 익는다 — 욕심내는 손과 안전한 손이 갈린다
+    const room = band.high - band.low,
+      level = (felt - band.low) / room;
+    round.cooked += dt * (1 + level * EAGER);
     round.foam -= FOAM_DOWN * dt;
     round.chill -= CHILL_DOWN * dt;
   } else if (round.since < GRACE) {

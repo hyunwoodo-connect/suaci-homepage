@@ -114,7 +114,10 @@ export class Stage {
     solid.box([0.62, 0.03, 0.46], "#3a3a44", { at: [POT.x, hob, POT.z] }, 0.012);
     solid.ring(0.13, 0.014, "#6a6a78", { at: [POT.x, burner, POT.z], turn: [1.5708, 0, 0] });
     solid.tube(0.03, 0.04, postTall, "#6a6a78", { at: [KNOB.x, postY, KNOB.z] });
-    solid.ball(0.055, "#ff5a5a", { at: [KNOB.x, knobY, KNOB.z] });
+    solid.tube(0.026, 0.026, 0.17, "#ff5a5a", {
+      at: [KNOB.x, knobY, KNOB.z],
+      turn: [0, 0, 1.5708],
+    });
     solid.box([0.16, 0.2, 0.12], "#ff5a3c", { at: [0.72, packY, 0.36] }, 0.02);
     solid.box([0.1, 0.06, 0.122], "#fff2a8", { at: [0.72, packY, 0.361] }, 0.01);
     // 앞의 낮은 밥상: 다 끓인 그릇이 여기 놓인다

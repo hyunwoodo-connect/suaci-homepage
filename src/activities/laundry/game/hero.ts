@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { reachHand } from "@/lib/avatar/rig-arm";
 import type { Rig } from "@/lib/avatar/rig-body";
 import { followHand } from "@/lib/avatar/rig-hand";
+import { Mitts } from "@/lib/game-kit/mitts";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
@@ -44,7 +45,10 @@ export class Hero {
   private stride = 0;
   private turn = 0;
 
+  private readonly mitts: Mitts | null;
+
   constructor(private readonly actor: Actor) {
+    this.mitts = actor.rig ? new Mitts(actor.rig, "#ff9ec4") : null;
     this.root = actor.root;
     this.tilt = actor.tilt;
   }
@@ -107,6 +111,7 @@ export class Hero {
     right.y += lift;
     reachHand(rig, "right", right);
     followHand(rig);
+    this.mitts?.follow();
     const bag = rig.worn.hand;
     if (bag) bag.visible = false;
   }

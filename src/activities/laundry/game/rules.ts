@@ -69,6 +69,9 @@ const BUMPS: readonly (readonly Bump[])[] = [
 ];
 /** 이 걸음보다 느리게 지나가면 걸리지 않는다(살살 넘어간다, m/s) */
 export const TIPTOE = 0.62;
+/** 탑이 이 각 안으로 서 있으면 달려도 걸리지 않는다(rad). 걸리면 STALL 초 멈칫한다 */
+const STRAIGHT = 0.16,
+  STALL = 1.3;
 /** 서 있을 때의 흔들림·기욺(걸을 때를 1로) — 멈추면 탑을 가누기 쉽다 */
 const STILL = { sway: 0.35, tip: 0.6 } as const;
 /** 첫 탑은 이 각을 넘어 기울지 않는다(엎지 않는다, rad) */
@@ -113,6 +116,8 @@ export interface Round {
   hasRug: boolean;
   /** 이 판에서 한 번이라도 밀어 봤는가 — 첫 탑은 밀어 보기 전에는 걷지도 기울지도 않는다 */
   hasPushed: boolean;
+  /** 걸려서 멈칫하는 남은 시간(초) */
+  stall: number;
   /** 이 판의 좌우(1 그대로, -1 뒤집힘)와 방해물이 밀린 거리(m) */
   mirror: number;
   shift: number;
@@ -124,7 +129,7 @@ export interface Round {
 /** 판에서 일어난 일 */
 export type RoundEvent =
   | { type: "bump"; kind: Bump["kind"]; side: Bump["side"] }
-  | { type: "dodge"; kind: Bump["kind"]; side: Bump["side"] }
+  | { type: "dodge"; kind: Bump["kind"]; side: Bump["side"]; isQuick: boolean }
   | { type: "rug" }
   | { type: "spill" }
   | { type: "refolded" }
@@ -147,6 +152,7 @@ export function newRound(mirror = 1, shift = 0): Round {
     tripSpills: 0,
     hasRug: false,
     hasPushed: false,
+    stall: 0,
     mirror,
     shift,
     zest: 0,
@@ -220,18 +226,24 @@ function walk(round: Round, dt: number, push: number, drive: number, events: Rou
     eager = STRIDE + round.zest * RUSH - tilt * tilt * (STRIDE - CREEP);
   // 걷는 빠르기는 손이 정한다: 위로 밀수록 빨리 가고, 놓으면 선다
   const stride = Math.max(CREEP, eager);
-  round.pace = stride * gas;
+  const stalled = round.stall - dt;
+  round.stall = Math.max(0, stalled);
+  round.pace = round.stall > 0 ? 0 : stride * gas;
   round.dist += round.pace * dt;
   const bumps = bumpsOf(round);
   while (round.passed < bumps.length && round.dist >= bumps[round.passed].at) {
     const { kind, side } = bumps[round.passed];
     round.passed += 1;
     // 살살 지나가면 걸리지 않는다
-    if (round.pace < TIPTOE) {
-      events.push({ type: "dodge", kind, side });
+    // 살살 지나가거나, 탑이 곧게 서 있으면 걸리지 않는다. 흔들리는 채로 달려들면 걸려서 멈칫한다
+    const isSlow = round.pace < TIPTOE,
+      isStraight = Math.abs(round.lean) < STRAIGHT;
+    if (isSlow || isStraight) {
+      events.push({ type: "dodge", kind, side, isQuick: !isSlow });
       continue;
     }
     round.lean -= side * KICK[kind] * calm;
+    round.stall = STALL;
     events.push({ type: "bump", kind, side });
   }
   const isSteady = Math.abs(round.lean) < STEADY.lean && Math.abs(round.spin) < STEADY.spin;
@@ -287,6 +299,7 @@ function lift(round: Round, from: number) {
   round.spin = 0;
   round.since = 0;
   round.zest = 0;
+  round.stall = 0;
   round.pace = 0;
   round.passed = bumpsOf(round).filter((bump) => bump.at < from).length;
 }

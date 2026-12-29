@@ -260,11 +260,15 @@ export class Game implements RunningGame {
       isServing = round.phase === "serve" || isDone,
       mood: HeroFrame["mood"] = isDone ? "done" : isServing ? "serve" : (this.mess ?? "cook");
     hero.update({ dt, isDown: this.isDown, isRight: round.isRight, foam: round.foam, mood });
+    const now = bandOf(round),
+      room = now.high - now.low,
+      level = (round.heat - now.low) / room;
     this.pot.update({
       dt,
       time: round.time,
       heat: round.heat,
       foam: round.foam,
+      level,
       chill: round.chill,
       stage: round.stage,
       isDown: this.isDown && !isServing,
@@ -277,9 +281,8 @@ export class Game implements RunningGame {
     hero.hand(this.grip);
     this.ladle.root.visible = mood === "cook" || mood === "cold";
     this.ladle.aim(this.grip, this.stir);
-    const band = bandOf(round),
-      done = isServing ? 1 : doneOf(round);
-    hud.setHeat(round.heat, band.low, band.high, done);
+    const done = isServing ? 1 : doneOf(round);
+    hud.setDone(done);
     stage.render(dt, round.time);
     if (isDone) this.end(dt);
   }

@@ -224,13 +224,21 @@ export class Blanket {
         turn: [1.5708, 0, 0],
         size: [1.15, 1, 1],
       })
+      // 바닥에 퍼진 자락과 접힌 주름 — 종 모양이 아니라 뒤집어쓴 이불로 읽히게
+      .ball(0.26, "#8fb8ff", { at: [-0.5, 0.02, 0.22], size: [1.2, 0.42, 1] })
+      .ball(0.24, "#7aa6f5", { at: [0.52, 0.02, 0.16], size: [1.15, 0.4, 1.1] })
+      .ball(0.28, "#8fb8ff", { at: [0.1, 0.02, -0.5], size: [1.5, 0.4, 1] })
+      .ball(0.2, "#a9c9ff", { at: [-0.3, 0.02, 0.5], size: [1.3, 0.36, 0.9] })
+      .ball(0.2, "#7aa6f5", { at: [0.34, 0.02, 0.48], size: [1.2, 0.36, 0.9] })
+      .ball(0.16, "#a9c9ff", { at: [-0.34, 0.36, 0.3], size: [0.5, 1.5, 0.45] })
+      .ball(0.16, "#7aa6f5", { at: [0.36, 0.34, 0.28], size: [0.45, 1.4, 0.45] })
       .mesh(this.material);
     this.cover.position.set(0, 0.2, -0.05);
     this.fist = new Solid().ball(0.1, "#8fb8ff", { size: [1, 0.9, 1] }).mesh(this.material);
     this.root.add(this.cover, this.fist);
   }
 
-  /** isOff: 벗겨졌는가(반쯤 흘러내린다). aside: 집게가 향하는 좌우(-1..1) — 주먹이 그쪽으로 간다 */
+  /** isOff: 추위에 떠는가(너무 멀리 뻗었다). aside: 집게가 향하는 좌우(-1..1) — 주먹이 그쪽으로 간다 */
   update(dt: number, isOff: boolean, time: number, aside: number) {
     const goal = isOff ? 1 : 0,
       quick = dt * 9,
@@ -238,12 +246,16 @@ export class Blanket {
     this.off += (goal - this.off) * ease;
     const breathPhase = time * 2.2;
     const breath = Math.sin(breathPhase) * 0.012,
-      tall = 1 - this.off * 0.42 + breath;
+      tall = 1 - this.off * 0.05 + breath;
+    // 벗겨져도 몸을 드러내지 않는다 — 이불째 오들오들 떤다. 뻗는 쪽으로는 살짝 기운다
+    const shiverPhase = time * 38,
+      shiver = Math.sin(shiverPhase) * 0.035 * this.off,
+      lean = -aside * 0.07 * (1 - this.off);
     this.cover.scale.set(1, tall, 1);
-    const x = aside * 0.24,
-      y = FIST.y - this.off * 0.2;
-    this.fist.position.set(x, y, FIST.z);
-    this.fist.visible = !isOff;
+    this.cover.position.x = shiver;
+    this.cover.rotation.z = lean + shiver;
+    const x = aside * 0.24 + shiver;
+    this.fist.position.set(x, FIST.y, FIST.z);
   }
 
   /** 집게를 쥔 자리(세계 좌표) */

@@ -31,18 +31,18 @@ export const WANTS: readonly (Spot & { kind: Kind })[] = [
   { kind: "remote", x: -0.55, z: 1.05 },
   { kind: "tangerine", x: 0.7, z: 1.25 },
   { kind: "phone", x: -0.15, z: 1.7 },
-  { kind: "snack", x: 0.9, z: 0.8 },
-  { kind: "charger", x: -0.95, z: 1.9 },
-  { kind: "book", x: 1, z: 2.05 },
+  { kind: "snack", x: 0.85, z: 0.8 },
+  { kind: "charger", x: -0.86, z: 1.9 },
+  { kind: "book", x: 0.88, z: 2.05 },
   { kind: "mask", x: 0.25, z: 2.45 },
   { kind: "doll", x: -0.85, z: 2.7 },
-  { kind: "tissue", x: -1.05, z: 1.15 },
-  { kind: "sock", x: 0.95, z: 2.8 },
+  { kind: "tissue", x: -0.9, z: 1.15 },
+  { kind: "sock", x: 0.86, z: 2.8 },
   { kind: "roller", x: -0.3, z: 2.2 },
   { kind: "cup", x: 0.55, z: 1.75 },
   { kind: "glasses", x: -0.6, z: 3 },
   { kind: "cushion", x: 0.6, z: 3.05 },
-  { kind: "tablet", x: -1, z: 2.45 },
+  { kind: "tablet", x: -0.86, z: 2.45 },
   { kind: "delivery", x: 0, z: 3.1 },
 ];
 /** 끌어와야 하는 수 */
@@ -75,7 +75,7 @@ export const REWRAP = 1.8;
 const CAT_NEAR = 0.24,
   CAT_WAIT = 0.22;
 /** 굴러다니는 귤이 좌우로 구르는 폭(m)과 빠르기 */
-const ROLL = { wide: 0.55, rate: 1.5 } as const;
+const ROLL = { wide: 0.34, rate: 1.4 } as const;
 
 /** 고비마다 고양이가 다니는 길(자리들을 차례로 오간다)과 걸음(m/s). 첫 고비는 자고 있다 */
 const CAT_PATHS: readonly { speed: number; path: readonly Spot[] }[] = [

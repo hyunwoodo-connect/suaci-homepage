@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { pointArm, reachHand } from "@/lib/avatar/rig-arm";
 import { followHand } from "@/lib/avatar/rig-hand";
+import { Mitts } from "@/lib/game-kit/mitts";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
@@ -36,7 +37,10 @@ export class Hero {
   private time = 0;
   private lean = 0;
 
+  private readonly mitts: Mitts | null;
+
   constructor(private readonly actor: Actor) {
+    this.mitts = actor.rig ? new Mitts(actor.rig, "#f4543b") : null;
     this.root = actor.root;
     this.tilt = actor.tilt;
     this.root.position.set(0, 0, -0.06);
@@ -80,9 +84,9 @@ export class Hero {
         up = 0.05 + wave * 0.5;
       // 팔은 어깨 아래에서 옆·앞으로만 편다 — 머리 위로 들면 소매가 깨져 보인다
       this.way.set(0.9, up, 0.55);
-      pointArm(rig, "left", this.way, 0.35);
+      pointArm(rig, "left", this.way, 0.12);
       this.way.set(-0.9, up, 0.55);
-      pointArm(rig, "right", this.way, 0.35);
+      pointArm(rig, "right", this.way, 0.12);
     } else {
       // 냄비 쪽(화면 오른쪽) 손이 국자를 쥐고 젓는다 — 손은 몸 바깥쪽에 두고 국자가 냄비까지 간다
       const pace = isRight ? 5.5 : 2.4,
@@ -98,6 +102,7 @@ export class Hero {
       } else pointArm(rig, "right", this.rest, 0.25);
     }
     followHand(rig);
+    this.mitts?.follow();
     // 요리하는 동안 손가방은 내려놓는다
     const bag = rig.worn.hand;
     if (bag) bag.visible = false;

@@ -66,7 +66,7 @@ describe("빨래 끝", () => {
     expect(round.dist).toBeLessThan(0.1);
   });
 
-  it("살살 지나간다 → 걸리지 않고 비켜 간다, 빨리 지나가면 걸린다", () => {
+  it("살살 지나간다 → 걸리지 않는다, 흔들리는 채로 달리면 걸려서 멈칫한다", () => {
     for (const [drive, kind] of [
       [0.3, "dodge"],
       [1, "bump"],
@@ -75,7 +75,7 @@ describe("빨래 끝", () => {
       begin(round);
       round.hasPushed = true;
       round.trip = 1;
-      round.lean = 0;
+      round.lean = 0.3;
       const [bump] = bumpsOf(round);
       round.dist = bump.at - 0.05;
       const events: RoundEvent[] = [];
@@ -83,6 +83,22 @@ describe("빨래 끝", () => {
         events.push(...stepRound(round, STEP, 0, drive).filter((e) => e.type !== "rug"));
       expect(events[0]?.type).toBe(kind);
     }
+  });
+
+  it("탑이 곧으면 달려도 걸리지 않는다", () => {
+    const round = newRound();
+    begin(round);
+    round.hasPushed = true;
+    round.trip = 1;
+    round.lean = 0;
+    const [bump] = bumpsOf(round);
+    round.dist = bump.at - 0.03;
+    round.since = 5;
+    const events: RoundEvent[] = [];
+    for (let step = 0; step < 6 && events.length === 0; step += 1)
+      events.push(...stepRound(round, STEP, 0, 1).filter((e) => e.type !== "rug"));
+    expect(events[0]).toMatchObject({ type: "dodge", isQuick: true });
+    expect(round.stall).toBe(0);
   });
 
   it("판마다 좌우가 뒤집혀도 방해물의 수와 종류는 같다", () => {
