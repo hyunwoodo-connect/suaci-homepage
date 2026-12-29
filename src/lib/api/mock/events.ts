@@ -247,6 +247,17 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "laundry01",
+    slug: "laundry",
+    activityId: "laundry",
+    card: { title: "빨래 끝", summary: "갠 빨래 탑, 무너지기 전에 옷장까지.", order: 24 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "기우는 반대로 밀어 줘요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {
