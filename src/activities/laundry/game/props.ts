@@ -34,9 +34,10 @@ const COLORS = [
 const TRIMS = ["#ff8fa3", "#7fb8f0", "#f5b93a", "#7ccf8a", "#b79cf2"] as const;
 /** 탑이 휘는 정도: 위로 갈수록 더 기운다 */
 const BEND = { base: 0.4, shear: 0.035 } as const;
-/** 길에서 비켜난 것이 가 있는 자리(x, m)와, 어둠 속 반짝임이 떠 있는 높이(m) */
+/** 길에서 비켜난 것이 가 있는 자리(x, m)와, 어둠 속 반짝임(작고 둥근 불빛)이 떠 있는 높이·반지름(m) */
 const ASIDE = 1.08,
-  GLINT_Y = 0.4;
+  GLINT_Y = 0.42,
+  GLINT_SIZE = 0.04;
 /** 선반의 두 줄: 안쪽 줄에 처음 세 더미, 앞줄에 나머지 */
 const BACK_ROW = 3;
 
@@ -362,7 +363,7 @@ export class Things {
   /** 복도를 가로질러 오가는 고양이(3번째 탑) */
   private readonly stroller: Thing;
   private readonly glow = new THREE.MeshBasicMaterial({ color: "#fff6b0" });
-  private readonly twinkle = new THREE.OctahedronGeometry(0.085);
+  private readonly twinkle = new THREE.SphereGeometry(GLINT_SIZE, 14, 10);
   private strollAt = 0;
   private strollWay = 1;
 
@@ -437,9 +438,7 @@ export class Things {
         size = dark * pulse,
         y = root.position.y + GLINT_Y;
       glint.position.set(root.position.x, y, root.position.z);
-      const tall = size * 1.9,
-        thin = size * 0.3;
-      glint.scale.set(size, tall, thin);
+      glint.scale.setScalar(size);
     });
   }
 

@@ -16,8 +16,9 @@ const AHEAD = 4.9,
   LOOK = { y: 0.78, wide: 1.2, ahead: 1.1 } as const;
 /** 옷장 앞의 카메라: 옆에서, 아바타와 열린 선반이 한 화면에 든다(x·눈높이·보는 높이) */
 const SIDE = { x: 0.47, eye: 1.45, look: 0.88, ahead: 4.9 } as const;
-/** 다 넣고 앉아 쉴 때의 카메라: 아바타를 가운데에 두고, 뻗은 두 발까지 든다(눈높이·보는 높이·거리) */
-const REST = { eye: 1.3, look: 0.5, ahead: 5.3, wideAhead: 4.4 } as const;
+/** 다 넣고 앉아 쉴 때의 카메라: 아바타를 가운데에 두고, 뻗은 두 발까지 든다(눈높이·보는 높이·거리).
+ * 눕힌 화면은 위아래가 좁다 — 돌아서서 폴짝 뛸 때 머리가 위쪽 시계 알약 아래에 온전히 보이게 더 높은 데를 보고 조금 물러난다 */
+const REST = { eye: 1.3, look: 0.5, wideLook: 0.78, ahead: 5.3, wideAhead: 4.75 } as const;
 /** 마지막 탑에서 문이 닫혀 가는 동안의 카메라: 옷장에서 back(m) 물러난 데까지 뒷걸음쳐, 걸어오는 아바타와 닫히는 문짝을 한 화면에 잡는다
  * (세운 화면은 좌우가 좁아서 평소 자리에서는 옷장이 카메라 뒤에 있다) */
 const WATCH = { x: 0.4, eye: 1.9, look: 0.9, back: 3.8 } as const;
@@ -102,7 +103,8 @@ export class Stage {
       restAhead = isWide ? REST.wideAhead : REST.ahead,
       sideX = mix(SIDE.x, heroX, rest),
       sideEye = mix(SIDE.eye, REST.eye, rest),
-      sideLook = mix(SIDE.look, REST.look, rest),
+      restLook = isWide ? REST.wideLook : REST.look,
+      sideLook = mix(SIDE.look, restLook, rest),
       sideAhead = mix(SIDE.ahead, restAhead, rest),
       walkZ = z + AHEAD,
       doorZ = HALL + WATCH.back,

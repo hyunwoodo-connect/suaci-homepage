@@ -115,12 +115,12 @@ export function strollX(round: Pick<Round, "time" | "mirror">): number {
 /** 4번째 탑: 복도 가운데(from~to m)에서 불이 나간다. 들어설 때 flicker(m) 동안 깜빡인다 */
 export const DARK = { trip: 3, from: 2, to: 9.3, flicker: 0.7 } as const;
 const BLINK = [1, 0, 1, 1, 0, 1, 0] as const;
-/** 지금 복도의 밝기(0 어둠..1 환함) */
-export function lightAt(round: Pick<Round, "trip" | "dist">): number {
+/** 지금 복도의 밝기(0 어둠..1 환함). isSteady: 깜빡이지 않고 한 번에 어두워진다(움직임 줄이기) */
+export function lightAt(round: Pick<Round, "trip" | "dist">, isSteady = false): number {
   const { trip, dist } = round;
   if (trip !== DARK.trip || dist < DARK.from || dist > DARK.to) return 1;
   const into = (dist - DARK.from) / DARK.flicker;
-  if (into >= 1) return 0;
+  if (into >= 1 || isSteady) return 0;
   const beats = into * BLINK.length,
     beat = Math.floor(beats);
   return BLINK[beat];

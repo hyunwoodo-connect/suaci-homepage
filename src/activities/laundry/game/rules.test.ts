@@ -348,6 +348,17 @@ describe("빨래 끝", () => {
     expect(blinks.size).toBe(2);
   });
 
+  it("움직임 줄이기: 불이 깜빡이지 않고 한 번에 나갔다가 한 번에 들어온다", () => {
+    let flips = 0,
+      before = 1;
+    for (let dist = DARK.from - 0.5; dist < DARK.to + 0.5; dist += 0.02) {
+      const now = lightAt({ trip: DARK.trip, dist }, true);
+      if (now !== before) flips += 1;
+      before = now;
+    }
+    expect(flips).toBe(2);
+  });
+
   it("5번째 탑: 문이 닫히기 전에 닿으면 바로 넣고, 늦으면 문이 다시 열리기를 기다린다", () => {
     const stowed = (drive: number) => {
       const round = newRound();

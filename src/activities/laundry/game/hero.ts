@@ -8,6 +8,7 @@ import { followHand } from "@/lib/avatar/rig-hand";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
+import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { CLOSET } from "./closet";
 import { GRIP, PILE_LIFT } from "./props";
@@ -129,7 +130,8 @@ export class Hero {
       over = Math.abs(tip) - 0.6,
       alarm = Math.max(0, over) / 0.4,
       shakePhase = this.time * 30,
-      shake = Math.sin(shakePhase) * 0.012 * alarm,
+      tremble = REDUCED_MOTION ? 0 : 0.012,
+      shake = Math.sin(shakePhase) * tremble * alarm,
       trip = stumble * stumbleSide,
       stagger = heavy * 0.1 + trip * 0.05;
     const standX = this.near + stagger;

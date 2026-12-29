@@ -54,6 +54,8 @@ const TRIPPED = { toy: "오리…", cat: "고양이…", stroll: "고양이…",
   SIGH = ["아…", "와르르…", "또 개야 해…", "내 칼각…"] as const;
 /** 첫 탑: 탑이 이만큼 기울면 손 시연이 반대로 미는 그림으로 바뀐다(rad) */
 const DEMO_LEAN = 0.15;
+/** 복도의 불이 바뀌는 빠르기(1/s): 깜빡일 때 · 움직임 줄이기에서 한 번에 바뀔 때 */
+const LIGHT_EASE = { blink: 16, calm: 5 } as const;
 /** 마지막 탑: 문이 닫혀 가는 동안 카메라가 옷장이 보이는 자리로 물러나는 빠르기(1/s) */
 const WATCH_EASE = 2.4;
 
@@ -338,7 +340,7 @@ export class Game implements RunningGame {
       this.sounds.play("whoosh", swish);
     }
     if (event.type === "rug") {
-      this.stage.rugGlow.material.opacity = 1;
+      this.stage.rugGlow.material.opacity = REDUCED_MOTION ? 0.5 : 1;
       hud.shout("러그까지 왔다", 900);
       const pitch2 = this.pitch();
       this.sounds.play("chime", pitch2);
@@ -429,8 +431,11 @@ export class Game implements RunningGame {
       demo = isReady ? "hold" : taught;
     hud.showDemo(demo);
     // 4번째 탑: 복도의 불이 깜빡 나간다 — 길에 놓인 것은 반짝임으로 보인다
-    const bright = phase === "walk" || phase === "spill" ? lightAt(round) : 1,
-      lightStep = dt * 16,
+    // 움직임 줄이기: 깜빡이지 않고 한 번에 천천히 어두워지고 한 번에 밝아진다
+    const lit = lightAt(round, REDUCED_MOTION),
+      bright = phase === "walk" || phase === "spill" ? lit : 1,
+      lightRate = REDUCED_MOTION ? LIGHT_EASE.calm : LIGHT_EASE.blink,
+      lightStep = dt * lightRate,
       lightEase = Math.min(1, lightStep);
     this.light += (bright - this.light) * lightEase;
     stage.dim(this.light);
@@ -473,7 +478,11 @@ export class Game implements RunningGame {
     } else if (phase === "stow") {
       const share = slideShare(stowed);
       tower.stow(share);
-    } else if (phase !== "done" && this.laid === round.trip) tower.carry(lean, round.time, alarm);
+    } else if (phase !== "done" && this.laid === round.trip) {
+      // 움직임 줄이기: 넘어가기 직전에도 탑이 떨지 않는다
+      const shiver = REDUCED_MOTION ? 0 : alarm;
+      tower.carry(lean, round.time, shiver);
+    }
     const creaky = phase === "walk" ? alarm : 0;
     this.creak(dt, creaky);
     this.swingDoor(dt);
@@ -482,7 +491,8 @@ export class Game implements RunningGame {
     const catX = strollX(round);
     this.things.update(dt, round.time, catX);
     const dark = 1 - this.light;
-    this.things.glint(dark, round.time);
+    const glintTime = REDUCED_MOTION ? 0 : round.time;
+    this.things.glint(dark, glintTime);
     const jolt = REDUCED_MOTION ? 0 : this.stumble * this.stumbleSide * 0.05;
     // 앉아 쉴 때는 아바타를 화면 가운데로 잡는다
     const restTo = phase === "done" && this.cheer > 0.5 ? 1 : 0,
