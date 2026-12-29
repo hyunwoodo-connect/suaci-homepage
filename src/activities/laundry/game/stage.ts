@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { Solid, toyMaterial } from "@/lib/game-kit/solid";
+import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { HALL, RUG } from "./rules";
 
@@ -118,7 +119,10 @@ export class Stage {
     const { camera, sun } = this,
       { rest, heroX, watch, lieBack } = view,
       // 넘어가는 동안 카메라가 몸보다 먼저 올라간다 — 넘어가는 머리가 화면 위(시계 알약)로 나가지 않는다
-      flat = Math.sqrt(view.flat);
+      // 움직임 줄이기: 위로 날아오르지 않고, 다 누운 뒤에 한 번에 내려다보는 자리로 바꾼다(컷)
+      risen = Math.sqrt(view.flat),
+      cut = view.flat >= 0.999 ? 1 : 0,
+      flat = REDUCED_MOTION ? cut : risen;
     const mix = THREE.MathUtils.lerp,
       isWide = camera.aspect > 1,
       restAhead = isWide ? REST.wideAhead : REST.ahead,

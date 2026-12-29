@@ -62,6 +62,12 @@ const SLOW_DEMO = 2.6;
 /** 마지막 탑: 문이 닫혀 가는 동안 카메라가 옷장이 보이는 자리로 물러나는 빠르기(1/s) */
 const WATCH_EASE = 2.4;
 
+// 카메라가 새 자리로 옮겨 가는 몫(0..1). 움직임 줄이기: 미끄러지지 않고 한 번에 그 자리로 간다(컷)
+function camEase(step: number): number {
+  if (REDUCED_MOTION) return 1;
+  return Math.min(1, step);
+}
+
 /** 게임 하나 */
 export class Game implements RunningGame {
   private readonly stage: Stage;
@@ -452,7 +458,7 @@ export class Game implements RunningGame {
     const isAtCloset = phase === "stow" || phase === "done",
       panTo = isAtCloset ? 1 : 0,
       panStep = dt * 6,
-      panEase = Math.min(1, panStep);
+      panEase = camEase(panStep);
     this.pan += (panTo - this.pan) * panEase;
     const shelfY = tower.slot(round.trip, this.slot).y;
     // 문이 닫힌 뒤에 닿았으면 문이 다시 열릴 때까지 바구니를 든 채 기다린다
@@ -509,13 +515,13 @@ export class Game implements RunningGame {
     // 다 넣은 뒤에는 아바타를 화면 가운데로 잡고, 누우면 위에서 내려다본다
     const restTo = phase === "done" ? 1 : 0,
       restStep = dt * 3.2,
-      restEase = Math.min(1, restStep);
+      restEase = camEase(restStep);
     this.rest += (restTo - this.rest) * restEase;
     // 마지막 탑: 문이 닫혀 가는 동안에는 옷장과 문짝이 보이는 자리에서 본다
     const isWatching = round.trip === TRIPS - 1 && phase === "walk" && round.door < 1,
       watchTo = isWatching ? 1 : 0,
       watchStep = dt * WATCH_EASE,
-      watchEase = Math.min(1, watchStep);
+      watchEase = camEase(watchStep);
     this.watch += (watchTo - this.watch) * watchEase;
     const heroX = hero.root.position.x;
     stage.follow(dist, jolt, this.pan, {
