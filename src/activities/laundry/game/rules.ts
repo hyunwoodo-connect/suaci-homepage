@@ -32,6 +32,16 @@ const CALM = 0.2,
  * 기우는 빠르기는 첫 탑의 것 아래로는 안 내려간다: 아무리 엎어도 가만두면 넘어간다 */
 const MERCY = 0.75,
   MERCY_FLOOR = 0.25;
+/** 서툰 손 돕기: 같은 탑을 세 번째 엎은 때부터 엎을 때마다 한 단계씩(HELP_MAX 까지) 탑이 묵직해진다 —
+ * 흔들림이 SOFTER 배로 줄고, 민 만큼 서는 빠르기가 HEAVY 배로 느려지고(늦게 보는 손이 지나치게 밀어 반대로 엎지 않게), 기우는 빠르기도 SLOWER 배가 된다.
+ * 한번 붙은 돕기는 다음 탑으로 그대로 넘어가고, 그 뒤로는 엎을 때마다 바로 한 단계씩 는다. 한 번도 세 번을 엎지 않은 손에는 없다(잘하는 손의 기록은 그대로).
+ * 그래도 가만두면 넘어간다: 기우는 빠르기는 TIP_FLOOR 아래로 안 내려간다 */
+const HELP_FROM = 3,
+  HELP_MAX = 3,
+  SOFTER = 0.75,
+  HEAVY = 0.75,
+  SLOWER = 0.7,
+  TIP_FLOOR = 0.6;
 /** 엎은 뒤 다시 개는 시간, 옷장에 넣는 시간(초) */
 export const REFOLD = 1.5,
   STOW = 1.7;
@@ -125,6 +135,19 @@ export const DOOR = { from: 6, seconds: 5.2, ease: 0.35, reopen: 2 } as const;
 const GRACE = 3.5,
   BACK = 1.5;
 
+/** 한 탑을 나르는 동안 있었던 일: 고양이에 걸렸다 · 장난감에 걸렸다 · 불이 나간 데서 걸리거나 엎었다 · 문이 닫힌 뒤에 닿았다 */
+export interface Mark {
+  cat: boolean;
+  toy: boolean;
+  dark: boolean;
+  late: boolean;
+}
+
+/** 엎은 까닭: 방금 걸린 것 · 불이 나가서(dark) · 그냥 놓쳤다(null) */
+export type SpillCause = Bump["kind"] | "dark" | null;
+/** 걸린 뒤 이 시간(초) 안에 엎으면 그것에 걸려 엎은 것이다 */
+const BLAME_WITHIN = 3.2;
+
 /** 판의 단계: 첫 손길을 기다림 · 걷는 중 · 엎어서 다시 개는 중 · 옷장에 넣는 중 · 다 날랐다 */
 export type Phase = "ready" | "walk" | "spill" | "stow" | "done";
 
@@ -156,13 +179,20 @@ export interface Round {
   isLate: boolean;
   /** 탑마다 걸린 시간(초) — 넣기를 마친 때에 적는다 */
   laps: number[];
-  /** 이 판에서 한 번이라도 밀어 봤는가 — 첫 탑은 밀어 보기 전에는 걷지도 기울지도 않는다 */
+  /** 이 판에서 한 번이라도 밀어 봤는가(손 시연을 고르는 데 쓴다) */
   hasPushed: boolean;
   /** 걸려서 멈칫하는 남은 시간(초) */
   stall: number;
   /** 이 판의 좌우(1 그대로, -1 뒤집힘)와 방해물이 밀린 거리(m) */
   mirror: number;
   shift: number;
+  /** 앞 탑에서 넘어온 돕기 단계(서툰 손 돕기) */
+  aid: number;
+  /** 탑마다 실제로 있었던 일(끝 한 줄이 탓할 것) */
+  marks: Mark[];
+  /** 마지막으로 걸린 것과 그때(시계, 초) — 엎었을 때 무엇에 걸려 엎었는지 안다 */
+  hitKind: Bump["kind"] | null;
+  hitAt: number;
   /** 신이 난 정도(0..1)와 지금 걸음(m/s) */
   zest: number;
   pace: number;
@@ -173,7 +203,7 @@ export type RoundEvent =
   | { type: "bump"; kind: Bump["kind"]; side: Bump["side"] }
   | { type: "dodge"; kind: Bump["kind"]; side: Bump["side"]; isQuick: boolean }
   | { type: "rug" }
-  | { type: "spill" }
+  | { type: "spill"; cause: SpillCause }
   | { type: "refolded" }
   | { type: "door" }
   | { type: "arrive"; trip: number; isClean: boolean; isLate: boolean }
@@ -202,6 +232,10 @@ export function newRound(mirror = 1, shift = 0): Round {
     stall: 0,
     mirror,
     shift,
+    aid: 0,
+    marks: [],
+    hitKind: null,
+    hitAt: 0,
     zest: 0,
     pace: 0,
   };
@@ -213,8 +247,6 @@ export function stepRound(round: Round, dt: number, push: number, drive = 1): Ro
   if (round.phase === "ready" || round.phase === "done") return events;
   round.time += dt;
   if (push !== 0) round.hasPushed = true;
-  // 첫 탑: 손가락을 옮겨 보기 전에는 기운 채 서서 기다린다(첫 10초에 엎지 않게)
-  if (round.trip === 0 && !round.hasPushed) return events;
   round.since += dt;
   if (round.phase === "walk") walk(round, dt, push, drive, events);
   else if (round.phase === "spill") refold(round, events);
@@ -253,7 +285,23 @@ export function slowest(round: Pick<Round, "laps">): { trip: number; seconds: nu
   return { trip, seconds };
 }
 
+/** 지금 탑의 돕기 단계(0 없음..HELP_MAX): 앞 탑에서 넘어온 것 + 이 탑에서 얻은 것(세 번째 엎은 때부터, 이미 돕기가 붙은 손은 엎을 때마다 하나) */
+export function helpOf(round: Pick<Round, "aid" | "tripSpills">): number {
+  const fresh = round.tripSpills - HELP_FROM + 1,
+    over = round.aid > 0 ? round.tripSpills : fresh,
+    earned = Math.max(0, over),
+    help = round.aid + earned;
+  return Math.min(HELP_MAX, help);
+}
+
 /* ─── 내부 ─────────────────────────── */
+
+// 이 탑의 일지(없으면 만든다)
+function markOf(round: Round): Mark {
+  const { marks, trip } = round;
+  marks[trip] ??= { cat: false, toy: false, dark: false, late: false };
+  return marks[trip];
+}
 
 function walk(round: Round, dt: number, push: number, drive: number, events: RoundEvent[]) {
   const { trip } = round;
@@ -261,8 +309,10 @@ function walk(round: Round, dt: number, push: number, drive: number, events: Rou
     gas = Math.max(0, go),
     swayBy = STILL.sway + (1 - STILL.sway) * gas,
     tipBy = STILL.tip + (1 - STILL.tip) * gas;
-  const hand = Math.min(1, push),
-    force = Math.max(-1, hand) * PUSH;
+  const help = helpOf(round),
+    heavy = HEAVY ** help,
+    hand = Math.min(1, push),
+    force = Math.max(-1, hand) * PUSH * heavy;
   // 저절로 흔들린다: 느린 두 물결을 겹친다(시계에 묶여 있어 같은 손이면 같은 판이 된다)
   const slowPhase = round.time * 1.9 + trip * 1.3,
     quickPhase = round.time * 3.7 + trip * 2.1;
@@ -270,10 +320,14 @@ function walk(round: Round, dt: number, push: number, drive: number, events: Rou
     quick = Math.sin(quickPhase),
     lively = 1 + round.zest * ZEST_SWAY,
     sway = (slow * 0.65 + quick * 0.35) * SWAY[trip] * lively * swayBy;
-  const calm = Math.max(MERCY_FLOOR, MERCY ** round.tripSpills);
+  const mercy = MERCY ** round.tripSpills,
+    calm = Math.max(MERCY_FLOOR, mercy) * SOFTER ** help;
   const isSettling = round.since < SETTLE;
-  const eased = TIP[trip] * MERCY ** round.tripSpills,
-    tip = Math.max(TIP[0], eased) * tipBy;
+  const slower = SLOWER ** help,
+    eased = TIP[trip] * mercy * slower,
+    slowed = TIP[0] * slower,
+    tipFloor = Math.max(TIP_FLOOR, slowed),
+    tip = Math.max(tipFloor, eased) * tipBy;
   round.spin = isSettling ? 0 : tip * round.lean + sway * calm + force;
   round.lean += round.spin * dt;
   // 첫 탑은 엎지 않는다 — 기울어도 끝에서 멈춘다
@@ -315,9 +369,17 @@ function walk(round: Round, dt: number, push: number, drive: number, events: Rou
     }
     round.lean -= side * KICK[kind] * calm;
     round.stall = STALL;
+    round.hitKind = kind;
+    round.hitAt = round.time;
+    const mark = markOf(round);
+    if (kind === "toy") mark.toy = true;
+    else mark.cat = true;
+    if (lightAt(round) === 0) mark.dark = true;
     events.push({ type: "bump", kind, side });
   }
-  const isSteady = Math.abs(round.lean) < STEADY.lean && Math.abs(round.spin) < STEADY.spin;
+  // 묵직해진 탑은 미는 힘도 약하다 — 가눈 것으로 치는 빠르기도 그만큼 좁힌다(마구 흔드는 손이 묵직한 탑에서 자리를 얻지 못하게)
+  const still = STEADY.spin * heavy,
+    isSteady = Math.abs(round.lean) < STEADY.lean && Math.abs(round.spin) < still;
   if (!round.hasRug && round.dist >= RUG && isSteady) {
     round.hasRug = true;
     events.push({ type: "rug" });
@@ -330,7 +392,12 @@ function walk(round: Round, dt: number, push: number, drive: number, events: Rou
     round.spills += 1;
     round.tripSpills += 1;
     round.pace = 0;
-    events.push({ type: "spill" });
+    const isDark = lightAt(round) === 0,
+      isTripped = round.hitKind !== null && round.time - round.hitAt < BLAME_WITHIN,
+      unseen: SpillCause = isDark ? "dark" : null,
+      cause = isTripped ? round.hitKind : unseen;
+    if (isDark) markOf(round).dark = true;
+    events.push({ type: "spill", cause });
     return;
   }
   if (round.dist < HALL) return;
@@ -339,6 +406,7 @@ function walk(round: Round, dt: number, push: number, drive: number, events: Rou
   round.since = 0;
   round.pace = 0;
   round.isLate = round.door <= 0;
+  if (round.isLate) markOf(round).late = true;
   events.push({ type: "arrive", trip, isClean: round.tripSpills === 0, isLate: round.isLate });
 }
 
@@ -375,6 +443,7 @@ function stow(round: Round, events: RoundEvent[]) {
     events.push({ type: "clear", seconds: round.time });
     return;
   }
+  round.aid = helpOf(round);
   round.trip += 1;
   round.phase = "walk";
   round.tripSpills = 0;
@@ -394,6 +463,7 @@ function lift(round: Round, from: number) {
   round.zest = 0;
   round.stall = 0;
   round.pace = 0;
+  round.hitKind = null;
   round.door = 1;
   round.isLate = false;
   round.passed = bumpsOf(round).filter((bump) => bump.at < from).length;

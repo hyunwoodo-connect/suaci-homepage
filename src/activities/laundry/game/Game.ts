@@ -49,6 +49,13 @@ const CREAK = { every: 0.46, quicker: 0.22, low: 0.75, rise: 0.7 } as const;
 /** 걸린 것에 따라 외치는 말: 걸렸을 때 · 살살 지나갔을 때 */
 const CRY = { toy: "앗, 오리!", cat: "야옹이 비켜!", stroll: "지나가던 야옹이!" } as const,
   HUSH = { toy: "오리 조심", cat: "살금살금…", stroll: "살금살금…" } as const;
+/** 엎었을 때의 말: 걸려서(또는 어두워서) 엎었으면 그 까닭을, 그냥 놓쳤으면 돌아가며 한마디 */
+const TRIPPED = { toy: "오리…", cat: "고양이…", stroll: "고양이…", dark: "안 보여…" } as const,
+  SIGH = ["아…", "와르르…", "또 개야 해…", "내 칼각…"] as const;
+/** 첫 탑: 탑이 이만큼 기울면 손 시연이 반대로 미는 그림으로 바뀐다(rad) */
+const DEMO_LEAN = 0.15;
+/** 마지막 탑: 문이 닫혀 가는 동안 카메라가 옷장이 보이는 자리로 물러나는 빠르기(1/s) */
+const WATCH_EASE = 2.4;
 
 /** 게임 하나 */
 export class Game implements RunningGame {
@@ -90,6 +97,7 @@ export class Game implements RunningGame {
   private light = 1;
   private rest = 0;
   private door = 1;
+  private watch = 0;
   private creakIn = 0;
   private isRustled = false;
 
@@ -205,6 +213,7 @@ export class Game implements RunningGame {
     this.light = 1;
     this.rest = 0;
     this.door = 1;
+    this.watch = 0;
     this.creakIn = 0;
   }
 
@@ -338,7 +347,9 @@ export class Game implements RunningGame {
       this.tower.scatter(round.lean);
       this.things.shoo(round.dist);
       this.isRustled = false;
-      hud.shout("아…", 1100);
+      const nth = (round.spills - 1) % SIGH.length,
+        said = event.cause ? TRIPPED[event.cause] : SIGH[nth];
+      hud.shout(said, 1100);
       const pitch3 = this.pitch();
       this.sounds.play("spill", pitch3);
     }
@@ -405,13 +416,17 @@ export class Game implements RunningGame {
       shownPush = isHolding ? this.push : null;
     hud.setPush(shownPush, this.drive);
     const { phase, since, lean, dist, pace, zest } = round;
-    // 첫 탑: 밀어 보기 전에는 손 시연이 기운 반대쪽을 가리키고, 밀어 본 뒤에는 위로 밀어 보라고 한다
-    const isFirst = round.trip === 0 && phase === "walk" && this.isGoalOn,
+    // 손 시연: 손을 대기 전부터 무엇을 할지 그림으로 보인다(꾹 대고, 기울면 반대로). 첫 탑이 기울기 시작하면 기운 반대쪽을 가리키고,
+    // 밀어 본 뒤에는 위로 밀어 보라고 한다
+    const isReady = phase === "ready" && this.isGoalOn,
+      isFirst = round.trip === 0 && phase === "walk" && this.isGoalOn,
       isWaiting = isFirst && !round.hasPushed,
-      pushSide: Demo = lean > 0 ? "left" : "right";
+      pushSide: Demo = lean > 0 ? "left" : "right",
+      firstMove: Demo = Math.abs(lean) > DEMO_LEAN ? pushSide : "hold";
     if (isFirst && round.hasPushed && this.drive > 0.9) this.hasSped = true;
     const speedUp: Demo | null = isFirst && !this.hasSped ? "up" : null,
-      demo = isWaiting ? pushSide : speedUp;
+      taught = isWaiting ? firstMove : speedUp,
+      demo = isReady ? "hold" : taught;
     hud.showDemo(demo);
     // 4번째 탑: 복도의 불이 깜빡 나간다 — 길에 놓인 것은 반짝임으로 보인다
     const bright = phase === "walk" || phase === "spill" ? lightAt(round) : 1,
@@ -474,7 +489,14 @@ export class Game implements RunningGame {
       restStep = dt * 3.2,
       restEase = Math.min(1, restStep);
     this.rest += (restTo - this.rest) * restEase;
-    stage.follow(dist, jolt, this.pan, this.rest, hero.root.position.x);
+    // 마지막 탑: 문이 닫혀 가는 동안에는 옷장과 문짝이 보이는 자리에서 본다
+    const isWatching = round.trip === TRIPS - 1 && phase === "walk" && round.door < 1,
+      watchTo = isWatching ? 1 : 0,
+      watchStep = dt * WATCH_EASE,
+      watchEase = Math.min(1, watchStep);
+    this.watch += (watchTo - this.watch) * watchEase;
+    const heroX = hero.root.position.x;
+    stage.follow(dist, jolt, this.pan, { rest: this.rest, heroX, watch: this.watch });
     stage.render();
     if (phase === "done") this.end(dt);
   }

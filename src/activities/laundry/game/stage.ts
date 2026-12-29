@@ -13,14 +13,24 @@ const TALL = 3.2;
 /** 카메라: 아바타보다 이만큼 앞에서, 이 높이로 */
 const AHEAD = 4.9,
   EYE = 2.3,
-  LOOK = { y: 0.78, wide: 1.12, ahead: 1.1 } as const;
+  LOOK = { y: 0.78, wide: 1.2, ahead: 1.1 } as const;
 /** 옷장 앞의 카메라: 옆에서, 아바타와 열린 선반이 한 화면에 든다(x·눈높이·보는 높이) */
 const SIDE = { x: 0.47, eye: 1.45, look: 0.88, ahead: 4.9 } as const;
 /** 다 넣고 앉아 쉴 때의 카메라: 아바타를 가운데에 두고, 뻗은 두 발까지 든다(눈높이·보는 높이·거리) */
 const REST = { eye: 1.3, look: 0.5, ahead: 5.3, wideAhead: 4.4 } as const;
+/** 마지막 탑에서 문이 닫혀 가는 동안의 카메라: 옷장에서 back(m) 물러난 데까지 뒷걸음쳐, 걸어오는 아바타와 닫히는 문짝을 한 화면에 잡는다
+ * (세운 화면은 좌우가 좁아서 평소 자리에서는 옷장이 카메라 뒤에 있다) */
+const WATCH = { x: 0.4, eye: 1.9, look: 0.9, back: 3.8 } as const;
 /** 불이 나갔을 때의 벽 색과 남는 빛(하늘빛·햇빛의 몫) */
 const NIGHT = { wall: "#2b2740", sky: 0.2, sun: 0.1 } as const,
   DAY = { wall: "#fff3e2", sky: 1.25, sun: 1.5 } as const;
+
+/** 카메라가 따라가는 법: 앉아 쉬는 아바타(x 가 heroX)를 가운데로 잡은 정도 rest, 닫히는 문이 보이게 물러난 정도 watch(둘 다 0..1) */
+export interface View {
+  rest: number;
+  heroX: number;
+  watch: number;
+}
 
 /** 장면과 카메라 */
 export class Stage {
@@ -83,9 +93,10 @@ export class Stage {
   }
 
   /** 아바타(z)를 따라간다. jolt: 휘청일 때 화면이 흔들리는 정도(m), pan: 옷장 쪽으로 옮겨 간 정도(0..1),
-   * rest: 앉아 쉬는 아바타(x 가 heroX)를 가운데로 잡은 정도(0..1) */
-  follow(z: number, jolt: number, pan: number, rest = 0, heroX = 0) {
-    const { camera, sun } = this;
+   * rest: 앉아 쉬는 아바타(x 가 heroX)를 가운데로 잡은 정도(0..1), watch: 닫히는 문이 보이게 물러난 정도(0..1) */
+  follow(z: number, jolt: number, pan: number, view: View) {
+    const { camera, sun } = this,
+      { rest, heroX, watch } = view;
     const mix = THREE.MathUtils.lerp,
       isWide = camera.aspect > 1,
       restAhead = isWide ? REST.wideAhead : REST.ahead,
@@ -93,11 +104,20 @@ export class Stage {
       sideEye = mix(SIDE.eye, REST.eye, rest),
       sideLook = mix(SIDE.look, REST.look, rest),
       sideAhead = mix(SIDE.ahead, restAhead, rest),
-      eyeX = mix(jolt, sideX, pan),
-      eyeY = mix(EYE, sideEye, pan),
-      eyeZ = z + mix(AHEAD, sideAhead, pan),
-      lookX = mix(0, sideX, pan),
-      walkLook = isWide ? LOOK.wide : LOOK.y,
+      walkZ = z + AHEAD,
+      doorZ = HALL + WATCH.back,
+      farZ = Math.max(walkZ, doorZ),
+      walkX = mix(jolt, WATCH.x, watch),
+      walkEye = mix(EYE, WATCH.eye, watch),
+      backZ = mix(walkZ, farZ, watch),
+      sideZ = z + sideAhead,
+      eyeX = mix(walkX, sideX, pan),
+      eyeY = mix(walkEye, sideEye, pan),
+      eyeZ = mix(backZ, sideZ, pan),
+      aheadX = mix(0, WATCH.x, watch),
+      lookX = mix(aheadX, sideX, pan),
+      plainLook = isWide ? LOOK.wide : LOOK.y,
+      walkLook = mix(plainLook, WATCH.look, watch),
       lookY = mix(walkLook, sideLook, pan),
       lookZ = z + mix(LOOK.ahead, 0, pan),
       sunZ = z + 3.5;

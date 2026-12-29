@@ -16,20 +16,33 @@ const FINGER_ICON =
 const TRACK = 70;
 /** 손 시연에서 손가락이 가는 거리(px) */
 const DEMO_REACH = 58;
-/** 손 시연의 종류: 왼쪽으로 밀기 · 오른쪽으로 밀기 · 위로 밀기(빨리 걷기) */
-export type Demo = "left" | "right" | "up";
+/** 손 시연의 종류: 왼쪽으로 밀기 · 오른쪽으로 밀기 · 위로 밀기(빨리 걷기) · 꾹 대고 좌우로(손을 대기 전) */
+export type Demo = "left" | "right" | "up" | "hold";
 const DEMO_HINT = {
+    hold: "기울면 반대로 밀기",
     left: "← 반대로 밀기",
     right: "반대로 밀기 →",
     up: "↑ 위로 밀면 빨리",
   } as const,
   DEMO_MOVE = {
+    hold: "scale(0.9)",
     left: `translateX(-${DEMO_REACH}px)`,
     right: `translateX(${DEMO_REACH}px)`,
     up: `translateY(-${DEMO_REACH}px)`,
   } as const;
+/** 손을 대기 전의 시연: 손가락이 내려와 꾹 대고(작아진다), 댄 채로 왼쪽·오른쪽으로 밀었다가 뗀다 */
+const HOLD_SLIDE = 44,
+  HOLD_STEPS = [
+    { transform: "translate(0, -10px) scale(1.12)", offset: 0 },
+    { transform: "translate(0, 0) scale(0.9)", offset: 0.14 },
+    { transform: "translate(0, 0) scale(0.9)", offset: 0.3 },
+    { transform: `translate(-${HOLD_SLIDE}px, 0) scale(0.9)`, offset: 0.48 },
+    { transform: `translate(${HOLD_SLIDE}px, 0) scale(0.9)`, offset: 0.74 },
+    { transform: "translate(0, 0) scale(0.9)", offset: 0.9 },
+    { transform: "translate(0, -10px) scale(1.12)", offset: 1 },
+  ];
 /** 옷장 문이 닫혀 가는 것을 보이는 줄의 폭(px) */
-const DOOR_BAR = 132;
+const DOOR_BAR = 92;
 
 /** 화면 표시 */
 export class Hud extends TallyHud {
@@ -111,12 +124,11 @@ export class Hud extends TallyHud {
     });
     this.finger = add(this.demo, "div", { height: "55px" });
     this.finger.innerHTML = FINGER_ICON;
-    // 마지막 탑: 옷장 문이 닫혀 가는 줄
+    // 마지막 탑: 옷장 문이 닫혀 가는 줄 — 옷장이 보이는 오른쪽 위에 둔다(가운데의 아바타 머리를 덮지 않는다)
     this.door = add(this.frame.root, "div", {
       position: "absolute",
       top: "calc(env(safe-area-inset-top) + 124px)",
-      left: "50%",
-      transform: "translateX(-50%)",
+      right: "calc(env(safe-area-inset-right) + 12px)",
       display: "none",
       alignItems: "center",
       gap: "8px",
@@ -194,6 +206,10 @@ export class Hud extends TallyHud {
       fontWeight: "800",
       letterSpacing: "-0.04em",
       lineHeight: "1.18",
+      // 한 줄은 두 줄로 나뉘어 온다(recap) — 나눈 자리에서만 줄을 바꾼다
+      whiteSpace: "pre-line",
+      // 눕힌 화면에서는 글이 벽의 초록 문 위에 걸린다 — 벽 색으로 테를 둘러 읽히게 한다
+      textShadow: "0 0 3px #fff3e2, 0 0 10px #fff3e2, 0 0 18px #fff3e2",
     });
     big.textContent = line;
     const small = add(rest, "div", {
@@ -232,6 +248,8 @@ export class Hud extends TallyHud {
     // 눕힌 화면에서는 아바타 옆(왼쪽)에 둔다
     const isWide = window.innerWidth > window.innerHeight;
     this.demo.style.left = isWide ? "24%" : "50%";
+    // 눕힌 화면에서는 조작 안내 한 줄이 아바타의 발을 덮는다 — 오른쪽으로 비킨다
+    this.frame.tip.style.left = isWide ? "76%" : "50%";
     this.demo.style.bottom = isWide ? "96px" : "calc(env(safe-area-inset-bottom) + 132px)";
     // 위로 미는 그림에서는 글을 손가락 아래에 둔다(올라가는 손가락이 글을 덮지 않게)
     this.demo.style.flexDirection = kind === "up" ? "column-reverse" : "column";
@@ -245,7 +263,10 @@ export class Hud extends TallyHud {
       { transform: pushed, offset: 0.75 },
       { transform: "translate(0, 0)", offset: 1 },
     ];
-    this.demoMove = this.finger.animate(steps, { duration: 1500, iterations: Infinity });
+    const isHold = kind === "hold",
+      moves = isHold ? HOLD_STEPS : steps,
+      duration = isHold ? 2600 : 1500;
+    this.demoMove = this.finger.animate(moves, { duration, iterations: Infinity });
   }
 
   /** 몇 번째 탑을 나르는 중인가(0부터). null 이면 수를 감춘다(목표 없이 놀 때) */
