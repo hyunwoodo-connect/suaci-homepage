@@ -24,18 +24,28 @@ const MAX_STEP = 0.05;
 /** 깬 뒤(초): 막이 덮이는 때 · 이보다 이른 손은 흘려보낸다(먹는 장면을 다 본다) · 끝 화면이 뜨는 때 · 틀에 넘기는 때 */
 const CUT = 0.3,
   DEAF = 2.5,
-  ENDING = 4.7,
-  FINISH = 6.2;
-/** 저녁상의 한 입(자리에 앉은 뒤, 초): 숙이기 시작 · 그릇 앞에 닿음 · 고개를 들기 시작 · 다 듦 · 면을 다 빨아들임 · 뒤로 기대기 시작 · 다 기댐 */
+  ENDING = 6.2,
+  FINISH = 9.6;
+/** 저녁상의 한 입(자리에 앉은 뒤, 초): 숙이기 시작 · 그릇 앞에 닿음 · 고개를 들기 시작 · 다 듦 · 면을 다 빨아들임 · 뒤로 기대기 시작 · 다 기댐.
+ * 그 사이에 국물을 마신다: 그릇으로 손이 감(grab) · 받침(held) · 턱까지 듦(raised) · 다 기울임(tipped) · 내리기 시작(lower) · 상에 놓음(down) · 손을 뗌(free) */
 const BITE = {
   from: 0.25,
   low: 0.6,
   lift: 0.8,
   up: 1.15,
   gone: 1.8,
-  ease: 2.5,
-  eased: 3.3,
+  grab: 2.0,
+  held: 2.3,
+  raised: 2.8,
+  tipped: 3.15,
+  lower: 3.9,
+  down: 4.4,
+  free: 4.7,
+  ease: 4.4,
+  eased: 5.0,
 } as const;
+/** "크아": 그릇을 내려놓는 때부터 고개를 젖혔다가(초) 돌아온다 */
+const AAH = { from: 4.3, top: 4.55, hold: 5.0, over: 5.5 } as const;
 /** 시작 전 시연의 한 바퀴(초)와 그중 불을 맞추는 동안(초) — 나머지는 손을 떼고 쉰다.
  * 두 바퀴에 한 번은 over 부터 손을 떼지 않고 버텨 넘치는 모습까지 보여 준다 */
 const DEMO = { lap: 5.4, tend: 3.9, over: 2.1 } as const;
@@ -127,6 +137,7 @@ export class Game implements RunningGame {
         __ramyeon: () => ({ ...this.round, band: bandOf(this.round), cheer: this.cheer }),
         __ramyeonPeek: (eye: number[], look: number[]) => this.stage.peek(eye, look),
         __ramyeonRound: () => this.round,
+        __ramyeonHero: () => this.hero,
         __ramyeonEnd: (at: number | null) => {
           this.pin = at;
         },
@@ -226,6 +237,12 @@ export class Game implements RunningGame {
     this.hud.showGoal(!isSeated);
   }
 
+  // 그릇이 상에 놓이며 "크아"
+  private sigh(before: number) {
+    const mark = CUT + 0.17 + AAH.from;
+    if (before < mark && this.cheer >= mark && this.isSeated) this.hud.say("크아—", 1300);
+  }
+
   // 누름: 첫 손가락만 센다(둘째 손가락이 닿아도 불은 그대로다)
   private readonly onDown = (e: PointerEvent) => {
     if (!isOnTop(this.canvas) || this.finger !== null) return;
@@ -237,7 +254,9 @@ export class Game implements RunningGame {
     this.press(true);
   };
 
+  // 뗌: 깬 뒤의 연타는 마지막으로 손을 뗀 때부터 잰다(오래 누르고 있던 손도 이어진 손길이다)
   private readonly onUp = (e: PointerEvent) => {
+    this.tappedAt = performance.now();
     if (e.pointerId !== this.finger) return;
     this.finger = null;
     this.press(false);
@@ -378,9 +397,9 @@ export class Game implements RunningGame {
       foam: boil.foam,
       isGlancing: this.glance > 0,
       mood,
-      dip: chew.dip,
-      rest: chew.rest,
+      ...chew,
     });
+    this.table.carry(hero.bowlAt, hero.bowlTip, hero.carry);
     const isOff = isServing || this.isSeated,
       flame = isOff ? 0 : hero.fire,
       // 다 식어 수습하는 동안은 냄비가 식은 빛 그대로다(판의 식음 값은 그때 0 으로 돌아가 있다)
@@ -466,20 +485,29 @@ export class Game implements RunningGame {
   }
 
   // 저녁상의 한 입: 얼굴을 그릇으로 숙이고(dip), 면을 물고 들어 올리고, 후루룩 빨아들인다(left 가 준다).
-  // 그러고는 얼굴을 든 채 맛을 보다가 뒤로 기대어 풀어진다(rest) — 든 얼굴이 숙인 얼굴보다 훨씬 오래 보인다
-  private chew(): { dip: number; left: number; rest: number } {
-    if (!this.isSeated) return { dip: 0, left: 0, rest: 0 };
-    const at = this.cheer - CUT - 0.17,
+  // 이어서 두 손으로 그릇을 받쳐(hold) 턱까지 들고(lift) 기울여(tip) 국물을 마신 뒤 내려놓으며 "크아"(aah),
+  // 그러고는 뒤로 기대어 풀어진다(rest) — 든 얼굴이 숙인 얼굴보다 훨씬 오래 보인다
+  private chew(): Pick<HeroFrame, "dip" | "rest" | "hold" | "lift" | "tip" | "aah"> & {
+    left: number;
+  } {
+    if (!this.isSeated) return { dip: 0, left: 0, rest: 0, hold: 0, lift: 0, tip: 0, aah: 0 };
+    const { smoothstep, clamp } = THREE.MathUtils,
+      at = this.cheer - CUT - 0.17,
       down = (at - BITE.from) / (BITE.low - BITE.from),
       up = 1 - (at - BITE.lift) / (BITE.up - BITE.lift),
       bowed = Math.min(1, down, up),
       low = Math.max(0, bowed),
-      dip = THREE.MathUtils.smoothstep(low, 0, 1),
+      dip = smoothstep(low, 0, 1),
       eaten = (at - BITE.up) / (BITE.gone - BITE.up),
-      strand = 1 - THREE.MathUtils.clamp(eaten, 0, 1),
+      strand = 1 - clamp(eaten, 0, 1),
       left = at < BITE.low ? 0 : strand,
-      rest = THREE.MathUtils.smoothstep(at, BITE.ease, BITE.eased);
-    return { dip, left, rest };
+      rest = smoothstep(at, BITE.ease, BITE.eased),
+      untip = BITE.lower + 0.25,
+      hold = smoothstep(at, BITE.grab, BITE.held) - smoothstep(at, BITE.down, BITE.free),
+      lift = smoothstep(at, BITE.held, BITE.raised) - smoothstep(at, BITE.lower, BITE.down),
+      tip = smoothstep(at, BITE.raised, BITE.tipped) - smoothstep(at, BITE.lower, untip),
+      aah = smoothstep(at, AAH.from, AAH.top) - smoothstep(at, AAH.hold, AAH.over);
+    return { dip, left, rest, hold, lift, tip, aah };
   }
 
   // 깬 뒤: 막이 덮였다 걷히면 저녁상 → 후루룩 → 끝 화면 → 틀에 넘긴다
@@ -488,6 +516,7 @@ export class Game implements RunningGame {
       next = before + dt;
     // 개발 빌드의 확인 도구가 끝 장면을 그 시각에 붙들어 둘 수 있다
     this.cheer = this.pin === null ? next : Math.min(next, this.pin);
+    this.sigh(before);
     if (before < CUT && this.cheer >= CUT)
       this.hud.cut(() => {
         if (this.round.phase !== "done") return;

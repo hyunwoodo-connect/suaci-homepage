@@ -32,6 +32,9 @@ export class Hud extends TallyHud {
     // 한마디(말풍선)는 지금 틀의 맨 끝(막) 바로 앞에 놓인 요소다 — 다른 것을 덧붙이기 전에 찾아 둔다
     const bubble = this.frame.root.lastElementChild?.previousElementSibling;
     if (isLow) this.layLow(bubble);
+    // 세운 화면: 한마디를 시계 판 바로 아래로 올려 붙인다 — 큰 머리 장식을 덮지 않는다
+    else if (bubble instanceof HTMLElement)
+      bubble.style.top = "calc(env(safe-area-inset-top) + 62px)";
     // 진행 막대: 그릇 그림 + 막대. 눕힌 화면에서는 오른쪽 아래 구석에 둔다
     this.goal = add(this.frame.root, "div", {
       position: "absolute",
@@ -73,11 +76,11 @@ export class Hud extends TallyHud {
       transformOrigin: "left center",
       transform: "scaleX(0)",
     });
-    // 손 그림은 아바타의 어깨 옆(화면 오른쪽)에 둔다 — 냄비·불·라면 봉지를 가리지 않는다
+    // 손 그림은 화면 아래, 엄지가 닿는 자리에 둔다 — "여기를 누른다"가 그대로 읽히고 냄비·불·아바타를 가리지 않는다
     this.guide = add(this.frame.root, "div", {
       position: "absolute",
-      right: isLow ? "calc(env(safe-area-inset-right) + 150px)" : "10px",
-      top: isLow ? "38%" : "39%",
+      right: isLow ? "calc(env(safe-area-inset-right) + 250px)" : "18px",
+      bottom: isLow ? "22px" : "calc(env(safe-area-inset-bottom) + 15%)",
       display: "none",
       flexDirection: "column",
       alignItems: "center",
@@ -156,6 +159,6 @@ export class Hud extends TallyHud {
       fontSize: "15px",
     });
     if (!(bubble instanceof HTMLElement)) return;
-    style(bubble, { left: "66%", top: "calc(env(safe-area-inset-top) + 74px)" });
+    style(bubble, { left: "72%", top: "calc(env(safe-area-inset-top) + 74px)" });
   }
 }

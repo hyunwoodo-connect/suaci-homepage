@@ -22,6 +22,8 @@ const FLOOR = RIM * 0.92,
 const MARK = 0.105,
   SINK = 0.055,
   BAND_GAP = 0.014;
+/** 알맞은 띠의 위아래 끝에 긋는 선의 굵기(m) — 폰에서도 한눈에 보이게 굵다 */
+const LINE = 0.011;
 /** 잔거품의 수, 김 덩이의 수, 벽을 타고 흐르는 거품 줄기의 수, 줄기 하나를 잇는 방울의 수, 바닥에 고이는 덩이의 수 */
 const BUBBLES = 46,
   PUFFS = 7,
@@ -186,12 +188,12 @@ export class Pot {
     this.rime.rotation.x = Math.PI / 2;
     // 띠의 위아래 끝에 밝은 선: 어디서 어디까지가 알맞은 높이인지 또렷하다
     const bandEnd = DEEP - BAND_GAP,
-      footWide = wallAt(MARK) - 0.004,
-      topWide = wallAt(bandEnd) - 0.004,
+      footWide = wallAt(MARK) - LINE,
+      topWide = wallAt(bandEnd) - LINE,
       linePaint = new THREE.MeshBasicMaterial({ vertexColors: true });
     this.edges = new Solid()
-      .ring(footWide, 0.0045, "#f4ffd0", { at: [0, MARK, 0], turn: [1.5708, 0, 0] })
-      .ring(topWide, 0.0045, "#f4ffd0", { at: [0, bandEnd, 0], turn: [1.5708, 0, 0] })
+      .ring(footWide, LINE, "#f4ffd0", { at: [0, MARK, 0], turn: [1.5708, 0, 0] })
+      .ring(topWide, LINE, "#f4ffd0", { at: [0, bandEnd, 0], turn: [1.5708, 0, 0] })
       .mesh(linePaint);
     this.edges.castShadow = false;
     this.root.add(this.band, this.rime, this.edges);

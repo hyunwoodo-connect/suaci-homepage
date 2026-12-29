@@ -19,8 +19,8 @@ export const SEAT_BACK = 0.53;
 /** 저녁상에서 먹는 그릇을 사람 쪽으로 당기는 거리, 옆의 두 그릇을 비켜 놓는 거리(m) — 그 사이에 편 두 손을 얹는다 */
 export const BOWL_NEAR = 0.11;
 const BOWL_GAP = 0.27,
-  BOWL_ASIDE = 0.34,
-  BOWL_FAR = 0.11;
+  BOWL_ASIDE = 0.31,
+  BOWL_FAR = 0.14;
 /** 후루룩 올라오는 면 가닥의 수, 그릇에서 오르는 김 덩이의 수 */
 const STRANDS = 5,
   WISPS = 5;
@@ -54,6 +54,18 @@ export class Dial {
 
 type Drop = Exclude<Step, "boil"> | "dumpling";
 
+// 만두: 통통한 반달 몸에, 등마루를 따라 꼬집어 붙인 주름이 줄지어 있다
+function buildDumpling(): Solid {
+  const dumpling = new Solid().ball(0.06, "#fbe9c8", { size: [1.3, 0.72, 0.74] });
+  for (let fold = -3; fold <= 3; fold += 1) {
+    const x = fold * 0.017,
+      y = 0.04 - fold * fold * 0.0032,
+      lean = fold * -0.22;
+    dumpling.ball(0.014, "#f0d3a2", { at: [x, y, 0], size: [0.75, 1, 1.5], turn: [0, 0, lean] });
+  }
+  return dumpling;
+}
+
 /** 냄비로 날아드는 재료, 전화, 다 끓인 그릇들 */
 export class Table {
   readonly root = new THREE.Group();
@@ -65,6 +77,8 @@ export class Table {
   private readonly strands: THREE.Mesh;
   private readonly wisps: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
   private isSupper = false;
+  private nearZ = 0;
+  private carried = 0;
   private readonly bowlAt = new THREE.Vector3();
   private readonly way = new THREE.Vector3();
   private readonly screen: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -79,15 +93,15 @@ export class Table {
   constructor() {
     this.drops = {
       noodle: new Solid().box([0.16, 0.05, 0.16], "#ffe08a", {}, 0.02).mesh(this.material),
+      // 스프 봉지: 속이 찬 도톰한 봉지(납작한 판으로 두면 날아갈 때 빈 틀처럼 보인다)
       soup: new Solid()
-        .box([0.11, 0.012, 0.14], "#ff5a3c", {}, 0.005)
-        .box([0.07, 0.014, 0.05], "#fff2a8", {}, 0.004)
+        .ball(0.06, "#ff5a3c", { size: [0.85, 0.34, 1.1] })
+        .box([0.105, 0.012, 0.012], "#d93a22", { at: [0, 0, 0.066] }, 0.004)
+        .box([0.105, 0.012, 0.012], "#d93a22", { at: [0, 0, -0.066] }, 0.004)
+        .ball(0.03, "#fff2a8", { at: [0, 0.013, 0], size: [1, 0.3, 0.7] })
         .mesh(this.material),
       egg: new Solid().ball(0.055, "#fff4e0", { size: [1, 1.25, 1] }).mesh(this.material),
-      dumpling: new Solid()
-        .ball(0.06, "#f4f8ff", { size: [1.25, 0.7, 0.8] })
-        .tube(0.062, 0.062, 0.012, "#dfeaff", { at: [0, 0.03, 0], turn: [1.5708, 0, 0] })
-        .mesh(this.material),
+      dumpling: buildDumpling().mesh(this.material),
     };
     for (const drop of Object.values(this.drops)) {
       drop.visible = false;
@@ -155,8 +169,21 @@ export class Table {
     const aside = isNear ? BOWL_ASIDE : BOWL_GAP;
     const far = isNear ? BOWL_FAR : 0;
     this.bowls[0].position.set(-aside, SUPPER.y, far);
-    this.bowls[1].position.z = isNear ? -BOWL_NEAR : 0;
+    this.nearZ = isNear ? -BOWL_NEAR : 0;
+    this.bowls[1].position.z = this.nearZ;
     this.bowls[2].position.set(aside, SUPPER.y, far);
+  }
+
+  /** 먹는 그릇이 두 손을 따라간다. at: 손이 받친 자리(세계, 그릇 바닥의 가운데), tip: 기울인 각, share: 손에 들린 정도(0 = 상 위 제자리) */
+  carry(at: THREE.Vector3, tip: number, share: number) {
+    const { lerp } = THREE.MathUtils,
+      bowl = this.bowls[1],
+      z = at.z - this.supper.position.z;
+    this.carried = share;
+    bowl.position.x = lerp(0, at.x, share);
+    bowl.position.y = lerp(SUPPER.y, at.y, share);
+    bowl.position.z = lerp(this.nearZ, z, share);
+    bowl.rotation.x = tip * share;
   }
 
   /** 면이 그릇에서 입(mouth, 세계)으로 올라온다. left: 아직 안 빨려 든 몫(1 = 그릇까지 닿는다, 0 = 다 먹었다) */
@@ -264,7 +291,8 @@ export class Table {
         z = this.bowlAt.z + (index % 2) * 0.03 - 0.03,
         size = 0.55 + drift * 0.9,
         arc = drift * Math.PI;
-      wisp.visible = this.isSupper;
+      // 그릇을 손에 든 동안은 김을 거둔다(얼굴 앞에 걸리지 않게)
+      wisp.visible = this.isSupper && this.carried < 0.05;
       wisp.position.set(x, y, z);
       wisp.scale.setScalar(size);
       wisp.rotation.z = Math.cos(swayPhase) * 0.4;
@@ -282,7 +310,8 @@ export class Table {
       land = POT.y + 0.16,
       x = PACK.x + (POT.x - PACK.x) * share,
       y = PACK.y + 0.1 + (land - PACK.y - 0.1) * share + arc,
-      z = PACK.z + (POT.z - PACK.z) * share,
+      // 팔에 걸치지 않게 카메라 쪽으로 휘어 날아온다
+      z = PACK.z + (POT.z - PACK.z) * share + arc * 0.5,
       spin = share * 5;
     drop.position.set(x, y, z);
     drop.rotation.set(spin, spin, 0);
