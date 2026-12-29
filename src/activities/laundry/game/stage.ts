@@ -7,14 +7,15 @@ import { HALL, RUG } from "./rules";
 // 무대: 빨래방에서 옷장까지 이어진 복도. 아바타가 카메라 쪽으로 걸어오고 카메라는 뒷걸음으로 따라간다 —
 // 발 앞에 놓인 것(장난감·고양이·러그)이 화면 아래쪽에 먼저 보인다
 
-/** 복도의 반폭(m) */
+/** 복도의 반폭과 천장 높이(m) */
 export const HALF = 1.3;
-/** 옷장이 선 자리(오른쪽 벽) */
-export const CLOSET = { x: 1.08, z: HALL - 0.55 } as const;
+const TALL = 3.2;
 /** 카메라: 아바타보다 이만큼 앞에서, 이 높이로 */
 const AHEAD = 4.9,
   EYE = 2.3,
-  LOOK = { y: 0.78, ahead: 1.1 } as const;
+  LOOK = { y: 0.78, wide: 1.12, ahead: 1.1 } as const;
+/** 옷장 앞의 카메라: 옆에서, 아바타와 열린 선반이 한 화면에 든다(x·눈높이·보는 높이) */
+const SIDE = { x: 0.47, eye: 1.45, look: 0.88, ahead: 4.9 } as const;
 
 /** 장면과 카메라 */
 export class Stage {
@@ -33,7 +34,7 @@ export class Stage {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer = renderer;
-    this.scene.background = new THREE.Color("#ffe3c7");
+    this.scene.background = new THREE.Color("#fff3e2");
     const sky = new THREE.HemisphereLight("#ffffff", "#f2b98f", 1.25);
     const { sun } = this;
     sun.castShadow = true;
@@ -65,15 +66,21 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
-  /** 아바타(z)를 따라간다. jolt: 휘청일 때 화면이 흔들리는 정도(m) */
-  follow(z: number, jolt: number) {
+  /** 아바타(z)를 따라간다. jolt: 휘청일 때 화면이 흔들리는 정도(m), pan: 옷장 쪽으로 옮겨 간 정도(0..1) */
+  follow(z: number, jolt: number, pan: number) {
     const { camera, sun } = this;
-    const eyeZ = z + AHEAD,
-      lookZ = z + LOOK.ahead,
+    const mix = THREE.MathUtils.lerp,
+      eyeX = mix(jolt, SIDE.x, pan),
+      eyeY = mix(EYE, SIDE.eye, pan),
+      eyeZ = z + mix(AHEAD, SIDE.ahead, pan),
+      lookX = mix(0, SIDE.x, pan),
+      walkLook = camera.aspect > 1 ? LOOK.wide : LOOK.y,
+      lookY = mix(walkLook, SIDE.look, pan),
+      lookZ = z + mix(LOOK.ahead, 0, pan),
       sunZ = z + 3.5;
-    camera.position.set(jolt, EYE, eyeZ);
-    camera.lookAt(0, LOOK.y, lookZ);
-    sun.position.set(2.2, 5, sunZ);
+    camera.position.set(eyeX, eyeY, eyeZ);
+    camera.lookAt(lookX, lookY, lookZ);
+    sun.position.set(-1.6, 5, sunZ);
     sun.target.position.set(0, 0, z);
   }
 
@@ -92,7 +99,7 @@ export class Stage {
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 복도: 마루·양쪽 벽·걸레받이·문과 액자·러그·빨래방의 건조대·옷장
+  // 복도: 마루·양쪽 벽·걸레받이·문과 액자·러그·빨래방의 건조대(옷장은 closet.ts)
   private hall(): THREE.Object3D {
     const solid = new Solid();
     const from = -3.5,
@@ -100,13 +107,17 @@ export class Stage {
       long = upto - from,
       mid = (from + upto) / 2;
     const wide = HALF * 2,
-      slab = wide + 0.4;
+      slab = wide + 0.4,
+      wallY = TALL / 2,
+      ceilY = TALL + 0.1;
     solid.box([slab, 0.2, long], "#f4c99a", { at: [0, -0.1, mid] }, 0.01);
+    // 천장: 옷장 앞에서 옆으로 볼 때 방 밖이 보이지 않는다
+    solid.box([slab, 0.2, long], "#fff7ec", { at: [0, ceilY, mid] }, 0.01);
     for (let z = from; z < upto; z += 1.1)
       solid.box([wide, 0.012, 0.03], "#e2ab76", { at: [0, 0.004, z] }, 0.004);
     for (const side of [-1, 1]) {
       const x = side * (HALF + 0.1);
-      solid.box([0.2, 2.6, long], "#fff3e2", { at: [x, 1.3, mid] }, 0.01);
+      solid.box([0.2, TALL, long], "#fff3e2", { at: [x, wallY, mid] }, 0.01);
       solid.box([0.24, 0.16, long], "#ffd8b0", { at: [x, 0.08, mid] }, 0.02);
     }
     // 왼쪽 벽: 문과 액자가 번갈아 지나간다
@@ -140,16 +151,7 @@ export class Stage {
     ] as const)
       solid.box([0.36, 0.5, 0.03], color, { at: [x, 0.8, -1.5] }, 0.012);
     solid.tube(0.34, 0.27, 0.36, "#ffb347", { at: [-0.85, 0.18, -0.55] });
-    solid.box([0.5, 2.4, 0.2], "#fff3e2", { at: [0, 1.2, -3.1], size: [5.6, 1, 1] }, 0.01);
-    // 옷장: 오른쪽 벽에 문을 열고 서 있다
-    const { x, z } = CLOSET;
-    solid.box([0.5, 1.9, 1.3], "#d99a6c", { at: [x, 0.95, z] }, 0.04);
-    const innerX = x - 0.06,
-      shelfX = x - 0.05;
-    solid.box([0.42, 1.7, 1.14], "#8a5a3c", { at: [innerX, 0.95, z] }, 0.02);
-    for (const y of [0.45, 0.95, 1.45])
-      solid.box([0.44, 0.04, 1.14], "#d99a6c", { at: [shelfX, y, z] }, 0.01);
-    // 문은 먼 쪽 한 짝만 — 가까운 쪽 문은 카메라와 아바타 사이를 가린다
+    solid.box([0.5, TALL, 0.2], "#fff3e2", { at: [0, wallY, -3.1], size: [5.6, 1, 1] }, 0.01);
     const hall = solid.mesh(this.material);
     // 벽이 그림자를 드리우면 복도의 절반이 어두워진다
     hall.castShadow = false;

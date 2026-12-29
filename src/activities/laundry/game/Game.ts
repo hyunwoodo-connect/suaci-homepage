@@ -8,11 +8,12 @@ import { isForButton, isOnTop } from "@/lib/game-kit/input";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { BUNDLE, MODELS } from "./assets";
-import { Hero } from "./hero";
+import { Closet } from "./closet";
+import { Hero, slideShare } from "./hero";
 import { Hud } from "./hud";
 import { Things, Tower } from "./props";
 import type { Round, RoundEvent } from "./rules";
-import { begin, bumpsOf, FALL, keepGoing, newRound, PILE, REFOLD, STOW, stepRound } from "./rules";
+import { begin, bumpsOf, FALL, keepGoing, newRound, REFOLD, stepRound } from "./rules";
 import { Stage } from "./stage";
 
 // 빨래 끝: 판(rules)을 돌리고, 그 결과를 무대·탑·아바타·표시에 옮긴다
@@ -23,9 +24,10 @@ const CRUISE = 0.6;
 const MAX_STEP = 0.05;
 /** 손가락을 이만큼 옮기면 끝까지 민 것이다(px) */
 const REACH = 64;
-/** 깬 뒤: 만세를 보여 주는 시간, 끝 화면을 보여 주는 시간(초) */
-const CHEER = 1.5,
-  ENDING = 1.5;
+/** 깬 뒤: 바구니를 내려놓고 뛰는 것을 보여 주는 시간, 끝 화면을 보여 주는 시간, 옷장 문이 닫히는 때(초) */
+const CHEER = 2.1,
+  ENDING = 1.6,
+  DOOR = [1, 1.7] as const;
 
 /** 게임 하나 */
 export class Game implements RunningGame {
@@ -33,8 +35,9 @@ export class Game implements RunningGame {
   private readonly hud: Hud;
   private readonly tower = new Tower();
   private readonly things = new Things();
+  private readonly closet = new Closet();
+  private readonly slot = new THREE.Vector3();
   private readonly sizer: ResizeObserver;
-  private readonly base = new THREE.Vector3();
   private hero: Hero | null = null;
   private round: Round = newRound();
   private raf = 0;
@@ -52,7 +55,9 @@ export class Game implements RunningGame {
   private isGoalOn = true;
   private stumble = 0;
   private stumbleSide = 0;
-  private stowed = 0;
+  private pan = 0;
+  /** 바구니에 담긴 탑(장면이 바뀌는 막이 덮이기 전에는 판의 탑과 다르다) */
+  private laid = 0;
   private cheer = 0;
   private isEndingShown = false;
   private isFinished = false;
@@ -63,7 +68,7 @@ export class Game implements RunningGame {
     private readonly host: GameHost,
   ) {
     this.stage = new Stage(canvas);
-    this.stage.scene.add(this.tower.root, this.things.root);
+    this.stage.scene.add(this.tower.root, this.things.root, this.closet.root);
     const parent = canvas.parentElement ?? document.body;
     this.hud = new Hud(parent, false, {
       onLeave: () => host.onLeave(),
@@ -80,7 +85,10 @@ export class Game implements RunningGame {
     this.sizer.observe(canvas);
     // 개발 빌드에서만: 자동으로 해 보는 도구가 판을 읽는다
     if (process.env.NODE_ENV !== "production")
-      Object.assign(window, { __laundry: () => ({ ...this.round }) });
+      Object.assign(window, {
+        __laundry: () => ({ ...this.round }),
+        __laundryJump: (patch: Partial<Round>) => Object.assign(this.round, patch),
+      });
   }
 
   /** 아바타를 받아 첫 화면을 세운다 */
@@ -121,7 +129,7 @@ export class Game implements RunningGame {
     this.hud.setTrip(null);
     this.resetScene();
     keepGoing(this.round);
-    this.layTrip();
+    this.layTrip(true);
   }
 
   stop() {
@@ -137,6 +145,7 @@ export class Game implements RunningGame {
     this.hud.frame.dispose();
     this.tower.dispose();
     this.things.dispose();
+    this.closet.dispose();
     this.stage.dispose();
   }
 
@@ -150,11 +159,11 @@ export class Game implements RunningGame {
     this.resetScene();
     this.hud.setTrip(0);
     this.hud.frame.showTip(true);
-    this.layTrip();
+    this.layTrip(true);
   }
 
   private resetScene() {
-    this.stowed = 0;
+    this.pan = 0;
     this.cheer = 0;
     this.stumble = 0;
     this.isEndingShown = false;
@@ -162,10 +171,11 @@ export class Game implements RunningGame {
     this.ending = null;
   }
 
-  // 이번 탑을 든다: 장 수와 길에 놓인 것
-  private layTrip() {
-    const { trip } = this.round;
-    this.tower.setCount(PILE[trip]);
+  // 이번 탑을 든다: 바구니에 담고 길에 놓인 것을 놓는다. isFresh: 선반을 비운다
+  private layTrip(isFresh = false) {
+    this.tower.take(this.round.trip, isFresh);
+    this.laid = this.round.trip;
+    this.pan = 0;
     const bumps = bumpsOf(this.round);
     this.things.lay(bumps);
   }
@@ -266,26 +276,25 @@ export class Game implements RunningGame {
       this.stumbleSide = -event.side;
       this.things.hit(event, round.dist);
       const cry = event.kind === "cat" ? "야옹이 비켜!" : "앗, 오리!";
-      hud.say(cry, 800);
+      hud.shout(cry, 800);
     }
     if (event.type === "dodge") {
       this.things.hit(event, round.dist, true);
       const soft = event.kind === "cat" ? "살금살금…" : "오리 조심",
         hush = event.isQuick ? "휙! 칼각 통과" : soft;
-      hud.say(hush, 700);
+      hud.shout(hush, 700);
     }
     if (event.type === "rug") {
       this.stage.rugGlow.material.opacity = 1;
-      hud.say("러그까지 왔다", 900);
+      hud.shout("러그까지 왔다", 900);
     }
     if (event.type === "spill") {
       this.tower.scatter(round.lean);
-      hud.say("와르르…", 1300);
+      hud.shout("아…", 1500);
     }
     if (event.type === "arrive") {
-      this.stowed = round.trip;
       const cheer = event.isClean ? "칼각 그대로!" : "넣었다!";
-      hud.say(cheer, 900);
+      hud.shout(cheer, 900);
     }
     if (event.type === "next")
       hud.cut(() => {
@@ -300,7 +309,7 @@ export class Game implements RunningGame {
     if (!this.isGoalOn) {
       // 목표 없이 노는 중에는 마지막 탑을 끝없이 다시 든다
       keepGoing(this.round);
-      this.hud.cut(() => this.layTrip());
+      this.hud.cut(() => this.layTrip(true));
       return;
     }
     const started = this.startedAt ?? performance.now(),
@@ -331,39 +340,48 @@ export class Game implements RunningGame {
       shownPush = isHolding ? this.push : null;
     hud.setPush(shownPush, this.drive);
     const { phase, since, lean, dist, pace, zest } = round;
-    hero.root.position.set(0, 0, dist);
-    hero.root.updateMatrixWorld(true);
-    hero.hold(this.base);
-    this.tower.face(hero.root.rotation.y);
+    // 첫 탑: 밀어 보기 전에는 손 시연이 기운 반대쪽을 가리킨다
+    const isWaiting = round.trip === 0 && !round.hasPushed && phase !== "done",
+      pushSide = lean > 0 ? -1 : 1,
+      demoSide = isWaiting ? pushSide : 0;
+    hud.showDemo(demoSide);
+    const isAtCloset = phase === "stow" || phase === "done",
+      panTo = isAtCloset ? 1 : 0,
+      panStep = dt * 6,
+      panEase = Math.min(1, panStep);
+    this.pan += (panTo - this.pan) * panEase;
+    const shelfY = tower.slot(round.trip, this.slot).y;
+    hero.update({
+      dt,
+      dist,
+      pace,
+      lean,
+      phase,
+      since: phase === "done" ? this.cheer : since,
+      stumble: this.stumble,
+      stumbleSide: this.stumbleSide,
+      zest,
+      shelfY,
+    });
+    if (hero.isHolding) tower.hang(hero.left, hero.right);
+    else tower.settle(dt);
     const tilt = Math.abs(lean) / FALL,
       over = (tilt - 0.6) / 0.4,
       alarm = Math.max(0, over);
     if (phase === "spill") {
       tower.fly(dt);
-      const refold = (since - 0.8) / (REFOLD - 0.9);
-      if (refold > 0) tower.gather(this.base, refold);
-    } else if (phase === "stow" || phase === "done") {
-      const progress = phase === "done" ? 1 : since / STOW;
-      tower.carry(this.base, 0, round.time, 0);
-      tower.stow(progress, this.stowed);
-    } else tower.carry(this.base, lean, round.time, alarm);
-    hero.update(
-      {
-        dt,
-        dist,
-        pace,
-        lean,
-        phase,
-        since,
-        stumble: this.stumble,
-        stumbleSide: this.stumbleSide,
-        zest,
-      },
-      tower,
-    );
+      const refold = (since - 0.8) / (REFOLD - 1.2);
+      if (refold > 0) tower.gather(refold);
+    } else if (phase === "stow") {
+      const share = slideShare(since);
+      tower.stow(share);
+    } else if (phase !== "done" && this.laid === round.trip) tower.carry(lean, round.time, alarm);
+    const shut = THREE.MathUtils.smoothstep(this.cheer, DOOR[0], DOOR[1]);
+    const open = 1 - shut;
+    this.closet.swing(open);
     this.things.update(dt, round.time);
     const jolt = REDUCED_MOTION ? 0 : this.stumble * this.stumbleSide * 0.05;
-    stage.follow(dist, jolt);
+    stage.follow(dist, jolt, this.pan);
     stage.render();
     if (phase === "done") this.end(dt);
   }

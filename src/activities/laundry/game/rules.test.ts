@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Round, RoundEvent } from "./rules";
-import { begin, bumpsOf, FALL, HALL, newRound, RUG, stepRound, TRIPS } from "./rules";
+import { begin, bumpsOf, FALL, HALL, newRound, RUG, stepRound, TIPTOE, TRIPS } from "./rules";
 
 const STEP = 1 / 60;
 
@@ -29,6 +29,42 @@ function steadyHand(late: number, gain: number, shake = 0) {
     const jitter = (seed / 2147483647 - 0.5) * shake;
     return -past.lean * gain + jitter;
   };
+}
+
+/** 살살 가는 손이 고르는 빠르기(0..1): 가장 신이 났을 때(걸음 1.95m/s)도 살살 걸음 안쪽이다 */
+const SOFT = (TIPTOE - 0.04) / 1.95;
+
+/** 걷는 빠르기를 고르는 법: 늘 빨리 · 늘 살살 · 방해물 앞에서만 살살 */
+type Pace = "fast" | "slow" | "look";
+
+/** 사람 손처럼(0.12초 늦게 보고 조금 떨며) 여러 판을 놀아 깬 시간의 평균(초)을 낸다. 판마다 좌우와 방해물 자리가 다르다 */
+function averageTime(pace: Pace, rounds: number, ahead = 0.5, soft = SOFT): number {
+  let seed = 11,
+    total = 0;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const lag = Math.round(0.12 / STEP);
+  for (let n = 0; n < rounds; n += 1) {
+    const mirror = random() < 0.5 ? -1 : 1,
+      shift = random() * 0.9 - 0.45,
+      round = newRound(mirror, shift),
+      seen: { lean: number; spin: number }[] = [];
+    begin(round);
+    while (round.phase !== "done" && round.time < 600) {
+      seen.push({ lean: round.lean, spin: round.spin });
+      const past = seen[Math.max(0, seen.length - 1 - lag)],
+        steer = -(past.lean * 3 + past.spin * 0.6),
+        push = Math.max(-1, Math.min(1, steer)) + (random() - 0.5) * 0.1;
+      const next = bumpsOf(round)[round.passed],
+        isNear = next !== undefined && next.at - round.dist < ahead,
+        isSoft = pace === "slow" || (pace === "look" && isNear);
+      stepRound(round, STEP, push, isSoft ? soft : 1);
+    }
+    total += round.time;
+  }
+  return total / rounds;
 }
 
 describe("빨래 끝", () => {
@@ -185,5 +221,18 @@ describe("빨래 끝", () => {
     expect(kinds).toEqual(["arrive", "next"]);
     expect(round.trip).toBe(1);
     expect(round.dist).toBeLessThan(1.5);
+  });
+
+  it("400판: 방해물 앞에서 살살 가는 손이 늘 빨리 가는 손보다 빠르고, 늘 살살 가는 손이 가장 느리다", () => {
+    const look = averageTime("look", 400),
+      fast = averageTime("fast", 400),
+      slow = averageTime("slow", 400);
+    if (process.env.LAUNDRY_SIM) {
+      const tight = averageTime("look", 400, 0.3),
+        wide = averageTime("look", 400, 0.8);
+      console.info("laundry-sim", JSON.stringify({ look, fast, slow, tight, wide }));
+    }
+    expect(look).toBeLessThan(fast - 1.5);
+    expect(fast).toBeLessThan(slow);
   });
 });

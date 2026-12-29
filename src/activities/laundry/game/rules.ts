@@ -34,7 +34,7 @@ const MERCY = 0.75,
   MERCY_FLOOR = 0.25;
 /** 엎은 뒤 다시 개는 시간, 옷장에 넣는 시간(초) */
 export const REFOLD = 2.2,
-  STOW = 1.2;
+  STOW = 1.7;
 /** 다시 들 때 탑이 살짝 기운 채 시작한다(rad) — 가만두면 반드시 넘어간다 */
 const START_LEAN = 0.12;
 /** 탑을 든 직후 이만큼은 탑이 가만히 있는다(초) — 손이 자리를 잡을 틈 */
@@ -68,10 +68,11 @@ const BUMPS: readonly (readonly Bump[])[] = [
   ],
 ];
 /** 이 걸음보다 느리게 지나가면 걸리지 않는다(살살 넘어간다, m/s) */
-export const TIPTOE = 0.62;
-/** 탑이 이 각 안으로 서 있으면 달려도 걸리지 않는다(rad). 걸리면 STALL 초 멈칫한다 */
-const STRAIGHT = 0.16,
-  STALL = 1.3;
+export const TIPTOE = 0.8;
+/** 탑이 이 각 안으로 서 있으면 달려도 걸리지 않는다(rad). 걸리면 STALL 초 멈칫한다.
+ * 곧은 각이 좁고 멈칫이 길어서, 방해물 앞에서는 살살 가는 쪽이 늘 달리는 쪽보다 빠르다(rules.test 의 400판) */
+const STRAIGHT = 0.06,
+  STALL = 2.5;
 /** 서 있을 때의 흔들림·기욺(걸을 때를 1로) — 멈추면 탑을 가누기 쉽다 */
 const STILL = { sway: 0.35, tip: 0.6 } as const;
 /** 첫 탑은 이 각을 넘어 기울지 않는다(엎지 않는다, rad) */
@@ -88,7 +89,7 @@ export function bumpsOf(round: Pick<Round, "trip" | "mirror" | "shift">): Bump[]
 }
 
 /** 걸렸을 때 탑이 쏠리는 각(rad) */
-const KICK = { toy: 0.2, cat: 0.17 } as const;
+const KICK = { toy: 0.4, cat: 0.34 } as const;
 
 /** 판의 단계: 첫 손길을 기다림 · 걷는 중 · 엎어서 다시 개는 중 · 옷장에 넣는 중 · 다 날랐다 */
 export type Phase = "ready" | "walk" | "spill" | "stow" | "done";
@@ -234,7 +235,6 @@ function walk(round: Round, dt: number, push: number, drive: number, events: Rou
   while (round.passed < bumps.length && round.dist >= bumps[round.passed].at) {
     const { kind, side } = bumps[round.passed];
     round.passed += 1;
-    // 살살 지나가면 걸리지 않는다
     // 살살 지나가거나, 탑이 곧게 서 있으면 걸리지 않는다. 흔들리는 채로 달려들면 걸려서 멈칫한다
     const isSlow = round.pace < TIPTOE,
       isStraight = Math.abs(round.lean) < STRAIGHT;
