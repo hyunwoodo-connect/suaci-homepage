@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { ease } from "@/lib/avatar/motion";
 import type { Rig, SkinPoint } from "@/lib/avatar/rig-body";
 import { followHand, handSkinPoints, palmCenter } from "@/lib/avatar/rig-hand";
+import { pointArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
@@ -50,6 +51,7 @@ export class Hero {
   private readonly along = new THREE.Vector3();
   private readonly raisedHead = new THREE.Vector3();
   private readonly blade = new THREE.Vector3();
+  private readonly way = new THREE.Vector3();
   /** 누른 쪽(-1·1)과 지금 선 자리 */
   private side = 1;
   private x = STEP;
@@ -189,20 +191,22 @@ export class Hero {
     const nod = 0.3 * (1 - raise) * (1 - up) + 0.3 * up - 0.1 * sit;
     poseBone(rig, "Head", nod, 0);
     this.poseLegs(rig);
-    // 팔: 먼저 옆으로 내리고(lower, 조금 더 내려 두 손이 모이게) 앞으로 든다(swing). 들었을 때는 가슴 앞, 내려치면 앞 아래
+    // 팔: 두 손을 가슴 앞에 모아 들었다가(raise) 앞 아래로 내려친다. 놀라거나 신나면 위로 들고 흔들고, 앉으면 불 쪽으로 내민다
     const wavePhase = time * 16,
       wave = Math.sin(wavePhase) * 0.3 * up;
-    const chopSwing = 0.85 + 0.85 * raise,
-      swing = (chopSwing * (1 - sit) + 1.05 * sit) * (1 - up) - tug * 0.12;
-    const chopLower = 1.78,
-      lower = (chopLower * (1 - sit) + 1.42 * sit) * (1 - up) - 0.9 * up;
-    const leftSide = (lower + wave) * rig.leftDir,
-      rightSide = -(lower - wave) * rig.leftDir;
-    poseBone(rig, "LeftArm", swing, leftSide);
-    poseBone(rig, "RightArm", swing, rightSide);
-    const elbow = 0.5 * raise * (1 - up) * (1 - sit) + 0.25 * sit;
-    poseBone(rig, "LeftForeArm", elbow, 0);
-    poseBone(rig, "RightForeArm", elbow, 0);
+    const busy = (1 - up) * (1 - sit),
+      seated = sit * (1 - up);
+    const chopHeight = 0.05 * raise - 0.8 * (1 - raise) - tug * 0.1,
+      height = chopHeight * busy + 1 * up - 0.3 * seated,
+      forward = 1 * busy + 0.15 * up + 1 * seated,
+      apart = -0.42 * busy + 0.55 * up - 0.1 * seated,
+      bend = (0.2 + 0.4 * raise) * busy + 0.2 * up + 0.35 * seated;
+    const leftAcross = apart + wave,
+      rightAcross = wave - apart;
+    this.way.set(leftAcross, height, forward);
+    pointArm(rig, "left", this.way, bend);
+    this.way.set(rightAcross, height, forward);
+    pointArm(rig, "right", this.way, bend);
     followHand(rig);
   }
 

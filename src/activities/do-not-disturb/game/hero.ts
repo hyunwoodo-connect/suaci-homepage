@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { ease } from "@/lib/avatar/motion";
 import type { Rig, SkinPoint } from "@/lib/avatar/rig-body";
 import { handSkinPoints, palmCenter } from "@/lib/avatar/rig-hand";
+import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 
@@ -196,10 +197,8 @@ export class Hero {
       dropR = -pose.dropR * side,
       inL = pose.inL * side,
       inR = -pose.inR * side;
-    poseBone(rig, "LeftArm", armL, dropL, inL);
-    poseBone(rig, "RightArm", armR, dropR, inR);
-    poseBone(rig, "LeftForeArm", pose.elbowL, 0);
-    poseBone(rig, "RightForeArm", pose.elbowR, 0);
+    swingArm(rig, "left", armL, dropL, inL, pose.elbowL);
+    swingArm(rig, "right", armR, dropR, inR, pose.elbowR);
   }
 
   // 폰은 두 손바닥 사이에 둔다(뼈가 아니라 보이는 손의 살을 따라간다). 던져진 뒤에는 혼자 날아간다
