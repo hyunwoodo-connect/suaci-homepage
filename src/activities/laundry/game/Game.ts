@@ -78,6 +78,8 @@ export class Game implements RunningGame {
   private readonly slot = new THREE.Vector3();
   private readonly sizer: ResizeObserver;
   private hero: Hero | null = null;
+  /** 받은 아바타 — 나갈 때 그 자원을 치운다 */
+  private cast: { dispose(): void } | null = null;
   private round: Round = newRound();
   private raf = 0;
   private last = 0;
@@ -95,7 +97,6 @@ export class Game implements RunningGame {
   private stumble = 0;
   private stumbleSide = 0;
   private pan = 0;
-  /** 바구니에 담긴 탑(장면이 바뀌는 막이 덮이기 전에는 판의 탑과 다르다) */
   private readonly sounds = new Sounds(SOUNDS);
   private isDoorShut = false;
   private laid = 0;
@@ -130,6 +131,7 @@ export class Game implements RunningGame {
     window.addEventListener("pointercancel", this.onUp);
     window.addEventListener("keydown", this.onKey);
     window.addEventListener("keyup", this.onKey);
+    window.addEventListener("blur", this.dropKeys);
     this.sizer = new ResizeObserver(() => this.stage.resize());
     this.sizer.observe(canvas);
     // 개발 빌드에서만: 자동으로 해 보는 도구가 판을 읽는다
@@ -152,6 +154,7 @@ export class Game implements RunningGame {
         isStopped: () => this.stopped,
       });
       if (!actor) return;
+      this.cast = actor;
       this.hero = new Hero(actor);
       this.stage.scene.add(actor.root);
       this.restart();
@@ -176,6 +179,7 @@ export class Game implements RunningGame {
     this.isGoalOn = false;
     this.hud.frame.setClock(null);
     this.hud.setTrip(null);
+    this.dropKeys();
     this.resetScene();
     keepGoing(this.round);
     this.layTrip(true);
@@ -191,7 +195,9 @@ export class Game implements RunningGame {
     window.removeEventListener("pointercancel", this.onUp);
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("keyup", this.onKey);
+    window.removeEventListener("blur", this.dropKeys);
     this.sounds.dispose();
+    this.cast?.dispose();
     this.hud.frame.dispose();
     this.tower.dispose();
     this.things.dispose();
@@ -207,6 +213,7 @@ export class Game implements RunningGame {
     const mix = mixUp(Math.random);
     this.round = newRound(mirror, shift, mix);
     this.startedAt = null;
+    this.dropKeys();
     this.resetScene();
     this.hud.setTrip(0);
     // 시작 글은 손 시연의 한 줄 하나뿐이다(틀의 안내 한 줄은 겹치므로 감춘다)
@@ -284,22 +291,34 @@ export class Game implements RunningGame {
     this.drag = 0;
   };
 
+  // 창을 떠나면 keyup 이 오지 않는다 — 누른 채 남은 키가 손가락 조작을 막지 않게 놓는다
+  private readonly dropKeys = () => {
+    this.keys = 0;
+    this.keyGas = null;
+  };
+
   private readonly onKey = (e: KeyboardEvent) => {
+    const isUp = e.type === "keyup";
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      // 떼는 것은 어디서 떼든 받는다(단추 위에서 떼도 붙들리지 않게)
+      if (isUp) {
+        this.keyGas = null;
+        return;
+      }
       if (!isOnTop(this.canvas) || isForButton(e)) return;
       e.preventDefault();
-      const gas = e.key === "ArrowUp" ? 1 : 0;
-      this.keyGas = e.type === "keyup" ? null : gas;
+      this.keyGas = e.key === "ArrowUp" ? 1 : 0;
       this.touch();
       return;
     }
     const side = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
-    if (side === 0 || !isOnTop(this.canvas) || isForButton(e)) return;
-    e.preventDefault();
-    if (e.type === "keyup") {
+    if (side === 0) return;
+    if (isUp) {
       if (this.keys === side) this.keys = 0;
       return;
     }
+    if (!isOnTop(this.canvas) || isForButton(e)) return;
+    e.preventDefault();
     this.keys = side;
     this.touch();
   };
