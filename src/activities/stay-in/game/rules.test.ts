@@ -82,7 +82,6 @@ describe("이불 밖은 위험해", () => {
   it("서툰 손 → 헛집어 가면서도 2분 안에 끌어온다, 잘 겨누는 손보다 느리다", () => {
     const good = play(aimingHand(0, 0.05), 240).round,
       poor = play(aimingHand(0.16, 0.35), 240).round;
-    console.log("times", good.time.toFixed(1), poor.time.toFixed(1), poor.misses, poor.pounces);
     expect(poor.phase).toBe("done");
     expect(poor.time).toBeLessThan(120);
     expect(good.time).toBeLessThan(poor.time - 5);

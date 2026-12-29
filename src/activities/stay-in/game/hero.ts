@@ -88,12 +88,12 @@ export class Hero {
     if (isDone) {
       const wavePhase = time * 9,
         wave = Math.sin(wavePhase) * 0.3,
-        leftOut = 0.55 + wave,
-        rightOut = wave - 0.55;
-      this.way.set(leftOut, 1, 0.15);
-      pointArm(rig, "left", this.way, 0.2);
-      this.way.set(rightOut, 1, 0.15);
-      pointArm(rig, "right", this.way, 0.2);
+        up = 0.05 + wave * 0.5;
+      // 팔은 어깨 아래에서 옆·앞으로만 편다 — 머리 위로 들면 소매가 깨져 보인다
+      this.way.set(0.9, up, 0.55);
+      pointArm(rig, "left", this.way, 0.35);
+      this.way.set(-0.9, up, 0.55);
+      pointArm(rig, "right", this.way, 0.35);
     } else if (isCold) {
       // 벗겨졌다: 두 팔로 몸을 감싼다
       this.way.set(-0.35, -0.2, 0.6);

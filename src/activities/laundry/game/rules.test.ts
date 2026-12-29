@@ -39,8 +39,15 @@ describe("빨래 끝", () => {
     expect(round.dist).toBe(0);
   });
 
-  it("가만히 둔다 → 5분이 지나도 첫 탑의 러그를 못 넘는다", () => {
+  it("가만히 둔다 → 첫 탑은 엎지도 걷지도 않고 기다린다", () => {
     const { round, events } = play(() => 0, 600);
+    expect(round.trip).toBe(0);
+    expect(round.dist).toBe(0);
+    expect(events).toEqual([]);
+  });
+
+  it("한 번 밀고 손을 뗀다 → 엎기만 하고 첫 탑의 러그를 못 넘는다", () => {
+    const { round, events } = play((_, time) => (time < 0.2 ? 0.3 : 0), 600);
     expect(round.trip).toBe(0);
     expect(round.dist).toBeLessThan(RUG);
     expect(events.some((e) => e.type === "spill")).toBe(true);
@@ -81,7 +88,6 @@ describe("빨래 끝", () => {
     const good = play(steadyHand(0.1, 4), 240).round.time,
       fair = play(steadyHand(0.25, 1.8, 0.4), 240).round.time,
       poor = play(steadyHand(0.4, 1.3, 0.6), 240).round.time;
-    console.log("times", good.toFixed(1), fair.toFixed(1), poor.toFixed(1));
     expect(good).toBeLessThan(fair - 3);
     expect(fair).toBeLessThan(poor - 3);
   });
@@ -89,6 +95,7 @@ describe("빨래 끝", () => {
   it("엎는다 → 러그를 지났으면 러그에서, 아니면 처음에서 다시 든다", () => {
     const round = newRound();
     begin(round);
+    round.hasPushed = true;
     round.dist = RUG + 2;
     round.hasRug = true;
     round.lean = FALL;
@@ -112,6 +119,7 @@ describe("빨래 끝", () => {
   it("옷장에 닿는다 → 넣고 다음 탑을 처음부터 든다", () => {
     const round = newRound();
     begin(round);
+    round.hasPushed = true;
     round.dist = HALL - 0.01;
     round.lean = 0;
     const events: RoundEvent[] = [];

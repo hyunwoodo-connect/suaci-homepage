@@ -10,6 +10,8 @@ import { CLOSET } from "./stage";
 // 소품: 갠 빨래 탑, 길에 놓인 장난감, 다리에 몸을 비비러 오는 고양이
 
 /** 빨래 한 장의 크기(m)와 가장 높은 탑의 장 수 */
+/** 빨래 바구니의 크기(m) */
+const BASKET = { wide: 0.5, deep: 0.36, tall: 0.13 } as const;
 const SHEET = { wide: 0.4, thick: 0.06, deep: 0.3 } as const;
 const MOST = 8;
 const COLORS = [
@@ -37,10 +39,13 @@ interface Sheet {
 export class Tower {
   readonly root = new THREE.Group();
   private readonly sheets: Sheet[] = [];
+  private readonly basket: THREE.Mesh;
+  private readonly wicker = toyMaterial();
   private readonly base = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
   private count = 0;
   private lean = 0;
+  private yaw = 0;
 
   constructor() {
     const geometry = new RoundedBoxGeometry(SHEET.wide, SHEET.thick, SHEET.deep, 2, 0.022);
@@ -52,6 +57,26 @@ export class Tower {
       this.sheets.push({ mesh, speed, roll: 0 });
       this.root.add(mesh);
     }
+    this.basket = this.buildBasket();
+    this.root.add(this.basket);
+  }
+
+  // 빨래 바구니: 두 손은 양옆 손잡이를 쥔다(탑은 바구니 안에 서 있다)
+  private buildBasket(): THREE.Mesh {
+    const wide = BASKET.wide,
+      deep = BASKET.deep,
+      side = wide / 2,
+      front = deep / 2,
+      grip = side + 0.035;
+    return new Solid()
+      .box([wide, 0.03, deep], "#e9c08a", { at: [0, -0.015, 0] }, 0.012)
+      .box([wide, BASKET.tall, 0.03], "#f3d3a4", { at: [0, 0.05, front] }, 0.012)
+      .box([wide, BASKET.tall, 0.03], "#f3d3a4", { at: [0, 0.05, -front] }, 0.012)
+      .box([0.03, BASKET.tall, deep], "#f3d3a4", { at: [side, 0.05, 0] }, 0.012)
+      .box([0.03, BASKET.tall, deep], "#f3d3a4", { at: [-side, 0.05, 0] }, 0.012)
+      .box([0.07, 0.035, 0.16], "#d99a6c", { at: [grip, 0.09, 0] }, 0.015)
+      .box([0.07, 0.035, 0.16], "#d99a6c", { at: [-grip, 0.09, 0] }, 0.015)
+      .mesh(this.wicker);
   }
 
   /** 탑의 장 수를 정한다 */
@@ -67,6 +92,8 @@ export class Tower {
   carry(base: THREE.Vector3, lean: number, time: number, alarm: number) {
     this.base.copy(base);
     this.lean = lean;
+    this.basket.position.copy(base);
+    this.basket.rotation.z = -lean * 0.12;
     const last = this.count - 1,
       top = Math.max(1, last);
     for (let i = 0; i < this.count; i += 1) {
@@ -86,12 +113,18 @@ export class Tower {
 
   /** 손이 받칠 자리(side: 1 은 화면 오른쪽) */
   grip(side: number, out: THREE.Vector3): THREE.Vector3 {
-    const reach = side * (SHEET.wide / 2 + 0.01),
-      tip = Math.sin(this.lean) * 0.04,
-      x = this.base.x + reach,
-      y = this.base.y + 0.02 - side * tip,
-      z = this.base.z - 0.02;
+    const reach = side * (BASKET.wide / 2 + 0.04),
+      tip = Math.sin(this.lean) * 0.03,
+      x = this.base.x + Math.cos(this.yaw) * reach,
+      y = this.base.y + 0.1 - side * tip,
+      z = this.base.z - Math.sin(this.yaw) * reach;
     return out.set(x, y, z);
+  }
+
+  /** 바구니가 향하는 쪽(든 사람이 도는 만큼) */
+  face(yaw: number) {
+    this.yaw = yaw;
+    this.basket.rotation.y = yaw;
   }
 
   /** 엎었다: 기운 쪽으로 쏟아진다 */

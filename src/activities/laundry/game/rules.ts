@@ -94,6 +94,8 @@ export interface Round {
   tripSpills: number;
   /** 이번 탑에서 러그를 얻었는가 */
   hasRug: boolean;
+  /** 이 판에서 한 번이라도 밀어 봤는가 — 첫 탑은 밀어 보기 전에는 걷지도 기울지도 않는다 */
+  hasPushed: boolean;
   /** 신이 난 정도(0..1)와 지금 걸음(m/s) */
   zest: number;
   pace: number;
@@ -123,6 +125,7 @@ export function newRound(): Round {
     spills: 0,
     tripSpills: 0,
     hasRug: false,
+    hasPushed: false,
     zest: 0,
     pace: 0,
   };
@@ -133,6 +136,9 @@ export function stepRound(round: Round, dt: number, push: number): RoundEvent[] 
   const events: RoundEvent[] = [];
   if (round.phase === "ready" || round.phase === "done") return events;
   round.time += dt;
+  if (push !== 0) round.hasPushed = true;
+  // 첫 탑: 손가락을 옮겨 보기 전에는 기운 채 서서 기다린다(첫 10초에 엎지 않게)
+  if (round.trip === 0 && !round.hasPushed) return events;
   round.since += dt;
   if (round.phase === "walk") walk(round, dt, push, events);
   else if (round.phase === "spill") refold(round, events);

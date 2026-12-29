@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { pointArm, reachHand } from "@/lib/avatar/rig-arm";
+import { reachHand } from "@/lib/avatar/rig-arm";
 import type { Rig } from "@/lib/avatar/rig-body";
 import { followHand } from "@/lib/avatar/rig-hand";
 import { poseBone } from "@/lib/avatar/rig-pose";
@@ -15,7 +15,7 @@ import { FALL } from "./rules";
 // 탑이 기울면 엉덩이를 반대로 빼고 고개를 기울여 본다. 엎으면 두 팔을 들고 놀랐다가 허리를 숙여 다시 갠다
 
 /** 탑을 받치는 자리(아바타 기준 m — 높이·앞) */
-const HOLD = { y: 0.55, z: 0.36 } as const;
+const HOLD = { y: 0.56, z: 0.31 } as const;
 
 /** 이번 프레임 */
 export interface HeroFrame {
@@ -98,29 +98,22 @@ export class Hero {
       wavePhase = time * 9;
     const flail = Math.sin(flailPhase) * 0.25,
       wave = Math.sin(wavePhase) * 0.3;
-    if (isSpilt && since < 0.7) this.arms(rig, 0.9, flail);
-    else if (isDone) this.arms(rig, 1, wave);
-    else {
-      const left = tower.grip(1, this.spot);
-      reachHand(rig, "left", left);
-      const right = tower.grip(-1, this.spot);
-      reachHand(rig, "right", right);
-    }
+    // 두 손은 늘 바구니 손잡이를 쥔다 — 놀라거나 기뻐도 팔을 머리 위로 들지 않는다(소매가 깨져 보인다)
+    const lift = isSpilt && since < 0.7 ? flail * 0.12 : isDone ? Math.abs(wave) * 0.2 : 0;
+    const left = tower.grip(1, this.spot);
+    left.y += lift;
+    reachHand(rig, "left", left);
+    const right = tower.grip(-1, this.spot);
+    right.y += lift;
+    reachHand(rig, "right", right);
     followHand(rig);
+    const bag = rig.worn.hand;
+    if (bag) bag.visible = false;
   }
 
   /* ─── 내부 ─────────────────────────── */
 
   // 두 팔을 위로 든다(놀람·만세). wave: 좌우로 흔드는 정도
-  private arms(rig: Rig, high: number, wave: number) {
-    const leftOut = 0.55 + wave,
-      rightOut = wave - 0.55;
-    this.way.set(leftOut, high, 0.15);
-    pointArm(rig, "left", this.way, 0.2);
-    this.way.set(rightOut, high, 0.15);
-    pointArm(rig, "right", this.way, 0.2);
-  }
-
   private legs(rig: Rig, pace: number) {
     const reach = Math.min(1, pace) * 0.5,
       swing = Math.sin(this.stride) * reach,

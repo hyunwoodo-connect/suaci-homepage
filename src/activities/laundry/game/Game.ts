@@ -40,6 +40,7 @@ export class Game implements RunningGame {
   private stopped = false;
   /** 손: 누른 자리(px)와 지금 미는 정도. 키보드는 따로 센다 */
   private anchor: number | null = null;
+  private finger: number | null = null;
   private drag = 0;
   private keys = 0;
   private startedAt: number | null = null;
@@ -167,21 +168,25 @@ export class Game implements RunningGame {
   }
 
   private readonly onDown = (e: PointerEvent) => {
-    if (!isOnTop(this.canvas)) return;
+    // 첫 손가락만 센다(둘째 손가락이 닿아도 기준점이 바뀌지 않는다)
+    if (!isOnTop(this.canvas) || this.finger !== null) return;
+    this.finger = e.pointerId;
     this.anchor = e.clientX;
     this.drag = 0;
     this.touch();
   };
 
   private readonly onMove = (e: PointerEvent) => {
-    if (this.anchor === null) return;
+    if (this.anchor === null || e.pointerId !== this.finger) return;
     const moved = (e.clientX - this.anchor) / REACH;
     this.drag = THREE.MathUtils.clamp(moved, -1, 1);
     // 끝까지 민 뒤 더 가면 누른 자리가 따라온다 — 되돌릴 때 바로 먹게
     if (Math.abs(moved) > 1) this.anchor = e.clientX - Math.sign(moved) * REACH;
   };
 
-  private readonly onUp = () => {
+  private readonly onUp = (e: PointerEvent) => {
+    if (e.pointerId !== this.finger) return;
+    this.finger = null;
     this.anchor = null;
     this.drag = 0;
   };
@@ -292,6 +297,7 @@ export class Game implements RunningGame {
     hero.root.position.set(0, 0, dist);
     hero.root.updateMatrixWorld(true);
     hero.hold(this.base);
+    this.tower.face(hero.root.rotation.y);
     const tilt = Math.abs(lean) / FALL,
       over = (tilt - 0.6) / 0.4,
       alarm = Math.max(0, over);
