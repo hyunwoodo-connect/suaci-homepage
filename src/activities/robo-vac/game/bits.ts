@@ -303,7 +303,8 @@ export class Bits {
 
   private placeBall({ ball, ballAge, isBallOut, dt }: BitsFrame) {
     const fade = dt / BALL_OUT;
-    const faded = Math.min(1, this.ballOut + fade);
+    const next = this.ballOut + fade,
+      faded = Math.min(1, next);
     this.ballOut = isBallOut ? faded : 0;
     this.ball.visible = ball !== null && this.ballOut < 1;
     if (!ball) return;
