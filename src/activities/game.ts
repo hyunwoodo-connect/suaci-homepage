@@ -27,8 +27,9 @@ export interface GameHost {
   /**
    * 깼다(onRound 부터 걸린 시간). 한 번 더 해서 또 깨면 또 알린다.
    * 점수로 겨루는 게임은 score(0 이상의 정수)를 같이 싣는다 — 그러면 끝 화면과 랭킹이 초 대신 점수로 견준다(놀거리 규칙의 rank 가 score 여야 랭킹에 오른다)
+   * note 는 그 판에 있었던 일 한 줄("헛짚음 2번 · 양말 1짝") — 틀이 마지막 화면의 기록 아래에 그대로 적는다(다시 하고 싶게 만드는 아쉬움)
    */
-  onClear(result: { seconds: number; score?: number }): void;
+  onClear(result: { seconds: number; score?: number; note?: string }): void;
   /** 깬 뒤의 연출까지 다 보여 줬다 — 틀이 이때 랜덤박스를 얹는다 */
   onFinished(): void;
   /** 나가기를 눌렀다 — 어디로 나갈지는 틀이 정한다 */

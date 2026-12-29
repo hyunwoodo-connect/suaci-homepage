@@ -111,10 +111,10 @@ export default function GameShell({
             clearStanding();
             session.begin();
           },
-          onClear({ seconds, score }) {
+          onClear({ seconds, score, note }) {
             // 적기 전의 최고와 견준다 — 적고 나면 이번 기록이 곧 최고다
             const played = playedRecord(eventId, seconds, score);
-            setRecord(played);
+            setRecord({ ...played, note });
             const at = Date.now();
             recordClear({ eventId, activityId, at, seconds, score });
             const cleared = session.clear(seconds, score).then(keepOutcome);

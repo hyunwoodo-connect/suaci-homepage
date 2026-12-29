@@ -25,16 +25,30 @@ const LENS_REACH = 1.08,
   LENS_RIM = "rgba(24,14,12,.55)",
   LENS_RIM_END = "rgba(24,14,12,0)";
 
+/** 쿠션을 바른 자리: 고르게 편 얼굴이 비치는 정도와, 환해지는 정도 */
+const BASE_EVEN = 0.7,
+  BASE_LIFT = 0.3;
+/** 컨실러를 바른 자리: 같은 것 둘 */
+const COVER_EVEN = 0.8,
+  COVER_LIFT = 0.22;
+/** 결을 펼 때 얼굴을 이만큼 줄였다 늘린다(잡티가 뭉개질 만큼, 이목구비는 남을 만큼) */
+const SMOOTH_SHRINK = 7;
+
 /** 얼굴을 그리는 사람 */
 export class Painter {
   private readonly scratch = sheet(LAYER_W, LAYER_H);
   private readonly sparkles: readonly [Sheet, Sheet];
+  /** 결을 고르게 편 얼굴: 쿠션·컨실러를 바른 자리에 이것이 비친다(잡티와 그늘이 옅어진다) */
+  private readonly smooth = sheet(LAYER_W, LAYER_H);
+  private readonly backdrop: string;
 
   constructor(
     private readonly art: FaceArt,
     private readonly makeup: Makeup,
   ) {
     this.sparkles = [sparkleSheet(), sparkleSheet()];
+    smoothInto(this.smooth, art.face);
+    this.backdrop = topColor(art.face);
   }
 
   /** view 가 보는 자리를 ctx 의 (0, 0, width, height) 에 그린다. isBare 면 민낯만 */
@@ -55,13 +69,28 @@ export class Painter {
     const { layers, has } = this.makeup;
     const lay = (name: LayerName, mode: GlobalCompositeOperation, alpha: number) =>
       put(layers[name].canvas, mode, alpha);
+    // 보는 칸이 그림 밖으로 나가면(물러나 잡은 자리) 남는 칸은 그림 맨 윗줄의 색으로 채운다
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = this.backdrop;
+    ctx.fillRect(0, 0, width, height);
     put(this.art.face, "source-over", 1);
     if (!isBare) {
+      // 쿠션: 바른 자리의 결이 고르게 펴지고 톤이 한 단계 환해진다 — 색만 옅게 얹으면 발랐는지 모른다
       if (has.base) {
-        lay("base", "source-over", 0.28);
-        lay("base", "soft-light", 0.25);
+        const even = this.cut([[this.smooth.canvas, 1]], "base");
+        put(even, "source-over", BASE_EVEN);
+        lay("base", "source-over", 0.3);
+        lay("base", "soft-light", 0.3);
+        lay("base", "screen", BASE_LIFT);
       }
-      if (has.cover) lay("cover", "source-over", 0.72);
+      // 컨실러: 눈 밑 그늘이 펴지고 밝아진다
+      if (has.cover) {
+        const even = this.cut([[this.smooth.canvas, 1]], "cover");
+        put(even, "source-over", COVER_EVEN);
+        lay("cover", "source-over", 0.72);
+        lay("cover", "screen", COVER_LIFT);
+      }
       if (style.lens) {
         put(style.lens.canvas, "multiply", 0.7);
         put(style.lens.canvas, "source-over", 0.5);
@@ -212,6 +241,28 @@ export function studioLight(ctx: CanvasRenderingContext2D, width: number, height
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 그림 맨 윗줄을 한 점으로 줄여 얻은 색
+function topColor(face: CanvasImageSource): string {
+  const dot = sheet(1, 1);
+  dot.ctx.drawImage(face, 0, 0, LAYER_W, 4, 0, 0, 1, 1);
+  const [red, green, blue] = dot.ctx.getImageData(0, 0, 1, 1).data;
+  return `rgb(${red},${green},${blue})`;
+}
+
+// 얼굴을 작게 줄였다 다시 늘려 결을 편다(canvas 의 filter 는 사파리에 없다)
+function smoothInto(paper: Sheet, face: CanvasImageSource) {
+  const wide = LAYER_W / SMOOTH_SHRINK,
+    tall = LAYER_H / SMOOTH_SHRINK,
+    width = Math.round(wide),
+    height = Math.round(tall),
+    small = sheet(width, height);
+  small.ctx.imageSmoothingQuality = "high";
+  small.ctx.drawImage(face, 0, 0, small.canvas.width, small.canvas.height);
+  paper.ctx.imageSmoothingQuality = "high";
+  paper.ctx.drawImage(small.canvas, 0, 0, LAYER_W, LAYER_H);
+  small.canvas.width = 0;
+}
 
 // 반짝임 한 장: 흰 점을 흩뿌린다(두 장을 번갈아 밝혀 숨 쉬게 한다)
 function sparkleSheet(): Sheet {

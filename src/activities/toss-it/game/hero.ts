@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { ease } from "@/lib/avatar/motion";
 import type { Rig, SkinPoint } from "@/lib/avatar/rig-body";
 import { followHand, handSkinPoints, palmCenter } from "@/lib/avatar/rig-hand";
+import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -261,16 +262,14 @@ export class Hero {
     const side = faceDir * leftDir;
     const armSide = (wave - pose.armDown) * leftDir,
       armTwist = pose.armBack * side;
-    poseBone(rig, "RightArm", 0, armSide, armTwist);
     const elbowSide = pose.elbowUp * leftDir,
       elbowTwist = -pose.elbowFront * side;
-    poseBone(rig, "RightForeArm", 0, elbowSide, elbowTwist);
+    swingArm(rig, "right", 0, armSide, armTwist, 0, elbowSide, elbowTwist);
     const offSide = (pose.offDown + wave) * leftDir,
       offTwist = -pose.offBack * side;
-    poseBone(rig, "LeftArm", 0, offSide, offTwist);
     const offElbowSide = -pose.offElbowUp * leftDir,
       offElbowTwist = pose.offElbowFront * side;
-    poseBone(rig, "LeftForeArm", 0, offElbowSide, offElbowTwist);
+    swingArm(rig, "left", 0, offSide, offTwist, 0, offElbowSide, offElbowTwist);
     followHand(rig);
   }
 

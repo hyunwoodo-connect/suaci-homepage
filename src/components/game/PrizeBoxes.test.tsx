@@ -11,7 +11,7 @@ vi.mock("@/lib/avatar/bundle", () => ({
   avatarAssetUrl: () => null,
 }));
 
-import PrizeBoxes, { SHAKE_MS } from "./PrizeBoxes";
+import PrizeBoxes, { SETTLE_MS, SHAKE_MS } from "./PrizeBoxes";
 
 const ITEM: BoxPrize = { kind: "item", item: "board" };
 const BONUS: BoxPrize = { kind: "points", points: 5 };
@@ -45,6 +45,20 @@ afterEach(() => {
 });
 
 describe("PrizeBoxes", () => {
+  it("장면이 뜬 직후에 시작된 누름 → 버린다, 잠깐 뒤의 누름은 받는다", () => {
+    mount([ITEM]);
+    const box = screen.getByRole("button", { name: "랜덤박스 1 열기" });
+    fireEvent.pointerDown(box);
+    fireEvent.click(box);
+    const early = screen.queryByRole("button", { name: "다음" });
+    act(() => {
+      vi.advanceTimersByTime(SETTLE_MS);
+    });
+    fireEvent.pointerDown(box);
+    fireEvent.click(box);
+    expect([early, !!screen.getByRole("button", { name: "다음" })]).toEqual([null, true]);
+  });
+
   it("처음 → clear! 와 박스 수만큼의 박스", () => {
     mount([ITEM, BONUS]);
     expect([
@@ -118,6 +132,11 @@ describe("PrizeBoxes", () => {
     fireEvent.click(screen.getByRole("button", { name: "나가기" }));
     fireEvent.click(screen.getByRole("button", { name: "닫기" }));
     expect([on.onAgain, on.onLeave, on.onClose].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
+  });
+
+  it("게임이 그 판의 한 줄을 실었다 → 마지막 화면의 기록 아래에 그대로", () => {
+    mount([], {}, { kind: "seconds", value: 42.3, note: "박음 5번 · 양말 2짝" });
+    expect(!!screen.getByText("박음 5번 · 양말 2짝")).toBe(true);
   });
 
   it("처음 깬 판 → 걸린 시간을 크게, 첫 기록이라고", () => {

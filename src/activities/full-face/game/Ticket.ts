@@ -11,14 +11,15 @@ import type { ProductId } from "./products";
 /** 칸 하나에 보일 것 */
 export interface ChipState {
   step: Step;
-  /** 왼쪽·오른쪽이 찬 정도(0~1) */
+  /** 왼쪽·오른쪽 밑그림을 채운 정도(0~1). 체크가 뜬 뒤에도 같은 값이 이어서 찬다 — 가득이면 조각을 다 채운 것 */
   sides: readonly [number, number];
+  /** 발랐나 */
   isDone: boolean;
+  /** 바른 것에 붙는 별(0~3). 발랐는데 0 이면 삐뚤게 바른 것이다 */
+  stars: number;
   isPicked: boolean;
-  /** 고리는 찼는데 삐져나가서 아직인가 */
+  /** 삐뚤거나 밖에 많이 묻었나 — 칸이 붉어지고, 누르면 이것만 다시 바른다 */
   isOff: boolean;
-  /** 제자리 모양을 덮은 정도(0~1). 다 바른 뒤에는 고리가 이것으로 한 바퀴 더 찬다 */
-  depth: number;
 }
 
 /** 칸의 한 변(px) */
@@ -29,6 +30,10 @@ const RING = 20,
 const CENTER = CHIP / 2,
   TOP = CENTER - RING,
   BOTTOM = CENTER + RING;
+const BONUS_TEXT = "남기면 +10점";
+/** 칸 아래 딱지: 별, 또는 다시 바르라는 말 */
+const STAR = "★",
+  REDO_TEXT = "다시";
 const CREAM = "#FFF7EA",
   ALERT = "#A51D12";
 
@@ -39,7 +44,16 @@ export class Ticket {
   private readonly row: HTMLDivElement;
   private readonly rush: HTMLDivElement;
   private readonly rushFill: HTMLDivElement;
-  private chips: { id: ProductId; el: HTMLButtonElement; arcs: SVGPathElement[] }[] = [];
+  private readonly bonus: HTMLSpanElement;
+  private said = "";
+  private hintTimer = 0;
+  private chips: {
+    id: ProductId;
+    el: HTMLButtonElement;
+    arcs: SVGPathElement[];
+    mark: HTMLSpanElement;
+    badge?: HTMLSpanElement;
+  }[] = [];
 
   constructor(
     parent: HTMLElement,
@@ -100,12 +114,12 @@ export class Ticket {
       background: "rgba(255,255,255,.7)",
       overflow: "hidden",
     });
-    const bonus = add(this.rush, "span", {
+    this.bonus = add(this.rush, "span", {
       padding: "2px 8px",
       borderRadius: "999px",
       background: "rgba(255,255,255,.92)",
     });
-    bonus.textContent = "남기면 +10점";
+    this.bonus.textContent = BONUS_TEXT;
     this.rushFill = add(track, "div", {
       width: "100%",
       height: "100%",
@@ -121,6 +135,8 @@ export class Ticket {
 
   /** 손님의 말을 바꾼다. isNews 면 흔들어 알린다(사정이 바뀌었다) */
   say(text: string, isNews: boolean) {
+    window.clearTimeout(this.hintTimer);
+    this.said = text;
     this.bubble.textContent = text;
     if (!isNews || REDUCED_MOTION) return;
     const frames = [
@@ -132,6 +148,16 @@ export class Ticket {
     ];
     this.bubble.style.transformOrigin = "50% 0";
     this.bubble.animate(frames, { duration: 1000, easing: "ease-out" });
+  }
+
+  /** 잠깐 다른 말을 한다(막힌 손에게 길을 알려 줄 때). ms 뒤에 하던 말로 돌아간다 */
+  hint(text: string, ms: number) {
+    window.clearTimeout(this.hintTimer);
+    this.bubble.textContent = text;
+    this.hintTimer = window.setTimeout(() => (this.bubble.textContent = this.said), ms);
+    if (REDUCED_MOTION) return;
+    const frames = [{ scale: "1" }, { scale: "1.12" }, { scale: "1" }];
+    this.bubble.animate(frames, { duration: 360, iterations: 2, easing: "ease-in-out" });
   }
 
   /** 칸들을 지금 상태에 맞춘다 */
@@ -147,29 +173,75 @@ export class Ticket {
           length = capped * HALF_TURN;
         return `${length} ${HALF_TURN + 1}`;
       };
-      // 다 바른 칸은 고리가 '얼마나 꼼꼼히 덮었나'로 한 바퀴 더 찬다 — 조금 더 바를 이유가 보인다
-      const leftShare = state.isDone ? state.depth : state.sides[0],
-        rightShare = state.isDone ? state.depth : state.sides[1];
-      const leftDash = dash(leftShare),
-        rightDash = dash(rightShare);
+      const leftDash = dash(state.sides[0]),
+        rightDash = dash(state.sides[1]);
       left.setAttribute("stroke-dasharray", leftDash);
       right.setAttribute("stroke-dasharray", rightDash);
-      const calm = state.isDone ? LIME : INK,
+      // 초록 칸은 별이 붙은 것만: 삐뚤게 바른 것은 발랐어도 붉다
+      const isGood = state.isDone && state.stars > 0,
+        calm = isGood ? LIME : INK,
         stroke = state.isOff ? ALERT : calm;
       left.setAttribute("stroke", stroke);
       right.setAttribute("stroke", stroke);
-      chip.el.style.background = state.isDone ? INK : CREAM;
+      chip.el.style.background = isGood ? INK : CREAM;
+      const shown = isGood ? state.stars : 0,
+        note = state.isOff ? REDO_TEXT : STAR.repeat(shown);
+      chip.mark.textContent = note;
+      chip.mark.style.display = note ? "block" : "none";
+      chip.mark.style.background = state.isOff ? ALERT : INK;
+      chip.mark.style.color = state.isOff ? "#fff" : LIME;
       chip.el.style.transform = state.isPicked ? "translateY(-3px) scale(1.1)" : "none";
       chip.el.style.outline = state.isPicked ? `2px solid ${INK}` : "none";
-      const value = state.isDone ? "true" : "false";
+      const value = isGood ? "true" : "false";
       chip.el.setAttribute("aria-checked", value);
+      if (state.isDone || state.isOff || state.isPicked) chip.badge?.remove();
     });
   }
 
-  /** 막판에 남은 시간의 몫(1 → 0). null 이면 감춘다 */
+  /** 사정이 바뀌어 새로 들어온 칸에 딱지를 붙인다(집거나 다 바르면 떨어진다) */
+  markNew(id: ProductId) {
+    const chip = this.chips.find((each) => each.id === id);
+    if (!chip) return;
+    chip.badge?.remove();
+    const badge = add(chip.el, "span", {
+      position: "absolute",
+      left: "50%",
+      bottom: "-9px",
+      translate: "-50% 0",
+      padding: "1px 6px",
+      borderRadius: "999px",
+      background: INK,
+      color: LIME,
+      fontSize: "10px",
+      fontWeight: "800",
+      lineHeight: "1.3",
+      whiteSpace: "nowrap",
+      pointerEvents: "none",
+    });
+    badge.textContent = "새로";
+    chip.badge = badge;
+    if (REDUCED_MOTION) return;
+    const frames = [{ scale: "1" }, { scale: "1.25" }, { scale: "1" }];
+    badge.animate(frames, { duration: 700, iterations: 4, easing: "ease-in-out" });
+    chip.el.animate(frames, { duration: 700, iterations: 2, easing: "ease-in-out" });
+  }
+
+  /** 마감 직전의 몇 초: 띠가 붉어지고 남은 초를 센다. null 이면 평소대로 */
+  setTight(seconds: number | null) {
+    const isTight = seconds !== null,
+      text = isTight ? `${seconds}초!` : BONUS_TEXT;
+    this.rushFill.style.background = isTight ? ALERT : INK;
+    this.bonus.style.color = isTight ? ALERT : INK;
+    if (this.bonus.textContent === text) return;
+    this.bonus.textContent = text;
+    if (!isTight || REDUCED_MOTION) return;
+    const frames = [{ scale: "1.35" }, { scale: "1" }];
+    this.bonus.animate(frames, { duration: 260, easing: "ease-out" });
+  }
+
+  /** 마감까지 남은 시간의 몫(1 → 0). null 이면 감춘다 */
   setRush(left: number | null) {
-    const isRunning = left !== null && left > 0;
-    this.rush.style.opacity = isRunning ? "1" : "0";
+    this.rush.style.opacity = left === null ? "0" : "1";
     if (left !== null) this.rushFill.style.transform = `scaleX(${left})`;
   }
 
@@ -194,6 +266,7 @@ export class Ticket {
 
   /** 치운다 */
   dispose() {
+    window.clearTimeout(this.hintTimer);
     this.root.remove();
   }
 
@@ -230,7 +303,22 @@ export class Ticket {
         `<svg viewBox="0 0 ${CHIP} ${CHIP}" width="${CHIP}" height="${CHIP}" style="position:absolute;inset:0;pointer-events:none">${arc(0)}${arc(1)}</svg>${dot}`;
       el.addEventListener("click", () => this.onPick(product));
       const arcs = [...el.querySelectorAll("path")];
-      return { id: product, el, arcs };
+      const mark = add(el, "span", {
+        display: "none",
+        position: "absolute",
+        left: "50%",
+        bottom: "-9px",
+        translate: "-50% 0",
+        padding: "1px 5px",
+        borderRadius: "999px",
+        fontSize: "9px",
+        fontWeight: "800",
+        lineHeight: "1.3",
+        letterSpacing: "-1px",
+        whiteSpace: "nowrap",
+        pointerEvents: "none",
+      });
+      return { id: product, el, arcs, mark };
     });
   }
 }
