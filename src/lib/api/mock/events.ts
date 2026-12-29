@@ -236,6 +236,17 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "unbox01",
+    slug: "unbox",
+    activityId: "unbox",
+    card: { title: "택배 왔다", summary: "문 앞에 쌓인 상자, 테이프 쭉 긋기.", order: 23 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "테이프를 따라 그어 상자를 뜯어요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {
