@@ -22,6 +22,8 @@ const INK = "#0b5c35",
  * 옷장 판이 오르내리는 움직임. 닫힐 때는 다 내려간 뒤에 숨긴다 — 화면 밖에 내려가 있어도 판의 그림자가 화면 맨 아래에 비치기 때문이다
  * (열릴 때는 바로 보여야 올라오는 것이 보인다)
  */
+/** 탭 줄 오른쪽 끝을 흐리는 가림 */
+const TAB_FADE = "linear-gradient(90deg,#000 0,#000 calc(100% - 36px),transparent 100%)";
 const SHEET_OPENING = "transform .25s",
   SHEET_CLOSING = "transform .25s, visibility 0s linear .25s";
 
@@ -91,17 +93,18 @@ export class Closet {
       touchAction: "none",
     });
     const undo = roundButton(labels.undo, "↶");
+    // 왼쪽 위는 여는 쪽의 나가기 자리다 — 되돌리기(↶)가 거기 있으면 뒤로 가기로 읽힌다
     Object.assign(undo.style, {
       position: "absolute",
       top: "calc(14px + env(safe-area-inset-top))",
-      left: "14px",
+      right: "calc(68px + env(safe-area-inset-right))",
     });
     undo.addEventListener("click", () => on.onUndo());
     const shuffle = roundButton(labels.shuffle, "⚄");
     Object.assign(shuffle.style, {
       position: "absolute",
       top: "calc(14px + env(safe-area-inset-top))",
-      right: "14px",
+      right: "calc(14px + env(safe-area-inset-right))",
     });
     shuffle.addEventListener("click", () => on.onShuffle());
     this.tip = document.createElement("div");
@@ -110,13 +113,12 @@ export class Closet {
     this.tip.setAttribute("aria-live", "polite");
     Object.assign(this.tip.style, {
       position: "absolute",
-      left: "0",
-      right: "0",
+      // 나가기(왼쪽 위)와 오른쪽 단추들 사이 — 가운데에 두면 아바타 머리나 소리 단추와 겹친다
+      left: "calc(60px + env(safe-area-inset-left))",
       top: "calc(28px + env(safe-area-inset-top))",
-      textAlign: "center",
       fontSize: "13px",
       fontFamily: FONT,
-      color: "rgba(43,46,45,.6)",
+      color: INK,
       pointerEvents: "none",
       transition: "opacity .4s",
     });
@@ -142,44 +144,53 @@ export class Closet {
     // 닫혀 있는 판은 화면 밖에 있을 뿐 문서에는 남는다 — 키보드 초점과 화면 읽기가 닿지 않게 한다
     this.sheet.inert = true;
     const row = document.createElement("div");
-    Object.assign(row.style, {
-      display: "flex",
-      gap: "6px",
-      alignItems: "center",
-      marginBottom: "8px",
-    });
+    Object.assign(row.style, { marginBottom: "8px" });
     const tabRow = document.createElement("div");
     Object.assign(tabRow.style, {
       display: "flex",
       gap: "6px",
       overflowX: "auto",
-      flex: "1",
-      minWidth: "0",
       scrollbarWidth: "none",
+      // 탭이 화면보다 길면 오른쪽 끝이 흐려져 더 있다는 것이 보인다
+      margin: "0 -14px",
+      padding: "0 14px",
+      maskImage: TAB_FADE,
+      webkitMaskImage: TAB_FADE,
     });
     for (const t of LOOK_TABS) {
       const b = pill(labels.tabs[t]);
       b.addEventListener("click", () => {
         this.tab = t;
         this.redraw();
+        b.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
       });
       this.tabs.set(t, b);
       tabRow.append(b);
     }
     const done = pill(labels.done);
-    Object.assign(done.style, { background: INK, color: PAPER, fontWeight: "500" });
+    // 완성은 탭 줄에 끼우지 않는다(탭을 덮었다) — 맨 아래 엄지 자리에 넓게
+    Object.assign(done.style, {
+      background: INK,
+      color: PAPER,
+      fontWeight: "500",
+      fontSize: "15px",
+      width: "100%",
+      minHeight: "48px",
+      marginTop: "10px",
+    });
     done.addEventListener("click", () => on.onDone());
-    row.append(tabRow, done);
+    row.append(tabRow);
     this.grid = document.createElement("div");
     Object.assign(this.grid.style, {
       display: "grid",
       gridTemplateColumns: "repeat(auto-fill,minmax(62px,1fr))",
       gap: "10px",
-      maxHeight: "158px",
+      // 두 줄 반 — 셋째 줄이 반쯤 보여 더 있다는 것이 읽힌다
+      maxHeight: "min(190px, 30vh)",
       overflowY: "auto",
       padding: "4px 3px 6px",
     });
-    this.sheet.append(row, this.grid);
+    this.sheet.append(row, this.grid, done);
     if (this.wearButton) parent.append(this.wearButton);
     parent.append(this.stage, this.sheet);
   }
