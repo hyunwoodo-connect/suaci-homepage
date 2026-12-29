@@ -1,7 +1,7 @@
 import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { TallyHud } from "@/lib/game-kit/tally-hud";
-import { INK, LIME } from "@/lib/game-kit/theme";
+import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { BOWLS } from "./rules";
 
@@ -15,6 +15,8 @@ const HAND_ICON = `<svg viewBox="0 0 64 72" width="54" height="60" aria-hidden="
 const GOAL_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" fill="${LIME}" stroke="${LIME}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M9 7c0-1.5 1.5-1.5 1.5-3M14 7c0-1.5 1.5-1.5 1.5-3" fill="none"/></svg>`;
 /** 이보다 낮은 화면(눕힌 전화)은 아래 표시를 구석으로 옮긴다(px) */
 const LOW_SCREEN = 480;
+/** 이보다 낮은 세운 화면은 손 그림을 줄인다(px) */
+const SHORT_SCREEN = 700;
 
 /** 화면 표시 */
 export class Hud extends TallyHud {
@@ -24,6 +26,7 @@ export class Hud extends TallyHud {
   private readonly guide: HTMLElement;
   private readonly hand: HTMLElement;
   private readonly ring: HTMLElement;
+  private readonly word: HTMLElement;
   private isPressed: boolean | null = null;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
@@ -35,19 +38,18 @@ export class Hud extends TallyHud {
     // 세운 화면: 한마디를 시계 판 바로 아래로 올려 붙인다 — 큰 머리 장식을 덮지 않는다
     else if (bubble instanceof HTMLElement)
       bubble.style.top = "calc(env(safe-area-inset-top) + 62px)";
-    // 진행 막대: 그릇 그림 + 막대. 눕힌 화면에서는 오른쪽 아래 구석에 둔다
+    // 진행 막대: 그릇 그림 + 막대. 세운 화면에서는 맨 아래 띠에 둔다 — 밥상에 놓인 완성 그릇을 덮지 않는다.
+    // 눕힌 화면에서는 오른쪽 아래 구석에 둔다
     this.goal = add(this.frame.root, "div", {
       position: "absolute",
       left: isLow ? "auto" : "50%",
       right: isLow ? "calc(env(safe-area-inset-right) + 24px)" : "auto",
-      top: isLow ? "auto" : "80.5%",
-      bottom: isLow ? "14px" : "auto",
+      bottom: isLow ? "14px" : "calc(env(safe-area-inset-bottom) + 10px)",
       marginLeft: isLow ? "0" : "-106px",
-      marginTop: isLow ? "0" : "-9px",
       display: "flex",
       alignItems: "center",
       gap: "6px",
-      transition: "transform .18s",
+      transition: REDUCED_MOTION ? "none" : "transform .18s",
     });
     const badge = add(this.goal, "div", {
       width: "30px",
@@ -76,16 +78,19 @@ export class Hud extends TallyHud {
       transformOrigin: "left center",
       transform: "scaleX(0)",
     });
-    // 손 그림은 화면 아래, 엄지가 닿는 자리에 둔다 — "여기를 누른다"가 그대로 읽히고 냄비·불·아바타를 가리지 않는다
+    // 손 그림은 화면 아래 빈 곳 가운데(조작 안내 바로 위)에 둔다 — 진행 막대와 떨어져 있고 냄비·불·다이얼·아바타를 가리지 않는다.
+    // 낮은 세운 화면에서는 조금 줄여 다이얼에 닿지 않게 한다
+    const isShort = window.innerHeight < SHORT_SCREEN;
     this.guide = add(this.frame.root, "div", {
       position: "absolute",
-      right: isLow ? "calc(env(safe-area-inset-right) + 250px)" : "18px",
-      bottom: isLow ? "22px" : "calc(env(safe-area-inset-bottom) + 15%)",
+      left: isLow ? "auto" : "50%",
+      marginLeft: isLow ? "0" : "-27px",
+      right: isLow ? "calc(env(safe-area-inset-right) + 250px)" : "auto",
+      bottom: isLow ? "22px" : "calc(env(safe-area-inset-bottom) + 93px)",
       display: "none",
-      flexDirection: "column",
-      alignItems: "center",
-      gap: "6px",
       pointerEvents: "none",
+      transform: isShort && !isLow ? "scale(.8)" : "none",
+      transformOrigin: "center bottom",
     });
     const press = add(this.guide, "div", { position: "relative", width: "54px", height: "60px" });
     this.ring = add(press, "div", {
@@ -105,6 +110,20 @@ export class Hud extends TallyHud {
       transition: "transform .16s",
     });
     this.hand.innerHTML = HAND_ICON;
+    // 손 옆의 한 글자: 누르면 "꾹", 떼면 "뗌" — 불과 냄비의 띠가 같은 박자로 커졌다 작아진다
+    this.word = add(press, "div", {
+      position: "absolute",
+      left: "60px",
+      top: "12px",
+      padding: "5px 11px",
+      borderRadius: "999px",
+      background: INK,
+      color: LIME,
+      fontSize: "16px",
+      fontWeight: "700",
+      whiteSpace: "nowrap",
+      display: isLow ? "none" : "block",
+    });
     this.setBowl(0);
   }
 
@@ -123,6 +142,7 @@ export class Hud extends TallyHud {
     if (isPressed === this.isPressed) return;
     this.isPressed = isPressed;
     this.hand.style.transform = isPressed ? "translateY(-5px) scale(.94)" : "translateY(3px)";
+    this.word.textContent = isPressed ? "꾹" : "뗌";
     style(this.ring, {
       transform: isPressed ? "scale(1)" : "scale(1.5)",
       opacity: isPressed ? "1" : "0",
