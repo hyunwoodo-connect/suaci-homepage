@@ -16,8 +16,8 @@ import { fetchCast } from "@/lib/game-kit/fetch";
 
 /** 자세: 서서 팔 내림 · 두 손으로 가로 막대 · 한 손으로 세로 막대(팔꿈치 90도) · 두 팔 벌림 · 쥔 채 앞뒤로 흔드는 중간 */
 export type LabPose = "stand" | "bar" | "ladle" | "spread" | "swing";
-/** 보는 쪽: 정면 · 옆 · 뒤 3/4 */
-export type LabView = "front" | "side" | "back";
+/** 보는 쪽: 정면 · 옆 · 뒤 3/4 · 오른팔 쪽에서 본 옆과 뒤(sideR·backR) · 머리카락 밑에서 올려다본 옆(low·lowR) */
+export type LabView = "front" | "side" | "back" | "sideR" | "backR" | "low" | "lowR";
 /** 확대할 곳: 온몸 · 손 · 팔꿈치 */
 export type LabFocus = "body" | "handL" | "handR" | "elbowL" | "elbowR";
 
@@ -47,6 +47,10 @@ const VIEW_WAY: Record<LabView, THREE.Vector3> = {
   front: new THREE.Vector3(0.12, 0.1, 1).normalize(),
   side: new THREE.Vector3(1, 0.1, 0.15).normalize(),
   back: new THREE.Vector3(0.7, 0.2, -0.75).normalize(),
+  sideR: new THREE.Vector3(-1, 0.1, 0.15).normalize(),
+  backR: new THREE.Vector3(-0.7, 0.2, -0.75).normalize(),
+  low: new THREE.Vector3(1, -0.7, 0.3).normalize(),
+  lowR: new THREE.Vector3(-1, -0.7, 0.3).normalize(),
 };
 /** 확대한 칸이 담는 높이(m) — 온몸(1.8)의 여섯 배쯤 */
 const CLOSE_TALL = 0.42,
