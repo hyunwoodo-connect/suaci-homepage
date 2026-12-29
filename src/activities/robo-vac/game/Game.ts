@@ -293,7 +293,8 @@ export class Game {
     this.hud.hush();
     this.homing = new Homing(this.run.layout.room, this.run.at);
     this.phase = "home";
-    this.host.onClear({ seconds: this.record });
+    const note = recapLine(this.run);
+    this.host.onClear({ seconds: this.record, note });
   }
 
   private goHome(dt: number) {

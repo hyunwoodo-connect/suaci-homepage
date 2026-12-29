@@ -115,7 +115,10 @@ export class Closet {
       position: "absolute",
       // 나가기(왼쪽 위)와 오른쪽 단추들 사이 — 가운데에 두면 아바타 머리나 소리 단추와 겹친다
       left: "calc(60px + env(safe-area-inset-left))",
-      top: "calc(28px + env(safe-area-inset-top))",
+      // 긴 안내(잠긴 옷을 어디서 받는지)가 오른쪽 단추들 밑으로 들어가지 않게 줄을 바꾼다
+      right: "calc(174px + env(safe-area-inset-right))",
+      top: "calc(22px + env(safe-area-inset-top))",
+      lineHeight: "1.35",
       fontSize: "13px",
       fontFamily: FONT,
       color: INK,
