@@ -5,9 +5,10 @@ import { recordLine, recordText } from "@/lib/game-labels";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
 import { isForButton, isOnTop } from "@/lib/game-kit/input";
+import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-import { BUNDLE, MODELS } from "./assets";
+import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Closet } from "./closet";
 import { Hero, slideShare } from "./hero";
 import { Hud } from "./hud";
@@ -25,7 +26,7 @@ const MAX_STEP = 0.05;
 /** 손가락을 이만큼 옮기면 끝까지 민 것이다(px) */
 const REACH = 64;
 /** 깬 뒤: 바구니를 내려놓고 뛰는 것을 보여 주는 시간, 끝 화면을 보여 주는 시간, 옷장 문이 닫히는 때(초) */
-const CHEER = 2.1,
+const CHEER = 3.4,
   ENDING = 1.6,
   DOOR = [1, 1.7] as const;
 
@@ -57,6 +58,8 @@ export class Game implements RunningGame {
   private stumbleSide = 0;
   private pan = 0;
   /** 바구니에 담긴 탑(장면이 바뀌는 막이 덮이기 전에는 판의 탑과 다르다) */
+  private readonly sounds = new Sounds(SOUNDS);
+  private isDoorShut = false;
   private laid = 0;
   private cheer = 0;
   private isEndingShown = false;
@@ -70,9 +73,9 @@ export class Game implements RunningGame {
     this.stage = new Stage(canvas);
     this.stage.scene.add(this.tower.root, this.things.root, this.closet.root);
     const parent = canvas.parentElement ?? document.body;
-    this.hud = new Hud(parent, false, {
+    this.hud = new Hud(parent, this.sounds.isMuted, {
       onLeave: () => host.onLeave(),
-      onMute: () => {},
+      onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
     this.hud.frame.setClock(0);
     canvas.addEventListener("pointerdown", this.onDown);
@@ -142,6 +145,7 @@ export class Game implements RunningGame {
     window.removeEventListener("pointercancel", this.onUp);
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("keyup", this.onKey);
+    this.sounds.dispose();
     this.hud.frame.dispose();
     this.tower.dispose();
     this.things.dispose();
@@ -165,6 +169,7 @@ export class Game implements RunningGame {
   private resetScene() {
     this.pan = 0;
     this.cheer = 0;
+    this.isDoorShut = false;
     this.stumble = 0;
     this.isEndingShown = false;
     this.isFinished = false;
@@ -277,24 +282,32 @@ export class Game implements RunningGame {
       this.things.hit(event, round.dist);
       const cry = event.kind === "cat" ? "야옹이 비켜!" : "앗, 오리!";
       hud.shout(cry, 800);
+      const voice = event.kind === "cat" ? "meow" : "oops";
+      this.sounds.play(voice, this.pitch());
     }
     if (event.type === "dodge") {
       this.things.hit(event, round.dist, true);
       const soft = event.kind === "cat" ? "살금살금…" : "오리 조심",
         hush = event.isQuick ? "휙! 칼각 통과" : soft;
       hud.shout(hush, 700);
+      const swish = event.isQuick ? 1.25 : 0.85;
+      this.sounds.play("whoosh", swish);
     }
     if (event.type === "rug") {
       this.stage.rugGlow.material.opacity = 1;
       hud.shout("러그까지 왔다", 900);
+      this.sounds.play("chime", this.pitch());
     }
     if (event.type === "spill") {
       this.tower.scatter(round.lean);
       hud.shout("아…", 1500);
+      this.sounds.play("spill", this.pitch());
     }
     if (event.type === "arrive") {
       const cheer = event.isClean ? "칼각 그대로!" : "넣었다!";
       hud.shout(cheer, 900);
+      const tone = 0.9 + event.trip * 0.06;
+      this.sounds.play("shelf", tone);
     }
     if (event.type === "next")
       hud.cut(() => {
@@ -322,6 +335,7 @@ export class Game implements RunningGame {
       note = spills === 0 ? "한 번도 안 엎었다" : `엎은 것 ${spills}번`;
     this.host.onClear({ seconds, note });
     this.ending = { note, title: recordText(seconds), extra: recordLine(seconds, before) ?? "" };
+    this.sounds.play("win");
   }
 
   private draw(dt: number) {
@@ -363,8 +377,7 @@ export class Game implements RunningGame {
       zest,
       shelfY,
     });
-    if (hero.isHolding) tower.hang(hero.left, hero.right);
-    else tower.settle(dt);
+    tower.hang(hero.left, hero.right);
     const tilt = Math.abs(lean) / FALL,
       over = (tilt - 0.6) / 0.4,
       alarm = Math.max(0, over);
@@ -379,6 +392,12 @@ export class Game implements RunningGame {
     const shut = THREE.MathUtils.smoothstep(this.cheer, DOOR[0], DOOR[1]);
     const open = 1 - shut;
     this.closet.swing(open);
+    if (shut >= 1 && !this.isDoorShut) {
+      this.isDoorShut = true;
+      this.sounds.play("door");
+    }
+    // 다 넣은 뒤에는 길의 장난감을 치운다(쉬는 장면에서 다리 사이로 비치지 않게)
+    this.things.root.visible = phase !== "done";
     this.things.update(dt, round.time);
     const jolt = REDUCED_MOTION ? 0 : this.stumble * this.stumbleSide * 0.05;
     stage.follow(dist, jolt, this.pan);
@@ -386,7 +405,12 @@ export class Game implements RunningGame {
     if (phase === "done") this.end(dt);
   }
 
-  // 깬 뒤: 만세 → 끝 화면 → 틀에 넘긴다
+  // 같은 소리가 이어져도 지루하지 않게 음높이를 조금씩 바꾼다
+  private pitch(): number {
+    return 0.92 + Math.random() * 0.2;
+  }
+
+  // 깬 뒤: 폴짝 → 털썩 앉아 쉼 → 끝 화면 → 틀에 넘긴다
   private end(dt: number) {
     this.cheer += dt;
     if (!this.isEndingShown && this.cheer > CHEER && this.ending) {

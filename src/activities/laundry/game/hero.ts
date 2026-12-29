@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 import type { ArmSide } from "@/lib/avatar/rig-arm";
-import { reachHand, shoulderAt } from "@/lib/avatar/rig-arm";
+import { reachHand } from "@/lib/avatar/rig-arm";
 import type { Rig } from "@/lib/avatar/rig-body";
 import { fistCenter, gripHand } from "@/lib/avatar/rig-grip";
 import { followHand } from "@/lib/avatar/rig-hand";
@@ -28,11 +28,11 @@ const LIFT = [0.2, 0.4] as const,
   SLIDE = [0.42, 0.74] as const,
   LOWER = [0.78, 0.97] as const;
 /** 다 넣은 뒤(초): 바구니를 내려놓는 때, 카메라 쪽으로 돌아서는 때, 뛰기 시작하는 때 */
-const RELEASE = 0.55,
-  TURN_BACK = 0.75,
-  HOP = 1.1;
+const TURN_BACK = 0.75,
+  HOP = 1.1,
+  REST = 1.95;
 /** 주저앉을 때: 두 다리를 앞으로 뻗는 각과 옆으로 벌리는 각(rad), 바구니를 무릎 위로 드는 높이(m) */
-const SIT = { thigh: 1.35, apart: 0.3, lap: 0.14 } as const;
+const SIT = { thigh: 1.35, apart: 0.3, lap: -0.05, reach: 0.14 } as const;
 const SIDES: readonly ArmSide[] = ["left", "right"];
 
 /** 이번 프레임 */
@@ -71,8 +71,6 @@ export class Hero {
   /** 두 주먹의 가운데(세계 자리) — 바구니가 여기에 걸린다 */
   readonly left = new THREE.Vector3();
   readonly right = new THREE.Vector3();
-  /** 바구니를 쥐고 있는가(다 넣은 뒤에는 내려놓는다) */
-  isHolding = true;
   private readonly tilt: THREE.Group;
   private readonly want = new THREE.Vector3();
   private readonly aim = new THREE.Vector3();
@@ -100,8 +98,8 @@ export class Hero {
       isDone = phase === "done";
     // 옷장 앞에서는 옷장 쪽으로 돌아 한 걸음 다가선다. 다 넣고 바구니를 내려놓으면 카메라 쪽으로 돌아서며 바구니에서 한 발 물러선다
     const isAtCloset = isStowing || (isDone && since < TURN_BACK),
-      facing = isAtCloset ? FACE : isDone ? 0.35 : 0,
-      close = isAtCloset ? STEP : isDone ? STEP - 0.17 : 0,
+      facing = isAtCloset ? FACE : 0,
+      close = isAtCloset ? STEP : isDone ? STEP * 0.35 : 0,
       fast = dt * 8,
       quick = Math.min(1, fast);
     this.turn += (facing - this.turn) * quick;
@@ -109,13 +107,12 @@ export class Hero {
     // 엎으면 다시 갤 때까지 주저앉는다. 다 넣으면 허리를 숙여 바구니를 내려놓는다
     const rise = REFOLD - 0.35,
       slump = ramp(since, 0.2, 0.65) - ramp(since, rise, REFOLD),
-      setDown = ramp(since, 0, 0.4) - ramp(since, RELEASE, TURN_BACK),
-      sit = isSpilt ? slump : 0,
-      stoop = isDone ? setDown : 0;
+      rest = ramp(since, REST, REST + 0.45),
+      sit = isSpilt ? slump : isDone ? rest : 0;
     const hopPhase = (since - HOP) * 7.5,
       bounce = Math.sin(hopPhase),
       spring = Math.abs(bounce),
-      isHopping = isDone && since > HOP,
+      isHopping = isDone && since > HOP && since < REST,
       hop = isHopping ? spring * 0.11 : 0;
     const step = Math.sin(this.stride),
       brisk = Math.min(1, pace),
@@ -136,23 +133,22 @@ export class Hero {
     this.tilt.position.y = BODY_CENTER + bob + hop - drop;
     this.tilt.rotation.z = -heavy * 0.14 - trip * 0.1 + shake;
     const sway = -tip * 0.1 + trip * 0.22,
-      bow = sit * 0.22,
-      bend = bow + stoop * 0.6,
+      bow = sit * 0.06,
+      bend = bow,
       crouch = -0.06 - zest * 0.05 - bow;
     poseBone(rig, "Hips", crouch, sway);
     const waist = sway * 0.5 - heavy * 0.12;
     poseBone(rig, "Spine01", -bend, waist);
     poseBone(rig, "neck", 0, 0);
     const peek = tip * 0.3,
-      nod = 0.08 + sit * 0.3;
+      nod = 0.08 + sit * 0.04;
     poseBone(rig, "Head", nod, peek);
     this.legs(rig, pace, sit);
     this.root.updateMatrixWorld(true);
-    this.isHolding = !(isDone && since > RELEASE);
-    const lower = drop - sit * SIT.lap + stoop * 0.3,
-      flap = isHopping ? spring : 0;
-    if (this.isHolding) this.grip(rig, frame, lower);
-    else this.letGo(rig, flap);
+    // 주저앉으면 바구니를 무릎 앞 낮은 데로 내민다(더미가 얼굴을 가리지 않게)
+    const lower = drop - sit * SIT.lap,
+      forth = sit * SIT.reach;
+    this.grip(rig, frame, lower, forth);
     followHand(rig);
     const bag = rig.worn.hand;
     if (bag) bag.visible = false;
@@ -161,7 +157,7 @@ export class Hero {
   /* ─── 내부 ─────────────────────────── */
 
   // 두 주먹으로 손잡이를 쥔다: 주먹이 갈 자리를 정하고, 팔을 풀고, 주먹이 실제로 간 자리를 읽어 둔다(바구니가 거기에 걸린다)
-  private grip(rig: Rig, frame: HeroFrame, lower: number) {
+  private grip(rig: Rig, frame: HeroFrame, lower: number, forth: number) {
     const { lean, phase, since, shelfY } = frame;
     const progress = phase === "stow" ? since / STOW : 0,
       raise = ramp(progress, LIFT[0], LIFT[1]) - ramp(progress, LOWER[0], LOWER[1]),
@@ -171,9 +167,7 @@ export class Hero {
       roll = phase === "walk" ? -lean * 0.16 : 0,
       tipped = Math.sin(roll) * GRIP,
       shift = phase === "walk" ? lean * 0.05 : 0,
-      // 내려놓을 때는 바구니를 발에서 조금 더 멀리 둔다
-      away = phase === "done" ? ramp(since, 0, 0.4) * 0.06 : 0,
-      z = HOLD.z + away;
+      z = HOLD.z + forth;
     for (const side of SIDES) {
       const sign = side === "left" ? 1 : -1,
         out = side === "left" ? this.left : this.right,
@@ -191,20 +185,6 @@ export class Hero {
       }
       reachHand(rig, side, this.aim);
       fistCenter(rig, side, out);
-    }
-  }
-
-  // 손을 펴고 팔을 내린다. spring: 뛰는 정도(0..1) — 뛸 때는 두 팔이 옆으로 조금 벌어진다(어깨 위로는 안 올라간다)
-  private letGo(rig: Rig, spring: number) {
-    for (const side of SIDES) {
-      const sign = side === "left" ? 1 : -1,
-        wide = sign * (0.12 + spring * 0.3),
-        down = -1 + spring * 0.35;
-      gripHand(rig, side, 0);
-      shoulderAt(rig, side, this.aim);
-      this.want.set(wide, down, 0.08).applyQuaternion(this.root.quaternion);
-      this.aim.add(this.want);
-      reachHand(rig, side, this.aim);
     }
   }
 
