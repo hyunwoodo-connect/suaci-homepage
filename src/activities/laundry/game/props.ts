@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
+import { toyCat } from "@/lib/game-kit/critters";
 import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 
 import type { Bump } from "./rules";
@@ -191,7 +192,7 @@ export class Things {
   constructor() {
     for (let i = 0; i < 2; i += 1) {
       const toy = { root: this.duck(), bump: null, hit: -1 },
-        cat = { root: this.cat(), bump: null, hit: -1 };
+        cat = { root: toyCat(this.material), bump: null, hit: -1 };
       this.toys.push(toy);
       this.cats.push(cat);
       this.root.add(toy.root, cat.root);
@@ -283,26 +284,6 @@ export class Things {
       .box([0.05, 0.02, 0.06], "#ff7a3d", { at: [0, 0.19, 0.14] }, 0.008)
       .ball(0.012, "#3a2a20", { at: [0.03, 0.22, 0.11] })
       .ball(0.012, "#3a2a20", { at: [-0.03, 0.22, 0.11] })
-      .mesh(this.material);
-  }
-
-  private cat(): THREE.Object3D {
-    const cone = new THREE.ConeGeometry(0.035, 0.07, 8),
-      other = cone.clone();
-    return new Solid()
-      .ball(0.12, "#5b5560", { at: [0, 0.16, 0], size: [0.9, 0.85, 1.5] })
-      .ball(0.1, "#5b5560", { at: [0, 0.3, 0.17] })
-      .add(cone, "#5b5560", { at: [0.055, 0.4, 0.17] })
-      .add(other, "#5b5560", { at: [-0.055, 0.4, 0.17] })
-      .ball(0.045, "#ffffff", { at: [0, 0.27, 0.25], size: [1.2, 0.8, 0.8] })
-      .ball(0.014, "#ffd23f", { at: [0.04, 0.32, 0.255] })
-      .ball(0.014, "#ffd23f", { at: [-0.04, 0.32, 0.255] })
-      .ball(0.012, "#ff8fa3", { at: [0, 0.29, 0.285] })
-      .tube(0.018, 0.022, 0.26, "#5b5560", { at: [0, 0.3, -0.2], turn: [-0.5, 0, 0] })
-      .tube(0.028, 0.028, 0.12, "#ffffff", { at: [0.06, 0.06, 0.1] })
-      .tube(0.028, 0.028, 0.12, "#ffffff", { at: [-0.06, 0.06, 0.1] })
-      .tube(0.028, 0.028, 0.12, "#ffffff", { at: [0.06, 0.06, -0.1] })
-      .tube(0.028, 0.028, 0.12, "#ffffff", { at: [-0.06, 0.06, -0.1] })
       .mesh(this.material);
   }
 }

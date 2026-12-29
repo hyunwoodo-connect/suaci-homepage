@@ -225,6 +225,17 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "stayin01",
+    slug: "stay-in",
+    activityId: "stay-in",
+    card: { title: "이불 밖은 위험해", summary: "이불 속에서 손만 뻗어 다 끌어오기.", order: 21 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "누른 채 뻗고, 떼면 집어요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {
