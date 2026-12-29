@@ -155,11 +155,11 @@ export class Hero {
       turn = this.time * pace,
       wavePhase = this.time * 9,
       wave = mood === "serve" ? Math.sin(wavePhase) * 0.03 : 0;
-    this.ladleTo.set(
-      POT.x + Math.cos(turn) * STIR,
-      POT.y + surface - 0.012,
-      POT.z + Math.sin(turn) * STIR,
-    );
+    // 국자 머리는 물에 잠겨 돈다
+    const scoopX = POT.x + Math.cos(turn) * STIR,
+      scoopY = POT.y + surface - 0.03,
+      scoopZ = POT.z + Math.sin(turn) * STIR;
+    this.ladleTo.set(scoopX, scoopY, scoopZ);
     this.goal.copy(this.ladleTo).add(HOLD);
     shoulderAt(rig, "left", this.shown);
     this.shown.add(SHOW);
