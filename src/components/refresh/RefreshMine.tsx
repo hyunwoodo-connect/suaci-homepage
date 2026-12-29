@@ -98,11 +98,12 @@ function Member({ me }: MemberProps) {
         <span className="text-[14px] text-grey">{t("points")}</span>
         {/* 오르는 동안의 숫자는 읽어 주지 않는다 — 읽어 주는 프로그램에는 다 오른 값만 */}
         <span
-          aria-label={me.points.balance.toLocaleString("en-US")}
+          aria-hidden="true"
           className="num text-[clamp(56px,6vw,84px)] leading-[0.94] font-medium tracking-[-0.04em]"
         >
           {balance}
         </span>
+        <span className="sr-only">{me.points.balance.toLocaleString("en-US")}</span>
       </p>
       {isEditing ? (
         <NameForm me={me} onDone={closeForm} />
@@ -201,7 +202,9 @@ function useCountUp(value: number): number {
     const tick = (now: number) => {
       const elapsed = now - startedAt;
       const ratio = elapsed / COUNT_MS;
-      const progress = Math.min(ratio, 1);
+      // 첫 프레임의 시각이 시작보다 이를 수 있다 — 0 아래로 내려가지 않게
+      const capped = Math.min(ratio, 1);
+      const progress = Math.max(capped, 0);
       // 끝으로 갈수록 느려진다
       const eased = 1 - (1 - progress) ** 4;
       const exact = from + span * eased;

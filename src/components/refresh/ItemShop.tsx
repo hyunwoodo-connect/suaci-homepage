@@ -122,7 +122,7 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
       {me && !isOwned && short > 0 ? (
         <p className="num m-0 text-[13px] leading-[1.4] text-grey">{t("short", { more: short })}</p>
       ) : null}
-      {hasFailed ? (
+      {hasFailed && !isOwned ? (
         <p role="alert" className="m-0 text-[13px] leading-[1.4] text-alert">
           {t("failed")}
         </p>

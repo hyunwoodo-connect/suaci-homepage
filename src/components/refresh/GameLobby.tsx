@@ -52,8 +52,9 @@ export default function GameLobby({ games }: GameLobbyProps) {
   const todayEvent = pickTodayGame(events, cleared);
   const today = games.find((game) => game.event === todayEvent);
   const rest = games.filter((game) => game !== today);
-  const fresh = rest.filter((game) => !cleared.has(game.event.eventId));
-  const done = rest.filter((game) => cleared.has(game.event.eventId));
+  const fresh = rest.filter(({ event }) => event.phase !== "live" || !cleared.has(event.eventId));
+  // 깬 줄에는 지금 열린 게임만 — 닫힌 게임이 섞이면 위의 '몇 개 중 몇 개'와 줄 수가 어긋난다
+  const done = rest.filter(({ event }) => event.phase === "live" && cleared.has(event.eventId));
   const playable = games.filter(({ event }) => event.phase === "live" && event.play);
   const doneCount = playable.filter(({ event }) => cleared.has(event.eventId)).length;
   const takenToday = new Set(me?.clearedToday ?? []);
@@ -66,7 +67,10 @@ export default function GameLobby({ games }: GameLobbyProps) {
           isTakenToday={takenToday.has(today.event.eventId)}
         />
       ) : null}
-      <div className="flex flex-col gap-[12px] px-[20px] pt-[28px] pb-[20px] md:px-[32px] md:pt-[36px]">
+      <div
+        hidden={playable.length === 0}
+        className="flex flex-col gap-[12px] px-[20px] pt-[28px] pb-[20px] md:px-[32px] md:pt-[36px] [&[hidden]]:hidden"
+      >
         <h2 className="num m-0 text-[26px] leading-[1.1] font-medium tracking-[-0.03em] md:text-[32px]">
           {t("progress", { total: playable.length, done: doneCount })}
         </h2>
@@ -153,7 +157,7 @@ function TodayGame({ game, hasCleared, isTakenToday }: TodayGameProps) {
         <div className="flex min-h-[52px] items-center gap-[12px]">
           {isTakenToday ? null : (
             // 들어올 때 한 번 들썩이고, 손이 닿으면 다시 들썩인다
-            <span className="size-[52px] shrink-0 animate-[game-shake_0.4s_ease-in-out_0.7s_3] group-hover:animate-[game-shake_0.4s_ease-in-out_infinite] motion-reduce:animate-none">
+            <span className="size-[52px] shrink-0 motion-safe:animate-[game-shake_0.4s_ease-in-out_0.7s_3] motion-safe:group-hover:animate-[game-shake_0.4s_ease-in-out_infinite]">
               <Image src={BOX_PICTURE} width={104} height={104} alt="" className="size-full" />
             </span>
           )}
