@@ -167,17 +167,6 @@ const MOCK_EVENTS: MockEvent[] = [
     },
   },
   {
-    eventId: "chop01",
-    slug: "chop-chop",
-    activityId: "chop-chop",
-    card: { title: "불멍 준비", summary: "생각은 장작이랑 같이 쪼개기.", order: 15 },
-    copy: {
-      upcoming: "곧 문을 열어요.",
-      live: "왼쪽 오른쪽, 톡톡 패요.",
-      ended: "이벤트가 끝났어요.",
-    },
-  },
-  {
     eventId: "dayoff01",
     slug: "day-off",
     activityId: "day-off",
@@ -211,10 +200,25 @@ const MOCK_EVENTS: MockEvent[] = [
     },
   },
   {
+    eventId: "firstout01",
+    slug: "first-out",
+    activityId: "first-out",
+    card: {
+      title: "차 좀 뺄게요",
+      summary: "퇴근길, 내 차 앞에 이중주차. 으쌰 밀어요.",
+      order: 19,
+    },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "퇴근길, 내 차 앞에 이중주차. 막은 차를 빈 칸까지 으쌰 밀고 내 차를 빼요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
     eventId: "unbox01",
     slug: "unbox",
     activityId: "unbox",
-    card: { title: "택배 왔다", summary: "문 앞에 쌓인 상자, 테이프 쭉 긋기.", order: 19 },
+    card: { title: "택배 왔다", summary: "문 앞에 쌓인 상자, 테이프 쭉 긋기.", order: 20 },
     copy: {
       upcoming: "곧 문을 열어요.",
       live: "테이프를 따라 그어 상자를 뜯어요.",

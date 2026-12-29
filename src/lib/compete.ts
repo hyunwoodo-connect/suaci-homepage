@@ -11,6 +11,8 @@ export interface PlayRecord {
   kind: RecordKind;
   value: number;
   before?: number;
+  /** 게임이 그 판에 있었던 일을 적은 한 줄 */
+  note?: string;
 }
 
 /** 내 최고와 견준 결과: 처음 · 최고를 깼다(얼마나) · 똑같다 · 못 미쳤다(얼마나) */

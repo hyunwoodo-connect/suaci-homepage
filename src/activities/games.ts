@@ -12,10 +12,10 @@ import { TO_DO } from "./to-do";
 import { TOSS_IT } from "./toss-it";
 import { PAYDAY } from "./payday";
 import { SORT_IT } from "./sort-it";
-import { CHOP_CHOP } from "./chop-chop";
 import { DAY_OFF } from "./day-off";
 import { UNTANGLE } from "./untangle";
 import { FULL_FACE } from "./full-face";
+import { FIRST_OUT } from "./first-out";
 import { UNBOX } from "./unbox";
 
 // 게임 틀에 끼운 게임 모두. 새 게임은 여기 한 줄 — 놀이 목록(index.ts)과 게임 틀(GameShell)이 둘 다 이 표를 읽는다.
@@ -35,10 +35,10 @@ const GAMES: Record<string, GameModule> = {
   [TOSS_IT.id]: TOSS_IT,
   [PAYDAY.id]: PAYDAY,
   [SORT_IT.id]: SORT_IT,
-  [CHOP_CHOP.id]: CHOP_CHOP,
   [DAY_OFF.id]: DAY_OFF,
   [UNTANGLE.id]: UNTANGLE,
   [FULL_FACE.id]: FULL_FACE,
+  [FIRST_OUT.id]: FIRST_OUT,
   [UNBOX.id]: UNBOX,
 };
 

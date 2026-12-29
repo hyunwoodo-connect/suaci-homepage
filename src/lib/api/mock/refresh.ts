@@ -42,7 +42,6 @@ export function createMockRefreshApi(): RefreshApi {
         { item: "bubble", source: "뽁뽁이", price: 100 },
         { item: "chat", source: "방해 금지", price: 100 },
         { item: "recycle", source: "버릴 건 버려", price: 100 },
-        { item: "campfire", source: "불멍 준비", price: 100 },
         { item: "paper_plane", source: "연차 냈어요", price: 100 },
         { item: "yarn", source: "꼬인 하루", price: 100 },
       ];

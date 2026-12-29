@@ -321,6 +321,27 @@ export class Vanity {
     }
   }
 
+  /** 도구를 대신 집어 준다(막힌 손을 꺼낼 때 면봉을, 다 지웠으면 다시 붓을) */
+  useTool(tool: Tool) {
+    this.makeup.tool = tool;
+    this.show();
+    this.on.onChange();
+  }
+
+  /** 그 도구 단추를 깜빡여 눈이 가게 한다 */
+  nudge(tool: Tool) {
+    const button = this.toolButtons.get(tool);
+    if (!button) return;
+    button.style.outline = `3px solid ${INK}`;
+    if (REDUCED_MOTION) return;
+    const frames = [
+      { transform: "scale(1)", background: "rgba(255,255,255,.92)" },
+      { transform: "scale(1.3)", background: LIME },
+      { transform: "scale(1)", background: "rgba(255,255,255,.92)" },
+    ];
+    button.animate(frames, { duration: 520, iterations: 5, easing: "ease-in-out" });
+  }
+
   /** 셔터가 준비됐다고 한 번 통통 튄다 */
   celebrate() {
     if (REDUCED_MOTION) return;
@@ -437,6 +458,11 @@ export class Vanity {
     }
     first.style.left = isWide ? `${wide + 12}px` : "10px";
     second.style.right = "10px";
+    // 세운 폰: 네 개를 한 줄로 세우면 맨 위 단추가 쉐딩 자리를 가린다 — 하나씩은 맨 아래 단추 옆으로 눕힌다
+    const face = this.presetButtons.get("full"),
+      aside = { position: isWide ? "static" : "absolute", bottom: "0" };
+    Object.assign(this.undoButton.style, aside, { left: "52px" });
+    if (face) Object.assign(face.style, aside, { right: "52px" });
   }
 
   private addRound(rail: HTMLElement, label: string, html: string): HTMLButtonElement {

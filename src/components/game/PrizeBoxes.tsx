@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import Image from "next/image";
 
 import { closetLabels } from "@/lib/avatar/closet-labels";
@@ -23,6 +24,12 @@ import { usePrizePicture } from "./usePrizePicture";
 
 /** 박스를 흔드는 시간(ms) — 그다음 펑 터지며 나온 것이 보인다 */
 export const SHAKE_MS = 700;
+/** 새 장면이 뜬 뒤 이만큼은 손가락을 받지 않는다 — 게임을 깨며 두드리던 손이 상자·기록을 그대로 지나치지 않게 */
+export const SETTLE_MS = 900;
+
+/** 끝 화면의 한 묶음 — 세운 화면에서는 풀려서 부모의 한 줄에 쌓이고, 낮은 화면에서는 반쪽 기둥이 된다 */
+const RESULT_HALF =
+  "contents [@media(max-height:480px)]:flex [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1 [@media(max-height:480px)]:flex-col [@media(max-height:480px)]:items-center [@media(max-height:480px)]:justify-center [@media(max-height:480px)]:gap-[10px]";
 
 interface PrizeBoxesProps {
   /** 이번에 깬 판의 결과: 보상이 있으면 박스의 속(서버가 깬 순간 뽑았다 — 여기서는 하나씩 열어 보인다), 없으면 그 까닭 */
@@ -75,6 +82,24 @@ export default function PrizeBoxes({
     return () => clearTimeout(timer);
   }, [isShaking]);
 
+  // 장면이 바뀐 직후에 시작된 누름은 버린다(키보드는 그대로 받는다)
+  const scene = step.at === "open" ? `open-${step.index}-${step.isPopped}` : step.at;
+  const shownAt = useRef(0);
+  const isStrayTap = useRef(false);
+  useEffect(() => {
+    shownAt.current = performance.now();
+  }, [scene]);
+  const notePress = () => {
+    const sinceShown = performance.now() - shownAt.current;
+    isStrayTap.current = sinceShown < SETTLE_MS;
+  };
+  const dropStrayTap = (event: MouseEvent) => {
+    if (!isStrayTap.current) return;
+    isStrayTap.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   const openBox = (index: number) => setStep({ at: "open", index, isPopped: false });
   const goNext = (index: number) => {
     const next = index + 1;
@@ -88,6 +113,8 @@ export default function PrizeBoxes({
       aria-modal="true"
       aria-labelledby={titleId}
       className="fixed inset-0 z-50 overflow-hidden select-none"
+      onPointerDownCapture={notePress}
+      onClickCapture={dropStrayTap}
     >
       {step.at === "clear" ? (
         <ClearScene titleId={titleId} count={prizes.length} onOpen={() => openBox(0)} />
@@ -359,53 +386,61 @@ function EndScene({
           </svg>
         </button>
       </div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-[22px] px-[16px] py-[12px]">
-        <h2 id={titleId} className={`m-0 leading-none font-medium ${headingSize}`}>
-          {GAME_LABELS.cleared}
-        </h2>
-        {record ? <RecordHero record={record} /> : null}
-        {standing ? <WeekLadder standing={standing} /> : null}
-        {earned > 0 ? (
-          <p className="m-0 flex flex-col items-center gap-[6px]">
-            <span className="num text-[40px] leading-none font-medium tracking-[-0.04em]">
-              {fillLabel(GAME_LABELS.earned, { points: earned })}
-            </span>
-            {outcome.balance === undefined ? null : (
-              <span className="num text-[14px] text-grey">
-                {fillLabel(GAME_LABELS.balance, { balance: outcome.balance })}
+      {/* 낮은 화면(눕힌 폰)은 둘로 나눈다 — 기록은 왼쪽, 순위·받은 것·로그인 안내는 오른쪽. 세운 화면에서는 두 묶음이 풀려 한 줄로 쌓인다 */}
+      <div className="flex flex-1 flex-col items-center justify-center gap-[22px] px-[16px] py-[12px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:gap-[32px] [@media(max-height:480px)]:py-[4px]">
+        <div className={RESULT_HALF}>
+          <h2 id={titleId} className={`m-0 leading-none font-medium ${headingSize}`}>
+            {GAME_LABELS.cleared}
+          </h2>
+          {record ? <RecordHero record={record} /> : null}
+          {record?.note ? (
+            <p className="m-0 max-w-[320px] text-center text-[14px] text-grey">{record.note}</p>
+          ) : null}
+        </div>
+        <div className={RESULT_HALF}>
+          {standing ? <WeekLadder standing={standing} /> : null}
+          {earned > 0 ? (
+            <p className="m-0 flex flex-col items-center gap-[6px]">
+              <span className="num text-[40px] leading-none font-medium tracking-[-0.04em]">
+                {fillLabel(GAME_LABELS.earned, { points: earned })}
               </span>
-            )}
-          </p>
-        ) : null}
-        {items.length > 0 ? (
-          <ul
-            aria-label={GAME_LABELS.won}
-            className="m-0 flex w-full max-w-[420px] list-none justify-center gap-[10px] p-0"
-          >
-            {items.map((prize, i) => (
-              <li key={i} className="w-[calc((100%-20px)/3)]">
-                <PrizeTile prize={prize} />
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {note ? (
-          <p role="status" className="m-0 max-w-[18em] text-center text-[17px] leading-[1.4]">
-            {note}
-          </p>
-        ) : null}
-        {guest ? (
-          <p className="m-0 flex flex-col items-center gap-[2px] text-center text-[14px] leading-[1.4] text-grey">
-            {guest.top ? <span className="num text-[16px] text-ink">{guest.top}</span> : null}
-            {guest.text}
-            <a
-              href={`${LOGIN_PATH}?next=${REFRESH_PATH}`}
-              className="flex min-h-[44px] items-center text-[15px] font-medium text-ink underline underline-offset-[4px]"
+              {outcome.balance === undefined ? null : (
+                <span className="num text-[14px] text-grey">
+                  {fillLabel(GAME_LABELS.balance, { balance: outcome.balance })}
+                </span>
+              )}
+            </p>
+          ) : null}
+          {items.length > 0 ? (
+            <ul
+              aria-label={GAME_LABELS.won}
+              className="m-0 flex w-full max-w-[420px] list-none justify-center gap-[10px] p-0"
             >
-              {GAME_LABELS.login}
-            </a>
-          </p>
-        ) : null}
+              {items.map((prize, i) => (
+                <li key={i} className="w-[calc((100%-20px)/3)]">
+                  <PrizeTile prize={prize} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {note ? (
+            <p role="status" className="m-0 max-w-[18em] text-center text-[17px] leading-[1.4]">
+              {note}
+            </p>
+          ) : null}
+          {guest ? (
+            <p className="m-0 flex flex-col items-center gap-[2px] text-center text-[14px] leading-[1.4] text-grey">
+              {guest.top ? <span className="num text-[16px] text-ink">{guest.top}</span> : null}
+              {guest.text}
+              <a
+                href={`${LOGIN_PATH}?next=${REFRESH_PATH}`}
+                className="flex min-h-[44px] items-center text-[15px] font-medium text-ink underline underline-offset-[4px]"
+              >
+                {GAME_LABELS.login}
+              </a>
+            </p>
+          ) : null}
+        </div>
       </div>
       {/* 낮은 화면(눕힌 폰)에서도 다시 하기가 첫 화면에 있게 바닥에 붙인다 — 내용은 그 위에서 스크롤된다 */}
       <div className="sticky bottom-0 flex shrink-0 flex-col gap-[8px] bg-paper px-[16px] pt-[8px] pb-[28px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:pb-[10px]">
@@ -462,7 +497,7 @@ function RecordHero({ record }: RecordHeroProps) {
   }
   return (
     <p className="m-0 flex flex-col items-center gap-[4px]">
-      <span className="relative flex size-[min(64vw,248px,30dvh)] items-center justify-center">
+      <span className="relative flex size-[min(64vw,248px,30dvh)] items-center [@media(max-height:480px)]:size-[42dvh] justify-center">
         {/* 도는 것은 바깥 칸, 두 색으로 찍는 것은 그림(ClearScene 과 같다) */}
         <span
           aria-hidden="true"
@@ -481,7 +516,7 @@ function RecordHero({ record }: RecordHeroProps) {
         >
           {value}
         </span>
-        <span className="absolute top-[12%] left-1/2 -translate-x-1/2">
+        <span className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-[35%]">
           <span className="block -rotate-6 animate-[game-pop_0.45s_0.35s_cubic-bezier(.3,1.6,.5,1)_both] rounded-[2px] bg-ink px-[12px] py-[7px] text-[16px] leading-none font-medium whitespace-nowrap text-paper motion-reduce:animate-none">
             {stamp}
           </span>
