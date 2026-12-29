@@ -15,7 +15,7 @@ import { Heavens } from "./heavens";
 import type { HeroAct, HeroAim } from "./hero";
 import { Hero } from "./hero";
 import { Hud } from "./hud";
-import type { Snapshot } from "./probe";
+import type { HeroSnapshot, Snapshot } from "./probe";
 import { openProbe } from "./probe";
 import { Roof } from "./roof";
 import type { Round, RoundEvent } from "./round";
@@ -145,6 +145,7 @@ export class Game {
   private stopped = false;
   private readonly spot = new THREE.Vector3();
   private readonly leapSpot = new THREE.Vector3();
+  private readonly aimSpot = new THREE.Vector3();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -580,7 +581,7 @@ export class Game {
               ? "draw"
               : "wait";
     const aim = pointed ? this.aimOf(pointed, hero) : null;
-    hero.update({ dt, act, aim });
+    hero.update({ dt, act, aim, eye: this.stage.camera.position });
     // 하늘: 빛줄기는 지팡이 끝에서 손가락 자리로 간다
     const lit = round.isHeld ? this.finger : this.ghost,
       wand = lit ? this.wandSpot(hero) : null;
@@ -637,7 +638,8 @@ export class Game {
       up = height / 2 - at.y - spot.y,
       reach = Math.min(width, height) * FAR_REACH,
       far = Math.hypot(right, up) / reach;
-    return { right, up, far: Math.min(1, far) };
+    stage.atDepthOf(at, hero.fist, this.aimSpot);
+    return { right, up, far: Math.min(1, far), spot: this.aimSpot };
   }
 
   // 지팡이 끝의 별이 화면의 어디에 있나(px)
@@ -645,6 +647,37 @@ export class Game {
     const { canvas, stage, spot } = this;
     stage.onSky(hero.tip, spot);
     return { x: spot.x + canvas.clientWidth / 2, y: canvas.clientHeight / 2 - spot.y };
+  }
+
+  // 읽기 창에 내는 사람의 값: 화면에서 차지하는 네모, 밑창과 돗자리 사이, 지팡이가 짚을 곳에서 벗어난 각(도)
+  private heroCheck(hero: Hero): HeroSnapshot {
+    const { canvas, stage, spot } = this,
+      midX = canvas.clientWidth / 2,
+      midY = canvas.clientHeight / 2;
+    stage.onSky(hero.root.position, spot);
+    const feet = { x: spot.x + midX, y: midY - spot.y };
+    stage.onSky(hero.crown, spot);
+    const head = { x: spot.x + midX, y: midY - spot.y };
+    stage.onSky(hero.fist, spot);
+    const fist = { x: spot.x + midX, y: midY - spot.y },
+      tip = this.wandSpot(hero),
+      tall = feet.y - head.y,
+      left = Math.min(feet.x, head.x, tip.x, fist.x),
+      right = Math.max(feet.x, head.x, tip.x, fist.x),
+      above = head.y - tall * 0.3,
+      top = Math.min(above, tip.y);
+    const pointed = this.pointedAt() ?? tip,
+      wandWay = wayOf(fist, tip),
+      wantWay = wayOf(fist, pointed),
+      off = wandWay - wantWay,
+      sine = Math.sin(off),
+      cosine = Math.cos(off),
+      turn = Math.atan2(sine, cosine);
+    return {
+      ...hero.check(),
+      box: { x0: left - tall * 0.35, y0: top, x1: right + tall * 0.35, y1: feet.y + tall * 0.12 },
+      wandOff: THREE.MathUtils.radToDeg(turn),
+    };
   }
 
   // 지팡이가 짚을 화면의 자리: 긋는 손가락(시연 중에는 손 그림), 아니면 손끝이 걸린 별이나 첫 별
@@ -739,6 +772,8 @@ export class Game {
       sparks: round.sparks,
       rail: this.stage.railY(),
       wand: this.hero ? this.wandSpot(this.hero) : null,
+      hero: this.hero ? this.heroCheck(this.hero) : null,
+      isLeaping: this.hasLeapt,
       seconds: this.startedAt === null ? null : (performance.now() - this.startedAt) / 1000,
     };
   }
@@ -749,4 +784,11 @@ export class Game {
 function newSeed(): number {
   const roll = Math.random() * 0xffffffff;
   return Math.floor(roll);
+}
+
+// 화면에서 from 이 to 를 보는 각(라디안)
+function wayOf(from: Point, to: Point): number {
+  const dx = to.x - from.x,
+    dy = to.y - from.y;
+  return Math.atan2(dy, dx);
 }

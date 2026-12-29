@@ -3,6 +3,15 @@ import type { Point } from "./view";
 // 읽기 창: 대신 하는 손(자동으로 한 판을 도는 스크립트)이 3D 화면에서 별의 자리를 읽게 해 준다.
 // 개발 빌드에서 주소에 ?probe 가 있을 때만 열리고, 읽기만 한다 — 판의 상태를 바꾸는 길은 없다
 
+/** 사람을 재 본 값: 화면에서 차지하는 네모(px) · 밑창과 돗자리 사이(m, 음수면 파묻힘) · 밑창이 기운 정도(m) · 몸을 올린 높이 · 지팡이가 짚을 곳에서 벗어난 각(도) */
+export interface HeroSnapshot {
+  box: { x0: number; y0: number; x1: number; y1: number };
+  gap: number;
+  slant: number;
+  raised: number;
+  wandOff: number;
+}
+
 /** 지금 화면에 놓인 것들(자리는 모두 화면 px) */
 export interface Snapshot {
   phase: string;
@@ -30,6 +39,9 @@ export interface Snapshot {
   rail: number;
   /** 지팡이 끝의 별 */
   wand: Point | null;
+  /** 사람(아직 안 왔으면 null)과, 고양이가 뛰어올랐나 */
+  hero: HeroSnapshot | null;
+  isLeaping: boolean;
   /** 시계(초). 아직 안 켜졌으면 null */
   seconds: number | null;
 }

@@ -183,6 +183,14 @@ export class Stage {
     return out.set(right, up, 0);
   }
 
+  /** 화면의 자리(px)를 지나는 눈길 위에서, like(세계의 자리)와 같은 깊이에 있는 세계의 자리 */
+  atDepthOf(at: { x: number; y: number }, like: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
+    this.spot.copy(like).project(this.camera);
+    const x = (at.x / this.width) * 2 - 1,
+      y = 1 - (at.y / this.height) * 2;
+    return out.set(x, y, this.spot.z).unproject(this.camera);
+  }
+
   render() {
     this.renderer.render(this.scene, this.camera);
   }
