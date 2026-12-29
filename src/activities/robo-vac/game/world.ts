@@ -258,6 +258,7 @@ class World implements View {
       ball: run.ball,
       waveAge: this.waveAge,
       ballAge: this.ballAge,
+      isBallOut: run.isCleared,
       botX: x,
       botZ: z,
       hint: demo ? shown : frame.hint,

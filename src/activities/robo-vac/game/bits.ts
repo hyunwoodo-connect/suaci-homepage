@@ -39,6 +39,8 @@ const ARROW_SPLIT = 1.05,
 const FLAT = -Math.PI / 2;
 /** 공은 칸보다 훨씬 크게 굴러 들어온다(판정은 칸 그대로) — 30개째의 큰 일이다 */
 const BALL_BIG = 2.1;
+/** 다 먹은 뒤 공이 줄어 사라지는 데 걸리는 초 */
+const BALL_OUT = 0.3;
 /** 박을 때·양말·공의 한 글자 */
 export type WordKey = "bonk" | "sock" | "bump" | "nap";
 const WORDS: Readonly<Record<WordKey, string>> = { bonk: "쿵", sock: "켁", bump: "통", nap: "z" };
@@ -56,6 +58,8 @@ export interface BitsFrame {
   /** 묶음이 떨어진 지·공이 들어온 지(초) */
   waveAge: number;
   ballAge: number;
+  /** 다 먹었다 — 공이 퐁 하고 줄어 사라진다(돌아가는 길을 막지 않게) */
+  isBallOut: boolean;
   /** 청소기의 자리(세계) */
   botX: number;
   botZ: number;
@@ -96,6 +100,7 @@ export class Bits {
   private aim: Aim | null = null;
   private shineAge: number | null = null;
   private roll = 0;
+  private ballOut = 0;
 
   constructor() {
     const dustShape = buildDust(this.toy),
@@ -296,8 +301,11 @@ export class Bits {
     this.placeSpots(dropping, 10, 1.6);
   }
 
-  private placeBall({ ball, ballAge, dt }: BitsFrame) {
-    this.ball.visible = ball !== null;
+  private placeBall({ ball, ballAge, isBallOut, dt }: BitsFrame) {
+    const fade = dt / BALL_OUT;
+    const faded = Math.min(1, this.ballOut + fade);
+    this.ballOut = isBallOut ? faded : 0;
+    this.ball.visible = ball !== null && this.ballOut < 1;
     if (!ball) return;
     const { x, y } = ballSpot(ball),
       [dx, dz] = stride(ball.dir),
@@ -310,7 +318,8 @@ export class Bits {
       bz = worldZ(y),
       pitch = dz * this.roll,
       bank = -dx * this.roll;
-    const big = size * BALL_BIG,
+    const left = 1 - this.ballOut,
+      big = size * BALL_BIG * left,
       lift = 0.38 * BALL_BIG;
     this.ball.position.set(bx, lift, bz);
     this.ball.rotation.set(pitch, 0, bank);
