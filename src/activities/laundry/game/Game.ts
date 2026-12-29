@@ -141,7 +141,7 @@ export class Game implements RunningGame {
         bundle: BUNDLE,
         models: MODELS,
         locks: () => this.host.locks(),
-        onProp: () => {},
+        onProp: (_key, scene) => this.things.wearCats(scene),
         onProgress: (ratio) => this.host.onProgress(ratio),
         isStopped: () => this.stopped,
       });

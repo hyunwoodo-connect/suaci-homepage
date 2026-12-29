@@ -43,6 +43,15 @@ const HOLD_SLIDE = 44,
     { transform: "translate(0, 0) scale(0.9)", offset: 0.9 },
     { transform: "translate(0, -10px) scale(1.12)", offset: 1 },
   ];
+/** 손을 대기 전의 시연에서 손끝 아래 고리: 손가락이 닿을 때 퍼지며 뜨고, 댄 동안 남고, 뗄 때 사라진다 */
+const PRESS_STEPS = [
+  { opacity: 0, transform: "scale(0.4)", offset: 0 },
+  { opacity: 0, transform: "scale(0.4)", offset: 0.12 },
+  { opacity: 0.85, transform: "scale(1.25)", offset: 0.2 },
+  { opacity: 0.85, transform: "scale(1)", offset: 0.3 },
+  { opacity: 0.85, transform: "scale(1)", offset: 0.9 },
+  { opacity: 0, transform: "scale(1)", offset: 1 },
+];
 /** 옷장 문이 닫혀 가는 것을 보이는 줄의 폭(px) */
 const DOOR_BAR = 92;
 
@@ -53,12 +62,14 @@ export class Hud extends TallyHud {
   private readonly word: HTMLElement;
   private readonly demo: HTMLElement;
   private readonly finger: HTMLElement;
+  private readonly press: HTMLElement;
   private readonly hint: HTMLElement;
   private readonly door: HTMLElement;
   private readonly doorLeft: HTMLElement;
   private readonly rest: HTMLElement;
   private demoKind: Demo | null = null;
   private demoMove: Animation | null = null;
+  private pressMove: Animation | null = null;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
     super(parent, "꾹 대고 있으면 걷는다", STACK_ICON, isMuted, on);
@@ -124,8 +135,22 @@ export class Hud extends TallyHud {
       fontWeight: "700",
       whiteSpace: "nowrap",
     });
-    this.finger = add(this.demo, "div", { height: "55px" });
+    this.finger = add(this.demo, "div", { position: "relative", height: "55px" });
     this.finger.innerHTML = FINGER_ICON;
+    // 꾹 눌린 표시: 손끝 아래에 뜨는 고리 — 대고 있다는 것이 먼저 보이고, 그 채로 옆으로 민다
+    this.press = add(this.finger, "div", {
+      position: "absolute",
+      left: "5px",
+      top: "-5px",
+      width: "30px",
+      height: "30px",
+      borderRadius: "50%",
+      border: `3px solid ${INK}`,
+      background: LIME,
+      boxSizing: "border-box",
+      opacity: "0.85",
+      zIndex: "-1",
+    });
     // 마지막 탑: 옷장 문이 닫혀 가는 줄 — 옷장이 보이는 오른쪽 위에 둔다(가운데의 아바타 머리를 덮지 않는다)
     this.door = add(this.frame.root, "div", {
       position: "absolute",
@@ -247,6 +272,8 @@ export class Hud extends TallyHud {
     this.demoKind = kind;
     this.demoMove?.cancel();
     this.demoMove = null;
+    this.pressMove?.cancel();
+    this.pressMove = null;
     this.demo.style.display = kind === null ? "none" : "flex";
     if (kind === null) return;
     // 눕힌 화면에서는 아바타 옆(왼쪽)에 둔다
@@ -271,6 +298,9 @@ export class Hud extends TallyHud {
       moves = isHold ? HOLD_STEPS : steps,
       duration = isHold ? 2600 : 1500;
     this.demoMove = this.finger.animate(moves, { duration, iterations: Infinity });
+    // 손을 대기 전의 시연에서는 손가락이 닿는 순간 고리가 퍼지며 뜨고, 뗄 때 사라진다(댄 뒤의 시연은 늘 눌린 채다)
+    if (isHold)
+      this.pressMove = this.press.animate(PRESS_STEPS, { duration, iterations: Infinity });
   }
 
   /** 몇 번째 탑을 나르는 중인가(0부터). null 이면 수를 감춘다(목표 없이 놀 때) */

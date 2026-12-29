@@ -34,10 +34,12 @@ const COLORS = [
 const TRIMS = ["#ff8fa3", "#7fb8f0", "#f5b93a", "#7ccf8a", "#b79cf2"] as const;
 /** 탑이 휘는 정도: 위로 갈수록 더 기운다 */
 const BEND = { base: 0.4, shear: 0.035 } as const;
-/** 길에서 비켜난 것이 가 있는 자리(x, m)와, 어둠 속 반짝임(작고 둥근 불빛)이 떠 있는 높이·반지름(m) */
+/** 길에서 비켜난 것이 가 있는 자리(x, m)와, 어둠 속 반짝임(작고 둥근 불빛)이 얹히는 높이(장난감의 머리 위·고양이의 머리 위 — 허공에 뜨지 않고 물건에 붙는다)·반지름(m) */
 const ASIDE = 1.08,
-  GLINT_Y = 0.42,
+  GLINT_Y = { toy: 0.22, cat: 0.4 } as const,
   GLINT_SIZE = 0.05;
+/** 받은 고양이 모델의 키(m) */
+const CAT_TALL = 0.4;
 /** 엎은 빨래가 흩어지는 네 갈래의 빠르기(m/s): 옆으로(out, 위 장일수록 far 만큼 더) · 카메라 쪽으로(back).
  * 뒤로는 가지 않는다(바구니가 몸 앞에 있어서, 뒤로 날면 몸을 지나간다) */
 const SPILL = [
@@ -362,6 +364,8 @@ interface Thing {
   isShooed: boolean;
   /** 어둠 속에서 이것의 자리를 알리는 반짝임 */
   glint: THREE.Mesh;
+  /** 반짝임이 얹히는 높이(m) */
+  glintY: number;
 }
 
 /** 길에 놓인 것들: 탑마다 다시 놓는다 */
@@ -374,20 +378,48 @@ export class Things {
   private readonly stroller: Thing;
   private readonly glow = new THREE.MeshBasicMaterial({ color: "#fff6b0" });
   private readonly twinkle = new THREE.SphereGeometry(GLINT_SIZE, 14, 10);
+  private catModel: THREE.Group | null = null;
   private strollAt = 0;
   private strollWay = 1;
 
   constructor() {
     for (let i = 0; i < 2; i += 1) {
       const duck = this.duck(),
-        sitter = toyCat(this.material);
-      const toy = this.thing(duck),
-        cat = this.thing(sitter);
+        sitter = new THREE.Group(),
+        plain = toyCat(this.material);
+      sitter.add(plain);
+      const toy = this.thing(duck, GLINT_Y.toy),
+        cat = this.thing(sitter, GLINT_Y.cat);
       this.toys.push(toy);
       this.cats.push(cat);
     }
-    const walker = toyCat(this.material, "#e8a15a");
-    this.stroller = this.thing(walker);
+    const walker = new THREE.Group(),
+      ginger = toyCat(this.material, "#e8a15a");
+    walker.add(ginger);
+    this.stroller = this.thing(walker, GLINT_Y.cat);
+  }
+
+  /** 빚은 고양이 모델을 받았다: 도형으로 세운 고양이 셋을 그 모델로 바꾼다(발이 바닥에, 몸 가운데가 제자리에 오게 맞춘다) */
+  wearCats(model: THREE.Group) {
+    const box = new THREE.Box3().setFromObject(model),
+      size = new THREE.Vector3(),
+      middle = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(middle);
+    const scale = CAT_TALL / size.y;
+    model.position.set(-middle.x, -box.min.y, -middle.z).multiplyScalar(scale);
+    model.scale.setScalar(scale);
+    model.traverse((part) => {
+      part.castShadow = true;
+    });
+    this.catModel = model;
+    for (const thing of [...this.cats, this.stroller]) {
+      const old = thing.root.children[0];
+      if (old instanceof THREE.Mesh) old.geometry.dispose();
+      const cat = model.clone();
+      thing.root.clear();
+      thing.root.add(cat);
+    }
   }
 
   /** 이번 탑의 길에 놓는다. from: 다시 든 자리(m) — 그보다 뒤에 있는 것은 이미 비켜나 있다 */
@@ -440,13 +472,13 @@ export class Things {
   /** 어둠 속(dark 0..1)에서는 길에 놓인 것들이 반짝임으로 보인다 */
   glint(dark: number, time: number) {
     this.all().forEach((thing, i) => {
-      const { glint, root } = thing;
+      const { glint, root, glintY } = thing;
       glint.visible = root.visible && dark > 0.05;
       if (!glint.visible) return;
       const phase = time * 5 + i * 1.9,
         pulse = 0.75 + Math.sin(phase) * 0.25,
         size = dark * pulse,
-        y = root.position.y + GLINT_Y;
+        y = root.position.y + glintY;
       glint.position.set(root.position.x, y, root.position.z);
       glint.scale.setScalar(size);
     });
@@ -514,6 +546,12 @@ export class Things {
     });
     this.material.dispose();
     this.glow.dispose();
+    this.catModel?.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      const material = node.material as THREE.MeshStandardMaterial;
+      material.map?.dispose();
+      material.dispose();
+    });
   }
 
   /* ─── 내부 ─────────────────────────── */
@@ -522,12 +560,12 @@ export class Things {
     return [...this.toys, ...this.cats, this.stroller];
   }
 
-  private thing(root: THREE.Object3D): Thing {
+  private thing(root: THREE.Object3D, glintY: number): Thing {
     const glint = new THREE.Mesh(this.twinkle, this.glow);
     glint.visible = false;
     root.visible = false;
     this.root.add(root, glint);
-    return { root, bump: null, hit: -1, isSoft: false, aside: 0, isShooed: false, glint };
+    return { root, bump: null, hit: -1, isSoft: false, aside: 0, isShooed: false, glint, glintY };
   }
 
   // 오가는 고양이: 판정이 말하는 자리(x)를 총총 걸어 오간다. 내가 지나가면(걸렸든 비켰든) 가던 쪽 벽으로 가서 다리에 닿지 않는다

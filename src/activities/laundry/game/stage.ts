@@ -23,8 +23,18 @@ const REST = { eye: 1.3, look: 0.5, wideLook: 0.98, ahead: 5.3, wideAhead: 5.2 }
  * (세운 화면은 좌우가 좁아서 평소 자리에서는 옷장이 카메라 뒤에 있다) */
 const WATCH = { x: 0.4, eye: 1.9, look: 0.9, back: 3.8, wideLook: 1.3, wideBack: 4.5 } as const;
 /** 누워 쉴 때의 카메라: 천장 바로 아래에서 거의 곧게 내려다본다 — 누운 얼굴이 바로 보이고 벌린 두 팔이 다 든다
- * (눈높이·누운 몸의 가운데보다 발 쪽으로 온 거리·보는 높이·보는 곳이 몸 가운데에서 머리 쪽으로 간 거리(m) — 세운 화면은 위에 끝 한 줄이 놓여 몸을 아래로 내린다, 넓혀 잡는 화각(도): 세운 화면·눕힌 화면) */
-const DOWN = { eye: 3, ahead: 1.1, look: 0.15, up: 0.6, wideUp: 0, fov: 52, wideFov: 42 } as const;
+ * (눈높이·누운 몸의 가운데보다 발 쪽으로 온 거리·보는 높이·보는 곳이 몸 가운데에서 머리 쪽으로 간 거리(m) — 세운 화면은 위에 끝 한 줄이, 눕힌 화면은 시계 알약이 있어 몸을 아래로 내린다, 넓혀 잡는 화각(도): 세운 화면·눕힌 화면,
+ * 눕힌 화면에서 넘어가는 도중에 잠깐 더 높은 데를 보는 정도(m) — 넘어가는 머리가 시계 알약 뒤로 가지 않는다) */
+const DOWN = {
+  eye: 3,
+  ahead: 1.1,
+  look: 0.15,
+  up: 0.6,
+  wideUp: 0.3,
+  fov: 52,
+  wideFov: 50,
+  wideHump: 0.45,
+} as const;
 /** 불이 나갔을 때의 벽 색과 남는 빛(하늘빛·햇빛의 몫) */
 const NIGHT = { wall: "#2b2740", sky: 0.2, sun: 0.1 } as const,
   DAY = { wall: "#fff3e2", sky: 1.25, sun: 1.5 } as const;
@@ -106,7 +116,9 @@ export class Stage {
    * view: 다 넣은 뒤와 마지막 탑에서 카메라가 옮겨 가는 정도(View) */
   follow(z: number, jolt: number, pan: number, view: View) {
     const { camera, sun } = this,
-      { rest, heroX, watch, flat, lieBack } = view;
+      { rest, heroX, watch, lieBack } = view,
+      // 넘어가는 동안 카메라가 몸보다 먼저 올라간다 — 넘어가는 머리가 화면 위(시계 알약)로 나가지 않는다
+      flat = Math.sqrt(view.flat);
     const mix = THREE.MathUtils.lerp,
       isWide = camera.aspect > 1,
       restAhead = isWide ? REST.wideAhead : REST.ahead,
@@ -139,7 +151,8 @@ export class Stage {
       plainLook = isWide ? LOOK.wide : LOOK.y,
       walkLook = mix(plainLook, watchLook, watch),
       panLook = mix(walkLook, sideLook, pan),
-      lookY = mix(panLook, DOWN.look, flat),
+      hump = isWide ? DOWN.wideHump * 4 * flat * (1 - flat) : 0,
+      lookY = mix(panLook, DOWN.look, flat) + hump,
       lookAhead = mix(LOOK.ahead, 0, pan),
       panLookZ = z + lookAhead,
       lookZ = mix(panLookZ, downLookZ, flat),
