@@ -35,8 +35,8 @@ describe("tug", () => {
 
   it("팽팽한데 끝까지 당기고 있음 → 놓친다, 뽑지 못한다", () => {
     const seen = run(BEAT, startTug(), 5000, () => 1.2);
-    expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every((step) => step === "slip")).toBe(true);
+    expect(seen).toContain("slip");
+    expect(seen.every((step) => step === "slip" || step === "late")).toBe(true);
   });
 
   it("놓침 → 한 번 당긴 만큼을 잃는다", () => {
@@ -119,6 +119,34 @@ describe("tug", () => {
       if (seen.includes("out")) wins += 1;
     }
     expect(wins).toBeLessThan(10);
+  });
+
+  it("틈이 2배가 된 뒤에도 마구 당기는 손 → 가장 질긴 양말을 60초에 뽑지 못한다(100판에 열 판 아래)", () => {
+    let wins = 0;
+    for (let seed = 0; seed < 100; seed += 1) {
+      const rng = seeded(seed),
+        hard = makeBeat(11, rng),
+        beat = easedBeat(hard, 4),
+        period = 200 + rng() * 500,
+        tug = startTug();
+      let clock = 0;
+      const seen = run(beat, tug, 60000, () => {
+        clock += STEP;
+        return clock % period < period / 2 ? 1.2 : 0;
+      });
+      if (seen.includes("out")) wins += 1;
+    }
+    expect(wins).toBeLessThan(10);
+  });
+
+  it("느슨한 틈을 놓치고 막 붙들 때 당김 → 놓치지는 않지만 헛당김으로 알린다(늦는 손도 틈이 길어진다)", () => {
+    const tug = startTug();
+    tug.sinceMs = 100;
+    expect(stepTug(BEAT, tug, 0.3, STEP)).toBe("none");
+    expect(stepTug(BEAT, tug, 1.1, STEP)).toBe("late");
+    expect(tug.sinceMs).toBe(0);
+    expect(stepTug(BEAT, tug, 1.1, STEP)).toBe("none");
+    expect(tug.stage).toBe(0);
   });
 
   it("틈이 길어진 뒤에도 끝까지 당긴 채 버티는 손 → 뽑지 못한다", () => {

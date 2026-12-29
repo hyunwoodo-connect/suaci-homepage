@@ -410,7 +410,8 @@ export class Game {
     if (step === "out") this.pluck(place, now);
     if (step === "slip") this.slip(now);
     if (step === "yank") this.heave();
-    if (step !== "none") return;
+    if (step === "late") this.countMiss(hunt);
+    if (step !== "none" && step !== "late") return;
     const isLoose = beat.holds.length > 0 && isSlack(beat, tug);
     grab.tension = tensionAt(beat, tug);
     if (isLoose === grab.isLoose) return;
@@ -456,9 +457,8 @@ export class Game {
     const events = this.round.slip(now);
     if (events.length === 0) return;
     this.begin(now);
-    const { hunt } = this.round,
-      before = this.fallen?.hunt === hunt ? this.fallen.count : 0;
-    if (hunt) this.fallen = { hunt, count: before + 1 };
+    const { hunt } = this.round;
+    if (hunt) this.countMiss(hunt);
     const seconds = (SLIP_MS - 200) / 1000;
     this.hero?.fall(seconds);
     this.sounds.play("miss");
@@ -469,6 +469,12 @@ export class Game {
     this.slips += 1;
     this.streak = 0;
     if (this.isBitten) this.cat?.hopTo(CAT_SEAT, 0.3, CAT_GLARE);
+  }
+
+  // 그 양말에서 놓쳤거나 헛당겼다: 쌓이면 느슨한 틈이 길어진다
+  private countMiss(hunt: Hunt) {
+    const before = this.fallen?.hunt === hunt ? this.fallen.count : 0;
+    this.fallen = { hunt, count: before + 1 };
   }
 
   // 뽑았다: 판정에 묻고 일어난 일을 보인다

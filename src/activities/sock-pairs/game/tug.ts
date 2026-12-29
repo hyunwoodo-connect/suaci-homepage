@@ -23,8 +23,8 @@ export interface Tug {
   pull: number;
 }
 
-/** 한 걸음에 일어난 일: 없음 · 한 번 딸려 나옴 · 다 뽑힘 · 놓침 */
-export type TugStep = "none" | "yank" | "out" | "slip";
+/** 한 걸음에 일어난 일: 없음 · 한 번 딸려 나옴 · 다 뽑힘 · 놓침 · 헛당김(틈을 놓치고 막 붙들 때 당겼다 — 벌은 없고, 놓침처럼 세어 늦는 손의 틈을 늘린다) */
+export type TugStep = "none" | "yank" | "out" | "slip" | "late";
 
 /** 끄는 정도(손가락이 끈 거리 ÷ 다 끄는 거리)의 두 선: 이보다 늦추면 무리가 없고, 여기까지 당기면 뽑힌다 */
 export const EASE_LINE = 0.45,
@@ -114,10 +114,13 @@ export function stepTug(beat: Beat, tug: Tug, pull: number, dtMs: number): TugSt
     force = over * caught * caught;
   // 저쪽이 단단히 붙든 뒤에 확 당기면 그대로 놓친다
   if (hasYanked && caught >= 1) tug.strain = 1;
+  const isLate = hasYanked && caught < 1;
   if (over > 0) tug.strain += (force * dtMs) / SNAP_MS;
   else tug.strain = calmed;
   tug.sinceMs += dtMs;
-  if (tug.strain < 1) return "none";
+  // 헛당기면 저쪽이 처음부터 다시 붙든다 — 틈이 길어져도 박자가 건너뛰지 않고, 마구 당기는 손은 틈을 못 본다
+  if (isLate) tug.sinceMs = 0;
+  if (tug.strain < 1) return isLate ? "late" : "none";
   tug.stage = Math.max(0, lost);
   tug.sinceMs = 0;
   tug.strain = 0;
