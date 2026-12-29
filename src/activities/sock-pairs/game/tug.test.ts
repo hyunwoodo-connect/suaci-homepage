@@ -53,7 +53,7 @@ describe("tug", () => {
 
   it("힘 → 붙들 때 차오르고, 풀리기 직전에 서서히 풀리고, 느슨할 때는 0 이다", () => {
     const at = (sinceMs: number) =>
-      tensionAt(BEAT, { stage: 0, sinceMs, strain: 0, pull: 0, deafMs: 0 });
+      tensionAt(BEAT, { stage: 0, sinceMs, strain: 0, pull: 0, deafMs: 0, nears: 0 });
     expect(at(0)).toBe(0);
     expect(at(200)).toBeLessThan(1);
     expect(at(500)).toBe(1);
@@ -107,6 +107,27 @@ describe("tug", () => {
     expect(easedBeat(BEAT, 3)).toBe(BEAT);
     expect(easedBeat(BEAT, 4)).toEqual({ holds: BEAT.holds, slackMs: 750 });
     expect(easedBeat(BEAT, 9)).toEqual({ holds: BEAT.holds, slackMs: 750 });
+  });
+
+  it("세 번 아깝게 늦음 → 느슨한 틈이 1.5배가 된다(두 번까지는 그대로, 놓친 것과 겹쳐도 1.5배)", () => {
+    expect(easedBeat(BEAT, 0, 2)).toBe(BEAT);
+    expect(easedBeat(BEAT, 0, 3)).toEqual({ holds: BEAT.holds, slackMs: 750 });
+    expect(easedBeat(BEAT, 9, 9)).toEqual({ holds: BEAT.holds, slackMs: 750 });
+  });
+
+  it("풀렸다 다시 붙든 지 0.2초 안에 당김 → 아깝게 늦은 것으로 센다. 한 번도 안 풀렸을 때·한참 뒤의 헛당김은 세지 않는다", () => {
+    const early = startTug();
+    run(BEAT, early, 100, () => 0.3);
+    expect(stepTug(BEAT, early, 1.1, STEP)).toBe("late");
+    expect(early.nears).toBe(0);
+    const near = startTug();
+    run(BEAT, near, 1400, () => 0.3);
+    expect(stepTug(BEAT, near, 1.1, STEP)).toBe("late");
+    expect(near.nears).toBe(1);
+    const far = startTug();
+    run(BEAT, far, 1600, () => 0.3);
+    expect(stepTug(BEAT, far, 1.1, STEP)).toBe("late");
+    expect(far.nears).toBe(0);
   });
 
   it("틈이 길어진 뒤에도 마구 당기는 손 → 가장 질긴 양말을 60초에 뽑지 못한다(100판에 열 판 아래)", () => {
@@ -187,29 +208,49 @@ function watchingHand(lateMs: number): () => Hand {
   };
 }
 
+/** 보고 하지만 느린 손: 느슨해지는 것을 본 지 lateMs 뒤에 (그새 다시 붙들었어도) 톡 당긴다 */
+function slowHand(lateMs: number): () => Hand {
+  return () => {
+    let sinceSeenMs = -1;
+    return (beat, tug) => {
+      if (beat.holds.length === 0) return 1.15;
+      const isWaiting = sinceSeenMs < 0;
+      if (isWaiting && isSlack(beat, tug)) sinceSeenMs = 0;
+      if (isWaiting) return 0.3;
+      sinceSeenMs += STEP;
+      const isTapping = sinceSeenMs > lateMs;
+      if (sinceSeenMs > lateMs + TAP_MS) sinceSeenMs = -1;
+      return isTapping ? 1.15 : 0.3;
+    };
+  };
+}
+
 /** 그 씨앗의 판을 그 손으로 돈다. 다 뽑는 데 걸린 시간(ms), 2분 안에 못 뽑으면 Infinity */
 function playRound(seed: number, makeHand: () => Hand): number {
   const rng = seeded(seed);
-  let clock = 0;
+  // 아깝게 늦은 수는 한 판 내내 쌓인다
+  let clock = 0,
+    nears = 0;
   for (let count = 0; count < 12; count += 1) {
     const hard = makeBeat(count, rng);
     let slips = 0,
       stage = 0,
       isOut = false;
     while (!isOut) {
-      const beat = easedBeat(hard, slips),
-        tug = { ...startTug(), stage },
+      const tug = { ...startTug(), stage },
         hand = makeHand();
       let sinceGrabMs = 0,
         step: TugStep = "none";
       while (step !== "out" && step !== "slip") {
-        const pull = hand(beat, tug, sinceGrabMs);
+        const beat = easedBeat(hard, slips, nears + tug.nears),
+          pull = hand(beat, tug, sinceGrabMs);
         step = stepTug(beat, tug, pull, STEP);
         clock += STEP;
         sinceGrabMs += STEP;
         if (clock > LIMIT_MS) return Infinity;
       }
       stage = tug.stage;
+      nears += tug.nears;
       isOut = step === "out";
       if (!isOut) {
         slips += 1;
@@ -246,6 +287,11 @@ describe("한 판을 도는 손", () => {
         expect(`${quick}번+${periodMs}ms: ${wins}`).toBe(`${quick}번+${periodMs}ms: 0`);
       }
     }
+  });
+
+  it("보고 하지만 손이 느린 손(0.75초 늦음 — 처음 틈보다 늦다) → 아깝게 늦은 것이 쌓여 틈이 길어지고, 어느 씨앗에서도 2분 안에 깬다", () => {
+    const hand = slowHand(750);
+    expect(clears(40, hand)).toBe(40);
   });
 
   it("보고 하는 손(잘하는 0.18초 · 서툰 0.4초 · 굼뜬 0.56초 늦음) → 어느 씨앗에서도 2분 안에 깬다", () => {

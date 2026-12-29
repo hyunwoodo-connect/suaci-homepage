@@ -23,6 +23,8 @@ export interface Tug {
   pull: number;
   /** 헛당긴 뒤 당김을 안 받는 남은 시간(ms) — 연타로는 틈을 못 찾는다 */
   deafMs: number;
+  /** 아깝게 늦은 수: 풀린 틈을 보고 당겼는데 막 다시 붙든 참이었다 */
+  nears: number;
 }
 
 /** 한 걸음에 일어난 일: 없음 · 한 번 딸려 나옴 · 다 뽑힘 · 놓침 · 헛당김(틈을 놓치고 막 붙들 때 당겼다 — 벌은 없고, 잠깐 당김을 안 받는다) */
@@ -47,6 +49,9 @@ const HOLD_COUNTS = [0, 0, 1, 2, 2, 2, 3, 2, 3, 3, 3, 3] as const;
 /** 같은 양말에서 이만큼 놓치면(엉덩방아) 느슨한 틈이 이만큼 길어진다 — 굼뜬 손도 끝내 뽑는다. 더는 안 늘어난다 */
 const EASE_AFTER_SLIPS = 4,
   EASED_SLACK = 1.5;
+/** 풀렸다가 다시 붙든 지 이 안에(ms) 당긴 것은 아깝게 늦은 것이다. 한 판에 이만큼 쌓여도 느슨한 틈이 같은 만큼 길어진다 — 보고 당기지만 손이 느린 사람도 끝내 뽑는다 */
+const NEAR_MS = 200,
+  EASE_AFTER_NEARS = 3;
 
 /** 그 차례의 양말이 버티는 박자. 버티는 시간은 버틸 때마다 0.6~2.6초에서 뽑고, 느슨한 틈은 뒤로 갈수록 조금 짧다 */
 export function makeBeat(count: number, rng: Rng): Beat {
@@ -61,15 +66,15 @@ export function makeBeat(count: number, rng: Rng): Beat {
   return { holds, slackMs };
 }
 
-/** 그 양말에서 slips 번 놓친(엉덩방아) 뒤의 박자: 네 번 놓치면 느슨한 틈이 1.5배로 길어진다(버티는 시간은 그대로다) */
-export function easedBeat(beat: Beat, slips: number): Beat {
-  if (slips < EASE_AFTER_SLIPS) return beat;
+/** 그 양말에서 slips 번 놓쳤거나(엉덩방아) 이 판에서 nears 번 아깝게 늦은 뒤의 박자: 네 번 놓치거나 세 번 아깝게 늦으면 느슨한 틈이 1.5배로 길어진다(둘이 겹쳐도 1.5배다. 버티는 시간은 그대로다) */
+export function easedBeat(beat: Beat, slips: number, nears = 0): Beat {
+  if (slips < EASE_AFTER_SLIPS && nears < EASE_AFTER_NEARS) return beat;
   return { holds: beat.holds, slackMs: beat.slackMs * EASED_SLACK };
 }
 
 /** 막 잡았다 */
 export function startTug(): Tug {
-  return { stage: 0, sinceMs: 0, strain: 0, pull: 0, deafMs: 0 };
+  return { stage: 0, sinceMs: 0, strain: 0, pull: 0, deafMs: 0, nears: 0 };
 }
 
 /** 저쪽이 지금 주는 힘(0 = 느슨, 1 = 팽팽). 붙들 때 차오르고, 풀리기 직전에 서서히 풀린다 */
@@ -122,7 +127,9 @@ export function stepTug(beat: Beat, tug: Tug, pull: number, dtMs: number): TugSt
     force = over * caught * caught;
   // 저쪽이 단단히 붙든 뒤에 확 당기면 그대로 놓친다
   if (hasYanked && caught >= 1) tug.strain = 1;
-  const isLate = hasYanked && caught < 1;
+  const isLate = hasYanked && caught < 1,
+    hasLoosened = tug.sinceMs >= hold + beat.slackMs;
+  if (isLate && hasLoosened && phase < NEAR_MS) tug.nears += 1;
   if (over > 0) tug.strain += (force * dtMs) / SNAP_MS;
   else tug.strain = calmed;
   tug.sinceMs += dtMs;
