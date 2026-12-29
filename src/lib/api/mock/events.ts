@@ -167,17 +167,6 @@ const MOCK_EVENTS: MockEvent[] = [
     },
   },
   {
-    eventId: "chop01",
-    slug: "chop-chop",
-    activityId: "chop-chop",
-    card: { title: "불멍 준비", summary: "생각은 장작이랑 같이 쪼개기.", order: 15 },
-    copy: {
-      upcoming: "곧 문을 열어요.",
-      live: "왼쪽 오른쪽, 톡톡 패요.",
-      ended: "이벤트가 끝났어요.",
-    },
-  },
-  {
     eventId: "dayoff01",
     slug: "day-off",
     activityId: "day-off",
