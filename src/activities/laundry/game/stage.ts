@@ -16,19 +16,25 @@ const AHEAD = 4.9,
   LOOK = { y: 0.78, wide: 1.2, ahead: 1.1 } as const;
 /** 옷장 앞의 카메라: 옆에서, 아바타와 열린 선반이 한 화면에 든다(x·눈높이·보는 높이) */
 const SIDE = { x: 0.47, eye: 1.45, look: 0.88, ahead: 4.9 } as const;
-/** 다 넣고 앉아 쉴 때의 카메라: 아바타를 가운데에 두고, 뻗은 두 발까지 든다(눈높이·보는 높이·거리).
+/** 다 넣고 돌아서서 기지개를 켤 때의 카메라: 아바타를 가운데에 두고, 발까지 든다(눈높이·보는 높이·거리).
  * 눕힌 화면은 위아래가 좁다 — 돌아서서 기지개를 켤 때 머리가 위쪽 시계 알약 아래에 온전히 보이게 더 높은 데를 보고 조금 물러난다 */
-const REST = { eye: 1.3, look: 0.5, wideLook: 0.78, ahead: 5.3, wideAhead: 4.75 } as const;
+const REST = { eye: 1.3, look: 0.5, wideLook: 0.98, ahead: 5.3, wideAhead: 5.2 } as const;
 /** 마지막 탑에서 문이 닫혀 가는 동안의 카메라: 옷장에서 back(m) 물러난 데까지 뒷걸음쳐, 걸어오는 아바타와 닫히는 문짝을 한 화면에 잡는다
  * (세운 화면은 좌우가 좁아서 평소 자리에서는 옷장이 카메라 뒤에 있다) */
-const WATCH = { x: 0.4, eye: 1.9, look: 0.9, back: 3.8 } as const;
+const WATCH = { x: 0.4, eye: 1.9, look: 0.9, back: 3.8, wideLook: 1.3, wideBack: 4.5 } as const;
+/** 누워 쉴 때의 카메라: 천장 바로 아래에서 거의 곧게 내려다본다 — 누운 얼굴이 바로 보이고 벌린 두 팔이 다 든다
+ * (눈높이·누운 몸의 가운데보다 발 쪽으로 온 거리·보는 높이·보는 곳이 몸 가운데에서 머리 쪽으로 간 거리(m) — 세운 화면은 위에 끝 한 줄이 놓여 몸을 아래로 내린다, 넓혀 잡는 화각(도): 세운 화면·눕힌 화면) */
+const DOWN = { eye: 3, ahead: 1.1, look: 0.15, up: 0.6, wideUp: 0, fov: 52, wideFov: 42 } as const;
 /** 불이 나갔을 때의 벽 색과 남는 빛(하늘빛·햇빛의 몫) */
 const NIGHT = { wall: "#2b2740", sky: 0.2, sun: 0.1 } as const,
   DAY = { wall: "#fff3e2", sky: 1.25, sun: 1.5 } as const;
 
-/** 카메라가 따라가는 법: 앉아 쉬는 아바타(x 가 heroX)를 가운데로 잡은 정도 rest, 닫히는 문이 보이게 물러난 정도 watch(둘 다 0..1) */
+/** 카메라가 따라가는 법: 다 넣은 아바타(x 가 heroX)를 가운데로 잡은 정도 rest, 닫히는 문이 보이게 물러난 정도 watch,
+ * 누운 아바타(가운데가 z 에서 lieBack 뒤)를 내려다보는 정도 flat(모두 0..1) */
 export interface View {
   rest: number;
+  flat: number;
+  lieBack: number;
   heroX: number;
   watch: number;
 }
@@ -37,6 +43,8 @@ export interface View {
 export class Stage {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
+  /** 화면 모양에 맞춘 평소 화각(도) */
+  private fov = 40;
   /** 러그를 얻었을 때 번쩍이는 고리 */
   readonly rugGlow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly renderer: THREE.WebGLRenderer;
@@ -81,7 +89,8 @@ export class Stage {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     // 눕힌 화면은 가까이서, 세운 화면은 넓게
-    this.camera.fov = width > height ? 30 : 40;
+    this.fov = width > height ? 30 : 40;
+    this.camera.fov = this.fov;
     this.camera.updateProjectionMatrix();
   }
 
@@ -94,10 +103,10 @@ export class Stage {
   }
 
   /** 아바타(z)를 따라간다. jolt: 휘청일 때 화면이 흔들리는 정도(m), pan: 옷장 쪽으로 옮겨 간 정도(0..1),
-   * rest: 앉아 쉬는 아바타(x 가 heroX)를 가운데로 잡은 정도(0..1), watch: 닫히는 문이 보이게 물러난 정도(0..1) */
+   * view: 다 넣은 뒤와 마지막 탑에서 카메라가 옮겨 가는 정도(View) */
   follow(z: number, jolt: number, pan: number, view: View) {
     const { camera, sun } = this,
-      { rest, heroX, watch } = view;
+      { rest, heroX, watch, flat, lieBack } = view;
     const mix = THREE.MathUtils.lerp,
       isWide = camera.aspect > 1,
       restAhead = isWide ? REST.wideAhead : REST.ahead,
@@ -107,24 +116,41 @@ export class Stage {
       sideLook = mix(SIDE.look, restLook, rest),
       sideAhead = mix(SIDE.ahead, restAhead, rest),
       walkZ = z + AHEAD,
-      doorZ = HALL + WATCH.back,
+      watchBack = isWide ? WATCH.wideBack : WATCH.back,
+      watchLook = isWide ? WATCH.wideLook : WATCH.look,
+      doorZ = HALL + watchBack,
       farZ = Math.max(walkZ, doorZ),
       walkX = mix(jolt, WATCH.x, watch),
       walkEye = mix(EYE, WATCH.eye, watch),
       backZ = mix(walkZ, farZ, watch),
       sideZ = z + sideAhead,
       eyeX = mix(walkX, sideX, pan),
-      eyeY = mix(walkEye, sideEye, pan),
-      eyeZ = mix(backZ, sideZ, pan),
+      lieZ = z - lieBack,
+      downZ = lieZ + DOWN.ahead,
+      downUp = isWide ? DOWN.wideUp : DOWN.up,
+      downLookZ = lieZ - downUp,
+      downFov = isWide ? DOWN.wideFov : DOWN.fov,
+      panEye = mix(walkEye, sideEye, pan),
+      panZ = mix(backZ, sideZ, pan),
+      eyeY = mix(panEye, DOWN.eye, flat),
+      eyeZ = mix(panZ, downZ, flat),
       aheadX = mix(0, WATCH.x, watch),
       lookX = mix(aheadX, sideX, pan),
       plainLook = isWide ? LOOK.wide : LOOK.y,
-      walkLook = mix(plainLook, WATCH.look, watch),
-      lookY = mix(walkLook, sideLook, pan),
-      lookZ = z + mix(LOOK.ahead, 0, pan),
+      walkLook = mix(plainLook, watchLook, watch),
+      panLook = mix(walkLook, sideLook, pan),
+      lookY = mix(panLook, DOWN.look, flat),
+      lookAhead = mix(LOOK.ahead, 0, pan),
+      panLookZ = z + lookAhead,
+      lookZ = mix(panLookZ, downLookZ, flat),
       sunZ = z + 3.5;
     camera.position.set(eyeX, eyeY, eyeZ);
     camera.lookAt(lookX, lookY, lookZ);
+    const fov = mix(this.fov, downFov, flat);
+    if (fov !== camera.fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
     sun.position.set(-1.6, 5, sunZ);
     sun.target.position.set(0, 0, z);
   }

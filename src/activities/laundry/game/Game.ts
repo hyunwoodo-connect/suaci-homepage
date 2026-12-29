@@ -10,7 +10,7 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Closet } from "./closet";
-import { Hero, LET_GO, RESTED, slideShare } from "./hero";
+import { Hero, LET_GO, LIE, RESTED, slideShare } from "./hero";
 import type { Demo } from "./hud";
 import { Hud } from "./hud";
 import { Things, Tower } from "./props";
@@ -40,9 +40,9 @@ const CRUISE = 0.6;
 const MAX_STEP = 0.05;
 /** 손가락을 이만큼 옮기면 끝까지 민 것이다(px) */
 const REACH = 64;
-/** 깬 뒤(초): 털썩 앉은 뒤 앉아 쉬는 모습을 가리지 않고 보여 주는 시간, 옷장 문이 닫히는 때.
- * 누르면 넘어간다 — 깬 적이 있는 사람은 SKIP_AFTER 뒤부터, 처음 깬 사람은 앉은 뒤부터 */
-const REST_HOLD = 2.2,
+/** 깬 뒤(초): 누운 뒤 누워 쉬는 모습과 끝 한 줄을 가리지 않고 보여 주는 시간, 옷장 문이 닫히는 때.
+ * 누르면 넘어간다 — 깬 적이 있는 사람은 SKIP_AFTER 뒤부터, 처음 깬 사람은 누운 뒤부터 */
+const REST_HOLD = 3.7,
   SKIP_AFTER = 0.8,
   DOOR_SHUT = [0.5, 1.1] as const;
 /** 넘어가기 직전의 삐걱 소리: 기욺이 한계의 60% 를 넘으면 이 간격(초)으로, 기울수록 잦고 높게 */
@@ -506,8 +506,8 @@ export class Game implements RunningGame {
     const glintTime = REDUCED_MOTION ? 0 : round.time;
     this.things.glint(dark, glintTime);
     const jolt = REDUCED_MOTION ? 0 : this.stumble * this.stumbleSide * 0.05;
-    // 앉아 쉴 때는 아바타를 화면 가운데로 잡는다
-    const restTo = phase === "done" && this.cheer > 0.5 ? 1 : 0,
+    // 다 넣은 뒤에는 아바타를 화면 가운데로 잡고, 누우면 위에서 내려다본다
+    const restTo = phase === "done" ? 1 : 0,
       restStep = dt * 3.2,
       restEase = Math.min(1, restStep);
     this.rest += (restTo - this.rest) * restEase;
@@ -518,7 +518,13 @@ export class Game implements RunningGame {
       watchEase = Math.min(1, watchStep);
     this.watch += (watchTo - this.watch) * watchEase;
     const heroX = hero.root.position.x;
-    stage.follow(dist, jolt, this.pan, { rest: this.rest, heroX, watch: this.watch });
+    stage.follow(dist, jolt, this.pan, {
+      rest: this.rest,
+      heroX,
+      watch: this.watch,
+      flat: hero.flat,
+      lieBack: LIE.mid,
+    });
     stage.render();
     if (phase === "done") this.end(dt);
   }
@@ -569,7 +575,7 @@ export class Game implements RunningGame {
     }
   }
 
-  // 끝 연출 넘기기: 누르면 바로 틀에 넘긴다(처음 깬 판은 앉는 것까지는 본다)
+  // 끝 연출 넘기기: 누르면 바로 틀에 넘긴다(처음 깬 판은 눕는 것까지는 본다)
   private skip() {
     if (!this.ending || this.isFinished) return;
     const from = this.ending.isFirst ? RESTED + 0.4 : SKIP_AFTER;
@@ -578,7 +584,7 @@ export class Game implements RunningGame {
     this.cheer = Math.max(this.cheer, over);
   }
 
-  // 깬 뒤: 바구니를 내려놓고 빈손 기지개 → 털썩 앉아 쉼(웃긴 한 줄과 기록, 화면을 덮지 않는다) → 틀에 넘긴다
+  // 깬 뒤: 바구니를 내려놓고 빈손 기지개 → 벌렁 누워 쉼(웃긴 한 줄과 기록, 화면을 덮지 않는다) → 틀에 넘긴다
   private end(dt: number) {
     this.cheer += dt;
     if (!this.isEndingShown && this.cheer > RESTED && this.ending) {

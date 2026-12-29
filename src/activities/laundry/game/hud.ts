@@ -86,7 +86,7 @@ export class Hud extends TallyHud {
       border: `3px solid ${INK}`,
       boxSizing: "border-box",
     });
-    // 한마디: 폭이 좁아도 화면 밖으로 나가지 않고, 눕힌 화면에서는 왼쪽 위에 떠 얼굴을 덮지 않는다
+    // 한마디: 왼쪽 위(나가기 단추 아래)에 떠 가운데의 얼굴과 머리를 덮지 않는다 — 세운 화면은 폭이 좁아 긴 말은 두 줄이 된다
     this.word = add(this.frame.root, "div", {
       position: "absolute",
       top: "calc(env(safe-area-inset-top) + 76px)",
@@ -158,7 +158,7 @@ export class Hud extends TallyHud {
       background: LIME,
       transformOrigin: "left center",
     });
-    // 앉아 쉬는 장면의 한 줄: 아바타 위쪽 빈 벽에 크게 적는다(화면을 덮지 않는다)
+    // 누워 쉬는 장면의 한 줄: 아바타 위쪽 빈 데에 크게 적는다(화면을 덮지 않는다)
     this.rest = add(this.frame.root, "div", {
       position: "absolute",
       top: "calc(env(safe-area-inset-top) + 92px)",
@@ -180,8 +180,10 @@ export class Hud extends TallyHud {
     const { word } = this;
     const isWide = window.innerWidth > window.innerHeight;
     word.textContent = text;
-    word.style.left = isWide ? "calc(env(safe-area-inset-left) + 20px)" : "50%";
-    word.style.transform = isWide ? "none" : "translateX(-50%)";
+    word.style.left = isWide
+      ? "calc(env(safe-area-inset-left) + 20px)"
+      : "calc(env(safe-area-inset-left) + 10px)";
+    word.style.maxWidth = isWide ? "calc(100% - 48px)" : "128px";
     word.style.opacity = "1";
     this.frame.after(ms, () => {
       if (word.textContent === text) word.style.opacity = "0";
@@ -194,7 +196,7 @@ export class Hud extends TallyHud {
     this.rest.style.display = "none";
   }
 
-  /** 앉아 쉬는 장면: 웃긴 한 줄(line)을 크게, 그 아래 기록(record)과 견준 말(extra) */
+  /** 누워 쉬는 장면: 웃긴 한 줄(line)을 크게, 그 아래 기록(record)과 견준 말(extra) */
   showRest(line: string, record: string, extra: string) {
     const { rest } = this;
     const isWide = window.innerWidth > window.innerHeight;
