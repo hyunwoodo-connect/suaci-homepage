@@ -33,8 +33,6 @@ export interface Order {
 
 /** 이만큼 바르면 사정이 바뀐다 */
 export const TWIST_AFTER = 4;
-/** 사정이 바뀐 뒤 남은 것을 이 시간(초) 안에 끝내면 막판 점수를 다 받는다 */
-export const RUSH_SECONDS = 40;
 
 const CHERRY = "#C2183A",
   RED = "#C8202F",

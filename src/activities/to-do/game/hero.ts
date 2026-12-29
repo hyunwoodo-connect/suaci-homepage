@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { ease } from "@/lib/avatar/motion";
 import type { Rig } from "@/lib/avatar/rig-body";
 import { followHand } from "@/lib/avatar/rig-hand";
+import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
@@ -230,11 +231,9 @@ export class Hero {
       push = -this.dip * 1.4,
       left = (raise + wave + push) * rig.leftDir,
       right = -(raise - wave + push) * rig.leftDir;
-    poseBone(rig, "LeftArm", 0.05, left);
-    poseBone(rig, "RightArm", 0.05, right);
     const elbow = slump * 0.5 + cheer * 0.3 + Math.max(0, -this.dip) * 2;
-    poseBone(rig, "LeftForeArm", elbow, 0);
-    poseBone(rig, "RightForeArm", elbow, 0);
+    swingArm(rig, "left", 0.05, left, 0, elbow);
+    swingArm(rig, "right", 0.05, right, 0, elbow);
   }
 }
 

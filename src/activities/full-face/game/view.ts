@@ -39,8 +39,27 @@ export function viewAround(cx: number, cy: number, width: number, aspect: number
   return clampView(left, top, sized.w, aspect);
 }
 
-/** 미리 잡아 둔 자리들 */
-export function presetViews(face: FaceData, aspect: number): Record<Preset, View> {
+/** 한쪽 눈을 볼 때 화면에 담는 자리: 눈 가운데에서 눈 너비의 이만큼 위(눈썹 위)부터 이만큼 아래(눈 밑)까지 */
+const EYE_ABOVE = 1.1,
+  EYE_BELOW = 0.5;
+
+/** 얼굴 둘레(양 볼 끝)가 다 들어오는 너비(층 px) */
+const ROOMY_WIDTH = 880;
+/** 눈에서 이마 끝(헤어라인)까지의 높이 — 눈에서 입술까지 거리의 몇 배인가 */
+const FOREHEAD = 1.2;
+/** 낮은 화면에서 물러나는 한도(그림 폭의 배) */
+const BACK_MOST = 1.35;
+
+/**
+ * 미리 잡아 둔 자리들. head 는 무대 위쪽을 주문표가 덮은 몫(0~1) — 한쪽 눈을 볼 때 눈썹이 그 밑에 깔리지 않게 내려 잡는다.
+ * isRoomy 면 얼굴 전체를 볼 때 둘레가 다 들어오게 조금 물러난다(쿠션) — 세운 폰에서는 그림 위쪽 밖이 조금 보인다
+ */
+export function presetViews(
+  face: FaceData,
+  aspect: number,
+  head = 0,
+  isRoomy = false,
+): Record<Preset, View> {
   const [left, right] = face.eyes,
     [lipLeft, lipTop, lipRight, lipBottom] = face.lipBox;
   const eyesX = (left.center[0] + right.center[0]) / 2,
@@ -54,14 +73,40 @@ export function presetViews(face: FaceData, aspect: number): Record<Preset, View
     lipWidth = (lipRight - lipLeft) * 1.7;
   const oneEye = (index: 0 | 1) => {
     const eye = face.eyes[index],
-      liftedY = eye.center[1] - eye.width * 0.12,
-      width = eye.width * 2.1;
-    return viewAround(eye.center[0], liftedY, width, aspect);
+      width = eye.width * 2.1,
+      tall = clampView(0, 0, width, aspect).h,
+      // 눈썹에서 눈 밑까지의 한가운데를, 주문표 아래 남은 칸의 한가운데에 둔다
+      middle = eye.center[1] + (eye.width * (EYE_BELOW - EYE_ABOVE)) / 2,
+      centreY = middle - (tall * head) / 2;
+    return viewAround(eye.center[0], centreY, width, aspect);
   };
   const eyesLiftedY = eyesY - left.width * 0.1,
     middleX = LAYER_W / 2;
+  const fit = viewAround(middleX, faceY, LAYER_W, aspect),
+    roomyHeight = ROOMY_WIDTH * aspect,
+    // 그림 아래쪽에 맞춰 물러난다(남는 칸은 위, 주문표 뒤로 간다)
+    roomy: View = {
+      x: middleX - ROOMY_WIDTH / 2,
+      y: LAYER_H - roomyHeight,
+      w: ROOMY_WIDTH,
+      h: roomyHeight,
+    };
+  const usual = isRoomy && fit.w < ROOMY_WIDTH ? roomy : fit,
+    // 낮은 화면: 이마가 주문표 밑에 깔리지 않을 만큼 물러난다(그림 아래쪽에 맞춘다)
+    brow = eyesY - (lipY - eyesY) * FOREHEAD,
+    below = aspect * (1 - head),
+    wanted = (LAYER_H - brow) / Math.max(0.2, below),
+    // 너무 물러나면 얼굴이 작아져 바르기 어렵다 — 그림 폭의 1.35배까지만
+    most = LAYER_W * BACK_MOST,
+    needed = Math.min(wanted, most),
+    back: View = {
+      x: middleX - needed / 2,
+      y: LAYER_H - needed * aspect,
+      w: needed,
+      h: needed * aspect,
+    };
   return {
-    full: viewAround(middleX, faceY, LAYER_W, aspect),
+    full: needed > usual.w ? back : usual,
     eyes: viewAround(eyesX, eyesLiftedY, eyesWidth, aspect),
     eye0: oneEye(0),
     eye1: oneEye(1),

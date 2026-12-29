@@ -31,6 +31,8 @@ export interface FaceArt {
   lashArt: ZoneArt;
   /** 자리마다의 성긴 알파 표(10px 칸) — 누른 곳이 그 자리 안인지 본다 */
   hit: Record<ZoneName, Uint8Array>;
+  /** 자리마다의 촘촘한 알파 표(5px 칸) — 밑그림과 채점이 쓴다(눈썹·아이라인처럼 가는 자리가 뭉개지지 않게) */
+  fine: Record<ZoneName, Uint8Array>;
 }
 
 const FILES = [
@@ -54,6 +56,12 @@ export const HIT_W = LAYER_W / HIT_CELL;
 export const HIT_H = LAYER_H / HIT_CELL;
 /** 성긴 표의 칸 수 */
 export const HIT_CELLS = HIT_W * HIT_H;
+/** 채점 표 한 칸의 크기(층 px) */
+export const GRADE_CELL = 5;
+/** 채점 표의 가로 칸 수 */
+export const GRADE_W = LAYER_W / GRADE_CELL;
+/** 채점 표의 세로 칸 수 */
+export const GRADE_H = LAYER_H / GRADE_CELL;
 /** 이 알파보다 진해야 자리 안이다 */
 export const HIT_ALPHA = 24;
 
@@ -82,7 +90,9 @@ export async function loadFaceArt(
     any: merged([skin, eye, lip, liner, lash]),
   };
   const lipTop = upperLip(face);
-  return { face: picture, zones, lipTop, gloss, lashArt, hit: hitTables(zones) };
+  const hit = tablesOf(zones, HIT_W, HIT_H),
+    fine = tablesOf(zones, GRADE_W, GRADE_H);
+  return { face: picture, zones, lipTop, gloss, lashArt, hit, fine };
 }
 
 /** 층 좌표 (x, y) 가 그 자리 안인가 */
@@ -127,13 +137,19 @@ function upperLip(face: FaceData): HTMLCanvasElement {
   return half.canvas;
 }
 
-function hitTables(zones: Record<ZoneName, ZoneArt>): Record<ZoneName, Uint8Array> {
-  const small = sheet(HIT_W, HIT_H);
+// 자리 그림마다 가로 w × 세로 h 칸의 알파 표
+function tablesOf(
+  zones: Record<ZoneName, ZoneArt>,
+  w: number,
+  h: number,
+): Record<ZoneName, Uint8Array> {
+  const small = sheet(w, h);
   const tableOf = (art: ZoneArt) => {
-    small.ctx.clearRect(0, 0, HIT_W, HIT_H);
-    small.ctx.drawImage(art, 0, 0, HIT_W, HIT_H);
-    const { data } = small.ctx.getImageData(0, 0, HIT_W, HIT_H);
-    const table = new Uint8Array(HIT_CELLS);
+    small.ctx.clearRect(0, 0, w, h);
+    small.ctx.drawImage(art, 0, 0, w, h);
+    const { data } = small.ctx.getImageData(0, 0, w, h);
+    const size = w * h,
+      table = new Uint8Array(size);
     for (let i = 0; i < table.length; i += 1) table[i] = data[i * 4 + 3];
     return table;
   };

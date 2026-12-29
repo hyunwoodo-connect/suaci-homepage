@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { ease } from "@/lib/avatar/motion";
 import type { Rig, SkinPoint } from "@/lib/avatar/rig-body";
 import { followHand, handSkinPoints, palmCenter } from "@/lib/avatar/rig-hand";
+import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -244,11 +245,9 @@ export class Hero {
     const forward = 1.02 * (1 - up);
     const leftSide = (side + wave) * rig.leftDir,
       rightSide = -(side - wave) * rig.leftDir;
-    poseBone(rig, "LeftArm", forward, leftSide);
-    poseBone(rig, "RightArm", forward, rightSide);
     const elbow = 0.42 * (1 - up);
-    poseBone(rig, "LeftForeArm", elbow, 0);
-    poseBone(rig, "RightForeArm", elbow, 0);
+    swingArm(rig, "left", forward, leftSide, 0, elbow);
+    swingArm(rig, "right", forward, rightSide, 0, elbow);
   }
 
   private carry(rig: Rig, { dt, held, next, gap, isJudged }: HeroFrame) {
