@@ -334,7 +334,8 @@ export class Hud {
     // 꾸미는 동안에도 나갈 수 있다 — 옷장 무대(화면을 덮는다) 위로 올린다
     // 옷장 바탕은 밝다 — 흰 단추는 안 보이니 그동안은 짙은 초록으로
     const tint = { color: on ? STUDIO_INK : "#fff", filter: on ? "none" : ICON_SHADOW };
-    if (this.leave) Object.assign(this.leave.style, tint, { zIndex: on ? "4" : "" });
+    const above = on ? "4" : "";
+    if (this.leave) Object.assign(this.leave.style, tint, { zIndex: above });
     const mute = this.mute;
     if (!mute) return;
     Object.assign(mute.style, tint, {
