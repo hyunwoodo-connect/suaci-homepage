@@ -111,13 +111,13 @@ export default function GameShell({
             clearStanding();
             session.begin();
           },
-          onClear({ seconds, score, note }) {
+          onClear({ seconds, score, penalty, note }) {
             // 적기 전의 최고와 견준다 — 적고 나면 이번 기록이 곧 최고다
             const played = playedRecord(eventId, seconds, score);
             setRecord({ ...played, note });
             const at = Date.now();
             recordClear({ eventId, activityId, at, seconds, score });
-            const cleared = session.clear(seconds, score).then(keepOutcome);
+            const cleared = session.clear(seconds, score, penalty).then(keepOutcome);
             pendingRef.current = cleared;
             // 서버에 판이 남은 뒤에 내 순위를 묻는다(연출이 도는 동안 온다)
             void cleared.then(settle);
