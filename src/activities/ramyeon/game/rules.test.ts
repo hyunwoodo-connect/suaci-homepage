@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Round } from "./rules";
-import { bandOf, begin, BOWLS, newRound, stepRound } from "./rules";
+import { bandOf, begin, BOWLS, newRound, stepRound, WARN } from "./rules";
 
 const STEP = 1 / 60;
 
@@ -67,6 +67,32 @@ describe("라면 물 올렸어", () => {
     expect(poor.phase).toBe("done");
     expect(poor.time).toBeLessThan(120);
     expect(good.time).toBeLessThan(poor.time - 4);
+  });
+
+  it("첫 그릇에는 고비가 없고, 둘째·셋째 그릇에 하나씩 온다(만두 → 전화)", () => {
+    const round = newRound(),
+      hand = tendingHand(0.1, 0.02),
+      seen: string[] = [];
+    begin(round);
+    for (let time = 0; time < 200 && round.phase !== "done"; time += STEP)
+      for (const event of stepRound(round, STEP, hand(round)))
+        if (event.type === "twist") seen.push(`${round.bowl}:${event.kind}`);
+    expect(seen).toEqual(["1:dumpling", "2:phone"]);
+  });
+
+  it("고비는 알린 뒤 1초가 지나야 열을 바꾼다", () => {
+    const round = newRound(),
+      hand = tendingHand(0.1, 0.02);
+    begin(round);
+    let warnedAt = -1,
+      hitAt = -1;
+    for (let time = 0; time < 200 && hitAt < 0; time += STEP)
+      for (const event of stepRound(round, STEP, hand(round))) {
+        if (event.type === "warn") warnedAt = round.time;
+        if (event.type === "twist") hitAt = round.time;
+      }
+    expect(warnedAt).toBeGreaterThan(0);
+    expect(hitAt - warnedAt).toBeGreaterThanOrEqual(WARN - STEP);
   });
 
   it("물을 끓이는 동안은 약해도 벌이 없다", () => {

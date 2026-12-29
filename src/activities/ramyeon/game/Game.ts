@@ -10,24 +10,36 @@ import { BUNDLE, MODELS } from "./assets";
 import { Hero } from "./hero";
 import type { HeroFrame } from "./hero";
 import { Hud } from "./hud";
-import { Ladle, Pot, Table } from "./props";
-import type { Round, RoundEvent, Step } from "./rules";
-import { bandOf, begin, doneOf, keepGoing, newRound, stepRound } from "./rules";
+import { Pot } from "./pot";
+import { Ladle, Lever, Sticks, Table } from "./props";
+import type { Round, RoundEvent, Step, TwistKind } from "./rules";
+import { bandOf, begin, doneOf, keepGoing, newRound, stepRound, WARN } from "./rules";
 import { Stage } from "./stage";
 
 // 라면 물 올렸어: 판(rules)을 돌리고, 그 결과를 부엌·냄비·아바타·표시에 옮긴다
 
 /** 한 프레임이 이보다 길면 잘라 계산한다(초) */
 const MAX_STEP = 0.05;
-/** 깬 뒤: 만세를 보여 주는 시간, 끝 화면을 보여 주는 시간(초) */
-const CHEER = 1.5,
-  ENDING = 1.5;
+/** 깬 뒤(초): 막이 덮이는 때 · 이보다 이른 손은 흘려보낸다 · 끝 화면이 뜨는 때 · 틀에 넘기는 때 */
+const CUT = 0.3,
+  DEAF = 0.9,
+  ENDING = 2.4,
+  FINISH = 3.9;
+/** 저녁상: 한 젓가락의 길이(초) */
+const BITE = 1.7;
+/** 시작 전 손 시연의 한 바퀴(초) — 이 중 앞의 반을 누른다 */
+const DEMO = 1.8;
 /** 단계가 바뀔 때의 한마디 */
 const LINES: Readonly<Record<Step, string>> = {
   boil: "물부터 팔팔",
   noodle: "면 넣었다, 불 줄여!",
   soup: "스프 투하, 넘칠라",
   egg: "달걀은 약불에 살살",
+};
+/** 고비를 알릴 때와 닥쳤을 때의 한마디 */
+const TWIST_LINES: Readonly<Record<TwistKind, readonly [string, string]>> = {
+  dumpling: ["냉동만두 들어간다!", "식는다, 불 올려!"],
+  phone: ["지잉— 카톡 왔나?", "한눈판 사이 불이 확!"],
 };
 
 /** 게임 하나 */
@@ -37,9 +49,9 @@ export class Game implements RunningGame {
   private readonly pot = new Pot();
   private readonly table = new Table();
   private readonly ladle = new Ladle();
-  private stir = 0;
+  private readonly lever = new Lever();
+  private readonly sticks = new Sticks();
   private readonly sizer: ResizeObserver;
-  private readonly grip = new THREE.Vector3();
   private hero: Hero | null = null;
   private round: Round = newRound();
   private raf = 0;
@@ -50,7 +62,9 @@ export class Game implements RunningGame {
   private startedAt: number | null = null;
   private isGoalOn = true;
   private mess: "spill" | "cold" | null = null;
+  private glance = 0;
   private cheer = 0;
+  private isSeated = false;
   private isEndingShown = false;
   private isFinished = false;
   private ending: { note: string; title: string; extra: string } | null = null;
@@ -60,7 +74,9 @@ export class Game implements RunningGame {
     private readonly host: GameHost,
   ) {
     this.stage = new Stage(canvas);
-    this.stage.scene.add(this.pot.root, this.table.root, this.ladle.root);
+    const { scene } = this.stage;
+    scene.add(this.pot.root, this.table.root, this.ladle.root, this.lever.root);
+    scene.add(this.sticks.root, this.sticks.noodles);
     const parent = canvas.parentElement ?? document.body;
     this.hud = new Hud(parent, false, { onLeave: () => host.onLeave(), onMute: () => {} });
     this.hud.frame.setClock(0);
@@ -73,7 +89,10 @@ export class Game implements RunningGame {
     this.sizer.observe(canvas);
     // 개발 빌드에서만: 자동으로 해 보는 도구가 판과 지금의 띠를 읽는다
     if (process.env.NODE_ENV !== "production")
-      Object.assign(window, { __ramyeon: () => ({ ...this.round, band: bandOf(this.round) }) });
+      Object.assign(window, {
+        __ramyeon: () => ({ ...this.round, band: bandOf(this.round), cheer: this.cheer }),
+        __ramyeonPeek: (eye: number[], look: number[]) => this.stage.peek(eye, look),
+      });
   }
 
   /** 아바타를 받아 첫 화면을 세운다 */
@@ -113,6 +132,7 @@ export class Game implements RunningGame {
     this.hud.frame.setClock(null);
     this.hud.setBowl(null);
     this.resetEnding();
+    this.hud.showGuide(false);
     keepGoing(this.round);
   }
 
@@ -128,6 +148,8 @@ export class Game implements RunningGame {
     this.hud.frame.dispose();
     this.pot.dispose();
     this.ladle.dispose();
+    this.lever.dispose();
+    this.sticks.dispose();
     this.table.dispose();
     this.stage.dispose();
   }
@@ -140,10 +162,12 @@ export class Game implements RunningGame {
     this.isDown = false;
     this.finger = null;
     this.mess = null;
+    this.glance = 0;
     this.resetEnding();
     this.table.setBowls(0);
     this.hud.setBowl(0);
     this.hud.frame.showTip(true);
+    this.hud.showGuide(true);
   }
 
   private resetEnding() {
@@ -151,11 +175,20 @@ export class Game implements RunningGame {
     this.isEndingShown = false;
     this.isFinished = false;
     this.ending = null;
+    this.seat(false);
+  }
+
+  // 저녁상에 앉힌다 · 냄비 앞으로 돌려보낸다
+  private seat(isSeated: boolean) {
+    this.isSeated = isSeated;
+    this.stage.sit(isSeated, true);
+    this.table.setSupper(isSeated);
   }
 
   // 누름: 첫 손가락만 센다(둘째 손가락이 닿아도 불은 그대로다)
   private readonly onDown = (e: PointerEvent) => {
     if (!isOnTop(this.canvas) || this.finger !== null) return;
+    if (this.round.phase === "done") return this.hurry();
     this.finger = e.pointerId;
     this.press(true);
   };
@@ -177,6 +210,7 @@ export class Game implements RunningGame {
     if (!isDown || this.round.phase !== "ready") return;
     begin(this.round);
     this.hud.frame.showTip(false);
+    this.hud.showGuide(false);
     this.hud.say(LINES.boil, 1200);
     if (!this.isGoalOn) return;
     this.startedAt = performance.now();
@@ -201,13 +235,18 @@ export class Game implements RunningGame {
   private react(event: RoundEvent) {
     const { hud, round } = this;
     if (event.type === "step") {
-      this.hero?.hand(this.grip);
-      this.table.toss(event.step, this.grip);
+      if (event.step !== "boil") this.table.toss(event.step, 0.4);
       hud.say(LINES[event.step], 1300);
+    }
+    if (event.type === "warn") this.warn(event.kind);
+    if (event.type === "twist") {
+      hud.say(TWIST_LINES[event.kind][1], 1200);
+      if (event.kind === "phone") this.hero?.flinch();
     }
     if (event.type === "spill") {
       this.mess = "spill";
       this.stage.jolt();
+      this.hero?.flinch();
       hud.say("넘친다, 넘쳐!", 1200);
     }
     if (event.type === "cold") {
@@ -228,6 +267,15 @@ export class Game implements RunningGame {
     if (event.type === "clear") this.finish();
   }
 
+  // 고비를 알린다: 만두는 날아오는 것이 곧 예고이고, 전화는 울리며 고개가 돌아간다
+  private warn(kind: TwistKind) {
+    this.hud.say(TWIST_LINES[kind][0], 1000);
+    if (kind === "dumpling") this.table.toss("dumpling", WARN);
+    if (kind !== "phone") return;
+    this.table.buzz(WARN);
+    this.glance = WARN + 0.25;
+  }
+
   // 깬 순간: 기록을 알린다
   private finish() {
     if (!this.isGoalOn) {
@@ -239,6 +287,7 @@ export class Game implements RunningGame {
       seconds = recordSeconds(elapsed);
     this.startedAt = null;
     this.hud.frame.setClock(seconds);
+    this.hud.setDone(1);
     const before = this.host.best();
     const { spills, colds } = this.round,
       parts = [spills > 0 ? `넘침 ${spills}번` : "", colds > 0 ? `식힘 ${colds}번` : ""].filter(
@@ -256,47 +305,97 @@ export class Game implements RunningGame {
       const seconds = (performance.now() - this.startedAt) / 1000;
       hud.frame.setClock(seconds);
     }
+    // 시작 전: 손 그림이 눌렀다 떼는 박자에 맞춰 아바타도 불을 올렸다 내린다
+    const isWaiting = round.phase === "ready",
+      beat = (performance.now() / 1000) % DEMO,
+      isShowing = isWaiting && beat < DEMO / 2,
+      isDown = isWaiting ? isShowing : this.isDown;
+    if (isWaiting) hud.pressGuide(isShowing);
     const isDone = round.phase === "done",
-      isServing = round.phase === "serve" || isDone,
-      mood: HeroFrame["mood"] = isDone ? "done" : isServing ? "serve" : (this.mess ?? "cook");
-    hero.update({ dt, isDown: this.isDown, isRight: round.isRight, foam: round.foam, mood });
+      isServing = round.phase === "serve" || (isDone && !this.isSeated),
+      left = this.glance - dt;
+    this.glance = Math.max(0, left);
+    const cooking: HeroFrame["mood"] = isServing ? "serve" : (this.mess ?? "cook"),
+      mood = this.isSeated ? "eat" : cooking,
+      chew = this.chew();
+    hero.update({
+      dt,
+      isDown,
+      isRight: round.isRight,
+      foam: round.foam,
+      surface: this.pot.surface,
+      isGlancing: this.glance > 0,
+      mood,
+      bite: chew.bite,
+    });
     const now = bandOf(round),
       room = now.high - now.low,
       level = (round.heat - now.low) / room;
     this.pot.update({
       dt,
-      time: round.time,
+      time: performance.now() / 1000,
       heat: round.heat,
       foam: round.foam,
-      level,
       chill: round.chill,
+      level,
       stage: round.stage,
-      isDown: this.isDown && !isServing,
-      isServing,
+      fire: isServing || this.isSeated ? 0 : hero.fire,
+      isSpilt: this.mess === "spill",
+      isServing: isServing || this.isSeated,
     });
     this.table.update(dt);
-    // 국자: 알맞게 끓을 때 빨리 젓는다. 팔을 벌리는 동안(넘침·담기)은 내려놓는다
-    const pace = round.isRight ? 5.5 : 2.4;
-    this.stir += dt * pace;
-    hero.hand(this.grip);
-    this.ladle.root.visible = mood === "cook" || mood === "cold";
-    this.ladle.aim(this.grip, this.stir);
+    // 쥔 것은 주먹에 건다: 국자(저녁상에서는 젓가락)와 불 손잡이
+    this.ladle.root.visible = !this.isSeated;
+    this.sticks.root.visible = this.isSeated;
+    this.ladle.hang(hero.ladleAt, hero.ladleTo);
+    this.sticks.hang(hero.ladleAt, hero.ladleTo);
+    this.sticks.root.updateMatrixWorld(true);
+    this.sticks.dangle(chew.left);
+    if (!this.isSeated) this.lever.aim(hero.leverAt);
     const done = isServing ? 1 : doneOf(round);
     hud.setDone(done);
     stage.render(dt, round.time);
     if (isDone) this.end(dt);
   }
 
-  // 깬 뒤: 만세 → 끝 화면 → 틀에 넘긴다
+  // 저녁상의 한 젓가락: 면을 들어 올리고(bite), 후루룩 빨아들이고(left 가 준다), 내려놓는다
+  private chew(): { bite: number; left: number } {
+    if (!this.isSeated) return { bite: 0, left: 0 };
+    const at = (this.cheer - CUT) % BITE,
+      rise = at / 0.45,
+      fall = (BITE - at) / 0.3,
+      up = Math.min(1, rise, fall),
+      bite = THREE.MathUtils.smoothstep(up, 0, 1),
+      eaten = (at - 0.5) / 0.8,
+      left = 1 - THREE.MathUtils.clamp(eaten, 0, 1);
+    return { bite, left };
+  }
+
+  // 깬 뒤: 막이 덮였다 걷히면 저녁상 → 후루룩 → 끝 화면 → 틀에 넘긴다
   private end(dt: number) {
+    const before = this.cheer;
     this.cheer += dt;
-    if (!this.isEndingShown && this.cheer > CHEER && this.ending) {
+    if (before < CUT && this.cheer >= CUT)
+      this.hud.cut(() => {
+        if (this.round.phase !== "done") return;
+        this.seat(true);
+        this.table.serve(true);
+        this.hud.say("후루룩— 이 맛이지", 1700);
+      });
+    if (!this.isEndingShown && this.cheer > ENDING && this.ending) {
       this.isEndingShown = true;
       const { note, title, extra } = this.ending;
       this.hud.frame.showEnding(note, title, 30, extra);
     }
-    if (this.isFinished || this.cheer < CHEER + ENDING) return;
+    if (this.isFinished || this.cheer < FINISH) return;
     this.isFinished = true;
     this.host.onFinished();
+  }
+
+  // 급한 손: 깬 직후의 손은 흘려보내고, 그 뒤의 손은 끝 화면으로, 한 번 더 누르면 틀로 넘긴다
+  private hurry() {
+    if (this.cheer < DEAF) return;
+    const next = this.isEndingShown ? FINISH : ENDING;
+    this.cheer = Math.max(this.cheer, next);
   }
 }

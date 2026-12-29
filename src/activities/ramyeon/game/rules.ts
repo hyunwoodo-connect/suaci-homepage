@@ -47,6 +47,26 @@ const MERCY = 0.18,
   MERCY_MAX = 0.54;
 /** 재료를 넣은 직후 이 시간(초)은 거품도 식음도 차지 않는다 — 불을 맞출 틈 */
 const GRACE = 1.4;
+/** 고비의 종류: 냉동만두가 날아든다(식는다) · 전화가 울려 한눈판다(불이 확 오른다) */
+export type TwistKind = "dumpling" | "phone";
+
+/** 고비 하나: 그 단계를 share 만큼 채웠을 때 알리고, WARN 초 뒤에 열이 jolt 만큼 바뀐다 */
+interface Twist {
+  kind: TwistKind;
+  stage: number;
+  share: number;
+  jolt: number;
+}
+
+/** 그릇마다의 고비. 첫 그릇은 배우는 그릇이라 없다 */
+const TWISTS: readonly (Twist | null)[] = [
+  null,
+  { kind: "dumpling", stage: 1, share: 0.3, jolt: -0.24 },
+  { kind: "phone", stage: 2, share: 0.3, jolt: 0.2 },
+];
+/** 고비를 알리고 나서 열이 바뀌기까지(초), 바뀐 뒤 벌 없이 봐주는 시간(초) */
+export const WARN = 1;
+const SPARE = 0.7;
 /** 한 그릇을 다 끓이고 담는 시간(초) */
 export const SERVE = 1.5;
 
@@ -71,6 +91,12 @@ export interface Round {
   slips: number;
   /** 단계 안에서 흐른 시간(초) */
   since: number;
+  /** 알린 고비(아직 안 닥쳤다)와 닥치기까지 남은 시간(초), 이 그릇의 고비가 지나갔는가 */
+  twist: TwistKind | null;
+  twistIn: number;
+  isTwisted: boolean;
+  /** 벌 없이 봐주는 남은 시간(초) */
+  spare: number;
   /** 넘친 수와 식힌 수 */
   spills: number;
   colds: number;
@@ -84,6 +110,8 @@ export type RoundEvent =
   | { type: "spill" }
   | { type: "cold" }
   | { type: "back" }
+  | { type: "warn"; kind: TwistKind }
+  | { type: "twist"; kind: TwistKind }
   | { type: "bowl"; bowl: number; isClean: boolean }
   | { type: "next"; bowl: number }
   | { type: "clear" };
@@ -101,6 +129,10 @@ export function newRound(): Round {
     chill: 0,
     slips: 0,
     since: 0,
+    twist: null,
+    twistIn: 0,
+    isTwisted: false,
+    spare: 0,
     spills: 0,
     colds: 0,
     isRight: false,
@@ -158,6 +190,9 @@ export function stepRound(round: Round, dt: number, isDown: boolean): RoundEvent
     return events;
   }
   burn(round, dt, isDown);
+  tease(round, dt, events);
+  const spared = round.spare - dt;
+  round.spare = Math.max(0, spared);
   const index = Math.min(round.bowl, LAST),
     phaseAt = round.time * 4.1,
     flicker = Math.sin(phaseAt) * FLICKER[index],
@@ -171,7 +206,7 @@ export function stepRound(round: Round, dt: number, isDown: boolean): RoundEvent
     round.cooked += dt * (1 + level * EAGER);
     round.foam -= FOAM_DOWN * dt;
     round.chill -= CHILL_DOWN * dt;
-  } else if (round.since < GRACE) {
+  } else if (round.since < GRACE || round.spare > 0) {
     // 봐주는 틈
   } else if (felt > band.high) {
     const over = felt - band.high;
@@ -198,6 +233,28 @@ function burn(round: Round, dt: number, isDown: boolean) {
     step = rate * dt,
     share = Math.min(1, step);
   round.heat += (goal - round.heat) * share;
+}
+
+// 고비: 그 단계를 얼마쯤 채웠을 때 알리고, 조금 뒤에 열을 바꾼다. 그릇마다 한 번뿐이다
+function tease(round: Round, dt: number, events: RoundEvent[]) {
+  const index = Math.min(round.bowl, LAST),
+    plan = TWISTS[index];
+  if (!plan || round.isTwisted) return;
+  if (round.twist === null) {
+    if (round.stage !== plan.stage || doneOf(round) < plan.share) return;
+    round.twist = plan.kind;
+    round.twistIn = WARN;
+    events.push({ type: "warn", kind: plan.kind });
+    return;
+  }
+  round.twistIn -= dt;
+  if (round.twistIn > 0) return;
+  const jolted = round.heat + plan.jolt;
+  round.heat = Math.max(0, jolted);
+  round.twist = null;
+  round.isTwisted = true;
+  round.spare = SPARE;
+  events.push({ type: "twist", kind: plan.kind });
 }
 
 // 넘쳤다·식었다: 이 단계를 처음부터 다시 한다
@@ -257,5 +314,9 @@ function restart(round: Round) {
   round.chill = 0;
   round.slips = 0;
   round.since = 0;
+  round.twist = null;
+  round.twistIn = 0;
+  round.isTwisted = false;
+  round.spare = 0;
   round.isRight = false;
 }
