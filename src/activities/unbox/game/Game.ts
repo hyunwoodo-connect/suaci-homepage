@@ -279,6 +279,10 @@ export class Game {
     this.relay();
     this.goods.reset(seed);
     this.cat.reset();
+    // 계속 놀 때의 첫 상자는 고양이가 앉는 무늬일 수 있다 — 숨긴 채 두면 보이지 않는 고양이가 칼을 막는다
+    const { tape } = this.round;
+    this.isCatDue = tape.paw !== null && tape.pawFrom > 0;
+    if (tape.paw !== null && !this.isCatDue) this.seatCat(tape, 0.12);
     this.hero?.reset();
     this.hud.frame.clear();
     this.go("ready");

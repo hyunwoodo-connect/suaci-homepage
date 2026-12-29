@@ -127,7 +127,7 @@ describe("GameShell", () => {
     await mount();
     const lockedBefore = [...(fake.host?.locks() ?? [])];
     await playThrough(42);
-    expect(refreshApi.clearPlay).toHaveBeenCalledWith("play-1", 42, false, undefined);
+    expect(refreshApi.clearPlay).toHaveBeenCalledWith("play-1", 42, false, undefined, undefined);
     expect(readClear("teum01")?.bestSeconds).toBe(42);
     expect(screen.getAllByRole("button", { name: /랜덤박스 \d 열기/ })).toHaveLength(3);
     expect([lockedBefore, [...readOwnedItems()], [...(fake.host?.locks() ?? [])]]).toEqual([
@@ -233,7 +233,7 @@ describe("GameShell", () => {
     act(() => fake.host?.onRound());
     act(() => fake.host?.onClear({ seconds: 55, score: 85 }));
     await act(async () => fake.host?.onFinished());
-    expect(refreshApi.clearPlay).toHaveBeenLastCalledWith("play-1", 55, false, 85);
+    expect(refreshApi.clearPlay).toHaveBeenLastCalledWith("play-1", 55, false, 85, undefined);
     expect([firstBest, fake.host?.bestScore()]).toEqual([70, 85]);
     expect(screen.getByText("85점")).toBeTruthy();
     expect(screen.getByText("15점 올렸어요")).toBeTruthy();

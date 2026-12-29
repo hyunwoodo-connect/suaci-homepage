@@ -42,6 +42,7 @@ export interface RefreshApi {
     seconds: number,
     asMember: boolean,
     score?: number,
+    penalty?: number,
   ): Promise<ClearedPlay>;
   /** 이 기기가 손님으로 받아 둔 것을 내 계정으로 옮긴다(옮길 것이 없으면 0) */
   claim(): Promise<ClaimedPlays>;
@@ -82,9 +83,9 @@ export function createRefreshApi(baseUrl: string): RefreshApi {
           });
       return body.data.playId;
     },
-    async clearPlay(playId, seconds, asMember, score) {
+    async clearPlay(playId, seconds, asMember, score, penalty) {
       const id = encodeURIComponent(playId);
-      const opts = { ...post, body: { seconds, score } };
+      const opts = { ...post, body: { seconds, score, penalty } };
       const body = asMember
         ? await authedRequest<Envelope<ClearedPlay>>(`/plays/${id}/clear`, opts)
         : await request<Envelope<ClearedPlay>>(`/guest/plays/${id}/clear`, {

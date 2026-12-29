@@ -124,6 +124,8 @@ export class Game {
   private finger: Point | null = null;
   /** 손을 놓쳤을 때 못 잡는 시간의 전체(ms) — 남은 시간 고리가 쓴다 */
   private stunTotal = 1;
+  // 이번 판에 벌로 시계에 더한 시간
+  private finedMs = 0;
   /** 지팡이 번쩍·고양이의 신남·고양이의 장난이 남은 시간(초) */
   private cheerLeft = 0;
   private happyLeft = 0;
@@ -281,7 +283,7 @@ export class Game {
     this.isFinished = false;
     this.heavens.clear();
     this.heavens.rise();
-    this.hud.setDone(0, goal);
+    this.hud.setDone(first, goal);
     this.hud.setGauge(0, GAUGE_FULL);
   }
 
@@ -488,6 +490,7 @@ export class Game {
   private fine(penaltyMs: number) {
     if (penaltyMs <= 0 || this.startedAt === null) return;
     this.startedAt -= penaltyMs;
+    this.finedMs += penaltyMs;
     this.hud.showPenalty(PENALTY_WORD);
   }
 
@@ -496,6 +499,7 @@ export class Game {
     this.hud.showTip(false);
     if (!this.isGoalOn || this.startedAt !== null || this.round.done > 0) return;
     this.startedAt = performance.now();
+    this.finedMs = 0;
     this.host.onRound();
   }
 
@@ -508,7 +512,9 @@ export class Game {
     this.hud.frame.setClock(seconds);
     // 틀이 이번 기록을 적기 전에 그전까지의 내 최고를 읽어 둔다
     const before = this.host.best();
-    this.host.onClear({ seconds });
+    // 벌로 붙은 시간은 실제로 흐르지 않았다 — 서버가 자기 시계와 댈 때 빼도록 따로 알린다
+    const penalty = this.finedMs / 1000;
+    this.host.onClear({ seconds, penalty });
     this.record = { seconds, before };
     this.wonFor = 0;
     this.sounds.play("win");
