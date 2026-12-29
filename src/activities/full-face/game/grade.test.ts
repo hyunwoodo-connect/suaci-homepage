@@ -1,160 +1,265 @@
 import { describe, expect, it } from "vitest";
 
-import type { Dab, Grid, Reading, Target } from "./grade";
-import { forgive, isApplied, newLedger, pour, read, roundScore, stepScore, wipe } from "./grade";
+import type { Point } from "./faceData";
+import { flawOf, isApplied, isMessy, roundScore, starsOf, stepScore } from "./grade";
+import type { ProductId } from "./products";
+import { Hand, LINE, TARGETS, band, line, scrub, square, wipeEyeballs } from "./testing/hands";
 
-// 20×10 칸(한 칸 10px). 제자리는 왼쪽 볼(2~5열, 3~6행)과 오른쪽 볼(14~17열, 3~6행), 둘레는 한 칸 더
-const GRID: Grid = { w: 20, h: 10, cell: 10 };
+// 밑그림 판정. 손은 testing/hands 가 Makeup 처럼 붓을 찍는다. 꼼수 손(모양을 안 보는 손)은 어떻게 섞어도 체크가 안 뜨고,
+// 밑그림을 따라 한 번 곱게 채운 손은 뜬다
 
-function cheeks(): Target {
-  const cells = new Uint8Array(200),
-    near = new Uint8Array(200);
-  for (let row = 2; row <= 7; row += 1) {
-    for (let column = 0; column < 20; column += 1) {
-      const isLeft = column >= 1 && column <= 6,
-        isRight = column >= 13 && column <= 18,
-        isCore =
-          row >= 3 && row <= 6 && ((column >= 2 && column <= 5) || (column >= 14 && column <= 17));
-      if (isLeft || isRight) near[row * 20 + column] = 1;
-      if (isCore) cells[row * 20 + column] = 1;
-    }
-  }
-  return { cells, near, isSided: true };
+/** 휜 띠(눈썹) · 눈두덩 · 가는 선 · 속눈썹 · 볼 타원 · 눈 밑 · 그늘 · 콧대 · 입술 · 알갱이 */
+const SHAPED: readonly ProductId[] = [
+  "brow",
+  "eye",
+  "liner",
+  "lash",
+  "cheek",
+  "conceal",
+  "contour",
+  "high",
+  "stick",
+  "glitter",
+];
+
+// 가루 쉐딩은 한 획이 길어지면 옅어진다 — 곱게 바르는 손도 두 번 쓴다
+const once = (id: ProductId) =>
+  id === "contour" ? new Hand(id).follow().follow() : new Hand(id).follow();
+const score = (hand: Hand) => stepScore(hand.reading(), false);
+// 체크: 발랐고 별이 하나라도 붙었다(삐뚤게 바른 것은 발랐어도 체크가 아니다)
+const done = (hand: Hand) => isApplied(hand.reading()) && starsOf(score(hand)) > 0;
+
+// 그 제품 높이의 띠(줄에서 위아래 half 만큼)
+function bandAt(id: ProductId, half: number): Point[] {
+  const y = LINE[id][0][1];
+  return band(y - half, y + half);
 }
 
-const NEED = { share: 0.5 },
-  ENOUGH = 0.3;
-
-function dab(x: number, y: number, amount = 0.1): Dab {
-  return { x, y, radius: 22, amount, isToned: true };
+// 밑그림 근처를 마흔 번 톡톡
+function taps(hand: Hand) {
+  const y = LINE[hand.id][0][1];
+  for (let i = 0; i < 40; i += 1) hand.tap([160 + i * 18.5, y + ((i * 37) % 60) - 30]);
 }
 
-// 볼 하나를 여러 번 쓸어 넉넉히 바른다
-function sweep(target: Target, ledger = newLedger(GRID), fromX = 20, toX = 60) {
-  for (let pass = 0; pass < 4; pass += 1) {
-    for (let y = 30; y <= 70; y += 8) {
-      for (let x = fromX; x <= toX; x += 6) pour(ledger, GRID, target, dab(x, y));
-    }
-  }
-  return ledger;
-}
+describe("grade: 밑그림을 따라 바른 손", () => {
+  it.each(SHAPED)("%s: 밑그림을 따라 한 번 곱게 채우면 → 체크가 뜨고 90점대", (id) => {
+    const hand = once(id);
+    expect(done(hand)).toBe(true);
+    expect(score(hand)).toBeGreaterThanOrEqual(90);
+  });
 
-describe("grade", () => {
-  it("양 볼을 고르게 쓸면 → 발랐다", () => {
-    const target = cheeks(),
-      ledger = sweep(target);
-    sweep(target, ledger, 140, 180);
-    const reading = read(ledger, GRID, target, NEED, ENOUGH);
+  it.each(SHAPED)("%s: 손이 조금 떨려도(±8px) → 체크가 뜬다", (id) => {
+    const hand = new Hand(id).follow(8);
+    if (!done(hand)) hand.follow(8);
+    expect(done(hand)).toBe(true);
+  });
+
+  it("쿠션: 획 세 번 안에 체크가 뜬다", () => {
+    const hand = new Hand("base");
+    hand.stroke(band(360, 760, 66));
+    hand.stroke(band(780, 1180, 66));
+    expect(done(hand)).toBe(true);
+  });
+
+  it.each(SHAPED)("%s: 네 번 덧칠해도 한 번 곱게 바른 것보다 10점 넘게 오르지 않는다", (id) => {
+    const single = score(once(id)),
+      often = score(once(id).follow().follow().follow());
+    expect(often - single).toBeLessThanOrEqual(10);
+  });
+});
+
+describe("grade: 모양을 안 보는 손", () => {
+  it.each(SHAPED)("%s: 제품 높이에 가로줄 → 체크가 안 뜬다", (id) => {
+    const hand = new Hand(id).stroke(line(id));
+    expect(done(hand)).toBe(false);
+  });
+
+  // 입술은 뺀다: 입술 너비의 줄 네 개면 입술을 다 채운 것이다
+  const NOT_LIPS = SHAPED.filter((id) => id !== "stick");
+
+  it.each(NOT_LIPS)("%s: 가로줄을 위아래로 세 줄 더 → 체크가 안 뜬다", (id) => {
+    const hand = new Hand(id).stroke(line(id));
+    for (const dy of [-40, -20, 20]) hand.stroke(line(id, dy));
+    expect(done(hand)).toBe(false);
+  });
+
+  it.each(SHAPED)("%s: 좁은 띠로 문지르기 → 체크가 안 뜬다", (id) => {
+    const hand = new Hand(id).stroke(bandAt(id, 30));
+    expect(done(hand)).toBe(false);
+  });
+
+  it.each(SHAPED)("%s: 얼굴 전체 문지르기 → 체크가 안 뜬다", (id) => {
+    const hand = new Hand(id).stroke(scrub()).stroke(scrub());
+    expect(done(hand)).toBe(false);
+  });
+
+  it.each(SHAPED)("%s: 문지른 뒤 톡톡 → 체크가 안 뜬다", (id) => {
+    const hand = new Hand(id).stroke(bandAt(id, 60));
+    taps(hand);
+    expect(done(hand)).toBe(false);
+  });
+
+  it.each(SHAPED)("%s: 문지른 뒤 면봉으로 위아래만 지우기 → 체크가 안 뜬다", (id) => {
+    const hand = new Hand(id).stroke(bandAt(id, 60)),
+      [from, to] = LINE[id];
+    for (const dy of [-50, 50]) hand.erase([[from[0], from[1] + dy], [to[0], to[1] + dy]]); // prettier-ignore
+    expect(done(hand)).toBe(false);
+  });
+
+  it.each(SHAPED)("%s: 줄·띠·전체·톡톡·면봉을 다 섞어도 → 체크가 안 뜬다", (id) => {
+    const hand = new Hand(id).stroke(line(id)).stroke(bandAt(id, 20)).stroke(bandAt(id, 40));
+    hand.stroke(scrub());
+    taps(hand);
+    const [from, to] = LINE[id];
+    for (const dy of [-50, 50]) hand.erase([[from[0], from[1] + dy], [to[0], to[1] + dy]]); // prettier-ignore
+    hand.stroke(line(id));
+    expect(done(hand)).toBe(false);
+  });
+
+  it("눈썹: 한쪽 눈썹 위에만 그은 일자 줄 → 체크가 안 뜨고 40점 아래", () => {
+    const hand = new Hand("brow").stroke([[190, 485], [445, 485], [190, 485]]); // prettier-ignore
+    expect(done(hand)).toBe(false);
+    expect(score(hand)).toBeLessThan(40);
+  });
+
+  it("섀도: 눈알을 지나는 줄 → 밖에 묻은 것으로 센다", () => {
+    const hand = new Hand("eye").stroke([[262, 602], [418, 602], [262, 602]]); // prettier-ignore
+    expect(hand.reading().spill).toBeGreaterThan(0.1);
+    expect(done(hand)).toBe(false);
+  });
+});
+
+describe("grade: 네모로 덮는 손", () => {
+  /** 쿠션은 얼굴 전체가 자리라 뺀다 */
+  const BOXED: readonly ProductId[] = [...SHAPED, "tint", "gloss"];
+  const EYES: readonly ProductId[] = ["eye", "liner", "lash", "glitter"];
+
+  it.each(BOXED)("%s: 밑그림을 네모로 통째 덮으면 → 50점 아래", (id) => {
+    const hand = square(new Hand(id));
+    expect(score(hand)).toBeLessThan(50);
+  });
+
+  it.each(EYES)("%s: 네모로 덮고 눈알만 면봉으로 지워도 → 50점 아래", (id) => {
+    const hand = wipeEyeballs(square(new Hand(id)));
+    expect(score(hand)).toBeLessThan(50);
+  });
+
+  it("눈썹: 가로 막대 셋으로 그으면 → 40점 아래", () => {
+    const hand = new Hand("brow");
+    for (const dy of [-12, 0, 12]) hand.stroke(line("brow", dy));
+    expect(score(hand)).toBeLessThan(40);
+  });
+
+  it.each(SHAPED)("%s: 손이 많이 떨려도(±15px) 세 번 안에 체크가 뜬다", (id) => {
+    const hand = new Hand(id).follow(15);
+    for (let i = 0; i < 2 && !done(hand); i += 1) hand.follow(15);
+    expect(done(hand)).toBe(true);
+  });
+
+  it.each(["brow", "liner", "glitter"] as const)(
+    "%s: 많이 떨린 손(±15px)은 곱게 바른 손보다 15점 넘게 낮다",
+    (id) => {
+      expect(score(once(id)) - score(new Hand(id).follow(15))).toBeGreaterThan(15);
+    },
+  );
+});
+
+describe("grade: 조각과 밖", () => {
+  it("한쪽만 채우면 → 체크가 안 뜬다", () => {
+    const hand = new Hand("cheek").stroke([[160, 810], [330, 810]]); // prettier-ignore
+    const [left, right] = hand.reading().sides;
+    expect(left).toBeGreaterThan(0.8);
+    expect(right).toBe(0);
+    expect(done(hand)).toBe(false);
+  });
+
+  it("한쪽 끝 토막을 비우면 → 체크가 안 뜨고, 빈 조각을 짚는다", () => {
+    const target = TARGETS.brow,
+      hand = new Hand("brow").follow();
+    // 왼쪽 눈썹의 바깥 끝(화면 왼쪽 첫 토막)을 지운다
+    hand.erase([[185, 500], [235, 500]]); // prettier-ignore
+    const flaw = flawOf(hand.reading(), false);
+    expect(done(hand)).toBe(false);
+    expect(flaw).toEqual({ kind: "gap", part: target.parts[0] });
+  });
+
+  it("밑그림은 채웠지만 밖에 많이 묻히면 → 체크가 안 뜨고, 면봉으로 밖을 지우면 뜬다", () => {
+    const hand = new Hand("stick").follow();
+    hand.stroke(band(1120, 1200, 20).map(([x, y]): Point => [x * 0.4 + 320, y]));
+    expect(isMessy(hand.reading())).toBe(true);
+    expect(done(hand)).toBe(false);
+    for (const y of [1125, 1160, 1195]) hand.erase([[360, y], [700, y]]); // prettier-ignore
+    expect(done(hand)).toBe(true);
+  });
+
+  it("밖에 묻은 자리가 어느 쪽인지 안다(입술 아래)", () => {
+    const hand = new Hand("stick").follow();
+    hand.stroke([[470, 1150], [590, 1150], [470, 1150]]); // prettier-ignore
+    expect(hand.reading().spillAt?.where).toBe("below");
+  });
+
+  it("밖에 묻힐수록 점수가 내려간다", () => {
+    const clean = new Hand("stick").follow(),
+      messy = new Hand("stick").follow().stroke([[470, 1150], [590, 1150], [470, 1150]]); // prettier-ignore
+    expect(score(messy)).toBeLessThan(score(clean) - 10);
+  });
+
+  it("주문한 색이 아니면 → 점수가 깎이고 색을 짚는다", () => {
+    const hand = new Hand("stick").follow();
+    hand.ledger.toned = 0;
+    const reading = hand.reading();
+    expect(stepScore(reading, true)).toBeLessThan(stepScore(reading, false));
+    expect(flawOf(reading, true)).toEqual({ kind: "tone" });
+  });
+
+  it("주문한 색이 아니면 → 아무리 곱게 발라도 60점을 넘지 못한다", () => {
+    const hand = new Hand("stick").follow();
+    hand.ledger.toned = 0;
+    expect(stepScore(hand.reading(), true)).toBe(60);
+  });
+
+  it("밖에 많이 묻혀도 바른 것은 바른 것이다 → 손이 갇히지 않고, 별만 안 붙는다", () => {
+    const hand = square(new Hand("eye")),
+      reading = hand.reading();
     expect(isApplied(reading)).toBe(true);
+    expect(starsOf(stepScore(reading, false))).toBe(0);
   });
 
-  it("한쪽 볼만 바르면 → 아직이다", () => {
-    const target = cheeks(),
-      reading = read(sweep(target), GRID, target, NEED, ENOUGH);
-    expect(reading.sides[0]).toBeGreaterThanOrEqual(1);
-    expect(reading.sides[1]).toBe(0);
-    expect(isApplied(reading)).toBe(false);
+  it("쿠션을 네모로 덮으면(얼굴 밖까지) → 별이 안 붙는다", () => {
+    expect(score(square(new Hand("base")))).toBeLessThan(40);
   });
 
-  it("양 볼을 한 번씩 톡 → 양이 안 쌓여 아직이다", () => {
-    const target = cheeks(),
-      ledger = newLedger(GRID);
-    pour(ledger, GRID, target, dab(40, 50));
-    pour(ledger, GRID, target, dab(160, 50));
-    const reading = read(ledger, GRID, target, NEED, ENOUGH);
-    expect(isApplied(reading)).toBe(false);
+  it("별: 40점부터 하나, 60점부터 둘, 85점부터 셋", () => {
+    expect([0, 39, 40, 59, 60, 84, 85, 100].map(starsOf)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
   });
 
-  it("한 점만 계속 두드리면 → 넓이가 모자라 아직이다", () => {
-    const target = cheeks(),
-      ledger = newLedger(GRID);
-    for (let i = 0; i < 60; i += 1) {
-      pour(ledger, GRID, target, { ...dab(35, 45), radius: 10 });
-      pour(ledger, GRID, target, { ...dab(155, 45), radius: 10 });
-    }
-    const reading = read(ledger, GRID, target, NEED, ENOUGH);
-    expect(isApplied(reading)).toBe(false);
-  });
+  it.each(["brow", "eye", "liner", "lash"] as const)(
+    "%s: 손이 꽤 떨려도(±18px) 다시 그으면 → 별이 붙는다(점수가 절벽처럼 떨어지지 않는다)",
+    (id) => {
+      const hand = new Hand(id).follow(18);
+      for (let i = 0; i < 2 && !isApplied(hand.reading()); i += 1) hand.follow(18);
+      expect(score(hand)).toBeGreaterThanOrEqual(40);
+    },
+  );
 
-  it("얼굴 전체를 휘저으면 → 엉뚱한 데가 많아 아직이다", () => {
-    const target = cheeks(),
-      ledger = newLedger(GRID);
-    for (let pass = 0; pass < 6; pass += 1) {
-      for (let y = 5; y < 100; y += 8) {
-        for (let x = 5; x < 200; x += 6) pour(ledger, GRID, target, dab(x, y));
-      }
-    }
-    const reading = read(ledger, GRID, target, NEED, ENOUGH);
-    expect(reading.sides[0]).toBeGreaterThanOrEqual(1);
-    expect(reading.off).toBeGreaterThan(0.55);
-    expect(isApplied(reading)).toBe(false);
+  it("손도 안 댔으면 → 0점", () => {
+    const hand = new Hand("cheek");
+    expect(score(hand)).toBe(0);
+    expect(done(hand)).toBe(false);
   });
+});
 
-  it("지우면 → 채운 것이 줄어든다", () => {
-    const target = cheeks(),
-      ledger = sweep(target);
-    wipe(ledger, GRID, { x: 40, y: 50, radius: 60 });
-    const reading = read(ledger, GRID, target, NEED, ENOUGH);
-    expect(reading.sides[0]).toBe(0);
-  });
-
-  it("새 획마다 엉뚱한 데 댄 것을 반쯤 잊는다", () => {
-    const ledger = newLedger(GRID);
-    ledger.misses = 9;
-    forgive(ledger);
-    expect(ledger.misses).toBe(4);
-  });
-
-  const made = (more: Partial<Reading>): Reading => ({
-    sides: [1.5, 1.5],
-    off: 0,
-    tone: 1,
-    isTouched: true,
-    depth: 1,
-    spill: 0,
-    ...more,
-  });
-
-  it("좌우가 다르거나 삐져나가면 → 점수가 낮다", () => {
-    const even = stepScore(made({}), false),
-      lopsided = stepScore(made({ sides: [1.5, 1] }), false),
-      messy = stepScore(made({ off: 0.4 }), false),
-      spilt = stepScore(made({ spill: 0.6 }), false);
-    expect(even).toBe(100);
-    expect(lopsided).toBeLessThan(even);
-    expect(messy).toBeLessThan(even);
-    expect(spilt).toBeLessThan(even);
-  });
-
-  it("발랐다고 치는 최소만 채우면 → 모양 점수가 없어 절반에 그친다", () => {
-    expect(stepScore(made({ sides: [1, 1], depth: 0 }), false)).toBe(50);
-  });
-
-  it("제자리 한가운데 한 줄만 그어 채우면 → 모양을 다 덮은 손보다 한참 낮다", () => {
-    const target = cheeks(),
-      line = newLedger(GRID);
-    for (let pass = 0; pass < 12; pass += 1) {
-      for (let x = 20; x <= 180; x += 5) pour(line, GRID, target, { ...dab(x, 50), radius: 14 });
-    }
-    const full = sweep(target, sweep(target), 140, 180),
-      lineReading = read(line, GRID, target, NEED, ENOUGH),
-      lineScore = stepScore(lineReading, false),
-      fullScore = stepScore(read(full, GRID, target, NEED, ENOUGH), false);
-    expect(fullScore - lineScore).toBeGreaterThan(25);
-  });
-
-  it("주문한 색이 아니면 → 색 몫만큼 깎인다", () => {
-    const right = stepScore(made({ tone: 0.9 }), true),
-      wrong = stepScore(made({ tone: 0 }), true);
-    expect(right).toBe(100);
-    expect(wrong).toBe(85);
-  });
-
-  it("roundScore: 평균의 9할 + 막판 몫 10 − 하지 말라는 것 8씩, 0~100", () => {
+describe("roundScore", () => {
+  it("가지마다의 평균에 막판 몫을 얹는다", () => {
     expect(roundScore([100, 100], 1, 0)).toBe(100);
     expect(roundScore([100, 100], 0, 0)).toBe(90);
-    expect(roundScore([80, 60], 0.5, 1)).toBe(60);
-    expect(roundScore([10], 0, 3)).toBe(0);
+  });
+
+  it("하지 말라는 것을 바르면 깎인다", () => {
+    expect(roundScore([100, 100], 0, 1)).toBe(82);
+  });
+
+  it("바른 것이 없으면 0점", () => {
     expect(roundScore([], 1, 0)).toBe(0);
   });
 });

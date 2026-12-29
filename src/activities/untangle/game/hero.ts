@@ -1,6 +1,7 @@
 import { ease } from "@/lib/avatar/motion";
 import type { Rig } from "@/lib/avatar/rig-body";
 import { followHand } from "@/lib/avatar/rig-hand";
+import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
@@ -128,10 +129,8 @@ export class Hero {
       rightElbow = elbow + puzzled * 1.75 + wind * 0.5 + tuck * 0.9;
     const leftSide = (hang + wave) * rig.leftDir,
       rightSide = -(rightHang - wave) * rig.leftDir;
-    poseBone(rig, "LeftArm", reach, leftSide);
-    poseBone(rig, "RightArm", rightReach, rightSide);
-    poseBone(rig, "LeftForeArm", elbow, 0);
-    poseBone(rig, "RightForeArm", rightElbow, 0);
+    swingArm(rig, "left", reach, leftSide, 0, elbow);
+    swingArm(rig, "right", rightReach, rightSide, 0, rightElbow);
     poseBone(rig, "LeftUpLeg", 0, 0);
     poseBone(rig, "RightUpLeg", 0, 0);
     poseBone(rig, "LeftLeg", 0, 0);

@@ -76,10 +76,10 @@ describe("eventsApi (mock)", () => {
       "toss-it",
       "payday",
       "sort-it",
-      "chop-chop",
       "day-off",
       "untangle",
       "full-face",
+      "first-out",
       "star-line",
     ]);
     expect(list.every((e) => e.phase === "live")).toBe(true);

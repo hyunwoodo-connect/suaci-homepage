@@ -167,17 +167,6 @@ const MOCK_EVENTS: MockEvent[] = [
     },
   },
   {
-    eventId: "chop01",
-    slug: "chop-chop",
-    activityId: "chop-chop",
-    card: { title: "불멍 준비", summary: "생각은 장작이랑 같이 쪼개기.", order: 15 },
-    copy: {
-      upcoming: "곧 문을 열어요.",
-      live: "왼쪽 오른쪽, 톡톡 패요.",
-      ended: "이벤트가 끝났어요.",
-    },
-  },
-  {
     eventId: "dayoff01",
     slug: "day-off",
     activityId: "day-off",
@@ -211,10 +200,25 @@ const MOCK_EVENTS: MockEvent[] = [
     },
   },
   {
+    eventId: "firstout01",
+    slug: "first-out",
+    activityId: "first-out",
+    card: {
+      title: "차 좀 뺄게요",
+      summary: "퇴근길, 내 차 앞에 이중주차. 으쌰 밀어요.",
+      order: 19,
+    },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "퇴근길, 내 차 앞에 이중주차. 막은 차를 빈 칸까지 으쌰 밀고 내 차를 빼요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
     eventId: "star01",
     slug: "star-line",
     activityId: "star-line",
-    card: { title: "별 보러 갈래", summary: "잠 안 오는 밤, 옥상에서 별 잇기.", order: 19 },
+    card: { title: "별 보러 갈래", summary: "잠 안 오는 밤, 옥상에서 별 잇기.", order: 22 },
     copy: {
       upcoming: "곧 문을 열어요.",
       live: "손 떼지 말고 한 번에 이어요.",

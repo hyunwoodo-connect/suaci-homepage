@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { ease } from "@/lib/avatar/motion";
 import type { Rig } from "@/lib/avatar/rig-body";
 import { followHand } from "@/lib/avatar/rig-hand";
+import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
@@ -131,10 +132,8 @@ export class Hero {
       lower = -raise,
       bend = 0.5 * leftDir,
       unbend = -bend;
-    poseBone(rig, "LeftArm", 0.12, raise);
-    poseBone(rig, "RightArm", 0.12, lower);
-    poseBone(rig, "LeftForeArm", 0, unbend);
-    poseBone(rig, "RightForeArm", 0, bend);
+    swingArm(rig, "left", 0.12, raise, 0, 0, unbend);
+    swingArm(rig, "right", 0.12, lower, 0, 0, bend);
     followHand(rig);
   }
 

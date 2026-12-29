@@ -2,6 +2,7 @@ import type * as THREE from "three";
 
 import type { Rig } from "@/lib/avatar/rig-body";
 import { followHand } from "@/lib/avatar/rig-hand";
+import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
@@ -183,10 +184,8 @@ export class Hero {
     const flap = act === "cheer" || act === "zoom" ? wave(time, 14) * 0.18 : brush,
       leftSide = (now.drop + flap) * rig.leftDir,
       rightSide = -(now.drop - flap) * rig.leftDir;
-    poseBone(rig, "LeftArm", now.reach, leftSide);
-    poseBone(rig, "RightArm", now.reach, rightSide);
-    poseBone(rig, "LeftForeArm", now.elbow, 0);
-    poseBone(rig, "RightForeArm", now.elbow, 0);
+    swingArm(rig, "left", now.reach, leftSide, 0, now.elbow);
+    swingArm(rig, "right", now.reach, rightSide, 0, now.elbow);
     followHand(rig);
   }
 }
