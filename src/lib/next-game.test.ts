@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { recordClear } from "@/lib/play-record";
 import type { EventSummary } from "@/types";
 
-import { pickNextGame } from "./next-game";
+import { pickNextGame, pickTodayGame } from "./next-game";
 
 function game(slug: string, order: number, over: Partial<EventSummary> = {}): EventSummary {
   return {
@@ -46,5 +46,32 @@ describe("pickNextGame", () => {
       game("c", 3, { play: undefined }),
     ];
     expect(pickNextGame(others, "a")).toBeNull();
+  });
+});
+
+describe("pickTodayGame", () => {
+  const games = [game("c", 3), game("a", 1), game("b", 2), game("soon", 0, { phase: "upcoming" })];
+
+  it("깬 게임이 없으면 → 목록의 첫 열린 게임", () => {
+    const cleared = new Set<string>();
+    expect(pickTodayGame(games, cleared)?.slug).toBe("a");
+  });
+
+  it("깬 게임은 건너뛴다 → 아직 안 깬 첫 게임", () => {
+    const cleared = new Set(["a01"]);
+    expect(pickTodayGame(games, cleared)?.slug).toBe("b");
+  });
+
+  it("다 깼으면 → 깬 지 가장 오래된 게임", () => {
+    recordClear({ eventId: "a01", activityId: "a", at: 30, seconds: 40 });
+    recordClear({ eventId: "b01", activityId: "b", at: 10, seconds: 40 });
+    recordClear({ eventId: "c01", activityId: "c", at: 20, seconds: 40 });
+    const cleared = new Set(["a01", "b01", "c01"]);
+    expect(pickTodayGame(games, cleared)?.slug).toBe("b");
+  });
+
+  it("열린 게임이 없으면 → null", () => {
+    const cleared = new Set<string>();
+    expect(pickTodayGame([game("soon", 1, { phase: "ended" })], cleared)).toBeNull();
   });
 });

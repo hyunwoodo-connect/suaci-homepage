@@ -16,7 +16,7 @@ import { currentLocks, loadRefreshSoon, subscribeRefresh } from "@/lib/refresh-s
 type StageStatus = "loading" | "ready" | "failed";
 
 /**
- * refresh 의 내 아바타: 옅은 채움 칸에 지금 차림의 아바타가 서 있고(밀어서 돌려 본다), '꾸미기'를 누르면 같은 칸이 화면 가득 커져 옷장이 열린다.
+ * refresh 의 내 아바타: 무대에 지금 차림의 아바타가 서 있고(밀어서 돌려 본다), 무대 위에 얹은 '꾸미기'를 누르면 같은 칸이 화면 가득 커져 옷장이 열린다.
  * 완성을 누르면(또는 Esc·폰 뒤로가기) 제자리로 돌아온다 — 고른 차림은 이 기기의 아바타 기록에 남아 어느 놀이에서든 그대로 나오고, 로그인했으면 계정에도 올려 둔다(랭킹 판은 아직 차림을 그리지 않는다).
  * 아직 받지 못한 옷은 옷장에서 잠겨 있다(잠긴 옷은 서버가 정한다 — lib/refresh-state).
  * 3D 코드(three)는 이 칸이 뜬 뒤에 따로 받는다(목록은 먼저 보인다). 옷장 안의 글자는 꾸미기 씬이 이 화면의 언어로 그린다(lib/avatar/closet-labels)
@@ -93,7 +93,7 @@ export default function AvatarStage() {
     <section aria-labelledby={headingId}>
       <figure className="m-0 border-b border-line">
         {/* 오른쪽 칸의 끝에서 끝까지(홈의 사진 컷처럼). 이 칸은 꾸미는 동안에도 자리를 지킨다 — 틀이 화면을 덮으러 나가도 아래가 밀려 올라오지 않는다 */}
-        <div className="relative aspect-square bg-studio md:aspect-auto md:h-[calc((100dvh-var(--store-bar))*0.64)]">
+        <div className="relative aspect-[5/4] bg-studio md:aspect-auto md:h-[calc((100dvh-var(--store-bar))*0.64)]">
           <div ref={frameRef} tabIndex={-1} {...frameProps}>
             <canvas
               ref={canvasRef}
@@ -103,10 +103,10 @@ export default function AvatarStage() {
               style={{ WebkitTouchCallout: "none" }}
             />
           </div>
-          {/* 돌려 볼 수 있다는 안내는 한 번 돌리면 물러난다(읽어 주는 프로그램에는 알리지 않는다 — 끌어서만 돌릴 수 있다) */}
+          {/* 돌려 볼 수 있다는 안내는 무대 왼쪽 위 구석에(가운데는 아바타의 머리 자리다) — 한 번 돌리면 물러난다(읽어 주는 프로그램에는 알리지 않는다 — 끌어서만 돌릴 수 있다) */}
           <p
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 bottom-[14px] m-0 text-center text-[12px] text-grey transition-opacity duration-500 motion-reduce:transition-none ${isTipShown ? "opacity-100" : "opacity-0"}`}
+            className={`pointer-events-none absolute top-[14px] left-[20px] m-0 text-[12px] md:left-[32px] text-grey transition-opacity duration-500 motion-reduce:transition-none ${isTipShown ? "opacity-100" : "opacity-0"}`}
           >
             {t("turnTip")}
           </p>
@@ -125,26 +125,28 @@ export default function AvatarStage() {
               {t("failed")}
             </p>
           ) : null}
-        </div>
-        <figcaption className="flex items-center justify-between gap-[16px] px-[20px] py-[20px] md:px-[32px] md:py-[24px]">
-          <div className="flex min-w-0 flex-col gap-[4px]">
-            <h2
-              id={headingId}
-              className="m-0 text-[22px] leading-[1.1] font-medium tracking-[-0.03em] text-ink"
+          {/* 이름표와 꾸미기는 무대 위에 얹는다(게임 화면의 표시처럼) — 아바타를 돌리는 손을 막지 않게 단추만 누를 수 있다 */}
+          <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-[16px] px-[20px] pb-[16px] md:px-[32px] md:pb-[24px]">
+            <div className="flex min-w-0 flex-col gap-[2px]">
+              <h2
+                id={headingId}
+                className="m-0 text-[20px] leading-[1.1] font-medium tracking-[-0.03em] text-ink md:text-[22px]"
+              >
+                {t("title")}
+              </h2>
+              <p className="m-0 text-[13px] leading-[1.4] text-grey md:text-[14px]">{t("hint")}</p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="pointer-events-auto shrink-0"
+              disabled={status !== "ready"}
+              onClick={() => roomRef.current?.dress()}
             >
-              {t("title")}
-            </h2>
-            <p className="m-0 text-[14px] leading-[1.4] text-grey">{t("hint")}</p>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={status !== "ready"}
-            onClick={() => roomRef.current?.dress()}
-          >
-            {t("dress")}
-          </Button>
-        </figcaption>
+              {t("dress")}
+            </Button>
+          </figcaption>
+        </div>
       </figure>
     </section>
   );

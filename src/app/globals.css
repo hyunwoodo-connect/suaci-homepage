@@ -642,7 +642,6 @@ video {
 @supports (animation-timeline: view()) {
   @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
     .store-tile,
-    .store-event,
     .store-take-details > * {
       animation: store-rise-in linear both;
       animation-timeline: view();

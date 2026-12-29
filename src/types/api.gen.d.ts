@@ -922,10 +922,14 @@ export interface StartPlayInput {
   userAgent?: string
 }
 
-/** `POST /plays/{playId}/clear` 본문. `seconds` 는 게임이 잰 시간(소수 셋째 자리까지), `score` 는 점수로 줄 세우는 놀거리만. */
+/**
+ * `POST /plays/{playId}/clear` 본문. `seconds` 는 게임이 잰 기록(소수 셋째 자리까지), `score` 는 점수로 줄 세우는 놀거리만.
+ * `penalty` 는 그 기록 안에 게임 규칙이 벌로 더한 시간(초) — 실제로 흐르지 않은 시간이라 서버 시계와 댈 때는 뺀다.
+ */
 export interface ClearPlayInput {
   seconds: number
   score?: number
+  penalty?: number
 }
 
 /** 판을 연 답. */
