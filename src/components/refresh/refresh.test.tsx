@@ -240,7 +240,7 @@ describe("ItemShop", () => {
     ]).toEqual([1, true]);
   });
 
-  it("받기 → 포인트가 줄고 옷이 계정에서 풀리며 목록에서 빠진다(이 기기에는 적지 않는다)", async () => {
+  it("받기 → 포인트가 줄고 옷이 계정에서 풀리며 받기 대신 도장이 찍힌다(이 기기에는 적지 않는다)", async () => {
     logIn();
     refreshApi.buy.mockResolvedValue({
       item: "glass_heart",
@@ -253,9 +253,16 @@ describe("ItemShop", () => {
     expect([
       refreshApi.buy.mock.calls,
       [...readOwnedItems()],
-      screen.getAllByRole("listitem").length,
+      screen.queryByRole("button", { name: "받기" }),
+      !!screen.getByText("2벌 중 1벌 모았어요"),
       screen.getByRole("status").textContent,
-    ]).toEqual([[["glass_heart"]], [], 1, "하트 선글라스 받았어요. 꾸미기에서 입어 보세요."]);
+    ]).toEqual([
+      [["glass_heart"]],
+      [],
+      null,
+      true,
+      "하트 선글라스 받았어요. 꾸미기에서 입어 보세요.",
+    ]);
   });
 
   it("받지 못하면 → 그 옷 아래에 알리고 다시 누를 수 있다", async () => {

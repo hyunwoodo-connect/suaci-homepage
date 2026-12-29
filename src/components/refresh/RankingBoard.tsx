@@ -19,7 +19,7 @@ interface RankingBoardProps {
 }
 
 /**
- * 한 놀거리의 이번 주 랭킹 줄(제목과 게임 고르기는 Rankings 가 그린다): 위에서 다섯 줄과 내 기록 한 줄. 월요일마다 새로 시작한다.
+ * 한 놀거리의 이번 주 랭킹 줄(제목과 게임 고르기는 Rankings 가 그린다): 위에서 다섯 줄과 내 기록 한 줄(다섯 줄 안에 내가 있으면 그 줄을, 내 기록 줄은 늘 뒤집은 색으로 도드라지게). 월요일마다 새로 시작한다.
  * 랭킹에는 로그인한 사람만 오른다 — 손님에게는 그 한 줄을 대신 보인다. 받지 못하면 아무것도 그리지 않는다
  */
 export default function RankingBoard({ slug }: RankingBoardProps) {
@@ -61,6 +61,8 @@ export default function RankingBoard({ slug }: RankingBoardProps) {
   if (!ranking || ranking.kind === "none") return null;
   const rows = ranking.rows.slice(0, TOP);
   const isMember = status === "authenticated";
+  const myRank = isMember && mine && !mine.isHidden ? mine.rank : undefined;
+  const hasMine = isMember && !!mine && mine.value !== undefined && !mine.isHidden;
   return (
     <>
       {rows.length === 0 ? (
@@ -70,10 +72,22 @@ export default function RankingBoard({ slug }: RankingBoardProps) {
           {rows.map((row) => (
             <li
               key={row.rank}
-              className="grid grid-cols-[28px_1fr_auto] items-baseline gap-[12px] border-t border-line py-[10px] first:border-t-0 first:pt-0"
+              className={`grid grid-cols-[36px_1fr_auto] items-baseline gap-[10px] border-t border-line px-[12px] py-[12px] first:border-t-0 ${row.rank === myRank ? "bg-ink text-paper" : ""}`}
             >
-              <span className="num text-[14px] text-grey">{row.rank}</span>
-              <span className="min-w-0 truncate text-[16px]">{row.name}</span>
+              {/* 1등의 숫자만 크게 — 위아래가 한눈에 갈린다 */}
+              <span
+                className={`num leading-none font-medium tracking-[-0.03em] ${row.rank === 1 ? "text-[28px]" : "text-[16px]"} ${row.rank === myRank ? "" : "text-grey"}`}
+              >
+                {row.rank}
+              </span>
+              <span
+                className={`min-w-0 truncate ${row.rank === 1 ? "text-[19px] font-medium" : "text-[16px]"}`}
+              >
+                {row.name}
+                {row.rank === myRank ? (
+                  <span className="ml-[8px] text-[13px]">{t("me")}</span>
+                ) : null}
+              </span>
               <span className="num text-[16px] font-medium">
                 {formatRankValue(ranking.kind, row.value)}
               </span>
@@ -81,7 +95,10 @@ export default function RankingBoard({ slug }: RankingBoardProps) {
           ))}
         </ol>
       )}
-      <p className="num m-0 min-h-[20px] text-[14px] leading-[1.4] text-grey">
+      {/* 내 기록 한 줄은 뒤집은 띠로 — 기록이 없거나 손님이면 조용한 한 줄 */}
+      <p
+        className={`num m-0 min-h-[20px] text-[14px] leading-[1.4] break-keep ${hasMine ? "bg-ink px-[12px] py-[12px] text-paper" : "text-grey"}`}
+      >
         {isMember ? myLine(mine, ranking.kind, t) : t("guest")}
       </p>
     </>
