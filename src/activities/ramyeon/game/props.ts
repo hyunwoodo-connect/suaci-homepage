@@ -3,122 +3,43 @@ import * as THREE from "three";
 import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 
 import type { Step } from "./rules";
-import { LEVER, PACK, PHONE, POT, SUPPER } from "./stage";
+import { DIAL, PACK, PHONE, POT, SUPPER } from "./stage";
 
-// 소품: 주먹에 거는 국자·불 손잡이·젓가락, 냄비로 날아드는 재료, 전화, 다 끓인 그릇
+// 소품: 가스레인지 앞면의 불 다이얼, 냄비로 날아드는 재료, 전화, 다 끓인 그릇과 후루룩 올라오는 면.
+// 아바타의 손에 쥐여 주는 것은 없다 — 손가락이 없는 손은 무엇을 쥐어도 어색하다
 
-/** 국자: 주먹 가운데에서 국자 머리까지의 길이(m) */
-export const LADLE = 0.3;
-/** 불 손잡이: 축에서 주먹이 쥐는 자리까지(m) */
-export const GRIP = 0.21;
-/** 젓가락: 주먹 가운데에서 끝까지(m) */
-export const STICK = 0.17;
-/** 주먹 뒤로 삐져나오는 자루의 길이(m) — 주먹(반지름 6cm 남짓) 밖으로 끝이 보여야 쥔 것으로 읽힌다 */
-const TAIL = 0.085;
-const UP = new THREE.Vector3(0, 1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0);
 /** 그릇의 크기(1 = 반지름 13cm) — 세 그릇이 좁은 화면에 나란히 들어온다 */
 const BOWL = 0.85;
 /** 저녁상: 먹을 때 상을 앞으로 당기는 거리, 상 가운데에서 앉는 자리까지(m) */
 export const SUPPER_PULL = 0.45;
 /** 상 가운데에서 앉는 자리까지(m) */
 export const SEAT_BACK = 0.53;
+/** 저녁상에서 먹는 그릇을 사람 쪽으로 당기는 거리, 옆의 두 그릇을 비켜 놓는 거리(m) — 그 사이에 두 주먹을 얹는다 */
+export const BOWL_NEAR = 0.11;
+const BOWL_GAP = 0.27,
+  BOWL_ASIDE = 0.34,
+  BOWL_FAR = 0.11;
+/** 다이얼이 도는 폭(rad): 약한 불 · 센 불 */
+const DIAL_WEAK = 0.95,
+  DIAL_STRONG = -0.95;
 
-/** 주먹에 거는 막대 모양의 것: 주먹 가운데가 원점이고 +y 가 끝 쪽이다 */
-class Held {
-  readonly root: THREE.Mesh;
-  protected readonly material = toyMaterial();
-  private readonly way = new THREE.Vector3();
-
-  constructor(solid: Solid) {
-    this.root = solid.mesh(this.material);
-  }
-
-  /** fist: 주먹 가운데(세계). toward: 끝이 향하는 곳(세계) — 자루가 주먹을 지나 그쪽으로 뻗는다 */
-  hang(fist: THREE.Vector3, toward: THREE.Vector3) {
-    this.way.copy(toward).sub(fist).normalize();
-    this.root.position.copy(fist);
-    this.root.quaternion.setFromUnitVectors(UP, this.way);
-  }
-
-  dispose() {
-    this.root.geometry.dispose();
-    this.material.dispose();
-  }
-}
-
-/** 국자: 길이가 늘 같다 — 손이 냄비 위를 돌면 머리가 냄비 안에서 돈다 */
-export class Ladle extends Held {
-  constructor() {
-    const whole = LADLE + TAIL,
-      mid = (LADLE - TAIL) / 2,
-      solid = new Solid()
-        .tube(0.013, 0.013, whole, "#c48a5c", { at: [0, mid, 0] })
-        .ball(0.02, "#c48a5c", { at: [0, -TAIL, 0] })
-        .ball(0.05, "#d99a68", { at: [0, LADLE, 0], size: [1, 0.55, 1] });
-    super(solid);
-  }
-}
-
-/** 젓가락 한 벌과 거기 걸린 면 */
-export class Sticks extends Held {
-  /** 젓가락 끝에 늘어진 면 — 먹으면 짧아진다 */
-  readonly noodles: THREE.Mesh;
-
-  constructor() {
-    const whole = STICK + TAIL,
-      mid = (STICK - TAIL) / 2,
-      solid = new Solid()
-        .tube(0.006, 0.008, whole, "#8a5a3c", { at: [0.012, mid, 0] })
-        .tube(0.006, 0.008, whole, "#8a5a3c", { at: [-0.012, mid, 0] });
-    super(solid);
-    const strands = new Solid();
-    for (let index = 0; index < 4; index += 1) {
-      const x = index * 0.012 - 0.018,
-        long = 0.13 + (index % 2) * 0.03,
-        half = -long / 2;
-      strands.tube(0.007, 0.007, long, "#ffe08a", { at: [x, half, 0] });
-    }
-    this.noodles = strands.mesh(this.material);
-  }
-
-  /** 면을 젓가락 끝에 건다. left: 남은 면(1 = 다 있다, 0 = 다 먹었다) */
-  dangle(left: number) {
-    const reach = STICK - 0.015,
-      tip = new THREE.Vector3(0, reach, 0);
-    this.root.localToWorld(tip);
-    this.noodles.position.copy(tip);
-    const long = Math.max(0.02, left);
-    this.noodles.scale.set(1, long, 1);
-    this.noodles.visible = this.root.visible && left > 0.03;
-  }
-
-  override dispose() {
-    super.dispose();
-    this.noodles.geometry.dispose();
-  }
-}
-
-/** 불 손잡이: 축은 받침에 꽂혀 있고, 막대는 쥔 주먹을 지나간다 */
-export class Lever {
+/** 불 다이얼: 가스레인지 앞면에 붙어 혼자 돈다(누르면 센 불 쪽으로) */
+export class Dial {
   readonly root: THREE.Mesh;
   private readonly material = toyMaterial();
-  private readonly way = new THREE.Vector3();
 
   constructor() {
-    const whole = GRIP + TAIL,
-      mid = whole / 2;
     this.root = new Solid()
-      .tube(0.016, 0.02, whole, "#3a3a44", { at: [0, mid, 0] })
-      .ball(0.034, "#ff5a5a", { at: [0, whole, 0] })
-      .ball(0.03, "#3a3a44", { at: [0, 0, 0] })
+      .tube(0.062, 0.07, 0.04, "#fff4e0", { turn: [1.5708, 0, 0] })
+      .box([0.022, 0.07, 0.018], "#ff5a3c", { at: [0, 0.028, 0.022] }, 0.006)
       .mesh(this.material);
-    this.root.position.set(LEVER.x, LEVER.y, LEVER.z);
+    this.root.position.set(DIAL.x, DIAL.y, DIAL.z);
   }
 
-  /** 막대가 주먹 가운데를 지나게 기울인다 */
-  aim(fist: THREE.Vector3) {
-    this.way.copy(fist).sub(this.root.position).normalize();
-    this.root.quaternion.setFromUnitVectors(UP, this.way);
+  /** fire: 불의 세기(0 = 약한 불, 1 = 센 불) */
+  turn(fire: number) {
+    this.root.rotation.z = DIAL_WEAK + (DIAL_STRONG - DIAL_WEAK) * fire;
   }
 
   dispose() {
@@ -137,6 +58,9 @@ export class Table {
   private readonly bowls: THREE.Mesh[] = [];
   private readonly supper = new THREE.Group();
   private readonly cushion: THREE.Mesh;
+  private readonly strands: THREE.Mesh;
+  private readonly bowlAt = new THREE.Vector3();
+  private readonly way = new THREE.Vector3();
   private readonly screen: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private flying: THREE.Mesh | null = null;
   private flight = 1;
@@ -170,7 +94,7 @@ export class Table {
         .ring(0.06, 0.012, "#ffe08a", { at: [0, 0.094, 0], turn: [1.5708, 0, 0] })
         .ball(0.03, "#ffb52e", { at: [0.02, 0.1, 0.01], size: [1, 0.5, 1] })
         .mesh(this.material);
-      const x = index * 0.27 - 0.27;
+      const x = (index - 1) * BOWL_GAP;
       bowl.position.set(x, SUPPER.y, 0);
       bowl.visible = false;
       this.bowls.push(bowl);
@@ -187,6 +111,16 @@ export class Table {
     this.supper.add(board, this.cushion);
     this.supper.position.z = SUPPER.z;
     this.root.add(this.supper);
+    // 후루룩 올라오는 면: 원점이 입이고 -y 로 1m 늘어져 있다(길이는 그때그때 맞춘다)
+    const strands = new Solid();
+    for (let index = 0; index < 4; index += 1) {
+      const x = index * 0.013 - 0.0195,
+        z = (index % 2) * 0.01;
+      strands.tube(0.0065, 0.0065, 1, "#ffe08a", { at: [x, -0.5, z] });
+    }
+    this.strands = strands.mesh(this.material);
+    this.strands.visible = false;
+    this.root.add(this.strands);
     const glass = new THREE.BoxGeometry(0.084, 0.004, 0.16),
       light = new THREE.MeshBasicMaterial({ color: "#46566a" });
     this.screen = new THREE.Mesh(glass, light);
@@ -216,15 +150,34 @@ export class Table {
     this.bowls.forEach((bowl, index) => (bowl.visible = index < count));
   }
 
-  /** 가운데 그릇을 먹는 사람 앞으로 당긴다(저녁상) · 제자리로 */
+  /** 가운데 그릇을 먹는 사람 앞으로 당기고 옆의 두 그릇은 비켜 놓는다(저녁상) · 제자리로 */
   serve(isNear: boolean) {
-    this.bowls[1].position.z = isNear ? -0.11 : 0;
+    const aside = isNear ? BOWL_ASIDE : BOWL_GAP;
+    const far = isNear ? BOWL_FAR : 0;
+    this.bowls[0].position.set(-aside, SUPPER.y, far);
+    this.bowls[1].position.z = isNear ? -BOWL_NEAR : 0;
+    this.bowls[2].position.set(aside, SUPPER.y, far);
+  }
+
+  /** 면이 그릇에서 입(mouth, 세계)으로 올라온다. left: 아직 안 빨려 든 몫(1 = 그릇까지 닿는다, 0 = 다 먹었다) */
+  slurp(mouth: THREE.Vector3, left: number) {
+    this.strands.visible = left > 0.03;
+    if (!this.strands.visible) return;
+    this.bowls[1].getWorldPosition(this.bowlAt);
+    this.bowlAt.y += 0.07;
+    this.way.copy(this.bowlAt).sub(mouth);
+    const long = this.way.length() * left;
+    this.way.normalize();
+    this.strands.position.copy(mouth);
+    this.strands.quaternion.setFromUnitVectors(DOWN, this.way);
+    this.strands.scale.set(1, long, 1);
   }
 
   /** 저녁상을 차린다: 상을 앞으로 당기고 방석을 편다 · 제자리로 */
   setSupper(isOn: boolean) {
     this.supper.position.z = isOn ? SUPPER.z + SUPPER_PULL : SUPPER.z;
     this.cushion.visible = isOn;
+    this.screen.visible = !isOn;
     if (!isOn) this.serve(false);
   }
 

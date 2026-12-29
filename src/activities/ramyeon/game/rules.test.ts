@@ -1,13 +1,25 @@
 import { describe, expect, it } from "vitest";
 
 import type { Round } from "./rules";
-import { bandOf, begin, BOWLS, newRound, stepRound, WARN } from "./rules";
+import { addedOf, bandOf, begin, BOWLS, newRound, stepRound, WARN } from "./rules";
 
 const STEP = 1 / 60;
 
+/** 씨앗이 같으면 늘 같은 주사위 */
+function dice(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 16807) % 2147483647;
+    return state / 2147483647;
+  };
+}
+
+const SEEDS = [123457, 987651, 55555333, 31337, 777777, 4242421, 90210, 1618033];
+
 /** hand 로 seconds 초를 끓인다 */
-function play(hand: (round: Round, time: number) => boolean, seconds: number): Round {
-  const round = newRound();
+function play(hand: (round: Round, time: number) => boolean, seconds: number, seed = 3): Round {
+  const random = dice(seed),
+    round = newRound(random);
   begin(round);
   for (let time = 0; time < seconds && round.phase !== "done"; time += STEP)
     stepRound(round, STEP, hand(round, time));
@@ -59,6 +71,35 @@ describe("라면 물 올렸어", () => {
     expect(round.bowl).toBe(BOWLS);
     expect(round.spills + round.colds).toBe(0);
     expect(round.time).toBeLessThan(75);
+  });
+
+  it("재료의 차례가 어떻게 섞여도 잘 보는 손은 안 망치고 1분 안에 끓인다", () => {
+    for (const seed of SEEDS) {
+      const round = play(tendingHand(0.1, 0.02), 200, seed);
+      expect(round.phase, `seed ${seed}`).toBe("done");
+      expect(round.spills + round.colds, `seed ${seed}`).toBe(0);
+      expect(round.time, `seed ${seed}`).toBeLessThan(60);
+    }
+  });
+
+  it("반응이 0.5초 늦은 손 → 차례가 어떻게 섞여도 2분 남짓에는 끓인다", () => {
+    for (const seed of SEEDS) {
+      const round = play(tendingHand(0.5, 0.1), 300, seed);
+      expect(round.phase, `seed ${seed}`).toBe("done");
+      expect(round.time, `seed ${seed}`).toBeLessThan(135);
+    }
+  });
+
+  it("첫 그릇은 늘 면 → 스프 → 달걀이고, 다음 그릇부터 판마다 섞인다", () => {
+    const seen = new Set<string>();
+    for (const seed of SEEDS) {
+      const round = newRound(dice(seed));
+      expect(round.orders[0]).toEqual([1, 2, 3]);
+      seen.add(round.orders[1].join());
+      round.stage = 2;
+      expect(addedOf(round)).toEqual(["noodle", "soup"]);
+    }
+    expect(seen.size).toBeGreaterThan(2);
   });
 
   it("서툰 손 → 망쳐 가면서도 2분 안에 끓인다, 잘 보는 손보다 느리다", () => {

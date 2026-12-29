@@ -5,8 +5,9 @@ import { drawTexture, Solid, toyMaterial } from "@/lib/game-kit/solid";
 import { POT } from "./stage";
 
 // 냄비: 끓는 정도를 냄비만 보고 읽는다.
-// 물 높이가 안쪽 눈금 아래면 약하고(눈금이 드러난다), 눈금과 테두리 사이면 알맞고,
-// 테두리에 닿으면 흰 거품 뚜껑이 부풀다가 벽을 타고 흘러내린다. 잔거품과 김은 뜨거울수록 많다
+// 안쪽 벽의 굵은 초록 띠가 알맞은 높이다 — 물이 띠 안에 있으면 띠가 라임빛으로 켜지고 김이 오른다.
+// 띠 아래로 꺼지면 식는 것이다: 김이 끊기고 물이 파래지고 살얼음 같은 테가 낀다.
+// 띠 위(테두리)에 닿으면 흰 거품 뚜껑이 부풀다가 벽을 타고 흘러내린다
 
 /** 냄비의 반지름과 높이(m) */
 export const RIM = 0.19;
@@ -17,9 +18,10 @@ const FLOOR = RIM * 0.92,
   FLAME_AT = RIM + 0.025,
   EAR = RIM + 0.04,
   EAR_Y = DEEP - 0.035;
-/** 안쪽 눈금의 높이(알맞은 띠의 아래 끝), 물이 가장 낮을 때 눈금 아래로 꺼지는 깊이 */
+/** 알맞은 띠의 아래 끝 높이, 물이 가장 낮을 때 띠 아래로 꺼지는 깊이, 띠의 위 끝이 테두리에서 내려온 거리 */
 const MARK = 0.105,
-  SINK = 0.045;
+  SINK = 0.055,
+  BAND_GAP = 0.014;
 /** 잔거품의 수, 김 덩이의 수, 벽을 타고 흐르는 거품 줄기의 수 */
 const BUBBLES = 46,
   PUFFS = 7,
@@ -37,8 +39,12 @@ export interface PotFrame {
   chill: number;
   /** 끓는 높이: 0 이면 알맞은 띠의 아래 끝(눈금), 1 이면 냄비 테두리(넘치기 직전) */
   level: number;
-  /** 지금 단계의 번호(0 물 · 1 면 · 2 스프 · 3 달걀) */
-  stage: number;
+  /** 지금 알맞은 띠 안인가 */
+  isRight: boolean;
+  /** 이 그릇에 넣은 재료 */
+  hasNoodle: boolean;
+  hasSoup: boolean;
+  hasEgg: boolean;
   /** 불 손잡이를 민 정도(0..1) */
   fire: number;
   /** 방금 넘쳤는가(수습 중) */
@@ -81,7 +87,11 @@ export class Pot {
   private readonly flames: THREE.Mesh<THREE.BufferGeometry, Glow>[] = [];
   private readonly clear = new THREE.Color("#a9dcf5");
   private readonly red = new THREE.Color("#ff7a3c");
-  private readonly cold = new THREE.Color("#8fa7c4");
+  private readonly cold = new THREE.Color("#4f86e0");
+  private readonly band: THREE.Mesh<THREE.BufferGeometry, Glow>;
+  private readonly rime: THREE.Mesh<THREE.BufferGeometry, Glow>;
+  private readonly dim = new THREE.Color("#2f8f5b");
+  private readonly lit = new THREE.Color("#b6f23c");
   private readonly wanted = new THREE.Color();
   private readonly spot = new THREE.Matrix4();
   private readonly at = new THREE.Vector3();
@@ -95,15 +105,30 @@ export class Pot {
     const wall = new THREE.CylinderGeometry(RIM, FLOOR, DEEP, 32, 1, true),
       base = new THREE.CylinderGeometry(FLOOR, FLOOR, 0.02, 32),
       half = DEEP / 2,
-      markAt = wallAt(MARK) - 0.008,
+      bandTall = DEEP - BAND_GAP - MARK,
+      bandTop = wallAt(DEEP) - 0.001,
+      bandFoot = wallAt(MARK) - 0.001,
+      bandY = MARK + bandTall / 2,
+      strip = new THREE.CylinderGeometry(bandTop, bandFoot, bandTall, 32, 1, true),
+      stripPaint = new THREE.MeshBasicMaterial({ color: this.dim, side: THREE.BackSide }),
+      frost = new THREE.TorusGeometry(1, 0.05, 6, 32),
+      frostPaint = new THREE.MeshBasicMaterial({
+        color: "#eaf6ff",
+        transparent: true,
+        opacity: 0,
+      }),
       body = new Solid()
         .add(wall, "#ffd23f", { at: [0, half, 0] })
         .add(base, "#e9b92c", { at: [0, 0.01, 0] })
         .ring(RIM, 0.012, "#fff0a8", { at: [0, DEEP, 0], turn: [1.5708, 0, 0] })
-        .ring(markAt, 0.007, "#0b5c35", { at: [0, MARK, 0], turn: [1.5708, 0, 0] })
         .box([0.1, 0.024, 0.05], "#3a3a44", { at: [EAR, EAR_Y, 0] }, 0.01)
         .box([0.1, 0.024, 0.05], "#3a3a44", { at: [-EAR, EAR_Y, 0] }, 0.01)
         .mesh(this.material);
+    this.band = new THREE.Mesh(strip, stripPaint);
+    this.band.position.y = bandY;
+    this.rime = new THREE.Mesh(frost, frostPaint);
+    this.rime.rotation.x = Math.PI / 2;
+    this.root.add(this.band, this.rime);
     const inner = body.material;
     if (inner instanceof THREE.Material) inner.side = THREE.DoubleSide;
     const water = new THREE.CylinderGeometry(1, 1, 0.012, 32),
@@ -138,7 +163,7 @@ export class Pot {
   }
 
   update(frame: PotFrame) {
-    const { dt, time, heat, foam, chill, stage, isServing } = frame;
+    const { dt, time, heat, foam, chill, isServing } = frame;
     const quick = dt * 9,
       ease = Math.min(1, quick);
     this.burn(frame);
@@ -156,13 +181,26 @@ export class Pot {
     this.soup.position.y = top;
     this.soup.scale.set(wide, 1, wide);
     this.soup.visible = !isServing;
-    // 국물 빛: 스프를 넣으면 붉고, 식어 가면 탁한 푸른 잿빛
-    const tinted = stage >= 2 ? this.red : this.clear;
-    const dull = chill * 0.85;
+    // 국물 빛: 스프를 넣으면 붉고, 띠 아래로 꺼지면 바로 파래진다(식을수록 더)
+    const tinted = frame.hasSoup ? this.red : this.clear,
+      sunk = -level * 2.4,
+      under = THREE.MathUtils.clamp(sunk, 0, 0.6),
+      blue = under + chill * 0.5,
+      dull = Math.min(0.92, blue);
     this.wanted.copy(tinted).lerp(this.cold, dull);
     this.soup.material.color.lerp(this.wanted, ease);
-    this.noodle.visible = stage >= 1 && !isServing;
-    this.egg.visible = stage >= 3 && !isServing;
+    // 알맞은 띠: 그 안에 있으면 라임빛으로 켜진다. 식으면 물 가장자리에 흰 살얼음 테가 낀다
+    const glow = frame.isRight ? this.lit : this.dim;
+    this.band.material.color.lerp(glow, ease);
+    this.band.visible = !isServing;
+    const icy = THREE.MathUtils.clamp(sunk, 0, 1) * 0.55 + chill * 0.45,
+      rimeWide = wide - 0.012;
+    this.rime.visible = !isServing && icy > 0.05;
+    this.rime.position.y = top + 0.008;
+    this.rime.scale.set(rimeWide, rimeWide, 0.3);
+    this.rime.material.opacity = Math.min(1, icy);
+    this.noodle.visible = frame.hasNoodle && !isServing;
+    this.egg.visible = frame.hasEgg && !isServing;
     this.noodle.rotation.y = time * 0.9;
     this.noodle.position.y = top + 0.004;
     const eggY = top + 0.014;
@@ -243,7 +281,8 @@ export class Pot {
 
   // 잔거품: 작고 많고 터진다. 뜨거울수록 많이, 빨리 올라온다
   private boil({ time, heat, level, foam, chill, isServing }: PotFrame, top: number, wide: number) {
-    const warm = (heat - 0.3) * 1.6 + Math.max(0, level) * 0.5 - chill,
+    const sunk = Math.min(0, level) * 3,
+      warm = (heat - 0.3) * 1.6 + Math.max(0, level) * 0.5 + sunk - chill,
       lively = isServing ? 0 : THREE.MathUtils.clamp(warm, 0, 1),
       many = BUBBLES * lively,
       shown = Math.round(many),
@@ -275,22 +314,22 @@ export class Pot {
     this.bubbles.instanceMatrix.needsUpdate = true;
   }
 
-  // 김: 뜨거울수록 짙고 빠르다. 식으면 사라진다
-  private puff({ time, heat, chill, level }: PotFrame, top: number) {
-    const hot = heat - 0.32 - chill * 0.6,
-      thick = hot * 1.6,
-      warmth = THREE.MathUtils.clamp(thick, 0, 1),
+  // 김: 알맞은 띠에 들어서야 오르고 뜨거울수록 짙다. 띠 아래로 꺼지면 바로 끊긴다
+  private puff({ time, chill, level, isServing }: PotFrame, top: number) {
+    const thick = 0.45 + level * 0.8 - chill,
+      risen = level >= 0 && !isServing ? thick : 0,
+      warmth = THREE.MathUtils.clamp(risen, 0, 1),
       rush = 0.4 + Math.max(0, level) * 0.5;
     this.steam.forEach((cloud, index) => {
       const drift = (time * rush + index / PUFFS) % 1,
         swayPhase = time * 2 + index * 2,
         x = Math.sin(swayPhase) * 0.06,
-        y = top + 0.08 + drift * 0.5,
+        y = top + 0.06 + drift * 0.26,
         z = (index % 3) * 0.04 - 0.1,
-        size = 0.5 + drift * 1.5;
+        size = 0.5 + drift * 1.1;
       cloud.position.set(x, y, z);
       cloud.scale.setScalar(size);
-      cloud.material.opacity = (1 - drift) * warmth * 0.4;
+      cloud.material.opacity = (1 - drift) * warmth * 0.38;
     });
   }
 

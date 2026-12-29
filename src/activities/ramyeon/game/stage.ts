@@ -5,24 +5,24 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 // 무대: 퇴근 뒤의 작은 부엌. 아바타는 낮은 조리대 뒤에 서 있고, 냄비는 그 앞(카메라 쪽)에 있다
 
-/** 조리대 윗면의 높이(m) — 낮다: 손이 어깨에서 앞으로 뻗어 냄비와 손잡이에 닿는다 */
+/** 조리대 윗면의 높이(m) — 낮다: 냄비를 들여다보는 얼굴과 두 주먹이 조리대 위로 다 보인다 */
 export const COUNTER = 0.48;
 /** 냄비의 가운데(바닥) */
 export const POT = { x: 0.08, y: COUNTER + 0.05, z: 0.45 } as const;
-/** 불 손잡이(앞뒤로 미는 막대)의 축 — 조리대 위의 받침에 꽂혀 있다 */
-export const LEVER = { x: -0.3, y: COUNTER + 0.09, z: 0.28 } as const;
+/** 불 다이얼의 가운데 — 조리대 앞면(가스레인지의 얼굴)에 붙어 있다 */
+export const DIAL = { x: POT.x, y: COUNTER - 0.17, z: 0.7 } as const;
 /** 라면 봉지(재료가 여기서 날아든다)와 전화가 놓인 자리 */
-export const PACK = { x: 0.72, y: COUNTER + 0.1, z: 0.4 } as const;
+export const PACK = { x: 0.57, y: COUNTER + 0.1, z: 0.4 } as const;
 /** 전화가 놓인 자리 */
-export const PHONE = { x: -0.66, y: COUNTER + 0.012, z: 0.42 } as const;
+export const PHONE = { x: -0.44, y: COUNTER + 0.012, z: 0.42 } as const;
 /** 밥상의 윗면 높이와 가운데 */
 export const SUPPER = { y: 0.325, z: 1.25 } as const;
 /** 끓일 때와 저녁상에서의 카메라: 자리와 보는 곳 */
 const COOK = { eye: [0, 2.6, 3.3], look: [0, 0.72, 0.2] } as const,
   EAT = { eye: [0, 1.4, 3.95], look: [0, 0.6, 1.35] } as const;
 /** 눕힌 화면의 카메라: 낮고 멀리서 본다 — 머리 위부터 앞의 밥상까지 든다. 무대를 왼쪽으로 비켜 세워 가운데의 시계·한마디가 얼굴을 덮지 않는다 */
-const COOK_WIDE = { eye: [0.9, 1.7, 4.2], look: [0.9, 0.8, 0.5] } as const,
-  EAT_WIDE = { eye: [0.9, 1.2, 4.7], look: [0.9, 0.62, 1.35] } as const;
+const COOK_WIDE = { eye: [0.55, 1.75, 3.05], look: [0.55, 0.86, 0.4] } as const,
+  EAT_WIDE = { eye: [0.55, 1.15, 3.75], look: [0.55, 0.62, 1.35] } as const;
 
 /** 장면과 카메라 */
 export class Stage {
@@ -30,6 +30,7 @@ export class Stage {
   readonly camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
   private readonly renderer: THREE.WebGLRenderer;
   private readonly material = toyMaterial();
+  private readonly range: THREE.Mesh;
   private shake = 0;
   private seat = 0;
   private isSeated = false;
@@ -59,7 +60,8 @@ export class Stage {
     box.bottom = -1;
     box.far = 14;
     const room = this.room();
-    this.scene.add(sky, sun, room);
+    this.range = this.cooker();
+    this.scene.add(sky, sun, room, this.range);
     this.resize();
   }
 
@@ -82,6 +84,8 @@ export class Stage {
   /** 저녁상을 본다(true) · 냄비 앞으로 돌아온다(false). isSudden 이면 옮겨 가는 길 없이 바로 */
   sit(isSeated: boolean, isSudden = false) {
     this.isSeated = isSeated;
+    // 저녁상에서는 가스레인지·전화·라면 봉지를 치운다 — 앉은 머리 뒤에 걸려 떠 보이지 않게
+    this.range.visible = !isSeated;
     if (isSudden) this.seat = isSeated ? 1 : 0;
   }
 
@@ -127,18 +131,12 @@ export class Stage {
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 부엌: 바닥, 타일 벽과 선반, 조리대와 가스레인지
+  // 부엌: 바닥, 타일 벽과 선반, 조리대
   private room(): THREE.Object3D {
     const solid = new Solid(),
       top = COUNTER - 0.03,
       body = COUNTER / 2 - 0.03,
-      tall = COUNTER - 0.06,
-      burner = COUNTER + 0.012,
-      hob = COUNTER + 0.005,
-      standY = (COUNTER + LEVER.y) / 2,
-      standTall = LEVER.y - COUNTER + 0.02,
-      phoneY = PHONE.y + 0.004,
-      labelZ = PACK.z + 0.001;
+      tall = COUNTER - 0.06;
     solid.box([14, 0.2, 9], "#f3c9a0", { at: [0, -0.1, 1.5] }, 0.01);
     solid.box([14, 3.2, 0.2], "#fff1dc", { at: [0, 1.6, -1.1] }, 0.01);
     for (let column = -3; column <= 3; column += 1)
@@ -157,15 +155,34 @@ export class Stage {
     // 조리대는 낮다 — 아바타의 손이 얼굴을 가리지 않고 냄비 위에 온다
     solid.box([1.9, tall, 0.5], "#ffffff", { at: [0, body, 0.42] }, 0.04);
     solid.box([1.96, 0.06, 0.56], "#e8b184", { at: [0, top, 0.42] }, 0.02);
-    solid.box([0.62, 0.03, 0.46], "#3a3a44", { at: [POT.x, hob, POT.z] }, 0.012);
-    solid.ring(0.13, 0.014, "#6a6a78", { at: [POT.x, burner, POT.z], turn: [1.5708, 0, 0] });
-    solid.box([0.13, standTall, 0.2], "#6a6a78", { at: [LEVER.x, standY, LEVER.z] }, 0.03);
-    solid.box([0.16, 0.2, 0.12], "#ff5a3c", { at: [PACK.x, PACK.y, PACK.z] }, 0.02);
-    solid.box([0.1, 0.06, 0.122], "#fff2a8", { at: [PACK.x, PACK.y, labelZ] }, 0.01);
-    solid.box([0.1, 0.014, 0.18], "#2f3a4a", { at: [PHONE.x, phoneY, PHONE.z] }, 0.006);
     // 앞의 낮은 밥상: 다 끓인 그릇이 여기 놓인다
     const room = solid.mesh(this.material);
     room.castShadow = false;
     return room;
+  }
+
+  // 가스레인지(화구와 앞면), 전화, 라면 봉지. 앞면의 다이얼 양옆에 약한 불(작은 파란 점)과 센 불(큰 주황 점)이 있다
+  private cooker(): THREE.Mesh {
+    const burner = COUNTER + 0.012,
+      hob = COUNTER + 0.005,
+      faceZ = DIAL.z - 0.02,
+      markZ = DIAL.z - 0.004,
+      markY = DIAL.y + 0.02,
+      weakX = DIAL.x - 0.15,
+      strongX = DIAL.x + 0.15,
+      phoneY = PHONE.y + 0.004,
+      labelZ = PACK.z + 0.001;
+    const range = new Solid()
+      .box([0.62, 0.03, 0.46], "#3a3a44", { at: [POT.x, hob, POT.z] }, 0.012)
+      .ring(0.13, 0.014, "#6a6a78", { at: [POT.x, burner, POT.z], turn: [1.5708, 0, 0] })
+      .box([0.62, 0.2, 0.04], "#3a3a44", { at: [DIAL.x, DIAL.y, faceZ] }, 0.015)
+      .ball(0.02, "#3aa8ff", { at: [weakX, markY, markZ], size: [1, 1, 0.4] })
+      .ball(0.04, "#ff8a3c", { at: [strongX, markY, markZ], size: [1, 1, 0.4] })
+      .box([0.1, 0.014, 0.18], "#2f3a4a", { at: [PHONE.x, phoneY, PHONE.z] }, 0.006)
+      .box([0.16, 0.2, 0.12], "#ff5a3c", { at: [PACK.x, PACK.y, PACK.z] }, 0.02)
+      .box([0.1, 0.06, 0.122], "#fff2a8", { at: [PACK.x, PACK.y, labelZ] }, 0.01)
+      .mesh(this.material);
+    range.castShadow = false;
+    return range;
   }
 }

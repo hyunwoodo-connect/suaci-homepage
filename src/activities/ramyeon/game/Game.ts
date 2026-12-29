@@ -5,15 +5,16 @@ import { recordLine, recordText } from "@/lib/game-labels";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
 import { isOnTop } from "@/lib/game-kit/input";
+import { Sounds } from "@/lib/game-kit/sound";
 
-import { BUNDLE, MODELS } from "./assets";
+import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Hero } from "./hero";
 import type { HeroFrame } from "./hero";
 import { Hud } from "./hud";
 import { Pot } from "./pot";
-import { Ladle, Lever, Sticks, Table } from "./props";
+import { Dial, Table } from "./props";
 import type { Round, RoundEvent, Step, TwistKind } from "./rules";
-import { bandOf, begin, doneOf, keepGoing, newRound, stepRound, WARN } from "./rules";
+import { addedOf, bandOf, begin, doneOf, keepGoing, newRound, stepRound, WARN } from "./rules";
 import { Stage } from "./stage";
 
 // 라면 물 올렸어: 판(rules)을 돌리고, 그 결과를 부엌·냄비·아바타·표시에 옮긴다
@@ -25,10 +26,10 @@ const CUT = 0.3,
   DEAF = 0.9,
   ENDING = 2.4,
   FINISH = 3.9;
-/** 저녁상: 한 젓가락의 길이(초) */
-const BITE = 1.7;
+/** 저녁상: 한 입의 길이(초) — 얼굴을 숙이고, 면을 물고 들고, 후루룩 빨아들인다 */
+const BITE = 1.9;
 /** 시작 전 손 시연의 한 바퀴(초) — 이 중 앞의 반을 누른다 */
-const DEMO = 1.8;
+const DEMO = 2.4;
 /** 단계가 바뀔 때의 한마디 */
 const LINES: Readonly<Record<Step, string>> = {
   boil: "물부터 팔팔",
@@ -48,9 +49,8 @@ export class Game implements RunningGame {
   private readonly hud: Hud;
   private readonly pot = new Pot();
   private readonly table = new Table();
-  private readonly ladle = new Ladle();
-  private readonly lever = new Lever();
-  private readonly sticks = new Sticks();
+  private readonly dial = new Dial();
+  private readonly sounds = new Sounds(SOUNDS);
   private readonly sizer: ResizeObserver;
   private hero: Hero | null = null;
   private round: Round = newRound();
@@ -63,6 +63,8 @@ export class Game implements RunningGame {
   private isGoalOn = true;
   private mess: "spill" | "cold" | null = null;
   private glance = 0;
+  private demo = 0;
+  private simmer = 0;
   private cheer = 0;
   private isSeated = false;
   private isEndingShown = false;
@@ -75,10 +77,12 @@ export class Game implements RunningGame {
   ) {
     this.stage = new Stage(canvas);
     const { scene } = this.stage;
-    scene.add(this.pot.root, this.table.root, this.ladle.root, this.lever.root);
-    scene.add(this.sticks.root, this.sticks.noodles);
+    scene.add(this.pot.root, this.table.root, this.dial.root);
     const parent = canvas.parentElement ?? document.body;
-    this.hud = new Hud(parent, false, { onLeave: () => host.onLeave(), onMute: () => {} });
+    this.hud = new Hud(parent, this.sounds.isMuted, {
+      onLeave: () => host.onLeave(),
+      onMute: (isMuted) => this.sounds.setMuted(isMuted),
+    });
     this.hud.frame.setClock(0);
     canvas.addEventListener("pointerdown", this.onDown);
     window.addEventListener("pointerup", this.onUp);
@@ -87,11 +91,12 @@ export class Game implements RunningGame {
     window.addEventListener("keyup", this.onKey);
     this.sizer = new ResizeObserver(() => this.stage.resize());
     this.sizer.observe(canvas);
-    // 개발 빌드에서만: 자동으로 해 보는 도구가 판과 지금의 띠를 읽는다
+    // 개발 빌드에서만: 자동으로 해 보는 도구가 판과 지금의 띠를 읽는다(상태를 억지로 만들 때는 판을 직접 고친다)
     if (process.env.NODE_ENV !== "production")
       Object.assign(window, {
         __ramyeon: () => ({ ...this.round, band: bandOf(this.round), cheer: this.cheer }),
         __ramyeonPeek: (eye: number[], look: number[]) => this.stage.peek(eye, look),
+        __ramyeonRound: () => this.round,
       });
   }
 
@@ -146,10 +151,9 @@ export class Game implements RunningGame {
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("keyup", this.onKey);
     this.hud.frame.dispose();
+    this.sounds.dispose();
     this.pot.dispose();
-    this.ladle.dispose();
-    this.lever.dispose();
-    this.sticks.dispose();
+    this.dial.dispose();
     this.table.dispose();
     this.stage.dispose();
   }
@@ -182,6 +186,8 @@ export class Game implements RunningGame {
   private seat(isSeated: boolean) {
     this.isSeated = isSeated;
     this.stage.sit(isSeated, true);
+    this.pot.root.visible = !isSeated;
+    this.dial.root.visible = !isSeated;
     this.table.setSupper(isSeated);
   }
 
@@ -236,27 +242,32 @@ export class Game implements RunningGame {
     const { hud, round } = this;
     if (event.type === "step") {
       if (event.step !== "boil") this.table.toss(event.step, 0.4);
+      this.sounds.play("drop");
       hud.say(LINES[event.step], 1300);
     }
     if (event.type === "warn") this.warn(event.kind);
     if (event.type === "twist") {
       hud.say(TWIST_LINES[event.kind][1], 1200);
+      if (event.kind === "dumpling") this.sounds.play("drop", 0.8);
       if (event.kind === "phone") this.hero?.flinch();
     }
     if (event.type === "spill") {
       this.mess = "spill";
       this.stage.jolt();
       this.hero?.flinch();
+      this.sounds.play("spill");
       hud.say("넘친다, 넘쳐!", 1200);
     }
     if (event.type === "cold") {
       this.mess = "cold";
+      this.sounds.play("cold");
       hud.say("다 식었네… 다시", 1200);
     }
     if (event.type === "back") this.mess = null;
     if (event.type === "bowl") {
       const line = event.isClean ? "한 그릇 뚝딱" : "한 그릇 완성";
       hud.say(line, 1100);
+      this.sounds.play("bowl");
       const made = event.bowl + 1;
       this.table.setBowls(made);
     }
@@ -272,6 +283,7 @@ export class Game implements RunningGame {
     this.hud.say(TWIST_LINES[kind][0], 1000);
     if (kind === "dumpling") this.table.toss("dumpling", WARN);
     if (kind !== "phone") return;
+    this.sounds.play("buzz");
     this.table.buzz(WARN);
     this.glance = WARN + 0.25;
   }
@@ -286,6 +298,7 @@ export class Game implements RunningGame {
       elapsed = performance.now() - started,
       seconds = recordSeconds(elapsed);
     this.startedAt = null;
+    this.sounds.play("win");
     this.hud.frame.setClock(seconds);
     this.hud.setDone(1);
     const before = this.host.best();
@@ -305,7 +318,7 @@ export class Game implements RunningGame {
       const seconds = (performance.now() - this.startedAt) / 1000;
       hud.frame.setClock(seconds);
     }
-    // 시작 전: 손 그림이 눌렀다 떼는 박자에 맞춰 아바타도 불을 올렸다 내린다
+    // 시작 전: 손 그림이 눌렀다 떼는 박자에 맞춰 불과 냄비의 거품이 오르내린다
     const isWaiting = round.phase === "ready",
       beat = (performance.now() / 1000) % DEMO,
       isShowing = isWaiting && beat < DEMO / 2,
@@ -315,60 +328,96 @@ export class Game implements RunningGame {
       isServing = round.phase === "serve" || (isDone && !this.isSeated),
       left = this.glance - dt;
     this.glance = Math.max(0, left);
+    const boil = isWaiting ? this.rehearse(dt, isShowing) : this.boiling();
     const cooking: HeroFrame["mood"] = isServing ? "serve" : (this.mess ?? "cook"),
       mood = this.isSeated ? "eat" : cooking,
       chew = this.chew();
     hero.update({
       dt,
       isDown,
-      isRight: round.isRight,
-      foam: round.foam,
-      surface: this.pot.surface,
+      isRight: boil.isRight,
+      foam: boil.foam,
       isGlancing: this.glance > 0,
       mood,
-      bite: chew.bite,
+      dip: chew.dip,
     });
-    const now = bandOf(round),
-      room = now.high - now.low,
-      level = (round.heat - now.low) / room;
+    const isOff = isServing || this.isSeated,
+      flame = isOff ? 0 : hero.fire,
+      added = addedOf(round);
     this.pot.update({
       dt,
       time: performance.now() / 1000,
-      heat: round.heat,
-      foam: round.foam,
+      heat: boil.heat,
+      foam: boil.foam,
       chill: round.chill,
-      level,
-      stage: round.stage,
-      fire: isServing || this.isSeated ? 0 : hero.fire,
+      level: boil.level,
+      isRight: boil.isRight,
+      hasNoodle: added.includes("noodle"),
+      hasSoup: added.includes("soup"),
+      hasEgg: added.includes("egg"),
+      fire: flame,
       isSpilt: this.mess === "spill",
-      isServing: isServing || this.isSeated,
+      isServing: isOff,
     });
+    this.dial.turn(flame);
     this.table.update(dt);
-    // 쥔 것은 주먹에 건다: 국자(저녁상에서는 젓가락)와 불 손잡이
-    this.ladle.root.visible = !this.isSeated;
-    this.sticks.root.visible = this.isSeated;
-    this.ladle.hang(hero.ladleAt, hero.ladleTo);
-    this.sticks.hang(hero.ladleAt, hero.ladleTo);
-    this.sticks.root.updateMatrixWorld(true);
-    this.sticks.dangle(chew.left);
-    if (!this.isSeated) this.lever.aim(hero.leverAt);
+    this.table.slurp(hero.mouthAt, chew.left);
+    this.bubble(dt, boil.heat);
     const done = isServing ? 1 : doneOf(round);
     hud.setDone(done);
     stage.render(dt, round.time);
     if (isDone) this.end(dt);
   }
 
-  // 저녁상의 한 젓가락: 면을 들어 올리고(bite), 후루룩 빨아들이고(left 가 준다), 내려놓는다
-  private chew(): { bite: number; left: number } {
-    if (!this.isSeated) return { bite: 0, left: 0 };
+  // 지금 냄비: 열, 거품, 끓는 높이(0 = 알맞은 띠의 아래 끝, 1 = 테두리)
+  private boiling(): { heat: number; foam: number; level: number; isRight: boolean } {
+    const { round } = this,
+      band = bandOf(round),
+      room = band.high - band.low,
+      level = (round.heat - band.low) / room;
+    return { heat: round.heat, foam: round.foam, level, isRight: round.isRight };
+  }
+
+  // 시작 전의 시연: 누르면 물이 띠를 지나 테두리까지 오르고, 떼면 띠 아래로 꺼진다(판은 아직 안 돈다)
+  private rehearse(
+    dt: number,
+    isShowing: boolean,
+  ): { heat: number; foam: number; level: number; isRight: boolean } {
+    const goal = isShowing ? 1 : 0,
+      step = dt * 2.2,
+      share = Math.min(1, step);
+    this.demo += (goal - this.demo) * share;
+    const level = this.demo * 1.5 - 0.4,
+      over = (level - 0.8) * 3,
+      foam = THREE.MathUtils.clamp(over, 0, 0.6),
+      heat = 0.3 + this.demo * 0.6;
+    return { heat, foam, level, isRight: level >= 0 && level <= 1 };
+  }
+
+  // 보글보글: 뜨거울수록 잦고 높다
+  private bubble(dt: number, heat: number) {
+    const isCooking = this.round.phase === "cook" || this.round.phase === "mess";
+    if (!isCooking || heat < 0.3) return;
+    this.simmer += dt * (1.5 + heat * 7);
+    if (this.simmer < 1) return;
+    this.simmer = 0;
+    const pitch = 0.65 + heat * 0.9 + Math.random() * 0.12;
+    this.sounds.play("bubble", pitch);
+  }
+
+  // 저녁상의 한 입: 얼굴을 그릇으로 숙이고(dip), 면을 물고 들어 올리고, 후루룩 빨아들인다(left 가 준다)
+  private chew(): { dip: number; left: number } {
+    if (!this.isSeated) return { dip: 0, left: 0 };
     const at = (this.cheer - CUT) % BITE,
-      rise = at / 0.45,
-      fall = (BITE - at) / 0.3,
-      up = Math.min(1, rise, fall),
-      bite = THREE.MathUtils.smoothstep(up, 0, 1),
-      eaten = (at - 0.5) / 0.8,
-      left = 1 - THREE.MathUtils.clamp(eaten, 0, 1);
-    return { bite, left };
+      down = at / 0.45,
+      up = 1 - (at - 0.65) / 0.4,
+      bowed = Math.min(1, down, up),
+      low = Math.max(0.12, bowed),
+      dip = THREE.MathUtils.smoothstep(low, 0, 1),
+      eaten = (at - 1.05) / 0.6,
+      rest = 1 - THREE.MathUtils.clamp(eaten, 0, 1),
+      left = at < 0.5 ? 0 : rest;
+    return { dip, left };
   }
 
   // 깬 뒤: 막이 덮였다 걷히면 저녁상 → 후루룩 → 끝 화면 → 틀에 넘긴다

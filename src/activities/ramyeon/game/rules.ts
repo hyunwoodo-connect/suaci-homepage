@@ -5,7 +5,7 @@
 export type Step = "boil" | "noodle" | "soup" | "egg";
 
 /** 단계마다: 알맞은 열의 띠(0..1), 그 안에서 채워야 하는 시간(초), 재료를 넣는 순간 열이 바뀌는 양 */
-interface Stage {
+export interface Stage {
   step: Step;
   low: number;
   high: number;
@@ -44,7 +44,7 @@ export const MESS = 1.3;
 const FOAM_LEFT = 0.25;
 /** 같은 단계에서 망칠 때마다 띠가 이만큼 넓어진다(한도까지) */
 const MERCY = 0.18,
-  MERCY_MAX = 0.54;
+  MERCY_MAX = 1;
 /** 재료를 넣은 직후 이 시간(초)은 거품도 식음도 차지 않는다 — 불을 맞출 틈 */
 const GRACE = 1.4;
 /** 고비의 종류: 냉동만두가 날아든다(식는다) · 전화가 울려 한눈판다(불이 확 오른다) */
@@ -80,7 +80,9 @@ export interface Round {
   time: number;
   /** 다 끓인 그릇 수(= 지금 끓이는 그릇의 번호) */
   bowl: number;
-  /** 지금 단계의 번호와 채운 시간(초) */
+  /** 그릇마다 재료를 넣는 차례(STAGES 의 번호) — 판마다 섞인다. 첫 그릇은 늘 면 → 스프 → 달걀이다 */
+  orders: readonly (readonly number[])[];
+  /** 지금 단계의 번호(0 = 물, 그 뒤는 이 그릇의 차례를 따른다)와 채운 시간(초) */
   stage: number;
   cooked: number;
   /** 냄비의 열(0..1 남짓), 거품(0..1), 식음(0..1) */
@@ -116,10 +118,12 @@ export type RoundEvent =
   | { type: "next"; bowl: number }
   | { type: "clear" };
 
-/** 새 판 */
-export function newRound(): Round {
+/** 새 판. random: 재료의 차례를 섞는 주사위(0..1) */
+export function newRound(random: () => number = Math.random): Round {
+  const orders = [RECIPE, shuffled(random), shuffled(random)];
   return {
     phase: "ready",
+    orders,
     time: 0,
     bowl: 0,
     stage: 0,
@@ -150,9 +154,24 @@ export function keepGoing(round: Round) {
   restart(round);
 }
 
+/** 지금 단계 */
+export function stageOf(round: Round): Stage {
+  if (round.stage === 0) return STAGES[0];
+  const index = Math.min(round.bowl, LAST),
+    order = round.orders[index];
+  return STAGES[order[round.stage - 1]];
+}
+
+/** 이 그릇에 이미 넣은 재료들 */
+export function addedOf(round: Round): Step[] {
+  const index = Math.min(round.bowl, LAST),
+    order = round.orders[index];
+  return order.slice(0, round.stage).map((at) => STAGES[at].step);
+}
+
 /** 지금 단계의 알맞은 띠(자비를 넣은 값) */
 export function bandOf(round: Round): { low: number; high: number } {
-  const stage = STAGES[round.stage],
+  const stage = stageOf(round),
     index = Math.min(round.bowl, LAST),
     eased = round.slips * MERCY,
     mercy = Math.min(MERCY_MAX, eased),
@@ -165,7 +184,7 @@ export function bandOf(round: Round): { low: number; high: number } {
 
 /** 지금 단계를 채운 정도(0..1) */
 export function doneOf(round: Round): number {
-  const share = round.cooked / STAGES[round.stage].need;
+  const share = round.cooked / stageOf(round).need;
   return Math.min(1, share);
 }
 
@@ -219,12 +238,28 @@ export function stepRound(round: Round, dt: number, isDown: boolean): RoundEvent
   round.chill = Math.max(0, round.chill);
   if (round.foam >= 1) return fail(round, "spill", events);
   if (round.chill >= 1) return fail(round, "cold", events);
-  if (round.cooked < STAGES[round.stage].need) return events;
+  if (round.cooked < stageOf(round).need) return events;
   nextStage(round, events);
   return events;
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 면 → 스프 → 달걀
+const RECIPE: readonly number[] = [1, 2, 3];
+
+// 재료의 차례를 섞는다
+function shuffled(random: () => number): number[] {
+  const order = [...RECIPE];
+  for (let last = order.length - 1; last > 0; last -= 1) {
+    const roll = random() * (last + 1),
+      pick = Math.floor(roll),
+      held = order[last];
+    order[last] = order[pick];
+    order[pick] = held;
+  }
+  return order;
+}
 
 // 불: 누르면 세지고 떼면 약해진다
 function burn(round: Round, dt: number, isDown: boolean) {
@@ -281,7 +316,7 @@ function nextStage(round: Round, events: RoundEvent[]) {
   round.chill = 0;
   if (round.stage < STAGES.length - 1) {
     round.stage += 1;
-    const stage = STAGES[round.stage],
+    const stage = stageOf(round),
       jolted = round.heat + stage.jolt;
     round.heat = Math.max(0, jolted);
     events.push({ type: "step", step: stage.step });

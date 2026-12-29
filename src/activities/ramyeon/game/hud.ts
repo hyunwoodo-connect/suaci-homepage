@@ -20,17 +20,17 @@ export class Hud extends TallyHud {
   private readonly guide: HTMLElement;
   private readonly hand: HTMLElement;
   private readonly ring: HTMLElement;
-  private readonly word: HTMLElement;
   private isPressed: boolean | null = null;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
-    super(parent, "누르면 보글보글, 넘치기 전에 떼요", BOWL_ICON, isMuted, on);
+    super(parent, "꾹 누르면 센 불, 떼면 약한 불", BOWL_ICON, isMuted, on);
     const isLow = window.innerHeight < LOW_SCREEN;
     const track = add(this.frame.root, "div", {
       position: "absolute",
       left: isLow ? "auto" : "50%",
       right: isLow ? "calc(env(safe-area-inset-right) + 24px)" : "auto",
-      bottom: isLow ? "16px" : "calc(env(safe-area-inset-bottom) + 150px)",
+      top: isLow ? "auto" : "80.5%",
+      bottom: isLow ? "16px" : "auto",
       width: "168px",
       height: "12px",
       marginLeft: isLow ? "0" : "-84px",
@@ -49,7 +49,7 @@ export class Hud extends TallyHud {
     this.guide = add(this.frame.root, "div", {
       position: "absolute",
       right: isLow ? "calc(env(safe-area-inset-right) + 150px)" : "10px",
-      top: isLow ? "38%" : "53%",
+      top: isLow ? "38%" : "50%",
       display: "none",
       flexDirection: "column",
       alignItems: "center",
@@ -74,15 +74,6 @@ export class Hud extends TallyHud {
       transition: "transform .16s",
     });
     this.hand.innerHTML = HAND_ICON;
-    this.word = add(this.guide, "div", {
-      padding: "5px 12px",
-      borderRadius: "999px",
-      background: INK,
-      color: LIME,
-      fontSize: "15px",
-      fontWeight: "800",
-      whiteSpace: "nowrap",
-    });
     this.setBowl(0);
   }
 
@@ -100,7 +91,6 @@ export class Hud extends TallyHud {
       transform: isPressed ? "scale(1)" : "scale(1.5)",
       opacity: isPressed ? "1" : "0",
     });
-    this.word.textContent = isPressed ? "꾹 = 센 불" : "떼면 약한 불";
   }
 
   /** 몇 그릇째를 끓이는 중인가(0부터). null 이면 수를 감춘다 */
