@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { toyCat } from "@/lib/game-kit/critters";
 import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 
-import type { Kind, Spot } from "./rules";
+import type { Kind, Round, Spot } from "./rules";
 import { GOAL, spotOf, WANTS } from "./rules";
 
 // 소품: 방에 흩어진 물건, 집게, 이불, 고양이
@@ -33,15 +33,16 @@ export class Goods {
     this.root.add(this.ring);
   }
 
-  /** got: 끌어온 수. reel: 끌려오는 중인 물건이 손까지 온 정도(0..1, 없으면 -1). claw: 집게 끝 */
-  update(got: number, time: number, reel: number, claw: Spot) {
+  /** reel: 끌려오는 중인 물건이 손까지 온 정도(0..1, 없으면 -1). claw: 집게 끝 */
+  update(round: Round, reel: number, claw: Spot) {
+    const { got, time } = round;
     for (let index = 0; index < GOAL; index += 1) {
       const item = this.items[index];
       if (index < got) {
         this.pile(item, index);
         continue;
       }
-      const spot = spotOf(index, time, this.spot),
+      const spot = spotOf(round, index, this.spot),
         isReeling = index === got && reel >= 0;
       if (isReeling) item.position.set(claw.x, CLAW_Y, claw.z);
       else item.position.set(spot.x, 0, spot.z);
@@ -51,7 +52,7 @@ export class Goods {
     const isShown = got < GOAL && reel < 0;
     this.ring.visible = isShown;
     if (!isShown) return;
-    const spot = spotOf(got, time, this.spot),
+    const spot = spotOf(round, got, this.spot),
       beatPhase = time * 6,
       beat = Math.sin(beatPhase),
       size = 1 + beat * 0.12;
@@ -70,14 +71,17 @@ export class Goods {
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 끌어온 물건은 이불 둘레에 반원으로 늘어놓는다
+  // 끌어온 물건은 이불 밖, 매트리스 양옆에 두 줄로 늘어놓는다(이불에 박히지 않게)
   private pile(item: THREE.Object3D, index: number) {
-    const turn = (index / (GOAL - 1) - 0.5) * 2.6,
-      x = Math.sin(turn) * 0.72,
-      z = Math.cos(turn) * 0.5 - 0.05;
+    const side = index % 2 === 0 ? -1 : 1,
+      slot = (index - (index % 2)) / 2,
+      column = slot % 2,
+      row = (slot - column) / 2,
+      x = side * (0.8 + column * 0.24),
+      z = 0.2 - row * 0.22;
     item.position.set(x, 0.22, z);
-    item.rotation.y = turn;
-    item.scale.setScalar(0.85);
+    item.rotation.y = side * 0.4;
+    item.scale.setScalar(0.8);
   }
 
   private build(kind: Kind): THREE.Object3D {
@@ -129,6 +133,20 @@ export class Goods {
         .box([0.09, 0.05, 0.22], "#ffd23f", { at: [0, 0.03, 0] }, 0.024)
         .box([0.09, 0.12, 0.08], "#ffd23f", { at: [0, 0.07, -0.08] }, 0.024)
         .box([0.092, 0.03, 0.082], "#ff7a59", { at: [0, 0.13, -0.08] }, 0.01);
+    if (kind === "cup")
+      solid
+        .tube(0.06, 0.05, 0.11, "#ffffff", { at: [0, 0.055, 0] })
+        .tube(0.05, 0.05, 0.01, "#8a5a3c", { at: [0, 0.106, 0] })
+        .ring(0.03, 0.01, "#ffffff", { at: [0.075, 0.06, 0] });
+    if (kind === "glasses")
+      solid
+        .ring(0.045, 0.01, "#3a3a44", { at: [0.055, 0.02, 0], turn: [1.5708, 0, 0] })
+        .ring(0.045, 0.01, "#3a3a44", { at: [-0.055, 0.02, 0], turn: [1.5708, 0, 0] });
+    if (kind === "cushion") solid.box([0.26, 0.09, 0.26], "#ffb3c7", { at: [0, 0.05, 0] }, 0.045);
+    if (kind === "tablet")
+      solid
+        .box([0.2, 0.02, 0.28], "#3a3a44", { at: [0, 0.012, 0] }, 0.01)
+        .box([0.17, 0.006, 0.24], "#c7b8ff", { at: [0, 0.024, 0] }, 0.002);
     if (kind === "delivery")
       solid
         .box([0.3, 0.26, 0.2], "#e9c08a", { at: [0, 0.13, 0] }, 0.02)
@@ -183,42 +201,59 @@ export class Grabber {
   }
 }
 
-/** 이불: 아바타를 덮은 둥근 덩이. 벗겨지면 뒤로 흘러내린다 */
+/** 이불 앞에서 집게가 나오는 자리(m): 이불에 감싼 주먹이 여기 있다 */
+export const FIST = { y: 0.46, z: 0.55 } as const;
+
+/** 이불: 아바타를 목 아래까지 다 덮는다. 팔은 이불 속에 있고, 이불에 감싼 주먹만 앞으로 볼록 나와 집게를 쥔다 */
 export class Blanket {
-  readonly root: THREE.Mesh;
-  private readonly material = toyMaterial(0.7);
+  readonly root = new THREE.Group();
+  private readonly material = toyMaterial(0.75);
+  private readonly cover: THREE.Mesh;
+  private readonly fist: THREE.Mesh;
   private off = 0;
 
   constructor() {
     const around = Math.PI * 2,
       half = Math.PI / 2;
     const dome = new THREE.SphereGeometry(0.6, 28, 18, 0, around, 0, half);
-    this.root = new Solid()
-      .add(dome, "#8fb8ff", { size: [1.05, 1.22, 0.95] })
-      .ball(0.07, "#ffffff", { at: [0.3, 0.5, 0.42], size: [1, 1, 0.3] })
-      .ball(0.06, "#ffffff", { at: [-0.34, 0.3, 0.46], size: [1, 1, 0.3] })
-      .ball(0.05, "#ffffff", { at: [0.05, 0.22, 0.56], size: [1, 1, 0.3] })
+    this.cover = new Solid()
+      .add(dome, "#8fb8ff", { size: [1.05, 1.13, 0.95] })
+      .ring(0.6, 0.05, "#7aa6f5", { at: [0, 0.03, 0], turn: [1.5708, 0, 0], size: [1.05, 0.95, 1] })
+      .ring(0.2, 0.075, "#a9c9ff", {
+        at: [0, 0.66, 0.02],
+        turn: [1.5708, 0, 0],
+        size: [1.15, 1, 1],
+      })
       .mesh(this.material);
-    this.root.position.set(0, 0.2, -0.05);
+    this.cover.position.set(0, 0.2, -0.05);
+    this.fist = new Solid().ball(0.1, "#8fb8ff", { size: [1, 0.9, 1] }).mesh(this.material);
+    this.root.add(this.cover, this.fist);
   }
 
-  /** isOff: 벗겨졌는가. breath: 숨결(초) */
-  update(dt: number, isOff: boolean, time: number) {
+  /** isOff: 벗겨졌는가(반쯤 흘러내린다). aside: 집게가 향하는 좌우(-1..1) — 주먹이 그쪽으로 간다 */
+  update(dt: number, isOff: boolean, time: number, aside: number) {
     const goal = isOff ? 1 : 0,
       quick = dt * 9,
       ease = Math.min(1, quick);
     this.off += (goal - this.off) * ease;
     const breathPhase = time * 2.2;
     const breath = Math.sin(breathPhase) * 0.012,
-      tall = 1 - this.off * 0.6 + breath,
-      back = -0.05 - this.off * 0.75,
-      low = 0.2 - this.off * 0.05;
-    this.root.position.set(0, low, back);
-    this.root.scale.set(1, tall, 1);
+      tall = 1 - this.off * 0.42 + breath;
+    this.cover.scale.set(1, tall, 1);
+    const x = aside * 0.24,
+      y = FIST.y - this.off * 0.2;
+    this.fist.position.set(x, y, FIST.z);
+    this.fist.visible = !isOff;
+  }
+
+  /** 집게를 쥔 자리(세계 좌표) */
+  grip(out: THREE.Vector3): THREE.Vector3 {
+    return out.copy(this.fist.position);
   }
 
   dispose() {
-    this.root.geometry.dispose();
+    this.cover.geometry.dispose();
+    this.fist.geometry.dispose();
     this.material.dispose();
   }
 }

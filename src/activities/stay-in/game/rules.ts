@@ -20,9 +20,13 @@ export type Kind =
   | "tissue"
   | "sock"
   | "roller"
+  | "cup"
+  | "glasses"
+  | "cushion"
+  | "tablet"
   | "delivery";
 
-/** 끌어올 물건: 이 순서대로 원한다. 네 개마다 한 고비(고양이가 깨고, 물건이 멀어진다) */
+/** 끌어올 물건: 이 순서대로 원한다. 네 개마다 한 고비(고양이가 깨고, 물건이 멀어진다). 판마다 좌우가 뒤집힐 수 있다 */
 export const WANTS: readonly (Spot & { kind: Kind })[] = [
   { kind: "remote", x: -0.55, z: 1.05 },
   { kind: "tangerine", x: 0.7, z: 1.25 },
@@ -35,7 +39,11 @@ export const WANTS: readonly (Spot & { kind: Kind })[] = [
   { kind: "tissue", x: -1.05, z: 1.15 },
   { kind: "sock", x: 0.95, z: 2.8 },
   { kind: "roller", x: -0.3, z: 2.2 },
-  { kind: "delivery", x: 0, z: 3.05 },
+  { kind: "cup", x: 0.55, z: 1.75 },
+  { kind: "glasses", x: -0.6, z: 3 },
+  { kind: "cushion", x: 0.6, z: 3.05 },
+  { kind: "tablet", x: -1, z: 2.45 },
+  { kind: "delivery", x: 0, z: 3.1 },
 ];
 /** 끌어와야 하는 수 */
 export const GOAL = WANTS.length;
@@ -44,9 +52,9 @@ const WAVE = 4;
 /** 집게가 나오는 자리(아바타의 손) */
 export const HAND: Spot = { x: 0, z: 0.25 };
 /** 집게가 가장 멀리 닿는 거리(m) */
-export const REACH = 2.95;
+export const REACH = 3;
 /** 집게 끝이 뻗는 빠르기와 거두는 빠르기(m/s) */
-const EXTEND = 3.2,
+const EXTEND = 2.7,
   RETRACT = 7;
 /** 집게 끝이 이 안에 있어야 집힌다(m) */
 export const GRAB = 0.2;
@@ -57,7 +65,7 @@ const MISS_LOCK = 0.3,
   WRONG_LOCK = 0.7,
   POUNCE_LOCK = 0.9;
 /** 물건을 끌어오는 시간(초) */
-export const REEL = 0.4;
+export const REEL = 0.55;
 /** 집게를 닿는 곳의 이 비율 넘게 뻗은 채 이 시간(초)을 버티면 몸이 딸려 나가 이불이 벗겨진다 */
 const FAR = 0.88,
   SLIP = 1.5;
@@ -86,6 +94,15 @@ const CAT_PATHS: readonly { speed: number; path: readonly Spot[] }[] = [
       { x: 0.2, z: 1.5 },
       { x: 1.05, z: 2.3 },
       { x: 0, z: 2.75 },
+    ],
+  },
+  {
+    speed: 1.25,
+    path: [
+      { x: 0.9, z: 2.9 },
+      { x: -0.9, z: 2.6 },
+      { x: 0.3, z: 2.1 },
+      { x: -0.3, z: 3 },
     ],
   },
 ];
@@ -121,6 +138,8 @@ export interface Round {
   cat: Spot;
   catLeg: number;
   catWait: number;
+  /** 이 판의 좌우(1 그대로, -1 뒤집힘) — 판마다 배치가 달라 보이게 */
+  flip: number;
   /** 헛집음·다른 것 집음·고양이에게 잡힘·이불 벗겨짐의 수 */
   misses: number;
   wrongs: number;
@@ -140,10 +159,12 @@ export type RoundEvent =
   | { type: "rewrapped" }
   | { type: "clear" };
 
-/** 새 판 */
-export function newRound(): Round {
-  const start = CAT_PATHS[0].path[0];
+/** 새 판. flip: 좌우(1 그대로, -1 뒤집힘) */
+export function newRound(flip = 1): Round {
+  const first = CAT_PATHS[0].path[0],
+    start = { x: first.x * flip, z: first.z };
   return {
+    flip,
     phase: "ready",
     time: 0,
     got: 0,
@@ -186,12 +207,12 @@ export function waveOf(got: number): number {
 }
 
 /** 물건의 지금 자리(굴러다니는 귤은 움직인다) */
-export function spotOf(index: number, time: number, out: Spot): Spot {
+export function spotOf(round: Round, index: number, out: Spot): Spot {
   const want = WANTS[index];
-  out.x = want.x;
+  out.x = want.x * round.flip;
   out.z = want.z;
   if (want.kind !== "roller") return out;
-  const phase = time * ROLL.rate;
+  const phase = round.time * ROLL.rate;
   out.x += Math.sin(phase) * ROLL.wide;
   return out;
 }
@@ -280,7 +301,7 @@ function release(round: Round, events: RoundEvent[]) {
   let best = -1,
     bestGap = GRAB;
   for (let index = round.got; index < GOAL; index += 1) {
-    const spot = spotOf(index, round.time, there),
+    const spot = spotOf(round, index, there),
       offX = spot.x - round.claw.x,
       offZ = spot.z - round.claw.z,
       gap = Math.hypot(offX, offZ);
@@ -357,12 +378,13 @@ function moveCat(round: Round, dt: number) {
     { speed, path } = CAT_PATHS[wave];
   if (speed === 0) return;
   const goal = path[round.catLeg % path.length],
-    toX = goal.x - round.cat.x,
+    goalX = goal.x * round.flip,
+    toX = goalX - round.cat.x,
     toZ = goal.z - round.cat.z,
     gap = Math.hypot(toX, toZ),
     stride = speed * dt;
   if (gap <= stride) {
-    round.cat.x = goal.x;
+    round.cat.x = goalX;
     round.cat.z = goal.z;
     round.catLeg += 1;
     return;

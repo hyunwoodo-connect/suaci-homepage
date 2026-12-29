@@ -23,6 +23,8 @@ const CHEER = 1.5,
   ENDING = 1.5;
 const CLAW_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V11"/><path d="M12 11c-4 0-6-2.5-6-6"/><path d="M12 11c4 0 6-2.5 6-6"/></svg>';
+/** 고비가 바뀔 때의 한마디 */
+const WAVE_LINES: readonly string[] = ["", "고양이가 깼다", "점점 멀리 있다", "고양이 신났다"];
 /** 끌어왔을 때의 한마디 */
 const NAMES: Readonly<Record<Kind, string>> = {
   remote: "리모컨 확보",
@@ -36,6 +38,10 @@ const NAMES: Readonly<Record<Kind, string>> = {
   tissue: "휴지 확보",
   sock: "수면 양말 확보",
   roller: "굴러간 귤 확보",
+  cup: "코코아 확보",
+  glasses: "안경 확보",
+  cushion: "쿠션 확보",
+  tablet: "태블릿 확보",
   delivery: "배달 왔다!",
 };
 
@@ -148,7 +154,8 @@ export class Game implements RunningGame {
   /* ─── 내부 ─────────────────────────── */
 
   private restart() {
-    this.round = newRound();
+    const flip = Math.random() < 0.5 ? -1 : 1;
+    this.round = newRound(flip);
     this.startedAt = null;
     this.hand.isDown = false;
     this.resetEnding();
@@ -218,13 +225,14 @@ export class Game implements RunningGame {
       if (this.isGoalOn) hud.setTally(`${round.got}/${GOAL}`);
     }
     if (event.type === "wrong") hud.say("그거 말고!", 800);
+    if (event.type === "miss") hud.say("조금만 더!", 700);
     if (event.type === "pounce") {
       this.cat.pounce();
       hud.say("야옹! 내 장난감", 900);
     }
     if (event.type === "slip") hud.say("으, 추워!", 1400);
     if (event.type === "wave") {
-      const line = event.wave === 1 ? "고양이가 깼다" : "점점 멀리 있다";
+      const line = WAVE_LINES[event.wave] ?? "거의 다 왔다";
       hud.say(line, 1300);
     }
     if (event.type === "clear") this.finish();
@@ -249,7 +257,8 @@ export class Game implements RunningGame {
         pounces > 0 ? `고양이 ${pounces}번` : "",
         slips > 0 ? `이불 ${slips}번` : "",
       ].filter(Boolean),
-      note = parts.length > 0 ? parts.join(" · ") : "한 번도 안 놓쳤다";
+      stats = parts.length > 0 ? parts.join(" · ") : "한 번도 안 놓쳤다",
+      note = `외출 거리 0m · ${stats}`;
     this.host.onClear({ seconds, note });
     this.ending = { note, title: recordText(seconds), extra: recordLine(seconds, before) ?? "" };
   }
@@ -269,14 +278,15 @@ export class Game implements RunningGame {
       outZ = round.claw.z - HAND.z,
       long = Math.hypot(outX, outZ);
     hero.update({ dt, claw: round.claw, long, isCold, isDone, joy: this.joy });
-    hero.hand(this.grip);
     const isReeling = round.reel > 0,
       reel = isReeling ? 1 - round.reel / REEL : -1,
       squeeze = isReeling ? 1 : 0;
     this.grabber.root.visible = !isCold && !isDone;
     this.grabber.aim(this.grip, round.claw, squeeze);
-    this.goods.update(round.got, round.time, reel, round.claw);
-    this.blanket.update(dt, isCold, round.time);
+    this.goods.update(round, reel, round.claw);
+    const aside = THREE.MathUtils.clamp(round.claw.x, -1, 1);
+    this.blanket.update(dt, isCold, round.time, aside);
+    this.blanket.grip(this.grip);
     const isAsleep = waveOf(round.got) === 0;
     this.cat.update(dt, round.cat, round.time, isAsleep);
     stage.render();

@@ -55,8 +55,12 @@ export class Stage {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     // 세운 화면은 방의 폭이 다 들어오게 넓게, 눕힌 화면은 좁게
-    this.camera.fov = isWide ? 26 : 47;
-    this.camera.position.set(0, EYE.y, EYE.z);
+    this.camera.fov = isWide ? 30 : 47;
+    // 눕힌 화면은 위아래가 좁다 — 뒤로 물러나 먼 물건과 얼굴이 다 들어오게 한다
+    const back = isWide ? 1.5 : 1,
+      eyeY = EYE.y * back,
+      eyeZ = EYE.z * back;
+    this.camera.position.set(0, eyeY, eyeZ);
     this.camera.lookAt(0, LOOK.y, LOOK.z);
     this.camera.updateProjectionMatrix();
   }

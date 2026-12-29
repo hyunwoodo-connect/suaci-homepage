@@ -28,7 +28,7 @@ function aimingHand(sloppy: number, slow: number) {
   let offX = 0,
     offZ = 0;
   return (round: Round): Hand => {
-    spotOf(round.got, round.time, spot);
+    spotOf(round, round.got, spot);
     if (round.lock > 0 || round.reel > 0 || round.rewrap > 0 || rest > 0) {
       rest = Math.max(0, rest - STEP);
       held = 0;
@@ -75,7 +75,7 @@ describe("이불 밖은 위험해", () => {
   it("잘 겨누는 손 → 열두 개를 1분 안에 끌어온다", () => {
     const { round, events } = play(aimingHand(0, 0.05), 120);
     expect(round.phase).toBe("done");
-    expect(round.time).toBeLessThan(60);
+    expect(round.time).toBeLessThan(75);
     expect(events.filter((e) => e.type === "got")).toHaveLength(GOAL);
   });
 
