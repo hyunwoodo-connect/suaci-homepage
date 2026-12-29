@@ -24,7 +24,7 @@ const LAMP_X = 4.5,
 /** 받은 소파의 너비와, 그 앞을 +z 로 돌리는 각 */
 const SOFA_WIDE = 7.4,
   SOFA_FRONT = -Math.PI / 2;
-/** 소파 자리의 배율 — 청소기에 타던 사람이 그 크기 그대로 눕는다 */
+/** 소파 자리의 배율 — 청소기에 타던 사람이 그 크기 그대로 앉는다 */
 const LOUNGE_SCALE = 0.62;
 /** 마루가 깔린 넓이(한 변): 화면 밖까지 */
 const FLOOR_REACH = 90;

@@ -11,7 +11,7 @@ import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import type { WordKey } from "./bits";
 import { Bits } from "./bits";
 import { Bot, GULP_SECONDS } from "./bot";
-import { Den, PERCH, SEAT_HEIGHT, SEAT_Z } from "./den";
+import { Den, PERCH, SEAT_Z } from "./den";
 import { cellX, cellZ, worldX, worldZ } from "./fit";
 import { Pet } from "./pet";
 import type { Props } from "./props";
@@ -39,17 +39,18 @@ const EDGE = 0.3,
   SIDE_EDGE = 0.5;
 /** 판이 깔리기 전에 서 있는 자리(소파 자리 기준: 소파 앞 단 위) */
 const WAIT: readonly [number, number, number] = [1.3, 0.3, -0.55];
-/** 누웠을 때 발이 놓이는 자리(소파 자리 기준 x·SEAT_HEIGHT 위로 몸 가운데가 뜬 높이·앞으로 나온 거리)와 머리맡 */
-const BED_X = 2,
-  BED_LIFT = 1.3,
-  BED_FRONT = 0.6,
-  PILLOW_X = -2.4;
+/** 소파에 올라서서 앉는 자리(소파 자리 기준 x·좌석 앞으로 나온 거리)와 "z" 가 뜨는 머리 옆(x·좌석 위로) */
+const SIT_X = 0.2,
+  SIT_FRONT = 0.6,
+  DOZE_X = -1,
+  DOZE_TALL = 2.6;
 /** 끝 장면에서 화면이 바라보는 소파의 높이(소파 자리 기준) */
 const SOFA_GAZE = 2.4;
 /** 소파로 뛰어 올라설 때 발이 닿는 좌석 윗면의 높이(소파 자리 기준) */
 const COUCH_TALL = 2.12;
-/** 잠든 동안 "z" 가 떠오르는 간격(초) */
-const SNORE_EVERY = 0.5;
+/** 잠든 동안 "z" 가 떠오르는 간격(초)과, 잠든 정도가 이만큼 차면 뜨기 시작한다 — 잠든 정도는 1 에 끝없이 다가가기만 해서 1 을 기다리면 끝 장면 안에 뜨지 않는다 */
+const SNORE_EVERY = 0.5,
+  SNORE_FROM = 0.6;
 /** 판이 깔릴 때 방 전체를 보여 주다 다가가는 시간(초) */
 const INTRO_SECONDS = 1.1;
 /** 공이 굴러 들어올 때 화면이 물러났다 돌아오는 시간(초)과 물러나는 정도 */
@@ -96,9 +97,8 @@ class World implements View {
   private readonly sounds = new Sounds(SOUNDS);
   private readonly spot = new THREE.Vector3();
   private readonly back = new THREE.Vector3();
-  /** 끝 장면에서 바라보는 소파, 누운 사람의 발과 머리맡(세계의 자리) */
+  /** 끝 장면에서 바라보는 소파와 조는 사람의 머리 옆(세계의 자리) */
   private readonly sofa = new THREE.Vector3();
-  private readonly bed = new THREE.Vector3();
   private readonly pillow = new THREE.Vector3();
   /** 청소기 등의 발판 윗면과 화면이 따라갈 곳 */
   private readonly seat = new THREE.Vector3();
@@ -131,7 +131,7 @@ class World implements View {
     this.pet = new Pet(props);
     this.bot = new Bot(props);
     this.stage.scene.add(this.den.root, this.bits.root, this.bot.root, this.pet.root);
-    this.stage.scene.add(rider.root, rider.cover);
+    this.stage.scene.add(rider.root);
     // 판은 시작 화면 뒤에서 미리 깔린다 — 첫 누름(시작 단추)에 소파에서 뛰어 올라타야 그 장면이 보인다
     addEventListener("pointerdown", this.wake, { once: true });
     addEventListener("keydown", this.wake, { once: true });
@@ -151,16 +151,14 @@ class World implements View {
     this.stage.resize(points);
     const { lounge } = this.den,
       perch = this.spot.set(...PERCH).applyMatrix4(lounge.matrixWorld),
-      bedY = SEAT_HEIGHT + BED_LIFT,
-      bedZ = SEAT_Z + BED_FRONT,
-      pillowY = bedY + 1.6;
+      sitZ = SEAT_Z + SIT_FRONT,
+      dozeY = COUCH_TALL + DOZE_TALL;
     this.pet.sitAt(perch, lounge.rotation.y);
     this.sofa.set(0, SOFA_GAZE, SEAT_Z).applyMatrix4(lounge.matrixWorld);
-    this.bed.set(BED_X, bedY, bedZ).applyMatrix4(lounge.matrixWorld);
-    this.pillow.set(PILLOW_X, pillowY, bedZ).applyMatrix4(lounge.matrixWorld);
+    this.pillow.set(DOZE_X, dozeY, sitZ).applyMatrix4(lounge.matrixWorld);
     const wait = new THREE.Vector3(...WAIT).applyMatrix4(lounge.matrixWorld),
-      couch = new THREE.Vector3(BED_X, COUCH_TALL, bedZ).applyMatrix4(lounge.matrixWorld);
-    this.rider.setHome({ wait, couch, bed: this.bed });
+      couch = new THREE.Vector3(SIT_X, COUCH_TALL, sitZ).applyMatrix4(lounge.matrixWorld);
+    this.rider.setHome({ wait, couch });
   }
 
   deal(run: Run) {
@@ -242,7 +240,7 @@ class World implements View {
       this.rider.steer(toward);
     }
     this.wasPushing = isPushing;
-    // 충전대에 닿으면 소파로 뛰어 돌아가 눕는다
+    // 충전대에 닿으면 소파로 뛰어 돌아가 털썩 앉는다
     if (frame.sleep > 0 && !this.isHome) {
       this.isHome = true;
       this.rider.dismount();
@@ -378,8 +376,9 @@ class World implements View {
 
   // 잠든 청소기와 소파의 사람 위로 "z" 가 번갈아 떠오른다
   private snore(dt: number, sleep: number, x: number, z: number) {
-    this.snoreIn = sleep < 1 ? 0 : this.snoreIn - dt;
-    if (sleep < 1 || this.snoreIn > 0) return;
+    const isAsleep = sleep >= SNORE_FROM;
+    this.snoreIn = isAsleep ? this.snoreIn - dt : 0;
+    if (!isAsleep || this.snoreIn > 0) return;
     this.snoreIn = SNORE_EVERY;
     this.isBotSnoring = !this.isBotSnoring;
     if (this.isBotSnoring) this.bits.say("nap", x, z, 1.4);

@@ -13,11 +13,10 @@ export const FLOOR = "#e8ae6e",
 /** 러그와 그 테 */
 export const RUG = "#93dcc6",
   RUG_RIM = "#fff6e6";
-/** 소파·쿠션·이불 */
+/** 소파·쿠션 */
 export const SOFA = "#ff8fa6",
   SOFA_DARK = "#f0718c",
-  CUSHION = "#ffd75e",
-  BLANKET = "#fff1b8";
+  CUSHION = "#ffd75e";
 /** 청소기: 몸·범퍼·뚜껑·눈·불빛 */
 export const BOT = "#ffcf3d",
   BOT_BUMPER = "#f29a2e",
