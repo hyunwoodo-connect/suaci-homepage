@@ -38,10 +38,13 @@ const CROUCH = 0.035;
 const SEAT_DROP = 0.45;
 /** 저녁상: 편 손의 손목을 얹는 자리 — 그릇 옆으로, 상 윗면에서 위로, 앉은 자리에서 앞으로(m) */
 const REST = { x: 0.2, y: 0.045, z: SEAT_BACK - BOWL_NEAR - 0.1 } as const;
-/** 다 먹고 뒤로 기댈 때 바닥을 짚는 자리 — 옆으로, 바닥에서 위로, 앉은 자리에서 뒤로(m) */
-const PROP = { x: 0.3, y: 0.07, z: -0.2 } as const;
-/** 다 먹고 뒤로 기대는 각(rad) */
-const RECLINE = 0.28;
+/** 다 먹고 몸통을 뒤로 젖히는 각과 고개를 드는 각(rad) — 두 손은 상 위에 그대로 둔다(뒤로 짚으면 정면에서 팔이 사라진다) */
+const RECLINE = 0.13,
+  CHIN_UP = 0.13;
+/** 그릇으로 숙이는 각(rad): 허리 · 고개 — 얕게 숙인다(깊으면 앞머리가 눈을 덮는다) */
+const DIP = { hips: 0.11, head: 0.05 } as const;
+/** 배부른 한숨: 젖힌 채 어깨가 한 번 크게 오르내리는 높이(m) */
+const SIGH = 0.012;
 /** 머리뼈에서 입까지(머리 기준: 위·앞, m) */
 const MOUTH = { up: 0.058, front: 0.2 } as const;
 
@@ -59,7 +62,7 @@ export interface HeroFrame {
   mood: "cook" | "spill" | "cold" | "serve" | "eat";
   /** 먹는 중: 그릇으로 얼굴을 숙인 정도(0 = 들었다, 1 = 그릇 앞) */
   dip: number;
-  /** 다 먹고 뒤로 기대어 풀어진 정도(0..1) */
+  /** 다 먹고 몸을 젖혀 풀어진 정도(0..1) */
   rest: number;
 }
 
@@ -135,13 +138,15 @@ export class Hero {
     // 누르면 무릎을 굽혀 냄비 높이로 낮춘다(다리는 조리대 뒤에 있다)
     const crouch = this.fire * CROUCH * (1 - this.glad) * (1 - this.fright),
       bounce = hop + stamp + leap + bob - crouch;
-    this.tilt.position.y = BODY_CENTER + (isEating ? 0 : bounce);
+    const sighPhase = rest * Math.PI,
+      sigh = Math.sin(sighPhase) * SIGH;
+    this.tilt.position.y = BODY_CENTER + (isEating ? sigh : bounce);
     // 누르면 냄비 쪽으로 조금만 숙이고, 놀라면 뒤로 젖힌다. 뼈의 앞뒤 값은 음수가 앞으로 숙이는 쪽이다
     const swayPhase = time * (isGrooving ? 3.2 : 2.2),
       sway = Math.sin(swayPhase) * (isGrooving ? 0.06 : 0.02),
       cookBow = 0.02 + this.fire * 0.03 - this.fright * 0.14,
-      // 먹을 때: 그릇으로 숙였다가 들고, 다 먹으면 뒤로 기댄다. 든 동안은 맛있어서 좌우로 흔들거린다
-      eatBow = 0.02 + dip * 0.2 - rest * RECLINE,
+      // 먹을 때: 그릇으로 숙였다가 들고, 다 먹으면 몸통만 살짝 젖힌다. 든 동안은 맛있어서 좌우로 흔들거린다
+      eatBow = 0.02 + dip * DIP.hips - rest * RECLINE,
       bow = isEating ? eatBow : cookBow * (1 - this.glad);
     const yumPhase = time * 5,
       yum = Math.sin(yumPhase) * 0.05 * (1 - dip) * (1 - rest),
@@ -153,13 +158,13 @@ export class Hero {
     const droop = mood === "cold" ? 0.16 : 0,
       peer = beat * 0.06 + droop - this.fire * 0.03 - this.fright * 0.12,
       // 먹을 때 든 얼굴은 조금 젖혀 눈이 보이게 한다
-      eatNod = dip * 0.19 - 0.06 - rest * 0.08,
+      eatNod = dip * DIP.head - 0.06 - rest * CHIN_UP,
       nod = isEating ? eatNod : peer * (1 - this.glad) - 0.05;
     const tip = isEating ? -yum * 0.6 : -sway * 0.8,
       yaw = this.look * 0.7;
     poseBone(rig, "Head", -nod, tip, yaw);
     this.root.updateMatrixWorld(true);
-    if (isEating) this.eat(rest);
+    if (isEating) this.eat();
     else this.cook(frame);
     followHand(rig);
     // 요리하는 동안 손가방은 내려놓는다
@@ -197,21 +202,15 @@ export class Hero {
     }
   }
 
-  // 먹는다: 편 두 손을 상 위, 그릇 양옆에 얹는다(얼굴만 그릇으로 오르내린다). 다 먹으면 두 손으로 뒤의 바닥을 짚고 기댄다
-  private eat(rest: number) {
+  // 먹는다: 편 두 손을 상 위, 그릇 양옆에 얹는다(얼굴만 그릇으로 오르내린다). 다 먹고 몸을 젖힐 때도 두 손은 상 위에 그대로 있다
+  private eat() {
     const rig = this.actor.rig;
     if (!rig) return;
-    const seat = this.root.position.z,
-      x = REST.x + (PROP.x - REST.x) * rest,
-      onTable = SUPPER.y + REST.y,
-      // 상에서 바닥으로 옮기는 길에 손을 조금 든다(상 모서리를 스치지 않게)
-      swing = rest * Math.PI,
-      arc = Math.sin(swing) * 0.08,
-      y = onTable + (PROP.y - onTable) * rest + arc,
-      z = seat + REST.z + (PROP.z - REST.z) * rest;
-    this.goal.set(x, y, z);
+    const y = SUPPER.y + REST.y,
+      z = this.root.position.z + REST.z;
+    this.goal.set(REST.x, y, z);
     reachHand(rig, "left", this.goal);
-    this.goal.set(-x, y, z);
+    this.goal.set(-REST.x, y, z);
     reachHand(rig, "right", this.goal);
   }
 

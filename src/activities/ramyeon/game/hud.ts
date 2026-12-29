@@ -110,6 +110,11 @@ export class Hud extends TallyHud {
     this.guide.style.display = isShown ? "flex" : "none";
   }
 
+  /** 익은 정도 막대를 보이고 감춘다(저녁상에서는 감춘다 — 빈 막대가 상 아래에 남지 않게) */
+  showGoal(isShown: boolean) {
+    this.goal.style.visibility = isShown ? "visible" : "hidden";
+  }
+
   /** 손 그림이 누르고 있나 — 아바타가 불을 올리는 시연과 같은 박자로 부른다 */
   pressGuide(isPressed: boolean) {
     if (isPressed === this.isPressed) return;

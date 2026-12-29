@@ -21,9 +21,9 @@ import { Stage } from "./stage";
 
 /** 한 프레임이 이보다 길면 잘라 계산한다(초) */
 const MAX_STEP = 0.05;
-/** 깬 뒤(초): 막이 덮이는 때 · 이보다 이른 손은 흘려보낸다 · 끝 화면이 뜨는 때 · 틀에 넘기는 때 */
+/** 깬 뒤(초): 막이 덮이는 때 · 이보다 이른 손은 흘려보낸다(먹는 장면을 다 본다) · 끝 화면이 뜨는 때 · 틀에 넘기는 때 */
 const CUT = 0.3,
-  DEAF = 0.9,
+  DEAF = 2.5,
   ENDING = 4.7,
   FINISH = 6.2;
 /** 저녁상의 한 입(자리에 앉은 뒤, 초): 숙이기 시작 · 그릇 앞에 닿음 · 고개를 들기 시작 · 다 듦 · 면을 다 빨아들임 · 뒤로 기대기 시작 · 다 기댐 */
@@ -43,6 +43,8 @@ const DEMO_PRESS = 0.35,
   DEMO_LET = 0.72;
 /** 시연에서 막대가 다 차는 데 드는 시간(초) */
 const DEMO_FILL = 2.5;
+/** 연타: 앞의 손길에서 이 안(ms)에 다시 닿으면 이어진 연타로 본다 */
+const STREAK = 500;
 /** 단계가 바뀔 때의 한마디 */
 const LINES: Readonly<Record<Step, string>> = {
   boil: "물부터 팔팔",
@@ -93,6 +95,9 @@ export class Game implements RunningGame {
   private isSeated = false;
   private isEndingShown = false;
   private isFinished = false;
+  private tappedAt = 0;
+  private isCarried = false;
+  private pin: number | null = null;
   private ending: { note: string; title: string; extra: string } | null = null;
 
   constructor(
@@ -121,6 +126,9 @@ export class Game implements RunningGame {
         __ramyeon: () => ({ ...this.round, band: bandOf(this.round), cheer: this.cheer }),
         __ramyeonPeek: (eye: number[], look: number[]) => this.stage.peek(eye, look),
         __ramyeonRound: () => this.round,
+        __ramyeonEnd: (at: number | null) => {
+          this.pin = at;
+        },
       });
   }
 
@@ -214,12 +222,16 @@ export class Game implements RunningGame {
     this.pot.root.visible = !isSeated;
     this.dial.root.visible = !isSeated;
     this.table.setSupper(isSeated);
+    this.hud.showGoal(!isSeated);
   }
 
   // 누름: 첫 손가락만 센다(둘째 손가락이 닿아도 불은 그대로다)
   private readonly onDown = (e: PointerEvent) => {
     if (!isOnTop(this.canvas) || this.finger !== null) return;
-    if (this.round.phase === "done") return this.hurry();
+    const now = performance.now(),
+      gap = now - this.tappedAt;
+    this.tappedAt = now;
+    if (this.round.phase === "done") return this.hurry(gap);
     this.finger = e.pointerId;
     this.press(true);
   };
@@ -323,6 +335,7 @@ export class Game implements RunningGame {
       elapsed = performance.now() - started,
       seconds = recordSeconds(elapsed);
     this.startedAt = null;
+    this.isCarried = true;
     this.sounds.play("win");
     this.hud.frame.setClock(seconds);
     this.hud.setDone(1);
@@ -458,8 +471,10 @@ export class Game implements RunningGame {
 
   // 깬 뒤: 막이 덮였다 걷히면 저녁상 → 후루룩 → 끝 화면 → 틀에 넘긴다
   private end(dt: number) {
-    const before = this.cheer;
-    this.cheer += dt;
+    const before = this.cheer,
+      next = before + dt;
+    // 개발 빌드의 확인 도구가 끝 장면을 그 시각에 붙들어 둘 수 있다
+    this.cheer = this.pin === null ? next : Math.min(next, this.pin);
     if (before < CUT && this.cheer >= CUT)
       this.hud.cut(() => {
         if (this.round.phase !== "done") return;
@@ -477,8 +492,11 @@ export class Game implements RunningGame {
     this.host.onFinished();
   }
 
-  // 급한 손: 깬 직후의 손은 흘려보내고, 그 뒤의 손은 끝 화면으로, 한 번 더 누르면 틀로 넘긴다
-  private hurry() {
+  // 급한 손: 깬 직후의 손과 깨기 전부터 이어진 연타는 흘려보낸다(손을 한 번 쉬었다가 다시 댄 것만 센다).
+  // 그 뒤의 손은 끝 화면으로, 한 번 더 누르면 틀로 넘긴다. gap: 앞의 손길에서 흐른 시간(ms)
+  private hurry(gap: number) {
+    if (this.isCarried && gap < STREAK) return;
+    this.isCarried = false;
     if (this.cheer < DEAF) return;
     const next = this.isEndingShown ? FINISH : ENDING;
     this.cheer = Math.max(this.cheer, next);
