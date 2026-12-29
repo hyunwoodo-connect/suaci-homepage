@@ -55,7 +55,7 @@ export class Hud extends TallyHud {
     const track = add(this.frame.root, "div", {
       position: "absolute",
       left: "50%",
-      bottom: "calc(env(safe-area-inset-bottom) + 92px)",
+      bottom: "calc(env(safe-area-inset-bottom) + 150px)",
       width: "168px",
       height: "12px",
       marginLeft: "-84px",

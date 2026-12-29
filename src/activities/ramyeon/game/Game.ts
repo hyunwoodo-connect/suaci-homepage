@@ -10,7 +10,7 @@ import { BUNDLE, MODELS } from "./assets";
 import { Hero } from "./hero";
 import type { HeroFrame } from "./hero";
 import { Hud } from "./hud";
-import { Pot, Table } from "./props";
+import { Ladle, Pot, Table } from "./props";
 import type { Round, RoundEvent, Step } from "./rules";
 import { bandOf, begin, doneOf, keepGoing, newRound, stepRound } from "./rules";
 import { Stage } from "./stage";
@@ -36,6 +36,8 @@ export class Game implements RunningGame {
   private readonly hud: Hud;
   private readonly pot = new Pot();
   private readonly table = new Table();
+  private readonly ladle = new Ladle();
+  private stir = 0;
   private readonly sizer: ResizeObserver;
   private readonly grip = new THREE.Vector3();
   private hero: Hero | null = null;
@@ -58,7 +60,7 @@ export class Game implements RunningGame {
     private readonly host: GameHost,
   ) {
     this.stage = new Stage(canvas);
-    this.stage.scene.add(this.pot.root, this.table.root);
+    this.stage.scene.add(this.pot.root, this.table.root, this.ladle.root);
     const parent = canvas.parentElement ?? document.body;
     this.hud = new Hud(parent, false, { onLeave: () => host.onLeave(), onMute: () => {} });
     this.hud.frame.setClock(0);
@@ -125,6 +127,7 @@ export class Game implements RunningGame {
     window.removeEventListener("keyup", this.onKey);
     this.hud.frame.dispose();
     this.pot.dispose();
+    this.ladle.dispose();
     this.table.dispose();
     this.stage.dispose();
   }
@@ -268,6 +271,12 @@ export class Game implements RunningGame {
       isServing,
     });
     this.table.update(dt);
+    // 국자: 알맞게 끓을 때 빨리 젓는다. 팔을 벌리는 동안(넘침·담기)은 내려놓는다
+    const pace = round.isRight ? 5.5 : 2.4;
+    this.stir += dt * pace;
+    hero.hand(this.grip);
+    this.ladle.root.visible = mood === "cook" || mood === "cold";
+    this.ladle.aim(this.grip, this.stir);
     const band = bandOf(round),
       done = isServing ? 1 : doneOf(round);
     hud.setHeat(round.heat, band.low, band.high, done);

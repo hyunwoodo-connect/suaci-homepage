@@ -11,7 +11,8 @@ import { POT } from "./stage";
 const RIM = 0.19,
   DEEP = 0.16;
 /** 냄비의 바닥·물의 반지름, 손잡이의 자리, 물과 달걀의 높이 */
-const FLOOR = RIM * 0.92,
+const FLAME_AT = RIM + 0.025,
+  FLOOR = RIM * 0.92,
   WATER = RIM * 0.95,
   EAR = RIM + 0.04,
   EAR_Y = DEEP - 0.03,
@@ -91,8 +92,8 @@ export class Pot {
       const glow = new THREE.MeshBasicMaterial({ color: "#3aa8ff" }),
         flame = new THREE.Mesh(tongue, glow),
         turn = (index / 8) * Math.PI * 2,
-        x = Math.cos(turn) * 0.13,
-        z = Math.sin(turn) * 0.13;
+        x = Math.cos(turn) * FLAME_AT,
+        z = Math.sin(turn) * FLAME_AT;
       flame.position.set(x, -0.02, z);
       this.flames.push(flame);
       this.root.add(flame);
@@ -107,8 +108,9 @@ export class Pot {
     this.flames.forEach((flame, index) => {
       const phase = time * 17 + index * 1.9,
         lick = 1 + Math.sin(phase) * 0.18,
-        tall = (0.35 + this.fire * 1.15) * lick;
-      flame.scale.set(1, tall, 1);
+        tall = (0.5 + this.fire * 1.5) * lick,
+        wide = 1 + this.fire * 0.8;
+      flame.scale.set(wide, tall, wide);
       flame.position.y = -0.045 + tall * 0.04;
       const glow = isDown ? "#ff8a3c" : "#3aa8ff";
       flame.material.color.set(glow);
@@ -179,6 +181,47 @@ export class Pot {
       solid.ring(radius, 0.011, "#ffe08a", { at: [x, y, 0], turn: [tilt, 0, 0] });
     }
     return solid.mesh(this.material);
+  }
+}
+
+/** 국자: 손에서 냄비 안까지 이어지는 자루와 끝의 국자 머리 */
+export class Ladle {
+  readonly root = new THREE.Group();
+  private readonly material = toyMaterial();
+  private readonly shaft: THREE.Mesh;
+  private readonly scoop: THREE.Mesh;
+  private readonly up = new THREE.Vector3(0, 1, 0);
+  private readonly way = new THREE.Vector3();
+  private readonly end = new THREE.Vector3();
+
+  constructor() {
+    this.shaft = new Solid()
+      .tube(0.014, 0.014, 1, "#c48a5c", { at: [0, 0.5, 0] })
+      .mesh(this.material);
+    this.scoop = new Solid().ball(0.045, "#c48a5c", { size: [1, 0.6, 1] }).mesh(this.material);
+    this.root.add(this.shaft, this.scoop);
+  }
+
+  /** from: 쥔 손(세계 좌표). turn: 젓는 각 — 국자 머리가 냄비 안에서 돈다 */
+  aim(from: THREE.Vector3, turn: number) {
+    const x = POT.x + Math.cos(turn) * 0.08,
+      y = POT.y + DEEP - 0.04,
+      z = POT.z + Math.sin(turn) * 0.08;
+    this.end.set(x, y, z);
+    this.way.copy(this.end).sub(from);
+    const span = this.way.length(),
+      long = Math.max(0.02, span);
+    this.way.divideScalar(long);
+    this.shaft.position.copy(from);
+    this.shaft.quaternion.setFromUnitVectors(this.up, this.way);
+    this.shaft.scale.set(1, long, 1);
+    this.scoop.position.copy(this.end);
+  }
+
+  dispose() {
+    this.shaft.geometry.dispose();
+    this.scoop.geometry.dispose();
+    this.material.dispose();
   }
 }
 

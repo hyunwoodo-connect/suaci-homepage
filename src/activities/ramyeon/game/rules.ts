@@ -43,6 +43,8 @@ const FOAM_LEFT = 0.25;
 /** 같은 단계에서 망칠 때마다 띠가 이만큼 넓어진다(한도까지) */
 const MERCY = 0.18,
   MERCY_MAX = 0.54;
+/** 재료를 넣은 직후 이 시간(초)은 거품도 식음도 차지 않는다 — 불을 맞출 틈 */
+const GRACE = 1.4;
 /** 한 그릇을 다 끓이고 담는 시간(초) */
 export const SERVE = 1.5;
 
@@ -164,6 +166,8 @@ export function stepRound(round: Round, dt: number, isDown: boolean): RoundEvent
     round.cooked += dt;
     round.foam -= FOAM_DOWN * dt;
     round.chill -= CHILL_DOWN * dt;
+  } else if (round.since < GRACE) {
+    // 봐주는 틈
   } else if (felt > band.high) {
     const over = felt - band.high;
     round.foam += (FOAM_UP + over * FOAM_OVER) * dt;

@@ -6,13 +6,13 @@ import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
 
-import { KNOB, POT } from "./stage";
+import { KNOB } from "./stage";
 
 // 냄비 앞의 사람: 내 아바타가 조리대 뒤에 서서 한 손으로 젓고, 누르면 다른 손으로 불을 올린다.
 // 넘치면 두 팔을 들고 놀라고, 식으면 고개를 떨구고, 한 그릇을 담으면 폴짝 뛴다
 
-/** 젓는 손이 도는 높이(냄비 위)와 반지름(m) */
-const STIR = { y: POT.y + 0.27, wide: 0.07 } as const;
+/** 국자를 쥔 손이 도는 자리(몸의 바깥 앞)와 반지름(m) */
+const STIR = { x: 0.3, y: 0.86, z: 0.14, wide: 0.035 } as const;
 
 /** 이번 프레임 */
 export interface HeroFrame {
@@ -45,8 +45,8 @@ export class Hero {
   /** 젓는 손의 자리(세계 좌표) — 재료가 여기서 날아간다 */
   hand(out: THREE.Vector3): THREE.Vector3 {
     const rig = this.actor.rig;
-    if (!rig) return out.set(POT.x, STIR.y, POT.z);
-    return rig.B.RightHand.getWorldPosition(out);
+    if (!rig) return out.set(STIR.x, STIR.y, STIR.z);
+    return rig.B.LeftHand.getWorldPosition(out);
   }
 
   update({ dt, isDown, isRight, foam, mood }: HeroFrame) {
@@ -84,20 +84,18 @@ export class Hero {
       this.way.set(-0.9, up, 0.55);
       pointArm(rig, "right", this.way, 0.35);
     } else {
-      // 오른손은 냄비 위에서 젓는다 — 알맞게 끓을 때 빨리 젓는다
+      // 냄비 쪽(화면 오른쪽) 손이 국자를 쥐고 젓는다 — 손은 몸 바깥쪽에 두고 국자가 냄비까지 간다
       const pace = isRight ? 5.5 : 2.4,
         turn = time * pace,
-        x = POT.x + 0.06 + Math.cos(turn) * STIR.wide,
-        z = POT.z - 0.08 + Math.sin(turn) * STIR.wide;
+        x = STIR.x + Math.cos(turn) * STIR.wide,
+        z = STIR.z + Math.sin(turn) * STIR.wide;
       this.spot.set(x, STIR.y, z);
-      reachHand(rig, "right", this.spot);
-      // 왼손: 누르면 불 손잡이로 간다
+      reachHand(rig, "left", this.spot);
+      // 반대쪽 손: 누르면 불 손잡이를 잡는다
       if (isDown) {
-        const knobY = KNOB.y + 0.16,
-          knobZ = KNOB.z - 0.1;
-        this.spot.set(KNOB.x, knobY, knobZ);
-        reachHand(rig, "left", this.spot);
-      } else pointArm(rig, "left", this.rest, 0.25);
+        this.spot.set(KNOB.x, KNOB.y, KNOB.z);
+        reachHand(rig, "right", this.spot);
+      } else pointArm(rig, "right", this.rest, 0.25);
     }
     followHand(rig);
     // 요리하는 동안 손가방은 내려놓는다

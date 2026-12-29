@@ -8,8 +8,8 @@ import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 export const COUNTER = 0.55;
 /** 냄비의 가운데(바닥) */
 export const POT = { x: 0.06, y: COUNTER + 0.05, z: 0.4 } as const;
-/** 불 조절 손잡이의 자리 */
-export const KNOB = { x: -0.32, y: COUNTER + 0.05, z: 0.3 } as const;
+/** 불 조절 손잡이의 자리(조리대 뒤쪽에 선 기둥 위 — 손이 닿는 높이) */
+export const KNOB = { x: -0.3, y: 0.76, z: 0.16 } as const;
 /** 카메라의 자리와 보는 곳 */
 const EYE = { y: 2.75, z: 3.3 } as const,
   LOOK = { y: 0.78, z: 0.16 } as const;
@@ -89,7 +89,9 @@ export class Stage {
       tall = COUNTER - 0.06,
       burner = COUNTER + 0.012,
       hob = COUNTER + 0.005,
-      knobY = KNOB.y - 0.02,
+      knobY = KNOB.y - 0.04,
+      postY = (COUNTER + KNOB.y) / 2 - 0.03,
+      postTall = KNOB.y - COUNTER - 0.05,
       packY = COUNTER + 0.1;
     solid.box([7, 0.2, 6], "#f3c9a0", { at: [0, -0.1, 0.5] }, 0.01);
     solid.box([7, 3.2, 0.2], "#fff1dc", { at: [0, 1.6, -1.1] }, 0.01);
@@ -111,7 +113,8 @@ export class Stage {
     solid.box([1.96, 0.06, 0.56], "#e8b184", { at: [0, top, 0.4] }, 0.02);
     solid.box([0.62, 0.03, 0.46], "#3a3a44", { at: [POT.x, hob, POT.z] }, 0.012);
     solid.ring(0.13, 0.014, "#6a6a78", { at: [POT.x, burner, POT.z], turn: [1.5708, 0, 0] });
-    solid.tube(0.045, 0.05, 0.05, "#ff5a5a", { at: [KNOB.x, knobY, KNOB.z] });
+    solid.tube(0.03, 0.04, postTall, "#6a6a78", { at: [KNOB.x, postY, KNOB.z] });
+    solid.ball(0.055, "#ff5a5a", { at: [KNOB.x, knobY, KNOB.z] });
     solid.box([0.16, 0.2, 0.12], "#ff5a3c", { at: [0.72, packY, 0.36] }, 0.02);
     solid.box([0.1, 0.06, 0.122], "#fff2a8", { at: [0.72, packY, 0.361] }, 0.01);
     // 앞의 낮은 밥상: 다 끓인 그릇이 여기 놓인다
