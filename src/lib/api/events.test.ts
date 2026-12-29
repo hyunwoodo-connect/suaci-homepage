@@ -80,6 +80,8 @@ describe("eventsApi (mock)", () => {
       "untangle",
       "full-face",
       "first-out",
+      "robo-vac",
+      "star-line",
       "unbox",
     ]);
     expect(list.every((e) => e.phase === "live")).toBe(true);
@@ -102,6 +104,7 @@ describe("selectEventsApi", () => {
 
   it("개발 + 주소 없음 → mock", async () => {
     const api = selectEventsApi(undefined, "development");
+    expect(await api.list()).toHaveLength(21);
     expect(await api.list()).toHaveLength(19);
   });
 
