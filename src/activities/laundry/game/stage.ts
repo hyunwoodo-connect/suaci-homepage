@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
+import { LIE, LIE_BACK, LIE_X } from "./hero";
 import { HALL, RUG } from "./rules";
 
 // 무대: 빨래방에서 옷장까지 이어진 복도. 아바타가 카메라 쪽으로 걸어오고 카메라는 뒷걸음으로 따라간다 —
@@ -17,38 +18,52 @@ const AHEAD = 4.9,
   LOOK = { y: 0.78, wide: 1.2, ahead: 1.1 } as const;
 /** 옷장 앞의 카메라: 옆에서, 아바타와 열린 선반이 한 화면에 든다(x·눈높이·보는 높이) */
 const SIDE = { x: 0.47, eye: 1.45, look: 0.88, ahead: 4.9 } as const;
-/** 다 넣고 돌아서서 기지개를 켤 때의 카메라: 아바타를 가운데에 두고, 발까지 든다(눈높이·보는 높이·거리).
- * 눕힌 화면은 위아래가 좁다 — 돌아서서 기지개를 켤 때 머리가 위쪽 시계 알약 아래에 온전히 보이게 더 높은 데를 보고 조금 물러난다 */
-const REST = { eye: 1.3, look: 0.5, wideLook: 0.98, ahead: 5.3, wideAhead: 5.2 } as const;
+/** 다 넣고 돌아서서 기지개를 켜고 뒤로 넘어갈 때의 카메라: 옷장 쪽 벽에 붙어 비스듬히 옆에서 본다 — 넘어가는 몸이 화면에서 옆으로 눕는다
+ * (카메라의 x·눈높이·발끝보다 앞으로 온 거리(m), 보는 높이, 보는 곳이 발끝에서 머리 쪽으로 간 거리: 서 있을 때 stand → 누웠을 때 laid(m).
+ * 눕힌 화면은 위아래가 좁다 — 머리가 위쪽 시계 알약 아래에 온전히 보이게 더 높은 데를 본다. 화각(도): 세운 화면은 좌우가 좁아 넓게 잡는다) */
+const REST = {
+  x: 1.1,
+  eye: 1.35,
+  ahead: 3,
+  look: 0.7,
+  wideLook: 0.85,
+  stand: 0.15,
+  laid: 0.75,
+  fov: 50,
+  wideFov: 36,
+} as const;
 /** 마지막 탑에서 문이 닫혀 가는 동안의 카메라: 옷장에서 back(m) 물러난 데까지 뒷걸음쳐, 걸어오는 아바타와 닫히는 문짝을 한 화면에 잡는다
  * (세운 화면은 좌우가 좁아서 평소 자리에서는 옷장이 카메라 뒤에 있다) */
 const WATCH = { x: 0.4, eye: 1.9, look: 0.9, back: 3.8, wideLook: 1.3, wideBack: 4.5 } as const;
-/** 누워 쉴 때의 카메라: 천장 바로 아래에서 거의 곧게 내려다본다 — 누운 얼굴이 바로 보이고 벌린 두 팔이 다 든다
- * (눈높이·누운 몸의 가운데보다 발 쪽으로 온 거리·보는 높이·보는 곳이 몸 가운데에서 머리 쪽으로 간 거리(m) — 세운 화면은 위에 끝 한 줄이, 눕힌 화면은 시계 알약이 있어 몸을 아래로 내린다, 넓혀 잡는 화각(도): 세운 화면·눕힌 화면,
- * 눕힌 화면에서 넘어가는 도중에 잠깐 더 높은 데를 보는 정도(m) — 넘어가는 머리가 시계 알약 뒤로 가지 않는다) */
+/** 누워 쉴 때의 카메라: 얼굴 위에서 곧게 내려다본다 — 머리가 화면 위쪽, 다리는 아래쪽으로 멀어진다(치마 밑이 보이지 않는다)
+ * (눈높이, 카메라·보는 곳이 발끝에서 머리 쪽으로 간 거리(m), 보는 높이, 화각(도).
+ * 눕힌 화면(wide)은 몸을 비스듬히 눕혀 크게 잡는다: 머리가 오른쪽 위로 가게 돌린 각 roll(rad), 왼쪽의 끝 한 줄을 비켜 몸을 오른쪽에 두는 거리 aside,
+ * 왼쪽 벽이 걸리지 않게 화면 위쪽으로 비켜 보는 거리 above(m)) */
 const DOWN = {
   eye: 3,
-  ahead: 1.1,
-  look: 0.15,
-  up: 0.6,
-  wideUp: 0.3,
-  fov: 52,
-  wideFov: 50,
-  wideHump: 0.45,
+  over: 1.45,
+  at: 1.36,
+  look: 0.2,
+  fov: 58,
+  wide: { eye: 2.3, over: 0.82, at: 0.8, fov: 36, roll: 1.27, aside: 0.27, above: 0.1 },
 } as const;
+/** 누울 자리의 돗자리와 베개: 돗자리의 폭·길이, 가운데와 베개가 발끝에서 머리 쪽으로 간 거리(m) */
+const MAT = { wide: 0.9, long: 1.96, mid: 0.88, pillow: 1.2 } as const;
 /** 불이 나갔을 때의 벽 색과 남는 빛(하늘빛·햇빛의 몫) */
 const NIGHT = { wall: "#2b2740", sky: 0.2, sun: 0.1 } as const,
   DAY = { wall: "#fff3e2", sky: 1.25, sun: 1.5 } as const;
 
-/** 카메라가 따라가는 법: 다 넣은 아바타(x 가 heroX)를 가운데로 잡은 정도 rest, 닫히는 문이 보이게 물러난 정도 watch,
- * 누운 아바타(가운데가 z 에서 lieBack 뒤)를 내려다보는 정도 flat(모두 0..1) */
+/** 카메라가 따라가는 법: 다 넣은 아바타(발끝의 x 가 heroX)를 비스듬히 옆에서 잡은 정도 rest, 닫히는 문이 보이게 물러난 정도 watch,
+ * 아바타가 뒤로 넘어간 정도 down, 누운 아바타를 위에서 내려다보는 정도 flat(모두 0..1) */
 export interface View {
   rest: number;
   flat: number;
-  lieBack: number;
+  down: number;
   heroX: number;
   watch: number;
 }
+
+const UP = new THREE.Vector3(0, 1, 0);
 
 /** 장면과 카메라 */
 export class Stage {
@@ -65,6 +80,10 @@ export class Stage {
   private readonly night = new THREE.Color(NIGHT.wall);
   private readonly wall = new THREE.Color(DAY.wall);
   private readonly material = toyMaterial();
+  private readonly eye = new THREE.Vector3();
+  private readonly look = new THREE.Vector3();
+  private readonly lean = new THREE.Vector3();
+  private readonly spot = new THREE.Vector3();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -116,21 +135,10 @@ export class Stage {
   /** 아바타(z)를 따라간다. jolt: 휘청일 때 화면이 흔들리는 정도(m), pan: 옷장 쪽으로 옮겨 간 정도(0..1),
    * view: 다 넣은 뒤와 마지막 탑에서 카메라가 옮겨 가는 정도(View) */
   follow(z: number, jolt: number, pan: number, view: View) {
-    const { camera, sun } = this,
-      { rest, heroX, watch, lieBack } = view,
-      // 넘어가는 동안 카메라가 몸보다 먼저 올라간다 — 넘어가는 머리가 화면 위(시계 알약)로 나가지 않는다
-      // 움직임 줄이기: 위로 날아오르지 않고, 다 누운 뒤에 한 번에 내려다보는 자리로 바꾼다(컷)
-      risen = Math.sqrt(view.flat),
-      cut = view.flat >= 0.999 ? 1 : 0,
-      flat = REDUCED_MOTION ? cut : risen;
+    const { camera, sun, eye, look, lean } = this,
+      { rest, heroX, watch, flat } = view;
     const mix = THREE.MathUtils.lerp,
       isWide = camera.aspect > 1,
-      restAhead = isWide ? REST.wideAhead : REST.ahead,
-      sideX = mix(SIDE.x, heroX, rest),
-      sideEye = mix(SIDE.eye, REST.eye, rest),
-      restLook = isWide ? REST.wideLook : REST.look,
-      sideLook = mix(SIDE.look, restLook, rest),
-      sideAhead = mix(SIDE.ahead, restAhead, rest),
       walkZ = z + AHEAD,
       watchBack = isWide ? WATCH.wideBack : WATCH.back,
       watchLook = isWide ? WATCH.wideLook : WATCH.look,
@@ -139,31 +147,59 @@ export class Stage {
       walkX = mix(jolt, WATCH.x, watch),
       walkEye = mix(EYE, WATCH.eye, watch),
       backZ = mix(walkZ, farZ, watch),
-      sideZ = z + sideAhead,
-      eyeX = mix(walkX, sideX, pan),
-      lieZ = z - lieBack,
-      downZ = lieZ + DOWN.ahead,
-      downUp = isWide ? DOWN.wideUp : DOWN.up,
-      downLookZ = lieZ - downUp,
-      downFov = isWide ? DOWN.wideFov : DOWN.fov,
-      panEye = mix(walkEye, sideEye, pan),
-      panZ = mix(backZ, sideZ, pan),
-      eyeY = mix(panEye, DOWN.eye, flat),
-      eyeZ = mix(panZ, downZ, flat),
+      sideZ = z + SIDE.ahead,
+      eyeX = mix(walkX, SIDE.x, pan),
+      eyeY = mix(walkEye, SIDE.eye, pan),
+      eyeZ = mix(backZ, sideZ, pan),
       aheadX = mix(0, WATCH.x, watch),
-      lookX = mix(aheadX, sideX, pan),
+      lookX = mix(aheadX, SIDE.x, pan),
       plainLook = isWide ? LOOK.wide : LOOK.y,
       walkLook = mix(plainLook, watchLook, watch),
-      panLook = mix(walkLook, sideLook, pan),
-      hump = isWide ? DOWN.wideHump * 4 * flat * (1 - flat) : 0,
-      lookY = mix(panLook, DOWN.look, flat) + hump,
+      lookY = mix(walkLook, SIDE.look, pan),
       lookAhead = mix(LOOK.ahead, 0, pan),
-      panLookZ = z + lookAhead,
-      lookZ = mix(panLookZ, downLookZ, flat),
+      lookZ = z + lookAhead,
       sunZ = z + 3.5;
-    camera.position.set(eyeX, eyeY, eyeZ);
-    camera.lookAt(lookX, lookY, lookZ);
-    const fov = mix(this.fov, downFov, flat);
+    eye.set(eyeX, eyeY, eyeZ);
+    look.set(lookX, lookY, lookZ);
+    // 다 넣은 뒤: 비스듬히 옆에서 — 넘어가는 몸을 살짝 따라 본다(움직임 줄이기: 따라가지 않고 그 사이를 본다)
+    const followed = mix(REST.stand, REST.laid, view.down),
+      still = (REST.stand + REST.laid) / 2,
+      along = REDUCED_MOTION ? still : followed,
+      restLookX = heroX + LIE_BACK.x * along,
+      restLookZ = z + LIE_BACK.z * along,
+      restLookY = isWide ? REST.wideLook : REST.look,
+      restZ = z + REST.ahead;
+    this.spot.set(REST.x, REST.eye, restZ);
+    eye.lerp(this.spot, rest);
+    this.spot.set(restLookX, restLookY, restLookZ);
+    look.lerp(this.spot, rest);
+    // 누운 뒤: 얼굴 위에서 내려다본다. 화면의 위쪽이 머리 쪽이다(눕힌 화면은 오른쪽 위)
+    const shot = isWide ? DOWN.wide : DOWN,
+      roll = isWide ? DOWN.wide.roll : 0,
+      aside = isWide ? DOWN.wide.aside : 0,
+      cos = Math.cos(roll),
+      sin = Math.sin(roll),
+      headX = LIE_BACK.x * cos + LIE_BACK.z * sin,
+      headZ = LIE_BACK.z * cos - LIE_BACK.x * sin,
+      above = isWide ? DOWN.wide.above : 0,
+      shiftX = headZ * aside + headX * above,
+      shiftZ = headZ * above - headX * aside,
+      overX = heroX + LIE_BACK.x * shot.over + shiftX,
+      overZ = z + LIE_BACK.z * shot.over + shiftZ,
+      atX = heroX + LIE_BACK.x * shot.at + shiftX,
+      atZ = z + LIE_BACK.z * shot.at + shiftZ;
+    this.spot.set(overX, shot.eye, overZ);
+    eye.lerp(this.spot, flat);
+    this.spot.set(atX, DOWN.look, atZ);
+    look.lerp(this.spot, flat);
+    this.spot.set(headX, 0, headZ);
+    lean.copy(UP).lerp(this.spot, flat).normalize();
+    camera.position.copy(eye);
+    camera.up.copy(lean);
+    camera.lookAt(look);
+    const restFov = isWide ? REST.wideFov : REST.fov,
+      stoodFov = mix(this.fov, restFov, rest),
+      fov = mix(stoodFov, shot.fov, flat);
     if (fov !== camera.fov) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
@@ -212,7 +248,11 @@ export class Stage {
     const wall = -HALF + 0.02,
       knobX = wall + 0.06,
       paperX = wall + 0.01;
+    // 누울 자리 옆의 벽은 비워 둔다 — 누운 장면을 위에서 볼 때 문짝이 큰 판으로 걸리지 않는다
     for (let z = 1.2, n = 0; z < HALL + 4; z += 2.6, n += 1) {
+      const off = z - HALL,
+        isByMat = Math.abs(off) < 1.5;
+      if (isByMat) continue;
       if (n % 2 === 0) {
         solid.box([0.06, 1.9, 0.9], "#bfe3d0", { at: [wall, 0.95, z] }, 0.03);
         const knobZ = z + 0.32;
@@ -238,11 +278,44 @@ export class Stage {
       [0.42, "#fff2a8"],
     ] as const)
       solid.box([0.36, 0.5, 0.03], color, { at: [x, 0.8, -1.5] }, 0.012);
+    // 빨래통: 테두리와 두 손잡이, 안에 아직 안 갠 빨래
     solid.tube(0.34, 0.27, 0.36, "#ffb347", { at: [-0.85, 0.18, -0.55] });
+    solid.tube(0.365, 0.365, 0.05, "#ffc978", { at: [-0.85, 0.355, -0.55] });
+    for (const z of [-0.93, -0.17])
+      solid.box([0.2, 0.05, 0.07], "#ffc978", { at: [-0.85, 0.33, z] }, 0.022);
+    solid.box(
+      [0.36, 0.1, 0.32],
+      "#fff7ec",
+      { at: [-0.88, 0.37, -0.57], turn: [0, 0.4, 0.12] },
+      0.045,
+    );
+    solid.box(
+      [0.2, 0.08, 0.24],
+      "#bfe3ff",
+      { at: [-0.76, 0.4, -0.5], turn: [0.1, -0.5, 0] },
+      0.035,
+    );
+    this.mat(solid);
     solid.box([0.5, TALL, 0.2], "#fff3e2", { at: [0, wallY, -3.1], size: [5.6, 1, 1] }, 0.01);
     const hall = solid.mesh(this.material);
     // 벽이 그림자를 드리우면 복도의 절반이 어두워진다
     hall.castShadow = false;
     return hall;
+  }
+
+  // 누울 자리: 옷장 앞 바닥에 비스듬히 깔린 돗자리와 베개 — 다 넣으면 여기에 벌렁 눕는다(머리가 베개 위)
+  private mat(solid: Solid) {
+    const turn = [0, LIE.yaw, 0] as const,
+      midX = LIE_X + LIE_BACK.x * MAT.mid,
+      midZ = HALL + LIE_BACK.z * MAT.mid,
+      innerWide = MAT.wide - 0.12,
+      innerLong = MAT.long - 0.12,
+      pillowX = LIE_X + LIE_BACK.x * MAT.pillow,
+      pillowZ = HALL + LIE_BACK.z * MAT.pillow;
+    solid.box([MAT.wide, 0.02, MAT.long], "#8fc9ee", { at: [midX, 0.01, midZ], turn }, 0.008);
+    solid.box([innerWide, 0.024, innerLong], "#d3ecfb", { at: [midX, 0.012, midZ], turn }, 0.008);
+    // 베개는 납작하다 — 옷장으로 걸어가는 발이 그 위를 지나간다
+    solid.box([0.86, 0.036, 0.5], "#fff7ec", { at: [pillowX, 0.03, pillowZ], turn }, 0.017);
+    solid.box([0.74, 0.04, 0.38], "#ffe9a8", { at: [pillowX, 0.03, pillowZ], turn }, 0.017);
   }
 }

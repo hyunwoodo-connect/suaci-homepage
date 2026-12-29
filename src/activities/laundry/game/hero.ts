@@ -17,7 +17,7 @@ import { FALL, REFOLD, STOW } from "./rules";
 
 // 나르는 사람: 내 아바타가 빨래 바구니의 두 손잡이를 주먹으로 쥐고 카메라 쪽으로 걸어온다.
 // 탑이 기울면 몸도 그쪽으로 휘청한다. 엎으면 주저앉았다가 다시 개고, 옷장 앞에서는 옆으로 돌아 바구니를 선반 높이로 내민다.
-// 다 넣으면 옷장에서 한 뼘 물러나 빈 바구니를 바닥에 내려놓고, 빈손으로 기지개를 켠 뒤 다리를 편 채 뒤로 벌렁 눕는다(앉히면 치마가 깨진다).
+// 다 넣으면 옷장에서 한 뼘 물러나 빈 바구니를 바닥에 내려놓고, 돗자리 위에서 빈손으로 기지개를 켠 뒤 다리를 편 채 뒤로 벌렁 누워 통 튄다(앉히면 치마가 깨진다).
 // 팔은 어깨 위로 들지 않는다
 
 /** 바구니를 든 자리(아바타 기준 m): 주먹의 높이와 앞 */
@@ -32,30 +32,51 @@ const LIFT = [0.2, 0.4] as const,
 /** 다 넣은 뒤(초): 허리를 숙여 바구니를 바닥에 내려놓는 동안, 카메라 쪽으로 돌아서는 때, 뒤로 눕기 시작하는 때 */
 const PUT = [0.05, 0.4] as const,
   TURN_BACK = 0.6,
-  REST = 2.1;
+  REST = 2.25;
+/** 뒤로 넘어가 등이 바닥에 닿기까지(초), 닿아서 통 튀는 동안(초)과 되튀는 정도(누운 정도의 몫) */
+const DROP = { seconds: 0.8, bounce: 0.34, back: 0.1 } as const;
+/** 다 넣은 뒤 등이 바닥에 닿는 때(초) */
+const LANDED = REST + DROP.seconds;
+/** 누운 뒤 카메라가 위로 올라가 내려다보는 동안(다 넣은 뒤 초). 움직임 줄이기에서는 그 사이 한 번에 바뀐다(컷) */
+const RISE = [LANDED + 0.12, LANDED + 0.95] as const,
+  RISE_CUT = LANDED + 0.4;
 /** 다 넣은 뒤 바구니에서 손을 떼는 때(초) — 그 뒤로 바구니는 그 자리 바닥에 있다 */
 export const LET_GO = 0.45;
 /** 다 넣은 뒤 다 눕는 때(초) — 그 뒤로는 누워 쉰다 */
-export const RESTED = REST + 0.6;
+export const RESTED = LANDED + 0.55;
 /** 빈손 기지개(다 넣은 뒤 초): 두 팔을 앞·비스듬히 위로 쭉 뻗는 동안(up) · 푸는 동안(done),
- * 그러면서 허리를 젖히는 각·턱을 드는 각·좌우로 기우뚱거리는 각(rad) */
-const STRETCH = { up: [0.9, 1.25], done: [1.8, 2.05], arch: 0.24, chin: 0.18, rock: 0.06 } as const;
+ * 그러면서 허리를 젖히는 각·엉덩이째 뒤로 젖히는 각·턱을 드는 각·좌우로 기우뚱거리는 각(rad) */
+const STRETCH = {
+  up: [0.9, 1.3],
+  done: [1.95, 2.2],
+  arch: 0.34,
+  hips: 0.1,
+  chin: 0.26,
+  rock: 0.07,
+} as const;
 /** 바구니를 내려놓을 때: 엉덩이·등을 숙이는 각과 고개를 그만큼 되드는 각(rad), 옷장에서 물러서는 걸음과 바구니를 내미는 거리(m), 주먹이 내려가는 높이(m).
  * 숙인 머리(올림머리까지)가 선반 끝에 닿지 않게 한 뼘 넘게 물러서서 조금만 숙인다 */
 const BOW = { hips: 0.36, spine: 0.22, head: 0.3, back: 0.26, forth: 0.1, low: 0.12 } as const;
 /** 내려놓은 바구니 옆에 눕는 자리: 바구니 가운데에서 이만큼 떨어져(m) — 뻗은 다리와 벌린 팔이 바구니에 닿지 않는다 */
-const BESIDE = 0.75;
+const BESIDE = 1;
+/** 누울 때 발끝이 놓이는 자리(x, m) — 여기에 돗자리가 깔려 있다 */
+export const LIE_X = STEP - BOW.back + HOLD.z + BOW.forth - BESIDE;
 /** 빈 팔이 향하는 쪽(몸 기준, 왼팔 — 오른팔은 좌우를 뒤집는다): 방금 놓은 손 · 늘어뜨림 · 앞·비스듬히 위로 뻗음 · 누워서 옆으로 내려 벌림.
  * 뻗은 팔도 어깨보다 낮다(머리 위로 들지 않는다) */
 const ARM = {
   low: new THREE.Vector3(0.3, -1, 0.55),
   down: new THREE.Vector3(0.22, -1, 0.05),
-  fore: new THREE.Vector3(0.45, -0.05, 1),
+  fore: new THREE.Vector3(0.5, -0.02, 1),
   flat: new THREE.Vector3(1, -0.62, 0.1),
 } as const;
-/** 누웠을 때: 등이 바닥에 닿는 높이(m), 두 다리를 벌리는 각·고개를 카메라 쪽으로 드는 각(rad), 누운 몸의 가운데가 발끝에서 뒤로 떨어진 거리(m) */
-export const LIE = { y: 0.225, apart: 0.2, nod: 0.4, mid: 0.7 } as const;
+/** 누웠을 때: 등이 바닥에 닿는 높이(m), 두 다리를 벌리는 각·턱을 당기는 각(rad),
+ * 눕기 전에 몸을 돌려 서는 각(rad) — 카메라에 옆모습을 비스듬히 보이며 넘어간다(머리가 그만큼 옷장 쪽으로 간다) */
+export const LIE = { y: 0.225, apart: 0.2, nod: 0.1, yaw: -0.3 } as const;
 /** 주저앉을 때: 두 다리를 앞으로 뻗는 각과 옆으로 벌리는 각(rad), 바구니를 무릎 위로 드는 높이(m) */
+const LIE_SIN = Math.sin(LIE.yaw),
+  LIE_COS = Math.cos(LIE.yaw);
+/** 누운 몸이 뻗은 쪽(발끝에서 머리로, 바닥 위의 단위 벡터) */
+export const LIE_BACK = { x: -LIE_SIN, z: -LIE_COS } as const;
 const SIT = { thigh: 1.35, apart: 0.3, lap: -0.05, reach: 0.14 } as const;
 const SIDES: readonly ArmSide[] = ["left", "right"];
 
@@ -105,12 +126,16 @@ export class Hero {
   private stride = 0;
   private turn = 0;
   private near = 0;
-  /** 누운 정도(0..1) — 카메라가 이만큼 위에서 내려다본다 */
+  /** 누운 뒤 카메라가 위에서 내려다보는 정도(0..1) */
   flat = 0;
+  /** 뒤로 넘어간 정도(0 섬..1 누움) — 카메라가 넘어가는 몸을 살짝 따라 본다 */
+  down = 0;
 
   constructor(private readonly actor: Actor) {
     this.root = actor.root;
     this.tilt = actor.tilt;
+    // 몸을 돌려 선 채(y) 그 뒤쪽으로 넘어간다(x)
+    this.root.rotation.order = "YXZ";
     this.legLong = this.measureLeg();
   }
 
@@ -125,10 +150,10 @@ export class Hero {
       isDone = phase === "done";
     // 옷장 앞에서는 옷장 쪽으로 돌아 한 걸음 다가선다. 다 넣으면 한 뼘 넘게 물러서 바구니를 내려놓고, 카메라 쪽으로 돌아서며 바구니 옆으로 비켜선다
     const isAtCloset = isStowing || (isDone && since < TURN_BACK),
-      facing = isAtCloset ? FACE : 0,
+      turned = isDone ? LIE.yaw : 0,
+      facing = isAtCloset ? FACE : turned,
       putAt = STEP - BOW.back,
-      lieAt = putAt + HOLD.z + BOW.forth - BESIDE,
-      doneAt = since < TURN_BACK ? putAt : lieAt,
+      doneAt = since < TURN_BACK ? putAt : LIE_X,
       endAt = isDone ? doneAt : 0,
       close = isStowing ? STEP : endAt,
       fast = dt * 8,
@@ -138,7 +163,7 @@ export class Hero {
     // 엎으면 다시 갤 때까지 주저앉는다. 다 넣으면 허리를 숙여 바구니를 내려놓고(put), 기지개를 켠 뒤 다리를 편 채 뒤로 눕는다(lie)
     const rise = REFOLD - 0.35,
       slump = ramp(since, 0.15, 0.5) - ramp(since, rise, REFOLD),
-      flop = ramp(since, REST, RESTED),
+      flop = this.flop(since),
       sit = isSpilt ? slump : 0,
       lie = isDone ? flop : 0,
       upAt = LET_GO + 0.05,
@@ -163,7 +188,11 @@ export class Hero {
     // 발끝을 축으로 뒤로 넘어가 등을 바닥에 댄다(머리가 복도 안쪽, 얼굴이 위)
     const laidY = LIE.y * lie,
       fall = (-Math.PI / 2) * lie;
-    this.flat = lie;
+    const risen = ramp(since, RISE[0], RISE[1]),
+      cut = since >= RISE_CUT ? 1 : 0,
+      lifted = REDUCED_MOTION ? cut : risen;
+    this.flat = isDone ? lifted : 0;
+    this.down = lie;
     this.root.position.set(standX, laidY, dist);
     this.root.rotation.set(fall, this.turn, 0);
     this.tilt.position.y = BODY_CENTER + bob - drop;
@@ -181,7 +210,8 @@ export class Hero {
     const sway = -tip * 0.1 + trip * 0.22,
       bow = sit * 0.06,
       bend = bow + put * BOW.spine - stretch * STRETCH.arch,
-      crouch = -0.06 - zest * 0.05 - bow - put * BOW.hips;
+      back = stretch * STRETCH.hips,
+      crouch = -0.06 - zest * 0.05 - bow - put * BOW.hips + back;
     poseBone(rig, "Hips", crouch, sway);
     const waist = sway * 0.5 - heavy * 0.12 + rock;
     poseBone(rig, "Spine01", -bend, waist);
@@ -191,7 +221,7 @@ export class Hero {
     poseBone(rig, "Head", nod, peek);
     const tapPhase = sat * 5.2,
       tap = Math.sin(tapPhase) * 0.07 * loose,
-      upright = put * BOW.hips;
+      upright = put * BOW.hips - back;
     this.legs(rig, { pace, sit, lie, tap, upright });
     this.root.updateMatrixWorld(true);
     // 주저앉으면 바구니를 무릎 앞 낮은 데로 내민다(더미가 얼굴을 가리지 않게). 다 넣은 뒤에는 바닥까지 내려 내민다
@@ -239,6 +269,19 @@ export class Hero {
     }
   }
 
+  // 뒤로 넘어간 정도(0..1): 천천히 기울다 털썩 닿고, 닿은 자리에서 한 번 통 튄다. 움직임 줄이기에서는 튀지 않는다
+  private flop(since: number): number {
+    const fell = (since - REST) / DROP.seconds,
+      share = THREE.MathUtils.clamp(fell, 0, 1),
+      dropped = share ** 2.4,
+      after = (since - LANDED) / DROP.bounce,
+      spring = THREE.MathUtils.clamp(after, 0, 1),
+      swing = spring * Math.PI,
+      arc = Math.sin(swing) * (1 - spring),
+      rebound = REDUCED_MOTION ? 0 : arc * DROP.back;
+    return dropped - rebound;
+  }
+
   // 바구니를 놓은 빈 두 팔: 방금 놓은 자리에서 늘어뜨렸다가, 앞·비스듬히 위로 뻗고(stretch), 누우면(lie) 옆으로 내려 벌린다
   private free(arms: { since: number; stretch: number; lie: number }) {
     const rig = this.actor.rig;
@@ -246,7 +289,7 @@ export class Hero {
     const { since, stretch, lie } = arms;
     const dropBy = LET_GO + 0.3,
       hung = ramp(since, LET_GO, dropBy),
-      bend = 0.3 - stretch * 0.28 - lie * 0.12;
+      bend = 0.3 - stretch * 0.3 - lie * 0.12;
     for (const side of SIDES) {
       const sign = side === "left" ? 1 : -1;
       this.way.copy(ARM.low).lerp(ARM.down, hung);

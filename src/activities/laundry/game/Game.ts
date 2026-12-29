@@ -10,7 +10,7 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Closet } from "./closet";
-import { Hero, LET_GO, LIE, RESTED, slideShare } from "./hero";
+import { Hero, LET_GO, RESTED, slideShare } from "./hero";
 import type { Demo } from "./hud";
 import { Hud } from "./hud";
 import { Things, Tower } from "./props";
@@ -529,7 +529,7 @@ export class Game implements RunningGame {
       heroX,
       watch: this.watch,
       flat: hero.flat,
-      lieBack: LIE.mid,
+      down: hero.down,
     });
     stage.render();
     if (phase === "done") this.end(dt);
