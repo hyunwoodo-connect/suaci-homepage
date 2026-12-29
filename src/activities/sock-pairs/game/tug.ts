@@ -35,8 +35,11 @@ export const CATCH_MS = 450,
   SNAP_MS = 300,
   CALM_MS = 600;
 
-/** 넣은 켤레의 수마다 버티는 횟수 — 처음 둘은 그냥 뽑히고, 일곱째·열째(고양이)와 마지막(내 발)이 가장 질기다 */
-const HOLD_COUNTS = [0, 0, 1, 1, 2, 2, 3, 2, 2, 3, 2, 4] as const;
+/** 넣은 켤레의 수마다 버티는 횟수 — 처음 둘은 그냥 뽑히고, 뒤로 갈수록 질기다(가장 질긴 것이 셋) */
+const HOLD_COUNTS = [0, 0, 1, 2, 2, 2, 3, 2, 3, 3, 3, 3] as const;
+/** 같은 양말에서 이만큼 놓치면 느슨한 틈이 이만큼 길어진다 — 서툰 손도 끝내 뽑는다 */
+const EASE_AFTER_SLIPS = 2,
+  EASED_SLACK = 1.5;
 
 /** 그 차례의 양말이 버티는 박자. 뒤로 갈수록 짧고 빠르다 */
 export function makeBeat(count: number, rng: Rng): Beat {
@@ -47,6 +50,13 @@ export function makeBeat(count: number, rng: Rng): Beat {
     slackMs = Math.max(520, slack),
     holds = Array.from({ length: HOLD_COUNTS[turn] }, () => Math.round(shortest + rng() * 500));
   return { holds, slackMs };
+}
+
+/** 그 양말에서 slips 번 놓친 뒤의 박자: 두 번 놓치면 느슨한 틈이 길어진다(버티는 시간은 그대로다) */
+export function easedBeat(beat: Beat, slips: number): Beat {
+  if (slips < EASE_AFTER_SLIPS) return beat;
+  const slackMs = beat.slackMs * EASED_SLACK;
+  return { holds: beat.holds, slackMs };
 }
 
 /** 막 잡았다 */

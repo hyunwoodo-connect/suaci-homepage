@@ -40,13 +40,15 @@ import { ROLL_MS, SOCK_LENGTH, Socks } from "./socks";
 import type { Cut } from "./stage";
 import { Stage } from "./stage";
 import type { Tug } from "./tug";
-import { isSlack, startTug, stepTug, tensionAt, YANK_LINE } from "./tug";
+import { easedBeat, isSlack, startTug, stepTug, tensionAt, YANK_LINE } from "./tug";
 
 // 게임의 진행: 받기 → 한 짝을 들고 선다 → 같은 무늬의 발끝을 잡아 당기면 그 옆으로 뛰어가 두 손으로 줄다리기를 한다(처음 뽑을 때 시계 시작)
 // → 저쪽이 힘을 줄 때 당기면 놓쳐 엉덩방아, 풀릴 때 확 당기면 쑥 뽑힌다 → 말아서 서랍으로. 다른 무늬면 엉뚱한 것이 딸려 나온다
-// → 고양이가 문 한 짝은 고양이째 끌어오고, 마지막 한 짝은 내 발에서 깡충거리며 벗긴다 → 열두 켤레를 넣으면 서랍이 닫히고 침대에 눕는다.
+// → 고양이가 문 한 짝은 고양이째 끌어오고, 마지막 한 짝은 내 발(신발 위에 덧신었다)에서 깡충거리며 벗긴다 → 열두 켤레를 넣으면 서랍이 닫히고 켤레를 쥐고 폴짝 뛴다.
 // 판정은 round·tug, 그리기는 room·nooks·socks·rope·dresser·cat·hero·stage, 글자는 hud 가 한다. 여기서는 일이 일어난 순서대로 그들을 부른다
 
+/** 주먹에 건 양말의 크기(양말 모델에 대한 배율) — 얼굴과 몸을 덮지 않을 만큼 */
+const HELD_SIZE = 0.52;
 /** 한 프레임은 길어도 이만큼(초) */
 const MAX_STEP = 0.05;
 /** 누른 자리에서 이만큼 안의 가장 가까운 곳이 잡힌다(px) — 숨을 곳 사이가 넓어 손가락 하나보다 넉넉하다 */
@@ -56,7 +58,7 @@ const PULL_REACH = 84,
   MAX_PULL = 1.35;
 /** 이만큼도 안 움직이고 떼면 톡 누른 것이다(px) */
 const TAP_SLOP = 8;
-/** 뽑은 뒤의 박자(ms): 번쩍 든다 → 말아 던진다 → 제자리로 */
+/** 뽑은 뒤의 박자(ms): 앞으로 내민다 → 말아 던진다 → 제자리로 */
 const SHOW_MS = 200,
   HOME_AT_MS = 900;
 /** 내 짝을 문 고양이가 나를 노려보는 쪽(왼쪽 — 내가 거기서 당긴다) */
@@ -67,7 +69,7 @@ const PAW_MS = 320;
 const LOST_AFTER_MS = 2200;
 /** 시작 시연(손이 발끝을 톡)의 한 바퀴(ms) */
 const DEMO_MS = 1500;
-/** 끝 장면(깬 뒤 ms): 서랍을 가까이서 본다 → 마지막 뭉치가 들어가면 탁 닫힌다 → 침대에 눕는다 → 고양이가 배 위로 → 끝 화면 → 랜덤박스 */
+/** 끝 장면(깬 뒤 ms): 서랍을 가까이서 본다 → 마지막 뭉치가 들어가면 탁 닫힌다 → 켤레를 쥐고 폴짝 뛴다 → 고양이가 옆으로 → 끝 화면 → 랜덤박스 */
 const CHEST_CUT_AT_MS = 1150,
   SHUT_AT_MS = 2250,
   REST_AT_MS = 2900,
@@ -94,7 +96,7 @@ export class Game {
   /** 내가 든 한 짝 · 방금 꺼낸 것 · 내 발에 신긴 한 짝 · 고양이가 문 한 짝 */
   private readonly held: THREE.Mesh;
   private readonly pulled: THREE.Mesh;
-  private readonly worn: THREE.Mesh;
+  private readonly worn: THREE.Group;
   private readonly bitten: THREE.Mesh;
   private hero: Hero | null = null;
   private cat: Cat | null = null;
@@ -128,13 +130,14 @@ export class Game {
   } | null = null;
   /** 놓았다 다시 잡을 때 이어 갈 것: 그 짝에서 당겨 낸 수 */
   private kept: { hunt: Hunt; stage: number } | null = null;
+  /** 그 짝에서 놓친 수 — 두 번 놓치면 느슨한 틈이 길어진다 */
+  private fallen: { hunt: Hunt; count: number } | null = null;
   /** 엉덩방아의 수(말을 돌려 가며), 처음 버티는 것을 봤나, 내 발의 한 짝을 잡아 봤나 */
   private slips = 0;
   private hasSeenHold = false;
   private hasSeenFoot = false;
   private readonly rope: Rope;
   private readonly end = new THREE.Vector3();
-  private readonly hands = new THREE.Vector3();
   private raf = 0;
   private last = 0;
   private stopped = false;
@@ -150,15 +153,18 @@ export class Game {
     const blank = this.socks.materialOf("solid");
     this.held = this.socks.sock(blank);
     this.pulled = this.socks.sock(blank);
-    this.worn = this.socks.sock(blank);
+    this.worn = this.socks.bootie();
     this.bitten = this.socks.sock(blank);
-    this.rope = new Rope(this.socks);
+    this.rope = new Rope();
     const carried = [this.held, this.pulled, this.worn, this.bitten, this.rope.root];
-    // 손에 든 양말은 늘 넓은 면이 화면을 본다 — 무늬를 읽어야 한다
-    for (const sock of [this.held, this.pulled, this.worn]) sock.rotation.x = QUARTER_TURN;
-    this.worn.scale.setScalar(0.62);
-    this.held.scale.setScalar(0.72);
-    this.bitten.scale.setScalar(0.8);
+    // 손에 든 양말은 늘 넓은 면이 화면을 보고(무늬를 읽어야 한다), 쥔 목을 축으로 화면 안에서 흔들린다
+    for (const sock of [this.held, this.pulled, this.bitten]) {
+      sock.rotation.order = "ZXY";
+      sock.rotation.x = QUARTER_TURN;
+      sock.scale.setScalar(HELD_SIZE);
+    }
+    // 고양이가 문 것은 입에서 바닥까지 늘어진다 — 얼굴을 덮지 않게 작다
+    this.bitten.scale.setScalar(0.42);
     scene.add(this.room.root, this.socks.root, this.dresser.root, this.nooks.root, ...carried);
     const parent = canvas.parentElement ?? document.body;
     this.hud = new Hud(parent, this.sounds.isMuted, {
@@ -266,6 +272,7 @@ export class Game {
     this.isHolding = false;
     this.grab = null;
     this.kept = null;
+    this.fallen = null;
     this.slips = 0;
     this.hasSeenHold = false;
     this.hasSeenFoot = false;
@@ -297,9 +304,9 @@ export class Game {
     const { tip } = this.hud.frame;
     tip.style.padding = "10px 18px";
     tip.style.fontSize = "15px";
-    tip.style.bottom = isWide
-      ? "calc(8px + env(safe-area-inset-bottom))"
-      : "calc(44px + env(safe-area-inset-bottom))";
+    // 세운 화면은 위쪽 벽이 비어 있다 — 안내를 거기 두어 아래의 발끝과 손 시연을 덮지 않게 한다
+    tip.style.bottom = isWide ? "calc(8px + env(safe-area-inset-bottom))" : "auto";
+    tip.style.top = isWide ? "auto" : "calc(72px + env(safe-area-inset-top))";
     if (this.hero) this.stage.render();
   }
 
@@ -377,15 +384,17 @@ export class Game {
       this.pluck(place, now);
       return;
     }
-    const step = stepTug(hunt.beat, tug, grab.pull, dtMs);
+    const slips = this.fallen?.hunt === hunt ? this.fallen.count : 0,
+      beat = easedBeat(hunt.beat, slips),
+      step = stepTug(beat, tug, grab.pull, dtMs);
     this.kept = { hunt, stage: tug.stage };
     if (step === "out" || step === "slip") this.release();
     if (step === "out") this.pluck(place, now);
     if (step === "slip") this.slip(now);
     if (step === "yank") this.heave();
     if (step !== "none") return;
-    const isLoose = hunt.beat.holds.length > 0 && isSlack(hunt.beat, tug);
-    grab.tension = tensionAt(hunt.beat, tug);
+    const isLoose = beat.holds.length > 0 && isSlack(beat, tug);
+    grab.tension = tensionAt(beat, tug);
     if (isLoose === grab.isLoose) return;
     grab.isLoose = isLoose;
     this.cue(isLoose);
@@ -429,6 +438,9 @@ export class Game {
     const events = this.round.slip(now);
     if (events.length === 0) return;
     this.begin(now);
+    const { hunt } = this.round,
+      before = this.fallen?.hunt === hunt ? this.fallen.count : 0;
+    if (hunt) this.fallen = { hunt, count: before + 1 };
     const seconds = (SLIP_MS - 200) / 1000;
     this.hero?.fall(seconds);
     this.sounds.play("miss");
@@ -465,13 +477,17 @@ export class Game {
   // 늘어난 양말의 저쪽 끝(세계): 숨을 곳의 입구 · 고양이의 입 · 내 발
   private endOf(place: Place): THREE.Vector3 {
     const { hero, cat } = this;
-    if (place === "foot" && hero) return this.end.copy(hero.foot);
+    if (place === "foot" && hero) {
+      // 덧신은 양말의 발끝
+      this.end.set(0, -0.02, 0.2).applyQuaternion(hero.footTurn);
+      return this.end.add(hero.foot);
+    }
     if (place === "cat" && this.isBitten && cat) {
       const yaw = cat.root.rotation.y;
       this.end.copy(cat.root.position);
       this.end.x += Math.sin(yaw) * 0.3;
       this.end.z += Math.cos(yaw) * 0.3;
-      this.end.y += 0.22;
+      this.end.y += 0.2;
       return this.end;
     }
     const mouth = this.nooks.mouthOf(place as Nook);
@@ -546,7 +562,7 @@ export class Game {
       this.sounds.play("mew", 1.2);
     }
     if (hunt.home !== "foot") return;
-    this.worn.material = pattern;
+    for (const part of this.worn.children) (part as THREE.Mesh).material = pattern;
     this.isOnFoot = true;
     this.hud.frame.after(LOST_AFTER_MS, () => {
       if (this.round !== round || round.hunt !== hunt || this.hasSeenFoot) return;
@@ -555,7 +571,7 @@ export class Game {
     });
   }
 
-  // 뽑았다: 쑥 뽑힌 짝을 번쩍 들고, 두 짝을 말아 어깨 너머 서랍 칸으로 던진다 — 던지는 동안 다음 발끝을 잡아도 된다
+  // 뽑았다: 쑥 뽑힌 짝을 쥐어 앞으로 내밀고, 두 짝을 말아 뒤의 서랍 칸으로 던진다 — 던지는 동안 다음 발끝을 잡아도 된다
   private find(place: Place, kind: SockKind, slot: number, now: number) {
     const { hero, round } = this;
     if (!hero) return;
@@ -700,10 +716,16 @@ export class Game {
     this.result = { title, extra, tally };
     this.hud.frame.after(800, () => this.sounds.play("win"));
     this.hud.frame.after(REST_AT_MS, () => {
-      // 눕히지 않는다 — 방 한가운데로 돌아와 두 팔을 번쩍 든다(누운 몸은 침대에서 접혀 보였다)
+      // 방 한가운데로 돌아와, 마지막에 찾은 켤레를 두 주먹에 쥐고 가슴 아래 앞으로 내밀며 폴짝폴짝 뛴다
       if (!still()) return;
+      const last = round.drawer.at(-1) ?? "solid",
+        pattern = this.socks.materialOf(last);
+      this.held.material = pattern;
+      this.pulled.material = pattern;
+      this.isHolding = true;
+      this.pulled.visible = true;
       this.hero?.goTo(HOME.x, HOME.z);
-      this.hero?.gasp(60);
+      this.hero?.cheer();
     });
     this.hud.frame.after(CUDDLE_AT_MS, () => {
       // 고양이도 옆으로 폴짝 뛰어와 앉는다
@@ -774,7 +796,7 @@ export class Game {
     this.dresser.update(dt);
     const cut = this.cutAt(now);
     stage.update(dt, cut);
-    this.carry(now, hero, cat);
+    this.carry(now, hero);
     const head = stage.project(hero.crown);
     this.hud.update(dt, head);
     const isWatching = this.clearedAt === null,
@@ -787,51 +809,54 @@ export class Game {
   private pull(now: number, hero: Hero) {
     const { grab } = this;
     if (!grab) return;
-    hero.strain(grab.pull, grab.tension);
+    const end = this.endOf(grab.place);
+    hero.strain(grab.pull, grab.tension, end);
     const isNook = grab.place !== "foot" && !(grab.place === "cat" && this.isBitten);
     if (isNook) this.nooks.grip(grab.place as Nook, grab.tension);
-    this.hands.addVectors(hero.leftPalm, hero.rightPalm).multiplyScalar(0.5);
-    const end = this.endOf(grab.place);
+    // 팽팽하면 고양이가 움찔거린다 — 버티는 쪽이 보인다
+    const isCatTaut = !isNook && grab.place === "cat" && grab.tension > 0.6;
+    if (isCatTaut && this.cat && !this.cat.isBusy) this.cat.flinch(grab.tension);
     const time = now / 1000;
-    this.rope.stretch(end, this.hands, grab.tension, grab.isLoose, time);
+    // 양말의 잡힌 끝은 두 주먹 사이에 놓인다(손을 양말에 맞추지 않는다)
+    this.rope.stretch(end, hero.hands, grab.tension, grab.isLoose, time);
   }
 
   // 들고 있는 것들을 제자리에: 내 왼손의 한 짝, 오른손의 꺼낸 것, 내 발의 한 짝, 고양이가 문 한 짝
-  private carry(now: number, hero: Hero, cat: Cat) {
-    const cuffX = SOCK_LENGTH * 0.21,
-      cuffY = SOCK_LENGTH * 0.42,
-      swingPhase = now / 190,
-      swing = Math.sin(swingPhase) * 0.07;
+  private carry(now: number, hero: Hero) {
+    const swingPhase = now / 190,
+      swing = Math.sin(swingPhase) * 0.09;
     const { grab } = this;
-    // 든 한 짝은 가슴 아래 앞으로 내민 왼손에 — 두 손으로 당기는 동안에는 내려놓는다(찾는 무늬는 위 알약에도 있다)
+    // 든 한 짝은 가슴 아래 앞으로 내민 왼 주먹에 걸려 있다 — 두 손으로 당기는 동안에는 내려놓는다(찾는 무늬는 위 알약에도 있다)
     this.held.visible = this.isHolding && !grab;
-    this.held.position.copy(hero.leftPalm);
-    this.held.position.y -= 0.05;
-    this.held.position.z += 0.1;
-    this.held.rotation.z = swing;
-    this.pulled.position.copy(hero.rightPalm);
-    this.pulled.position.x += cuffX;
-    this.pulled.position.y -= cuffY;
-    this.pulled.position.z += 0.08;
-    this.pulled.rotation.z = -swing;
-    // 내 발의 한 짝은 찾아서 꺼내 들 때까지 신겨 있다
-    this.worn.visible = this.isOnFoot && grab?.place !== "foot";
+    this.hang(this.held, hero.leftFist, swing);
+    this.hang(this.pulled, hero.rightFist, -swing);
+    // 내 발의 한 짝은 신발 위에 덧신겨 있다 — 다 벗길 때까지 발에 남는다
+    this.worn.visible = this.isOnFoot;
     this.worn.position.copy(hero.foot);
-    this.worn.position.x -= 0.06;
-    this.worn.position.y += 0.2;
-    this.worn.position.z += 0.1;
-    // 발에 신긴 한 짝은 꼼지락거린다 — '여기 있잖아'
-    this.worn.rotation.z = swing * 3;
+    this.worn.quaternion.copy(hero.footTurn);
     this.bitten.visible = this.isBitten && grab?.place !== "cat";
-    const yaw = cat.root.rotation.y,
-      flapPhase = now / 60,
-      flap = Math.sin(flapPhase) * 0.25;
-    this.bitten.position.copy(cat.root.position);
-    this.bitten.position.x += Math.sin(yaw) * 0.3;
-    this.bitten.position.z += Math.cos(yaw) * 0.3;
-    this.bitten.position.y += 0.22;
-    this.bitten.rotation.y = yaw + QUARTER_TURN;
-    this.bitten.rotation.z = flap;
+    if (!this.bitten.visible) return;
+    const flapPhase = now / 90,
+      flap = Math.sin(flapPhase) * 0.18,
+      bite = this.endOf("cat");
+    this.hang(this.bitten, bite, flap);
+  }
+
+  // 양말을 주먹에 건다: 양말의 목이 주먹 속에 들고 그 아래로 늘어져 흔들린다(주먹이 가는 곳을 양말이 따라간다)
+  private hang(sock: THREE.Mesh, fist: THREE.Vector3, swing: number) {
+    const size = sock.scale.x * SOCK_LENGTH,
+      cuffX = -0.21 * size,
+      cuffY = 0.42 * size,
+      deep = 0.14 * size,
+      sine = Math.sin(swing),
+      cosine = Math.cos(swing),
+      x = cuffX * cosine - cuffY * sine,
+      y = cuffX * sine + cuffY * cosine;
+    sock.position.copy(fist);
+    sock.position.x -= x;
+    sock.position.y -= y;
+    sock.position.z -= deep;
+    sock.rotation.z = swing;
   }
 
   // 끝 장면의 카메라: 서랍이 닫히는 것을 가까이서 보고, 침대로 간다(목표 없이 놀 때는 방을 그대로 본다)

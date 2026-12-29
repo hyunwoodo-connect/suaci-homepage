@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { seeded } from "./kinds";
 import type { Beat, Tug, TugStep } from "./tug";
-import { EASE_LINE, isSlack, makeBeat, startTug, stepTug, tensionAt } from "./tug";
+import { EASE_LINE, easedBeat, isSlack, makeBeat, startTug, stepTug, tensionAt } from "./tug";
 
 const STEP = 16;
 const BEAT: Beat = { holds: [800, 800], slackMs: 500 };
@@ -68,7 +68,7 @@ describe("tug", () => {
       other = makeBeat(11, seeded(2));
     expect(first.holds).toEqual([]);
     expect(third.holds).toHaveLength(1);
-    expect(last.holds).toHaveLength(4);
+    expect(last.holds).toHaveLength(3);
     expect(makeBeat(9, seeded(1)).holds).toHaveLength(3);
     expect(last.slackMs).toBeLessThan(third.slackMs);
     expect(Math.max(...last.holds)).toBeLessThan(Math.min(...third.holds) + 500);
@@ -90,5 +90,35 @@ describe("tug", () => {
       if (seen.includes("out")) wins += 1;
     }
     expect(wins).toBeLessThan(10);
+  });
+
+  it("두 번 놓친 양말 → 느슨한 틈이 1.5배가 된다(한 번까지는 그대로)", () => {
+    expect(easedBeat(BEAT, 1)).toBe(BEAT);
+    expect(easedBeat(BEAT, 2)).toEqual({ holds: BEAT.holds, slackMs: 750 });
+  });
+
+  it("틈이 길어진 뒤에도 마구 당기는 손 → 가장 질긴 양말을 60초에 뽑지 못한다(100판에 열 판 아래)", () => {
+    let wins = 0;
+    for (let seed = 0; seed < 100; seed += 1) {
+      const rng = seeded(seed),
+        hard = makeBeat(11, rng),
+        beat = easedBeat(hard, 2),
+        period = 200 + rng() * 500,
+        tug = startTug();
+      let clock = 0;
+      const seen = run(beat, tug, 60000, () => {
+        clock += STEP;
+        return clock % period < period / 2 ? 1.2 : 0;
+      });
+      if (seen.includes("out")) wins += 1;
+    }
+    expect(wins).toBeLessThan(10);
+  });
+
+  it("틈이 길어진 뒤에도 끝까지 당긴 채 버티는 손 → 뽑지 못한다", () => {
+    const hard = makeBeat(11, seeded(3)),
+      beat = easedBeat(hard, 2),
+      seen = run(beat, startTug(), 20000, () => 1.2);
+    expect(seen).not.toContain("out");
   });
 });

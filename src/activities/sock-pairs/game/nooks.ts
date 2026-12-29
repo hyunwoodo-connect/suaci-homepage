@@ -43,10 +43,17 @@ interface Spec {
   stand: readonly [number, number];
   /** 발끝의 크기(화면 앞쪽의 것은 가까워서 작게 그린다). 없으면 1 */
   size?: number;
+  /** 두께의 비(바닥에 깔린 것은 눌려서 납작하다)와 길이의 비. 없으면 1 */
+  thin?: number;
+  long?: number;
+  /** 늘어난 양말이 물리는 자리(세계). 없으면 입구 */
+  grip?: readonly [number, number, number];
 }
 
 /** 양말의 넓은 면이 보는 쪽: 화면(카메라는 앞 위에 있다) */
 const FACE = [0, 0.45, 0.9] as const;
+/** 바닥에 깔린 양말의 넓은 면이 보는 쪽: 위(무늬가 읽히게 화면 쪽으로 조금 기운다) */
+const FLOOR_FACE = [0, 1, 0.3] as const;
 /** 건조대·소파·소파의 튀는 쿠션·바구니·러그의 들뜬 귀·화분이 놓인 자리 */
 const RACK_AT = new THREE.Vector3(-0.98, 0, -0.42),
   TOWEL_AT = new THREE.Vector3(-1.14, 1.04, -0.27),
@@ -59,7 +66,16 @@ export const CAT_SEAT = new THREE.Vector3(0.84, 0, 1.36);
 
 /** 숨을 곳들. 고양이 밑은 고양이를 따라다닌다(입구와 설 자리는 고양이 자리에서 잰 것) */
 const SPECS: Record<Nook, Spec> = {
-  towel: { mouth: [-1.14, 0.44, -0.25], out: [0.15, -1, 0], face: FACE, stand: [-0.3, -0.1] },
+  // 건조대 앞으로 나와 당긴다 — 늘어난 양말이 가로대와 걸린 티셔츠를 지나가지 않는다
+  // 수건 것은 수건 뒤에 걸려 있다(잘린 끝을 수건이 가린다). 당길 때는 수건 아래 가장자리에서 나온다
+  towel: {
+    mouth: [-1.14, 0.5, -0.46],
+    out: [0.1, -1, 0],
+    face: FACE,
+    stand: [-0.45, 0.4],
+    thin: 0.5,
+    grip: [-1.14, 0.4, -0.25],
+  },
   sofa: { mouth: [-0.76, 0.52, -1.7], out: [0.25, 1, 0.3], face: FACE, stand: [0.1, -1.2] },
   basket: {
     mouth: [-0.82, 0.52, 1.22],
@@ -68,15 +84,41 @@ const SPECS: Record<Nook, Spec> = {
     stand: [0, 0.9],
     size: 0.85,
   },
-  rug: { mouth: [-0.52, 0.07, 1.8], out: [1, 0.25, 0], face: FACE, stand: [0.25, 1.5], size: 0.72 },
+  // 바닥의 셋(러그·화분·고양이)은 양말이 눌려 깔려 있다: 입구가 덮은 것의 속에 있어 잘린 끝이 보이지 않는다
+  rug: {
+    mouth: [-0.6, 0.012, 1.8],
+    out: [1, 0, 0.08],
+    face: FLOOR_FACE,
+    stand: [0.25, 1.5],
+    size: 0.72,
+    thin: 0.6,
+    long: 1.3,
+  },
   chest: { mouth: [1.4, 0.94, -2.26], out: [0, 1, 0], face: [0, 0, 1], stand: [0.5, -1.4] },
-  plant: { mouth: [0.84, 0.06, -0.34], out: [-0.9, 0.3, 0.3], face: FACE, stand: [-0.05, -0.05] },
-  cat: { mouth: [-0.2, 0.06, 0.2], out: [-0.8, 0.15, 0.5], face: FACE, stand: [-0.95, -0.15] },
+  plant: {
+    mouth: [0.976, 0.012, -0.372],
+    out: [-0.8, 0, 0.6],
+    face: FLOOR_FACE,
+    stand: [-0.05, 0.1],
+    size: 0.7,
+    thin: 0.6,
+    long: 1.3,
+  },
+  // 고양이 것은 얼굴 앞이 아니라 앞발 밑에 깔려 있다
+  cat: {
+    mouth: [-0.04, 0.012, 0.06],
+    out: [-0.45, 0, 0.9],
+    face: FLOOR_FACE,
+    stand: [-0.95, 0.3],
+    size: 0.6,
+    thin: 0.6,
+    long: 1.5,
+  },
 };
 
-/** 발끝의 크기(양말 모델에 대한 배율)와 나와 있는 길이(m) — 뒤꿈치까지 나와 양말로 읽힌다 */
+/** 발끝의 크기(양말 모델에 대한 배율)와 나와 있는 길이(m) — 뒤꿈치까지 나와 양말로 읽히되, 양말의 목은 입구를 넘지 않는다 */
 const TOE_SCALE = 1.3,
-  PEEK = 0.3,
+  PEEK = 0.27,
   PEEK_WAVE = 0.03,
   WAGGLE = 0.16;
 /** 손가락에 잡혀 더 끌려 나오는 길이(m)와, 톡 눌렸을 때 늘었다 돌아오는 시간(초) */
@@ -95,6 +137,7 @@ interface Peeker {
   material: THREE.MeshStandardMaterial;
   plane: THREE.Plane;
   mouth: THREE.Vector3;
+  grip: THREE.Vector3;
   out: THREE.Vector3;
   base: THREE.Quaternion;
   /** 보이려는 무늬와 지금 무늬, 나온 정도(0..1) */
@@ -167,7 +210,7 @@ export class Nooks {
 
   /** 그곳의 입구(세계) — 늘어난 양말의 저쪽 끝 */
   mouthOf(nook: Nook): THREE.Vector3 {
-    return this.peekers.get(nook)?.mouth ?? POT_AT;
+    return this.peekers.get(nook)?.grip ?? POT_AT;
   }
 
   /** 그곳을 누를 자리(세계)를 out 에 담는다 — 나와 있는 발끝의 가운데 */
@@ -290,7 +333,10 @@ export class Nooks {
       pivot = new THREE.Group();
     mesh.visible = false;
     const size = TOE_SCALE * (spec.size ?? 1);
-    pivot.scale.setScalar(size);
+    const flat = size * (spec.thin ?? 1),
+      long = size * (spec.long ?? 1);
+    pivot.scale.set(long, flat, size);
+    const grip = spec.grip ? new THREE.Vector3(...spec.grip) : mouth;
     pivot.add(mesh);
     this.root.add(pivot);
     const phase = order * 1.7;
@@ -300,6 +346,7 @@ export class Nooks {
       material,
       plane,
       mouth,
+      grip,
       out,
       base,
       want: null,
@@ -349,13 +396,17 @@ export class Nooks {
       shiverPhase = this.time * 38,
       shiver = Math.sin(shiverPhase) * 0.1 * stretch * still,
       wag = Math.sin(wagPhase) * WAGGLE * still * (1 - stretch) + shiver,
-      peek = (PEEK + wave + stretch * TUG_REACH) * peeker.shown,
+      // 꼼지락거려도 처음 길이보다 더 나오지 않는다 — 양말의 목이 입구 밖으로 보이지 않게
+      peek = (PEEK - PEEK_WAVE + wave) * peeker.shown,
+      // 끌리면 고무줄처럼 늘어난다(입구를 축으로) — 더 끌려 나와 잘린 목이 보이는 일이 없다
+      long = 1 + (stretch * TUG_REACH) / PEEK,
       tip = TOE_REACH * SOCK_LENGTH,
       line = FOOT_LINE * SOCK_LENGTH;
     this.spin.setFromAxisAngle(this.axis, wag);
     peeker.pivot.position.copy(peeker.mouth);
     peeker.pivot.quaternion.copy(peeker.base).multiply(this.spin);
-    peeker.mesh.position.x = peek - tip;
+    peeker.mesh.scale.x = long;
+    peeker.mesh.position.x = (peek - tip) * long;
     peeker.mesh.position.z = -line;
   }
 
@@ -466,7 +517,7 @@ function buildSeat(): Built {
 // 러그의 들뜬 귀: 밑에 무언가 있어 불룩하다
 function buildFlap(): Built {
   const solid = new Solid();
-  solid.ball(0.3, RUG, { size: [1, 0.28, 0.7] });
+  solid.ball(0.3, RUG, { size: [1.1, 0.52, 0.95] });
   return finish(solid, 0.95);
 }
 

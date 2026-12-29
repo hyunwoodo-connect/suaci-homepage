@@ -138,6 +138,11 @@ export class Cat {
     this.root.position.z += dz;
   }
 
+  /** 문 것을 안 놓으려고 움찔한다(힘 0..1) — 납작해졌다 돌아오기를 되풀이한다 */
+  flinch(force: number) {
+    if (this.jolt < 0.1) this.jolt = force * 0.45;
+  }
+
   /** 약이 오른 정도(0..1): 엉덩이를 씰룩거린다 */
   setMood(mood: number) {
     this.mood = mood;

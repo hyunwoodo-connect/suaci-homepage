@@ -2,36 +2,69 @@ import * as THREE from "three";
 
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-import type { Socks } from "./socks";
-import { FOOT_LINE, SOCK_LENGTH, TOE_REACH } from "./socks";
-
-// 줄다리기 중인 양말: 저쪽(숨을 곳의 입구·고양이의 입·내 발)에 한 끝이 물리고 발끝은 내 두 손에 쥐여 고무줄처럼 늘어난다.
-// 저쪽이 힘을 주면 가늘고 팽팽해져 바르르 떨며 색이 짙어지고, 힘이 풀리면 도톰해져 출렁인다 — 이 모습이 당길 때를 알려 준다
+// 줄다리기 중인 양말: 저쪽(숨을 곳의 입구·고양이의 입·내 발)에 한 끝이 물리고 발끝은 내 두 주먹에 쥐여 천처럼 늘어난다.
+// 저쪽이 힘을 주면 가운데가 가늘어지고 곧게 팽팽해져 바르르 떨며 색이 짙어지고, 힘이 풀리면 도톰해져 아래로 처지고 출렁인다 — 이 모습이 당길 때를 알려 준다
 
 /** 양말의 넓은 면이 보는 쪽(화면) */
-const FACE = new THREE.Vector3(0, 0.45, 0.9);
+const FACE = new THREE.Vector3(0, 0.45, 0.9).normalize();
 /** 이보다 짧으면 그리지 않는다(m) */
 const SHORTEST = 0.08;
+/** 길이 쪽·둘레 쪽으로 나눈 수 */
+const RINGS = 20,
+  AROUND = 10;
+/** 양말의 반폭(m)과 두께의 비, 주먹 밖으로 삐져나온 발끝의 길이(m) */
+const HALF_WIDE = 0.1,
+  FLAT = 0.42,
+  TIP = 0.09;
+/** 바닥에서 이만큼은 떠 있다(m) */
+const FLOOR = 0.05;
 
 /** 늘어난 양말 */
 export class Rope {
   readonly root = new THREE.Group();
-  private readonly plane = new THREE.Plane();
-  private readonly material = new THREE.MeshStandardMaterial({
-    roughness: 0.82,
-    side: THREE.DoubleSide,
-    clippingPlanes: [this.plane],
-  });
-  private readonly mesh: THREE.Mesh;
+  private readonly material = new THREE.MeshStandardMaterial({ roughness: 0.82 });
+  private readonly geometry = new THREE.BufferGeometry();
+  private readonly spots: THREE.BufferAttribute;
+  private readonly bend = new THREE.Vector3();
+  private readonly tip = new THREE.Vector3();
+  private readonly at = new THREE.Vector3();
   private readonly along = new THREE.Vector3();
-  private readonly top = new THREE.Vector3();
-  private readonly side = new THREE.Vector3();
-  private readonly frame = new THREE.Matrix4();
+  private readonly wide = new THREE.Vector3();
+  private readonly thick = new THREE.Vector3();
 
-  constructor(socks: Socks) {
+  constructor() {
     this.material.envMapIntensity = 0.35;
-    this.mesh = socks.sock(this.material);
-    this.root.add(this.mesh);
+    const count = (RINGS + 1) * (AROUND + 1),
+      spotSize = count * 3,
+      uvSize = count * 2,
+      spots = new Float32Array(spotSize),
+      uvs = new Float32Array(uvSize),
+      index: number[] = [];
+    for (let ring = 0; ring <= RINGS; ring += 1) {
+      for (let step = 0; step <= AROUND; step += 1) {
+        const id = ring * (AROUND + 1) + step,
+          angle = (step / AROUND) * Math.PI * 2,
+          // 무늬 그림에서 발(뒤꿈치에서 발끝까지)이 그려진 자리를 입힌다
+          across = 0.26 + Math.cos(angle) * 0.17;
+        uvs[id * 2] = 0.22 + (ring / RINGS) * 0.7;
+        uvs[id * 2 + 1] = across;
+        if (ring === RINGS || step === AROUND) continue;
+        const next = id + AROUND + 1,
+          beside = id + 1,
+          across2 = next + 1;
+        index.push(id, next, beside, beside, next, across2);
+      }
+    }
+    this.spots = new THREE.BufferAttribute(spots, 3);
+    this.geometry.setAttribute("position", this.spots);
+    const uv = new THREE.BufferAttribute(uvs, 2);
+    this.geometry.setAttribute("uv", uv);
+    this.geometry.setIndex(index);
+    const mesh = new THREE.Mesh(this.geometry, this.material);
+    mesh.castShadow = true;
+    // 점을 프레임마다 옮긴다 — 화면 밖 판정을 하지 않는다
+    mesh.frustumCulled = false;
+    this.root.add(mesh);
     this.root.visible = false;
   }
 
@@ -41,37 +74,74 @@ export class Rope {
     this.material.needsUpdate = true;
   }
 
-  /** from(물린 끝)에서 to(내 손)까지 늘인다. tension: 저쪽의 힘(0..1), isLoose: 풀려서 출렁이는 중인가 */
+  /** from(물린 끝)에서 to(내 두 주먹)까지 늘인다. tension: 저쪽의 힘(0..1), isLoose: 풀려서 출렁이는 중인가 */
   stretch(from: THREE.Vector3, to: THREE.Vector3, tension: number, isLoose: boolean, time: number) {
-    const { along, top, side, mesh, root } = this;
-    along.subVectors(to, from);
-    const length = along.length();
-    root.visible = length > SHORTEST;
-    if (!root.visible) return;
-    along.divideScalar(length);
-    const lean = FACE.dot(along);
-    top.copy(FACE).addScaledVector(along, -lean).normalize();
-    side.crossVectors(along, top);
-    this.frame.makeBasis(along, top, side);
-    root.quaternion.setFromRotationMatrix(this.frame);
-    root.position.copy(to);
-    this.plane.setFromNormalAndCoplanarPoint(along, from);
+    const { bend, tip, at, along, wide, thick } = this;
+    const length = from.distanceTo(to);
+    this.root.visible = length > SHORTEST;
+    if (!this.root.visible) return;
     const still = REDUCED_MOTION ? 0 : 1,
-      tip = TOE_REACH * SOCK_LENGTH,
-      long = length / tip,
-      shiverPhase = time * 52,
-      shiver = Math.sin(shiverPhase) * 0.02 * tension * still,
       wobblePhase = time * 10,
-      wobble = isLoose ? Math.sin(wobblePhase) * 0.16 * still : 0,
-      // 늘어날수록, 팽팽할수록 가늘다
-      thinned = long * 0.08,
-      thin = Math.min(0.35, thinned),
-      wide = (0.95 - thin - tension * 0.25) * (1 + wobble),
-      lift = shiver + wobble * 0.12,
-      line = -FOOT_LINE * SOCK_LENGTH * wide,
+      wobble = isLoose ? Math.sin(wobblePhase) * still : 0,
+      // 풀리면 처지고, 팽팽하면 곧다
+      slack = isLoose ? 0.3 + wobble * 0.07 : 0.14 * (1 - tension),
+      sag = length * slack,
+      // 늘어날수록, 팽팽할수록 가운데가 가늘다
+      stretched = length * 0.18,
+      thinned = 0.3 + stretched + tension * 0.25,
+      narrow = Math.min(0.72, thinned),
+      plump = isLoose ? 1.12 + wobble * 0.08 : 1,
       shade = 1 - tension * 0.4;
-    mesh.scale.set(long, 1, wide);
-    mesh.position.set(-length, lift, line);
+    // 발끝은 주먹을 지나 조금 더 나온다
+    tip.subVectors(to, from).normalize().multiplyScalar(TIP).add(to);
+    bend.addVectors(from, tip).multiplyScalar(0.5);
+    bend.y -= sag * 2;
+    const low = FLOOR * 3,
+      lowest = Math.min(from.y, to.y, low) - sag;
+    bend.y = Math.max(bend.y, lowest);
+    for (let ring = 0; ring <= RINGS; ring += 1) {
+      const t = ring / RINGS,
+        rest = 1 - t,
+        fromPart = rest * rest,
+        bendPart = 2 * rest * t,
+        tipPart = t * t;
+      at.set(0, 0, 0)
+        .addScaledVector(from, fromPart)
+        .addScaledVector(bend, bendPart)
+        .addScaledVector(tip, tipPart);
+      at.y = Math.max(at.y, FLOOR);
+      along.subVectors(bend, from).multiplyScalar(rest);
+      wide.subVectors(tip, bend).multiplyScalar(t);
+      along.add(wide).normalize();
+      wide.crossVectors(FACE, along);
+      if (wide.lengthSq() < 1e-4) wide.set(1, 0, 0);
+      wide.normalize();
+      thick.crossVectors(along, wide);
+      const turn = t * Math.PI,
+        swell = Math.sin(turn),
+        // 물린 끝과 발끝은 둥글게 오므라든다
+        mouthPart = t / 0.07,
+        toePart = rest / 0.1,
+        open = Math.min(1, mouthPart, toePart),
+        closed = Math.sqrt(open),
+        half = HALF_WIDE * plump * (1 - narrow * swell) * closed,
+        deep = half * FLAT + 0.012 * closed,
+        shiverPhase = time * 52 + t * 9,
+        shiver = Math.sin(shiverPhase) * 0.012 * tension * swell * still;
+      at.addScaledVector(thick, shiver);
+      for (let step = 0; step <= AROUND; step += 1) {
+        const id = ring * (AROUND + 1) + step,
+          angle = (step / AROUND) * Math.PI * 2,
+          x = Math.cos(angle) * half,
+          y = Math.sin(angle) * deep,
+          px = at.x + wide.x * x + thick.x * y,
+          py = at.y + wide.y * x + thick.y * y,
+          pz = at.z + wide.z * x + thick.z * y;
+        this.spots.setXYZ(id, px, py, pz);
+      }
+    }
+    this.spots.needsUpdate = true;
+    this.geometry.computeVertexNormals();
     this.material.color.setScalar(shade);
   }
 
@@ -81,6 +151,7 @@ export class Rope {
 
   dispose() {
     this.root.removeFromParent();
+    this.geometry.dispose();
     this.material.dispose();
   }
 }
