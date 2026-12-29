@@ -81,6 +81,7 @@ describe("eventsApi (mock)", () => {
       "full-face",
       "first-out",
       "robo-vac",
+      "star-line",
     ]);
     expect(list.every((e) => e.phase === "live")).toBe(true);
   });
