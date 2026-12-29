@@ -11,6 +11,8 @@ import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
+import type { ShoeShape } from "./bootie";
+import { measureShoe } from "./bootie";
 import { HOME } from "./room";
 
 // 거실 한가운데 서서 양말 한 짝을 쥐고 두리번거리는 내 아바타 — 이 게임의 손은 이 아이의 몸이다.
@@ -218,6 +220,8 @@ const BODY_SCALE = 1.15,
 const RUN_SPEED = 2.2;
 /** 손은 어깨보다 이만큼은 아래에 있다(m) — 이 몸은 팔을 어깨 위로 들면 소매와 손이 깨진다 */
 const BELOW_SHOULDER = 0.06;
+/** 당길 때 몸이 돌아서는 끝(라디안): 옆모습 */
+const PROFILE = 1.5;
 /** 두 주먹이 양말을 쥘 때 서로 벌어진 정도(m) */
 const FIST_GAP = 0.05;
 
@@ -234,6 +238,10 @@ export class Hero {
   /** 양말이 신긴 발(세계)과 그 발이 돌아간 정도 */
   readonly foot = new THREE.Vector3();
   readonly footTurn = new THREE.Quaternion();
+  /** 그 발에 신긴 신발을 잰 것(처음 선 자세에서 한 번) — 덧신는 양말을 이 크기로 뜬다 */
+  shoe: ShoeShape | null = null;
+  /** 선 채로 더 돌려 세운 각(라디안) — 시험 창구가 발을 사방에서 볼 때 쓴다 */
+  turned = 0;
   private readonly pose: Pose = { ...STAND };
   private readonly want: Pose = { ...STAND };
   private act: HeroAct = "idle";
@@ -280,7 +288,9 @@ export class Hero {
     const gapX = toX - x,
       gapZ = toZ - z,
       toward = Math.atan2(gapX, gapZ);
-    this.faceYaw = isOnFoot ? 0 : toward;
+    // 뒤쪽 것을 당길 때도 옆모습까지만 돌아선다 — 뒤통수가 두 주먹과 얼굴을 가리지 않게
+    const profile = THREE.MathUtils.clamp(toward, -PROFILE, PROFILE);
+    this.faceYaw = isOnFoot ? 0 : profile;
     this.pull = 0;
     this.tension = 0;
     this.far.set(toX, 0.5, toZ);
@@ -490,7 +500,8 @@ export class Hero {
       y = hop + trot + Math.max(0, this.bounce) * 0.12,
       z = at.z - Math.cos(this.yaw) * back;
     root.position.set(x, y, z);
-    root.rotation.set(0, this.yaw, 0);
+    const facing = this.yaw + this.turned;
+    root.rotation.set(0, facing, 0);
   }
 
   private apply(rig: Rig) {
@@ -606,8 +617,10 @@ export class Hero {
     bone.getWorldPosition(this.foot);
     bone.getWorldQuaternion(this.turn);
     // 처음(서 있는 자세)의 발을 기준으로 삼는다
+    const isFirst = this.footRest === null;
     this.footRest ??= this.turn.clone().invert().multiply(this.root.quaternion);
     this.footTurn.copy(this.turn).multiply(this.footRest);
+    if (isFirst) this.shoe = measureShoe(rig, bone, this.foot, this.footTurn);
   }
 
   // 두 손은 양말의 것이다 — 들고 있던 것과 보드는 내려놓는다(늦게 끼워질 수 있어 프레임마다)

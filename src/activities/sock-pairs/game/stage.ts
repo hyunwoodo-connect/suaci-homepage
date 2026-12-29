@@ -25,10 +25,11 @@ const TALL: View = {
     eye: new THREE.Vector3(0, 4.25, 6.75),
     aim: new THREE.Vector3(0, 1.1, -0.2),
   },
+  // 눕힌 화면: 물러나서 본다 — 뒷줄(소파·서랍장)에 선 내 머리가 위쪽 알약 아래에 다 들어오고 러그 앞 끝이 화면 바닥에 닿는다
   WIDE: View = {
-    fov: 26,
+    fov: 34,
     eye: new THREE.Vector3(0, 3.6, 6.9),
-    aim: new THREE.Vector3(0, 0.55, 0.2),
+    aim: new THREE.Vector3(0, 0.88, 0.2),
   };
 /** 끝 장면의 두 컷: 서랍이 탁 닫히는 것을 가까이서, 그다음 침대 쪽으로 */
 const CUTS: Record<Cut, View> = {

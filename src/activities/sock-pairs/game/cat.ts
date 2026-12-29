@@ -15,6 +15,9 @@ const LAP_MIDDLE = 0.75,
   LAP_WIDE = 0.98,
   LAP_DEEP = 0.95,
   LAP_TURN = 1.7;
+/** 입은 코끝에서 이만큼 아래·뒤에 있다(m) */
+const MOUTH_BELOW = 0.035,
+  MOUTH_BEHIND = 0.012;
 /** 툭 치는 시간(초) */
 const BAT_SECONDS = 0.45;
 
@@ -32,6 +35,9 @@ export class Cat {
   readonly root = new THREE.Group();
   /** 머리 위(세계) — 헛짚은 수 표시가 여기 뜬다 */
   readonly crown = new THREE.Vector3();
+  /** 입(세계)과 입에 문 것을 다는 자리 — 주둥이 앞 아래. 몸이 돌고 뛰는 대로 따라간다 */
+  readonly mouth = new THREE.Vector3();
+  readonly jaw = new THREE.Group();
   private readonly body = new THREE.Group();
   private readonly height: number;
   private readonly queue: Hop[] = [];
@@ -71,6 +77,11 @@ export class Cat {
     turned.rotation.y = FRONT;
     turned.add(scene);
     this.body.add(turned);
+    const nose = noseOf(turned, this.height);
+    this.jaw.position.copy(nose);
+    this.jaw.position.y -= MOUTH_BELOW;
+    this.jaw.position.z -= MOUTH_BEHIND;
+    this.body.add(this.jaw);
     this.root.add(this.body);
   }
 
@@ -166,6 +177,7 @@ export class Cat {
     this.root.updateMatrixWorld(true);
     this.crown.copy(this.root.position);
     this.crown.y += this.height + 0.08;
+    this.jaw.getWorldPosition(this.mouth);
   }
 
   dispose() {
@@ -266,4 +278,32 @@ export class Cat {
     body.rotation.set(dip, wiggle, 0);
     this.root.rotation.y = this.yaw;
   }
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 코끝(몸 틀): 모델에서 가장 앞으로 나온 점들의 가운데. 앞발이 아니라 얼굴에서 찾도록 몸 높이의 아래 3할은 보지 않는다
+function noseOf(model: THREE.Object3D, height: number): THREE.Vector3 {
+  model.updateMatrixWorld(true);
+  const spots: THREE.Vector3[] = [],
+    at = new THREE.Vector3();
+  let front = -Infinity;
+  model.traverse((part) => {
+    const { geometry } = part as THREE.Mesh;
+    if (!geometry) return;
+    const { position } = geometry.attributes;
+    for (let i = 0; i < position.count; i += 1) {
+      at.fromBufferAttribute(position, i).applyMatrix4(part.matrixWorld);
+      if (at.y < height * 0.3) continue;
+      front = Math.max(front, at.z);
+      const spot = at.clone();
+      spots.push(spot);
+    }
+  });
+  const nose = new THREE.Vector3(),
+    tip = spots.filter((spot) => spot.z > front - 0.02),
+    share = 1 / Math.max(1, tip.length);
+  for (const spot of tip) nose.addScaledVector(spot, share);
+  if (tip.length === 0) nose.y = height * 0.5;
+  return nose;
 }

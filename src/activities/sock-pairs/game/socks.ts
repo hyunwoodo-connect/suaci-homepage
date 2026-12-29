@@ -41,8 +41,6 @@ export class Socks {
   private fliers: Flier[] = [];
   private readonly sockGeometry = buildSock();
   private readonly pairGeometry = new THREE.SphereGeometry(PAIR_RADIUS, 14, 10);
-  private readonly footGeometry = buildBootFoot();
-  private readonly ankleGeometry = buildBootAnkle();
   private readonly materials = new Map<SockKind, THREE.MeshStandardMaterial>();
 
   /** 그 무늬의 재질(양말과 서랍 속 뭉치가 같이 쓴다) */
@@ -69,18 +67,6 @@ export class Socks {
     const mesh = new THREE.Mesh(this.sockGeometry, material);
     mesh.castShadow = true;
     return mesh;
-  }
-
-  /** 신발 위에 덧신은 양말 한 짝(발끝이 +z, 발목이 원점). 재질은 부르는 쪽이 갈아 끼운다 */
-  bootie(): THREE.Group {
-    const blank = this.materialOf("solid"),
-      foot = new THREE.Mesh(this.footGeometry, blank),
-      ankle = new THREE.Mesh(this.ankleGeometry, blank),
-      group = new THREE.Group();
-    foot.castShadow = true;
-    ankle.castShadow = true;
-    group.add(foot, ankle);
-    return group;
   }
 
   /** 켤레 뭉치를 from(내 손)에서 말다가 since 에 to(서랍 칸)로 던진다 */
@@ -134,8 +120,6 @@ export class Socks {
     this.root.removeFromParent();
     this.sockGeometry.dispose();
     this.pairGeometry.dispose();
-    this.footGeometry.dispose();
-    this.ankleGeometry.dispose();
     for (const material of this.materials.values()) {
       material.map?.dispose();
       material.dispose();
@@ -144,21 +128,6 @@ export class Socks {
 }
 
 /* ─── 내부 ─────────────────────────── */
-
-// 덧신은 양말의 발: 운동화를 통째로 덮는 통통한 덩이
-function buildBootFoot(): THREE.BufferGeometry {
-  const geometry = new THREE.SphereGeometry(1, 18, 12);
-  geometry.scale(0.165, 0.17, 0.27);
-  geometry.translate(0, -0.085, 0.08);
-  return geometry;
-}
-
-// 덧신은 양말의 목: 발목을 감싸고 위에서 살짝 벌어진다
-function buildBootAnkle(): THREE.BufferGeometry {
-  const geometry = new THREE.CylinderGeometry(0.1, 0.09, 0.2, 16);
-  geometry.translate(0, 0.08, -0.03);
-  return geometry;
-}
 
 // 통통한 양말: 양말 모양을 두껍게 밀어 올리고 가장자리를 둥글린 뒤 바닥에 눕힌다. 무늬는 위에서 본 그대로 입힌다
 function buildSock(): THREE.BufferGeometry {

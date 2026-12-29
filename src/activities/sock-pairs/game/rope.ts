@@ -16,6 +16,8 @@ const RINGS = 20,
 const HALF_WIDE = 0.1,
   FLAT = 0.42,
   TIP = 0.09;
+/** 덮개 뒤를 지나는 데 쓰는 고리의 수 */
+const LEAD = 4;
 /** 바닥에서 이만큼은 떠 있다(m) */
 const FLOOR = 0.05;
 
@@ -74,10 +76,20 @@ export class Rope {
     this.material.needsUpdate = true;
   }
 
-  /** from(물린 끝)에서 to(내 두 주먹)까지 늘인다. tension: 저쪽의 힘(0..1), isLoose: 풀려서 출렁이는 중인가 */
-  stretch(from: THREE.Vector3, to: THREE.Vector3, tension: number, isLoose: boolean, time: number) {
+  /** from(물린 끝)에서 to(내 두 주먹)까지 늘인다. tension: 저쪽의 힘(0..1), isLoose: 풀려서 출렁이는 중인가.
+   *  via: 물린 끝이 덮개 뒤에 있을 때 거쳐 나오는 자리(덮개의 가장자리 뒤) — 거기까지는 곧게 가서 끝이 덮개 밖으로 보이지 않는다 */
+  stretch(
+    hold: THREE.Vector3,
+    to: THREE.Vector3,
+    tension: number,
+    isLoose: boolean,
+    time: number,
+    via: THREE.Vector3 | null = null,
+  ) {
     const { bend, tip, at, along, wide, thick } = this;
-    const length = from.distanceTo(to);
+    const from = via ?? hold,
+      lead = via ? LEAD : 0,
+      length = from.distanceTo(to);
     this.root.visible = length > SHORTEST;
     if (!this.root.visible) return;
     const still = REDUCED_MOTION ? 0 : 1,
@@ -100,7 +112,9 @@ export class Rope {
       lowest = Math.min(from.y, to.y, low) - sag;
     bend.y = Math.max(bend.y, lowest);
     for (let ring = 0; ring <= RINGS; ring += 1) {
-      const t = ring / RINGS,
+      const whole = ring / RINGS,
+        past = (ring - lead) / (RINGS - lead),
+        t = Math.max(0, past),
         rest = 1 - t,
         fromPart = rest * rest,
         bendPart = 2 * rest * t,
@@ -113,6 +127,12 @@ export class Rope {
       along.subVectors(bend, from).multiplyScalar(rest);
       wide.subVectors(tip, bend).multiplyScalar(t);
       along.add(wide).normalize();
+      if (ring < lead) {
+        // 덮개 뒤: 물린 끝에서 가장자리까지 곧게
+        const hidden = ring / lead;
+        at.lerpVectors(hold, from, hidden);
+        along.subVectors(from, hold).normalize();
+      }
       wide.crossVectors(FACE, along);
       if (wide.lengthSq() < 1e-4) wide.set(1, 0, 0);
       wide.normalize();
@@ -120,7 +140,7 @@ export class Rope {
       const turn = t * Math.PI,
         swell = Math.sin(turn),
         // 물린 끝과 발끝은 둥글게 오므라든다
-        mouthPart = t / 0.07,
+        mouthPart = whole / 0.07,
         toePart = rest / 0.1,
         open = Math.min(1, mouthPart, toePart),
         closed = Math.sqrt(open),

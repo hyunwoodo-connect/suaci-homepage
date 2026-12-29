@@ -8,6 +8,7 @@ import { Sounds } from "@/lib/game-kit/sound";
 
 import type { Props } from "./assets";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
+import { Bootie } from "./bootie";
 import { Cat } from "./cat";
 import {
   CAUGHT_WORD,
@@ -36,6 +37,7 @@ import { HOME, Room } from "./room";
 import type { Hunt, Nook, Place, RoundEvent } from "./round";
 import { Rope } from "./rope";
 import { CAT_LIMIT, JUNK_MS, NOOKS, Round, SLIP_MS } from "./round";
+import { KIND_COLORS } from "./patterns";
 import { ROLL_MS, SOCK_LENGTH, Socks } from "./socks";
 import type { Cut } from "./stage";
 import { Stage } from "./stage";
@@ -82,6 +84,12 @@ const SKIP_FROM_MS = 1600,
 /** 깬 뒤 내가 비켜서는 자리(러그의 왼쪽) — 서랍을 가까이서 볼 때 화면을 가리지 않는다 */
 const ASIDE = { x: -0.95, z: 0.6 } as const;
 const QUARTER_TURN = Math.PI / 2;
+/** 덧신은 양말의 앞코·뒤꿈치 띠: 바탕색을 이만큼 짙게 */
+const TRIM_SHADE = 0.62;
+/** 고양이가 문 양말: 크기, 입 옆으로 늘어진 각(라디안)과 고양이가 보는 쪽에 따라 더 눕는 정도 */
+const BITTEN_SIZE = 0.46,
+  BITTEN_DROOP = -0.75,
+  BITTEN_SWAY = 0.45;
 
 /** 양말 한 짝 어디 갔어 */
 export class Game {
@@ -96,7 +104,9 @@ export class Game {
   /** 내가 든 한 짝 · 방금 꺼낸 것 · 내 발에 신긴 한 짝 · 고양이가 문 한 짝 */
   private readonly held: THREE.Mesh;
   private readonly pulled: THREE.Mesh;
-  private readonly worn: THREE.Group;
+  private readonly worn = new Bootie();
+  /** 고양이 입에 물린 양말의 뭉치 — 문 쪽 끝을 덮는다 */
+  private readonly wad: THREE.Mesh;
   private readonly bitten: THREE.Mesh;
   private hero: Hero | null = null;
   private cat: Cat | null = null;
@@ -153,10 +163,9 @@ export class Game {
     const blank = this.socks.materialOf("solid");
     this.held = this.socks.sock(blank);
     this.pulled = this.socks.sock(blank);
-    this.worn = this.socks.bootie();
     this.bitten = this.socks.sock(blank);
     this.rope = new Rope();
-    const carried = [this.held, this.pulled, this.worn, this.bitten, this.rope.root];
+    const carried = [this.held, this.pulled, this.worn.root, this.bitten, this.rope.root];
     // 손에 든 양말은 늘 넓은 면이 화면을 보고(무늬를 읽어야 한다), 쥔 목을 축으로 화면 안에서 흔들린다
     for (const sock of [this.held, this.pulled, this.bitten]) {
       sock.rotation.order = "ZXY";
@@ -164,7 +173,10 @@ export class Game {
       sock.scale.setScalar(HELD_SIZE);
     }
     // 고양이가 문 것은 입에서 바닥까지 늘어진다 — 얼굴을 덮지 않게 작다
-    this.bitten.scale.setScalar(0.42);
+    this.bitten.scale.setScalar(BITTEN_SIZE);
+    this.wad = this.socks.pairBall("solid");
+    this.wad.scale.set(0.62, 0.5, 0.56);
+    this.wad.visible = false;
     scene.add(this.room.root, this.socks.root, this.dresser.root, this.nooks.root, ...carried);
     const parent = canvas.parentElement ?? document.body;
     this.hud = new Hud(parent, this.sounds.isMuted, {
@@ -172,7 +184,12 @@ export class Game {
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
     this.round = this.newRound();
-    this.hideProbe = exposeProbe(() => this.probe());
+    this.hideProbe = exposeProbe(
+      () => this.probe(),
+      (yaw) => {
+        if (this.hero) this.hero.turned = yaw;
+      },
+    );
     canvas.addEventListener("pointerdown", this.onGrab);
     canvas.addEventListener("pointermove", this.onPull);
     canvas.addEventListener("pointerup", this.onDrop);
@@ -202,6 +219,7 @@ export class Game {
       if (!cat || !bed || !basket) throw new Error("소품을 받지 못했다");
       this.room.furnish(bed, basket);
       this.cat = new Cat(cat);
+      this.cat.jaw.add(this.wad);
       this.hero = new Hero(actor);
       this.stage.scene.add(this.hero.root, this.cat.root);
       this.resize();
@@ -242,8 +260,9 @@ export class Game {
     this.sounds.dispose();
     this.hero?.dispose();
     this.cat?.dispose();
-    for (const sock of [this.held, this.pulled, this.worn, this.bitten]) sock.removeFromParent();
+    for (const sock of [this.held, this.pulled, this.wad, this.bitten]) sock.removeFromParent();
     this.rope.dispose();
+    this.worn.dispose();
     for (const part of [this.nooks, this.dresser, this.socks, this.room]) part.dispose();
     this.stage.dispose();
   }
@@ -300,13 +319,15 @@ export class Game {
   private resize() {
     this.stage.resize();
     const isWide = this.canvas.clientWidth > this.canvas.clientHeight;
-    // 눕힌 화면은 아래가 좁다 — 안내 한 줄을 맨 아래로 내려 앞줄의 쿠션과 고양이를 덮지 않게 한다
     const { tip } = this.hud.frame;
     tip.style.padding = "10px 18px";
     tip.style.fontSize = "15px";
     // 세운 화면은 위쪽 벽이 비어 있다 — 안내를 거기 두어 아래의 발끝과 손 시연을 덮지 않게 한다
-    tip.style.bottom = isWide ? "calc(8px + env(safe-area-inset-bottom))" : "auto";
+    tip.style.bottom = isWide ? "calc(10px + env(safe-area-inset-bottom))" : "auto";
     tip.style.top = isWide ? "auto" : "calc(72px + env(safe-area-inset-top))";
+    // 눕힌 화면의 방은 가운데에 있고 양옆 바닥이 빈다 — 안내를 왼쪽 빈 바닥에 두어 러그 둔덕과 발끝을 덮지 않는다
+    tip.style.left = isWide ? "calc(14px + env(safe-area-inset-left))" : "50%";
+    tip.style.transform = isWide ? "none" : "translateX(-50%)";
     if (this.hero) this.stage.render();
   }
 
@@ -479,16 +500,11 @@ export class Game {
     const { hero, cat } = this;
     if (place === "foot" && hero) {
       // 덧신은 양말의 발끝
-      this.end.set(0, -0.02, 0.2).applyQuaternion(hero.footTurn);
+      this.end.copy(this.worn.toe).applyQuaternion(hero.footTurn);
       return this.end.add(hero.foot);
     }
     if (place === "cat" && this.isBitten && cat) {
-      const yaw = cat.root.rotation.y;
-      this.end.copy(cat.root.position);
-      this.end.x += Math.sin(yaw) * 0.3;
-      this.end.z += Math.cos(yaw) * 0.3;
-      this.end.y += 0.2;
-      return this.end;
+      return this.end.copy(cat.mouth);
     }
     const mouth = this.nooks.mouthOf(place as Nook);
     return this.end.copy(mouth);
@@ -554,6 +570,7 @@ export class Game {
     if (pattern.map) this.hud.setWanted(pattern.map.image as CanvasImageSource);
     if (hunt.isBitten && this.cat) {
       this.bitten.material = pattern;
+      this.wad.material = pattern;
       this.isBitten = true;
       this.cat.hopTo(CAT_SEAT, 0.3, CAT_GLARE);
       const turn = this.chases % CHASE_WORDS.length;
@@ -562,7 +579,11 @@ export class Game {
       this.sounds.play("mew", 1.2);
     }
     if (hunt.home !== "foot") return;
-    for (const part of this.worn.children) (part as THREE.Mesh).material = pattern;
+    // 앞코·뒤꿈치 띠는 무늬색, 무늬가 없는 양말은 바탕을 짙게
+    const [base, mark] = KIND_COLORS[hunt.kind],
+      trim = new THREE.Color(mark);
+    if (mark === base) trim.multiplyScalar(TRIM_SHADE);
+    this.worn.wear(pattern, trim);
     this.isOnFoot = true;
     this.hud.frame.after(LOST_AFTER_MS, () => {
       if (this.round !== round || round.hunt !== hunt || this.hasSeenFoot) return;
@@ -818,7 +839,8 @@ export class Game {
     if (isCatTaut && this.cat && !this.cat.isBusy) this.cat.flinch(grab.tension);
     const time = now / 1000;
     // 양말의 잡힌 끝은 두 주먹 사이에 놓인다(손을 양말에 맞추지 않는다)
-    this.rope.stretch(end, hero.hands, grab.tension, grab.isLoose, time);
+    const via = isNook ? this.nooks.viaOf(grab.place as Nook) : null;
+    this.rope.stretch(end, hero.hands, grab.tension, grab.isLoose, time, via);
   }
 
   // 들고 있는 것들을 제자리에: 내 왼손의 한 짝, 오른손의 꺼낸 것, 내 발의 한 짝, 고양이가 문 한 짝
@@ -831,15 +853,20 @@ export class Game {
     this.hang(this.held, hero.leftFist, swing);
     this.hang(this.pulled, hero.rightFist, -swing);
     // 내 발의 한 짝은 신발 위에 덧신겨 있다 — 다 벗길 때까지 발에 남는다
-    this.worn.visible = this.isOnFoot;
-    this.worn.position.copy(hero.foot);
-    this.worn.quaternion.copy(hero.footTurn);
+    if (this.worn.isLoose && hero.shoe) this.worn.fit(hero.shoe);
+    this.worn.root.visible = this.isOnFoot;
+    this.worn.root.position.copy(hero.foot);
+    this.worn.root.quaternion.copy(hero.footTurn);
+    this.wad.visible = this.isBitten;
     this.bitten.visible = this.isBitten && grab?.place !== "cat";
-    if (!this.bitten.visible) return;
+    const { cat } = this;
+    if (!this.bitten.visible || !cat) return;
+    // 문 양말은 입에서 고양이가 보는 쪽 옆으로 늘어진다 — 목은 입 안의 뭉치에 묻혀 있다
     const flapPhase = now / 90,
-      flap = Math.sin(flapPhase) * 0.18,
-      bite = this.endOf("cat");
-    this.hang(this.bitten, bite, flap);
+      flap = Math.sin(flapPhase) * 0.12,
+      heading = Math.sin(cat.root.rotation.y),
+      droop = BITTEN_DROOP + heading * BITTEN_SWAY + flap;
+    this.hang(this.bitten, cat.mouth, droop);
   }
 
   // 양말을 주먹에 건다: 양말의 목이 주먹 속에 들고 그 아래로 늘어져 흔들린다(주먹이 가는 곳을 양말이 따라간다)
@@ -915,7 +942,7 @@ export class Game {
       toes,
       tug,
       cat: { ...this.pointOf("cat"), isBiting: cat !== null && this.isBitten },
-      foot: { ...this.pointOf("foot"), isSocked: hero !== null && this.worn.visible },
+      foot: { ...this.pointOf("foot"), isSocked: hero !== null && this.worn.root.visible },
     };
   }
 }

@@ -48,6 +48,8 @@ interface Spec {
   long?: number;
   /** 늘어난 양말이 물리는 자리(세계). 없으면 입구 */
   grip?: readonly [number, number, number];
+  /** 물린 끝이 덮개 뒤에 있을 때, 늘어난 양말이 거쳐 나오는 자리(덮개의 가장자리 뒤, 세계) */
+  via?: readonly [number, number, number];
 }
 
 /** 양말의 넓은 면이 보는 쪽: 화면(카메라는 앞 위에 있다) */
@@ -67,14 +69,15 @@ export const CAT_SEAT = new THREE.Vector3(0.84, 0, 1.36);
 /** 숨을 곳들. 고양이 밑은 고양이를 따라다닌다(입구와 설 자리는 고양이 자리에서 잰 것) */
 const SPECS: Record<Nook, Spec> = {
   // 건조대 앞으로 나와 당긴다 — 늘어난 양말이 가로대와 걸린 티셔츠를 지나가지 않는다
-  // 수건 것은 수건 뒤에 걸려 있다(잘린 끝을 수건이 가린다). 당길 때는 수건 아래 가장자리에서 나온다
+  // 수건 것은 수건 뒤에 걸려 있다(잘린 끝을 수건이 가린다). 당길 때도 물린 끝은 수건 천 뒤 안쪽에 있고, 수건 아래 가장자리 뒤를 거쳐 나온다
   towel: {
     mouth: [-1.14, 0.5, -0.46],
     out: [0.1, -1, 0],
     face: FACE,
     stand: [-0.45, 0.4],
     thin: 0.5,
-    grip: [-1.14, 0.4, -0.25],
+    grip: [-1.14, 0.64, -0.44],
+    via: [-1.12, 0.33, -0.4],
   },
   sofa: { mouth: [-0.76, 0.52, -1.7], out: [0.25, 1, 0.3], face: FACE, stand: [0.1, -1.2] },
   basket: {
@@ -104,10 +107,10 @@ const SPECS: Record<Nook, Spec> = {
     thin: 0.6,
     long: 1.3,
   },
-  // 고양이 것은 얼굴 앞이 아니라 앞발 밑에 깔려 있다
+  // 고양이 것은 턱 밑이 아니라 몸 옆으로 삐져나와 있다(턱 밑에 있으면 턱받이로 보인다)
   cat: {
-    mouth: [-0.04, 0.012, 0.06],
-    out: [-0.45, 0, 0.9],
+    mouth: [-0.1, 0.012, -0.06],
+    out: [-1, 0, 0.22],
     face: FLOOR_FACE,
     stand: [-0.95, 0.3],
     size: 0.6,
@@ -138,6 +141,7 @@ interface Peeker {
   plane: THREE.Plane;
   mouth: THREE.Vector3;
   grip: THREE.Vector3;
+  via: THREE.Vector3 | null;
   out: THREE.Vector3;
   base: THREE.Quaternion;
   /** 보이려는 무늬와 지금 무늬, 나온 정도(0..1) */
@@ -211,6 +215,11 @@ export class Nooks {
   /** 그곳의 입구(세계) — 늘어난 양말의 저쪽 끝 */
   mouthOf(nook: Nook): THREE.Vector3 {
     return this.peekers.get(nook)?.grip ?? POT_AT;
+  }
+
+  /** 늘어난 양말이 덮개 뒤에서 거쳐 나오는 자리(세계). 없으면 null */
+  viaOf(nook: Nook): THREE.Vector3 | null {
+    return this.peekers.get(nook)?.via ?? null;
   }
 
   /** 그곳을 누를 자리(세계)를 out 에 담는다 — 나와 있는 발끝의 가운데 */
@@ -336,7 +345,8 @@ export class Nooks {
     const flat = size * (spec.thin ?? 1),
       long = size * (spec.long ?? 1);
     pivot.scale.set(long, flat, size);
-    const grip = spec.grip ? new THREE.Vector3(...spec.grip) : mouth;
+    const grip = spec.grip ? new THREE.Vector3(...spec.grip) : mouth,
+      via = spec.via ? new THREE.Vector3(...spec.via) : null;
     pivot.add(mesh);
     this.root.add(pivot);
     const phase = order * 1.7;
@@ -347,6 +357,7 @@ export class Nooks {
       plane,
       mouth,
       grip,
+      via,
       out,
       base,
       want: null,

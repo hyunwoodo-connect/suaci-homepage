@@ -23,6 +23,7 @@ export interface Probe {
 
 interface DebugWindow {
   __sockPairs?: () => Probe;
+  __sockPairsTurn?: (yaw: number) => void;
 }
 
 /** ?seed=숫자 가 있으면 그 씨앗(개발에서만). 없으면 null */
@@ -34,13 +35,15 @@ export function devSeed(): number | null {
   return n >>> 0;
 }
 
-/** ?probe 가 있으면 시험 창구를 창에 건다(개발에서만). 떼는 함수를 돌려준다 */
-export function exposeProbe(read: () => Probe): () => void {
+/** ?probe 가 있으면 시험 창구를 창에 건다(개발에서만). turn: 아바타를 선 채로 돌려 세운다(발을 사방에서 본다). 떼는 함수를 돌려준다 */
+export function exposeProbe(read: () => Probe, turn: (yaw: number) => void): () => void {
   if (process.env.NODE_ENV === "production") return () => {};
   if (!new URLSearchParams(location.search).has("probe")) return () => {};
   const w = window as unknown as DebugWindow;
   w.__sockPairs = read;
+  w.__sockPairsTurn = turn;
   return () => {
     delete w.__sockPairs;
+    delete w.__sockPairsTurn;
   };
 }
