@@ -5,9 +5,9 @@ import { drawTexture, Solid, toyMaterial } from "@/lib/game-kit/solid";
 import { POT } from "./stage";
 
 // 냄비: 끓는 정도를 냄비만 보고 읽는다.
-// 안쪽 벽의 굵은 초록 띠가 알맞은 높이다 — 물이 띠 안에 있으면 띠가 라임빛으로 켜지고 김이 오른다.
-// 띠 아래로 꺼지면 식는 것이다: 김이 끊기고 물이 파래지고 살얼음 같은 테가 낀다.
-// 띠 위(테두리)에 닿으면 흰 거품 뚜껑이 부풀다가, 둥근 거품 방울들이 줄줄이 벽을 타고 흘러내려 바닥에 고인다
+// 안쪽 벽의 굵은 초록 띠가 알맞은 높이다(위아래 끝에 밝은 선) — 물이 띠 안에 있으면 띠가 라임빛으로 켜지고 김이 오른다.
+// 띠 아래로 꺼지면 식는 것이다: 김이 끊기고 물이 파래지고 살얼음 같은 테가 끼고, 다 식으면 냄비 빛이 죽는다.
+// 띠 위(테두리)에 닿으면 흰 거품 뚜껑이 부풀다가, 굵기와 길이가 제각각인 거품 덩이가 벽을 타고 흘러내려 바닥에 고인다
 
 /** 냄비의 반지름과 높이(m) */
 export const RIM = 0.19;
@@ -28,6 +28,20 @@ const BUBBLES = 46,
   DRIPS = 7,
   BEADS = 9,
   POOLS = 11;
+/** 흘러내리는 거품 줄기마다의 굵기와 길이 몫(0 이면 그 자리는 안 흐른다) — 고른 구슬 줄이 아니라 굵고 가는 덩이 셋이다 */
+const DRIP_GIRTH: readonly number[] = [0, 1.25, 0, 1.9, 0, 0.7, 0],
+  DRIP_LONG: readonly number[] = [0, 0.62, 0, 1, 0, 0.4, 0];
+/** 김 한 가닥의 옆모습(반지름 몫, 높이 몫)과 굵기·키(m): 아래가 통통하고 위로 가늘어진다 */
+const WISP_SHAPE: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [0.7, 0.1],
+  [1, 0.32],
+  [0.72, 0.62],
+  [0.3, 0.88],
+  [0, 1],
+];
+const WISP_WIDE = 0.024,
+  WISP_TALL = 0.1;
 /** 거품이 이만큼 차야 벽을 타고 흐르기 시작한다 — 그 아래에서는 테두리 안에서만 부푼다 */
 const RUN_FROM = 0.62;
 /** 화구의 윗면(냄비 바닥에서 아래로, m) — 불꽃이 여기서 솟고 넘친 거품이 여기 고인다 */
@@ -91,6 +105,23 @@ function wallAt(y: number): number {
   return FLOOR + (RIM - FLOOR) * share - 0.006;
 }
 
+/** 김 한 가닥의 모양과 칠: 빛을 받아 둥글게 읽히는 가는 물방울 꼴(납작한 동그라미로 보이지 않게) */
+export function buildWisp(): THREE.Mesh<THREE.BufferGeometry, Paint> {
+  const outline = WISP_SHAPE.map(([wide, tall]) => {
+      const x = wide * WISP_WIDE,
+        y = tall * WISP_TALL;
+      return new THREE.Vector2(x, y);
+    }),
+    shape = new THREE.LatheGeometry(outline, 12),
+    paint = new THREE.MeshStandardMaterial({
+      color: "#ffffff",
+      roughness: 1,
+      transparent: true,
+      depthWrite: false,
+    });
+  return new THREE.Mesh(shape, paint);
+}
+
 /** 냄비와 그 안 */
 export class Pot {
   readonly root = new THREE.Group();
@@ -104,7 +135,7 @@ export class Pot {
   private readonly noodle: THREE.Mesh;
   private readonly egg: THREE.Mesh;
   private readonly bubbles: THREE.InstancedMesh;
-  private readonly steam: THREE.Mesh<THREE.BufferGeometry, Glow>[] = [];
+  private readonly steam: THREE.Mesh<THREE.BufferGeometry, Paint>[] = [];
   private readonly flames: THREE.Mesh<THREE.BufferGeometry, Glow>[] = [];
   private readonly hearts: THREE.Mesh<THREE.BufferGeometry, Glow>[] = [];
   private readonly white = new THREE.Color("#ffffff");
@@ -113,6 +144,8 @@ export class Pot {
   private readonly cold = new THREE.Color("#4f86e0");
   private readonly band: THREE.Mesh<THREE.BufferGeometry, Glow>;
   private readonly rime: THREE.Mesh<THREE.BufferGeometry, Glow>;
+  private readonly edges: THREE.Mesh;
+  private readonly dead = new THREE.Color("#8fa3bd");
   private readonly dim = new THREE.Color("#2f8f5b");
   private readonly lit = new THREE.Color("#b6f23c");
   private readonly wanted = new THREE.Color();
@@ -151,7 +184,17 @@ export class Pot {
     this.band.position.y = bandY;
     this.rime = new THREE.Mesh(frost, frostPaint);
     this.rime.rotation.x = Math.PI / 2;
-    this.root.add(this.band, this.rime);
+    // 띠의 위아래 끝에 밝은 선: 어디서 어디까지가 알맞은 높이인지 또렷하다
+    const bandEnd = DEEP - BAND_GAP,
+      footWide = wallAt(MARK) - 0.004,
+      topWide = wallAt(bandEnd) - 0.004,
+      linePaint = new THREE.MeshBasicMaterial({ vertexColors: true });
+    this.edges = new Solid()
+      .ring(footWide, 0.0045, "#f4ffd0", { at: [0, MARK, 0], turn: [1.5708, 0, 0] })
+      .ring(topWide, 0.0045, "#f4ffd0", { at: [0, bandEnd, 0], turn: [1.5708, 0, 0] })
+      .mesh(linePaint);
+    this.edges.castShadow = false;
+    this.root.add(this.band, this.rime, this.edges);
     const inner = body.material;
     if (inner instanceof THREE.Material) inner.side = THREE.DoubleSide;
     const water = new THREE.CylinderGeometry(1, 1, 0.012, 32),
@@ -227,6 +270,11 @@ export class Pot {
     this.wanted.copy(glow).lerp(this.white, glint);
     this.band.material.color.lerp(this.wanted, ease);
     this.band.visible = !isServing;
+    this.edges.visible = !isServing;
+    // 다 식으면 냄비 빛이 죽는다(노란 냄비가 잿빛으로)
+    const dying = chill * 0.75;
+    this.wanted.copy(this.white).lerp(this.dead, dying);
+    this.material.color.lerp(this.wanted, ease);
     const icy = THREE.MathUtils.clamp(sunk, 0, 1) * 0.55 + chill * 0.45,
       rimeWide = wide - 0.012;
     this.rime.visible = !isServing && icy > 0.05;
@@ -309,11 +357,12 @@ export class Pot {
     this.suds.instanceMatrix.needsUpdate = true;
   }
 
-  // 거품 줄기 하나: 테두리의 큰 방울에서 시작해 작은 방울들이 이어 내려가고, 맨 앞 방울이 통통하다
+  // 거품 줄기 하나: 방울들이 겹쳐 한 덩이로 흘러내린다. 줄기마다 굵기와 길이가 다르고, 맨 앞이 통통하다
   private drip(index: number, flowing: number, time: number) {
     const turn = 0.2 + (index / (DRIPS - 1)) * 2.74,
       lag = scatter(index, 3) * 0.35,
-      share = 0.3 + scatter(index, 9) * 0.7,
+      girth = DRIP_GIRTH[index] ?? 0,
+      share = DRIP_LONG[index] ?? 0,
       ahead = flowing - lag,
       run = Math.max(0, ahead) / (1 - lag),
       long = run * share * (DEEP - HOB - 0.02),
@@ -331,11 +380,11 @@ export class Pot {
         base = isHead ? 0.031 : taper,
         sprout = run * 4,
         grown = Math.min(1, sprout),
-        radius = run > 0.001 ? base * grown * wobble : 0,
+        radius = run > 0.001 ? base * grown * wobble * girth : 0,
         y = DEEP + 0.004 - long * along,
         height = y / DEEP,
         slant = THREE.MathUtils.clamp(height, 0, 1),
-        out = FLOOR + (RIM - FLOOR) * slant + 0.008,
+        out = FLOOR + (RIM - FLOOR) * slant + 0.004 + radius * 0.2,
         meanderPhase = along * 5 + index * 2.3,
         sideways = Math.sin(meanderPhase) * 0.016 * along,
         x = cos * out - sin * sideways,
@@ -416,12 +465,14 @@ export class Pot {
       const drift = (time * rush + index / PUFFS) % 1,
         swayPhase = time * 2 + index * 2,
         x = Math.sin(swayPhase) * 0.06,
-        y = top + 0.06 + drift * 0.26,
+        y = top + 0.03 + drift * 0.24,
         z = (index % 3) * 0.04 - 0.1,
-        size = 0.5 + drift * 1.1;
+        size = 0.6 + drift * 1.1,
+        tall = size * 1.25;
       cloud.position.set(x, y, z);
-      cloud.scale.setScalar(size);
-      cloud.material.opacity = (1 - drift) * warmth * 0.38;
+      cloud.scale.set(size, tall, size);
+      cloud.rotation.z = Math.cos(swayPhase) * 0.45;
+      cloud.material.opacity = (1 - drift) * warmth * 0.5;
     });
   }
 
@@ -465,14 +516,8 @@ export class Pot {
   }
 
   private buildSteam() {
-    const puff = new THREE.SphereGeometry(0.032, 10, 8);
     for (let index = 0; index < PUFFS; index += 1) {
-      const paint = new THREE.MeshBasicMaterial({
-          color: "#ffffff",
-          transparent: true,
-          depthWrite: false,
-        }),
-        cloud = new THREE.Mesh(puff, paint);
+      const cloud = buildWisp();
       this.steam.push(cloud);
       this.root.add(cloud);
     }

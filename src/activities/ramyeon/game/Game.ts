@@ -36,8 +36,9 @@ const BITE = {
   ease: 2.5,
   eased: 3.3,
 } as const;
-/** 시작 전 시연의 한 바퀴(초)와 그중 불을 맞추는 동안(초) — 나머지는 손을 떼고 쉰다 */
-const DEMO = { lap: 5.4, tend: 3.9 } as const;
+/** 시작 전 시연의 한 바퀴(초)와 그중 불을 맞추는 동안(초) — 나머지는 손을 떼고 쉰다.
+ * 두 바퀴에 한 번은 over 부터 손을 떼지 않고 버텨 넘치는 모습까지 보여 준다 */
+const DEMO = { lap: 5.4, tend: 3.9, over: 2.1 } as const;
 /** 시연의 손: 끓는 높이가 이 아래면 누르고, 이 위면 뗀다(0 = 띠의 아래 끝, 1 = 테두리) */
 const DEMO_PRESS = 0.35,
   DEMO_LET = 0.72;
@@ -297,6 +298,7 @@ export class Game implements RunningGame {
     }
     if (event.type === "cold") {
       this.mess = "cold";
+      this.hero?.flinch();
       this.sounds.play("cold");
       hud.say("다 식었네… 다시", 1200);
     }
@@ -381,13 +383,15 @@ export class Game implements RunningGame {
     });
     const isOff = isServing || this.isSeated,
       flame = isOff ? 0 : hero.fire,
+      // 다 식어 수습하는 동안은 냄비가 식은 빛 그대로다(판의 식음 값은 그때 0 으로 돌아가 있다)
+      chill = this.mess === "cold" ? 1 : round.chill,
       added = addedOf(round);
     this.pot.update({
       dt,
       time: performance.now() / 1000,
       heat: boil.heat,
       foam: boil.foam,
-      chill: round.chill,
+      chill,
       level: boil.level,
       isRight: boil.isRight,
       hasNoodle: added.includes("noodle"),
@@ -419,12 +423,18 @@ export class Game implements RunningGame {
   }
 
   // 시작 전의 시연(판은 아직 안 돈다): 손이 눌렀다 뗐다 하며 물을 띠 안에 붙든다 → 띠가 반짝이고 막대가 찬다 →
-  // 다 차면 손을 떼고 쉰다(물이 띠 아래로 꺼지고 막대가 비워진다). 글 없이 "띠에 맞추면 막대가 찬다"를 보여 준다
+  // 다 차면 손을 떼고 쉰다(물이 띠 아래로 꺼지고 막대가 비워진다). 글 없이 "띠에 맞추면 막대가 찬다"를 보여 준다.
+  // 두 바퀴에 한 번은 손을 떼지 않아 물이 테두리를 넘고 거품이 흘러내린다 — "너무 오래 누르면 넘친다"
   private rehearse(dt: number): Boil {
-    const beat = (performance.now() / 1000) % DEMO.lap,
+    const clock = performance.now() / 1000,
+      beat = clock % DEMO.lap,
+      laps = clock / DEMO.lap,
+      lap = Math.floor(laps),
       isTending = beat < DEMO.tend,
+      isGreedy = lap % 2 === 1 && isTending && beat > DEMO.over,
       before = this.demo * 1.5 - 0.4;
-    if (!isTending || before > DEMO_LET) this.isDemoDown = false;
+    if (isGreedy) this.isDemoDown = true;
+    else if (!isTending || before > DEMO_LET) this.isDemoDown = false;
     else if (before < DEMO_PRESS) this.isDemoDown = true;
     const goal = this.isDemoDown ? 1 : 0,
       step = dt * 1.5,
@@ -436,9 +446,12 @@ export class Game implements RunningGame {
       drained = this.demoFill - dt * 3,
       fill = isRight ? filled : drained;
     this.demoFill = THREE.MathUtils.clamp(fill, 0, 1);
-    const twinkle = isRight ? 0.45 + this.demoFill * 0.55 : 0,
+    // 테두리에 닿으면 거품이 부풀어 흘러내린다(손을 떼지 않은 바퀴에서만 닿는다)
+    const spare = (level - 0.82) / 0.2,
+      foam = THREE.MathUtils.clamp(spare, 0, 1),
+      twinkle = isRight ? 0.45 + this.demoFill * 0.55 : 0,
       heat = 0.3 + this.demo * 0.6;
-    return { heat, foam: 0, level, isRight, twinkle };
+    return { heat, foam, level, isRight, twinkle };
   }
 
   // 보글보글: 뜨거울수록 잦고 높다

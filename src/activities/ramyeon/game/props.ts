@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 
+import { buildWisp } from "./pot";
 import type { Step } from "./rules";
 import { DIAL, PACK, PHONE, POT, SUPPER } from "./stage";
 
@@ -62,7 +63,7 @@ export class Table {
   private readonly supper = new THREE.Group();
   private readonly cushion: THREE.Mesh;
   private readonly strands: THREE.Mesh;
-  private readonly wisps: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private readonly wisps: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
   private isSupper = false;
   private readonly bowlAt = new THREE.Vector3();
   private readonly way = new THREE.Vector3();
@@ -244,14 +245,8 @@ export class Table {
 
   // 그릇에서 오르는 김(저녁상에서만 보인다)
   private buildWisps() {
-    const puff = new THREE.SphereGeometry(0.03, 10, 8);
     for (let index = 0; index < WISPS; index += 1) {
-      const paint = new THREE.MeshBasicMaterial({
-          color: "#ffffff",
-          transparent: true,
-          depthWrite: false,
-        }),
-        wisp = new THREE.Mesh(puff, paint);
+      const wisp = buildWisp();
       wisp.visible = false;
       this.wisps.push(wisp);
       this.root.add(wisp);
@@ -265,14 +260,15 @@ export class Table {
       const drift = (this.time * 0.45 + index / WISPS) % 1,
         swayPhase = this.time * 1.8 + index * 2.1,
         x = this.bowlAt.x + Math.sin(swayPhase) * 0.035 + (index - 2) * 0.018,
-        y = this.bowlAt.y + 0.1 + drift * 0.24,
+        y = this.bowlAt.y + 0.06 + drift * 0.22,
         z = this.bowlAt.z + (index % 2) * 0.03 - 0.03,
         size = 0.55 + drift * 0.9,
         arc = drift * Math.PI;
       wisp.visible = this.isSupper;
       wisp.position.set(x, y, z);
       wisp.scale.setScalar(size);
-      wisp.material.opacity = Math.sin(arc) * 0.42;
+      wisp.rotation.z = Math.cos(swayPhase) * 0.4;
+      wisp.material.opacity = Math.sin(arc) * 0.5;
     });
   }
 
