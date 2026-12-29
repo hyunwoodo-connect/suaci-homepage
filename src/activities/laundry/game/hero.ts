@@ -15,7 +15,7 @@ import { FALL } from "./rules";
 // 탑이 기울면 엉덩이를 반대로 빼고 고개를 기울여 본다. 엎으면 두 팔을 들고 놀랐다가 허리를 숙여 다시 갠다
 
 /** 탑을 받치는 자리(아바타 기준 m — 높이·앞) */
-const HOLD = { y: 0.56, z: 0.31 } as const;
+const HOLD = { y: 0.64, z: 0.32 } as const;
 
 /** 이번 프레임 */
 export interface HeroFrame {
@@ -84,7 +84,7 @@ export class Hero {
       trip = stumble * stumbleSide;
     // 몸통: 탑이 기운 반대로 엉덩이를 빼고, 휘청이면 그쪽으로 쏠린다
     const sway = -tip * 0.16 + trip * 0.22,
-      crouch = stoop > 0 ? -0.3 : -0.06 - zest * 0.05;
+      crouch = stoop > 0 ? -0.06 : -0.06 - zest * 0.05;
     poseBone(rig, "Hips", crouch, sway);
     const waist = sway * 0.5;
     poseBone(rig, "Spine01", 0, waist);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Round, RoundEvent } from "./rules";
-import { begin, FALL, HALL, newRound, RUG, stepRound, TRIPS } from "./rules";
+import { begin, bumpsOf, FALL, HALL, newRound, RUG, stepRound, TRIPS } from "./rules";
 
 const STEP = 1 / 60;
 
@@ -46,18 +46,58 @@ describe("빨래 끝", () => {
     expect(events).toEqual([]);
   });
 
-  it("한 번 밀고 손을 뗀다 → 엎기만 하고 첫 탑의 러그를 못 넘는다", () => {
-    const { round, events } = play((_, time) => (time < 0.2 ? 0.3 : 0), 600);
+  it("첫 탑은 무슨 짓을 해도 엎지 않는다", () => {
+    for (const push of [-1, 0.3, 1]) {
+      const round = newRound();
+      begin(round);
+      const events: RoundEvent[] = [];
+      for (let time = 0; time < 20 && round.trip === 0; time += STEP)
+        events.push(...stepRound(round, STEP, push));
+      expect(events.some((e) => e.type === "spill")).toBe(false);
+    }
+  });
+
+  it("한 번 밀고 손을 뗀다(서 있는다) → 한 걸음도 못 간다", () => {
+    const round = newRound();
+    begin(round);
+    stepRound(round, STEP, 0.3, 0.6);
+    for (let time = 0; time < 300; time += STEP) stepRound(round, STEP, 0, 0);
     expect(round.trip).toBe(0);
-    expect(round.dist).toBeLessThan(RUG);
-    expect(events.some((e) => e.type === "spill")).toBe(true);
+    expect(round.dist).toBeLessThan(0.1);
+  });
+
+  it("살살 지나간다 → 걸리지 않고 비켜 간다, 빨리 지나가면 걸린다", () => {
+    for (const [drive, kind] of [
+      [0.3, "dodge"],
+      [1, "bump"],
+    ] as const) {
+      const round = newRound();
+      begin(round);
+      round.hasPushed = true;
+      round.trip = 1;
+      round.lean = 0;
+      const [bump] = bumpsOf(round);
+      round.dist = bump.at - 0.05;
+      const events: RoundEvent[] = [];
+      for (let time = 0; time < 1 && events.length === 0; time += STEP)
+        events.push(...stepRound(round, STEP, 0, drive).filter((e) => e.type !== "rug"));
+      expect(events[0]?.type).toBe(kind);
+    }
+  });
+
+  it("판마다 좌우가 뒤집혀도 방해물의 수와 종류는 같다", () => {
+    const plain = bumpsOf({ trip: 4, mirror: 1, shift: 0 }),
+      turned = bumpsOf({ trip: 4, mirror: -1, shift: 0.3 });
+    expect(turned.map((b) => b.kind)).toEqual(plain.map((b) => b.kind));
+    expect(turned.map((b) => b.side)).toEqual(plain.map((b) => -b.side));
   });
 
   it("한쪽으로만 민다 → 깨지 못한다", () => {
     for (const side of [-1, 1]) {
       const { round } = play(() => side, 300);
       expect(round.phase).not.toBe("done");
-      expect(round.trip).toBe(0);
+      // 첫 탑은 엎지 않으니 지나가지만, 둘째 탑부터는 못 넘는다
+      expect(round.trip).toBeLessThanOrEqual(1);
     }
   });
 
@@ -96,6 +136,7 @@ describe("빨래 끝", () => {
     const round = newRound();
     begin(round);
     round.hasPushed = true;
+    round.trip = 1;
     round.dist = RUG + 2;
     round.hasRug = true;
     round.lean = FALL;

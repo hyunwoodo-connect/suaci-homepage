@@ -47,8 +47,8 @@ export interface Bump {
   side: -1 | 1;
 }
 
-/** 탑마다 길에 놓인 것(늘 같은 자리 — 기록을 다투므로) */
-export const BUMPS: readonly (readonly Bump[])[] = [
+/** 탑마다 길에 놓인 것. 판마다 좌우가 뒤집히고 자리가 조금 밀린다(수와 종류는 같다 — 기록을 다투므로) */
+const BUMPS: readonly (readonly Bump[])[] = [
   [],
   [{ at: 7.6, kind: "toy", side: -1 }],
   [
@@ -67,6 +67,23 @@ export const BUMPS: readonly (readonly Bump[])[] = [
     { at: 9.4, kind: "cat", side: -1 },
   ],
 ];
+/** 이 걸음보다 느리게 지나가면 걸리지 않는다(살살 넘어간다, m/s) */
+export const TIPTOE = 0.62;
+/** 서 있을 때의 흔들림·기욺(걸을 때를 1로) — 멈추면 탑을 가누기 쉽다 */
+const STILL = { sway: 0.35, tip: 0.6 } as const;
+/** 첫 탑은 이 각을 넘어 기울지 않는다(엎지 않는다, rad) */
+const FIRST_CAP = 0.5;
+/** 이 판에서 지금 탑의 길에 놓인 것(좌우와 자리를 판에 맞춘 것) */
+export function bumpsOf(round: Pick<Round, "trip" | "mirror" | "shift">): Bump[] {
+  const last = BUMPS.length - 1,
+    trip = Math.min(round.trip, last);
+  return BUMPS[trip].map((bump) => {
+    const side = bump.side * round.mirror > 0 ? 1 : -1,
+      at = bump.at + round.shift;
+    return { kind: bump.kind, at, side };
+  });
+}
+
 /** 걸렸을 때 탑이 쏠리는 각(rad) */
 const KICK = { toy: 0.2, cat: 0.17 } as const;
 
@@ -96,6 +113,9 @@ export interface Round {
   hasRug: boolean;
   /** 이 판에서 한 번이라도 밀어 봤는가 — 첫 탑은 밀어 보기 전에는 걷지도 기울지도 않는다 */
   hasPushed: boolean;
+  /** 이 판의 좌우(1 그대로, -1 뒤집힘)와 방해물이 밀린 거리(m) */
+  mirror: number;
+  shift: number;
   /** 신이 난 정도(0..1)와 지금 걸음(m/s) */
   zest: number;
   pace: number;
@@ -104,6 +124,7 @@ export interface Round {
 /** 판에서 일어난 일 */
 export type RoundEvent =
   | { type: "bump"; kind: Bump["kind"]; side: Bump["side"] }
+  | { type: "dodge"; kind: Bump["kind"]; side: Bump["side"] }
   | { type: "rug" }
   | { type: "spill" }
   | { type: "refolded" }
@@ -112,7 +133,7 @@ export type RoundEvent =
   | { type: "clear"; seconds: number };
 
 /** 새 판 */
-export function newRound(): Round {
+export function newRound(mirror = 1, shift = 0): Round {
   return {
     phase: "ready",
     trip: 0,
@@ -126,13 +147,15 @@ export function newRound(): Round {
     tripSpills: 0,
     hasRug: false,
     hasPushed: false,
+    mirror,
+    shift,
     zest: 0,
     pace: 0,
   };
 }
 
 /** 한 걸음 나아간다. push: 손이 미는 쪽과 세기(-1..1, +가 오른쪽) */
-export function stepRound(round: Round, dt: number, push: number): RoundEvent[] {
+export function stepRound(round: Round, dt: number, push: number, drive = 1): RoundEvent[] {
   const events: RoundEvent[] = [];
   if (round.phase === "ready" || round.phase === "done") return events;
   round.time += dt;
@@ -140,7 +163,7 @@ export function stepRound(round: Round, dt: number, push: number): RoundEvent[] 
   // 첫 탑: 손가락을 옮겨 보기 전에는 기운 채 서서 기다린다(첫 10초에 엎지 않게)
   if (round.trip === 0 && !round.hasPushed) return events;
   round.since += dt;
-  if (round.phase === "walk") walk(round, dt, push, events);
+  if (round.phase === "walk") walk(round, dt, push, drive, events);
   else if (round.phase === "spill") refold(round, events);
   else stow(round, events);
   return events;
@@ -164,8 +187,12 @@ export function keepGoing(round: Round) {
 
 /* ─── 내부 ─────────────────────────── */
 
-function walk(round: Round, dt: number, push: number, events: RoundEvent[]) {
+function walk(round: Round, dt: number, push: number, drive: number, events: RoundEvent[]) {
   const { trip } = round;
+  const go = Math.min(1, drive),
+    gas = Math.max(0, go),
+    swayBy = STILL.sway + (1 - STILL.sway) * gas,
+    tipBy = STILL.tip + (1 - STILL.tip) * gas;
   const hand = Math.min(1, push),
     force = Math.max(-1, hand) * PUSH;
   // 저절로 흔들린다: 느린 두 물결을 겹친다(시계에 묶여 있어 같은 손이면 같은 판이 된다)
@@ -174,13 +201,16 @@ function walk(round: Round, dt: number, push: number, events: RoundEvent[]) {
   const slow = Math.sin(slowPhase),
     quick = Math.sin(quickPhase),
     lively = 1 + round.zest * ZEST_SWAY,
-    sway = (slow * 0.65 + quick * 0.35) * SWAY[trip] * lively;
+    sway = (slow * 0.65 + quick * 0.35) * SWAY[trip] * lively * swayBy;
   const calm = Math.max(MERCY_FLOOR, MERCY ** round.tripSpills);
   const isSettling = round.since < SETTLE;
   const eased = TIP[trip] * MERCY ** round.tripSpills,
-    tip = Math.max(TIP[0], eased);
+    tip = Math.max(TIP[0], eased) * tipBy;
   round.spin = isSettling ? 0 : tip * round.lean + sway * calm + force;
   round.lean += round.spin * dt;
+  // 첫 탑은 엎지 않는다 — 기울어도 끝에서 멈춘다
+  const held = Math.min(FIRST_CAP, round.lean);
+  if (trip === 0) round.lean = Math.max(-FIRST_CAP, held);
   const isCalm = Math.abs(round.lean) < CALM && !isSettling,
     gain = isCalm ? ZEST_UP : -ZEST_DOWN,
     zest = round.zest + gain * dt;
@@ -188,13 +218,20 @@ function walk(round: Round, dt: number, push: number, events: RoundEvent[]) {
   round.zest = Math.max(0, capped);
   const tilt = Math.abs(round.lean) / FALL,
     eager = STRIDE + round.zest * RUSH - tilt * tilt * (STRIDE - CREEP);
-  round.pace = Math.max(CREEP, eager);
+  // 걷는 빠르기는 손이 정한다: 위로 밀수록 빨리 가고, 놓으면 선다
+  const stride = Math.max(CREEP, eager);
+  round.pace = stride * gas;
   round.dist += round.pace * dt;
-  const bumps = BUMPS[trip];
+  const bumps = bumpsOf(round);
   while (round.passed < bumps.length && round.dist >= bumps[round.passed].at) {
     const { kind, side } = bumps[round.passed];
-    round.lean -= side * KICK[kind] * calm;
     round.passed += 1;
+    // 살살 지나가면 걸리지 않는다
+    if (round.pace < TIPTOE) {
+      events.push({ type: "dodge", kind, side });
+      continue;
+    }
+    round.lean -= side * KICK[kind] * calm;
     events.push({ type: "bump", kind, side });
   }
   const isSteady = Math.abs(round.lean) < STEADY.lean && Math.abs(round.spin) < STEADY.spin;
@@ -251,5 +288,5 @@ function lift(round: Round, from: number) {
   round.since = 0;
   round.zest = 0;
   round.pace = 0;
-  round.passed = BUMPS[round.trip].filter((bump) => bump.at < from).length;
+  round.passed = bumpsOf(round).filter((bump) => bump.at < from).length;
 }

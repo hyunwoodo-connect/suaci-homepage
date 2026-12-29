@@ -12,6 +12,8 @@ import { CLOSET } from "./stage";
 /** 빨래 한 장의 크기(m)와 가장 높은 탑의 장 수 */
 /** 빨래 바구니의 크기(m) */
 const BASKET = { wide: 0.5, deep: 0.36, tall: 0.13 } as const;
+/** 바구니 속 깔개의 두께(m) */
+const LINER = 0.09;
 const SHEET = { wide: 0.4, thick: 0.06, deep: 0.3 } as const;
 const MOST = 8;
 const COLORS = [
@@ -67,9 +69,13 @@ export class Tower {
       deep = BASKET.deep,
       side = wide / 2,
       front = deep / 2,
-      grip = side + 0.035;
+      grip = side + 0.035,
+      inner = wide - 0.03,
+      innerDeep = deep - 0.03,
+      linerY = LINER / 2;
     return new Solid()
       .box([wide, 0.03, deep], "#e9c08a", { at: [0, -0.015, 0] }, 0.012)
+      .box([inner, LINER, innerDeep], "#fff4e0", { at: [0, linerY, 0] }, 0.02)
       .box([wide, BASKET.tall, 0.03], "#f3d3a4", { at: [0, 0.05, front] }, 0.012)
       .box([wide, BASKET.tall, 0.03], "#f3d3a4", { at: [0, 0.05, -front] }, 0.012)
       .box([0.03, BASKET.tall, deep], "#f3d3a4", { at: [side, 0.05, 0] }, 0.012)
@@ -92,7 +98,9 @@ export class Tower {
   carry(base: THREE.Vector3, lean: number, time: number, alarm: number) {
     this.base.copy(base);
     this.lean = lean;
-    this.basket.position.copy(base);
+    // 탑은 바구니 속 깔개 위에 선다 — 깔개가 바구니 안을 채워 뒤의 옷이 비치지 않는다
+    const floor = base.y - LINER;
+    this.basket.position.set(base.x, floor, base.z);
     this.basket.rotation.z = -lean * 0.12;
     const last = this.count - 1,
       top = Math.max(1, last);
@@ -116,7 +124,7 @@ export class Tower {
     const reach = side * (BASKET.wide / 2 + 0.04),
       tip = Math.sin(this.lean) * 0.03,
       x = this.base.x + Math.cos(this.yaw) * reach,
-      y = this.base.y + 0.1 - side * tip,
+      y = this.base.y + 0.1 - LINER - side * tip,
       z = this.base.z - Math.sin(this.yaw) * reach;
     return out.set(x, y, z);
   }
@@ -164,7 +172,7 @@ export class Tower {
         share = THREE.MathUtils.clamp(turn, 0, 1);
       if (share <= 0) continue;
       const arc = share * Math.PI,
-        hop = Math.sin(arc) * 0.25,
+        hop = Math.sin(arc) * 0.07,
         y = base.y + i * SHEET.thick + SHEET.thick / 2;
       this.spot.set(base.x, y, base.z);
       mesh.position.lerp(this.spot, share);
@@ -213,6 +221,8 @@ interface Thing {
   bump: Bump | null;
   /** 걸린 뒤 지난 시간(초). 아직이면 -1 */
   hit: number;
+  /** 살살 지나가 비킨 것인가(걸려서 튕긴 것이 아니라) */
+  isSoft: boolean;
 }
 
 /** 길에 놓인 것들: 탑마다 다시 놓는다 */
@@ -224,8 +234,8 @@ export class Things {
 
   constructor() {
     for (let i = 0; i < 2; i += 1) {
-      const toy = { root: this.duck(), bump: null, hit: -1 },
-        cat = { root: toyCat(this.material), bump: null, hit: -1 };
+      const toy = { root: this.duck(), bump: null, hit: -1, isSoft: false },
+        cat = { root: toyCat(this.material), bump: null, hit: -1, isSoft: false };
       this.toys.push(toy);
       this.cats.push(cat);
       this.root.add(toy.root, cat.root);
@@ -254,50 +264,56 @@ export class Things {
   }
 
   /** 걸렸다 */
-  hit(bump: Pick<Bump, "kind" | "side">, dist: number) {
+  hit(bump: Pick<Bump, "kind" | "side">, dist: number, isSoft = false) {
     const pool = bump.kind === "toy" ? this.toys : this.cats;
     const thing = pool.find((one) => one.bump && one.hit < 0 && one.bump.at <= dist + 0.01);
-    if (thing) thing.hit = 0;
+    if (!thing) return;
+    thing.hit = 0;
+    thing.isSoft = isSoft;
   }
 
-  /** dist: 아바타가 걸어온 거리 */
-  update(dt: number, dist: number, time: number) {
+  /** 길 위의 것들은 발보다 조금 앞에 있다가, 발이 닿기 전에 옆으로 비킨다 — 다리를 지나가지 않는다 */
+  update(dt: number, time: number) {
     for (const thing of this.toys) {
       const { bump, root } = thing;
       if (!bump) continue;
       if (thing.hit >= 0) thing.hit += dt;
-      // 장난감: 발 앞에 있다가 차이면 옆으로 굴러간다
+      // 장난감: 걸리면 옆으로 굴러가고, 살살 지나가면 발끝에 밀려 조금 비킨다
       const kicked = Math.max(0, thing.hit),
         rolled = kicked * 2.2,
         roll = Math.min(1, rolled),
         arc = roll * Math.PI,
-        hop = Math.sin(arc) * 0.3,
-        x = bump.side * (0.2 + roll * 0.9),
-        z = bump.at + 0.12 + roll * 0.5,
-        yaw = bump.side * 0.6 + roll * 5,
-        tumble = roll * 4 * bump.side;
+        far = thing.isSoft ? 0.3 : 0.9,
+        hop = thing.isSoft ? 0 : Math.sin(arc) * 0.3,
+        x = bump.side * (0.2 + roll * far),
+        z = bump.at + 0.32 + roll * 0.3,
+        spin = thing.isSoft ? 0.6 : 5,
+        yaw = bump.side * 0.6 + roll * spin,
+        tumble = thing.isSoft ? 0 : roll * 4 * bump.side;
       root.position.set(x, hop, z);
       root.rotation.set(0, yaw, tumble);
     }
     for (const thing of this.cats) {
       const { bump, root } = thing;
       if (!bump) continue;
-      // 고양이: 옆에 앉아 있다가 아바타가 가까이 오면 다리 쪽으로 걸어와 비비고 지나간다
-      const coming = (dist - (bump.at - 1.6)) / 1.6,
-        going = (dist - bump.at) / 1.2,
-        near = THREE.MathUtils.clamp(coming, 0, 1),
-        past = THREE.MathUtils.clamp(going, 0, 1),
-        cross = near * 0.62 + past * 1.1,
-        x = bump.side * (0.95 - cross),
-        isWalking = near > 0 && past < 1,
+      if (thing.hit >= 0) thing.hit += dt;
+      // 고양이: 길 가운데 앉아 있다가, 걸리면 펄쩍 뛰어 비키고 살살 오면 어슬렁 비킨다
+      const moved = Math.max(0, thing.hit),
+        pace = thing.isSoft ? 1.6 : 3.2,
+        gone = moved * pace,
+        away = Math.min(1, gone),
+        arc = away * Math.PI,
+        leap = thing.isSoft ? 0 : Math.sin(arc) * 0.28,
         trotPhase = time * 14,
-        trot = Math.sin(trotPhase) * 0.03,
-        step = isWalking ? trot : 0,
-        z = bump.at + 0.1,
-        turned = near * 3,
-        facing = Math.min(1, turned);
-      root.position.set(x, step, z);
-      root.rotation.y = -bump.side * (Math.PI / 2) * facing;
+        isWalking = away > 0 && away < 1,
+        paw = Math.sin(trotPhase),
+        trot = isWalking ? Math.abs(paw) * 0.03 : 0,
+        x = bump.side * (0.12 + away * 0.9),
+        y = leap + trot,
+        z = bump.at + 0.4,
+        quarter = Math.PI / 2;
+      root.position.set(x, y, z);
+      root.rotation.y = bump.side * quarter * away;
     }
   }
 

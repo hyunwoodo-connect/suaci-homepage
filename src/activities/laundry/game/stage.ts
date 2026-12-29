@@ -10,7 +10,7 @@ import { HALL, RUG } from "./rules";
 /** 복도의 반폭(m) */
 export const HALF = 1.3;
 /** 옷장이 선 자리(오른쪽 벽) */
-export const CLOSET = { x: 1.02, z: HALL + 0.15 } as const;
+export const CLOSET = { x: 1.08, z: HALL - 0.55 } as const;
 /** 카메라: 아바타보다 이만큼 앞에서, 이 높이로 */
 const AHEAD = 4.9,
   EYE = 2.3,
@@ -145,14 +145,11 @@ export class Stage {
     const { x, z } = CLOSET;
     solid.box([0.5, 1.9, 1.3], "#d99a6c", { at: [x, 0.95, z] }, 0.04);
     const innerX = x - 0.06,
-      shelfX = x - 0.05,
-      doorX = x - 0.5,
-      doorZ = z - 0.68;
+      shelfX = x - 0.05;
     solid.box([0.42, 1.7, 1.14], "#8a5a3c", { at: [innerX, 0.95, z] }, 0.02);
     for (const y of [0.45, 0.95, 1.45])
       solid.box([0.44, 0.04, 1.14], "#d99a6c", { at: [shelfX, y, z] }, 0.01);
     // 문은 먼 쪽 한 짝만 — 가까운 쪽 문은 카메라와 아바타 사이를 가린다
-    solid.box([0.56, 1.86, 0.05], "#e8b184", { at: [doorX, 0.95, doorZ] }, 0.02);
     const hall = solid.mesh(this.material);
     // 벽이 그림자를 드리우면 복도의 절반이 어두워진다
     hall.castShadow = false;

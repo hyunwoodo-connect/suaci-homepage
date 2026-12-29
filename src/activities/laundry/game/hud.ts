@@ -18,7 +18,7 @@ export class Hud extends TallyHud {
   private readonly knob: HTMLElement;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
-    super(parent, "기우는 반대로 밀어요", STACK_ICON, isMuted, on);
+    super(parent, "기우는 반대로, 위로 밀면 빨리", STACK_ICON, isMuted, on);
     this.track = add(this.frame.root, "div", {
       position: "absolute",
       left: "50%",
@@ -54,11 +54,12 @@ export class Hud extends TallyHud {
     this.setTally(`${nth}/${TRIPS}`);
   }
 
-  /** 손이 미는 정도(-1..1). null 이면 손을 뗐다 */
-  setPush(push: number | null) {
+  /** 손이 미는 정도(-1..1)와 걷는 빠르기(0..1 — 손잡이가 위로 갈수록 빠르다). null 이면 손을 뗐다 */
+  setPush(push: number | null, drive = 0.6) {
     this.track.style.opacity = push === null ? "0" : "0.9";
     if (push === null) return;
-    const offset = push * TRACK;
-    this.knob.style.transform = `translateX(${offset}px)`;
+    const offset = push * TRACK,
+      lift = (0.6 - drive) * 70;
+    this.knob.style.transform = `translate(${offset}px, ${lift}px)`;
   }
 }

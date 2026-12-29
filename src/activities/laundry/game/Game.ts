@@ -12,11 +12,13 @@ import { Hero } from "./hero";
 import { Hud } from "./hud";
 import { Things, Tower } from "./props";
 import type { Round, RoundEvent } from "./rules";
-import { begin, BUMPS, FALL, keepGoing, newRound, PILE, REFOLD, STOW, stepRound } from "./rules";
+import { begin, bumpsOf, FALL, keepGoing, newRound, PILE, REFOLD, STOW, stepRound } from "./rules";
 import { Stage } from "./stage";
 
 // 빨래 끝: 판(rules)을 돌리고, 그 결과를 무대·탑·아바타·표시에 옮긴다
 
+/** 손가락을 가만히 대고 있을 때의 걸음(0..1) — 위로 밀면 1 까지 빨라지고 아래로 당기면 선다 */
+const CRUISE = 0.6;
 /** 한 프레임이 이보다 길면 잘라 계산한다(초) — 탭을 다녀와도 탑이 순식간에 넘어가지 않게 */
 const MAX_STEP = 0.05;
 /** 손가락을 이만큼 옮기면 끝까지 민 것이다(px) */
@@ -42,6 +44,9 @@ export class Game implements RunningGame {
   private anchor: number | null = null;
   private finger: number | null = null;
   private drag = 0;
+  private top: number | null = null;
+  private gas = 0;
+  private keyGas: number | null = null;
   private keys = 0;
   private startedAt: number | null = null;
   private isGoalOn = true;
@@ -138,7 +143,9 @@ export class Game implements RunningGame {
   /* ─── 내부 ─────────────────────────── */
 
   private restart() {
-    this.round = newRound();
+    const mirror = Math.random() < 0.5 ? -1 : 1,
+      shift = Math.random() * 0.9 - 0.45;
+    this.round = newRound(mirror, shift);
     this.startedAt = null;
     this.resetScene();
     this.hud.setTrip(0);
@@ -159,7 +166,15 @@ export class Game implements RunningGame {
   private layTrip() {
     const { trip } = this.round;
     this.tower.setCount(PILE[trip]);
-    this.things.lay(BUMPS[trip]);
+    const bumps = bumpsOf(this.round);
+    this.things.lay(bumps);
+  }
+
+  // 걷는 빠르기(0..1): 손을 떼면 선다
+  private get drive(): number {
+    if (this.keyGas !== null) return this.keyGas;
+    if (this.anchor !== null) return this.gas;
+    return this.keys !== 0 ? CRUISE : 0;
   }
 
   private get push(): number {
@@ -172,7 +187,9 @@ export class Game implements RunningGame {
     if (!isOnTop(this.canvas) || this.finger !== null) return;
     this.finger = e.pointerId;
     this.anchor = e.clientX;
+    this.top = e.clientY;
     this.drag = 0;
+    this.gas = CRUISE;
     this.touch();
   };
 
@@ -180,6 +197,12 @@ export class Game implements RunningGame {
     if (this.anchor === null || e.pointerId !== this.finger) return;
     const moved = (e.clientX - this.anchor) / REACH;
     this.drag = THREE.MathUtils.clamp(moved, -1, 1);
+    // 위로 밀면 빨리 걷고, 아래로 당기면 선다
+    const from = this.top ?? e.clientY,
+      lifted = (from - e.clientY) / REACH,
+      room = lifted > 0 ? 1 - CRUISE : CRUISE,
+      gas = CRUISE + lifted * room;
+    this.gas = THREE.MathUtils.clamp(gas, 0, 1);
     // 끝까지 민 뒤 더 가면 누른 자리가 따라온다 — 되돌릴 때 바로 먹게
     if (Math.abs(moved) > 1) this.anchor = e.clientX - Math.sign(moved) * REACH;
   };
@@ -192,6 +215,14 @@ export class Game implements RunningGame {
   };
 
   private readonly onKey = (e: KeyboardEvent) => {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      if (!isOnTop(this.canvas) || isForButton(e)) return;
+      e.preventDefault();
+      const gas = e.key === "ArrowUp" ? 1 : 0;
+      this.keyGas = e.type === "keyup" ? null : gas;
+      this.touch();
+      return;
+    }
     const side = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
     if (side === 0 || !isOnTop(this.canvas) || isForButton(e)) return;
     e.preventDefault();
@@ -221,7 +252,7 @@ export class Game implements RunningGame {
     while (left > 0) {
       const dt = Math.min(MAX_STEP, left);
       left -= dt;
-      const events = stepRound(this.round, dt, this.push);
+      const events = stepRound(this.round, dt, this.push, this.drive);
       for (const event of events) this.react(event);
     }
     const dt = Math.min(0.1, elapsed);
@@ -236,6 +267,11 @@ export class Game implements RunningGame {
       this.things.hit(event, round.dist);
       const cry = event.kind === "cat" ? "야옹이 비켜!" : "앗, 오리!";
       hud.say(cry, 800);
+    }
+    if (event.type === "dodge") {
+      this.things.hit(event, round.dist, true);
+      const hush = event.kind === "cat" ? "살금살금…" : "오리 조심";
+      hud.say(hush, 700);
     }
     if (event.type === "rug") {
       this.stage.rugGlow.material.opacity = 1;
@@ -292,7 +328,7 @@ export class Game implements RunningGame {
     glow.opacity = Math.max(0, dimmer);
     const isHolding = this.anchor !== null || this.keys !== 0,
       shownPush = isHolding ? this.push : null;
-    hud.setPush(shownPush);
+    hud.setPush(shownPush, this.drive);
     const { phase, since, lean, dist, pace, zest } = round;
     hero.root.position.set(0, 0, dist);
     hero.root.updateMatrixWorld(true);
@@ -324,7 +360,7 @@ export class Game implements RunningGame {
       },
       tower,
     );
-    this.things.update(dt, dist, round.time);
+    this.things.update(dt, round.time);
     const jolt = REDUCED_MOTION ? 0 : this.stumble * this.stumbleSide * 0.05;
     stage.follow(dist, jolt);
     stage.render();
