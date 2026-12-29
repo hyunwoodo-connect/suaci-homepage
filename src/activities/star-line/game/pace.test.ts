@@ -38,6 +38,20 @@ describe("pace", { timeout: 120000 }, () => {
     expect(unseeing - watching).toBeGreaterThan(8);
   });
 
+  it.each([
+    ["아주 빠른 손", 30, QUICK],
+    ["잘하는 손", 30, SKILLED],
+    // 느린 손은 틈을 기다리는 시간이 길어 아직 여섯 판을 진다
+    ["느린 손", 26, PATIENT],
+  ])(
+    "%s: 같은 하늘 32판을 보고도 안 보고도 긋는다 → 보고 긋는 쪽이 %i판 이상에서 더 빠르다",
+    (_, least, hand) => {
+      const skies = Array.from({ length: 32 }, (__, index) => index + 1),
+        wins = skies.filter((seed) => playRound(hand, seed).ms < playRound(blind(hand), seed).ms);
+      expect(wins.length).toBeGreaterThanOrEqual(least);
+    },
+  );
+
   it("아주 빠른 손이 다 보고 긋는다 → 틈을 기다리느라 못 긋는 시간은 한 판에 5초가 안 된다", () => {
     const waited = SEEDS.map((seed) => playRound(QUICK, seed).waitedMs / 1000);
     expect(median(waited)).toBeLessThan(5);

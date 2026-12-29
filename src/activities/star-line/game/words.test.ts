@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { seeded } from "./rng";
-import { cutWord, farewell, namedWord, roundNote, slipWord } from "./words";
+import { cutsNote, cutWord, farewell, namedWord, roundNote, slipWord } from "./words";
 
 describe("words", () => {
   it("namedWord: 한 번에 그렸으면 그렇다고 말한다", () => {
@@ -13,6 +13,11 @@ describe("words", () => {
     expect(farewell(80, 3)).toContain("세 번 놓쳤어");
     expect(farewell(45, 0)).toContain("박사");
     expect(farewell(90, 0)).toContain("한 번도 안 놓쳤어");
+  });
+
+  it("cutsNote: 끊긴 수를 싣는다. 안 끊겼으면 그렇다고", () => {
+    expect(cutsNote(2)).toBe("끊김 2번");
+    expect(cutsNote(0)).toBe("안 끊김");
   });
 
   it("cutWord: 무엇에 끊겼는지 말한다", () => {

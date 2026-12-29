@@ -42,8 +42,8 @@ export interface HeavensFrame {
   fit: Fit;
   /** 긋는 손가락(화면 px). 누르고 있지 않으면 null — 시연 중에는 손 그림의 자리 */
   finger: Point | null;
-  /** finger 가 시연하는 손 그림의 것인가(지팡이의 빛줄기를 그리지 않는다) */
-  isGhost: boolean;
+  /** finger 가 시연하는 손 그림의 것이면 그 손이 선을 끌기 시작한 자리(지팡이의 빛줄기는 그리지 않고, 선은 여기서부터 자란다) */
+  ghostFrom: Point | null;
   /** 지팡이 끝의 별(화면 px). 빛줄기가 여기서 나간다 */
   wand: Point | null;
   /** 끝 장면: 다 그린 별자리들이 하늘 가운데로 내려와 커진다 */
@@ -354,7 +354,8 @@ export class Heavens {
   }
 
   private showLines(frame: HeavensFrame, isLive: boolean) {
-    const { round, now, fit, finger, dt, isGhost, wand } = frame;
+    const { round, now, fit, finger, dt, ghostFrom, wand } = frame,
+      isGhost = ghostFrom !== null;
     const { sky } = round,
       thick = fit.unit * LINE_THICK;
     this.lines.forEach((line, i) => {
@@ -374,16 +375,16 @@ export class Heavens {
     });
     const tip = tipStar(round),
       isAiming = isLive && finger !== null && (round.isHeld || isGhost),
-      isPulling = isAiming && tip !== null,
+      isPulling = isAiming && (tip !== null || isGhost),
       // 시연하는 손 그림에는 지팡이의 빛줄기를 붙이지 않는다 — 누르고 끄는 것만 보인다
       isLit = isAiming && wand !== null && !isGhost;
     this.rubber.visible = isPulling;
     this.beam.visible = isLit;
     this.spot.visible = isLit;
     if (!finger) return;
-    if (isPulling && tip !== null) {
-      const start = starAt(sky, tip, now),
-        from = toScreen(fit, start),
+    if (isPulling) {
+      const start = tip === null ? null : starAt(sky, tip, now),
+        from = ghostFrom ?? (start ? toScreen(fit, start) : finger),
         pull = fit.unit * RUBBER_THICK;
       this.stretch(this.rubber, from, finger, pull, DEPTH.line);
     }

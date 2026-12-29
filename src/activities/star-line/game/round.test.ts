@@ -223,7 +223,7 @@ function cutMidway(round: Round, count: number, now: number): RoundEvent[] {
 }
 
 describe("round: 때를 보고 긋는다", () => {
-  it("지나가는 것이 긋고 있는 선에 닿는다 → 이 별자리의 선이 전부 풀리고 기록에 3초가 붙는다", () => {
+  it("지나가는 것이 긋고 있는 선에 닿는다 → 이 별자리의 선이 전부 풀리고 기록에 5초가 붙는다", () => {
     const { round, now } = roundAt(3);
     const events = cutMidway(round, 3, now);
     expect(events[0]).toMatchObject({

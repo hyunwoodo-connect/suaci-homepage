@@ -27,6 +27,10 @@ const WORD_UP = 0.352,
   WORD_WIDE_TOP = 64,
   WORD_EDGE = 12;
 
+/** 누운 장면의 한 줄: 화면 아래에서 띄우는 높이(세로 화면 · 눕힌 화면, 화면 높이의 비율) — 돗자리 아래 빈 하늘에 앉힌다 */
+const VERDICT_UP = 0.07,
+  VERDICT_UP_WIDE = 0.025;
+
 /** 화면 표시 */
 export class Hud {
   readonly frame: GameFrame;
@@ -36,8 +40,10 @@ export class Hud {
   private readonly word: HTMLElement;
   private readonly hand: HTMLElement;
   private readonly ring: HTMLElement;
+  private readonly verdict: HTMLElement;
   private hush: ReturnType<typeof setTimeout> | null = null;
   private isTipOn = true;
+  private isWide = false;
   private done = "";
   private fade: ReturnType<typeof setTimeout> | null = null;
 
@@ -116,6 +122,53 @@ export class Hud {
       // 가운데를 뚫어 고리로 만든다
       mask: "radial-gradient(circle, transparent 56%, #000 58%)",
     });
+    // 밤하늘 위에 바로 쓰는 글이라 라임 글씨에 남색 그림자를 깐다
+    this.verdict = add(root, "div", {
+      position: "absolute",
+      left: "6vw",
+      right: "6vw",
+      textAlign: "center",
+      color: LIME,
+      textShadow: "0 2px 10px rgba(14, 18, 60, 0.9)",
+      pointerEvents: "none",
+      display: "none",
+    });
+    this.verdict.setAttribute("role", "status");
+  }
+
+  /** 누운 장면의 한 줄을 크게 띄운다: 이번 판을 말하는 줄과 그 아래 기록 */
+  showVerdict(line: string, record: string) {
+    this.verdict.replaceChildren();
+    const big = add(this.verdict, "div", {
+      fontSize: this.isWide ? "22px" : "clamp(22px, 6.6vw, 30px)",
+      fontWeight: "800",
+      letterSpacing: "-0.03em",
+      lineHeight: "1.25",
+      wordBreak: "keep-all",
+      textWrap: "balance",
+    });
+    big.textContent = line;
+    const small = add(this.verdict, "div", {
+      marginTop: this.isWide ? "2px" : "8px",
+      fontSize: "17px",
+      fontWeight: "700",
+      opacity: "0.86",
+      fontVariantNumeric: "tabular-nums",
+    });
+    small.textContent = record;
+    this.verdict.style.display = "block";
+    if (REDUCED_MOTION) return;
+    this.verdict.animate(
+      [
+        { opacity: "0", translate: "0 14px" },
+        { opacity: "1", translate: "0 0" },
+      ],
+      { duration: 360, easing: "cubic-bezier(.2,.9,.3,1)" },
+    );
+  }
+
+  private hideVerdict() {
+    this.verdict.style.display = "none";
   }
 
   /** 그린 별자리의 수. goal 이 null 이면(계속 놀 때) 수만 보인다 */
@@ -163,6 +216,11 @@ export class Hud {
         : { left: `${WORD_EDGE}px`, right: "auto", top: "auto", bottom: `${up}px` };
     style(this.word, spot);
     style(this.frame.tip, { ...spot, transform: "none" });
+    this.isWide = isWide;
+    const rise = isWide ? VERDICT_UP_WIDE : VERDICT_UP,
+      raised = height * rise,
+      lift = Math.round(raised);
+    this.verdict.style.bottom = `${lift}px`;
   }
 
   /** 시작 안내를 보이거나 거둔다 */
@@ -193,13 +251,11 @@ export class Hud {
     this.word.style.opacity = "0";
   }
 
-  /** 긋는 법을 보여 주는 손 모양: at 자리(px)에. isDown 이면 누른 모양. null 이면 거둔다 */
-  showHand(at: Point | null, isDown = false) {
+  /** 긋는 법을 보여 주는 손 모양: at 자리(px)에, 늘 누른 모양으로. null 이면 거둔다 */
+  showHand(at: Point | null) {
     this.hand.style.display = at ? "block" : "none";
     if (!at) return;
-    const scale = isDown ? 0.9 : 1.08,
-      opacity = isDown ? "1" : "0.8";
-    style(this.hand, { transform: `translate(${at.x}px, ${at.y}px) scale(${scale})`, opacity });
+    this.hand.style.transform = `translate(${at.x}px, ${at.y}px) scale(0.9)`;
   }
 
   /** 손을 놓쳐 못 잡는 동안: at 자리(px)에 남은 시간(left: 1 → 0)의 고리. null 이면 거둔다 */
@@ -219,6 +275,7 @@ export class Hud {
     this.frame.clear();
     this.quiet();
     this.hidePenalty();
+    this.hideVerdict();
     this.showHand(null);
     this.showStun(null);
   }

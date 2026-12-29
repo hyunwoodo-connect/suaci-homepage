@@ -41,7 +41,7 @@ export const SWAT_WORD = "앗, 고양이가 별을 쳤어";
 /** 게이지가 다 차서 유성이 나갔을 때 */
 export const DASH_WORD = "유성이다! 한 줄 공짜";
 /** 끊겨서 기록에 붙는 시간(시계 옆에 뜬다) · 같은 별자리에서 여러 번 끊겨 지나가는 것이 느려졌을 때 */
-export const PENALTY_WORD = "+3초",
+export const PENALTY_WORD = "+5초",
   EASE_WORD = "천천히 지나갈게, 다시 해 봐";
 
 /** 엉뚱한 별을 건드렸을 때의 한마디 */
@@ -82,11 +82,16 @@ export function roundNote(cutsBy: Partial<Record<PasserKind, number>>, sparks: n
   return `${PASSER_NAMES[worst]}한테 ${count(worst)}번 끊김 · 반짝 ${sparks}번`;
 }
 
-/** 끝 화면의 한 줄: 이번 판의 사실을 싣는다 — 몇 번 놓쳤나, 한 번도 안 놓쳤으면 기록에 따라 */
+/** 누운 장면과 끝 화면의 한 줄: 이번 판의 사실을 싣는다 — 몇 번 놓쳤나, 한 번도 안 놓쳤으면 기록에 따라 */
 export function farewell(seconds: number, slips: number): string {
-  if (slips > 0) return `${countWord(slips)} 놓쳤어. 그래도 다 떴다, 이제 눕자`;
+  if (slips > 0) return `${countWord(slips)} 놓쳤어. 그래도 여덟 개 다 떴다`;
   if (seconds < 60) return "한 번도 안 놓쳤어. 별자리 박사네";
-  return "한 번도 안 놓쳤어. 이제 눕자";
+  return "한 번도 안 놓쳤어. 천천히 봐도 예쁘네";
+}
+
+/** 누운 장면에서 기록 옆에 붙는 말: 몇 번 끊겼나 */
+export function cutsNote(cuts: number): string {
+  return cuts > 0 ? `끊김 ${cuts}번` : "안 끊김";
 }
 
 /* ─── 내부 ─────────────────────────── */

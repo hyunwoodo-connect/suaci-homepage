@@ -16,6 +16,8 @@ import { SEAT, SEAT_WIDE_SHIFT } from "./roof";
 // 돗자리에 서서 별 지팡이로 하늘을 짚는 내 아바타 — 이 놀이의 주인공이다. 카메라는 옆 앞에서 봐서 온몸과 얼굴이 보인다.
 // 지팡이는 주먹 쥔 손에 들려 있고(자루가 주먹을 지난다), 늘 짚을 별을 가리킨다. 팔은 어깨 아래에서 그쪽으로 나갈 뿐이고
 // 방향은 지팡이가 맞춘다(이 몸은 팔을 머리 위로 들지 못한다). 빛줄기는 지팡이 끝에서 나간다.
+// 지팡이는 매 프레임 한 주먹에 붙어 있다 — 등 뒤의 별은 두 주먹을 배 앞에서 맞대어 다른 손으로 옮겨 쥐고 짚는다(날아서 건너가지 않는다).
+// 자루와 끝의 별은 화면에서 머리를 가로지르지 않는다.
 // 발은 신발 밑창이 돗자리에 닿게 프레임마다 맞춘다 — 무릎을 굽히든 허리를 젖히든 파묻히지도 뜨지도 않는다.
 // 이으면 고개를 까딱, 별자리가 뜨면 폴짝, 놓치면 지팡이를 떨어뜨릴 뻔하며 움찔, 다 그리면 대자로 눕는다
 
@@ -41,11 +43,14 @@ export interface HeroFrame {
   eye: THREE.Vector3;
 }
 
-/** 재 본 값(읽기 창이 쓴다): 밑창과 돗자리 사이(m, 음수면 파묻힘) · 밑창이 기운 정도(m) · 몸을 올린 높이(몸의 단위) */
+/** 재 본 값(읽기 창이 쓴다): 밑창과 돗자리 사이(m, 음수면 파묻힘) · 밑창이 기운 정도(m) · 몸을 올린 높이(몸의 단위) ·
+ * 주먹 가운데와 자루 사이(m, 0 이면 쥐고 있다) · 화면에서 자루와 얼굴 사이(m, 음수면 얼굴을 덮었다) */
 export interface HeroCheck {
   gap: number;
   slant: number;
   raised: number;
+  grip: number;
+  headClear: number;
 }
 
 /** 선 몸의 크기 */
@@ -74,11 +79,20 @@ const REACH_WAIT = 0.74,
   REACH_FAR = 0.08;
 /** 겨누는 팔로 넘어가는 빠르기(1/초) */
 const AIM_RATE = 14;
-/** 지팡이를 다른 손으로 넘기는 선(짚을 방향의 옆 성분 — 등 뒤로 이만큼 넘어가면 넘기고, 앞으로 이만큼 돌아오면 되받는다) · 건너가는 시간(초)과 뜨는 높이(m) */
+/** 지팡이를 다른 손으로 옮겨 쥐는 선(짚을 방향의 옆 성분 — 등 뒤로 이만큼 넘어가면 옮기고, 앞으로 이만큼 돌아오면 되받는다) · 옮겨 쥐는 시간(초) */
 const PASS_AWAY = 0.12,
   PASS_BACK = 0,
-  PASS_SECONDS = 0.16,
-  PASS_HOP = 0.06;
+  PASS_SECONDS = 0.34;
+/** 두 주먹이 만나는 자리: 두 어깨 가운데에서 아래로·앞으로(팔 길이에 대한 몫) — 배 앞 */
+const MEET_DOWN = 0.55,
+  MEET_AHEAD = 0.6;
+/** 지팡이가 비켜 가는 것은 얼굴이다: 머리 가운데에서 앞으로 이만큼(머리 반지름의 몫) 나온 곳을 중심으로, 반지름은 이만큼(몫).
+ * 머리 전체를 비키게 하면 머리가 커서 머리 위쪽의 별을 짚지 못한다 */
+const FACE_AHEAD = 0.4,
+  FACE_SIZE = 0.85;
+/** 자루는 얼굴에서 이만큼(m), 끝의 별은 이만큼(m) 더 떨어져 지난다 */
+const HEAD_MARGIN = 0.02,
+  STAR_ROOM = 0.07;
 
 /** 팔의 뼈 이름: 아래팔 · 손 */
 const ARMS = {
@@ -118,9 +132,9 @@ const HOP_SECONDS = 0.5,
 const REEL_SECONDS = 0.75,
   REEL_SWAY = 0.3,
   REEL_KNEE = 0.3;
-/** 지팡이를 떨어뜨릴 뻔하는 시간(초)과 손에서 뜨는 높이(m) */
+/** 놓쳐서 지팡이가 손안에서 떨리는 시간(초)과 흔들리는 각(라디안) — 손을 떠나지는 않는다 */
 const FUMBLE_SECONDS = 0.5,
-  FUMBLE_HOP = 0.3;
+  FUMBLE_SHAKE = 0.45;
 
 /** 뼈마다의 값: 한 몸짓은 이 표 하나다(오른팔 = 지팡이를 든 팔, off = 왼팔) */
 interface Pose {
@@ -264,10 +278,20 @@ export class Hero {
   /** 화면에서 몸이 보는 쪽(1 = 오른쪽, -1 = 왼쪽)과 선 자리가 옆으로 옮겨 간 거리 */
   private side = -1;
   private shift = 0;
-  /** 지팡이를 든 손, 다른 손으로 건너가는 중(1 → 0)과 떠난 자리 */
+  /** 지팡이를 든 손, 다른 손으로 옮겨 쥐는 중(1 → 0: 앞 절반은 두 주먹이 배 앞으로 모이고, 가운데에서 쥔 손이 바뀌고, 뒤 절반은 새 손이 겨누러 나간다) */
   private holder: ArmSide = "right";
   private passKick = 0;
-  private readonly passFrom = new THREE.Vector3();
+  private readonly meetAt = new THREE.Vector3();
+  private readonly offAt = new THREE.Vector3();
+  /** 얼굴 가운데(머리뼈 기준의 자리·세계의 자리)와 반지름(m) */
+  private readonly headAt = new THREE.Vector3();
+  private readonly head = new THREE.Vector3();
+  private headRadius = 0.2;
+  private readonly eye = new THREE.Vector3().copy(FAR_EYE);
+  private readonly view = new THREE.Vector3();
+  private readonly toHead = new THREE.Vector3();
+  private readonly flat = new THREE.Vector3();
+  private readonly cross = new THREE.Vector3();
 
   constructor(
     private readonly actor: Actor,
@@ -291,7 +315,10 @@ export class Hero {
   face(isWide: boolean) {
     this.side = isWide ? 1 : -1;
     this.holder = this.farSide;
+    this.passKick = 0;
     this.shift = isWide ? SEAT_WIDE_SHIFT : 0;
+    // 손이 바뀌었으면 지팡이를 바로 그 주먹에 옮겨 쥔다(다음 프레임을 기다리면 그사이 빈손이다)
+    this.update({ dt: 0, act: "wait", aim: null, eye: this.eye });
   }
 
   /** 별 하나를 이었다: 고개를 까딱인다 */
@@ -325,6 +352,14 @@ export class Hero {
     const { rig } = this.actor;
     const isAiming = aim !== null && (act === "draw" || act === "wait"),
       target = isAiming ? aim : null;
+    // 옮겨 쥐기: 두 주먹이 배 앞에서 만난 순간(가운데)에 쥔 손이 바뀐다 — 지팡이는 늘 어느 한 주먹에 있다
+    const passed = this.passKick - dt / PASS_SECONDS,
+      isSwapping = this.passKick > 0.5 && passed <= 0.5;
+    this.passKick = Math.max(0, passed);
+    if (isSwapping) {
+      this.holder = this.offSide;
+      this.aimMix = 0;
+    }
     this.choose(act, target);
     const { pose, want } = this,
       rate = act === "sleep" ? 4 : act === "ouch" || act === "clutch" ? 24 : 16;
@@ -339,8 +374,7 @@ export class Hero {
       reeled = this.reelKick - dt / REEL_SECONDS;
     this.hopKick = Math.max(0, hopped);
     this.reelKick = Math.max(0, reeled);
-    const passed = this.passKick - dt / PASS_SECONDS;
-    this.passKick = Math.max(0, passed);
+    this.eye.copy(eye);
     const goal = target ? 1 : 0;
     this.aimMix += (goal - this.aimMix) * ease(AIM_RATE, dt);
     // 누우면 발이 카메라 쪽으로 가게 몸을 돌리고, 돗자리 가운데로 온다
@@ -368,9 +402,10 @@ export class Hero {
       low = Math.min(low, y);
       high = Math.max(high, y);
     }
-    const raised = this.actor.tilt.position.y - BODY_CENTER;
-    if (soles.length === 0) return { gap: 0, slant: 0, raised };
-    return { gap: low - floor, slant: high - low, raised };
+    const raised = this.actor.tilt.position.y - BODY_CENTER,
+      hold = this.holdCheck();
+    if (soles.length === 0) return { gap: 0, slant: 0, raised, ...hold };
+    return { gap: low - floor, slant: high - low, raised, ...hold };
   }
 
   /** 치운다 */
@@ -394,15 +429,15 @@ export class Hero {
     const length = Math.hypot(aim.right, aim.up) || 1,
       ahead = (aim.right / length) * this.side,
       high = aim.up / length,
-      // 등 뒤(몸이 보는 반대쪽)의 별은 팔을 넘기지 않고 몸을 젖혀서 짚는다
+      // 등 뒤(몸이 보는 반대쪽)의 별은 몸을 젖혀서 짚는다
       behind = MIN_AHEAD - Math.min(ahead, MIN_AHEAD),
       lift = Math.max(high, 0);
-    // 등 뒤의 별은 그쪽 손(카메라에 가까운 손)으로 넘겨 짚는다 — 먼 손으로 짚으면 지팡이가 머리를 가로지른다
+    // 등 뒤의 별은 그쪽 손(카메라에 가까운 손)으로 옮겨 쥐고 짚는다 — 먼 손으로 짚으면 지팡이가 머리를 가로지른다
     const { farSide } = this,
-      isFar = this.holder === farSide;
-    const nearSide: ArmSide = farSide === "left" ? "right" : "left";
-    if (isFar && ahead < -PASS_AWAY) this.passTo(nearSide);
-    if (!isFar && ahead > PASS_BACK) this.passTo(farSide);
+      isFar = this.holder === farSide,
+      isFree = this.passKick <= 0;
+    if (isFree && isFar && ahead < -PASS_AWAY) this.passKick = 1;
+    if (isFree && !isFar && ahead > PASS_BACK) this.passKick = 1;
     const isNear = this.holder !== farSide,
       forward = isNear ? MIN_AHEAD : Math.max(ahead, MIN_AHEAD),
       wide = isNear ? behind : 0;
@@ -446,14 +481,6 @@ export class Hero {
     return this.holder === "left" ? 1 : -1;
   }
 
-  // 지팡이를 다른 손으로 넘긴다: 새 손은 몸짓의 자리에서 다시 겨누러 나가고, 지팡이는 있던 자리에서 그 손으로 건너간다
-  private passTo(side: ArmSide) {
-    this.holder = side;
-    this.aimMix = 0;
-    this.passKick = 1;
-    this.passFrom.copy(this.wand.position);
-  }
-
   // 몸을 받았을 때 한 번: 밑창의 점들을 고르고 팔 길이를 잰다
   private learnBody(rig: Rig) {
     for (const name of LEGS) poseBone(rig, name, 0, 0);
@@ -489,6 +516,109 @@ export class Hero {
     this.elbow.setFromMatrixPosition(fore.matrixWorld);
     this.posed.setFromMatrixPosition(hand.matrixWorld);
     this.armLength = this.shoulder.distanceTo(this.elbow) + this.elbow.distanceTo(this.posed);
+    // 얼굴: 머리뼈에서 정수리까지의 가운데에서 몸 앞쪽으로 조금 나온 곳을 중심으로 친다
+    const head = rig.B.Head;
+    if (!head) return;
+    let top = -Infinity;
+    for (const mesh of meshes) {
+      const { count } = mesh.geometry.attributes.position;
+      for (let i = 0; i < count; i++) {
+        const y = this.heightOf({ mesh, i });
+        top = Math.max(top, y);
+      }
+    }
+    this.headAt.setFromMatrixPosition(head.matrixWorld);
+    const half = (top - this.headAt.y) / 2;
+    this.headAt.y += half;
+    rig.tiltG.getWorldQuaternion(this.bodyTurn);
+    const ahead = half * FACE_AHEAD;
+    this.at.set(0, 0, ahead).applyQuaternion(this.bodyTurn);
+    this.headAt.add(this.at);
+    head.worldToLocal(this.headAt);
+    this.headRadius = half * FACE_SIZE + HEAD_MARGIN;
+  }
+
+  // 지금 쥔 것을 다시 잰다: 주먹 가운데에서 자루까지, 화면에서 자루와 머리 사이
+  private holdCheck(): { grip: number; headClear: number } {
+    const { rig } = this.actor,
+      { wand, along, at, posed } = this;
+    if (!rig) return { grip: 0, headClear: 1 };
+    fistCenter(rig, this.mainSide, at);
+    along.copy(UP).applyQuaternion(wand.quaternion);
+    // 자루 위에서 주먹에 가장 가까운 점
+    posed.copy(at).sub(wand.position);
+    const reach = posed.dot(along),
+      on = THREE.MathUtils.clamp(reach, 0, WAND_LENGTH);
+    posed.copy(wand.position).addScaledVector(along, on);
+    const grip = wand.visible ? posed.distanceTo(at) : 0;
+    const head = rig.B.Head;
+    if (!head || !wand.visible) return { grip, headClear: 1 };
+    this.head.copy(this.headAt);
+    head.localToWorld(this.head);
+    const { gap, seen, angle } = this.headAngle(along),
+      shaft = seen * (WAND_LENGTH - GRIP_AT),
+      butt = seen * GRIP_AT,
+      // 화면에서 머리 가운데와 자루(주먹에서 앞뒤로 뻗은 선분) 사이
+      pass = gap * Math.cos(angle),
+      spot = THREE.MathUtils.clamp(pass, -butt, shaft),
+      side = gap * Math.sin(angle),
+      over = pass - spot,
+      miss = Math.hypot(over, side);
+    return { grip, headClear: miss - this.headRadius + HEAD_MARGIN };
+  }
+
+  // 카메라에서 본 화면 위에서: 주먹에서 머리 가운데까지의 거리(m), 자루가 화면에 누운 몫(0..1), 머리 쪽에서 자루까지 돈 각(라디안)
+  private headAngle(along: THREE.Vector3): { gap: number; seen: number; angle: number } {
+    const { view, toHead, flat, cross } = this;
+    view.copy(this.head).sub(this.eye).normalize();
+    toHead.copy(this.head).sub(this.fist);
+    const depth = toHead.dot(view);
+    toHead.addScaledVector(view, -depth);
+    const sink = along.dot(view);
+    flat.copy(along).addScaledVector(view, -sink);
+    cross.crossVectors(toHead, flat);
+    const sine = cross.dot(view),
+      cosine = toHead.dot(flat);
+    return { gap: toHead.length(), seen: flat.length(), angle: Math.atan2(sine, cosine) };
+  }
+
+  // 자루가 화면에서 머리를 가로지르지 않게 한다: 머리의 원에 걸리면 주먹을 축으로 원 바깥(접선)까지만 돌려 세운다.
+  // 두 접선 가운데 늘 위쪽으로 비킨다(아래쪽은 턱 밑으로 가슴을 가로지른다). 걸렸으면 true
+  private dodgeHead(turn: THREE.Quaternion): boolean {
+    const { along } = this;
+    along.copy(UP).applyQuaternion(turn);
+    const { gap, seen, angle } = this.headAngle(along);
+    if (gap < 1e-4 || seen < 0.05) return false;
+    const share = this.headRadius / gap,
+      ratio = Math.min(1, share),
+      half = Math.asin(ratio),
+      room = gap - this.headRadius,
+      wide = Math.abs(angle),
+      isShaftOn = wide < half && room < seen * (WAND_LENGTH - GRIP_AT),
+      isButtOn = wide > Math.PI - half && room < seen * GRIP_AT;
+    // 끝의 별이 얼굴에서 떨어져 있으려면 자루가 얼굴 쪽에서 이만큼은 돌아 있어야 한다(세 변으로 각을 낸다)
+    const tip = seen * (WAND_LENGTH * TIP_ALONG - GRIP_AT),
+      far = this.headRadius + STAR_ROOM,
+      cosine = (gap * gap + tip * tip - far * far) / (2 * gap * tip),
+      capped = THREE.MathUtils.clamp(cosine, -1, 1),
+      forStar = Math.acos(capped),
+      isStarOn = wide < forStar;
+    if (!isShaftOn && !isButtOn && !isStarOn) return false;
+    // 얼굴 쪽 방향을 화면에서 왼쪽으로 돌린 쪽이 위를 보면 그쪽이 위 접선이다 — 자루가 걸렸으면 위로(아래는 턱 밑으로 가슴을 가로지른다),
+    // 별만 닿았으면 있던 쪽으로, 자루 밑동이 걸렸으면 아래로. 주먹이 얼굴 바로 밑이면 두 접선이 좌우로 갈리니 가려던 쪽으로 비킨다
+    this.cross.crossVectors(this.view, this.toHead);
+    const steep = this.cross.y / (this.cross.length() || 1),
+      near = angle < 0 ? -1 : 1,
+      upper = Math.abs(steep) < 0.4 ? near : Math.sign(steep),
+      front = isShaftOn ? upper : near,
+      isFrontOn = isShaftOn || isStarOn,
+      way = isFrontOn ? front : -upper,
+      forShaft = isShaftOn ? half : 0,
+      edge = isFrontOn ? Math.max(forShaft, forStar) : Math.PI - half,
+      delta = edge * way - angle;
+    this.spin.setFromAxisAngle(this.view, delta);
+    turn.premultiply(this.spin);
+    return true;
   }
 
   // 그 점이 지금 자세에서 있는 높이(세계) — 뼈의 자리는 미리 맞춰 둔다
@@ -588,19 +718,35 @@ export class Hero {
     tilt.position.y += short * upright;
   }
 
-  // 겨눌 곳이 있으면 지팡이 든 팔을 그쪽으로 내민다(어깨 아래에서) — 몸짓의 손 자리에서 겨누는 자리로 넘어간다
+  // 겨눌 곳이 있으면 지팡이 든 팔을 그쪽으로 내민다(어깨 아래에서) — 몸짓의 손 자리에서 겨누는 자리로 넘어간다.
+  // 옮겨 쥐는 동안에는 두 손이 배 앞의 한 자리로 모였다가 흩어진다
   private reachOut(rig: Rig) {
-    const { mainSide, aimMix, posed, at } = this,
-      hand = rig.B[ARMS[mainSide][1]];
-    if (!hand || aimMix < 0.01) return;
+    const { mainSide, offSide, aimMix, posed, at, meetAt, offAt } = this,
+      hand = rig.B[ARMS[mainSide][1]],
+      other = rig.B[ARMS[offSide][1]],
+      spread = this.passKick * 2 - 1,
+      near = this.passKick > 0 ? 1 - Math.abs(spread) : 0,
+      meet = near * near * (3 - 2 * near);
+    if (!hand || (aimMix < 0.01 && meet <= 0)) return;
     this.root.updateMatrixWorld(true);
     posed.setFromMatrixPosition(hand.matrixWorld);
+    if (other) offAt.setFromMatrixPosition(other.matrixWorld);
+    shoulderAt(rig, offSide, meetAt);
     shoulderAt(rig, mainSide, this.shoulder);
     rig.tiltG.getWorldQuaternion(this.bodyTurn);
     const long = this.armLength * this.stretch;
     at.copy(this.way).applyQuaternion(this.bodyTurn).multiplyScalar(long).add(this.shoulder);
     posed.lerp(at, aimMix);
+    if (meet > 0) {
+      const down = -MEET_DOWN * this.armLength,
+        ahead = MEET_AHEAD * this.armLength;
+      at.set(0, down, ahead).applyQuaternion(this.bodyTurn);
+      meetAt.add(this.shoulder).multiplyScalar(0.5).add(at);
+      posed.lerp(meetAt, meet);
+      offAt.lerp(meetAt, meet);
+    }
     reachHand(rig, mainSide, posed);
+    if (meet > 0 && other) reachHand(rig, offSide, offAt);
   }
 
   // 지팡이의 자루가 주먹을 지나고, 끝은 겨눈 곳을 가리킨다(주먹을 축으로 돈다). 누우면 내려놓는다
@@ -618,25 +764,24 @@ export class Hero {
     across.crossVectors(along, toEye);
     this.basis.makeBasis(across, along, toEye);
     this.aimed.setFromRotationMatrix(this.basis);
-    // 그으면 까딱, 떨어뜨릴 뻔하면 손에서 떠올라 빙글 돌다가 다시 잡힌다
-    const arc = fumble * Math.PI,
-      hop = Math.sin(arc) * FUMBLE_HOP,
+    // 그으면 까딱, 놓치면 쥔 채로 파르르 떨린다(손을 떠나지 않는다)
+    const arc = fumble * Math.PI * 5,
+      shake = Math.sin(arc) * fumble * FUMBLE_SHAKE,
       swingArc = this.swingKick * Math.PI,
       whip = Math.sin(swingArc) * SWING_WAND * this.side,
-      turn = fumble * fumble * 7 + whip;
+      turn = shake + whip;
     this.spin.setFromAxisAngle(toEye, turn);
     this.aimed.premultiply(this.spin);
+    this.head.copy(this.headAt);
+    this.actor.rig?.B.Head?.localToWorld(this.head);
+    this.dodgeHead(this.aimed);
     const pull = ease(26, dt) || 1,
       grab = fumble > 0 || this.swingKick > 0 ? 1 : pull;
     wand.quaternion.slerp(this.aimed, grab);
+    // 가는 길에 머리가 있으면 돌아가지 않고 갈 방향으로 바로 선다(갈 방향은 이미 머리를 비켜 있다)
+    if (this.dodgeHead(wand.quaternion)) wand.quaternion.copy(this.aimed);
     along.copy(UP).applyQuaternion(wand.quaternion);
     wand.position.copy(fist).addScaledVector(along, -GRIP_AT);
-    wand.position.y += hop;
-    // 다른 손으로 건너가는 중이면 떠난 자리에서 살짝 떠서 온다
-    const passArc = this.passKick * Math.PI,
-      passHop = Math.sin(passArc) * PASS_HOP;
-    wand.position.lerp(this.passFrom, this.passKick);
-    wand.position.y += passHop;
     const reach = WAND_LENGTH * TIP_ALONG;
     this.tip.copy(wand.position).addScaledVector(along, reach);
   }
@@ -648,7 +793,8 @@ export class Hero {
     if (hand) hand.visible = false;
     const grip = act === "sleep" ? 0 : 1;
     gripHand(rig, this.mainSide, grip);
-    gripHand(rig, this.offSide, 0);
+    const offGrip = this.passKick > 0 ? grip : 0;
+    gripHand(rig, this.offSide, offGrip);
   }
 
   private findHand(rig: Rig) {
