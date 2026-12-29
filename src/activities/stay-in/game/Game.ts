@@ -19,8 +19,8 @@ import { Stage } from "./stage";
 /** 한 프레임이 이보다 길면 잘라 계산한다(초) */
 const MAX_STEP = 0.05;
 /** 깬 뒤: 만세를 보여 주는 시간, 끝 화면을 보여 주는 시간(초) */
-/** 끝 장면에서 고양이가 눕는 자리(이불 앞 옆) */
-const NAP = { x: 0.5, z: 0.5 } as const;
+/** 끝 장면에서 고양이가 눕는 자리(이불 자락 바깥) */
+const NAP = { x: 1.02, z: 0.72 } as const;
 const CHEER = 3.4,
   ENDING = 1.5;
 const CLAW_ICON =
