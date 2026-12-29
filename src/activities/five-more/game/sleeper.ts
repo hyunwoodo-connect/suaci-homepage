@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
 import type { Rig } from "@/lib/avatar/rig-body";
+import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
@@ -234,14 +235,12 @@ export class Sleeper {
       swingR = blend(now.armR, 0.35, 0.1);
     const dropL = (blend(now.downL, -0.55, -0.95) + flap) * rig.leftDir,
       dropR = (flap - blend(now.downR, -0.55, -0.95)) * rig.leftDir;
-    poseBone(rig, "LeftArm", swingL, dropL);
-    poseBone(rig, "RightArm", swingR, dropR);
     const elbowL = blend(now.elbowL, 0.5, 0.2),
       elbowR = blend(now.elbowR, 0.5, 0.2);
     const inwardL = -1.25 * cover * rig.leftDir,
       inwardR = -inwardL;
-    poseBone(rig, "LeftForeArm", elbowL, inwardL);
-    poseBone(rig, "RightForeArm", elbowR, inwardR);
+    swingArm(rig, "left", swingL, dropL, 0, elbowL, inwardL);
+    swingArm(rig, "right", swingR, dropR, 0, elbowR, inwardR);
   }
 
   // 다리가 이불 밖에 나온 정도(0..1). 일어나 앉거나 이불을 뒤집어쓰면 도로 들어간다

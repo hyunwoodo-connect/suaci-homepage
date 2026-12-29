@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { ease } from "@/lib/avatar/motion";
 import type { Rig } from "@/lib/avatar/rig-body";
 import { followHand } from "@/lib/avatar/rig-hand";
+import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
@@ -211,10 +212,8 @@ export class Hero {
     const leftSide = (down - leftOpen + wave) * rig.leftDir,
       rightSide = -(down - rightOpen - wave - poke) * rig.leftDir;
     const rightForward = forward + poke;
-    poseBone(rig, "LeftArm", forward, leftSide);
-    poseBone(rig, "RightArm", rightForward, rightSide);
     const elbow = (0.5 - thrown * 0.4) * held * (1 - stare);
-    poseBone(rig, "LeftForeArm", elbow, 0);
-    poseBone(rig, "RightForeArm", elbow, 0);
+    swingArm(rig, "left", forward, leftSide, 0, elbow);
+    swingArm(rig, "right", rightForward, rightSide, 0, elbow);
   }
 }
