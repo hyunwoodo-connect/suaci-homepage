@@ -8,8 +8,10 @@ export const OPENING_WORD = "건조기 다 돌았대. 이거 짝 어디 갔어";
 export const FOUND_WORDS = ["찾았다!", "여기 있었네", "너 왜 거기 있어"] as const;
 /** 처음 버틸 때 한 번 */
 export const HOLD_WORD = "버티네… 풀릴 때 확!";
-/** 헛당겼을 때(저쪽이 막 붙든 참이라 안 뽑힌다) */
-export const LATE_WORD = "아직!";
+/** 헛당겼을 때: 아직 한 번도 안 풀렸는데 당겼다 */
+export const EARLY_WORD = "아직!";
+/** 헛당겼을 때: 풀렸다가 막 다시 붙든 참에 당겼다 */
+export const LATE_WORD = "늦었다!";
 /** 놓쳐서 엉덩방아를 찧었을 때(돌려 가며) */
 export const SLIP_WORDS = ["아야!", "아 놓쳤다", "엉덩이야…"] as const;
 /** 다른 무늬를 꺼냈을 때(돌려 가며) — 같이 딸려 나온 것을 두고 한마디 */

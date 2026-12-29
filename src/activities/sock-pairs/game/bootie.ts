@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import type { Rig } from "@/lib/avatar/rig-body";
 
-// 신발 위에 덧신은 마지막 양말. 신발은 몸 색칠의 일부라 숨길 수 없다 — 그래서 신발을 통째로 감싼다.
+// 신발 위에 덧신은 양말(마지막 한 짝, 그리고 다 찾고 누웠을 때의 두 짝). 신발은 몸 색칠의 일부라 숨길 수 없다 — 그래서 신발을 통째로 감싼다.
 // 차림마다 신발의 크기가 다르므로(운동화·부츠·슬리퍼) 그 몸의 발을 직접 잰다: 발뼈에 붙은 점들을 앞뒤로 조각내 조각마다의 폭과 높이를 재고,
 // 그보다 조금 크게 양말을 뜬다. 앞코는 둥글고 납작하고, 발등은 낮고, 발목으로 올라가 골지 목이 된다(L 자). 앞코와 뒤꿈치에는 색 띠가 있다
 
@@ -25,8 +25,9 @@ export interface ShoeShape {
   ankleTop: number;
 }
 
-/** 발뼈에 이만큼 넘게 붙은 점을 발(신발)로 본다 */
-const FOOT_WEIGHT = 0.25;
+/** 발뼈에 이만큼 넘게 붙은 점을 발(신발)로, 정강이뼈에 이만큼 넘게 붙은 점을 다리로 본다 */
+const FOOT_WEIGHT = 0.25,
+  SHIN_WEIGHT = 0.5;
 /** 앞뒤로 나누는 조각의 수 */
 const SLICES = 12;
 /** 신발보다 이만큼 크게 뜬다(m): 옆과 위 · 앞뒤 끝 · 바닥 */
@@ -45,10 +46,10 @@ const CUFF_HIGH = 0.075,
   CUFF_DEEP = 0.07,
   CUFF_RIBS = 12,
   RIB_DEEP = 0.018;
-/** 골지 목의 옆모습: 신발 목에서 잰 높이(m)와 반지름의 비, 골이 지는 정도 — 아래는 발 쪽 통에 묻히고, 위 끝은 다리 쪽으로 둥글게 말려 닫힌다 */
+/** 골지 목의 옆모습: 신발 목에서 잰 높이(m)와 반지름의 비, 골이 지는 정도 — 아래는 골 없이 발 쪽 통에 묻히고(통과 만나는 금이 매끈하다), 위 끝은 다리 쪽으로 둥글게 말려 닫힌다 */
 const CUFF_ROWS: readonly (readonly [number, number, number])[] = [
-  [-CUFF_DEEP, 1, 1],
-  [0, 1, 1],
+  [-CUFF_DEEP, 1, 0],
+  [CUFF_HIGH * 0.3, 1, 0],
   [CUFF_HIGH * 0.5, 0.97, 1],
   [CUFF_HIGH * 0.86, 0.94, 1],
   [CUFF_HIGH, 0.9, 0.6],
@@ -68,7 +69,9 @@ export function measureShoe(
   origin: THREE.Vector3,
   turn: THREE.Quaternion,
 ): ShoeShape | null {
-  const points = footPoints(rig, bone, origin, turn);
+  const family = new Set<THREE.Object3D>();
+  bone.traverse((each) => family.add(each));
+  const points = bonePoints(rig, family, FOOT_WEIGHT, origin, turn);
   if (points.length < 12) return null;
   let back = Infinity,
     front = -Infinity,
@@ -93,8 +96,20 @@ export function measureShoe(
   gaps.sort((a, b) => a - b);
   const share = gaps.length * 0.7,
     most = Math.floor(share),
-    ankleWide = gaps[most] ?? 0.06;
-  return { back, front, slices, ankleX, ankleZ, ankleWide, ankleTop: high };
+    ankleWide = gaps[most] ?? 0.06,
+    shape = { back, front, slices, ankleX, ankleZ, ankleWide, ankleTop: high };
+  // 골지 목은 신발 목이 아니라 그 위의 다리에 두른다 — 다리가 목 구멍 한가운데로 들어간다
+  const shin = new Set<THREE.Object3D>();
+  if (bone.parent) shin.add(bone.parent);
+  const calf = bonePoints(rig, shin, SHIN_WEIGHT, origin, turn),
+    ring = calf.filter((point) => point.y > high - 0.01 && point.y < high + CUFF_HIGH);
+  if (ring.length < 6) return shape;
+  const box = new THREE.Box3().setFromPoints(ring),
+    middleX = (box.min.x + box.max.x) / 2,
+    middleZ = (box.min.z + box.max.z) / 2,
+    reaches = ring.map((point) => Math.hypot(point.x - middleX, point.z - middleZ)),
+    widest = Math.max(...reaches);
+  return { ...shape, ankleX: middleX, ankleZ: middleZ, ankleWide: widest };
 }
 
 /** 덧신은 양말 한 짝 */
@@ -165,15 +180,14 @@ export class Bootie {
 
 /* ─── 내부 ─────────────────────────── */
 
-// 발뼈(와 그 아래 발끝뼈)에 붙은 몸의 점들을 발 틀로 옮겨 모은다
-function footPoints(
+// 그 뼈들(family)에 least 넘게 붙은 몸의 점들을 발 틀로 옮겨 모은다
+function bonePoints(
   rig: Rig,
-  bone: THREE.Bone,
+  family: Set<THREE.Object3D>,
+  least: number,
   origin: THREE.Vector3,
   turn: THREE.Quaternion,
 ): THREE.Vector3[] {
-  const family = new Set<THREE.Object3D>();
-  bone.traverse((each) => family.add(each));
   const back = turn.clone().invert(),
     points: THREE.Vector3[] = [],
     at = new THREE.Vector3();
@@ -189,7 +203,7 @@ function footPoints(
         const index = bones[i * 4 + slot];
         if (isFoot[index]) weight += weights[i * 4 + slot];
       }
-      if (weight < FOOT_WEIGHT) continue;
+      if (weight < least) continue;
       mesh.getVertexPosition(i, at).applyMatrix4(mesh.matrixWorld);
       at.sub(origin).applyQuaternion(back);
       const point = at.clone();

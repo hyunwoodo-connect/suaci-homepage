@@ -54,6 +54,9 @@ export class Rope {
   private readonly thick = new THREE.Vector3();
   /** 헛당겨 팅 튕긴 때(초). 튕긴 적이 없으면 아주 옛날(무한대는 쓰지 않는다 — 셈이 NaN 이 된다) */
   private twangedAt = -60;
+  /** 굵기의 비(1 = 그대로)와 가운데가 휘어 나가는 쪽(세계, m) */
+  private slim = 1;
+  private readonly bow = new THREE.Vector3();
 
   constructor() {
     this.material.envMapIntensity = 0.35;
@@ -95,6 +98,13 @@ export class Rope {
   wear(pattern: THREE.MeshStandardMaterial) {
     this.material.map = pattern.map;
     this.material.needsUpdate = true;
+  }
+
+  /** 굵기의 비(1 = 그대로)와 가운데가 휘어 나가는 쪽(세계, m. 없으면 곧게)을 정한다 — 내 발에서 당기는 것은 가늘고, 다리에서 떨어져 앞 바깥으로 휘어 올라간다 */
+  shape(slim: number, bow: THREE.Vector3 | null) {
+    this.slim = slim;
+    if (bow) this.bow.copy(bow);
+    else this.bow.set(0, 0, 0);
   }
 
   /** 헛당겼다: 양말이 팅 하고 튕긴다. time: 지금(초) */
@@ -146,6 +156,8 @@ export class Rope {
       farSag = far.y - drop * 1.2;
     near.y = Math.max(nearSag, lowest);
     far.y = Math.max(farSag, farLowest);
+    near.add(this.bow);
+    far.addScaledVector(this.bow, 0.7);
     for (let ring = 0; ring <= RINGS; ring += 1) {
       const past = (ring - lead) / (RINGS - lead),
         t = Math.max(0, past),
@@ -216,7 +228,7 @@ export class Rope {
       shut = 1 - open,
       roundness = 1 - shut * shut,
       closed = Math.sqrt(roundness),
-      half = HALF_WIDE * (1 - narrow * swell) * closed,
+      half = HALF_WIDE * this.slim * (1 - narrow * swell) * closed,
       deep = half * FLAT * puff + 0.012 * closed,
       shiverPhase = time * 52 + t * 9,
       shiver = Math.sin(shiverPhase) * 0.012 * look.shiver * swell,

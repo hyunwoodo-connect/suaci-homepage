@@ -21,9 +21,16 @@ export interface Probe {
   foot: { x: number; y: number; isSocked: boolean };
 }
 
+/** 내 몸이 차지한 상자 둘(세계, [작은 x·y·z, 큰 x·y·z]): 무릎 아래(low)와 머리 아래(all) */
+export interface BodyBoxes {
+  low: number[];
+  all: number[];
+}
+
 interface DebugWindow {
   __sockPairs?: () => Probe;
   __sockPairsTurn?: (yaw: number) => void;
+  __sockPairsBody?: () => BodyBoxes | null;
 }
 
 /** ?seed=숫자 가 있으면 그 씨앗(개발에서만). 없으면 null */
@@ -35,15 +42,21 @@ export function devSeed(): number | null {
   return n >>> 0;
 }
 
-/** ?probe 가 있으면 시험 창구를 창에 건다(개발에서만). turn: 아바타를 선 채로 돌려 세운다(발을 사방에서 본다). 떼는 함수를 돌려준다 */
-export function exposeProbe(read: () => Probe, turn: (yaw: number) => void): () => void {
+/** ?probe 가 있으면 시험 창구를 창에 건다(개발에서만). turn: 아바타를 선 채로 돌려 세운다(발을 사방에서 본다). body: 내 몸이 차지한 상자를 잰다. 떼는 함수를 돌려준다 */
+export function exposeProbe(
+  read: () => Probe,
+  turn: (yaw: number) => void,
+  body: () => BodyBoxes | null,
+): () => void {
   if (process.env.NODE_ENV === "production") return () => {};
   if (!new URLSearchParams(location.search).has("probe")) return () => {};
   const w = window as unknown as DebugWindow;
   w.__sockPairs = read;
   w.__sockPairsTurn = turn;
+  w.__sockPairsBody = body;
   return () => {
     delete w.__sockPairs;
     delete w.__sockPairsTurn;
+    delete w.__sockPairsBody;
   };
 }

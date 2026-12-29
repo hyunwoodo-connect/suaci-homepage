@@ -15,6 +15,7 @@ import {
   CHASE_WORDS,
   ENDING_NOTE,
   FOOT_WORD,
+  EARLY_WORD,
   FOUND_WORDS,
   HOLD_WORD,
   LATE_WORD,
@@ -26,7 +27,7 @@ import {
   SWIPE_WORD,
   tallyLine,
 } from "./copy";
-import type { Probe } from "./debug";
+import type { BodyBoxes, Probe } from "./debug";
 import { devSeed, exposeProbe } from "./debug";
 import { CHEST_FOOT, Dresser } from "./dresser";
 import { Hero } from "./hero";
@@ -46,7 +47,7 @@ import { easedBeat, isSlack, startTug, stepTug, tensionAt, YANK_LINE } from "./t
 
 // 게임의 진행: 받기 → 한 짝을 들고 선다 → 같은 무늬의 발끝을 잡아 당기면 그 옆으로 뛰어가 두 손으로 줄다리기를 한다(처음 뽑을 때 시계 시작)
 // → 저쪽이 힘을 줄 때 당기면 놓쳐 엉덩방아, 풀릴 때 확 당기면 쑥 뽑힌다 → 말아서 서랍으로. 다른 무늬면 엉뚱한 것이 딸려 나온다
-// → 고양이가 문 한 짝은 고양이째 끌어오고, 마지막 한 짝은 내 발(신발 위에 덧신었다)에서 깡충거리며 벗긴다 → 열두 켤레를 넣으면 서랍이 닫히고 켤레를 쥐고 폴짝 뛴다.
+// → 고양이가 문 한 짝은 고양이째 끌어오고, 마지막 한 짝은 내 발(신발 위에 덧신었다)에서 깡충거리며 벗긴다 → 열두 켤레를 넣으면 서랍이 닫히고, 짝 맞는 양말을 두 발에 신고 러그에 벌렁 눕는다.
 // 판정은 round·tug, 그리기는 room·nooks·socks·rope·dresser·cat·hero·stage, 글자는 hud 가 한다. 여기서는 일이 일어난 순서대로 그들을 부른다
 
 /** 주먹에 건 양말의 크기(양말 모델에 대한 배율) — 얼굴과 몸을 덮지 않을 만큼 */
@@ -71,7 +72,7 @@ const PAW_MS = 320;
 const LOST_AFTER_MS = 2200;
 /** 시작 시연(손이 발끝을 톡)의 한 바퀴(ms) */
 const DEMO_MS = 1500;
-/** 끝 장면(깬 뒤 ms): 서랍을 가까이서 본다 → 마지막 뭉치가 들어가면 탁 닫힌다 → 켤레를 쥐고 폴짝 뛴다 → 고양이가 옆으로 → 끝 화면 → 랜덤박스 */
+/** 끝 장면(깬 뒤 ms): 서랍을 가까이서 본다 → 마지막 뭉치가 들어가면 탁 닫힌다 → 짝 맞는 양말을 신고 러그에 눕는다 → 고양이가 옆으로 → 끝 화면 → 랜덤박스 */
 const CHEST_CUT_AT_MS = 1150,
   SHUT_AT_MS = 2250,
   REST_AT_MS = 2900,
@@ -81,9 +82,22 @@ const CHEST_CUT_AT_MS = 1150,
 /** 끝 장면을 눌러 넘길 수 있게 되는 때(깬 뒤 ms) — 마지막 발을 누르던 손이 그대로 넘기지 않게 */
 const SKIP_FROM_MS = 1600,
   FINISH_AFTER_SKIP_MS = 1200;
-/** 깬 뒤 내가 비켜서는 자리(러그의 왼쪽) — 서랍을 가까이서 볼 때 화면을 가리지 않는다 */
-const ASIDE = { x: -0.95, z: 0.6 } as const;
+/** 깬 뒤 내가 비켜서는 자리(러그의 왼쪽, 건조대와 빨래 바구니 사이) — 서랍을 가까이서 볼 때 화면을 가리지 않는다 */
+const ASIDE = { x: -0.95, z: 0.3 } as const;
+/** 다 찾고 눕는 자리(러그 한가운데 — 머리가 왼쪽, 발이 오른쪽)와 고양이가 와서 붙는 자리(내 배 앞), 고양이가 보는 쪽 */
+const LIE_AT = { x: 0.05, z: 0.35 } as const,
+  CUDDLE_AT = new THREE.Vector3(0.2, 0, 1.2),
+  CUDDLE_FACE = -1.2;
+/** 풀렸다가 다시 붙든 지 이 안에 당기면 늦은 것이다(ms) */
+const LATE_WITHIN_MS = 350;
 const QUARTER_TURN = Math.PI / 2;
+/** 내 발에서 당기는 양말: 굵기의 비 · 가운데가 휘어 나가는 쪽(바깥·앞, m) · 덧신 앞코에서 떨어져 시작하는 거리(m) — 다리·덧신·치마에 닿지 않는다 */
+const FOOT_SLIM = 0.55,
+  FOOT_BOW = new THREE.Vector3(0.16, 0, 0.12),
+  TOE_CLEAR = 0.035;
+/** 시험 창구가 무릎 아래·머리 아래로 보는 높이(m) */
+const KNEE_HIGH = 0.45,
+  CHIN_HIGH = 1.05;
 /** 고양이가 문 양말: 크기, 입 옆으로 늘어진 각(라디안)과 고양이가 보는 쪽에 따라 더 눕는 정도 */
 const BITTEN_LOW = 0.02,
   BITTEN_SIZE = 0.46,
@@ -104,6 +118,8 @@ export class Game {
   private readonly held: THREE.Mesh;
   private readonly pulled: THREE.Mesh;
   private readonly worn = new Bootie();
+  /** 다 찾고 누웠을 때 다른 발에 신는 짝 */
+  private readonly wornMate = new Bootie();
   /** 고양이 입에 물린 양말의 뭉치 — 문 쪽 끝을 덮는다 */
   private readonly wad: THREE.Mesh;
   private readonly bitten: THREE.Mesh;
@@ -124,6 +140,8 @@ export class Game {
   /** 진짜 짝이 지금 내 발에 신겨 있나 · 고양이 입에 물려 있나 */
   private isOnFoot = false;
   private isBitten = false;
+  /** 다 찾고 두 발에 짝 맞는 양말을 신고 누웠나 */
+  private isResting = false;
   /** 한 짝을 왼손에 들고 있나(찾아서 말기 전까지) */
   private isHolding = false;
   /** 손가락이 잡고 있는 곳과 잡은 자리(px), 끄는 정도, 줄다리기(가짜는 null), 저쪽이 주는 힘과 풀렸나, 끌기는 했나 */
@@ -135,6 +153,8 @@ export class Game {
     tug: Tug | null;
     tension: number;
     isLoose: boolean;
+    /** 풀렸다가 다시 붙든 때(ms). 아직 한 번도 안 풀렸으면 null */
+    shutAt: number | null;
     hasMoved: boolean;
   } | null = null;
   /** 놓았다 다시 잡을 때 이어 갈 것: 그 짝에서 당겨 낸 수 */
@@ -143,6 +163,8 @@ export class Game {
   private fallen: { hunt: Hunt; count: number } | null = null;
   /** 엉덩방아의 수(말을 돌려 가며), 처음 버티는 것을 봤나, 내 발의 한 짝을 잡아 봤나 */
   private slips = 0;
+  /** 이 판에서 아깝게 늦은 수 — 쌓이면 느슨한 틈이 길어진다 */
+  private nears = 0;
   private hasSeenHold = false;
   private hasSeenFoot = false;
   private readonly rope: Rope;
@@ -164,7 +186,8 @@ export class Game {
     this.pulled = this.socks.sock(blank);
     this.bitten = this.socks.sock(blank);
     this.rope = new Rope();
-    const carried = [this.held, this.pulled, this.worn.root, this.bitten, this.rope.root];
+    const booties = [this.worn.root, this.wornMate.root],
+      carried = [this.held, this.pulled, ...booties, this.bitten, this.rope.root];
     // 손에 든 양말은 늘 넓은 면이 화면을 보고(무늬를 읽어야 한다), 쥔 목을 축으로 화면 안에서 흔들린다
     for (const sock of [this.held, this.pulled, this.bitten]) {
       sock.rotation.order = "ZXY";
@@ -188,6 +211,7 @@ export class Game {
       (yaw) => {
         if (this.hero) this.hero.turned = yaw;
       },
+      () => this.bodyBoxes(),
     );
     canvas.addEventListener("pointerdown", this.onGrab);
     canvas.addEventListener("pointermove", this.onPull);
@@ -262,6 +286,7 @@ export class Game {
     for (const sock of [this.held, this.pulled, this.wad, this.bitten]) sock.removeFromParent();
     this.rope.dispose();
     this.worn.dispose();
+    this.wornMate.dispose();
     for (const part of [this.nooks, this.dresser, this.socks, this.room]) part.dispose();
     this.stage.dispose();
   }
@@ -287,11 +312,13 @@ export class Game {
     this.streak = 0;
     this.isOnFoot = false;
     this.isBitten = false;
+    this.isResting = false;
     this.isHolding = false;
     this.grab = null;
     this.kept = null;
     this.fallen = null;
     this.slips = 0;
+    this.nears = 0;
     this.hasSeenHold = false;
     this.hasSeenFoot = false;
     this.rope.hide();
@@ -352,9 +379,23 @@ export class Game {
     // 놓았다 다시 잡아도 당겨 낸 만큼은 남는다(힘겨루기는 처음부터)
     const stage = this.kept?.hunt === hunt ? this.kept.stage : 0,
       tug = isReal ? { ...startTug(), stage } : null;
-    this.grab = { place, x, y, pull: 0, tug, tension: 0, isLoose: false, hasMoved: false };
-    const pattern = this.socks.materialOf(kind);
+    this.grab = {
+      place,
+      x,
+      y,
+      pull: 0,
+      tug,
+      tension: 0,
+      isLoose: false,
+      shutAt: null,
+      hasMoved: false,
+    };
+    const pattern = this.socks.materialOf(kind),
+      isFoot = place === "foot",
+      slim = isFoot ? FOOT_SLIM : 1,
+      bow = isFoot ? FOOT_BOW : null;
     this.rope.wear(pattern);
+    this.rope.shape(slim, bow);
     const stand = this.standOf(place),
       end = this.endOf(place);
     hero.grab(stand.x, stand.z, end.x, end.z, place === "foot");
@@ -405,19 +446,27 @@ export class Game {
       return;
     }
     const slips = this.fallen?.hunt === hunt ? this.fallen.count : 0,
-      beat = easedBeat(hunt.beat, slips),
+      beat = easedBeat(hunt.beat, slips, this.nears),
+      nearsBefore = tug.nears,
       step = stepTug(beat, tug, grab.pull, dtMs);
+    this.nears += tug.nears - nearsBefore;
     this.kept = { hunt, stage: tug.stage };
     if (step === "out" || step === "slip") this.release();
     if (step === "out") this.pluck(place, now);
     if (step === "slip") this.slip(now);
-    if (step === "yank") this.heave();
-    if (step === "late") this.balk(now);
+    if (step === "yank") {
+      // 새로 붙든다 — 이 버팀은 아직 한 번도 안 풀렸다
+      grab.isLoose = false;
+      grab.shutAt = null;
+      this.heave();
+    }
+    if (step === "late") this.balk(now, grab.isLoose, grab.shutAt);
     if (step !== "none" && step !== "late") return;
     const isLoose = beat.holds.length > 0 && isSlack(beat, tug);
     grab.tension = tensionAt(beat, tug);
     if (isLoose === grab.isLoose) return;
     grab.isLoose = isLoose;
+    if (!isLoose) grab.shutAt = now;
     this.cue(isLoose);
   }
 
@@ -434,13 +483,21 @@ export class Game {
     this.hud.say(HOLD_WORD, 2);
   }
 
-  // 헛당겼다(저쪽이 막 붙든 참): 양말이 팅 튕기고 고개를 젓는다 — 왜 안 뽑히는지 보인다. 벌은 없다
-  private balk(now: number) {
-    const time = now / 1000;
+  // 헛당겼다(저쪽이 막 붙든 참): 양말이 팅 튕긴다 — 왜 안 뽑히는지 보인다. 벌은 없다.
+  // 아직 한 번도 안 풀렸으면 "아직!" 하고 고개를 젓고, 풀렸다가 막 다시 붙든 참이면(wasLoose 이거나 shutAt 에서 0.35초 안) "늦었다!" 하고 고개를 떨군다
+  private balk(now: number, wasLoose: boolean, shutAt: number | null) {
+    const time = now / 1000,
+      sinceShut = shutAt === null ? Infinity : now - shutAt,
+      isLate = wasLoose || sinceShut <= LATE_WITHIN_MS;
     this.rope.twang(time);
-    this.hero?.refuse();
     this.sounds.play("pat", 0.8);
-    this.hud.say(LATE_WORD, 0.6);
+    if (isLate) {
+      this.hero?.rue();
+      this.hud.say(LATE_WORD, 0.7);
+      return;
+    }
+    this.hero?.refuse();
+    this.hud.say(EARLY_WORD, 0.6);
   }
 
   // 한 번 딸려 나왔다: 고양이가 물고 있으면 질질 끌려온다
@@ -513,8 +570,10 @@ export class Game {
   private endOf(place: Place): THREE.Vector3 {
     const { hero, cat } = this;
     if (place === "foot" && hero) {
-      // 덧신은 양말의 발끝
-      this.end.copy(this.worn.toe).applyQuaternion(hero.footTurn);
+      // 덧신은 양말의 발끝 — 늘어난 양말은 앞코의 바로 앞에서 시작한다(덧신 속으로 꽂히지 않는다)
+      this.end.copy(this.worn.toe);
+      this.end.z += TOE_CLEAR;
+      this.end.applyQuaternion(hero.footTurn);
       return this.end.add(hero.foot);
     }
     if (place === "cat" && this.isBitten && cat) {
@@ -752,25 +811,22 @@ export class Game {
     this.result = { title, extra, tally };
     this.hud.frame.after(800, () => this.sounds.play("win"));
     this.hud.frame.after(REST_AT_MS, () => {
-      // 방 한가운데로 돌아와, 마지막에 찾은 켤레를 두 주먹에 쥐고 가슴 아래 앞으로 내밀며 폴짝폴짝 뛴다
+      // 러그 한가운데로 가 벌렁 눕는다. 누울 때부터 두 발에는 마지막에 찾은 켤레가 신겨 있다(신발 위에 덧신는다 — 신발은 몸 색칠이라 벗길 수 없다)
       if (!still()) return;
       const last = round.drawer.at(-1) ?? "solid",
-        pattern = this.socks.materialOf(last);
-      this.held.material = pattern;
-      this.pulled.material = pattern;
-      this.socks.tint(this.held, last);
-      this.socks.tint(this.pulled, last);
-      this.isHolding = true;
-      this.pulled.visible = true;
-      this.hero?.goTo(HOME.x, HOME.z);
-      this.hero?.cheer();
+        pattern = this.socks.materialOf(last),
+        trim = trimOf(last);
+      this.worn.wear(pattern, trim);
+      this.wornMate.wear(pattern, trim);
+      this.isHolding = false;
+      this.pulled.visible = false;
+      this.isResting = true;
+      this.hero?.lieDown(LIE_AT.x, LIE_AT.z);
     });
     this.hud.frame.after(CUDDLE_AT_MS, () => {
-      // 고양이도 옆으로 폴짝 뛰어와 앉는다
-      this.spot.copy(HOME);
-      this.spot.x += 0.75;
-      this.spot.z += 0.25;
-      this.cat?.hopTo(this.spot, 0.5, 0.4);
+      // 고양이도 내 배 앞으로 폴짝 뛰어와 식빵처럼 만다
+      if (!still()) return;
+      this.cat?.hopTo(CUDDLE_AT, 0.5, CUDDLE_FACE);
       this.cat?.then(() => this.sounds.play("mew", 0.9));
     });
     this.hud.frame.after(ENDING_AT_MS, () => this.showEnding(FINISH_AFTER_MS));
@@ -872,9 +928,13 @@ export class Game {
     this.hang(this.pulled, hero.rightFist, -swing);
     // 내 발의 한 짝은 신발 위에 덧신겨 있다 — 다 벗길 때까지 발에 남는다
     if (this.worn.isLoose && hero.shoe) this.worn.fit(hero.shoe);
-    this.worn.root.visible = this.isOnFoot;
+    if (this.wornMate.isLoose && hero.otherShoe) this.wornMate.fit(hero.otherShoe);
+    this.worn.root.visible = this.isOnFoot || this.isResting;
     this.worn.root.position.copy(hero.foot);
     this.worn.root.quaternion.copy(hero.footTurn);
+    this.wornMate.root.visible = this.isResting;
+    this.wornMate.root.position.copy(hero.otherFoot);
+    this.wornMate.root.quaternion.copy(hero.otherFootTurn);
     this.wad.visible = this.isBitten;
     this.bitten.visible = this.isBitten && grab?.place !== "cat";
     const { cat } = this;
@@ -935,6 +995,18 @@ export class Game {
     if (!this.grab && hunt.home !== "foot") this.nooks.tug(hunt.home, taut);
     at.y += taut * 20 * way;
     this.hud.showFinger(at, press);
+  }
+
+  private bodyBoxes(): BodyBoxes | null {
+    const { hero } = this;
+    if (!hero) return null;
+    const box = new THREE.Box3(),
+      low = hero.boxOf(KNEE_HIGH, box).clone(),
+      all = hero.boxOf(CHIN_HIGH, box);
+    return {
+      low: [...low.min.toArray(), ...low.max.toArray()],
+      all: [...all.min.toArray(), ...all.max.toArray()],
+    };
   }
 
   private probe(): Probe {
