@@ -13,8 +13,8 @@ import type { LockedItem, MeRefresh } from "@/types";
 import { useRefresh } from "./useRefresh";
 
 /**
- * 포인트로 받는 옷: 값이 붙은 잠긴 옷 가운데 아직 없는 것. 포인트가 모자라면 얼마나 더 모아야 하는지를 적고, 손님에게는 값만 보인다(받기는 로그인한 뒤).
- * 받으면 그 자리에서 옷장이 풀린다 — 위의 '꾸미기'에서 바로 입는다. 살 옷이 없으면 칸을 그리지 않는다
+ * 포인트로 받는 옷: 값이 붙은 옷을 모은 것과 못 모은 것 모두 한눈에(그림은 옷의 원래 색). 못 모은 옷은 포인트가 모자라면 얼마나 더 모아야 하는지를 적고, 손님에게는 값만 보인다(받기는 로그인한 뒤).
+ * 받으면 그 자리에서 옷장이 풀린다 — 위의 '꾸미기'에서 바로 입는다. 값이 붙은 옷이 없으면 칸을 그리지 않는다
  */
 export default function ItemShop() {
   const t = useTranslations("refresh.shop");
@@ -25,11 +25,19 @@ export default function ItemShop() {
     if (bought) noticeRef.current?.focus();
   }, [bought]);
   const locks = currentLocks();
-  const items = locked.filter((row) => row.price !== undefined && locks.has(row.item));
-  if (items.length === 0 && !bought) return null;
+  const items = locked.filter((row) => row.price !== undefined);
+  const ownedCount = items.filter((row) => !locks.has(row.item)).length;
+  if (items.length === 0) return null;
   return (
     <section className="flex flex-col gap-[16px] px-[20px] py-[24px] md:px-[32px] md:py-[28px]">
-      <h2 className="m-0 text-[22px] leading-[1.1] font-medium tracking-[-0.03em]">{t("title")}</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-[16px] gap-y-[4px]">
+        <h2 className="m-0 text-[22px] leading-[1.1] font-medium tracking-[-0.03em]">
+          {t("title")}
+        </h2>
+        <p className="num m-0 text-[13px] text-grey">
+          {t("count", { total: items.length, owned: ownedCount })}
+        </p>
+      </div>
       {/* 늘 서 있는 칸에 글만 바뀌어야 읽어 준다. 받기 단추가 사라지면 초점도 여기로 온다 */}
       <p
         ref={noticeRef}
@@ -42,7 +50,7 @@ export default function ItemShop() {
       <ul className="m-0 grid list-none grid-cols-3 gap-x-[10px] gap-y-[20px] p-0 sm:grid-cols-4">
         {items.map((row) => (
           <li key={row.item}>
-            <ShopItem row={row} me={me} onBought={setBought} />
+            <ShopItem row={row} me={me} isOwned={!locks.has(row.item)} onBought={setBought} />
           </li>
         ))}
       </ul>
@@ -55,12 +63,14 @@ export default function ItemShop() {
 interface ShopItemProps {
   row: LockedItem;
   me: MeRefresh | null;
+  /** 이미 가진 옷인가(계정의 것이거나, 손님이 이 기기에 받아 둔 것) */
+  isOwned: boolean;
   /** 받았다(그 옷의 이름) */
   onBought(name: string): void;
 }
 
-/** 옷 한 벌: 옷장에 보이는 그 그림, 이름, 값, 받기 */
-function ShopItem({ row, me, onBought }: ShopItemProps) {
+/** 옷 한 벌: 옷장에 보이는 그 그림(원래 색), 이름, 값, 받기. 가진 옷에는 값 대신 도장이 찍힌다 */
+function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
   const t = useTranslations("refresh.shop");
   const locale = useLocale();
   const picture = usePrizePicture({ kind: "item", item: row.item });
@@ -87,25 +97,32 @@ function ShopItem({ row, me, onBought }: ShopItemProps) {
 
   return (
     <figure className="m-0 flex flex-col gap-[10px]">
-      <span className="flex aspect-square w-full items-center justify-center bg-studio">
+      <span className="relative flex aspect-square w-full items-center justify-center bg-studio">
         {picture ? (
           // eslint-disable-next-line @next/next/no-img-element -- 옷장 칸 그림은 아바타 에셋 CDN(버전마다 주소가 바뀐다)이라 next/image 최적화를 못 탄다
-          <img src={picture} alt="" className="game-duo size-[72%] object-contain" />
+          <img src={picture} alt="" className="size-[72%] object-contain" />
+        ) : null}
+        {isOwned ? (
+          <span className="absolute top-[6px] right-[6px] -rotate-[8deg] rounded-full border-[1.5px] border-ink bg-paper px-[8px] py-[4px] text-[11px] leading-none font-medium">
+            {t("owned")}
+          </span>
         ) : null}
       </span>
       <figcaption className="flex flex-col gap-[2px]">
         <span className="text-[15px] leading-[1.3] font-medium">{name}</span>
-        <span className="num text-[14px] text-grey">{t("price", { price })}</span>
+        {isOwned ? null : (
+          <span className="num text-[14px] text-grey">{t("price", { price })}</span>
+        )}
       </figcaption>
-      {me && short <= 0 ? (
+      {me && !isOwned && short <= 0 ? (
         <Button variant="secondary" size="sm" disabled={isBuying} onClick={() => void buy()}>
           {t("buy")}
         </Button>
       ) : null}
-      {me && short > 0 ? (
+      {me && !isOwned && short > 0 ? (
         <p className="num m-0 text-[13px] leading-[1.4] text-grey">{t("short", { more: short })}</p>
       ) : null}
-      {hasFailed ? (
+      {hasFailed && !isOwned ? (
         <p role="alert" className="m-0 text-[13px] leading-[1.4] text-alert">
           {t("failed")}
         </p>

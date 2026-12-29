@@ -51,16 +51,16 @@ export default function RefreshMine() {
     <section
       aria-label={t("label")}
       aria-busy={status === "loading" || isMeLoading}
-      className="flex min-h-[132px] flex-col justify-center gap-[16px] border-b border-line px-[20px] py-[24px] md:px-[32px] md:py-[28px]"
+      className="flex min-h-[92px] flex-col justify-center gap-[16px] border-b border-line px-[20px] py-[20px] md:px-[32px] md:py-[28px]"
     >
       {status === "authenticated" && me ? <Member me={me} /> : null}
       {status === "authenticated" && !me && !isMeLoading ? (
         <p className="m-0 text-[15px] leading-[1.4] text-grey">{t("failed")}</p>
       ) : null}
       {status === "anonymous" ? (
-        <div className="flex flex-wrap items-end justify-between gap-[16px]">
-          <p className="m-0 max-w-[20em] text-[17px] leading-[1.4]">{t("guest")}</p>
-          <ButtonLink href={LOGIN_HREF} variant="secondary" size="sm">
+        <div className="flex items-center justify-between gap-[16px]">
+          <p className="m-0 max-w-[20em] text-[15px] leading-[1.4] break-keep">{t("guest")}</p>
+          <ButtonLink href={LOGIN_HREF} variant="secondary" size="sm" className="shrink-0">
             {t("login")}
           </ButtonLink>
         </div>
@@ -90,14 +90,20 @@ function Member({ me }: MemberProps) {
     setIsEditing(false);
     requestAnimationFrame(() => renameRef.current?.focus());
   };
-  const balance = me.points.balance.toLocaleString("en-US");
+  const shown = useCountUp(me.points.balance);
+  const balance = shown.toLocaleString("en-US");
   return (
     <>
       <p className="m-0 flex flex-col gap-[6px]">
         <span className="text-[14px] text-grey">{t("points")}</span>
-        <span className="num text-[clamp(44px,5vw,84px)] leading-[0.94] font-medium tracking-[-0.04em]">
+        {/* 오르는 동안의 숫자는 읽어 주지 않는다 — 읽어 주는 프로그램에는 다 오른 값만 */}
+        <span
+          aria-hidden="true"
+          className="num text-[clamp(56px,6vw,84px)] leading-[0.94] font-medium tracking-[-0.04em]"
+        >
           {balance}
         </span>
+        <span className="sr-only">{me.points.balance.toLocaleString("en-US")}</span>
       </p>
       {isEditing ? (
         <NameForm me={me} onDone={closeForm} />
@@ -178,6 +184,49 @@ function NameForm({ me, onDone }: NameFormProps) {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+/** 숫자가 오르는 데 걸리는 시간 */
+const COUNT_MS = 900;
+
+// 숫자가 지금 보이는 값에서 새 값까지 또르르 오른다(처음에는 0 에서). 움직임을 줄인 기기와 움직임을 물을 수 없는 곳에서는 바로 그 값이다
+function useCountUp(value: number): number {
+  // null = 움직이지 않는다(받은 값을 그대로 보인다)
+  const [moving, setMoving] = useState<number | null>(startCount);
+  const shownRef = useRef(0);
+  useEffect(() => {
+    const from = shownRef.current;
+    if (from === value || !canAnimate()) return;
+    let frame = 0;
+    const startedAt = performance.now();
+    const span = value - from;
+    const tick = (now: number) => {
+      const elapsed = now - startedAt;
+      const ratio = elapsed / COUNT_MS;
+      // 첫 프레임의 시각이 시작보다 이를 수 있다 — 0 아래로 내려가지 않게
+      const capped = Math.min(ratio, 1);
+      const progress = Math.max(capped, 0);
+      // 끝으로 갈수록 느려진다
+      const eased = 1 - (1 - progress) ** 4;
+      const exact = from + span * eased;
+      const next = Math.round(exact);
+      shownRef.current = next;
+      setMoving(next);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return moving ?? value;
+}
+
+function startCount(): number | null {
+  return canAnimate() ? 0 : null;
+}
+
+function canAnimate(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 // 서버가 이름을 받지 않은 까닭 → 문구 키
 function nameErrorKey(err: unknown): "nameInvalid" | "nameNotAllowed" | "nameFailed" {

@@ -165,7 +165,8 @@ export class Closet {
       b.addEventListener("click", () => {
         this.tab = t;
         this.redraw();
-        b.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        // 이 함수가 없는 환경(옛 브라우저·테스트)에서는 그냥 둔다
+        b.scrollIntoView?.({ behavior: "smooth", inline: "center", block: "nearest" });
       });
       this.tabs.set(t, b);
       tabRow.append(b);

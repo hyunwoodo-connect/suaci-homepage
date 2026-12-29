@@ -734,7 +734,6 @@
       "failed": "couldn't load your avatar."
     },
     "from": "from {date}",
-    "games": "games",
     "gamesNote": "your first clear of each game every day earns points and random boxes.",
     "rewardTaken": "got it today",
     "myBest": "my best {value}",
@@ -764,7 +763,8 @@
       "chaseSeconds": "{gap}s behind {name}",
       "chaseScore": "{gap} pts behind {name}",
       "mineNone": "no record from you this week yet.",
-      "guest": "log in and clear the game to get on the ranking."
+      "guest": "log in and clear the game to get on the ranking.",
+      "me": "me"
     },
     "shop": {
       "title": "clothes for points",
@@ -772,7 +772,17 @@
       "buy": "get",
       "short": "{more} more points to go",
       "bought": "you got {item}. try it on in dress up.",
-      "failed": "couldn't get it. try again in a moment."
+      "failed": "couldn't get it. try again in a moment.",
+      "count": "{owned} of {total} collected",
+      "owned": "collected"
+    },
+    "progress": "{done} of {total} cleared",
+    "done": "cleared",
+    "today": {
+      "label": "today's round",
+      "play": "play a round",
+      "again": "one more round",
+      "taken": "today's reward is yours already. the record is still beatable."
     }
   }
 }
