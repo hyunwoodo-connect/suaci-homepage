@@ -10,11 +10,25 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Closet } from "./closet";
-import { Hero, slideShare } from "./hero";
+import { Hero, RESTED, slideShare } from "./hero";
+import type { Demo } from "./hud";
 import { Hud } from "./hud";
 import { Things, Tower } from "./props";
+import { recapNote, restLine } from "./recap";
 import type { Round, RoundEvent } from "./rules";
-import { begin, bumpsOf, FALL, keepGoing, newRound, REFOLD, stepRound } from "./rules";
+import {
+  begin,
+  bumpsOf,
+  FALL,
+  keepGoing,
+  lightAt,
+  newRound,
+  REFOLD,
+  stepRound,
+  stowWait,
+  strollX,
+  TRIPS,
+} from "./rules";
 import { Stage } from "./stage";
 
 // 빨래 끝: 판(rules)을 돌리고, 그 결과를 무대·탑·아바타·표시에 옮긴다
@@ -25,10 +39,16 @@ const CRUISE = 0.6;
 const MAX_STEP = 0.05;
 /** 손가락을 이만큼 옮기면 끝까지 민 것이다(px) */
 const REACH = 64;
-/** 깬 뒤: 바구니를 내려놓고 뛰는 것을 보여 주는 시간, 끝 화면을 보여 주는 시간, 옷장 문이 닫히는 때(초) */
-const CHEER = 3.4,
-  ENDING = 1.6,
-  DOOR = [1, 1.7] as const;
+/** 깬 뒤(초): 털썩 앉은 뒤 앉아 쉬는 모습을 가리지 않고 보여 주는 시간, 옷장 문이 닫히는 때.
+ * 누르면 넘어간다 — 깬 적이 있는 사람은 SKIP_AFTER 뒤부터, 처음 깬 사람은 앉은 뒤부터 */
+const REST_HOLD = 2.6,
+  SKIP_AFTER = 0.8,
+  DOOR_SHUT = [0.5, 1.1] as const;
+/** 넘어가기 직전의 삐걱 소리: 기욺이 한계의 60% 를 넘으면 이 간격(초)으로, 기울수록 잦고 높게 */
+const CREAK = { every: 0.46, quicker: 0.22, low: 0.75, rise: 0.7 } as const;
+/** 걸린 것에 따라 외치는 말: 걸렸을 때 · 살살 지나갔을 때 */
+const CRY = { toy: "앗, 오리!", cat: "야옹이 비켜!", stroll: "지나가던 야옹이!" } as const,
+  HUSH = { toy: "오리 조심", cat: "살금살금…", stroll: "살금살금…" } as const;
 
 /** 게임 하나 */
 export class Game implements RunningGame {
@@ -64,7 +84,14 @@ export class Game implements RunningGame {
   private cheer = 0;
   private isEndingShown = false;
   private isFinished = false;
-  private ending: { note: string; title: string; extra: string } | null = null;
+  private ending: { line: string; title: string; extra: string; isFirst: boolean } | null = null;
+  /** 첫 탑에서 위로 밀어 빨리 걸어 봤는가(손 시연을 거둔다) */
+  private hasSped = false;
+  private light = 1;
+  private rest = 0;
+  private door = 1;
+  private creakIn = 0;
+  private isRustled = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -174,6 +201,11 @@ export class Game implements RunningGame {
     this.isEndingShown = false;
     this.isFinished = false;
     this.ending = null;
+    this.hasSped = false;
+    this.light = 1;
+    this.rest = 0;
+    this.door = 1;
+    this.creakIn = 0;
   }
 
   // 이번 탑을 든다: 바구니에 담고 길에 놓인 것을 놓는다. isFresh: 선반을 비운다
@@ -200,6 +232,7 @@ export class Game implements RunningGame {
   private readonly onDown = (e: PointerEvent) => {
     // 첫 손가락만 센다(둘째 손가락이 닿아도 기준점이 바뀌지 않는다)
     if (!isOnTop(this.canvas) || this.finger !== null) return;
+    if (this.round.phase === "done") this.skip();
     this.finger = e.pointerId;
     this.anchor = e.clientX;
     this.top = e.clientY;
@@ -280,16 +313,17 @@ export class Game implements RunningGame {
       this.stumble = 1;
       this.stumbleSide = -event.side;
       this.things.hit(event, round.dist);
-      const cry = event.kind === "cat" ? "야옹이 비켜!" : "앗, 오리!";
-      hud.shout(cry, 800);
-      const voice = event.kind === "cat" ? "meow" : "oops";
+      hud.shout(CRY[event.kind], 800);
+      const voice = event.kind === "toy" ? "oops" : "meow";
       const pitch1 = this.pitch();
       this.sounds.play(voice, pitch1);
     }
     if (event.type === "dodge") {
-      this.things.hit(event, round.dist, true);
-      const soft = event.kind === "cat" ? "살금살금…" : "오리 조심",
-        hush = event.isQuick ? "휙! 칼각 통과" : soft;
+      // 달려서 지나칠 때 길 가운데 앉은 고양이는 펄쩍 비킨다(어슬렁 비켜서는 다리에 닿는다)
+      const isSoft = !(event.isQuick && event.kind === "cat");
+      this.things.hit(event, round.dist, isSoft);
+      const quick = event.kind === "stroll" ? "휙! 고양이 뒤로" : "휙! 칼각 통과",
+        hush = event.isQuick ? quick : HUSH[event.kind];
       hud.shout(hush, 700);
       const swish = event.isQuick ? 1.25 : 0.85;
       this.sounds.play("whoosh", swish);
@@ -302,13 +336,25 @@ export class Game implements RunningGame {
     }
     if (event.type === "spill") {
       this.tower.scatter(round.lean);
-      hud.shout("아…", 1500);
+      this.things.shoo(round.dist);
+      this.isRustled = false;
+      hud.shout("아…", 1100);
       const pitch3 = this.pitch();
       this.sounds.play("spill", pitch3);
     }
+    if (event.type === "refolded") {
+      const bumps = bumpsOf(round);
+      this.things.lay(bumps, round.dist);
+    }
+    if (event.type === "door") {
+      hud.shout("옷장 문이 닫힌다!", 1300);
+      this.sounds.play("creak", 0.55);
+    }
     if (event.type === "arrive") {
-      const cheer = event.isClean ? "칼각 그대로!" : "넣었다!";
-      hud.shout(cheer, 900);
+      const made = event.isClean ? "칼각 그대로!" : "넣었다!",
+        cheer = event.isLate ? "문 좀 열어 줘…" : made,
+        shown = event.isLate ? 1700 : 900;
+      hud.shout(cheer, shown);
       const tone = 0.9 + event.trip * 0.06;
       this.sounds.play("shelf", tone);
     }
@@ -334,10 +380,12 @@ export class Game implements RunningGame {
     this.startedAt = null;
     this.hud.frame.setClock(seconds);
     const before = this.host.best();
-    const { spills } = this.round,
-      note = spills === 0 ? "한 번도 안 엎었다" : `엎은 것 ${spills}번`;
+    const note = recapNote(this.round),
+      line = restLine(this.round),
+      title = recordText(seconds),
+      extra = recordLine(seconds, before) ?? "";
     this.host.onClear({ seconds, note });
-    this.ending = { note, title: recordText(seconds), extra: recordLine(seconds, before) ?? "" };
+    this.ending = { line, title, extra, isFirst: before === undefined };
     this.sounds.play("win");
   }
 
@@ -353,28 +401,42 @@ export class Game implements RunningGame {
     const glow = stage.rugGlow.material;
     const dimmer = glow.opacity - dt * 1.4;
     glow.opacity = Math.max(0, dimmer);
-    const isHolding = this.anchor !== null || this.keys !== 0,
+    const isHolding = (this.anchor !== null || this.keys !== 0) && round.phase !== "done",
       shownPush = isHolding ? this.push : null;
     hud.setPush(shownPush, this.drive);
     const { phase, since, lean, dist, pace, zest } = round;
-    // 첫 탑: 밀어 보기 전에는 손 시연이 기운 반대쪽을 가리킨다
-    const isWaiting = round.trip === 0 && !round.hasPushed && phase !== "done",
-      pushSide = lean > 0 ? -1 : 1,
-      demoSide = isWaiting ? pushSide : 0;
-    hud.showDemo(demoSide);
+    // 첫 탑: 밀어 보기 전에는 손 시연이 기운 반대쪽을 가리키고, 밀어 본 뒤에는 위로 밀어 보라고 한다
+    const isFirst = round.trip === 0 && phase === "walk" && this.isGoalOn,
+      isWaiting = isFirst && !round.hasPushed,
+      pushSide: Demo = lean > 0 ? "left" : "right";
+    if (isFirst && round.hasPushed && this.drive > 0.9) this.hasSped = true;
+    const speedUp: Demo | null = isFirst && !this.hasSped ? "up" : null,
+      demo = isWaiting ? pushSide : speedUp;
+    hud.showDemo(demo);
+    // 4번째 탑: 복도의 불이 깜빡 나간다 — 길에 놓인 것은 반짝임으로 보인다
+    const bright = phase === "walk" || phase === "spill" ? lightAt(round) : 1,
+      lightStep = dt * 16,
+      lightEase = Math.min(1, lightStep);
+    this.light += (bright - this.light) * lightEase;
+    stage.dim(this.light);
     const isAtCloset = phase === "stow" || phase === "done",
       panTo = isAtCloset ? 1 : 0,
       panStep = dt * 6,
       panEase = Math.min(1, panStep);
     this.pan += (panTo - this.pan) * panEase;
     const shelfY = tower.slot(round.trip, this.slot).y;
+    // 문이 닫힌 뒤에 닿았으면 문이 다시 열릴 때까지 바구니를 든 채 기다린다
+    const wait = stowWait(round),
+      waited = since - wait,
+      stowed = Math.max(0, waited),
+      acted = phase === "stow" ? stowed : since;
     hero.update({
       dt,
       dist,
       pace,
       lean,
       phase,
-      since: phase === "done" ? this.cheer : since,
+      since: phase === "done" ? this.cheer : acted,
       stumble: this.stumble,
       stumbleSide: this.stumbleSide,
       zest,
@@ -386,24 +448,33 @@ export class Game implements RunningGame {
       alarm = Math.max(0, over);
     if (phase === "spill") {
       tower.fly(dt);
-      const refold = (since - 0.8) / (REFOLD - 1.2);
+      const refold = (since - 0.6) / (REFOLD - 0.95);
       if (refold > 0) tower.gather(refold);
+      if (refold > 0 && !this.isRustled) {
+        this.isRustled = true;
+        const pitch4 = this.pitch();
+        this.sounds.play("rustle", pitch4);
+      }
     } else if (phase === "stow") {
-      const share = slideShare(since);
+      const share = slideShare(stowed);
       tower.stow(share);
     } else if (phase !== "done" && this.laid === round.trip) tower.carry(lean, round.time, alarm);
-    const shut = THREE.MathUtils.smoothstep(this.cheer, DOOR[0], DOOR[1]);
-    const open = 1 - shut;
-    this.closet.swing(open);
-    if (shut >= 1 && !this.isDoorShut) {
-      this.isDoorShut = true;
-      this.sounds.play("door");
-    }
+    const creaky = phase === "walk" ? alarm : 0;
+    this.creak(dt, creaky);
+    this.swingDoor(dt);
     // 다 넣은 뒤에는 길의 장난감을 치운다(쉬는 장면에서 다리 사이로 비치지 않게)
     this.things.root.visible = phase !== "done";
-    this.things.update(dt, round.time);
+    const catX = strollX(round);
+    this.things.update(dt, round.time, catX);
+    const dark = 1 - this.light;
+    this.things.glint(dark, round.time);
     const jolt = REDUCED_MOTION ? 0 : this.stumble * this.stumbleSide * 0.05;
-    stage.follow(dist, jolt, this.pan);
+    // 앉아 쉴 때는 아바타를 화면 가운데로 잡는다
+    const restTo = phase === "done" && this.cheer > 0.5 ? 1 : 0,
+      restStep = dt * 3.2,
+      restEase = Math.min(1, restStep);
+    this.rest += (restTo - this.rest) * restEase;
+    stage.follow(dist, jolt, this.pan, this.rest, hero.root.position.x);
     stage.render();
     if (phase === "done") this.end(dt);
   }
@@ -413,15 +484,65 @@ export class Game implements RunningGame {
     return 0.92 + Math.random() * 0.2;
   }
 
-  // 깬 뒤: 폴짝 → 털썩 앉아 쉼 → 끝 화면 → 틀에 넘긴다
+  // 넘어가기 직전(alarm 0..1)에는 바구니가 삐걱거린다: 기울수록 잦고 높게
+  private creak(dt: number, alarm: number) {
+    if (alarm <= 0) {
+      this.creakIn = 0;
+      return;
+    }
+    this.creakIn -= dt;
+    if (this.creakIn > 0) return;
+    this.creakIn = CREAK.every - alarm * CREAK.quicker;
+    const wobble = Math.random() * 0.08,
+      rate = CREAK.low + alarm * CREAK.rise + wobble;
+    this.sounds.play("creak", rate);
+  }
+
+  // 옷장 문: 마지막 탑에서는 판정대로 닫혀 가고(늦으면 다시 열린다), 다 넣은 뒤에는 쿵 닫힌다
+  private swingDoor(dt: number) {
+    const { round, hud } = this;
+    const { phase } = round;
+    const isLast = round.trip === TRIPS - 1 && phase !== "done",
+      shut = THREE.MathUtils.smoothstep(this.cheer, DOOR_SHUT[0], DOOR_SHUT[1]),
+      ended = 1 - shut,
+      wanted = isLast ? round.door : ended,
+      step = dt * 12,
+      ease = Math.min(1, step);
+    const before = this.door;
+    this.door += (wanted - this.door) * ease;
+    this.closet.swing(this.door);
+    const isClosing = isLast && phase === "walk" && round.door < 1,
+      shown = isClosing ? round.door : null;
+    hud.setDoor(shown);
+    const isShutNow = this.door < 0.04 && before >= 0.04;
+    if (isShutNow && phase !== "done") {
+      this.sounds.play("door");
+      hud.shout("문이 닫혔다…", 1200);
+    }
+    if (shut >= 1 && !this.isDoorShut) {
+      this.isDoorShut = true;
+      this.sounds.play("door");
+    }
+  }
+
+  // 끝 연출 넘기기: 누르면 바로 틀에 넘긴다(처음 깬 판은 앉는 것까지는 본다)
+  private skip() {
+    if (!this.ending || this.isFinished) return;
+    const from = this.ending.isFirst ? RESTED + 0.4 : SKIP_AFTER;
+    if (this.cheer < from) return;
+    const over = RESTED + REST_HOLD;
+    this.cheer = Math.max(this.cheer, over);
+  }
+
+  // 깬 뒤: 폴짝 → 털썩 앉아 쉼(웃긴 한 줄과 기록, 화면을 덮지 않는다) → 틀에 넘긴다
   private end(dt: number) {
     this.cheer += dt;
-    if (!this.isEndingShown && this.cheer > CHEER && this.ending) {
+    if (!this.isEndingShown && this.cheer > RESTED && this.ending) {
       this.isEndingShown = true;
-      const { note, title, extra } = this.ending;
-      this.hud.frame.showEnding(note, title, 40, extra);
+      const { line, title, extra } = this.ending;
+      this.hud.showRest(line, title, extra);
     }
-    if (this.isFinished || this.cheer < CHEER + ENDING) return;
+    if (this.isFinished || !this.ending || this.cheer < RESTED + REST_HOLD) return;
     this.isFinished = true;
     this.host.onFinished();
   }

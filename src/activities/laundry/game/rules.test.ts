@@ -1,7 +1,27 @@
 import { describe, expect, it } from "vitest";
 
+import { LAUNDRY_GOAL } from "../goal";
+import { recapNote, restLine } from "./recap";
 import type { Round, RoundEvent } from "./rules";
-import { begin, bumpsOf, FALL, HALL, newRound, RUG, stepRound, TIPTOE, TRIPS } from "./rules";
+import {
+  begin,
+  bumpsOf,
+  DARK,
+  DOOR,
+  FALL,
+  HALL,
+  lightAt,
+  newRound,
+  REFOLD,
+  RUG,
+  slowest,
+  stepRound,
+  STOW,
+  STROLL,
+  strollX,
+  TIPTOE,
+  TRIPS,
+} from "./rules";
 
 const STEP = 1 / 60;
 
@@ -172,6 +192,10 @@ describe("빨래 끝", () => {
   it("서툰 손(0.4초 늦게 본다) → 엎어 가면서도 2분 안에 깬다", () => {
     const hand = steadyHand(0.4, 1.3, 0.6);
     const { round } = play(hand, 240);
+    if (process.env.LAUNDRY_SIM) {
+      const good = play(steadyHand(0.1, 4), 240).round;
+      console.info("laundry-sim hands", good.time.toFixed(1), round.time.toFixed(1), round.spills);
+    }
     expect(round.phase).toBe("done");
     expect(round.time).toBeLessThan(120);
   });
@@ -234,5 +258,164 @@ describe("빨래 끝", () => {
     }
     expect(look).toBeLessThan(fast - 1.5);
     expect(fast).toBeLessThan(slow);
+  });
+
+  it("3번째 탑: 오가는 고양이가 길을 막고 있을 때 달리면 걸리고, 비켜 있으면 달려도 지나간다", () => {
+    for (const [time, kind] of [
+      [0, "bump"],
+      [Math.PI / 2 / STROLL.rate, "dodge"],
+    ] as const) {
+      const round = newRound();
+      begin(round);
+      round.hasPushed = true;
+      round.trip = 2;
+      round.since = 5;
+      round.zest = 1;
+      round.lean = 0.2;
+      round.time = time;
+      const [cat] = bumpsOf(round);
+      expect(cat.kind).toBe("stroll");
+      round.dist = cat.at - 0.01;
+      const events = stepRound(round, STEP, 0, 1).filter((e) => e.type !== "rug");
+      expect(events[0]?.type).toBe(kind);
+    }
+    const blocked = Math.abs(strollX({ time: 0, mirror: 1 })),
+      clear = Math.abs(strollX({ time: Math.PI / 2 / STROLL.rate, mirror: -1 }));
+    expect(blocked).toBeLessThan(STROLL.block);
+    expect(clear).toBeGreaterThan(STROLL.block);
+  });
+
+  it("4번째 탑: 복도 가운데에서만 불이 나가고, 들어설 때 깜빡인다", () => {
+    const mid = (DARK.from + DARK.to) / 2;
+    expect(lightAt({ trip: 3, dist: DARK.from - 0.1 })).toBe(1);
+    expect(lightAt({ trip: 3, dist: mid })).toBe(0);
+    expect(lightAt({ trip: 3, dist: DARK.to + 0.1 })).toBe(1);
+    expect(lightAt({ trip: 2, dist: mid })).toBe(1);
+    const blinks = new Set<number>();
+    for (let dist = DARK.from; dist < DARK.from + DARK.flicker; dist += 0.02)
+      blinks.add(lightAt({ trip: 3, dist }));
+    expect(blinks.size).toBe(2);
+  });
+
+  it("5번째 탑: 문이 닫히기 전에 닿으면 바로 넣고, 늦으면 문이 다시 열리기를 기다린다", () => {
+    const stowed = (drive: number) => {
+      const round = newRound();
+      begin(round);
+      round.hasPushed = true;
+      round.trip = TRIPS - 1;
+      round.dist = DOOR.from - 0.01;
+      round.passed = 9;
+      const events: RoundEvent[] = [];
+      while (round.phase === "walk" && round.time < 60) {
+        const push = -round.lean * 4;
+        events.push(...stepRound(round, STEP, push, drive));
+      }
+      const arrived = round.time;
+      while (round.phase === "stow") stepRound(round, STEP, 0, 0);
+      return { events, isLate: round.isLate, took: round.time - arrived };
+    };
+    const quick = stowed(1),
+      slow = stowed(0.4);
+    expect(quick.events.some((e) => e.type === "door")).toBe(true);
+    expect(quick.isLate).toBe(false);
+    expect(slow.isLate).toBe(true);
+    expect(quick.took).toBeCloseTo(STOW, 1);
+    expect(slow.took).toBeCloseTo(STOW + DOOR.reopen, 1);
+  });
+
+  it("5번째 탑: 서 있어도 문은 닫히고, 엎으면 다시 열린다", () => {
+    const round = newRound();
+    begin(round);
+    round.hasPushed = true;
+    round.trip = TRIPS - 1;
+    round.dist = DOOR.from + 1;
+    round.passed = 9;
+    for (let time = 0; time < 2; time += STEP) stepRound(round, STEP, -round.lean * 4, 0);
+    expect(round.door).toBeLessThan(0.8);
+    round.lean = FALL;
+    for (let time = 0; time < REFOLD + 0.2; time += STEP) stepRound(round, STEP, 0, 0);
+    expect(round.phase).toBe("walk");
+    expect(round.door).toBe(1);
+  });
+
+  it("같은 탑을 두 번째 엎는다 → 가눈 채 가 본 곳에서 조금 물러나 다시 든다(처음 엎으면 처음부터)", () => {
+    const round = newRound();
+    begin(round);
+    round.hasPushed = true;
+    round.trip = 1;
+    round.passed = 9;
+    const spillAfter = (seconds: number) => {
+      for (let time = 0; time < seconds; time += STEP) stepRound(round, STEP, -round.lean * 4, 0.5);
+      round.lean = FALL;
+      for (let time = 0; time < REFOLD + 0.1; time += STEP) stepRound(round, STEP, 0, 0);
+    };
+    spillAfter(5);
+    expect(round.dist).toBe(0);
+    const reached = round.held;
+    expect(reached).toBeGreaterThan(1.6);
+    spillAfter(1);
+    expect(round.dist).toBeCloseTo(reached - 1.5, 1);
+  });
+
+  it("가만히 대고만 있는다(밀지 않고 걷기만) → 엎기만 해서는 한 탑도 못 넘긴다", () => {
+    for (const drive of [0.6, 1]) {
+      const round = newRound();
+      begin(round);
+      round.hasPushed = true;
+      round.trip = 1;
+      for (let time = 0; time < 300; time += STEP) stepRound(round, STEP, 0, drive);
+      expect(round.trip).toBe(1);
+      expect(round.held).toBe(0);
+    }
+  });
+
+  it("탑마다 여섯 번쯤 엎는 손도 2분 안에 깬다", () => {
+    // 서툰 손이 5초마다 한 번씩 탑을 놓쳐 버린다(여섯 번) — 걸음은 손가락을 대고만 있는 빠르기
+    const round = newRound();
+    begin(round);
+    const hand = steadyHand(0.4, 1.3, 0.6);
+    let forced = 0,
+      next = 5;
+    while (round.phase !== "done" && round.time < 300) {
+      const isDue = round.phase === "walk" && round.trip > 0 && round.time > next && forced < 6;
+      if (isDue) {
+        round.lean = FALL;
+        forced += 1;
+        next = round.time + 5;
+      }
+      stepRound(round, STEP, hand(round), 0.6);
+    }
+    if (process.env.LAUNDRY_SIM)
+      console.info(
+        "laundry-sim six",
+        round.time.toFixed(1),
+        round.spills,
+        JSON.stringify(round.laps),
+      );
+    expect(round.spills).toBeGreaterThanOrEqual(6);
+    expect(round.time).toBeLessThan(120);
+  });
+
+  it("시작 화면의 목표 수는 날라야 하는 탑의 수다", () => {
+    expect(LAUNDRY_GOAL.count).toBe(TRIPS);
+  });
+
+  it("깬 뒤의 말: 안 엎었으면 자랑, 엎었으면 가장 오래 걸린 탑을 탓한다", () => {
+    expect(restLine({ spills: 0, laps: [6, 7, 12, 9, 11] })).toContain("반듯한");
+    expect(restLine({ spills: 2, laps: [6, 7, 12, 9, 11] })).toContain("고양이");
+    expect(restLine({ spills: 1, laps: [6, 7, 8, 9, 15] })).toContain("문");
+    expect(recapNote({ spills: 2, laps: [6, 7, 8, 18.24, 11] })).toBe(
+      "엎은 것 2번 · 제일 오래 든 4번째 탑 18.2초",
+    );
+    expect(recapNote({ spills: 0, laps: [6, 7, 8, 9, 11] })).toContain("한 번도 안 엎었다");
+  });
+
+  it("돌아보기: 가장 오래 걸린 탑을 고른다", () => {
+    expect(slowest({ laps: [] })).toBeNull();
+    expect(slowest({ laps: [6, 7, 12.5, 9, 11] })).toEqual({ trip: 2, seconds: 12.5 });
+    const { round } = play(steadyHand(0.1, 4), 120);
+    expect(round.laps).toHaveLength(TRIPS);
+    const total = round.laps.reduce((sum, lap) => sum + lap, 0);
+    expect(total).toBeCloseTo(round.time, 5);
   });
 });

@@ -7,9 +7,9 @@ export const BUNDLE: BundleAddress = { base: "/events", version: "laundry" };
 /** 받을 소품 모델은 없다(내 아바타만 받는다) */
 export const MODELS: Manifest = { version: BUNDLE.version, assets: {} };
 
-/** 소리: 걸림(야옹·앗), 살금 통과, 러그, 엎음, 다시 갬, 선반에 턱, 문 쿵, 다 넣음 */
+/** 소리: 걸림(야옹·앗), 살금 통과, 러그, 엎음, 다시 갬, 선반에 턱, 문 쿵, 다 넣음, 넘어가기 직전의 삐걱 */
 export const SOUNDS: SoundSet<
-  "meow" | "oops" | "whoosh" | "rustle" | "spill" | "chime" | "shelf" | "door" | "win"
+  "meow" | "oops" | "whoosh" | "rustle" | "spill" | "chime" | "shelf" | "door" | "win" | "creak"
 > = {
   id: "laundry",
   bundle: BUNDLE,
@@ -23,6 +23,7 @@ export const SOUNDS: SoundSet<
     shelf: 0.7,
     door: 0.7,
     win: 0.65,
+    creak: 0.28,
   },
   // 빌려 온 배경 음악의 한 바퀴
   music: { volume: 0.2, from: 0.03, seconds: 32 },

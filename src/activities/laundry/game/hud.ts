@@ -16,6 +16,20 @@ const FINGER_ICON =
 const TRACK = 70;
 /** 손 시연에서 손가락이 가는 거리(px) */
 const DEMO_REACH = 58;
+/** 손 시연의 종류: 왼쪽으로 밀기 · 오른쪽으로 밀기 · 위로 밀기(빨리 걷기) */
+export type Demo = "left" | "right" | "up";
+const DEMO_HINT = {
+    left: "← 반대로 밀기",
+    right: "반대로 밀기 →",
+    up: "↑ 위로 밀면 빨리",
+  } as const,
+  DEMO_MOVE = {
+    left: `translateX(-${DEMO_REACH}px)`,
+    right: `translateX(${DEMO_REACH}px)`,
+    up: `translateY(-${DEMO_REACH}px)`,
+  } as const;
+/** 옷장 문이 닫혀 가는 것을 보이는 줄의 폭(px) */
+const DOOR_BAR = 132;
 
 /** 화면 표시 */
 export class Hud extends TallyHud {
@@ -25,11 +39,14 @@ export class Hud extends TallyHud {
   private readonly demo: HTMLElement;
   private readonly finger: HTMLElement;
   private readonly hint: HTMLElement;
-  private demoSide = 0;
+  private readonly door: HTMLElement;
+  private readonly doorLeft: HTMLElement;
+  private readonly rest: HTMLElement;
+  private demoKind: Demo | null = null;
   private demoMove: Animation | null = null;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
-    super(parent, "기우는 반대로, 위로 밀면 빨리", STACK_ICON, isMuted, on);
+    super(parent, "꾹 대고 있으면 걷는다", STACK_ICON, isMuted, on);
     this.track = add(this.frame.root, "div", {
       position: "absolute",
       left: "50%",
@@ -94,6 +111,53 @@ export class Hud extends TallyHud {
     });
     this.finger = add(this.demo, "div", { height: "55px" });
     this.finger.innerHTML = FINGER_ICON;
+    // 마지막 탑: 옷장 문이 닫혀 가는 줄
+    this.door = add(this.frame.root, "div", {
+      position: "absolute",
+      top: "calc(env(safe-area-inset-top) + 124px)",
+      left: "50%",
+      transform: "translateX(-50%)",
+      display: "none",
+      alignItems: "center",
+      gap: "8px",
+      padding: "7px 12px",
+      borderRadius: "999px",
+      background: INK,
+      color: LIME,
+      fontSize: "14px",
+      fontWeight: "700",
+      whiteSpace: "nowrap",
+      pointerEvents: "none",
+    });
+    const label = add(this.door, "span", {});
+    label.textContent = "옷장 문";
+    const bar = add(this.door, "div", {
+      width: `${DOOR_BAR}px`,
+      height: "8px",
+      borderRadius: "4px",
+      background: "rgba(255,255,255,.22)",
+      overflow: "hidden",
+    });
+    this.doorLeft = add(bar, "div", {
+      width: "100%",
+      height: "100%",
+      background: LIME,
+      transformOrigin: "left center",
+    });
+    // 앉아 쉬는 장면의 한 줄: 아바타 위쪽 빈 벽에 크게 적는다(화면을 덮지 않는다)
+    this.rest = add(this.frame.root, "div", {
+      position: "absolute",
+      top: "calc(env(safe-area-inset-top) + 92px)",
+      left: "20px",
+      right: "20px",
+      display: "none",
+      flexDirection: "column",
+      gap: "10px",
+      color: INK,
+      textAlign: "center",
+      wordBreak: "keep-all",
+      pointerEvents: "none",
+    });
     this.setTrip(0);
   }
 
@@ -110,28 +174,76 @@ export class Hud extends TallyHud {
     });
   }
 
-  /** 손 시연: 탑이 기운 반대쪽(side — -1 왼쪽, 1 오른쪽)으로 손가락이 미는 그림을 되풀이한다. 0 이면 감춘다 */
-  showDemo(side: number) {
-    if (side === this.demoSide) return;
-    this.demoSide = side;
+  /** 한 번 더·계속 놀기: 끝 장면의 한 줄도 거둔다 */
+  override clear() {
+    super.clear();
+    this.rest.style.display = "none";
+  }
+
+  /** 앉아 쉬는 장면: 웃긴 한 줄(line)을 크게, 그 아래 기록(record)과 견준 말(extra) */
+  showRest(line: string, record: string, extra: string) {
+    const { rest } = this;
+    const isWide = window.innerWidth > window.innerHeight;
+    rest.replaceChildren();
+    rest.style.top = isWide ? "64px" : "calc(env(safe-area-inset-top) + 92px)";
+    rest.style.right = isWide ? "auto" : "20px";
+    rest.style.width = isWide ? "32%" : "auto";
+    rest.style.textAlign = isWide ? "left" : "center";
+    const big = add(rest, "div", {
+      fontSize: isWide ? "26px" : "clamp(27px, 8.4vw, 36px)",
+      fontWeight: "800",
+      letterSpacing: "-0.04em",
+      lineHeight: "1.18",
+    });
+    big.textContent = line;
+    const small = add(rest, "div", {
+      fontSize: "17px",
+      fontWeight: "700",
+      fontVariantNumeric: "tabular-nums",
+    });
+    small.textContent = extra ? `${record} · ${extra}` : record;
+    rest.style.display = "flex";
+    if (REDUCED_MOTION) return;
+    const steps = [
+      { opacity: 0, transform: "translateY(10px)" },
+      { opacity: 1, transform: "translateY(0)" },
+    ];
+    rest.animate(steps, { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+
+  /** 마지막 탑의 옷장 문: 열린 정도(1 열림..0 닫힘). null 이면 줄을 감춘다 */
+  setDoor(open: number | null) {
+    this.door.style.display = open === null ? "none" : "flex";
+    if (open === null) return;
+    const isWide = window.innerWidth > window.innerHeight;
+    this.door.style.top = isWide ? "64px" : "calc(env(safe-area-inset-top) + 124px)";
+    this.doorLeft.style.transform = `scaleX(${open})`;
+    this.doorLeft.style.background = open < 0.3 ? "#ff7a59" : LIME;
+  }
+
+  /** 손 시연: 손가락이 미는 그림을 되풀이한다 — 탑이 기운 반대쪽으로(left·right), 그다음에는 위로(up). null 이면 감춘다 */
+  showDemo(kind: Demo | null) {
+    if (kind === this.demoKind) return;
+    this.demoKind = kind;
     this.demoMove?.cancel();
     this.demoMove = null;
-    this.demo.style.display = side === 0 ? "none" : "flex";
-    if (side === 0) return;
+    this.demo.style.display = kind === null ? "none" : "flex";
+    if (kind === null) return;
     // 눕힌 화면에서는 아바타 옆(왼쪽)에 둔다
     const isWide = window.innerWidth > window.innerHeight;
     this.demo.style.left = isWide ? "24%" : "50%";
     this.demo.style.bottom = isWide ? "96px" : "calc(env(safe-area-inset-bottom) + 132px)";
-    this.hint.textContent = side < 0 ? "← 기우는 반대로 밀기" : "기우는 반대로 밀기 →";
-    const reach = side * DEMO_REACH,
-      pushed = `translateX(${reach}px)`;
+    // 위로 미는 그림에서는 글을 손가락 아래에 둔다(올라가는 손가락이 글을 덮지 않게)
+    this.demo.style.flexDirection = kind === "up" ? "column-reverse" : "column";
+    this.hint.textContent = DEMO_HINT[kind];
+    const pushed = DEMO_MOVE[kind];
     this.finger.style.transform = REDUCED_MOTION ? pushed : "none";
     if (REDUCED_MOTION) return;
     const steps = [
-      { transform: "translateX(0)", offset: 0 },
+      { transform: "translate(0, 0)", offset: 0 },
       { transform: pushed, offset: 0.45 },
       { transform: pushed, offset: 0.75 },
-      { transform: "translateX(0)", offset: 1 },
+      { transform: "translate(0, 0)", offset: 1 },
     ];
     this.demoMove = this.finger.animate(steps, { duration: 1500, iterations: Infinity });
   }
@@ -151,8 +263,10 @@ export class Hud extends TallyHud {
     // 눕힌 화면에서는 줄이 아바타의 발을 덮지 않게 맨 아래로 내린다
     const isWide = window.innerWidth > window.innerHeight;
     this.track.style.bottom = isWide ? "26px" : "calc(env(safe-area-inset-bottom) + 96px)";
-    const offset = push * TRACK,
-      lift = (0.6 - drive) * 70;
+    // 눕힌 화면은 줄 아래가 좁다 — 손잡이가 화면 밖으로 나가지 않게 덜 움직인다
+    const span = isWide ? 30 : 70,
+      offset = push * TRACK,
+      lift = (0.6 - drive) * span;
     this.knob.style.transform = `translate(${offset}px, ${lift}px)`;
   }
 }

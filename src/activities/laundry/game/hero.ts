@@ -28,10 +28,14 @@ const LIFT = [0.2, 0.4] as const,
   SLIDE = [0.42, 0.74] as const,
   LOWER = [0.78, 0.97] as const;
 /** 다 넣은 뒤(초): 바구니를 내려놓는 때, 카메라 쪽으로 돌아서는 때, 뛰기 시작하는 때 */
-const TURN_BACK = 0.75,
-  HOP = 1.1,
-  REST = 1.95,
-  RESTED = REST + 0.45;
+const TURN_BACK = 0.5,
+  HOP = 0.75,
+  REST = 1.35;
+/** 다 넣은 뒤 털썩 앉기를 마치는 때(초) — 그 뒤로는 앉아 쉰다 */
+export const RESTED = REST + 0.4;
+/** 앉아 쉬는 몸짓(앉은 뒤 초): 빈 바구니를 가슴께로 들어 올리며 고개를 젖히는 기지개의 시작·끝, 들어 올리는 높이(m),
+ * 그러면서 몸을 좌우로 기우뚱거리는 각(rad) */
+const STRETCH = { from: 0.2, full: 0.7, hold: 1.4, done: 2, lift: 0.13, rock: 0.2 } as const;
 /** 주저앉을 때: 두 다리를 앞으로 뻗는 각과 옆으로 벌리는 각(rad), 바구니를 무릎 위로 드는 높이(m) */
 const SIT = { thigh: 1.35, apart: 0.3, lap: -0.05, reach: 0.14 } as const;
 const SIDES: readonly ArmSide[] = ["left", "right"];
@@ -107,7 +111,7 @@ export class Hero {
     this.near += (close - this.near) * quick;
     // 엎으면 다시 갤 때까지 주저앉는다. 다 넣으면 허리를 숙여 바구니를 내려놓는다
     const rise = REFOLD - 0.35,
-      slump = ramp(since, 0.2, 0.65) - ramp(since, rise, REFOLD),
+      slump = ramp(since, 0.15, 0.5) - ramp(since, rise, REFOLD),
       rest = ramp(since, REST, RESTED),
       sit = isSpilt ? slump : isDone ? rest : 0;
     const hopPhase = (since - HOP) * 7.5,
@@ -133,21 +137,32 @@ export class Hero {
     this.root.rotation.y = this.turn;
     this.tilt.position.y = BODY_CENTER + bob + hop - drop;
     this.tilt.rotation.z = -heavy * 0.14 - trip * 0.1 + shake;
+    // 앉아 쉰다: 빈 바구니를 가슴께로 들며 좌우로 기우뚱 기지개를 켜고, 그 뒤로는 고개를 까딱이며 발끝을 흔든다(팔은 어깨 위로 안 간다)
+    const sat = isDone ? since - RESTED : 0,
+      stretch = ramp(sat, STRETCH.from, STRETCH.full) - ramp(sat, STRETCH.hold, STRETCH.done),
+      looseBy = STRETCH.done + 0.4,
+      loose = ramp(sat, STRETCH.done, looseBy),
+      lollPhase = sat * 1.7,
+      loll = Math.sin(lollPhase) * 0.14 * loose,
+      rockPhase = sat * 3.6,
+      rock = Math.sin(rockPhase) * STRETCH.rock * stretch;
     const sway = -tip * 0.1 + trip * 0.22,
       bow = sit * 0.06,
-      bend = bow,
+      bend = bow - stretch * 0.1,
       crouch = -0.06 - zest * 0.05 - bow;
     poseBone(rig, "Hips", crouch, sway);
-    const waist = sway * 0.5 - heavy * 0.12;
+    const waist = sway * 0.5 - heavy * 0.12 + rock;
     poseBone(rig, "Spine01", -bend, waist);
     poseBone(rig, "neck", 0, 0);
-    const peek = tip * 0.3,
-      nod = 0.08 + sit * 0.04;
+    const peek = tip * 0.3 + loll + rock * 0.8,
+      nod = 0.08 + sit * 0.04 - stretch * 0.25;
     poseBone(rig, "Head", nod, peek);
-    this.legs(rig, pace, sit);
+    const tapPhase = sat * 5.2,
+      tap = Math.sin(tapPhase) * 0.07 * loose;
+    this.legs(rig, pace, sit, tap);
     this.root.updateMatrixWorld(true);
     // 주저앉으면 바구니를 무릎 앞 낮은 데로 내민다(더미가 얼굴을 가리지 않게)
-    const lower = drop - sit * SIT.lap,
+    const lower = drop - sit * SIT.lap - stretch * STRETCH.lift,
       forth = sit * SIT.reach;
     this.grip(rig, frame, lower, forth);
     followHand(rig);
@@ -189,8 +204,8 @@ export class Hero {
     }
   }
 
-  // 걷는 다리. 주저앉으면(sit 0..1) 두 다리를 앞으로 뻗고 조금 벌린다
-  private legs(rig: Rig, pace: number, sit: number) {
+  // 걷는 다리. 주저앉으면(sit 0..1) 두 다리를 앞으로 뻗고 조금 벌린다. tap: 앉아서 발끝을 번갈아 까딱이는 정도(rad)
+  private legs(rig: Rig, pace: number, sit: number, tap = 0) {
     const reach = Math.min(1, pace) * 0.5,
       swing = Math.sin(this.stride) * reach,
       lift = Math.cos(this.stride),
@@ -200,8 +215,10 @@ export class Hero {
       apart = sit * SIT.apart,
       leftKnee = leftLift * reach * 1.4,
       rightKnee = rightLift * reach * 1.4,
-      leftThigh = thigh - swing,
-      rightThigh = thigh + swing,
+      leftTap = Math.max(0, tap),
+      rightTap = Math.max(0, -tap),
+      leftThigh = thigh - swing + leftTap,
+      rightThigh = thigh + swing + rightTap,
       rightApart = -apart;
     poseBone(rig, "LeftUpLeg", leftThigh, apart);
     poseBone(rig, "RightUpLeg", rightThigh, rightApart);

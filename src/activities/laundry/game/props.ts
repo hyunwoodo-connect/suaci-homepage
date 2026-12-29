@@ -33,7 +33,10 @@ const COLORS = [
 /** 줄무늬·띠의 색 */
 const TRIMS = ["#ff8fa3", "#7fb8f0", "#f5b93a", "#7ccf8a", "#b79cf2"] as const;
 /** 탑이 휘는 정도: 위로 갈수록 더 기운다 */
-const BEND = 2.2;
+const BEND = { base: 0.4, shear: 0.035 } as const;
+/** 길에서 비켜난 것이 가 있는 자리(x, m)와, 어둠 속 반짝임이 떠 있는 높이(m) */
+const ASIDE = 1.08,
+  GLINT_Y = 0.4;
 /** 선반의 두 줄: 안쪽 줄에 처음 세 더미, 앞줄에 나머지 */
 const BACK_ROW = 3;
 
@@ -141,14 +144,22 @@ export class Tower {
     const pile = this.piles[this.trip];
     const last = pile.length - 1,
       top = Math.max(1, last);
+    // 한 장씩 아래 장의 윗면에 얹는다(위로 갈수록 더 기울고 기운 쪽으로 조금씩 미끄러진다) — 낱장 사이가 뜨지 않는다
+    let x = 0,
+      y = PILE_LIFT,
+      below = lean * BEND.base;
     pile.forEach((sheet, i) => {
       const rise = i / top,
-        height = i * SHEET.thick,
-        angle = lean * (0.3 + 0.7 * rise),
+        angle = lean * (BEND.base + (1 - BEND.base) * rise),
+        mid = (below + angle) / 2,
+        gap = i === 0 ? SHEET.thick / 2 : SHEET.thick,
+        shear = i === 0 ? 0 : lean * BEND.shear,
         phase = time * 38 + i * 1.7,
-        shiver = Math.sin(phase) * 0.006 * alarm * rise,
-        slide = Math.sin(lean) * height * BEND * rise + shiver,
-        y = PILE_LIFT + height + SHEET.thick / 2;
+        shiver = Math.sin(phase) * 0.006 * alarm * rise;
+      x += Math.sin(mid) * gap + Math.cos(mid) * shear;
+      y += Math.cos(mid) * gap - Math.sin(mid) * shear;
+      below = angle;
+      const slide = x + shiver;
       this.spot.set(slide, y, 0);
       this.carrier.localToWorld(this.spot);
       sheet.mesh.position.copy(this.spot);
@@ -335,6 +346,11 @@ interface Thing {
   hit: number;
   /** 살살 지나가 비킨 것인가(걸려서 튕긴 것이 아니라) */
   isSoft: boolean;
+  /** 엎은 자리에서 벽 쪽으로 비켜난 정도(0..1)와, 비켜나는 중인가 */
+  aside: number;
+  isShooed: boolean;
+  /** 어둠 속에서 이것의 자리를 알리는 반짝임 */
+  glint: THREE.Mesh;
 }
 
 /** 길에 놓인 것들: 탑마다 다시 놓는다 */
@@ -343,22 +359,33 @@ export class Things {
   private readonly material = toyMaterial();
   private readonly toys: Thing[] = [];
   private readonly cats: Thing[] = [];
+  /** 복도를 가로질러 오가는 고양이(3번째 탑) */
+  private readonly stroller: Thing;
+  private readonly glow = new THREE.MeshBasicMaterial({ color: "#fff6b0" });
+  private readonly twinkle = new THREE.OctahedronGeometry(0.085);
+  private strollAt = 0;
+  private strollWay = 1;
 
   constructor() {
     for (let i = 0; i < 2; i += 1) {
-      const toy = { root: this.duck(), bump: null, hit: -1, isSoft: false },
-        cat = { root: toyCat(this.material), bump: null, hit: -1, isSoft: false };
+      const duck = this.duck(),
+        sitter = toyCat(this.material);
+      const toy = this.thing(duck),
+        cat = this.thing(sitter);
       this.toys.push(toy);
       this.cats.push(cat);
-      this.root.add(toy.root, cat.root);
     }
+    const walker = toyCat(this.material, "#e8a15a");
+    this.stroller = this.thing(walker);
   }
 
-  /** 이번 탑의 길에 놓는다 */
-  lay(bumps: readonly Bump[]) {
-    for (const thing of [...this.toys, ...this.cats]) {
+  /** 이번 탑의 길에 놓는다. from: 다시 든 자리(m) — 그보다 뒤에 있는 것은 이미 비켜나 있다 */
+  lay(bumps: readonly Bump[], from = 0) {
+    for (const thing of this.all()) {
       thing.bump = null;
       thing.hit = -1;
+      thing.aside = 0;
+      thing.isShooed = false;
       thing.root.visible = false;
     }
     let toy = 0,
@@ -366,26 +393,65 @@ export class Things {
     for (const bump of bumps) {
       const pool = bump.kind === "toy" ? this.toys : this.cats,
         index = bump.kind === "toy" ? toy : cat,
-        thing = pool[index];
+        thing = bump.kind === "stroll" ? this.stroller : pool[index];
       if (bump.kind === "toy") toy += 1;
-      else cat += 1;
+      else if (bump.kind === "cat") cat += 1;
       if (!thing) continue;
       thing.bump = bump;
       thing.root.visible = true;
+      if (bump.at >= from) continue;
+      thing.hit = 9;
+      thing.isSoft = true;
+      thing.aside = 1;
+      thing.isShooed = true;
     }
   }
 
   /** 걸렸다 */
   hit(bump: Pick<Bump, "kind" | "side">, dist: number, isSoft = false) {
-    const pool = bump.kind === "toy" ? this.toys : this.cats;
+    const pool =
+      bump.kind === "toy" ? this.toys : bump.kind === "cat" ? this.cats : [this.stroller];
     const thing = pool.find((one) => one.bump && one.hit < 0 && one.bump.at <= dist + 0.01);
     if (!thing) return;
     thing.hit = 0;
     thing.isSoft = isSoft;
   }
 
-  /** 길 위의 것들은 발보다 조금 앞에 있다가, 발이 닿기 전에 옆으로 비킨다 — 다리를 지나가지 않는다 */
-  update(dt: number, time: number) {
+  /** 엎었다: 그 자리(dist m) 둘레에 있던 것들이 벽 쪽으로 비켜난다(주저앉은 다리 사이에 남지 않게) */
+  shoo(dist: number) {
+    for (const thing of this.all()) {
+      if (!thing.bump) continue;
+      const ahead = thing.bump.at + 0.35 - dist;
+      if (Math.abs(ahead) < 1.5) thing.isShooed = true;
+    }
+  }
+
+  /** 어둠 속(dark 0..1)에서는 길에 놓인 것들이 반짝임으로 보인다 */
+  glint(dark: number, time: number) {
+    this.all().forEach((thing, i) => {
+      const { glint, root } = thing;
+      glint.visible = root.visible && dark > 0.05;
+      if (!glint.visible) return;
+      const phase = time * 5 + i * 1.9,
+        pulse = 0.75 + Math.sin(phase) * 0.25,
+        size = dark * pulse,
+        y = root.position.y + GLINT_Y;
+      glint.position.set(root.position.x, y, root.position.z);
+      const tall = size * 1.9,
+        thin = size * 0.3;
+      glint.scale.set(size, tall, thin);
+    });
+  }
+
+  /** 길 위의 것들은 발보다 조금 앞에 있다가, 발이 닿기 전에 옆으로 비킨다 — 다리를 지나가지 않는다.
+   * strollX: 오가는 고양이가 지금 있는 자리(x, m) */
+  update(dt: number, time: number, strollX = 0) {
+    for (const thing of this.all()) {
+      const step = thing.isShooed ? dt * 3.5 : 0,
+        aside = thing.aside + step;
+      thing.aside = Math.min(1, aside);
+    }
+    this.stroll(dt, time, strollX);
     for (const thing of this.toys) {
       const { bump, root } = thing;
       if (!bump) continue;
@@ -397,7 +463,9 @@ export class Things {
         arc = roll * Math.PI,
         far = thing.isSoft ? 0.3 : 0.9,
         hop = thing.isSoft ? 0 : Math.sin(arc) * 0.3,
-        x = bump.side * (0.2 + roll * far),
+        onPath = bump.side * (0.2 + roll * far),
+        gone = bump.side * ASIDE,
+        x = THREE.MathUtils.lerp(onPath, gone, thing.aside),
         z = bump.at + 0.32 + roll * 0.3,
         spin = thing.isSoft ? 0.6 : 5,
         yaw = bump.side * 0.6 + roll * spin,
@@ -420,7 +488,9 @@ export class Things {
         isWalking = away > 0 && away < 1,
         paw = Math.sin(trotPhase),
         trot = isWalking ? Math.abs(paw) * 0.03 : 0,
-        x = bump.side * (0.12 + away * 0.9),
+        onPath = bump.side * (0.12 + away * 0.9),
+        wall = bump.side * ASIDE,
+        x = THREE.MathUtils.lerp(onPath, wall, thing.aside),
         y = leap + trot,
         z = bump.at + 0.4,
         quarter = Math.PI / 2;
@@ -434,9 +504,56 @@ export class Things {
       if (node instanceof THREE.Mesh) node.geometry.dispose();
     });
     this.material.dispose();
+    this.glow.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  private all(): Thing[] {
+    return [...this.toys, ...this.cats, this.stroller];
+  }
+
+  private thing(root: THREE.Object3D): Thing {
+    const glint = new THREE.Mesh(this.twinkle, this.glow);
+    glint.visible = false;
+    root.visible = false;
+    this.root.add(root, glint);
+    return { root, bump: null, hit: -1, isSoft: false, aside: 0, isShooed: false, glint };
+  }
+
+  // 오가는 고양이: 판정이 말하는 자리(x)를 총총 걸어 오간다. 내가 지나가면(걸렸든 비켰든) 가던 쪽 벽으로 가서 다리에 닿지 않는다
+  private stroll(dt: number, time: number, strollX: number) {
+    const thing = this.stroller,
+      { bump, root } = thing;
+    if (!bump) return;
+    if (thing.hit >= 0) thing.hit += dt;
+    const isGone = thing.hit >= 0 || thing.isShooed,
+      before = this.strollAt;
+    if (!isGone) this.strollAt = strollX;
+    else {
+      const side = Math.abs(before) < 0.05 ? this.strollWay : Math.sign(before),
+        wall = side * ASIDE,
+        left = wall - before,
+        stride = dt * 2.6,
+        move = THREE.MathUtils.clamp(left, -stride, stride);
+      this.strollAt = before + move;
+    }
+    const moved = this.strollAt - before;
+    if (Math.abs(moved) > 1e-4) this.strollWay = Math.sign(moved);
+    const isWalking = Math.abs(moved) > 1e-4,
+      trotPhase = time * 14,
+      paw = Math.sin(trotPhase),
+      trot = isWalking ? Math.abs(paw) * 0.03 : 0,
+      jump = Math.max(0, thing.hit) * 3.2,
+      air = Math.min(1, jump),
+      arc = air * Math.PI,
+      leap = thing.isSoft ? 0 : Math.sin(arc) * 0.28,
+      y = trot + leap,
+      z = bump.at + 0.4,
+      quarter = Math.PI / 2;
+    root.position.set(this.strollAt, y, z);
+    root.rotation.y = isWalking ? this.strollWay * quarter : 0;
+  }
 
   private duck(): THREE.Object3D {
     return new Solid()

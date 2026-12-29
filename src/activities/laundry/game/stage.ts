@@ -16,6 +16,11 @@ const AHEAD = 4.9,
   LOOK = { y: 0.78, wide: 1.12, ahead: 1.1 } as const;
 /** 옷장 앞의 카메라: 옆에서, 아바타와 열린 선반이 한 화면에 든다(x·눈높이·보는 높이) */
 const SIDE = { x: 0.47, eye: 1.45, look: 0.88, ahead: 4.9 } as const;
+/** 다 넣고 앉아 쉴 때의 카메라: 아바타를 가운데에 두고, 뻗은 두 발까지 든다(눈높이·보는 높이·거리) */
+const REST = { eye: 1.3, look: 0.5, ahead: 5.3, wideAhead: 4.4 } as const;
+/** 불이 나갔을 때의 벽 색과 남는 빛(하늘빛·햇빛의 몫) */
+const NIGHT = { wall: "#2b2740", sky: 0.2, sun: 0.1 } as const,
+  DAY = { wall: "#fff3e2", sky: 1.25, sun: 1.5 } as const;
 
 /** 장면과 카메라 */
 export class Stage {
@@ -24,7 +29,11 @@ export class Stage {
   /** 러그를 얻었을 때 번쩍이는 고리 */
   readonly rugGlow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly renderer: THREE.WebGLRenderer;
-  private readonly sun = new THREE.DirectionalLight("#fff4e0", 1.5);
+  private readonly sun = new THREE.DirectionalLight("#fff4e0", DAY.sun);
+  private readonly sky = new THREE.HemisphereLight("#ffffff", "#f2b98f", DAY.sky);
+  private readonly day = new THREE.Color(DAY.wall);
+  private readonly night = new THREE.Color(NIGHT.wall);
+  private readonly wall = new THREE.Color(DAY.wall);
   private readonly material = toyMaterial();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -34,9 +43,8 @@ export class Stage {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer = renderer;
-    this.scene.background = new THREE.Color("#fff3e2");
-    const sky = new THREE.HemisphereLight("#ffffff", "#f2b98f", 1.25);
-    const { sun } = this;
+    this.scene.background = this.wall;
+    const { sun, sky } = this;
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     const box = sun.shadow.camera;
@@ -66,16 +74,31 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
-  /** 아바타(z)를 따라간다. jolt: 휘청일 때 화면이 흔들리는 정도(m), pan: 옷장 쪽으로 옮겨 간 정도(0..1) */
-  follow(z: number, jolt: number, pan: number) {
+  /** 복도의 밝기(0 어둠..1 환함) */
+  dim(level: number) {
+    const mix = THREE.MathUtils.lerp;
+    this.sky.intensity = mix(NIGHT.sky, DAY.sky, level);
+    this.sun.intensity = mix(NIGHT.sun, DAY.sun, level);
+    this.wall.lerpColors(this.night, this.day, level);
+  }
+
+  /** 아바타(z)를 따라간다. jolt: 휘청일 때 화면이 흔들리는 정도(m), pan: 옷장 쪽으로 옮겨 간 정도(0..1),
+   * rest: 앉아 쉬는 아바타(x 가 heroX)를 가운데로 잡은 정도(0..1) */
+  follow(z: number, jolt: number, pan: number, rest = 0, heroX = 0) {
     const { camera, sun } = this;
     const mix = THREE.MathUtils.lerp,
-      eyeX = mix(jolt, SIDE.x, pan),
-      eyeY = mix(EYE, SIDE.eye, pan),
-      eyeZ = z + mix(AHEAD, SIDE.ahead, pan),
-      lookX = mix(0, SIDE.x, pan),
-      walkLook = camera.aspect > 1 ? LOOK.wide : LOOK.y,
-      lookY = mix(walkLook, SIDE.look, pan),
+      isWide = camera.aspect > 1,
+      restAhead = isWide ? REST.wideAhead : REST.ahead,
+      sideX = mix(SIDE.x, heroX, rest),
+      sideEye = mix(SIDE.eye, REST.eye, rest),
+      sideLook = mix(SIDE.look, REST.look, rest),
+      sideAhead = mix(SIDE.ahead, restAhead, rest),
+      eyeX = mix(jolt, sideX, pan),
+      eyeY = mix(EYE, sideEye, pan),
+      eyeZ = z + mix(AHEAD, sideAhead, pan),
+      lookX = mix(0, sideX, pan),
+      walkLook = isWide ? LOOK.wide : LOOK.y,
+      lookY = mix(walkLook, sideLook, pan),
       lookZ = z + mix(LOOK.ahead, 0, pan),
       sunZ = z + 3.5;
     camera.position.set(eyeX, eyeY, eyeZ);
