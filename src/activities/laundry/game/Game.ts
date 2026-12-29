@@ -1,0 +1,340 @@
+import * as THREE from "three";
+
+import type { GameHost, RunningGame } from "@/activities/game";
+import { recordLine, recordText } from "@/lib/game-labels";
+import { fetchCast } from "@/lib/game-kit/fetch";
+import { recordSeconds } from "@/lib/game-kit/frame";
+import { isForButton, isOnTop } from "@/lib/game-kit/input";
+import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+
+import { BUNDLE, MODELS } from "./assets";
+import { Hero } from "./hero";
+import { Hud } from "./hud";
+import { Things, Tower } from "./props";
+import type { Round, RoundEvent } from "./rules";
+import { begin, BUMPS, FALL, keepGoing, newRound, PILE, REFOLD, STOW, stepRound } from "./rules";
+import { Stage } from "./stage";
+
+// 빨래 끝: 판(rules)을 돌리고, 그 결과를 무대·탑·아바타·표시에 옮긴다
+
+/** 한 프레임이 이보다 길면 잘라 계산한다(초) — 탭을 다녀와도 탑이 순식간에 넘어가지 않게 */
+const MAX_STEP = 0.05;
+/** 손가락을 이만큼 옮기면 끝까지 민 것이다(px) */
+const REACH = 64;
+/** 깬 뒤: 만세를 보여 주는 시간, 끝 화면을 보여 주는 시간(초) */
+const CHEER = 1.5,
+  ENDING = 1.5;
+
+/** 게임 하나 */
+export class Game implements RunningGame {
+  private readonly stage: Stage;
+  private readonly hud: Hud;
+  private readonly tower = new Tower();
+  private readonly things = new Things();
+  private readonly sizer: ResizeObserver;
+  private readonly base = new THREE.Vector3();
+  private hero: Hero | null = null;
+  private round: Round = newRound();
+  private raf = 0;
+  private last = 0;
+  private stopped = false;
+  /** 손: 누른 자리(px)와 지금 미는 정도. 키보드는 따로 센다 */
+  private anchor: number | null = null;
+  private drag = 0;
+  private keys = 0;
+  private startedAt: number | null = null;
+  private isGoalOn = true;
+  private stumble = 0;
+  private stumbleSide = 0;
+  private stowed = 0;
+  private cheer = 0;
+  private isEndingShown = false;
+  private isFinished = false;
+  private ending: { note: string; title: string; extra: string } | null = null;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly host: GameHost,
+  ) {
+    this.stage = new Stage(canvas);
+    this.stage.scene.add(this.tower.root, this.things.root);
+    const parent = canvas.parentElement ?? document.body;
+    this.hud = new Hud(parent, false, {
+      onLeave: () => host.onLeave(),
+      onMute: () => {},
+    });
+    this.hud.frame.setClock(0);
+    canvas.addEventListener("pointerdown", this.onDown);
+    window.addEventListener("pointermove", this.onMove);
+    window.addEventListener("pointerup", this.onUp);
+    window.addEventListener("pointercancel", this.onUp);
+    window.addEventListener("keydown", this.onKey);
+    window.addEventListener("keyup", this.onKey);
+    this.sizer = new ResizeObserver(() => this.stage.resize());
+    this.sizer.observe(canvas);
+    // 개발 빌드에서만: 자동으로 해 보는 도구가 판을 읽는다
+    if (process.env.NODE_ENV !== "production")
+      Object.assign(window, { __laundry: () => ({ ...this.round }) });
+  }
+
+  /** 아바타를 받아 첫 화면을 세운다 */
+  async open() {
+    try {
+      const actor = await fetchCast({
+        bundle: BUNDLE,
+        models: MODELS,
+        locks: () => this.host.locks(),
+        onProp: () => {},
+        onProgress: (ratio) => this.host.onProgress(ratio),
+        isStopped: () => this.stopped,
+      });
+      if (!actor) return;
+      this.hero = new Hero(actor);
+      this.stage.scene.add(actor.root);
+      this.restart();
+      this.last = performance.now();
+      this.raf = requestAnimationFrame(this.tick);
+      this.host.onProgress(1);
+    } catch (err) {
+      console.error("laundry", err);
+      if (!this.stopped) this.host.onFail();
+    }
+  }
+
+  playAgain() {
+    this.hud.clear();
+    this.isGoalOn = true;
+    this.hud.frame.setClock(0);
+    this.restart();
+  }
+
+  keepPlaying() {
+    this.hud.clear();
+    this.isGoalOn = false;
+    this.hud.frame.setClock(null);
+    this.hud.setTrip(null);
+    this.resetScene();
+    keepGoing(this.round);
+    this.layTrip();
+  }
+
+  stop() {
+    this.stopped = true;
+    cancelAnimationFrame(this.raf);
+    this.sizer.disconnect();
+    this.canvas.removeEventListener("pointerdown", this.onDown);
+    window.removeEventListener("pointermove", this.onMove);
+    window.removeEventListener("pointerup", this.onUp);
+    window.removeEventListener("pointercancel", this.onUp);
+    window.removeEventListener("keydown", this.onKey);
+    window.removeEventListener("keyup", this.onKey);
+    this.hud.frame.dispose();
+    this.tower.dispose();
+    this.things.dispose();
+    this.stage.dispose();
+  }
+
+  /* ─── 내부 ─────────────────────────── */
+
+  private restart() {
+    this.round = newRound();
+    this.startedAt = null;
+    this.resetScene();
+    this.hud.setTrip(0);
+    this.hud.frame.showTip(true);
+    this.layTrip();
+  }
+
+  private resetScene() {
+    this.stowed = 0;
+    this.cheer = 0;
+    this.stumble = 0;
+    this.isEndingShown = false;
+    this.isFinished = false;
+    this.ending = null;
+  }
+
+  // 이번 탑을 든다: 장 수와 길에 놓인 것
+  private layTrip() {
+    const { trip } = this.round;
+    this.tower.setCount(PILE[trip]);
+    this.things.lay(BUMPS[trip]);
+  }
+
+  private get push(): number {
+    const sum = this.drag + this.keys;
+    return THREE.MathUtils.clamp(sum, -1, 1);
+  }
+
+  private readonly onDown = (e: PointerEvent) => {
+    if (!isOnTop(this.canvas)) return;
+    this.anchor = e.clientX;
+    this.drag = 0;
+    this.touch();
+  };
+
+  private readonly onMove = (e: PointerEvent) => {
+    if (this.anchor === null) return;
+    const moved = (e.clientX - this.anchor) / REACH;
+    this.drag = THREE.MathUtils.clamp(moved, -1, 1);
+    // 끝까지 민 뒤 더 가면 누른 자리가 따라온다 — 되돌릴 때 바로 먹게
+    if (Math.abs(moved) > 1) this.anchor = e.clientX - Math.sign(moved) * REACH;
+  };
+
+  private readonly onUp = () => {
+    this.anchor = null;
+    this.drag = 0;
+  };
+
+  private readonly onKey = (e: KeyboardEvent) => {
+    const side = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+    if (side === 0 || !isOnTop(this.canvas) || isForButton(e)) return;
+    e.preventDefault();
+    if (e.type === "keyup") {
+      if (this.keys === side) this.keys = 0;
+      return;
+    }
+    this.keys = side;
+    this.touch();
+  };
+
+  // 첫 손길: 시계를 켠다
+  private touch() {
+    if (this.round.phase !== "ready") return;
+    begin(this.round);
+    this.hud.frame.showTip(false);
+    if (!this.isGoalOn) return;
+    this.startedAt = performance.now();
+    this.host.onRound();
+  }
+
+  private readonly tick = (now: number) => {
+    this.raf = requestAnimationFrame(this.tick);
+    const elapsed = (now - this.last) / 1000;
+    this.last = now;
+    let left = Math.min(0.25, elapsed);
+    while (left > 0) {
+      const dt = Math.min(MAX_STEP, left);
+      left -= dt;
+      const events = stepRound(this.round, dt, this.push);
+      for (const event of events) this.react(event);
+    }
+    const dt = Math.min(0.1, elapsed);
+    this.draw(dt);
+  };
+
+  private react(event: RoundEvent) {
+    const { round, hud } = this;
+    if (event.type === "bump") {
+      this.stumble = 1;
+      this.stumbleSide = -event.side;
+      this.things.hit(event, round.dist);
+      const cry = event.kind === "cat" ? "야옹이 비켜!" : "앗, 오리!";
+      hud.say(cry, 800);
+    }
+    if (event.type === "rug") {
+      this.stage.rugGlow.material.opacity = 1;
+      hud.say("러그까지 왔다", 900);
+    }
+    if (event.type === "spill") {
+      this.tower.scatter(round.lean);
+      hud.say("와르르…", 1300);
+    }
+    if (event.type === "arrive") {
+      this.stowed = round.trip;
+      const cheer = event.isClean ? "칼각 그대로!" : "넣었다!";
+      hud.say(cheer, 900);
+    }
+    if (event.type === "next")
+      hud.cut(() => {
+        this.layTrip();
+        hud.setTrip(round.trip);
+      });
+    if (event.type === "clear") this.finish();
+  }
+
+  // 깬 순간: 기록을 알리고 만세를 한다
+  private finish() {
+    if (!this.isGoalOn) {
+      // 목표 없이 노는 중에는 마지막 탑을 끝없이 다시 든다
+      keepGoing(this.round);
+      this.hud.cut(() => this.layTrip());
+      return;
+    }
+    const started = this.startedAt ?? performance.now(),
+      elapsed = performance.now() - started,
+      seconds = recordSeconds(elapsed);
+    this.startedAt = null;
+    this.hud.frame.setClock(seconds);
+    const before = this.host.best();
+    const { spills } = this.round,
+      note = spills === 0 ? "한 번도 안 엎었다" : `엎은 것 ${spills}번`;
+    this.host.onClear({ seconds, note });
+    this.ending = { note, title: recordText(seconds), extra: recordLine(seconds, before) ?? "" };
+  }
+
+  private draw(dt: number) {
+    const { round, stage, hud, tower, hero } = this;
+    if (!hero) return;
+    if (this.startedAt !== null) {
+      const seconds = (performance.now() - this.startedAt) / 1000;
+      hud.frame.setClock(seconds);
+    }
+    const calmer = this.stumble - dt * 2.6;
+    this.stumble = Math.max(0, calmer);
+    const glow = stage.rugGlow.material;
+    const dimmer = glow.opacity - dt * 1.4;
+    glow.opacity = Math.max(0, dimmer);
+    const isHolding = this.anchor !== null || this.keys !== 0,
+      shownPush = isHolding ? this.push : null;
+    hud.setPush(shownPush);
+    const { phase, since, lean, dist, pace, zest } = round;
+    hero.root.position.set(0, 0, dist);
+    hero.root.updateMatrixWorld(true);
+    hero.hold(this.base);
+    const tilt = Math.abs(lean) / FALL,
+      over = (tilt - 0.6) / 0.4,
+      alarm = Math.max(0, over);
+    if (phase === "spill") {
+      tower.fly(dt);
+      const refold = (since - 0.8) / (REFOLD - 0.9);
+      if (refold > 0) tower.gather(this.base, refold);
+    } else if (phase === "stow" || phase === "done") {
+      const progress = phase === "done" ? 1 : since / STOW;
+      tower.carry(this.base, 0, round.time, 0);
+      tower.stow(progress, this.stowed);
+    } else tower.carry(this.base, lean, round.time, alarm);
+    hero.update(
+      {
+        dt,
+        dist,
+        pace,
+        lean,
+        phase,
+        since,
+        stumble: this.stumble,
+        stumbleSide: this.stumbleSide,
+        zest,
+      },
+      tower,
+    );
+    this.things.update(dt, dist, round.time);
+    const jolt = REDUCED_MOTION ? 0 : this.stumble * this.stumbleSide * 0.05;
+    stage.follow(dist, jolt);
+    stage.render();
+    if (phase === "done") this.end(dt);
+  }
+
+  // 깬 뒤: 만세 → 끝 화면 → 틀에 넘긴다
+  private end(dt: number) {
+    this.cheer += dt;
+    if (!this.isEndingShown && this.cheer > CHEER && this.ending) {
+      this.isEndingShown = true;
+      const { note, title, extra } = this.ending;
+      this.hud.frame.showEnding(note, title, 40, extra);
+    }
+    if (this.isFinished || this.cheer < CHEER + ENDING) return;
+    this.isFinished = true;
+    this.host.onFinished();
+  }
+}
