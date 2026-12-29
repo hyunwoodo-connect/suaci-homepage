@@ -283,7 +283,8 @@ export class Game implements RunningGame {
       const cry = event.kind === "cat" ? "야옹이 비켜!" : "앗, 오리!";
       hud.shout(cry, 800);
       const voice = event.kind === "cat" ? "meow" : "oops";
-      this.sounds.play(voice, this.pitch());
+      const pitch1 = this.pitch();
+      this.sounds.play(voice, pitch1);
     }
     if (event.type === "dodge") {
       this.things.hit(event, round.dist, true);
@@ -296,12 +297,14 @@ export class Game implements RunningGame {
     if (event.type === "rug") {
       this.stage.rugGlow.material.opacity = 1;
       hud.shout("러그까지 왔다", 900);
-      this.sounds.play("chime", this.pitch());
+      const pitch2 = this.pitch();
+      this.sounds.play("chime", pitch2);
     }
     if (event.type === "spill") {
       this.tower.scatter(round.lean);
       hud.shout("아…", 1500);
-      this.sounds.play("spill", this.pitch());
+      const pitch3 = this.pitch();
+      this.sounds.play("spill", pitch3);
     }
     if (event.type === "arrive") {
       const cheer = event.isClean ? "칼각 그대로!" : "넣었다!";

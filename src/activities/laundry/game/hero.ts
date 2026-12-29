@@ -30,7 +30,8 @@ const LIFT = [0.2, 0.4] as const,
 /** 다 넣은 뒤(초): 바구니를 내려놓는 때, 카메라 쪽으로 돌아서는 때, 뛰기 시작하는 때 */
 const TURN_BACK = 0.75,
   HOP = 1.1,
-  REST = 1.95;
+  REST = 1.95,
+  RESTED = REST + 0.45;
 /** 주저앉을 때: 두 다리를 앞으로 뻗는 각과 옆으로 벌리는 각(rad), 바구니를 무릎 위로 드는 높이(m) */
 const SIT = { thigh: 1.35, apart: 0.3, lap: -0.05, reach: 0.14 } as const;
 const SIDES: readonly ArmSide[] = ["left", "right"];
@@ -107,7 +108,7 @@ export class Hero {
     // 엎으면 다시 갤 때까지 주저앉는다. 다 넣으면 허리를 숙여 바구니를 내려놓는다
     const rise = REFOLD - 0.35,
       slump = ramp(since, 0.2, 0.65) - ramp(since, rise, REFOLD),
-      rest = ramp(since, REST, REST + 0.45),
+      rest = ramp(since, REST, RESTED),
       sit = isSpilt ? slump : isDone ? rest : 0;
     const hopPhase = (since - HOP) * 7.5,
       bounce = Math.sin(hopPhase),
