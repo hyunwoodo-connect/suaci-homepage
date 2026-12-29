@@ -15,9 +15,9 @@ const LAP_MIDDLE = 0.75,
   LAP_WIDE = 0.98,
   LAP_DEEP = 0.95,
   LAP_TURN = 1.7;
-/** 입은 코끝에서 이만큼 아래·뒤에 있다(m) */
-const MOUTH_BELOW = 0.035,
-  MOUTH_BEHIND = 0.012;
+/** 입(문 것이 물리는 자리)은 코끝에서 이만큼 아래·앞에 있다(m) — 턱 높이, 얼굴 앞. 어느 쪽에서 봐도 문 것이 눈·이마에 닿지 않는다 */
+const MOUTH_BELOW = 0.062,
+  MOUTH_AHEAD = 0.024;
 /** 툭 치는 시간(초) */
 const BAT_SECONDS = 0.45;
 
@@ -80,7 +80,7 @@ export class Cat {
     const nose = noseOf(turned, this.height);
     this.jaw.position.copy(nose);
     this.jaw.position.y -= MOUTH_BELOW;
-    this.jaw.position.z -= MOUTH_BEHIND;
+    this.jaw.position.z += MOUTH_AHEAD;
     this.body.add(this.jaw);
     this.root.add(this.body);
   }

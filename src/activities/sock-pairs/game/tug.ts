@@ -54,8 +54,8 @@ export function makeBeat(count: number, rng: Rng): Beat {
     turn = Math.min(count, last),
     slackMs = 720 - turn * 8,
     draw = () => {
-      const spread = rng() * HOLD_SPREAD_MS;
-      return Math.round(SHORTEST_HOLD_MS + spread);
+      const hold = SHORTEST_HOLD_MS + rng() * HOLD_SPREAD_MS;
+      return Math.round(hold);
     },
     holds = Array.from({ length: HOLD_COUNTS[turn] }, draw);
   return { holds, slackMs };

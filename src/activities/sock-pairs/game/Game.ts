@@ -85,7 +85,8 @@ const SKIP_FROM_MS = 1600,
 const ASIDE = { x: -0.95, z: 0.6 } as const;
 const QUARTER_TURN = Math.PI / 2;
 /** 고양이가 문 양말: 크기, 입 옆으로 늘어진 각(라디안)과 고양이가 보는 쪽에 따라 더 눕는 정도 */
-const BITTEN_SIZE = 0.46,
+const BITTEN_LOW = 0.02,
+  BITTEN_SIZE = 0.46,
   BITTEN_DROOP = -0.75,
   BITTEN_SWAY = 0.45;
 
@@ -855,8 +856,9 @@ export class Game {
     if (isCatTaut && this.cat && !this.cat.isBusy) this.cat.flinch(grab.tension);
     const time = now / 1000;
     // 양말의 잡힌 끝은 두 주먹 사이에 놓인다(손을 양말에 맞추지 않는다)
-    const via = isNook ? this.nooks.viaOf(grab.place as Nook) : null;
-    this.rope.stretch(end, hero.hands, grab.tension, grab.isLoose, time, via);
+    const via = isNook ? this.nooks.viaOf(grab.place as Nook) : null,
+      [ground, farGround] = isNook ? this.nooks.shelfOf(grab.place as Nook) : [0, 0];
+    this.rope.stretch(end, hero.hands, grab.tension, grab.isLoose, time, via, ground, farGround);
   }
 
   // 들고 있는 것들을 제자리에: 내 왼손의 한 짝, 오른손의 꺼낸 것, 내 발의 한 짝, 고양이가 문 한 짝
@@ -883,6 +885,8 @@ export class Game {
       heading = Math.sin(cat.root.rotation.y),
       droop = BITTEN_DROOP + heading * BITTEN_SWAY + flap;
     this.hang(this.bitten, cat.mouth, droop);
+    // 양말의 목은 입 아래로 — 윗변이 턱에 걸리고 눈 쪽으로 올라오지 않는다
+    this.bitten.position.y -= BITTEN_LOW;
   }
 
   // 양말을 주먹에 건다: 양말의 목이 주먹 속에 들고 그 아래로 늘어져 흔들린다(주먹이 가는 곳을 양말이 따라간다)

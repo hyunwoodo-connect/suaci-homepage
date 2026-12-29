@@ -38,15 +38,26 @@ const RINGS = 22,
   AROUND = 20;
 /** 앞코와 뒤꿈치의 색 띠가 덮는 길이(발 길이에 대한 비), 색 띠가 몸보다 뜬 정도(m) */
 const TOE_BAND = 0.26,
-  HEEL_BAND = 0.2,
+  HEEL_BAND = 0.34,
   BAND_LIFT = 0.005;
-/** 골지 목: 신발 목 위로 올라온 높이와 아래로 덮는 깊이(m), 골의 수 */
-const CUFF_HIGH = 0.11,
+/** 골지 목: 신발 목 위로 올라온 높이와 아래로 덮는 깊이(m), 골의 수와 골의 깊이(반지름에 대한 비) */
+const CUFF_HIGH = 0.075,
   CUFF_DEEP = 0.07,
-  CUFF_RIBS = 14;
-/** 앞코 띠가 시작하는 자리(0..1)와 목 끝의 띠가 시작하는 높이(m) */
-const TOE_FROM = 1 - TOE_BAND,
-  WELT_FROM = CUFF_HIGH * 0.72;
+  CUFF_RIBS = 12,
+  RIB_DEEP = 0.018;
+/** 골지 목의 옆모습: 신발 목에서 잰 높이(m)와 반지름의 비, 골이 지는 정도 — 아래는 발 쪽 통에 묻히고, 위 끝은 다리 쪽으로 둥글게 말려 닫힌다 */
+const CUFF_ROWS: readonly (readonly [number, number, number])[] = [
+  [-CUFF_DEEP, 1, 1],
+  [0, 1, 1],
+  [CUFF_HIGH * 0.5, 0.97, 1],
+  [CUFF_HIGH * 0.86, 0.94, 1],
+  [CUFF_HIGH, 0.9, 0.6],
+  [CUFF_HIGH + 0.007, 0.8, 0],
+  [CUFF_HIGH + 0.003, 0.66, 0],
+  [CUFF_HIGH - 0.014, 0.5, 0],
+];
+/** 앞코 띠가 시작하는 자리(0..1) */
+const TOE_FROM = 1 - TOE_BAND;
 const FULL_TURN = Math.PI * 2,
   LAST = SLICES - 1;
 
@@ -99,7 +110,7 @@ export class Bootie {
   constructor() {
     this.cloth.envMapIntensity = 0.35;
     this.band.envMapIntensity = 0.35;
-    // 목은 위가 열린 통이라 안쪽도 보인다
+    // 뒤꿈치 덧댐은 위가 열린 조각이라 안쪽도 그린다
     this.cloth.side = THREE.DoubleSide;
     this.band.side = THREE.DoubleSide;
   }
@@ -113,17 +124,15 @@ export class Bootie {
   fit(shape: ShoeShape) {
     this.isFitted = true;
     const { cloth, band } = this;
-    const body = buildFoot(shape, 0, 1, 0, 1),
-      toe = buildFoot(shape, TOE_FROM, 1, BAND_LIFT, 1),
-      heel = buildFoot(shape, 0, HEEL_BAND, BAND_LIFT, 0.55),
-      cuff = buildCuff(shape, 0, WELT_FROM, 0),
-      welt = buildCuff(shape, WELT_FROM, CUFF_HIGH, BAND_LIFT);
+    const body = buildFoot(shape, 0, 1, 0, false),
+      toe = buildFoot(shape, TOE_FROM, 1, BAND_LIFT, false),
+      heel = buildFoot(shape, 0, HEEL_BAND, BAND_LIFT, true),
+      cuff = buildCuff(shape);
     const made: [THREE.BufferGeometry, THREE.Material][] = [
       [body, cloth],
       [toe, band],
       [heel, band],
-      [cuff, cloth],
-      [welt, band],
+      [cuff, band],
     ];
     for (const [geometry, material] of made) {
       const mesh = new THREE.Mesh(geometry, material);
@@ -251,13 +260,14 @@ function rounded(near: number): number {
 }
 
 // 발을 감싸는 통: 뒤꿈치에서 앞코까지 조각마다 모서리가 둥근 네모로 두르고 두 끝을 둥글게 막는다.
-// from..to: 뜨는 구간(0..1), lift: 몸보다 뜬 정도, tall: 높이의 비(뒤꿈치 띠는 아래쪽만 덮는다)
+// from..to: 뜨는 구간(0..1), lift: 몸보다 뜬 정도.
+// isHeelPatch: 둥근 뒤꿈치 덧댐 — 맨 뒤에서는 한 바퀴를 다 두르고 앞으로 갈수록 밑창 쪽으로 좁아져, 옆에서도 뒤에서도 둥글게 보인다
 function buildFoot(
   shape: ShoeShape,
   from: number,
   to: number,
   lift: number,
-  tall: number,
+  isHeelPatch: boolean,
 ): THREE.BufferGeometry {
   const start = shape.back - END_MARGIN,
     end = shape.front + END_MARGIN,
@@ -278,12 +288,19 @@ function buildFoot(
       middle = (slice.left + slice.right) / 2,
       half = (slice.right - slice.left) / 2 + MARGIN + lift,
       floor = slice.bottom - SOLE_MARGIN - lift,
-      roof = floor + (slice.top + MARGIN + lift - floor) * tall,
-      waist = floor + (roof - floor) * 0.4;
+      roof = slice.top + MARGIN + lift,
+      waist = floor + (roof - floor) * 0.4,
+      gone = ring / RINGS,
+      left = 1 - gone * gone,
+      // 뒤쪽 절반은 한 바퀴를 다 두른다(뒤에서 봤을 때 위가 갈라지지 않는다)
+      narrowing = Math.sqrt(left) * 1.3,
+      sweep = isHeelPatch ? Math.min(1, narrowing) : 1;
     for (let step = 0; step <= AROUND; step += 1) {
       const turn = step / AROUND,
-        // 바닥 가운데에서 시작해 한 바퀴 — 무늬의 이음매가 밑창에 온다
-        angle = turn * FULL_TURN - Math.PI / 2,
+        // 바닥 가운데에서 시작해 한 바퀴 — 무늬의 이음매가 밑창에 온다. 덧댐은 바닥 가운데를 중심으로 sweep 만큼만 두른다
+        side = turn * 2 - 1,
+        around = isHeelPatch ? side * Math.PI * sweep : turn * FULL_TURN,
+        angle = around - Math.PI / 2,
         dx = Math.cos(angle),
         dy = Math.sin(angle),
         wideX = Math.abs(dx),
@@ -295,8 +312,7 @@ function buildFoot(
         y = waist + dy * reach * up * shut;
       spots.push(x, y, z);
       // 무늬 그림의 아래 절반이 발이다(왼쪽이 뒤꿈치, 오른쪽이 발끝). 둘레로는 접어 입혀 이음매가 없다
-      const side = turn * 2 - 1,
-        fold = 1 - Math.abs(side),
+      const fold = 1 - Math.abs(side),
         u = 0.06 + part * 0.88,
         v = 0.06 + fold * 0.46;
       uvs.push(u, v);
@@ -311,44 +327,28 @@ function buildFoot(
   return finish(spots, uvs, index);
 }
 
-// 골지 목: 발목을 감싸고 올라오는 통. 세로 골이 지고 위 끝은 살짝 벌어진다. low..high: 신발 목 위로 뜨는 구간(m)
-function buildCuff(
-  shape: ShoeShape,
-  low: number,
-  high: number,
-  lift: number,
-): THREE.BufferGeometry {
+// 골지 목: 발목을 감싸는 닫힌 띠 하나. 세로 골이 얕게 지고, 위 끝은 다리 쪽으로 둥글게 말려 들어가 속이 비어 보이지 않는다
+function buildCuff(shape: ShoeShape): THREE.BufferGeometry {
   const spots: number[] = [],
     uvs: number[] = [],
     index: number[] = [],
-    rows = 5,
     around = CUFF_RIBS * 4,
-    wide = shape.ankleWide + MARGIN + lift,
-    bottom = low > 0 ? low : -CUFF_DEEP;
-  for (let row = 0; row <= rows; row += 1) {
-    // 마지막 줄은 안으로 말려 들어간 입술이다
-    const isLip = row === rows,
-      top = rows - 1,
-      climb = Math.min(row, top) / top,
-      rise = bottom + (high - bottom) * climb - (isLip ? 0.012 : 0),
-      y = shape.ankleTop + rise,
-      flare = (1 + Math.max(0, rise) * 0.9) * (isLip ? 0.84 : 1);
+    wide = shape.ankleWide + MARGIN,
+    last = CUFF_ROWS.length - 1;
+  for (const [row, [rise, taper, ribbed]] of CUFF_ROWS.entries()) {
+    const y = shape.ankleTop + rise;
     for (let step = 0; step <= around; step += 1) {
       const turn = step / around,
         angle = turn * FULL_TURN,
         ribPhase = angle * CUFF_RIBS,
-        rib = 1 + Math.cos(ribPhase) * 0.035,
-        reach = wide * flare * rib,
+        rib = 1 + Math.cos(ribPhase) * RIB_DEEP * ribbed,
+        reach = wide * taper * rib,
         x = shape.ankleX + Math.cos(angle) * reach,
         z = shape.ankleZ + Math.sin(angle) * reach;
       spots.push(x, y, z);
-      // 무늬 그림의 위쪽이 목이다
-      const side = turn * 2 - 1,
-        fold = 1 - Math.abs(side),
-        u = 0.1 + fold * 0.8,
-        v = 0.72 + climb * 0.26;
-      uvs.push(u, v);
-      if (row === rows || step === around) continue;
+      const climb = row / last;
+      uvs.push(turn, climb);
+      if (row === last || step === around) continue;
       const id = row * (around + 1) + step,
         beside = id + 1,
         next = id + around + 1,

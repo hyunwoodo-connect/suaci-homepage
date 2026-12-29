@@ -50,8 +50,11 @@ interface Spec {
   grip?: readonly [number, number, number];
   /** 물린 끝이 덮개 뒤에 있을 때, 늘어난 양말이 거쳐 나오는 자리(덮개의 가장자리 뒤, 세계) */
   via?: readonly [number, number, number];
+  /** 늘어난 양말이 가구 위·가구의 테두리를 넘어 나오면 그 높이(m): 물린 쪽 3분의 1 과 내 쪽 3분의 1 — 처져도 그 아래로는 안 내려간다. 없으면 바닥 */
+  shelf?: readonly [number, number];
 }
 
+const ON_FLOOR = [0, 0] as const;
 /** 양말의 넓은 면이 보는 쪽: 화면(카메라는 앞 위에 있다) */
 const FACE = [0, 0.45, 0.9] as const;
 /** 바닥에 깔린 양말의 넓은 면이 보는 쪽: 위(무늬가 읽히게 화면 쪽으로 조금 기운다) */
@@ -86,6 +89,8 @@ const SPECS: Record<Nook, Spec> = {
     face: FACE,
     stand: [0, 0.9],
     size: 0.85,
+    // 바구니의 테두리를 넘어 나온다 — 처져도 바구니 옆면을 뚫지 않는다
+    shelf: [0.42, 0],
   },
   // 바닥의 셋(러그·화분·고양이)은 양말이 눌려 깔려 있다: 입구가 덮은 것의 속에 있어 잘린 끝이 보이지 않는다
   rug: {
@@ -97,7 +102,16 @@ const SPECS: Record<Nook, Spec> = {
     thin: 0.6,
     long: 1.3,
   },
-  chest: { mouth: [1.4, 0.94, -2.26], out: [0, 1, 0], face: [0, 0, 1], stand: [0.5, -1.4] },
+  // 서랍장 것은 서랍장 뒤 틈에 끼어 있다: 당길 때 물린 끝은 뒤판 아래 틈 속에 있고, 윗면의 뒤 가장자리를 넘어 윗면 위로 나온다
+  chest: {
+    mouth: [1.4, 0.94, -2.26],
+    out: [0, 1, 0],
+    face: [0, 0, 1],
+    stand: [0.5, -1.4],
+    grip: [1.4, 0.84, -2.385],
+    via: [1.4, 0.985, -2.34],
+    shelf: [0.94, 0.94],
+  },
   plant: {
     mouth: [0.976, 0.012, -0.372],
     out: [-0.8, 0, 0.6],
@@ -220,6 +234,11 @@ export class Nooks {
   /** 늘어난 양말이 덮개 뒤에서 거쳐 나오는 자리(세계). 없으면 null */
   viaOf(nook: Nook): THREE.Vector3 | null {
     return this.peekers.get(nook)?.via ?? null;
+  }
+
+  /** 늘어난 양말이 얹히는 높이(m) 둘: 물린 쪽과 내 쪽. 가구 위를 지나면 그 윗면, 아니면 바닥(0) */
+  shelfOf(nook: Nook): readonly [number, number] {
+    return SPECS[nook].shelf ?? ON_FLOOR;
   }
 
   /** 그곳을 누를 자리(세계)를 out 에 담는다 — 나와 있는 발끝의 가운데 */
