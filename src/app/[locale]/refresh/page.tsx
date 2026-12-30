@@ -51,6 +51,14 @@ export default async function RefreshPage({ params }: { params: Promise<{ locale
     .map((event) => localized(event, language))
     .sort((a, b) => a.card.order - b.card.order);
 
+  // 오늘의 세 판도 같은 이름으로 부른다
+  const titles = new Map(events.map((event) => [event.eventId, event.card.title]));
+  const quest = board?.quest.map((game) => ({
+    ...game,
+    title: titles.get(game.eventId) ?? game.title,
+  }));
+  const titled = board && quest ? { ...board, quest } : null;
+
   // 줄 세우는 게임만 랭킹이 있다(끝난 게임의 랭킹은 보이지 않는다)
   const ranked = events
     .filter((e) => e.phase === "live" && e.play && e.play.rank !== "none")
@@ -74,7 +82,7 @@ export default async function RefreshPage({ params }: { params: Promise<{ locale
           </p>
         ) : (
           <>
-            {board ? <LuckyZone board={board} games={games} /> : null}
+            {titled ? <LuckyZone board={titled} games={games} /> : null}
             <GameLobby games={games} hasQuest={(board?.quest.length ?? 0) > 0} />
           </>
         )}

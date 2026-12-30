@@ -142,9 +142,6 @@ export class LogoBalloons {
     this.stringMat.dispose();
   }
 
-  // 처음 잡거나 처음 뚫을 때 한 번만 "take suaci."
-  private sayTakeOnce() {}
-
   // 풍선 하나: 잡으면 머리 위에서 끌어 올리고(약 3초), 놓으면 날아갔다가 한참 뒤 제자리에 다시 뜬다. 높은 풍선은 뚫으면 안개
   private balloon(b: LogoBalloon, altA: number, f: Frame, mists: Mists) {
     const { player, fx } = this.s,
@@ -180,8 +177,7 @@ export class LogoBalloons {
         b.k = Math.min(1, grown);
       }
     } else if (b.big) {
-      const burst = floatHighBalloon(b, altA, f, this.s, mists);
-      if (burst) this.sayTakeOnce();
+      floatHighBalloon(b, altA, f, this.s, mists);
     } else {
       const circleBear = time * 5 + b.ph * 57.3;
       offsetInto(q0b, b.home, 4.5, circleBear);
@@ -202,7 +198,6 @@ export class LogoBalloons {
         b.ride = 3;
         this.s.events.emit("logoBalloonCaught", {});
         fx.burst(P, 10, 9);
-        this.sayTakeOnce();
       }
     }
     bq.setFromUnitVectors(UP, b.v);

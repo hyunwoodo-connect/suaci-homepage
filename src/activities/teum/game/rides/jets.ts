@@ -8,8 +8,14 @@ import type { LayoutJet } from "../maps/layout";
 import type { Services } from "../services";
 import { S } from "../settings";
 import { jetPath } from "../world/paths";
-import { START } from "../world/sphere";
 import { splitSides } from "./shared";
+
+/** 제트 기류에서 내리는 법 */
+const HOP_OFF = say({
+  ko: "옆으로 끌면 내려요",
+  en: "Drag sideways to hop off",
+  ja: "横にドラッグで降りる",
+});
 
 // 제트 기류 — 높은 하늘의 빠른 바람길. 들어가면 아주 멀리 실려 간다.
 // 하늘을 가로지르는 분홍 유리 관으로 보이고, 그 안을 흰 줄이 빠르게 흘러간다. 먼 마을에서 광장으로 이어지는 오로라 길은 라임빛
@@ -169,19 +175,7 @@ export class Jets implements Thing {
         break;
       }
     if (inJet && !this.wasJet) {
-      const isFarFromPlaza = p.angleTo(START) * S.R > 560;
-      const message = isFarFromPlaza
-        ? say({
-            ko: "옆으로 끌면 내려요",
-            en: "Drag sideways to hop off",
-            ja: "横にドラッグで降りる",
-          })
-        : say({
-            ko: "옆으로 끌면 내려요",
-            en: "Drag sideways to hop off",
-            ja: "横にドラッグで降りる",
-          });
-      hud.say(message);
+      hud.say(HOP_OFF);
     }
     this.wasJet = inJet;
     // 흐르는 빛줄기는 가까운 마디(가까운 것만 그리기와 같은 기준)만 움직이고 그린다

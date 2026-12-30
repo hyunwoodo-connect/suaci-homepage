@@ -61,7 +61,6 @@ export class Streams implements Thing {
   /** 가까운 마디의 꽃잎(그리는 칸 차례) */
   private readonly near: Streak[] = [];
   private mesh: THREE.InstancedMesh | null = null;
-  private wasS = false;
 
   constructor(private readonly s: Services) {
     this.list = s.layout.stream.map((st) => {
@@ -132,12 +131,10 @@ export class Streams implements Thing {
     const { player } = this.s,
       dt = f.dt,
       p = player.p;
-    let inS = false;
     if (!player.held)
       for (const nd of this.nodes) {
         if (p.dot(nd.v) <= COS_IN) continue;
         if (p.angleTo(nd.v) * S.R < 4.4 && player.alt - nd.g < 8) {
-          inS = true;
           const velPull = ease(5, dt),
             headPull = ease(2.2, dt);
           player.turnTo(nd.d, velPull);
@@ -147,7 +144,6 @@ export class Streams implements Thing {
           break;
         }
       }
-    this.wasS = inS;
     const mesh = this.mesh;
     if (!mesh) return;
     const time = f.time;

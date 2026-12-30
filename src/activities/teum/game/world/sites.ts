@@ -10,7 +10,7 @@ import type { Services } from "../services";
 import { S, WHITE } from "../settings";
 import { buildFerris } from "./ferris";
 import type { Places } from "./places";
-import { ball, Bin, label } from "./shapes";
+import { ball, Bin } from "./shapes";
 import type { Idle } from "./siteIdles";
 import { SITE_IDLES } from "./siteIdles";
 import { from, heading } from "./sphere";
@@ -50,7 +50,6 @@ interface Site extends LayoutSite {
   g: THREE.Group;
   prim: THREE.Mesh;
   lit: number;
-  cool: number;
   /** 쉬는 곳 고리 안에 들어온 정도 */
   inn: number;
   was: boolean;
@@ -66,7 +65,6 @@ interface Site extends LayoutSite {
   tick: number;
   wasNear: boolean;
   hit: number;
-  tag: THREE.Sprite;
   /** 미끄럼틀: 내려가는 방향(모델 기준)과 길이 — 모델이 와야 안다 */
   fx?: number;
   fz?: number;
@@ -147,15 +145,6 @@ export class Sites implements Thing, Holder, HasHeights {
       const lift = st.lift || 0;
       const item = places.addItem(gr, at, lift);
       // 이름표: 가까이 가면 뜬다
-      const tag = label(st.name);
-      tag.material.opacity = 0;
-      tag.material.fog = false;
-      const big = st.kind === "land";
-      const tagWidth = big ? 15 : 7.5,
-        tagHeight = big ? 4.7 : 2.4;
-      tag.scale.set(tagWidth, tagHeight, 1);
-      tag.position.y = st.size + (big ? 5 : 6.5);
-      gr.add(tag);
       this.bin.keep(gr);
       const kind = SITE_KINDS[st.k] ?? {};
       const collide = kind.collide ?? (st.sky ? "float" : "block");
@@ -165,7 +154,6 @@ export class Sites implements Thing, Holder, HasHeights {
         g: gr,
         prim,
         lit: 0,
-        cool: 0,
         inn: 0,
         was: false,
         top: st.size,
@@ -180,7 +168,6 @@ export class Sites implements Thing, Holder, HasHeights {
         tick: 0,
         wasNear: false,
         hit: 0,
-        tag,
         collide,
         idle: kind.idle ?? "sway",
         side: new THREE.Vector3(),
@@ -210,7 +197,6 @@ export class Sites implements Thing, Holder, HasHeights {
         coreRadius = m.userData.rw * coreShare;
       st.core = Math.max(2, coreRadius);
       if (st.kind === "rest") st.r = st.core + 5.5;
-      st.tag.position.y = st.top + (st.kind === "land" ? 5 : 6.6);
       const prim = [st.prim];
       if (isFerris) models.when("ferris_stand", () => models.swapWhenReady("ferris_wheel", prim));
       else models.swapWhenReady(st.k, prim);
@@ -262,14 +248,13 @@ export class Sites implements Thing, Holder, HasHeights {
       held = player.held;
     this.slideStep(dt);
     for (const st of this.list) {
-      if (st.cool > 0) st.cool -= dt;
       if (st.hit > 0) st.hit -= dt;
       const midHeight = st.top * 0.5;
       st.pos.copy(st.g.position).addScaledVector(st.v, midHeight);
       const dg = p.angleTo(st.v) * S.R,
         d3 = st.sky ? P.distanceTo(st.pos) : dg,
         big = st.kind === "land";
-      // 가까이 가면: 이름표가 뜨고, 한 번 꿀렁 인사하고, 저마다 다르게 움직인다
+      // 가까이 가면: 한 번 꿀렁 인사하고, 저마다 다르게 움직인다
       const nr = (st.sky ? d3 : player.air < st.top + 14 ? dg : 1e9) < st.core + (big ? 30 : 13);
       const nearTarget = nr ? 1 : 0;
       st.near += (nearTarget - st.near) * ease(3, dt);
@@ -278,10 +263,8 @@ export class Sites implements Thing, Holder, HasHeights {
       if (nr && !st.wasNear) {
         st.hello = 1;
         this.s.events.emit("landmarkGreeted", { kind: st.k });
-        if (st.cool <= 0) st.cool = 5;
       }
       st.wasNear = nr;
-      st.tag.material.opacity = st.near;
       // 부딪힘
       if (!held) {
         const bump = this.collide(st, dg, d3);
@@ -310,7 +293,6 @@ export class Sites implements Thing, Holder, HasHeights {
         st.bub!.position.y = st.top + 3 + Math.sin(bobPhase) * 0.35;
         const bubScale = 3.4 + st.inn * 0.8;
         st.bub!.scale.setScalar(bubScale);
-        st.tag.position.y = st.top + 6.6;
         // 쉬는 곳에서는 저절로 느려진다
         if (inside && player.spd > 0) player.slowDown(0.9);
       }
@@ -378,7 +360,6 @@ export class Sites implements Thing, Holder, HasHeights {
     if (R0.t >= T1 + T2) {
       this.ride = null;
       player.release(this, { boost: 6, stun: 0.6 });
-      st.cool = 4;
       st.hit = 2.5;
       st.lit = 1;
       this.s.fx.burst(player.P, 10, 7);

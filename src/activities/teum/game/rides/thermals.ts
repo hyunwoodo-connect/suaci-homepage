@@ -49,7 +49,6 @@ export class Thermals implements Thing {
   /** 기류에 말려 올라가는 꽃잎 */
   readonly thermM: THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>;
   private readonly thermMat: THREE.ShaderMaterial;
-  private inTh = false;
   private readonly colGeo = new THREE.CylinderGeometry(8.5, 3.4, 64, 32, 1, true);
   private readonly ringGeo = new THREE.TorusGeometry(5.2, 0.45, 10, 40);
   /** 꽃잎 모양이 오기 전의 자리 채움(usePetals 가 바꾼다) */
@@ -156,7 +155,6 @@ export class Thermals implements Thing {
           player.easeLift(6, liftEase);
           break;
         }
-    this.inTh = th0;
     let ti = 0;
     this.thermMat.uniforms.uT.value = time;
     for (const th of this.list) {

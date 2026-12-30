@@ -1,6 +1,11 @@
+import { say } from "@/lib/game-words";
 import type { Css } from "./dom";
 import { add, style } from "./dom";
 import { INK, LIME, REDUCED_MOTION } from "./theme";
+
+/** 나가기·소리 단추를 읽어 주는 이름 */
+export const EXIT_LABEL = say({ ko: "나가기", en: "Exit", ja: "出る" }),
+  SOUND_LABEL = say({ ko: "소리", en: "Sound", ja: "サウンド" });
 
 // 모든 게임이 똑같이 얹는 화면 표시(DOM): 왼쪽 위 나가기·오른쪽 위 소리, 위 가운데 판(목표의 수·시계),
 // 아래 조작 안내 한 줄, 깬 뒤의 끝 화면. 게임만의 표시는 root 에 더한다
@@ -168,11 +173,11 @@ export class GameFrame {
   /* ─── 내부 ─────────────────────────── */
 
   private addButtons(isMuted: boolean, on: FrameHandlers) {
-    const leave = this.addButton({ left: "12px" }, "EXIT");
+    const leave = this.addButton({ left: "12px" }, EXIT_LABEL);
     leave.innerHTML = LEAVE_ICON;
     leave.addEventListener("click", () => on.onLeave());
     let muted = isMuted;
-    const sound = this.addButton({ right: "12px" }, "SOUND");
+    const sound = this.addButton({ right: "12px" }, SOUND_LABEL);
     const showSound = () => {
       const pressed = String(!muted);
       sound.innerHTML = muted ? MUTED_ICON : SOUND_ICON;

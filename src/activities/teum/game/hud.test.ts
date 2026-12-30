@@ -39,7 +39,7 @@ describe("Hud 나가기 단추", () => {
     const hud = new Hud(parent);
     let left = 0;
     hud.showLeave(() => left++);
-    const button = parent.querySelector<HTMLButtonElement>('button[aria-label="EXIT"]')!;
+    const button = parent.querySelector<HTMLButtonElement>('button[aria-label="나가기"]')!;
     button.click();
     expect([left, parseInt(button.style.width), parseInt(button.style.height)]).toEqual([
       1, 44, 44,

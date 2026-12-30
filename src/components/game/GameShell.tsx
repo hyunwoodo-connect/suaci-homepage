@@ -12,6 +12,7 @@ import { refreshApi } from "@/lib/api/refresh";
 import { tokenStore } from "@/lib/auth/token-store";
 import type { PlayRecord } from "@/lib/compete";
 import { gameLabel, valueText } from "@/lib/game-labels";
+import { isLanguageStale } from "@/lib/game-words";
 import { pickNextGame } from "@/lib/next-game";
 import type { NextGame } from "@/lib/next-game";
 import { readClear, recordClear } from "@/lib/play-record";
@@ -98,6 +99,7 @@ export default function GameShell({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !game) return;
+    if (isLanguageStale()) return window.location.reload();
     let running: RunningGame | null = null;
     let cancelled = false;
     // 잠긴 옷을 먼저 알아야 게임 안의 옷장이 맞게 잠긴다(못 받으면 이 기기에 적어 둔 지난 목록으로 간다)

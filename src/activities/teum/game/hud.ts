@@ -1,3 +1,4 @@
+import { EXIT_LABEL, SOUND_LABEL } from "@/lib/game-kit/frame";
 import type { Frame } from "./core/frame";
 import { REDUCED_MOTION } from "./core/motion";
 
@@ -63,8 +64,8 @@ export class Hud {
   constructor(parent: HTMLElement) {
     this.parent = parent;
     this.hint = document.createElement("div");
-    this.hint.textContent = "";
     Object.assign(this.hint.style, {
+      opacity: "0",
       position: "fixed",
       left: "50%",
       transform: "translateX(-50%)",
@@ -249,7 +250,7 @@ export class Hud {
     const draw = () => {
       b.innerHTML = isMuted ? SPEAKER_OFF : SPEAKER_ON;
       const pressed = String(!isMuted);
-      b.setAttribute("aria-label", "SOUND");
+      b.setAttribute("aria-label", SOUND_LABEL);
       b.setAttribute("aria-pressed", pressed);
     };
     draw();
@@ -271,7 +272,7 @@ export class Hud {
     const b = document.createElement("button");
     b.type = "button";
     b.innerHTML = LEAVE_ICON;
-    b.setAttribute("aria-label", "EXIT");
+    b.setAttribute("aria-label", EXIT_LABEL);
     Object.assign(b.style, {
       position: "fixed",
       top: "calc(8px + env(safe-area-inset-top))",

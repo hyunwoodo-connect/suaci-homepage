@@ -29,7 +29,7 @@ export interface GameHost {
    * 깼다(onRound 부터 걸린 시간). 한 번 더 해서 또 깨면 또 알린다.
    * 점수로 겨루는 게임은 score(0 이상의 정수)를 같이 싣는다 — 그러면 끝 화면과 랭킹이 초 대신 점수로 견준다(놀거리 규칙의 rank 가 score 여야 랭킹에 오른다)
    * penalty 는 seconds 안에 게임 규칙이 벌로 더한 시간(초) — 시계에 벌을 더하는 게임은 꼭 싣는다. 서버는 실제 흐른 시간과 대기 때문에 이것이 없으면 그 판을 받지 않는다
-   * note 는 그 판에 있었던 일 한 줄("헛짚음 2번 · 양말 1짝") — 틀이 마지막 화면의 기록 아래에 그대로 적는다(다시 하고 싶게 만드는 아쉬움)
+   * note 는 그 판에 있었던 일 한 줄(`tallyLine` — "MISS 3") — 틀이 마지막 화면의 기록 아래에 그대로 적는다(다시 하고 싶게 만드는 아쉬움)
    */
   onClear(result: { seconds: number; score?: number; penalty?: number; note?: string }): void;
   /** 깬 뒤의 연출까지 다 보여 줬다 — 틀이 이때 랜덤박스를 얹는다 */

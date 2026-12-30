@@ -4,29 +4,6 @@ import type { GreyMesh, Mats } from "../look";
 
 // 모델이 오기 전에 자리를 지키는 도형과 이름표
 
-/** 이름표 그림(가까이 가면 뜨는 둥근 띠) */
-export function label(text: string): THREE.Sprite {
-  const cv = document.createElement("canvas");
-  cv.width = 256;
-  cv.height = 80;
-  const g = cv.getContext("2d")!;
-  g.fillStyle = "rgba(43,46,45,.86)";
-  g.beginPath();
-  g.roundRect(8, 12, 240, 56, 28);
-  g.fill();
-  g.fillStyle = "#fff";
-  g.font = '600 30px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText(text, 128, 42);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
-  const s = new THREE.Sprite(mat);
-  s.scale.set(1.9, 0.6, 1);
-  return s;
-}
-
 /** 상자 도형(바닥이 y=0 에 닿게) */
 export function box(mats: Mats, w: number, h: number, d: number, c: number, y = h / 2): GreyMesh {
   const geo = new THREE.BoxGeometry(w, h, d);

@@ -20,7 +20,6 @@ export interface LayoutSite extends Spot {
   size: number;
   by: string;
   r: number;
-  msg: string;
   lift?: number;
   sky?: number;
   /** 겹치지 않는 만큼 키운 배율 — 배치가 채운다 */

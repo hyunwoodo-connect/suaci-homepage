@@ -530,7 +530,7 @@ export class Game {
     if (!this.isEndingShown && wonFor > ENDING_AFTER) {
       this.isEndingShown = true;
       const { seconds, before } = this.record;
-      const note = tallyLine({ misses: this.round.cuts }),
+      const note = tallyLine({ misses: this.round.slips }),
         title = recordText(seconds),
         extra = recordLine(seconds, before) ?? "";
       this.hud.quiet();

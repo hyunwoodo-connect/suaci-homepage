@@ -10,6 +10,9 @@ import type { Pigment, ProductId } from "./products";
 import { GOAL } from "./products";
 import type { Preset } from "./view";
 
+/** 주문받은 색을 읽어 주는 말 */
+const WANTED = say({ ko: "주문받은 색", en: "requested color", ja: "注文の色" });
+
 // 화면에 나가는 말
 const MIX_COLORS_TEXT = say({ ko: "색 섞기", en: "Mix colors", ja: "色を混ぜる" }),
   BLEND_TEXT = say({ ko: "펴기", en: "Blend", ja: "ぼかす" }),
@@ -630,7 +633,7 @@ export class Vanity {
       touchAction: "manipulation",
     });
     pan.type = "button";
-    const label = isWanted ? `★ ${pigment.name}` : pigment.name;
+    const label = isWanted ? `${pigment.name}, ${WANTED}` : pigment.name;
     pan.setAttribute("aria-label", label);
     flag(pan, "aria-pressed", isIn);
     if (isWanted) {

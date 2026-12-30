@@ -69,8 +69,7 @@ const PAW_MS = 320;
 /** 마지막 한 짝을 못 찾고 있으면 이만큼 뒤에 머리를 긁는다(ms) */
 const LOST_AFTER_MS = 2200;
 /** 해가 지는 켤레 수, 해 지고 한마디 할 때까지(ms) */
-const NIGHT_FROM = 6,
-  NIGHT_WORD_MS = 900;
+const NIGHT_FROM = 6;
 /** 시작 시연의 한 바퀴(ms)와 그 안의 박자(0..1): 살짝 당겨 팽팽해질 때 · 확 채는 때 · 손을 떼는 때 */
 const DEMO_MS = 2100,
   DEMO_DRAWN = 0.12,
@@ -137,9 +136,7 @@ export class Game {
   private result: { title: string; extra: string; tally: string } | null = null;
   private isEndingShown = false;
   /** 찾은 수·헛짚은 수·쫓은 수(말을 돌려 가며 하려고), 잇달아 찾은 수 */
-  private finds = 0;
   private fumbles = 0;
-  private chases = 0;
   private streak = 0;
   /** 진짜 짝이 지금 내 발에 신겨 있나 · 고양이 입에 물려 있나 */
   private isOnFoot = false;
@@ -166,7 +163,6 @@ export class Game {
   /** 그 짝에서 놓친 수 — 두 번 놓치면 느슨한 틈이 길어진다 */
   private fallen: { hunt: Hunt; count: number } | null = null;
   /** 놓친 수(말을 돌려 가며), 처음 버티는 것을 봤나, 내 발의 한 짝을 잡아 봤나 */
-  private slips = 0;
   /** 해가 졌나 */
   private isNight = false;
   /** 이 판에서 아깝게 늦은 수 — 쌓이면 느슨한 틈이 길어진다 */
@@ -314,9 +310,7 @@ export class Game {
     this.clearedAt = null;
     this.result = null;
     this.isEndingShown = false;
-    this.finds = 0;
     this.fumbles = 0;
-    this.chases = 0;
     this.streak = 0;
     this.isOnFoot = false;
     this.isBitten = false;
@@ -325,7 +319,6 @@ export class Game {
     this.grab = null;
     this.kept = null;
     this.fallen = null;
-    this.slips = 0;
     this.isNight = false;
     this.stage.setNight(false);
     this.nears = 0;
@@ -548,7 +541,6 @@ export class Game {
     this.sounds.play("plop", 1.1);
     this.stage.bump(0.55);
     this.hud.say(SLIP_WORD, 0.9);
-    this.slips += 1;
     this.streak = 0;
     if (this.isBitten) this.cat?.hopTo(CAT_SEAT, 0.3, CAT_GLARE);
   }
@@ -663,7 +655,6 @@ export class Game {
       this.isBitten = true;
       this.cat.hopTo(CAT_SEAT, 0.3, CAT_GLARE);
       this.hud.say(CHASE_WORD, 1.5);
-      this.chases += 1;
       this.sounds.play("mew", 1.2);
     }
     if (hunt.home !== "foot") return;
@@ -698,7 +689,6 @@ export class Game {
     this.sounds.play("match", rate);
     this.streak += 1;
     this.say(place, wasBitten);
-    this.finds += 1;
     if (wasBitten) this.cat?.hopTo(CAT_SEAT, 0.4, 0.35);
     const into = new THREE.Vector3(),
       rollSeconds = ROLL_MS / 1000,
@@ -797,7 +787,6 @@ export class Game {
     const isNight = this.isNight || (this.isGoalOn && this.round.count >= NIGHT_FROM);
     if (isNight && !this.isNight) {
       this.sounds.play("pat", 0.8);
-      this.hud.frame.after(NIGHT_WORD_MS, () => {});
     }
     this.isNight = isNight;
     this.stage.setNight(isNight);
@@ -824,7 +813,8 @@ export class Game {
       // 최고 기록은 onClear 가 이번 기록을 적기 전에 읽어 둔다
       before = this.host.best();
     this.hud.frame.setClock(seconds);
-    const tally = tallyLine({ misses: round.slipCount });
+    const misses = round.slipCount + round.swipeCount + this.fumbles,
+      tally = tallyLine({ misses });
     this.host.onClear({ seconds, note: tally });
     const title = recordText(seconds),
       extra = recordLine(seconds, before) ?? "";

@@ -77,7 +77,6 @@ export class Finale {
   private leak = 0;
   private saved = 0;
   private shaken = 0;
-  private hasLaughed = false;
   private words: FinaleWords = { note: "", title: "", extra: "" };
 
   constructor(private readonly parts: FinaleParts) {}
@@ -124,7 +123,6 @@ export class Finale {
     this.step = 0;
     this.leak = 0;
     this.shaken = 0;
-    this.hasLaughed = false;
     this.saved = saved;
     this.words = words;
   }
@@ -175,9 +173,6 @@ export class Finale {
     }
     if (this.step === 2) this.drain(dt, x);
     if (this.step === 3) this.rattle(x);
-    if (this.step === 4 && !this.hasLaughed && this.since >= LAUGH_AT) {
-      this.hasLaughed = true;
-    }
     if (this.step === 4 && this.since >= ENDING_AT) this.showEnding();
     if (this.step === 5 && this.since >= ENDING_AT + ENDING_SECONDS) this.finish();
   }

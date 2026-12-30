@@ -45,7 +45,7 @@ describe("frame", () => {
   it("소리 단추를 누르면 끔·켬을 번갈아 알린다", () => {
     const onMute = vi.fn();
     const frame = new GameFrame(document.body, "안내", false, { onLeave() {}, onMute });
-    const button = frame.root.querySelector<HTMLButtonElement>('[aria-label="SOUND"]');
+    const button = frame.root.querySelector<HTMLButtonElement>('[aria-label="소리"]');
     button?.click();
     button?.click();
     expect(onMute.mock.calls).toEqual([[true], [false]]);

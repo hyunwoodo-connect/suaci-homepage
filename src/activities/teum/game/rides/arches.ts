@@ -38,7 +38,6 @@ export class Arches implements Thing {
   readonly anodes: ArchNode[] = [];
   /** 방석 같은 발판(마디마다 하나, 한 번에 그린다) */
   readonly planks: THREE.InstancedMesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
-  private wasR = false;
 
   constructor(private readonly s: Services) {
     this.list = s.layout.arch.map((a) => {
@@ -106,13 +105,11 @@ export class Arches implements Thing {
     const { player } = this.s,
       dt = f.dt,
       p = player.p;
-    let onRail = false;
     if (!player.held && !player.isHanging)
       for (const nd of this.anodes) {
         if (p.dot(nd.v) <= COS_ON) continue;
         const altOffset = player.alt - (nd.g + nd.hh + S.hover);
         if (p.angleTo(nd.v) * S.R < 3.4 && Math.abs(altOffset) < 3.2) {
-          onRail = true;
           const sg = player.vel.dot(nd.d) >= 0 ? 1 : -1;
           tmp.copy(nd.d).multiplyScalar(sg);
           const velPull = ease(6, dt),
@@ -125,7 +122,6 @@ export class Arches implements Thing {
           break;
         }
       }
-    this.wasR = onRail;
   }
 
   /** 치운다 */

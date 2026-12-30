@@ -21,7 +21,6 @@ export class Lakes implements Thing {
   /** 물결 셰이더의 시간(프레임 처음에 맞춘다) */
   readonly clock: Thing;
   private readonly lakeT = { value: 0 };
-  private wasL = false;
   /** 다음 물보라까지 */
   private rip = 0;
 
@@ -110,7 +109,6 @@ export class Lakes implements Thing {
         ripples.splash(player.p, 0.75, 3); // 수면을 스치면 물이 갈라지며 튄다
       }
     }
-    this.wasL = inL;
   }
 
   /** 치운다 */

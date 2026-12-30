@@ -13,6 +13,14 @@ export function pageLocale(): Locale {
   return asLocale(document.documentElement.lang);
 }
 
+/** 이 묶음을 읽을 때의 언어 — 게임의 말 상수들은 이 언어로 굳어 있다 */
+const LOADED = pageLocale();
+
+/** 게임의 말이 굳은 뒤에 손님이 언어를 바꿨나(그러면 문서를 새로 읽어야 말이 맞는다) */
+export function isLanguageStale(): boolean {
+  return pageLocale() !== LOADED;
+}
+
 /** 지금 페이지의 언어로 고른 말. {이름} 자리에는 values 를 넣는다 */
 export function say(words: Words, values: Readonly<Record<string, string | number>> = {}): string {
   const locale = pageLocale();

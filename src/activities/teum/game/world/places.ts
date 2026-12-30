@@ -6,7 +6,7 @@ import type { Tap, Tappable } from "../core/tap";
 import type { Hold } from "../models/library";
 import type { Services } from "../services";
 import { LIME, S } from "../settings";
-import { ball, Bin, box, cyl, label } from "./shapes";
+import { ball, Bin, box, cyl } from "./shapes";
 import { from, FWD, offset, UP } from "./sphere";
 
 // 장소 넷(광장·분수·뽑기터·등대 — 자리는 지도의 자리표 place, 이 차례)과, 자리(at)와 모양(obj)을 나눠 두는 배치 목록.
@@ -73,10 +73,6 @@ export class Places implements Thing, Tappable {
       const trunk = cyl(mats, 0.18, 2.1, 0xb9bdbc);
       const crown = ball(mats, 1.0, 0xc2c6c5, 2.7);
       gr.add(base, trunk, crown);
-      const l = label(list[0].name);
-      l.visible = false;
-      l.position.y = 4.3;
-      gr.add(l);
       gr.scale.setScalar(K);
       this.addItem(gr, list[0].at);
     }
@@ -86,10 +82,6 @@ export class Places implements Thing, Tappable {
       const column = cyl(mats, 0.3, 1.2, 0xb9bdbc);
       const spout = ball(mats, 0.34, 0xcfd3d2, 1.45);
       gr.add(basin, column, spout);
-      const l = label(list[1].name);
-      l.visible = false;
-      l.position.y = 2.6;
-      gr.add(l);
       gr.scale.setScalar(K);
       this.addItem(gr, list[1].at);
     }
@@ -100,10 +92,6 @@ export class Places implements Thing, Tappable {
       const chute = box(mats, 0.2, 0.2, 0.22, 0xa9adac, 0.6);
       gr.add(body, globe, chute);
       chute.position.z = 0.64;
-      const l = label(list[2].name);
-      l.visible = false;
-      l.position.y = 3.1;
-      gr.add(l);
       gr.scale.setScalar(K);
       this.addItem(gr, list[2].at);
     }
@@ -128,11 +116,6 @@ export class Places implements Thing, Tappable {
       this.beam = new THREE.Mesh(beamGeo, beamMat);
       this.beam.position.y = 125;
       gr.add(this.beam);
-      const l = label(list[3].name);
-      l.visible = false;
-      l.position.y = 32;
-      l.scale.set(8.5, 2.7, 1);
-      gr.add(l);
       this.addItem(gr, list[3].at);
     }
     // 생물이 서 있을 자리 — 회색 공

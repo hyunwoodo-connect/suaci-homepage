@@ -611,7 +611,7 @@ function rarityName(rarity: Rarity): string {
   return closetLabels(locale).rarity[rarity];
 }
 
-// 나온 것의 이름: 덤 포인트는 "5포인트", 옷장 칸은 옷장에 보이는 이름 그대로(게임 화면은 한국어)
+// 나온 것의 이름: 덤 포인트는 "5포인트", 옷장 칸은 옷장에 보이는 이름 그대로(손님의 언어로)
 function prizeName(prize: BoxPrize): string {
   if (prize.kind === "points") return gameLabel("points", { points: prize.points });
   const locale = pageLocale(),
