@@ -820,7 +820,8 @@
       "mine": "this is your island. send the link to a friend.",
       "spot": "dig spot {n}",
       "gone": "this island does not exist.",
-      "records": "this week's records"
+      "records": "this week's records",
+      "retry": "RETRY"
     }
   }
 }

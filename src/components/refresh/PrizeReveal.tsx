@@ -25,11 +25,13 @@ interface PrizeRevealProps {
   prize: LuckyPrize;
   /** 한 번 더 돌릴 수 있으면 그 단추(없으면 그리지 않는다) */
   onAgain?: () => void;
+  /** 다음 것을 뽑는 중 */
+  isBusy?: boolean;
   onClose(): void;
 }
 
 /** 나온 것 보여 주기: 캡슐이 흔들리다 갈라지며 크게 뜬다. 옷이면 어느 섬의 몇 번째 조각인지도 */
-export default function PrizeReveal({ prize, onAgain, onClose }: PrizeRevealProps) {
+export default function PrizeReveal({ prize, onAgain, isBusy, onClose }: PrizeRevealProps) {
   const t = useTranslations("refresh.lucky");
   const locale = useLocale();
   const [isOpen, setIsOpen] = useState(false);
@@ -95,6 +97,7 @@ export default function PrizeReveal({ prize, onAgain, onClose }: PrizeRevealProp
                   type="button"
                   data-tone="sun"
                   className="play-btn min-w-0 flex-1"
+                  disabled={isBusy}
                   onClick={onAgain}
                 >
                   {t("again")}

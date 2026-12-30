@@ -945,7 +945,8 @@ video {
     inset 0 3px 0 #ffffff80,
     0 0 0 var(--ink);
 }
-.play-btn:disabled {
+.play-btn:disabled,
+.play-btn[aria-disabled="true"] {
   filter: grayscale(0.7);
   opacity: 0.6;
   cursor: default;

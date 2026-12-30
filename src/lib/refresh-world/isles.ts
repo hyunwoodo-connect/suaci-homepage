@@ -53,7 +53,7 @@ export const ISLES: readonly Isle[] = [
       { key: "moonswing", x: 0.98, z: -0.75, size: 1.3, yaw: -110 },
       { key: "tent", x: -0.98, z: -0.6, size: 0.85, yaw: -60 },
       { key: "startower", x: -0.5, z: -1.35, size: 1.1, yaw: -90 },
-      { key: "moon", x: 1.35, z: -7, size: 1.35, yaw: -90, lift: 2.9 },
+      { key: "moon", x: 1.55, z: -6.4, size: 1.15, yaw: -90, lift: 2 },
       { key: "star", x: 0.55, z: -6, size: 0.34, yaw: -90, lift: 3.15 },
     ],
     far: [{ key: "observatory", x: -1.45, z: -5, y: 1.35, size: 1.7, yaw: 30 }],

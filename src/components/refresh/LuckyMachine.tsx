@@ -38,13 +38,16 @@ export default function LuckyMachine({ board, lucky }: LuckyMachineProps) {
   const t = useTranslations("refresh.lucky");
   const [prize, setPrize] = useState<LuckyPrize | null>(null);
   const [round, setRound] = useState(0);
-  const { mine, isGuest, isBusy, trouble } = lucky;
+  const { mine, isGuest, isBusy, trouble, hasPending } = lucky;
   const hasTicket = (mine?.tickets ?? 0) > 0;
   const canPay = (mine?.balance ?? 0) >= board.cost;
+  const canDraw = hasTicket || canPay || hasPending;
+  const isLost = !mine && trouble !== null;
 
   async function draw() {
     const pay = hasTicket ? "ticket" : "points";
     const drawn = await lucky.pull(pay);
+    if (!drawn) return;
     setPrize(drawn);
     setRound((n) => n + 1);
   }
@@ -74,12 +77,21 @@ export default function LuckyMachine({ board, lucky }: LuckyMachineProps) {
           <Link href={LOGIN_HREF} data-tone="sun" className="play-btn w-full">
             {t("login")}
           </Link>
+        ) : isLost ? (
+          <button
+            type="button"
+            className="play-btn w-full"
+            data-tone="white"
+            onClick={lucky.reload}
+          >
+            {t("retry")}
+          </button>
         ) : (
           <button
             type="button"
             className="play-btn w-full"
             data-tone="sun"
-            disabled={!mine || isBusy || (!hasTicket && !canPay)}
+            disabled={!mine || isBusy || !canDraw}
             onClick={() => void draw()}
           >
             {t("draw")}
@@ -119,7 +131,8 @@ export default function LuckyMachine({ board, lucky }: LuckyMachineProps) {
         <PrizeReveal
           key={round}
           prize={prize}
-          onAgain={hasTicket || canPay ? () => void draw() : undefined}
+          onAgain={canDraw ? () => void draw() : undefined}
+          isBusy={isBusy}
           onClose={() => setPrize(null)}
         />
       ) : null}

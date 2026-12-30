@@ -296,7 +296,7 @@ export class Closet {
     this.grid.scrollTop = scrolled;
     this.drawTip(locks);
     if (refocus === undefined) return;
-    const again = this.grid.querySelectorAll<HTMLElement>("[data-value]");
+    const again = this.sheet.querySelectorAll<HTMLElement>("[data-value]");
     [...again].find((node) => node.dataset.value === refocus)?.focus();
   }
 
@@ -315,6 +315,7 @@ export class Closet {
       pressed = String(isOn);
     b.type = "button";
     b.textContent = text;
+    b.dataset.value = isSets ? "view:sets" : "view:slot";
     b.setAttribute("aria-pressed", pressed);
     Object.assign(b.style, {
       minHeight: "44px",
@@ -371,10 +372,12 @@ export class Closet {
     if (!isMine) go.dataset.tone = "white";
     go.dataset.value = `isle:${isle}`;
     go.textContent = text;
-    go.disabled = isHome;
+    if (isHome) go.setAttribute("aria-disabled", "true");
     go.setAttribute("aria-label", `${name.textContent} ${text}`);
     go.style.fontFamily = FONT;
-    go.addEventListener("click", () => this.on.onSet(isle));
+    go.addEventListener("click", () => {
+      if (!isHome) this.on.onSet(isle);
+    });
     head.append(name, go);
     card.append(head);
     if (isle === "") return card;
@@ -396,8 +399,15 @@ export class Closet {
   private drawTip(locks: Locks) {
     const trying = this.state.trying;
     const from = trying === null ? undefined : locks.get(trying);
-    this.tip.style.visibility = from === undefined ? "hidden" : "visible";
-    this.tip.textContent = from === undefined ? "" : this.dropLine(from);
+    let text = from === undefined ? "" : this.dropLine(from);
+    // 한 벌을 입어 보는 중: 얼마나 모았는지를 보여 준다(아직 내 것이 아니다)
+    const isle = ISLE_IDS.find((one) => one === this.look?.isle);
+    if (trying === SET_TRIAL && isle) {
+      const { tryOn, isles } = this.labels;
+      text = `${tryOn} · ${isles[isle]} ${ownedOf(isle, locks)}/${piecesOf(isle).length}`;
+    }
+    this.tip.style.visibility = text === "" ? "hidden" : "visible";
+    this.tip.textContent = text;
   }
 
   private dropLine(from: string): string {

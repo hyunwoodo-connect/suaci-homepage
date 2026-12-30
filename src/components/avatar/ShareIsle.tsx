@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
 import PlayIcon from "@/components/refresh/PlayIcon";
@@ -20,6 +20,23 @@ export default function ShareIsle() {
   const router = useRouter();
   const { status } = useAuth();
   const [note, setNote] = useState<string | null>(null);
+  const [code, setCode] = useState<string | null>(null);
+  const isMember = status === "authenticated";
+
+  // 코드는 미리 받아 둔다 — 누른 뒤에 기다리면 사파리가 공유 창과 복사를 막는다
+  useEffect(() => {
+    if (!isMember) return;
+    let cancelled = false;
+    refreshApi
+      .myIsland()
+      .then((mine) => {
+        if (!cancelled) setCode(mine);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isMember]);
 
   function tell(key: "copied" | "failed") {
     const text = t(key);
@@ -28,13 +45,13 @@ export default function ShareIsle() {
   }
 
   async function share() {
-    if (status !== "authenticated") {
+    if (!isMember) {
       router.push({ pathname: "/login", query: { next: REFRESH_PATH } });
       return;
     }
     try {
-      const code = await refreshApi.myIsland();
-      const path = getPathname({ href: `${ISLAND_PATH}/${code}`, locale });
+      const mine = code ?? (await refreshApi.myIsland());
+      const path = getPathname({ href: `${ISLAND_PATH}/${mine}`, locale });
       const url = `${location.origin}${path}`;
       const isPhone = matchMedia("(pointer: coarse)").matches;
       if (isPhone && "share" in navigator) {

@@ -8,7 +8,13 @@ import { resetRefresh } from "@/lib/refresh-state";
 import type { LuckyBoard, MyLucky } from "@/types";
 
 const { refreshApi, auth } = vi.hoisted(() => ({
-  refreshApi: { lucky: vi.fn(), pull: vi.fn(), goChest: vi.fn(), openChest: vi.fn() },
+  refreshApi: {
+    luckyBoard: vi.fn(),
+    lucky: vi.fn(),
+    pull: vi.fn(),
+    goChest: vi.fn(),
+    openChest: vi.fn(),
+  },
   auth: { status: "authenticated" },
 }));
 vi.mock("@/lib/api/refresh", () => ({ refreshApi }));
@@ -68,6 +74,7 @@ beforeEach(() => {
   resetRefresh();
   auth.status = "authenticated";
   refreshApi.lucky.mockResolvedValue(mineWith());
+  refreshApi.luckyBoard.mockResolvedValue(BOARD);
 });
 
 describe("LuckyZone", () => {
@@ -97,7 +104,8 @@ describe("LuckyZone", () => {
     refreshApi.pull.mockResolvedValue({ prize, mine: mineWith() });
     await mount();
     await press(/DRAW/);
-    await press(/OK/);
+    const ok = await screen.findByRole("button", { name: "OK" });
+    fireEvent.click(ok);
     await press(/DRAW/);
     const pays = refreshApi.pull.mock.calls.map(([, pay]) => pay as string);
     expect(pays).toEqual(["ticket", "points"]);
@@ -112,6 +120,37 @@ describe("LuckyZone", () => {
     await press(/DRAW/);
     const keys = refreshApi.pull.mock.calls.map(([key]) => key as string);
     expect([keys[0] === keys[1], keys[1] === keys[2]]).toEqual([true, false]);
+  });
+
+  it("뽑기권을 낸 답을 잃으면 → 남은 뽑기권이 없어도 같은 키로, 포인트를 내지 않고 다시 받는다", async () => {
+    refreshApi.lucky.mockResolvedValueOnce(mineWith({ tickets: 1, balance: 0 }));
+    refreshApi.lucky.mockResolvedValue(mineWith({ tickets: 0, balance: 0 }));
+    refreshApi.pull.mockRejectedValue(new ApiClientError("SERVER_ERROR", "", 500));
+    await mount();
+    await press(/DRAW/);
+    await press(/DRAW/);
+    const [first, second] = refreshApi.pull.mock.calls;
+    expect(second).toEqual(first);
+    expect(second[1]).toBe("ticket");
+  });
+
+  it("상자를 연 답을 잃으면 → 다시 받은 내 것에서 나온 것을 보여 준다", async () => {
+    const prize = { tier: "points", kind: "points", points: 40 } as const;
+    refreshApi.lucky.mockResolvedValueOnce(mineWith({ chest: READY }));
+    refreshApi.lucky.mockResolvedValue(
+      mineWith({ chest: { ...READY, state: "open", canGo: false, prize } }),
+    );
+    refreshApi.openChest.mockRejectedValue(new ApiClientError("SERVER_ERROR", "", 500));
+    await mount();
+    await press(/STOP/);
+    expect(await screen.findByText("40P")).toBeInTheDocument();
+  });
+
+  it("내 것을 받지 못하면 → RETRY 로 다시 받는다", async () => {
+    refreshApi.lucky.mockRejectedValueOnce(new ApiClientError("SERVER_ERROR", "", 500));
+    await mount();
+    await press(/RETRY/);
+    expect(screen.getByRole("button", { name: /DRAW/ })).toBeEnabled();
   });
 
   it("포인트가 모자라면 → 돌릴 수 없다", async () => {

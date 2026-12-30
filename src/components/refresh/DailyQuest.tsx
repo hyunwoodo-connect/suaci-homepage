@@ -36,19 +36,21 @@ export default function DailyQuest({ board, lucky, games }: DailyQuestProps) {
     () => clearedToday(board),
     () => "",
   );
-  const localIds = localKey.split(","),
-    memberIds = mine?.cleared ?? [];
-  const cleared = new Set([...memberIds, ...localIds]);
+  // 회원은 서버의 것만 센다 — 같은 기기를 쓴 다른 사람의 기록이 섞이지 않게
+  const ids = mine ? mine.cleared : localKey.split(",");
+  const cleared = new Set(ids);
   const doneCount = board.quest.filter((game) => cleared.has(game.eventId)).length;
   const next = board.quest.find((game) => !cleared.has(game.eventId));
-  if (board.quest.length === 0) return null;
+  const hasQuest = board.quest.length > 0;
   return (
     <section className="play-panel flex flex-col gap-[18px] px-[16px] pt-[18px] pb-[22px] md:px-[32px] md:py-[30px]">
       <h2 className="play-title num m-0 flex items-baseline justify-between text-[28px] leading-[1.1] tracking-[-0.03em] md:text-[40px]">
         {t("quest")}
-        <span>
-          {doneCount}/{board.quest.length}
-        </span>
+        {hasQuest ? (
+          <span>
+            {doneCount}/{board.quest.length}
+          </span>
+        ) : null}
       </h2>
       <ol className="m-0 grid list-none grid-cols-3 gap-[10px] p-0 md:gap-[20px]">
         {board.quest.map((game) => {
