@@ -1498,6 +1498,8 @@ export interface WaitlistEntryView {
 /** `GET /refresh/wardrobe` — 잠긴 옷의 목록(공개). 손님의 옷장도 이것으로 잠근다. */
 export interface WardrobeLockView {
   items: LockedItem[]
+  /** 모두 초기화한 때(UTC 밀리초). 기기는 이보다 앞선 자기 기록을 비운다. 초기화한 적이 없으면 없다. */
+  resetAt?: number
 }
 
 /** `GET /me/refresh` — refresh 화면이 한 번에 받는 내 것. `name` 은 보이는 이름(정한 것이 없으면 기본 이름). */

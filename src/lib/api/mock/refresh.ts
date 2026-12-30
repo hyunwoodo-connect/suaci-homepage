@@ -29,23 +29,25 @@ export function createMockRefreshApi(): RefreshApi {
   });
   return {
     async locks() {
-      return [
-        { item: "board", source: "틈", price: 150 },
-        { item: "glass_heart", source: "산책 갈 사람?", price: 100 },
-        { item: "bouquet", source: "퇴근할게요", price: 100 },
-        { item: "calendar", source: "월요일 건너뛰기", price: 100 },
-        { item: "moon", source: "5분만 더", price: 100 },
-        { item: "ice_cream", source: "한 스쿱 더", price: 100 },
-        { item: "lime_slice", source: "라임이 될 때까지", price: 100 },
-        { item: "sticky", source: "할 일 다 부숴", price: 100 },
-        { item: "coin", source: "월급 사수", price: 100 },
-        { item: "paper_ball", source: "구겨서 던져", price: 100 },
-        { item: "bubble", source: "뽁뽁이", price: 100 },
-        { item: "chat", source: "방해 금지", price: 100 },
-        { item: "recycle", source: "버릴 건 버려", price: 100 },
-        { item: "paper_plane", source: "연차 냈어요", price: 100 },
-        { item: "yarn", source: "꼬인 하루", price: 100 },
-      ];
+      return {
+        items: [
+          { item: "board", source: "틈", price: 150 },
+          { item: "glass_heart", source: "산책 갈 사람?", price: 100 },
+          { item: "bouquet", source: "퇴근할게요", price: 100 },
+          { item: "calendar", source: "월요일 건너뛰기", price: 100 },
+          { item: "moon", source: "5분만 더", price: 100 },
+          { item: "ice_cream", source: "한 스쿱 더", price: 100 },
+          { item: "lime_slice", source: "라임이 될 때까지", price: 100 },
+          { item: "sticky", source: "할 일 다 부숴", price: 100 },
+          { item: "coin", source: "월급 사수", price: 100 },
+          { item: "paper_ball", source: "구겨서 던져", price: 100 },
+          { item: "bubble", source: "뽁뽁이", price: 100 },
+          { item: "chat", source: "방해 금지", price: 100 },
+          { item: "recycle", source: "버릴 건 버려", price: 100 },
+          { item: "paper_plane", source: "연차 냈어요", price: 100 },
+          { item: "yarn", source: "꼬인 하루", price: 100 },
+        ],
+      };
     },
     me: async () => me(),
     startPlay: async () => "mock-play",

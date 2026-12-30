@@ -10,6 +10,9 @@ vi.mock("@/lib/auth/token-store", () => ({ tokenStore: { getAccessToken: () => t
 import { fakeToken } from "@/test/token";
 
 import { DEFAULT_LOOK } from "./avatar/outfit";
+import { AVATAR_KEY, emptyAvatarRecord } from "./avatar/record";
+import { RESET_KEY } from "./device-reset";
+import { readClear, recordClear } from "./play-record";
 import { keepItems, readOwnedItems } from "./prize-box";
 import {
   addOwned,
@@ -41,7 +44,7 @@ beforeEach(() => {
   localStorage.clear();
   resetRefresh();
   token.value = null;
-  refreshApi.locks.mockResolvedValue(LOCKED);
+  refreshApi.locks.mockResolvedValue({ items: LOCKED });
   refreshApi.me.mockResolvedValue(ME);
 });
 
@@ -193,5 +196,31 @@ describe("patchMe·patchBalance·touchRefresh", () => {
       me?.owned,
       listener.mock.calls.length,
     ]).toEqual([0, 135, "라임", ["bouquet", "board"], 6]);
+  });
+});
+
+describe("서버가 모두 초기화했으면", () => {
+  const wear = () => {
+    const record = { ...emptyAvatarRecord(), look: DEFAULT_LOOK, dressed: true };
+    localStorage.setItem(AVATAR_KEY, JSON.stringify(record));
+    recordClear({ eventId: "teum01", activityId: "teum", at: 1 });
+    keepItems(["board"]);
+  };
+
+  it("이 기기의 차림·깬 기록·받은 옷을 비우고, 옛 차림을 계정에 올리지 않는다", async () => {
+    wear();
+    token.value = fakeToken("u1");
+    refreshApi.locks.mockResolvedValue({ items: LOCKED, resetAt: 100 });
+    await loadRefresh();
+    expect([readClear("teum01"), [...readOwnedItems()]]).toEqual([null, []]);
+    expect(refreshApi.saveLook).not.toHaveBeenCalled();
+  });
+
+  it("이미 따른 초기화면 → 그 뒤에 쌓은 기록은 그대로 둔다", async () => {
+    localStorage.setItem(RESET_KEY, "100");
+    wear();
+    refreshApi.locks.mockResolvedValue({ items: LOCKED, resetAt: 100 });
+    await loadRefresh();
+    expect([readClear("teum01")?.count, [...readOwnedItems()]]).toEqual([1, ["board"]]);
   });
 });

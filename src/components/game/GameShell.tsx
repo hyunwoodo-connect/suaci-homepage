@@ -17,7 +17,7 @@ import { readClear, recordClear } from "@/lib/play-record";
 import { createPlaySession } from "@/lib/play-session";
 import type { PlayOutcome } from "@/lib/play-session";
 import { keepPrizes } from "@/lib/prize-box";
-import { forgetClaim } from "@/lib/refresh-claim";
+import { forgetClaim } from "@/lib/refresh-claim-mark";
 import {
   addOwned,
   currentLocks,

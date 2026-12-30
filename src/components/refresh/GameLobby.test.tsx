@@ -50,7 +50,7 @@ beforeEach(() => {
   resetRefresh();
   auth.status = "anonymous";
   token.value = null;
-  refreshApi.locks.mockResolvedValue([]);
+  refreshApi.locks.mockResolvedValue({ items: [] });
   refreshApi.me.mockResolvedValue({
     points: { balance: 0, earnedTotal: 0, spentTotal: 0 },
     owned: [],

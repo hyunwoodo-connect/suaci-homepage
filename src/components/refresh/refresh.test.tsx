@@ -78,7 +78,7 @@ beforeEach(() => {
   auth.status = "anonymous";
   auth.user = null;
   token.value = null;
-  refreshApi.locks.mockResolvedValue(LOCKED);
+  refreshApi.locks.mockResolvedValue({ items: LOCKED });
   refreshApi.me.mockResolvedValue(ME);
   refreshApi.claim.mockResolvedValue({ plays: 0, points: 0, items: [], balance: 120 });
   refreshApi.myRank.mockResolvedValue({ eventId: "teum01", week: "2026W52", kind: "seconds" });
@@ -266,7 +266,7 @@ describe("ItemShop", () => {
   });
 
   it("살 옷이 없으면 → 줄 없이 고르는 칸만 남는다", async () => {
-    refreshApi.locks.mockResolvedValue([{ item: "bouquet", source: "틈" }]);
+    refreshApi.locks.mockResolvedValue({ items: [{ item: "bouquet", source: "틈" }] });
     await mount(<ItemShop />);
     expect(screen.queryByRole("heading")).toBeNull();
   });

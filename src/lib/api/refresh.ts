@@ -6,7 +6,7 @@ import type {
   ClearedPlay,
   DigResult,
   FriendIsle,
-  LockedItem,
+  WardrobeLocks,
   LuckyBoard,
   LuckyDraw,
   MeRefresh,
@@ -35,8 +35,8 @@ export interface PlayTarget {
  * 손님 것은 로그인한 뒤 `claim` 한 번으로 계정에 옮긴다
  */
 export interface RefreshApi {
-  /** 잠긴 옷 모두(공개) */
-  locks(): Promise<LockedItem[]>;
+  /** 잠긴 옷 모두와, 서버가 모두 초기화한 때(공개) */
+  locks(): Promise<WardrobeLocks>;
   /** 내 포인트·옷·차림·이름(로그인) */
   me(): Promise<MeRefresh>;
   /** 판을 연다 → 판 id. 서버가 이때부터 시간을 잰다 */
@@ -87,8 +87,7 @@ export function createRefreshApi(baseUrl: string): RefreshApi {
 
   return {
     async locks() {
-      const body = await request<Envelope<{ items: LockedItem[] }>>("/refresh/wardrobe");
-      return body.data.items;
+      return (await request<Envelope<WardrobeLocks>>("/refresh/wardrobe")).data;
     },
     async me() {
       return (await authedRequest<Envelope<MeRefresh>>("/me/refresh")).data;
@@ -176,7 +175,7 @@ function createEmptyRefreshApi(): RefreshApi {
     throw new ApiClientError("SERVER_ERROR", "refresh API 주소가 없습니다", 503);
   };
   return {
-    locks: async () => [],
+    locks: async () => ({ items: [] }),
     me: refuse,
     startPlay: refuse,
     clearPlay: refuse,

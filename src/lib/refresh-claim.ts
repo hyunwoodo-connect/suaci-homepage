@@ -3,10 +3,9 @@
 
 import { refreshApi } from "@/lib/api/refresh";
 import { clearItems } from "@/lib/prize-box";
+import { readClaimed, writeClaimed } from "@/lib/refresh-claim-mark";
 import { touchRefresh } from "@/lib/refresh-state";
 import type { ClaimedPlays } from "@/types";
-
-const CLAIMED_KEY = "suaci.claimed";
 
 /** 이 탭에서 그 회원으로 아직 묻지 않았으면 옮긴다. 옮긴 것이 있으면 그 결과, 없거나 실패하면 null(실패는 다음에 다시 묻는다) */
 export async function claimHeldOnce(userId: string): Promise<ClaimedPlays | null> {
@@ -20,32 +19,5 @@ export async function claimHeldOnce(userId: string): Promise<ClaimedPlays | null
     return claimed.plays > 0 ? claimed : null;
   } catch {
     return null;
-  }
-}
-
-/** 손님으로 새로 받은 것이 생겼다 — 다음 로그인 때 다시 옮기게 한다(같은 탭에서 로그아웃하고 논 사람) */
-export function forgetClaim(): void {
-  try {
-    sessionStorage.removeItem(CLAIMED_KEY);
-  } catch {
-    // 저장을 막아 둔 브라우저 — 적어 둔 것도 없다
-  }
-}
-
-/* ─── 내부 ─────────────────────────── */
-
-function readClaimed(): string | null {
-  try {
-    return sessionStorage.getItem(CLAIMED_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeClaimed(userId: string): void {
-  try {
-    sessionStorage.setItem(CLAIMED_KEY, userId);
-  } catch {
-    // 저장을 막아 둔 브라우저 — 다음에 또 묻는다(서버가 0 으로 답한다)
   }
 }

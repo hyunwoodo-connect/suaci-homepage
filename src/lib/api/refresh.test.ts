@@ -34,9 +34,9 @@ afterEach(() => {
 describe("createRefreshApi", () => {
   const api = createRefreshApi(BASE);
 
-  it("locks → 공개 목록의 items", async () => {
-    fetchMock.mockResolvedValue(answer({ items: [{ item: "board", source: "틈" }] }));
-    expect(await api.locks()).toEqual([{ item: "board", source: "틈" }]);
+  it("locks → 공개 목록과 초기화한 때", async () => {
+    fetchMock.mockResolvedValue(answer({ items: [{ item: "board", source: "틈" }], resetAt: 5 }));
+    expect(await api.locks()).toEqual({ items: [{ item: "board", source: "틈" }], resetAt: 5 });
     expect(lastCall().url).toBe(`${BASE}/refresh/wardrobe`);
   });
 

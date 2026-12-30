@@ -7,6 +7,7 @@ import { memberIdOf } from "@/lib/auth/member-id";
 import type { Locks } from "@/lib/avatar/outfit";
 import { tokenStore } from "@/lib/auth/token-store";
 import { adoptAccountLook, lookStamp } from "@/lib/avatar-sync";
+import { followReset } from "@/lib/device-reset";
 import { readOwnedItems } from "@/lib/prize-box";
 import type { LockedItem, MeRefresh } from "@/types";
 
@@ -131,11 +132,14 @@ async function fetchAll(): Promise<void> {
   owner = who;
   publish({ ...snapshot, me: kept, isMeLoading: who !== null });
   const stamp = lookStamp();
-  const [locked, me] = await Promise.all([
+  const [board, me] = await Promise.all([
     refreshApi.locks().catch(() => null),
     who === null ? null : refreshApi.me().catch(() => null),
   ]);
+  const locked = board?.items;
   if (locked) storeLocks(locked);
+  // 계정의 차림을 맞추기 전에 — 초기화 전의 차림이 다시 올라가지 않게
+  followReset(board?.resetAt);
   // 기다리는 사이에 사람이 바뀌었으면 이 답은 버린다(loadRefresh 가 이어서 다시 받는다)
   if (whoIsHere() !== who) return;
   // 화면에 알리기 전에 — 이 답을 기다리던 아바타와 게임이 곧바로 기기의 차림을 읽는다

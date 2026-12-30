@@ -60,7 +60,7 @@ beforeEach(() => {
   localStorage.clear();
   resetRefresh();
   token.value = null;
-  refreshApi.locks.mockResolvedValue([{ item: "board", source: "틈", price: 150 }]);
+  refreshApi.locks.mockResolvedValue({ items: [{ item: "board", source: "틈", price: 150 }] });
   refreshApi.saveLook.mockResolvedValue(undefined);
   fetchManifest.mockResolvedValue({ version: "v9", assets: {} });
   openAvatarRoom.mockReturnValue(room);

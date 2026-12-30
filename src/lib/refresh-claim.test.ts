@@ -6,7 +6,8 @@ const { refreshApi } = vi.hoisted(() => ({
 vi.mock("@/lib/api/refresh", () => ({ refreshApi }));
 
 import { keepItems, readOwnedItems } from "./prize-box";
-import { claimHeldOnce, forgetClaim } from "./refresh-claim";
+import { claimHeldOnce } from "./refresh-claim";
+import { forgetClaim } from "./refresh-claim-mark";
 
 const MOVED = { plays: 1, points: 15, items: ["board"], balance: 15 };
 

@@ -45,7 +45,7 @@ beforeEach(() => {
   localStorage.clear();
   resetRefresh();
   token.value = null;
-  refreshApi.locks.mockResolvedValue([{ item: "board", source: "틈", price: 150 }]);
+  refreshApi.locks.mockResolvedValue({ items: [{ item: "board", source: "틈", price: 150 }] });
   refreshApi.startPlay.mockResolvedValue("play-1");
   refreshApi.clearPlay.mockResolvedValue({ first: true, reward: REWARD });
   refreshApi.ranking.mockResolvedValue({ ...WEEK, rows: [] });

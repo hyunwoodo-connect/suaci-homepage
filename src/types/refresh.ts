@@ -4,6 +4,8 @@ import type * as Api from "./api.gen";
 export type BoxPrize = Api.BoxPrize;
 /** 잠긴 옷 한 벌: 옷 id, 받는 곳 이름, (살 수 있으면) 포인트 값 */
 export type LockedItem = Api.LockedItem;
+/** 잠긴 옷 모두와 서버가 모두 초기화한 때 */
+export type WardrobeLocks = Api.WardrobeLockView;
 /** 내 refresh: 포인트, 가진 옷, 차림, 이름, 오늘 보상을 받은 놀거리 */
 export type MeRefresh = Api.MeRefreshView;
 /** 깼다고 알린 답: 오늘 첫 판이면 보상이 온다 */
