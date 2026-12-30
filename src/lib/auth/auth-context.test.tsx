@@ -201,4 +201,19 @@ describe("서버가 잠깐 답하지 못할 때", () => {
     expect(result.current.status).toBe("authenticated");
     tokenStore.clear();
   });
+
+  it("다시 묻기를 기다리는 사이 로그인했으면 → 늦은 실패가 새 로그인을 덮지 않는다", async () => {
+    vi.useFakeTimers();
+    tokenStore.save(TOKENS);
+    getMe.mockRejectedValueOnce(new ApiClientError("SERVER_ERROR", "", 503));
+    getMe.mockResolvedValueOnce({ userId: "u2" });
+    getMe.mockRejectedValue(new ApiClientError("SERVER_ERROR", "", 503));
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(() => result.current.adoptTokens(TOKENS));
+    await act(() => vi.advanceTimersByTimeAsync(60000));
+    vi.useRealTimers();
+    expect([result.current.status, result.current.user?.userId]).toEqual(["authenticated", "u2"]);
+    tokenStore.clear();
+  });
 });

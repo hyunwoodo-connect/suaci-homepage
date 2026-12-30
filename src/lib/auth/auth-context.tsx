@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -47,6 +48,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [sessionEnded, setSessionEnded] = useState(false);
+  /** 로그인·로그아웃이 이미 정해졌다 — 처음의 되살리기가 뒤늦게 답을 받아도 덮지 않는다 */
+  const isDecided = useRef(false);
 
   const endSession = useCallback(() => {
     tokenStore.clear();
@@ -62,8 +65,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const me = await api.getMe();
+      isDecided.current = true;
       setUser(me);
       setStatus("authenticated");
+      setSessionEnded(false);
     } catch (err) {
       // 서버가 잠깐 답하지 못한 것으로 로그인을 풀지 않는다
       if (isAuthRequired(err)) endSession();
@@ -75,17 +80,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       tries = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const restore = async () => {
+      if (isDecided.current) return;
       if (!tokenStore.getAccessToken()) {
         if (active) setStatus("anonymous");
         return;
       }
       try {
         const me = await api.getMe();
-        if (active) {
+        if (active && !isDecided.current) {
           setUser(me);
           setStatus("authenticated");
         }
       } catch (err) {
+        if (isDecided.current) return;
         if (!isAuthRequired(err)) {
           // 서버가 답하지 못했다 — 토큰은 두고 손님처럼 보이다가, 조금 뒤에 다시 묻는다
           if (!active) return;
@@ -116,16 +123,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!token) {
         setUser(null);
         setStatus("anonymous");
+        setSessionEnded(false);
         return;
       }
       // 같은 사람의 토큰이 새것으로 바뀐 것은 지나간다
-      if (memberIdOf(token) !== userId) void recheckSession();
+      if (memberIdOf(token) === userId) return;
+      // 앞사람의 배송지·포인트가 이 탭에 남지 않게 통째로 다시 연다
+      if (userId) location.reload();
+      else void recheckSession();
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, [recheckSession, userId]);
 
   const adoptTokens = useCallback(async (tokens: TokenResponse) => {
+    isDecided.current = true;
     tokenStore.save(tokens);
     const me = await api.getMe();
     setUser(me);
@@ -142,6 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    isDecided.current = true;
     await forgetLook();
     await api.logout().catch(() => {});
     tokenStore.clear();

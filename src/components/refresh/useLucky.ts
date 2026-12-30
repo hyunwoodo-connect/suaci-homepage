@@ -98,7 +98,8 @@ export function useLucky(): LuckyControl {
     try {
       return await job();
     } catch (err) {
-      const isRefused = err instanceof ApiClientError && err.status < 500;
+      // 너무 잦다(429)는 앞서 부른 뽑기가 어떻게 됐는지 알려 주지 않는다 — 키를 버리면 또 내게 된다
+      const isRefused = err instanceof ApiClientError && err.status < 500 && err.status !== 429;
       if (isRefused) setPending(null);
       // 로그인이 풀렸다 — 손님 화면으로 넘어간다
       if (isAuthRequired(err)) {

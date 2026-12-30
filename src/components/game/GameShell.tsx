@@ -4,14 +4,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
 import type { RunningGame } from "@/activities/game";
-import { GAME_LABELS } from "@/lib/game-labels";
 import { getGame } from "@/activities/games";
 import { REFRESH_PATH } from "@/constants/site";
 import { eventsApi } from "@/lib/api/events";
 import { refreshApi } from "@/lib/api/refresh";
 import { tokenStore } from "@/lib/auth/token-store";
 import type { PlayRecord } from "@/lib/compete";
-import { valueText } from "@/lib/game-labels";
+import { GAME_LABELS, valueText } from "@/lib/game-labels";
 import { pickNextGame } from "@/lib/next-game";
 import type { NextGame } from "@/lib/next-game";
 import { readClear, recordClear } from "@/lib/play-record";

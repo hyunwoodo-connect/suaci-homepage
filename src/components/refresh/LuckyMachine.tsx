@@ -41,6 +41,8 @@ export default function LuckyMachine({ board, lucky }: LuckyMachineProps) {
   const { mine, isGuest, isBusy, trouble, hasPending } = lucky;
   const hasTicket = (mine?.tickets ?? 0) > 0;
   const canPay = (mine?.balance ?? 0) >= board.cost;
+  // 누르는 동안에도 부른 키를 들고 있다 — 답을 잃은 뒤에만 다시 받기로 보인다
+  const canRetry = hasPending && !isBusy;
   const canDraw = hasTicket || canPay || hasPending;
   const isLost = !mine && trouble !== null;
   const short = mine && !canDraw ? board.cost - mine.balance : 0;
@@ -114,8 +116,8 @@ export default function LuckyMachine({ board, lucky }: LuckyMachineProps) {
             onClick={() => void draw()}
           >
             {/* 답을 잃은 뽑기는 이미 냈다 — 값을 적지 않는다 */}
-            {hasPending ? t("retry") : t("draw")}
-            {hasPending ? null : price}
+            {canRetry ? t("retry") : t("draw")}
+            {canRetry ? null : price}
           </button>
         )}
       </div>
@@ -145,7 +147,7 @@ export default function LuckyMachine({ board, lucky }: LuckyMachineProps) {
           prize={prize}
           label={t("machine")}
           onAgain={canDraw ? () => void draw() : undefined}
-          againPrice={hasPending ? undefined : price}
+          againPrice={canRetry ? undefined : price}
           problem={message}
           isBusy={isBusy}
           onClose={() => setPrize(null)}
