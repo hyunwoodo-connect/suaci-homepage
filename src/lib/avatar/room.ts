@@ -13,10 +13,11 @@ import { AvatarModels } from "./models";
 import { blankOutfit } from "./outfit-shader";
 import { AVATAR_BODY } from "./parts";
 import { AvatarProfile } from "./profile";
-import { LocalAvatarStore } from "./record";
+import { emptyAvatarRecord, LocalAvatarStore, MemoryAvatarStore } from "./record";
 import type { RigHandle } from "./rig";
 import { setupRig } from "./rig";
-import type { Locks } from "./outfit";
+import type { AvatarLook, Locks } from "./outfit";
+import { wornSet } from "./sets";
 import type { PoseInput } from "./rig-pose";
 import type { StudioHost } from "./studio";
 import { Studio } from "./studio";
@@ -25,6 +26,12 @@ import { Wardrobe } from "./wardrobe";
 // 아바타의 방: refresh 의 내 섬에 내 아바타를 세우고 그 자리에서 꾸민다.
 // 평소에는 무대(RoomSet)가 카메라와 손짓을 맡고, 옷장을 열면 꾸미기 씬(studio)이 카메라를 잡는다. 차림은 놀이와 같은 기록이라 어느 놀이에서든 그대로 나온다.
 // 방은 장면·카메라·빛을 내주고 프레임을 돌리기만 한다
+
+/** 화면이 섬에 맞출 것: 하늘 아래쪽 색(무대 아래로 이어진다)과 밤인지(위에 얹은 글자색) */
+export interface IsleMood {
+  low: number;
+  isNight: boolean;
+}
 
 /** 방에 차린 무대가 받는 것 */
 export interface SetParts {
@@ -40,6 +47,12 @@ export interface SetParts {
   canPlay(): boolean;
   /** 둘레에 세울 모델을 받는다. 하나 올 때마다 onEach — 못 받은 것은 그 자리만 빈다 */
   load(keys: readonly string[], onEach: (key: string, model: THREE.Object3D) => void): void;
+  /** 지금 차림(입어 보는 것도) — 사는 섬이 여기 있다 */
+  look(): Readonly<AvatarLook>;
+  /** 아직 받지 못한 것 */
+  locks(): Locks;
+  /** 섬이 바뀌었다 */
+  onIsle(mood: IsleMood): void;
   /** 움직임 줄이기를 켰다 */
   isStill: boolean;
 }
@@ -59,6 +72,8 @@ interface RoomOptions {
   locks: () => Locks;
   /** 아바타 둘레에 차릴 무대 */
   set: (parts: SetParts) => RoomSet;
+  /** 남의 섬에 놀러 왔다: 그 사람의 차림. 이 기기의 기록은 읽지도 쓰지도 않는다 */
+  visiting?: AvatarLook;
 }
 
 /** 방을 여는 쪽(화면)에 알리는 것 */
@@ -69,6 +84,8 @@ interface RoomHandlers {
   onToggle(isOpen: boolean): void;
   /** 밀어서 돌리기 시작했다(돌려 볼 수 있다는 안내를 거둘 때) */
   onTurn(): void;
+  /** 섬이 바뀌었다(처음 세울 때도) */
+  onIsle(mood: IsleMood): void;
   /** 몸을 받지 못했다 */
   onFail(): void;
 }
@@ -133,7 +150,9 @@ export function openAvatarRoom(
   // 움직임 줄이기를 켠 사람에게는 춤과 저절로 돌기를 멈춰 둔다
   const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const dancer = new Dancer(isStill);
-  const store = new LocalAvatarStore();
+  const { visiting } = options;
+  const theirs = { ...emptyAvatarRecord(), look: visiting ?? null, dressed: true };
+  const store = visiting ? new MemoryAvatarStore(theirs) : new LocalAvatarStore();
   const profile = new AvatarProfile(store, legacyAvatar);
   // 처음 온 사람은 아무 차림이나 입고 서 있다 — 꾸미지 않고 놀이에 들어가도 그 차림으로 나온다
   const wardrobe = new Wardrobe(outfit, avatar, profile, {
@@ -178,13 +197,19 @@ export function openAvatarRoom(
       if (!stopped && asset.kind === "model") onEach(key, asset.scene);
     });
   };
-  const set = options.set({ scene, canvas, avatar: tiltG, poke, onTurn, canPlay, load, isStill });
+  const look = () => wardrobe.look;
+  const { locks } = options;
+  const onIsle = (mood: IsleMood) => on.onIsle(mood);
+  const mine = { avatar: tiltG, look, locks, poke };
+  const set = options.set({ scene, canvas, ...mine, onTurn, onIsle, canPlay, load, isStill });
   // 보드를 탄 아바타의 몸짓: 제자리에서 둥실 떠 있는다
   const frame: PoseInput = { dt: 0, tot: 0, vy: 0, air: 0, fx: 0, time: 0 };
   const step = (dt: number) => {
     frame.dt = dt;
     if (!isStill) frame.time += dt;
     const hasBoard = wardrobe.look.board !== "";
+    const isle = wornSet(wardrobe.look);
+    dancer.setIsle(isle);
     const { step: pose, lift } = dancer.step(dt);
     // 보드를 탄 사람은 떠서 타고, 나머지는 땅을 딛고 춤춘다
     if (hasBoard) {

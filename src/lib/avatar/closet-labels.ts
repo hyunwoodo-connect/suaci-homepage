@@ -18,6 +18,12 @@ export interface ClosetLabels {
   lockedIn: string;
   /** 등급 이름(기본은 적지 않는다 — 빈 글자) */
   rarity: Readonly<Record<Rarity, string>>;
+  /** 섬의 한 벌: 보기 이름, 입어 보기·이사하기·지금 사는 섬 단추, 섬 이름(빈 키는 처음 섬) */
+  sets: string;
+  tryOn: string;
+  moveIn: string;
+  home: string;
+  isles: Readonly<Record<string, string>>;
   /** 탭 이름 */
   tabs: Readonly<Record<LookTab, string>>;
   /** 칸의 읽는 이름(그림만 보이는 칸이라 화면 읽기 프로그램에 알린다): 무늬·색·부품 키 → 이름 */
@@ -37,6 +43,17 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
     original: "원래 옷",
     lockedIn: "DROP · {from}",
     rarity: { basic: "", rare: "RARE", epic: "EPIC", legend: "LEGEND" },
+    sets: "SET",
+    tryOn: "TRY",
+    moveIn: "MOVE IN",
+    home: "HOME",
+    isles: {
+      "": "라임 섬",
+      holiday: "휴가 섬",
+      candy: "캔디 섬",
+      moonlight: "달밤 섬",
+      cloudtop: "구름 섬",
+    },
     tabs: {
       top: "윗옷",
       bot: "치마",
@@ -47,6 +64,7 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
       ear: "귀",
       hand: "손",
       back: "등",
+      waist: "허리",
       board: "보드",
       pet: "펫",
     },
@@ -70,6 +88,7 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
       campfire: "모닥불",
       paper_plane: "종이비행기",
       yarn: "털실",
+      "#ffffff": "흰색",
       "#2b2e2d": "먹색",
       "#ff5a1f": "주황",
       "#ffd400": "노랑",
@@ -105,6 +124,16 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
       star_whale: "은하수 고래",
       gumiho: "구미호",
       baby_dragon: "꼬마 용",
+      nightcap: "별 잠옷 모자",
+      sun_hat: "밀짚모자",
+      cupcake_hat: "컵케이크 모자",
+      moon_cape: "달밤 망토",
+      moon_ring: "별 튜브",
+      tutu: "튀튀",
+      duck_ring: "오리 튜브",
+      cloud_ring: "구름 튜브",
+      pet_turtle: "섬 거북이",
+      pet_sheep: "구름 양",
     },
   },
   en: {
@@ -116,6 +145,17 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
     original: "original",
     lockedIn: "DROP · {from}",
     rarity: { basic: "", rare: "RARE", epic: "EPIC", legend: "LEGEND" },
+    sets: "SET",
+    tryOn: "TRY",
+    moveIn: "MOVE IN",
+    home: "HOME",
+    isles: {
+      "": "lime isle",
+      holiday: "holiday isle",
+      candy: "candy isle",
+      moonlight: "moonlight isle",
+      cloudtop: "cloud isle",
+    },
     tabs: {
       top: "top",
       bot: "skirt",
@@ -126,6 +166,7 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
       ear: "ears",
       hand: "hand",
       back: "back",
+      waist: "waist",
       board: "board",
       pet: "pet",
     },
@@ -149,6 +190,7 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
       campfire: "campfire",
       paper_plane: "paper planes",
       yarn: "tangled yarn",
+      "#ffffff": "white",
       "#2b2e2d": "ink",
       "#ff5a1f": "orange",
       "#ffd400": "yellow",
@@ -184,6 +226,16 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
       star_whale: "galaxy whale",
       gumiho: "nine-tailed fox",
       baby_dragon: "baby dragon",
+      nightcap: "starry nightcap",
+      sun_hat: "straw hat",
+      cupcake_hat: "cupcake hat",
+      moon_cape: "moon cape",
+      moon_ring: "star float",
+      tutu: "tutu",
+      duck_ring: "duck float",
+      cloud_ring: "cloud float",
+      pet_turtle: "island turtle",
+      pet_sheep: "cloud sheep",
     },
   },
   ja: {
@@ -195,6 +247,17 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
     original: "もとの服",
     lockedIn: "DROP · {from}",
     rarity: { basic: "", rare: "RARE", epic: "EPIC", legend: "LEGEND" },
+    sets: "SET",
+    tryOn: "TRY",
+    moveIn: "MOVE IN",
+    home: "HOME",
+    isles: {
+      "": "ライムの島",
+      holiday: "バカンスの島",
+      candy: "キャンディの島",
+      moonlight: "月夜の島",
+      cloudtop: "雲の島",
+    },
     tabs: {
       top: "トップス",
       bot: "スカート",
@@ -205,6 +268,7 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
       ear: "耳",
       hand: "手",
       back: "背中",
+      waist: "腰",
       board: "ボード",
       pet: "ペット",
     },
@@ -228,6 +292,7 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
       campfire: "たき火",
       paper_plane: "紙ひこうき",
       yarn: "毛糸",
+      "#ffffff": "ホワイト",
       "#2b2e2d": "ブラック",
       "#ff5a1f": "オレンジ",
       "#ffd400": "イエロー",
@@ -263,6 +328,16 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
       star_whale: "銀河クジラ",
       gumiho: "九尾のきつね",
       baby_dragon: "ちびドラゴン",
+      nightcap: "星のナイトキャップ",
+      sun_hat: "麦わらぼうし",
+      cupcake_hat: "カップケーキ帽",
+      moon_cape: "月夜のマント",
+      moon_ring: "星のうきわ",
+      tutu: "チュチュ",
+      duck_ring: "アヒルのうきわ",
+      cloud_ring: "雲のうきわ",
+      pet_turtle: "島のカメ",
+      pet_sheep: "雲のひつじ",
     },
   },
 };

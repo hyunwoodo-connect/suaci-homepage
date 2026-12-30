@@ -5,8 +5,11 @@ import { isPartTab, isPrint, LOOK_TABS, optionsFor, printKey } from "./outfit";
 import { thumbKey } from "./parts";
 import type { Rarity } from "./rarity";
 import { RARITY_BACKDROP, rarityOf, rarityRank } from "./rarity";
+import type { IsleId } from "./sets";
+import { ISLE_IDS, isComplete, ownedOf, piecesOf } from "./sets";
+import { SET_TRIAL } from "./wardrobe";
 
-// 꾸미기 씬의 화면. 아바타 양옆에 장비 칸(지금 걸친 것), 아래에 그 칸의 옷 서랍, 위에 뒤로·되돌리기·아무거나.
+// 꾸미기 씬의 화면. 아바타 양옆에 장비 칸(지금 걸친 것), 아래에 섬마다의 한 벌(도감)이나 고른 칸의 옷 서랍, 위에 뒤로·되돌리기·아무거나.
 // 무엇을 할지는 꾸미기 씬(Studio)이 정한다 — 여기는 그리고, 눌린 것을 알리기만 한다. 누르는 칸은 44px 이상.
 // 단추 모양은 refresh 의 것(globals.css 의 play-*)을 쓴다
 
@@ -17,6 +20,14 @@ const INK = "#08341e",
 /** 옷장 판이 오르내리는 움직임. 닫힐 때는 다 내려간 뒤에 숨긴다 */
 const SHEET_OPENING = "transform .28s cubic-bezier(.2,1.1,.4,1)",
   SHEET_CLOSING = "transform .2s, visibility 0s linear .2s";
+/** 섬의 카드 바탕(하늘색을 옅게) */
+const ISLE_COLORS: Readonly<Record<IsleId | "", string>> = {
+  "": "linear-gradient(100deg,#dcf5ff,#dff5a0)",
+  holiday: "linear-gradient(100deg,#b9ecff,#ffe9b0)",
+  candy: "linear-gradient(100deg,#ffd0e8,#ffe9c9)",
+  moonlight: "linear-gradient(100deg,#c5b6ff,#e3dcff)",
+  cloudtop: "linear-gradient(100deg,#ffd9e8,#d9d4ff)",
+};
 /** 왼쪽에 세우는 장비 칸. 나머지는 오른쪽 */
 const LEFT_TABS: readonly LookTab[] = ["hat", "hair", "face", "top", "bot", "shoe"];
 /** 장비 칸이 시작하는 높이(px)와, 이보다 낮으면 눕힌 폰으로 치는 화면 높이(px) */
@@ -44,6 +55,8 @@ interface ClosetHandlers {
   onPick(tab: LookTab, value: string): void;
   /** 잠긴 칸을 눌렀다 */
   onTry(tab: LookTab, value: string): void;
+  /** 섬의 한 벌을 눌렀다(다 모았으면 이사, 아니면 입어 보기). 빈 값은 처음 섬으로 */
+  onSet(isle: IsleId | ""): void;
   onUndo(): void;
   onShuffle(): void;
   /** 뒤로 또는 완성 */
@@ -67,13 +80,15 @@ export class Closet {
   private readonly tip: HTMLParagraphElement;
   private readonly undo: HTMLButtonElement;
   private readonly sheet: HTMLDivElement;
-  private readonly heading: HTMLParagraphElement;
+  private readonly heading: HTMLDivElement;
   private readonly grid: HTMLDivElement;
   private readonly done: HTMLButtonElement;
   private readonly columns: HTMLDivElement[];
   private readonly slots = new Map<LookTab, HTMLButtonElement>();
   private readonly labels: ClosetLabels;
   private tab: LookTab = "top";
+  /** 아래 판에 섬의 한 벌을 보이나(아니면 고른 칸의 서랍) */
+  private isSets = true;
   private look: Readonly<AvatarLook> | null = null;
   private state: ClosetState = { trying: null, canUndo: false };
 
@@ -155,19 +170,16 @@ export class Closet {
       pointerEvents: "none",
       visibility: "hidden",
     });
-    this.heading = document.createElement("p");
+    this.heading = document.createElement("div");
     Object.assign(this.heading.style, {
       display: "flex",
-      justifyContent: "space-between",
-      margin: "0 4px 8px",
-      fontSize: "17px",
-      lineHeight: "1.2",
-      fontWeight: "800",
+      alignItems: "center",
+      gap: "8px",
+      margin: "0 2px 8px",
     });
     this.grid = document.createElement("div");
     Object.assign(this.grid.style, {
       display: "grid",
-      gridTemplateColumns: "repeat(auto-fill,minmax(70px,1fr))",
       gridAutoRows: "max-content",
       gap: "10px",
       // 두 줄이 조금 넘게 — 다음 줄이 비쳐 더 있다는 것이 읽힌다
@@ -194,9 +206,14 @@ export class Closet {
   /** 화면 크기에 맞춘다: 장비 칸은 판에 가리지 않게 줄을 나누고, 눕힌 폰에서는 판을 줄인다(뒤로 단추가 있어 OK 는 접는다) */
   fit() {
     const isShort = innerHeight < SHORT_PX;
-    this.heading.style.display = isShort ? "none" : "flex";
+    // 눕힌 폰은 낮아서 보기 단추 둘을 옷장 왼쪽에 세운다
+    this.sheet.style.display = isShort ? "flex" : "block";
+    this.sheet.style.gap = "12px";
+    this.heading.style.flexDirection = isShort ? "column" : "row";
+    this.heading.style.alignItems = isShort ? "stretch" : "center";
+    this.grid.style.flex = "1";
     this.done.style.display = isShort ? "none" : "";
-    this.grid.style.height = isShort ? "88px" : "min(196px, 26vh)";
+    this.grid.style.height = isShort ? "104px" : "min(196px, 26vh)";
     const free = innerHeight - this.sheetHeight - SLOTS_TOP - 8;
     for (const column of this.columns) column.style.height = `${free}px`;
   }
@@ -219,6 +236,19 @@ export class Closet {
     if (!state.canUndo && document.activeElement === this.undo) this.slots.get(this.tab)?.focus();
     this.undo.style.visibility = state.canUndo ? "visible" : "hidden";
     this.redraw();
+  }
+
+  /** 한 벌을 다 모아 이사한 순간의 축하 */
+  cheerSet(name: string) {
+    if (!("animate" in this.stage)) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const middle = (innerHeight - this.sheetHeight) / 2 + 30,
+      { count, colors } = BURST.legend;
+    for (let i = 0; i < count; i++) {
+      const color = colors[i % colors.length];
+      this.throwBit(color, middle);
+    }
+    this.shout(name, "legend");
   }
 
   /** 입은 순간의 축하: 조각이 터지고, 에픽부터는 등급 이름이 크게 뜬다 */
@@ -246,24 +276,120 @@ export class Closet {
     if (!look) return;
     for (const [tab, slot] of this.slots) this.drawSlot(slot, tab, look[tab]);
     const values = byRarity(this.tab),
-      locks = this.options.locks(),
-      owned = values.filter((value) => !locks.has(value)).length;
-    const name = document.createElement("span"),
-      count = document.createElement("span");
-    name.textContent = this.labels.tabs[this.tab];
-    count.textContent = `${owned} / ${values.length}`;
-    this.heading.replaceChildren(name, count);
+      locks = this.options.locks();
+    this.drawHeading(values, locks);
     // 칸을 새로 그리면 누르던 단추가 사라진다 — 같은 값의 새 단추로 초점을 옮긴다(키보드·화면 읽기)
     const focused = document.activeElement,
       refocus =
         focused instanceof HTMLElement && this.grid.contains(focused)
           ? focused.dataset.value
           : undefined;
-    const cells = values.map((value) => this.cell(value, look, locks));
+    const isles = [...ISLE_IDS, ""] as const;
+    const cells = this.isSets
+      ? isles.map((isle) => this.setCard(isle, look, locks))
+      : values.map((value) => this.cell(this.tab, value, look, locks));
+    this.grid.style.gridTemplateColumns = this.isSets
+      ? "repeat(auto-fill,minmax(300px,1fr))"
+      : "repeat(auto-fill,minmax(70px,1fr))";
+    const scrolled = this.grid.scrollTop;
     this.grid.replaceChildren(...cells);
+    this.grid.scrollTop = scrolled;
     this.drawTip(locks);
     if (refocus === undefined) return;
-    cells.find((cell) => cell.dataset.value === refocus)?.focus();
+    const again = this.grid.querySelectorAll<HTMLElement>("[data-value]");
+    [...again].find((node) => node.dataset.value === refocus)?.focus();
+  }
+
+  // 판의 머리: 한 벌 보기와 고른 칸 보기를 오가는 두 단추. 칸 보기에는 모은 수가 붙는다
+  private drawHeading(values: readonly string[], locks: Locks) {
+    const owned = values.filter((value) => !locks.has(value)).length;
+    const slotText = `${this.labels.tabs[this.tab]} ${owned}/${values.length}`;
+    const sets = this.switcher(this.labels.sets, true),
+      slot = this.switcher(slotText, false);
+    this.heading.replaceChildren(sets, slot);
+  }
+
+  private switcher(text: string, isSets: boolean): HTMLButtonElement {
+    const b = document.createElement("button"),
+      isOn = this.isSets === isSets,
+      pressed = String(isOn);
+    b.type = "button";
+    b.textContent = text;
+    b.setAttribute("aria-pressed", pressed);
+    Object.assign(b.style, {
+      minHeight: "44px",
+      padding: "0 18px",
+      whiteSpace: "nowrap",
+      border: `3px solid ${INK}`,
+      borderRadius: "99px",
+      background: isOn ? INK : "#fff",
+      color: isOn ? PAPER : INK,
+      fontFamily: FONT,
+      fontSize: "15px",
+      fontWeight: "800",
+      cursor: "pointer",
+      touchAction: "manipulation",
+    });
+    b.addEventListener("click", () => this.open(isSets));
+    return b;
+  }
+
+  // 판에 보일 것을 바꾼다(맨 위부터)
+  private open(isSets: boolean) {
+    this.isSets = isSets;
+    this.grid.scrollTop = 0;
+    this.redraw();
+  }
+
+  // 섬 카드 하나: 이름과 모은 수, 옷 다섯 칸, 이사(다 모았을 때)나 입어 보기
+  private setCard(isle: IsleId | "", look: Readonly<AvatarLook>, locks: Locks): HTMLElement {
+    const labels = this.labels,
+      isMine = isle === "" || isComplete(isle, locks),
+      isHome = look.isle === isle && this.state.trying !== SET_TRIAL;
+    const card = document.createElement("div"),
+      head = document.createElement("div"),
+      name = document.createElement("span"),
+      go = document.createElement("button");
+    Object.assign(card.style, {
+      display: "flex",
+      flexDirection: "column",
+      gap: "8px",
+      padding: "8px 10px 10px",
+      border: `3px solid ${INK}`,
+      borderRadius: "20px",
+      background: ISLE_COLORS[isle],
+    });
+    Object.assign(head.style, { display: "flex", alignItems: "center", gap: "8px" });
+    const total = isle === "" ? "" : ` ${ownedOf(isle, locks)}/${piecesOf(isle).length}`;
+    name.textContent = labels.isles[isle] + total;
+    Object.assign(name.style, { flex: "1", fontSize: "17px", fontWeight: "800" });
+    const action = isMine ? labels.moveIn : labels.tryOn,
+      text = isHome ? labels.home : action;
+    go.type = "button";
+    go.className = "play-btn";
+    go.dataset.size = "sm";
+    if (!isMine) go.dataset.tone = "white";
+    go.dataset.value = `isle:${isle}`;
+    go.textContent = text;
+    go.disabled = isHome;
+    go.setAttribute("aria-label", `${name.textContent} ${text}`);
+    go.style.fontFamily = FONT;
+    go.addEventListener("click", () => this.on.onSet(isle));
+    head.append(name, go);
+    card.append(head);
+    if (isle === "") return card;
+    const row = document.createElement("div");
+    Object.assign(row.style, {
+      display: "grid",
+      gridTemplateColumns: "repeat(5,1fr)",
+      gap: "7px",
+    });
+    for (const [tab, item] of piecesOf(isle)) {
+      const piece = this.cell(tab, item, look, locks);
+      row.append(piece);
+    }
+    card.append(row);
+    return card;
   }
 
   // 입어 보는 옷을 어디서 받는지 적는다(입어 보는 중이 아니면 숨긴다)
@@ -278,10 +404,14 @@ export class Closet {
     return this.labels.lockedIn.replace("{from}", from);
   }
 
-  // 서랍의 옷 한 칸
-  private cell(value: string, look: Readonly<AvatarLook>, locks: Locks): HTMLButtonElement {
-    const tab = this.tab,
-      isOn = look[tab] === value,
+  // 옷 한 칸(서랍과 섬 카드가 같이 쓴다)
+  private cell(
+    tab: LookTab,
+    value: string,
+    look: Readonly<AvatarLook>,
+    locks: Locks,
+  ): HTMLButtonElement {
+    const isOn = look[tab] === value,
       b = document.createElement("button");
     b.type = "button";
     b.dataset.value = value;
@@ -310,7 +440,8 @@ export class Closet {
     b.setAttribute("aria-label", label);
     b.setAttribute("aria-pressed", pressed);
     // 이미 제 옷으로 입고 있는 것은 잠겨 있어도 잠긴 칸이 아니다
-    const isMine = isOn && this.state.trying !== value,
+    const { trying } = this.state,
+      isMine = isOn && trying !== value && trying !== SET_TRIAL,
       from = isMine ? undefined : locks.get(value);
     if (from === undefined) {
       b.addEventListener("click", () => this.on.onPick(tab, value));
@@ -407,8 +538,7 @@ export class Closet {
       slot.type = "button";
       slot.addEventListener("click", () => {
         this.tab = tab;
-        this.grid.scrollTop = 0;
-        this.redraw();
+        this.open(false);
       });
       this.slots.set(tab, slot);
       column.append(slot);
@@ -423,7 +553,7 @@ export class Closet {
 
   // 장비 칸: 걸친 것의 그림. 비었으면 그 칸의 그림 글자를 흐리게
   private drawSlot(slot: HTMLButtonElement, tab: LookTab, value: string) {
-    const isOn = tab === this.tab,
+    const isOn = tab === this.tab && !this.isSets,
       pressed = String(isOn);
     slot.setAttribute("aria-pressed", pressed);
     const name = this.labels.tabs[tab],

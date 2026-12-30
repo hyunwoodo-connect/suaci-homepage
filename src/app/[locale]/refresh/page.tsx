@@ -4,13 +4,15 @@ import { getTranslations } from "next-intl/server";
 
 import AvatarStage from "@/components/avatar/AvatarStage";
 import { getActivity } from "@/activities";
+import LuckyZone from "@/components/refresh/LuckyZone";
 import GameLobby from "@/components/refresh/GameLobby";
 import ItemShop from "@/components/refresh/ItemShop";
 import Rankings from "@/components/refresh/Rankings";
 import RefreshMine from "@/components/refresh/RefreshMine";
 import StoreView from "@/components/store/StoreView";
 import { eventsApi } from "@/lib/api";
-import type { EventSummary } from "@/types";
+import { refreshApi } from "@/lib/api/refresh";
+import type { EventSummary, LuckyBoard } from "@/types";
 
 export const revalidate = 60;
 
@@ -25,19 +27,17 @@ export async function generateMetadata({
 }
 
 /**
- * refresh — 잠깐 쉬러 오는 곳. 왼쪽에 제목, 오른쪽은 게임 로비다: 위에서부터 내 아바타(여기서 꾸민다) · 내 포인트와 이름 · 오늘의 한 판과 게임들(깬 게임에는 도장) · 이번 주 랭킹(게임을 골라 본다) · 포인트로 받는 옷.
+ * refresh — 잠깐 쉬러 오는 곳. 왼쪽에 제목, 오른쪽은 게임 로비다: 위에서부터 내 아바타(여기서 꾸민다) · 내 포인트와 이름 · 오늘의 세 판과 상자 · 캡슐 뽑기 · 게임들(깬 게임에는 도장) · 이번 주 랭킹(게임을 골라 본다) · 포인트로 받는 옷.
  * 게임을 불러오지 못하면 빈 상태로 보여 준다(아바타와 내 것은 그대로 선다).
  */
 export default async function RefreshPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "refresh" });
 
-  let events: EventSummary[] = [];
-  try {
-    events = [...(await eventsApi.list())].sort((a, b) => a.card.order - b.card.order);
-  } catch {
-    events = [];
-  }
+  const eventsJob = eventsApi.list().catch((): EventSummary[] => []);
+  const boardJob = refreshApi.luckyBoard().catch((): LuckyBoard | null => null);
+  const [listed, board] = await Promise.all([eventsJob, boardJob]);
+  const events = [...listed].sort((a, b) => a.card.order - b.card.order);
 
   // 줄 세우는 게임만 랭킹이 있다(끝난 게임의 랭킹은 보이지 않는다)
   const ranked = events
@@ -61,7 +61,10 @@ export default async function RefreshPage({ params }: { params: Promise<{ locale
             {t("empty")}
           </p>
         ) : (
-          <GameLobby games={games} />
+          <>
+            {board ? <LuckyZone board={board} games={games} /> : null}
+            <GameLobby games={games} hasQuest={(board?.quest.length ?? 0) > 0} />
+          </>
         )}
         <Rankings games={ranked} />
         <ItemShop />

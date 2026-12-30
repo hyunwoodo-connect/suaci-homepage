@@ -32,6 +32,9 @@ export const PRINTS = [
   "galaxy",
 ] as const;
 
+/** 처음 입는 흰 윗옷. 흰색은 이것 하나다(다른 윗옷은 무늬) */
+const PLAIN_TOP = "#ffffff";
+
 /** 치마 단색(무늬 대신) */
 const SKIRT_COLORS = ["#2b2e2d", "#ff5a1f", "#ffd400", "#1e8fff", "#caf15e", "#ff8fbd"] as const;
 
@@ -44,22 +47,27 @@ export const LOOK_TABS = ["top", "bot", "shoe", ...PART_SLOTS] as const;
 /** 옷장 탭 하나 */
 export type LookTab = (typeof LOOK_TABS)[number];
 
-/** 탭마다 고른 것. '' 는 기본(옷)·없음(소품). 윗옷은 무늬, 치마는 무늬 또는 '#rrggbb', 신발은 '#rrggbb', 소품은 부품 키 */
-export type AvatarLook = Record<LookTab, string>;
+/** 이사할 수 있는 섬(sets.ts 의 섬 이름과 같다). 빈 값은 처음 섬 */
+const ISLES: readonly string[] = ["holiday", "candy", "moonlight", "cloudtop"];
 
-/** 처음 차림: 까만 단발과 하트 선글라스, 옷은 원래 옷 */
+/** 탭마다 고른 것. '' 는 기본(옷)·없음(소품). 윗옷은 무늬 또는 흰색, 치마는 무늬 또는 '#rrggbb', 신발은 '#rrggbb', 소품은 부품 키. isle 은 사는 섬 */
+export type AvatarLook = Record<LookTab | "isle", string>;
+
+/** 처음 차림: 누구나 똑같이 까만 단발에 흰 옷. 꾸밀 것은 놀면서 모은다 */
 export const DEFAULT_LOOK: Readonly<AvatarLook> = {
-  top: "",
+  top: PLAIN_TOP,
   bot: "",
   shoe: "",
   hair: "hair_bob",
   hat: "",
-  face: "glass_heart",
+  face: "",
   ear: "",
   back: "",
+  waist: "",
   hand: "",
   board: "",
   pet: "",
+  isle: "",
 };
 
 /** 무늬 이름 → 에셋 키 */
@@ -69,7 +77,7 @@ export function printKey(name: string): string {
 
 /** 이 탭에서 고를 수 있는 것(앞에서부터 옷장 칸 차례). 머리는 맨머리가 없다 */
 export function optionsFor(tab: LookTab): string[] {
-  if (tab === "top") return ["", ...PRINTS];
+  if (tab === "top") return [PLAIN_TOP, "", ...PRINTS];
   if (tab === "bot") return ["", ...PRINTS, ...SKIRT_COLORS];
   if (tab === "shoe") return ["", ...SHOE_COLORS];
   const parts = Object.keys(PARTS).filter((k) => PARTS[k].slot === tab);
@@ -116,6 +124,7 @@ export function readLook(raw: unknown): AvatarLook {
       v = typeof saved === "string" ? (OLD_LIME[saved] ?? saved) : saved;
     if (typeof v === "string" && optionsFor(tab).includes(v)) look[tab] = v;
   }
+  if (typeof rec.isle === "string" && ISLES.includes(rec.isle)) look.isle = rec.isle;
   return look;
 }
 

@@ -26,6 +26,8 @@ export interface LobbyGame {
 interface GameLobbyProps {
   /** 목록의 차례대로 */
   games: readonly LobbyGame[];
+  /** 오늘의 세 판이 위에 있다 — 따로 한 판을 권하지 않는다 */
+  hasQuest?: boolean;
 }
 
 // 누르면 살짝 눌린다 — 손짓에 답하는 움직임이라 줄어든 움직임에서도 크기만 그대로 둔다
@@ -37,7 +39,7 @@ const PRESS = "transition-transform duration-200 ease-out motion-reduce:transiti
  * 그림은 게임 세계의 원래 색 그대로 건다. 판·카드·단추는 refresh 만의 모양이다(globals.css 의 play-*).
  * 깬 기록은 이 기기에만 있어 서버가 그릴 때는 모두 '아직'이고, 화면이 뜬 뒤에 도장이 찍힌다
  */
-export default function GameLobby({ games }: GameLobbyProps) {
+export default function GameLobby({ games, hasQuest = false }: GameLobbyProps) {
   const { me } = useRefresh();
   const clearedKey = useSyncExternalStore(
     subscribe,
@@ -47,7 +49,7 @@ export default function GameLobby({ games }: GameLobbyProps) {
   const clearedIds = clearedKey === "" ? [] : clearedKey.split(",");
   const cleared = new Set(clearedIds);
   const events = games.map((game) => game.event);
-  const todayEvent = pickTodayGame(events, cleared);
+  const todayEvent = hasQuest ? undefined : pickTodayGame(events, cleared);
   const today = games.find((game) => game.event === todayEvent);
   const rest = games.filter((game) => game !== today);
   const fresh = rest.filter(({ event }) => event.phase !== "live" || !cleared.has(event.eventId));

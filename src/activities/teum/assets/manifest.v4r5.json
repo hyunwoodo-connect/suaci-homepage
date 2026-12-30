@@ -1,5 +1,5 @@
 {
-  "version": "v4r4",
+  "version": "v4r5",
   "assets": {
     "snd_bgm": {
       "file": "audio/bgm/bgm.mp3",
@@ -1579,6 +1579,153 @@
       "file": "avatar/thumbs/winged-crown.webp",
       "category": "avatar/thumbs",
       "bytes": 4724
+    },
+    "moon_cape": {
+      "file": "avatar/back/moon-cape.glb",
+      "category": "avatar/back",
+      "bytes": 111872,
+      "tris": 5000,
+      "box": [
+        -0.3080785274505615, -0.43369612097740173, -0.5, 0.3080785274505615, 0.43369612097740173,
+        0.5
+      ]
+    },
+    "cupcake_hat": {
+      "file": "avatar/hat/cupcake-hat.glb",
+      "category": "avatar/hat",
+      "bytes": 139144,
+      "tris": 5000,
+      "box": [
+        -0.49768027663230896, -0.5, -0.4981749653816223, 0.49768027663230896, 0.5,
+        0.4981749653816223
+      ]
+    },
+    "nightcap": {
+      "file": "avatar/hat/nightcap.glb",
+      "category": "avatar/hat",
+      "bytes": 131516,
+      "tris": 5000,
+      "box": [
+        -0.36299699544906616, -0.4883872866630554, -0.5, 0.36299699544906616, 0.4883872866630554,
+        0.5
+      ]
+    },
+    "sun_hat": {
+      "file": "avatar/hat/sun-hat.glb",
+      "category": "avatar/hat",
+      "bytes": 130648,
+      "tris": 5000,
+      "box": [
+        -0.4994087815284729, -0.22976085543632507, -0.5, 0.4994087815284729, 0.22976085543632507,
+        0.5
+      ]
+    },
+    "cloud_ring": {
+      "file": "avatar/waist/cloud-ring.glb",
+      "category": "avatar/waist",
+      "bytes": 101256,
+      "tris": 6000,
+      "box": [
+        -0.4970511794090271, -0.1655942052602768, -0.5, 0.4970511794090271, 0.1655942052602768, 0.5
+      ]
+    },
+    "duck_ring": {
+      "file": "avatar/waist/duck-ring.glb",
+      "category": "avatar/waist",
+      "bytes": 58084,
+      "tris": 5012,
+      "box": [
+        -0.4270020127296448, -0.28979501128196716, -0.47338899970054626, 0.4279789924621582,
+        0.28979501128196716, 0.4777829945087433
+      ]
+    },
+    "moon_ring": {
+      "file": "avatar/waist/moon-ring.glb",
+      "category": "avatar/waist",
+      "bytes": 135068,
+      "tris": 6000,
+      "box": [
+        -0.5, -0.11973961442708969, -0.48309326171875, 0.5, 0.11973961442708969, 0.48309326171875
+      ]
+    },
+    "tutu": {
+      "file": "avatar/waist/tutu.glb",
+      "category": "avatar/waist",
+      "bytes": 143940,
+      "tris": 6000,
+      "box": [
+        -0.4991006851196289, -0.1425262689590454, -0.5, 0.4991006851196289, 0.1425262689590454, 0.5
+      ]
+    },
+    "pet_sheep": {
+      "file": "avatar/pet/pet-sheep.glb",
+      "category": "avatar/pet",
+      "bytes": 86400,
+      "tris": 6738,
+      "box": [
+        -0.37471848726272583, -0.36884716153144836, -0.5, 0.37471848726272583, 0.36884716153144836,
+        0.5
+      ]
+    },
+    "pet_turtle": {
+      "file": "avatar/pet/pet-turtle.glb",
+      "category": "avatar/pet",
+      "bytes": 106592,
+      "tris": 5999,
+      "box": [
+        -0.4565720558166504, -0.31902316212654114, -0.5, 0.4565720558166504, 0.31902316212654114,
+        0.5
+      ]
+    },
+    "thumb_nightcap": {
+      "file": "avatar/thumbs/nightcap.webp",
+      "category": "avatar/thumbs",
+      "bytes": 9540
+    },
+    "thumb_sun_hat": {
+      "file": "avatar/thumbs/sun-hat.webp",
+      "category": "avatar/thumbs",
+      "bytes": 6172
+    },
+    "thumb_cupcake_hat": {
+      "file": "avatar/thumbs/cupcake-hat.webp",
+      "category": "avatar/thumbs",
+      "bytes": 7950
+    },
+    "thumb_moon_cape": {
+      "file": "avatar/thumbs/moon-cape.webp",
+      "category": "avatar/thumbs",
+      "bytes": 6394
+    },
+    "thumb_moon_ring": {
+      "file": "avatar/thumbs/moon-ring.webp",
+      "category": "avatar/thumbs",
+      "bytes": 4242
+    },
+    "thumb_tutu": {
+      "file": "avatar/thumbs/tutu.webp",
+      "category": "avatar/thumbs",
+      "bytes": 5110
+    },
+    "thumb_duck_ring": {
+      "file": "avatar/thumbs/duck-ring.webp",
+      "category": "avatar/thumbs",
+      "bytes": 3800
+    },
+    "thumb_cloud_ring": {
+      "file": "avatar/thumbs/cloud-ring.webp",
+      "category": "avatar/thumbs",
+      "bytes": 3166
+    },
+    "thumb_pet_turtle": {
+      "file": "avatar/thumbs/pet-turtle.webp",
+      "category": "avatar/thumbs",
+      "bytes": 3882
+    },
+    "thumb_pet_sheep": {
+      "file": "avatar/thumbs/pet-sheep.webp",
+      "category": "avatar/thumbs",
+      "bytes": 4102
     }
   }
 }

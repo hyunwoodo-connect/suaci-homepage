@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import type { Isle, Placed } from "./isles";
 
-// 내 아바타가 사는 떠 있는 섬: 라임 땅과 구름과 하늘. 섬 위에는 아바타만 있다(오너 12/30).
+// 내 아바타가 사는 떠 있는 섬: 라임 땅과 구름과 하늘, 한 벌을 모아 이사한 섬이면 그 섬의 소품. 처음 섬에는 아바타만 있다(오너 12/30).
 // 하늘의 아래쪽은 페이지 아래 칸의 첫 색(--sky-low)이라 무대가 페이지에 이어져 보인다
 
 /** 땅의 반지름과 두께, 땅의 높이(아바타의 발밑) */
@@ -47,8 +47,16 @@ export class Island {
 
   /** 받은 모델을 제자리마다 놓는다 */
   place(key: string, model: THREE.Object3D) {
-    for (const spot of this.isle.things) if (spot.key === key) this.stand(spot, model.clone(true));
-    for (const spot of this.isle.far) if (spot.key === key) this.standFar(spot, model.clone(true));
+    for (const spot of this.isle.things) {
+      if (spot.key !== key) continue;
+      const node = model.clone(true);
+      this.stand(spot, node);
+    }
+    for (const spot of this.isle.far) {
+      if (spot.key !== key) continue;
+      const node = model.clone(true);
+      this.standFar(spot, node);
+    }
   }
 
   update(time: number) {
@@ -87,10 +95,11 @@ export class Island {
   // 땅: 위는 밝은 라임, 아래로 둥글게 좁아지는 흙
   private addLand() {
     const land = this.isle.things.length > 0 ? WIDE : LAND;
-    this.group.add(...this.ground(land, DEPTH, GROUND));
+    const ground = this.ground(land, DEPTH, GROUND, this.isle.land);
+    this.group.add(...ground);
   }
 
-  private ground(land: number, depth: number, y: number): THREE.Mesh[] {
+  private ground(land: number, depth: number, y: number, colors: Isle["land"]): THREE.Mesh[] {
     const profile = [
       [0, 0],
       [land * 0.94, 0],
@@ -103,8 +112,8 @@ export class Island {
     ].map(([x, y]) => new THREE.Vector2(x, y));
     const grassLine = profile.slice(0, 5),
       soilLine = profile.slice(4);
-    const grass = this.turned(grassLine, this.isle.land[0]),
-      soil = this.turned(soilLine, this.isle.land[1]);
+    const grass = this.turned(grassLine, colors[0]),
+      soil = this.turned(soilLine, colors[1]);
     grass.position.y = y;
     soil.position.y = y;
     return [grass, soil];
@@ -115,7 +124,10 @@ export class Island {
     const holder = this.fitted(spot, node),
       islet = new THREE.Group(),
       y = GROUND + spot.y;
-    islet.add(...this.ground(spot.size * 0.5, spot.size * 0.5, 0), holder);
+    const wide = spot.size * 0.5,
+      colors = this.isle.farLand ?? this.isle.land;
+    const ground = this.ground(wide, wide, 0, colors);
+    islet.add(...ground, holder);
     islet.position.set(spot.x, y, spot.z);
     const phase = this.floating.length * 1.7;
     this.floating.push({ node: islet, y, drift: 0.07, phase });
@@ -125,10 +137,12 @@ export class Island {
   // 소품: 가장 긴 변을 size 로 맞추고, 바닥을 땅에 붙인다
   private fitted(spot: Placed, node: THREE.Object3D): THREE.Group {
     const box = new THREE.Box3().setFromObject(node),
-      span = box.getSize(new THREE.Vector3()),
-      longest = Math.max(span.x, span.y, span.z),
-      scale = spot.size / longest,
-      middle = box.getCenter(new THREE.Vector3());
+      span = new THREE.Vector3(),
+      middle = new THREE.Vector3();
+    box.getSize(span);
+    box.getCenter(middle);
+    const longest = Math.max(span.x, span.y, span.z),
+      scale = spot.size / longest;
     node.position.set(-middle.x, -box.min.y, -middle.z);
     const holder = new THREE.Group();
     holder.add(node);
@@ -150,23 +164,32 @@ export class Island {
 
   private addStars() {
     const count = 260,
-      at = new Float32Array(count * 3);
+      size = count * 3,
+      at = new Float32Array(size);
     for (let i = 0; i < count; i++) {
       // 황금각으로 하늘 위쪽에 고르게 흩는다
       const up = 0.04 + 0.9 * ((i * 0.618) % 1),
         round = i * 2.39996,
-        flat = Math.sqrt(1 - up * up);
-      at.set([Math.cos(round) * flat * 30, up * 30, Math.sin(round) * flat * 30], i * 3);
+        low = 1 - up * up,
+        flat = Math.sqrt(low) * 30,
+        slot = i * 3;
+      const x = Math.cos(round) * flat,
+        z = Math.sin(round) * flat;
+      at[slot] = x;
+      at[slot + 1] = up * 30;
+      at[slot + 2] = z;
     }
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(at, 3));
+    const spots = new THREE.BufferAttribute(at, 3);
+    geometry.setAttribute("position", spots);
     const material = new THREE.PointsMaterial({
       color: 0xfff6d6,
       size: 2.6,
       sizeAttenuation: false,
     });
     this.trash.push(geometry, material);
-    this.group.add(new THREE.Points(geometry, material));
+    const stars = new THREE.Points(geometry, material);
+    this.group.add(stars);
   }
 
   private turned(line: THREE.Vector2[], color: number): THREE.Mesh {

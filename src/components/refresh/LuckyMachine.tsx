@@ -1,0 +1,168 @@
+"use client";
+
+import { useState } from "react";
+import { useTranslations } from "next-intl";
+
+import { Link } from "@/i18n/navigation";
+import { REFRESH_PATH } from "@/constants/site";
+import type { LuckyBoard, LuckyPrize, LuckyTier } from "@/types";
+
+import PrizeReveal, { Ticket } from "./PrizeReveal";
+import { TIER_COLORS, TIER_NAMES } from "./tiers";
+import type { LuckyControl } from "./useLucky";
+
+const LOGIN_HREF = { pathname: "/login", query: { next: REFRESH_PATH } } as const;
+const TIERS: readonly LuckyTier[] = ["legend", "epic", "rare", "points"];
+
+/** 유리 안의 캡슐: 자리(%)와 등급 */
+const BALLS: readonly (readonly [number, number, LuckyTier])[] = [
+  [8, 58, "rare"],
+  [27, 66, "points"],
+  [47, 62, "epic"],
+  [66, 66, "points"],
+  [78, 50, "rare"],
+  [17, 36, "points"],
+  [38, 40, "legend"],
+  [58, 38, "rare"],
+];
+
+interface LuckyMachineProps {
+  board: LuckyBoard;
+  lucky: LuckyControl;
+}
+
+/**
+ * 캡슐 뽑기: 뽑기권이나 포인트로 돌린다. 적힌 확률은 서버가 뽑을 때 쓰는 값 그대로이고, 전설이 꼭 나올 때까지 남은 횟수도 늘 보인다
+ */
+export default function LuckyMachine({ board, lucky }: LuckyMachineProps) {
+  const t = useTranslations("refresh.lucky");
+  const [prize, setPrize] = useState<LuckyPrize | null>(null);
+  const [round, setRound] = useState(0);
+  const { mine, isGuest, isBusy, trouble } = lucky;
+  const hasTicket = (mine?.tickets ?? 0) > 0;
+  const canPay = (mine?.balance ?? 0) >= board.cost;
+
+  async function draw() {
+    const pay = hasTicket ? "ticket" : "points";
+    const drawn = await lucky.pull(pay);
+    setPrize(drawn);
+    setRound((n) => n + 1);
+  }
+
+  const pityLeft = mine?.untilLegend ?? board.pity;
+  const filled = ((board.pity - pityLeft) / board.pity) * 100;
+  return (
+    <section
+      id="capsule"
+      className="play-panel grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-[18px] gap-y-[16px] px-[16px] pt-[20px] pb-[22px] md:gap-x-[40px] md:px-[36px] md:py-[32px]"
+    >
+      <Machine isTurning={isBusy} />
+      <div className="flex min-w-0 flex-col gap-[14px]">
+        <h2 className="play-title m-0 text-[26px] leading-[1.05] tracking-[-0.03em] md:text-[38px]">
+          {t("machine")}
+        </h2>
+        <div className="flex flex-col gap-[6px]">
+          <span
+            aria-hidden="true"
+            className="block h-[20px] overflow-hidden rounded-full border-[3px] border-ink bg-white"
+          >
+            <span className="play-legend block h-full" style={{ width: `${filled}%` }} />
+          </span>
+          <span className="num text-[14px] font-bold">{t("pity", { n: pityLeft })}</span>
+        </div>
+        {isGuest ? (
+          <Link href={LOGIN_HREF} data-tone="sun" className="play-btn w-full">
+            {t("login")}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className="play-btn w-full"
+            data-tone="sun"
+            disabled={!mine || isBusy || (!hasTicket && !canPay)}
+            onClick={() => void draw()}
+          >
+            {t("draw")}
+            <span className="num flex items-center gap-[4px]">
+              {hasTicket ? (
+                <Ticket />
+              ) : (
+                <span aria-hidden="true" className="play-coin" style={{ fontSize: 22 }} />
+              )}
+              <span className="sr-only">{hasTicket ? t("ticket") : "P"}</span>
+              {hasTicket ? mine?.tickets : board.cost}
+            </span>
+          </button>
+        )}
+      </div>
+      <dl
+        aria-label={t("odds")}
+        className="num col-span-2 m-0 grid grid-cols-4 gap-[6px] text-center md:gap-[12px]"
+      >
+        {TIERS.map((tier) => (
+          <div
+            key={tier}
+            className="flex flex-col gap-[3px] rounded-[14px] border-[2.5px] border-ink py-[7px]"
+            style={{ background: TIER_COLORS[tier] }}
+          >
+            <dt className="text-[11px] leading-none font-extrabold">{TIER_NAMES[tier]}</dt>
+            <dd className="m-0 text-[17px] leading-none font-extrabold">{board.odds[tier]}%</dd>
+          </div>
+        ))}
+      </dl>
+      {trouble || isGuest ? (
+        <p role="status" className="col-span-2 m-0 text-center text-[14px] font-semibold">
+          {trouble ? t(trouble) : t("guest")}
+        </p>
+      ) : null}
+      {prize ? (
+        <PrizeReveal
+          key={round}
+          prize={prize}
+          onAgain={hasTicket || canPay ? () => void draw() : undefined}
+          onClose={() => setPrize(null)}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+/* ─── 하위 컴포넌트 ─────────────────────────── */
+
+interface MachineProps {
+  /** 돌리는 중 */
+  isTurning: boolean;
+}
+
+/** 캡슐 기계 그림: 유리 안에 등급색 캡슐이 쌓여 있고, 돌리는 동안 들썩인다 */
+function Machine({ isTurning }: MachineProps) {
+  return (
+    <div aria-hidden="true" className="mx-auto flex w-full max-w-[230px] flex-col items-center">
+      <div
+        className={`relative aspect-square w-full overflow-hidden rounded-full border-[4px] border-ink bg-[linear-gradient(#e8f8ff,#bfe9ff)] ${isTurning ? "motion-safe:animate-[game-shake_0.3s_ease-in-out_infinite]" : ""}`}
+      >
+        {BALLS.map(([x, y, tier]) => (
+          <span
+            key={`${x}-${y}`}
+            className="absolute size-[25%] overflow-hidden rounded-full border-[2.5px] border-ink bg-white"
+            style={{ left: `${x}%`, top: `${y}%` }}
+          >
+            <span
+              className="absolute inset-x-0 top-0 h-1/2 border-b-[2.5px] border-ink"
+              style={{ background: TIER_COLORS[tier] }}
+            />
+          </span>
+        ))}
+        <span className="absolute top-[12%] left-[18%] h-[12%] w-[28%] -rotate-[28deg] rounded-full bg-white/80" />
+      </div>
+      <div className="relative -mt-[10%] h-[clamp(52px,16vw,88px)] w-[82%] rounded-[16px_16px_22px_22px] border-[4px] border-ink bg-[linear-gradient(#ff9fc6,#ff5f9e)]">
+        <span
+          className={`absolute top-[14%] left-1/2 flex size-[46%] max-w-[44px] -translate-x-1/2 items-center justify-center rounded-full border-[3px] border-ink bg-white ${isTurning ? "motion-safe:animate-[game-spin_0.5s_linear_infinite]" : ""}`}
+        >
+          <span className="h-[7px] w-[80%] rounded-full bg-ink" />
+        </span>
+        <span className="absolute bottom-[10%] left-1/2 h-[18%] w-[44%] -translate-x-1/2 rounded-full bg-ink" />
+      </div>
+    </div>
+  );
+}

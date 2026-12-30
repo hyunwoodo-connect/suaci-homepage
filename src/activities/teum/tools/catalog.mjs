@@ -32,6 +32,11 @@ export const CATALOG = {
   ...group("avatar/face", 4500, 512, "nose_glasses bunny_mask"),
   ...group("avatar/back", 6000, 512, "butterfly angel_wings"),
   ...group("avatar/board", 5000, 512, "ray_board"),
+  // 섬의 한 벌(v4r5 부터): 모자·망토·허리에 두르는 것·펫
+  ...group("avatar/hat", 5000, 512, "nightcap sun_hat cupcake_hat"),
+  ...group("avatar/back", 5000, 512, "moon_cape"),
+  ...group("avatar/waist", 6000, 512, "moon_ring tutu duck_ring cloud_ring"),
+  ...group("avatar/pet", 6000, 512, "pet_turtle pet_sheep"),
   ...group("avatar/pet", 6000, 512, "unicorn moon_jelly star_whale gumiho baby_dragon"),
   // 옷 무늬(512px, 시제품 v82 assets17.js)와 옷장 칸 그림(부품마다 하나) — raw/<이름>.webp
   ...images(
@@ -40,7 +45,7 @@ export const CATALOG = {
   ),
   ...images(
     "avatar/thumbs",
-    "thumb_hair_bob thumb_scarf thumb_glass_heart thumb_sunglass thumb_earring thumb_bouquet thumb_bag thumb_board thumb_hair_buns thumb_hair_twin thumb_hair_holo thumb_ribbon thumb_crown thumb_winged_crown thumb_nose_glasses thumb_bunny_mask thumb_butterfly thumb_angel_wings thumb_ray_board thumb_unicorn thumb_moon_jelly thumb_star_whale thumb_gumiho thumb_baby_dragon",
+    "thumb_hair_bob thumb_scarf thumb_glass_heart thumb_sunglass thumb_earring thumb_bouquet thumb_bag thumb_board thumb_hair_buns thumb_hair_twin thumb_hair_holo thumb_ribbon thumb_crown thumb_winged_crown thumb_nose_glasses thumb_bunny_mask thumb_butterfly thumb_angel_wings thumb_ray_board thumb_unicorn thumb_moon_jelly thumb_star_whale thumb_gumiho thumb_baby_dragon thumb_nightcap thumb_sun_hat thumb_cupcake_hat thumb_moon_cape thumb_moon_ring thumb_tutu thumb_duck_ring thumb_cloud_ring thumb_pet_turtle thumb_pet_sheep",
   ),
   ...group("avatar/companion", 3500, 512, "cat_lime"),
   ...group(

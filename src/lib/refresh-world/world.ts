@@ -1,12 +1,14 @@
 import * as THREE from "three";
 
 import type { RoomSet, SetParts } from "@/lib/avatar/room";
+import { nextIsle, ownedOf, piecesOf } from "@/lib/avatar/sets";
 import { listenTurn } from "@/lib/avatar/turn-drag";
 
 import { Island } from "./island";
-import { ISLES, PLAIN } from "./isles";
+import type { Isle } from "./isles";
+import { isleById, plainWith } from "./isles";
 
-// refresh 맨 위의 내 섬: 떠 있는 섬에 내 아바타만 산다.
+// refresh 맨 위의 내 섬: 떠 있는 섬에 내 아바타가 산다. 한 벌을 다 모으면 그 섬으로 이사하고(차림의 isle), 처음 섬에서는 다음에 얻을 섬이 뒤에 떠 있다 — 모을수록 다가온다.
 // 밀면 아바타가 돌고(손을 떼고 조금 뒤 다시 앞을 본다), 톡 누르면 폴짝 뛰며 다음 춤을 춘다. 페이지를 굴리면 카메라가 위로 물러난다
 
 /** 화각과 카메라: 보통 자리, 페이지를 굴려 물러난 자리 */
@@ -20,6 +22,8 @@ const REST_SECONDS = 2,
   RETURN_RATE = 2.4;
 /** 마우스를 따라 카메라가 비켜서는 폭(m) */
 const LEAN = 0.3;
+/** 모은 옷을 다시 세는 사이(초) */
+const COUNT_EVERY = 1;
 /** 이보다 덜 움직였으면 톡 누른 것이다(px) */
 const TAP_SLOP = 8;
 
@@ -31,7 +35,12 @@ export function myIsland(parts: SetParts): RoomSet {
 /* ─── 내부 ─────────────────────────── */
 
 class World implements RoomSet {
-  private readonly island: Island;
+  private island: Island;
+  /** 지금 세운 섬의 이름표 — 달라지면 새로 세운다 */
+  private shown: string;
+  /** 마지막으로 견준 차림의 섬과 그 뒤로 지난 시간(초) */
+  private seenIsle = "";
+  private sinceSeen = 0;
   private readonly ray = new THREE.Raycaster();
   private camera: THREE.PerspectiveCamera | null = null;
   private time = 0;
@@ -43,12 +52,9 @@ class World implements RoomSet {
   private readonly undo: (() => void)[] = [];
 
   constructor(private readonly parts: SetParts) {
-    const asked = new URLSearchParams(location.search).get("isle"),
-      isle = ISLES.find((one) => one.id === asked) ?? PLAIN;
-    this.island = new Island(isle);
-    parts.scene.add(this.island.group);
-    const keys = [...isle.things, ...isle.far].map((spot) => spot.key);
-    parts.load([...new Set(keys)], (key, model) => this.island.place(key, model));
+    const { isle, name } = this.wanted();
+    this.shown = name;
+    this.island = this.raise(isle);
     this.listen();
   }
 
@@ -56,6 +62,7 @@ class World implements RoomSet {
     this.camera = camera;
     if (!this.parts.isStill) this.time += dt;
     this.island.update(this.time);
+    this.settle(dt);
     if (isDressing) return;
     this.turn(dt);
     this.aim(dt, camera);
@@ -64,6 +71,45 @@ class World implements RoomSet {
   dispose() {
     for (const stop of this.undo) stop();
     this.island.dispose();
+  }
+
+  // 차림의 섬이 바뀌었으면(이사했거나 입어 보거나, 옷을 모아 다음 섬이 다가왔으면) 섬을 바꿔 세운다
+  private settle(dt: number) {
+    const { isle: now } = this.parts.look();
+    // 모은 옷은 이따금만 센다(기기의 기록을 읽는 일이라 프레임마다 하지 않는다)
+    this.sinceSeen += dt;
+    if (now === this.seenIsle && this.sinceSeen < COUNT_EVERY) return;
+    this.seenIsle = now;
+    this.sinceSeen = 0;
+    const { isle, name } = this.wanted();
+    if (name === this.shown) return;
+    this.shown = name;
+    this.island.dispose();
+    this.island = this.raise(isle);
+  }
+
+  private wanted(): { isle: Isle; name: string } {
+    const id = this.parts.look().isle;
+    if (id !== "") return { isle: isleById(id), name: id };
+    const locks = this.parts.locks(),
+      next = nextIsle(locks);
+    if (!next) return { isle: isleById(""), name: "" };
+    const got = ownedOf(next, locks),
+      goal = isleById(next),
+      share = got / piecesOf(next).length;
+    return { isle: plainWith(goal, share), name: `${next}:${got}` };
+  }
+
+  private raise(isle: Isle): Island {
+    const island = new Island(isle);
+    this.parts.scene.add(island.group);
+    const keys = [...isle.things, ...isle.far].map((spot) => spot.key);
+    this.parts.load([...new Set(keys)], (key, model) => {
+      // 받는 사이에 다른 섬으로 바뀌었으면 버린다
+      if (this.island === island) island.place(key, model);
+    });
+    this.parts.onIsle({ low: isle.sky[0], isNight: isle.isNight === true });
+    return island;
   }
 
   // 민 만큼 돌다가 멎고, 잠깐 뒤 가까운 쪽으로 돌아 앞을 본다

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { LookTab } from "./outfit";
+import type { IsleId } from "./sets";
 import { swingArm } from "./rig-arm";
 import type { Rig } from "./rig-body";
 import { followHand } from "./rig-hand";
@@ -36,7 +37,8 @@ export interface Step {
 }
 
 /** 춤과 반응의 이름 */
-export type Move = "stand" | "bounce" | "sway" | "twist" | "march" | "shoe" | "head" | "body";
+export type Move =
+  "stand" | "bounce" | "sway" | "twist" | "march" | "shoe" | "head" | "body" | IsleId;
 
 /** 1초에 몇 박 */
 const TEMPO = 1.8;
@@ -53,6 +55,8 @@ const DANCES: readonly Move[] = ["bounce", "sway", "twist", "march"];
 /** 춤의 차례를 맡는다: 추고 쉬기를 되풀이하고, 톡 누르면 뛰며 다음 춤, 옷을 고르면 그 자리를 보여 준다 */
 export class Dancer {
   private isLively = true;
+  /** 한 벌을 입은 섬 — 그 섬만의 춤을 사이사이에 춘다 */
+  private isle: IsleId | null = null;
   move: Move = "stand";
   private beats = 0;
   private left = REST_SECONDS;
@@ -69,10 +73,18 @@ export class Dancer {
     if (!on) this.start("stand", REST_SECONDS);
   }
 
+  /** 한 벌을 입었거나 벗었다. 새로 입었으면 바로 그 섬의 춤을 춘다 */
+  setIsle(isle: IsleId | null) {
+    if (isle === this.isle) return;
+    this.isle = isle;
+    if (!isle) return;
+    this.start(isle, DANCE_SECONDS);
+    this.hop = 0;
+  }
+
   /** 폴짝 뛰며 다음 춤을 춘다 */
   next() {
-    const dance = DANCES[this.turn % DANCES.length];
-    this.turn += 1;
+    const dance = this.pickDance();
     this.start(dance, DANCE_SECONDS);
     this.hop = 0;
   }
@@ -102,13 +114,20 @@ export class Dancer {
   // 할 것이 끝났다: 춤 뒤에는 쉬고, 쉰 뒤에는 다음 춤(옷장에서는 계속 서 있는다)
   private wander() {
     if (this.move === "stand" && this.isLively) {
-      const dance = DANCES[this.turn % DANCES.length];
-      this.turn += 1;
+      const dance = this.pickDance();
       this.start(dance, DANCE_SECONDS);
       return;
     }
     if (this.move === "stand") this.left = REST_SECONDS;
     else this.start("stand", REST_SECONDS);
+  }
+
+  // 한 벌을 입은 사람은 두 번에 한 번 그 섬의 춤이다
+  private pickDance(): Move {
+    const turn = this.turn;
+    this.turn += 1;
+    if (this.isle && turn % 2 === 0) return this.isle;
+    return DANCES[turn % DANCES.length];
   }
 
   private start(move: Move, seconds: number) {
@@ -160,6 +179,37 @@ export function stepOf(move: Move, beats: number): Step {
     step.headSide = 0.08 * beat;
     step.left = { sw: 0.1 - 0.6 * beat, low: 0.3, bend: 0.8 };
     step.right = { sw: 0.1 + 0.6 * beat, low: 0.3, bend: 0.8 };
+  } else if (move === "holiday") {
+    // 튜브를 끼고 헤엄친다: 두 팔을 번갈아 저으며 엉덩이를 돌린다
+    step.crouch = 0.16 + 0.08 * down;
+    step.hipSide = 0.16 * beat;
+    step.hipTurn = 0.2 * slow;
+    step.chestTurn = 0.3 * beat;
+    step.left = { sw: 0.7 + 0.5 * beat, low: 0, bend: 0.5 };
+    step.right = { sw: 0.7 - 0.5 * beat, low: 0, bend: 0.5 };
+  } else if (move === "candy") {
+    // 깡충깡충: 한 발씩 차며 고개를 까딱인다
+    step.crouch = 0.3 * down;
+    step.kickL = Math.max(0, slow) * 0.6;
+    step.kickR = Math.max(0, -slow) * 0.6;
+    step.headSide = 0.24 * slow;
+    step.left = { sw: 0.2, low: -0.35, bend: 0.9 };
+    step.right = { sw: 0.2, low: -0.35, bend: 0.9 };
+  } else if (move === "moonlight") {
+    // 꾸벅꾸벅: 졸다가 깜짝 고개를 든다
+    step.nod = 0.42 * down;
+    step.headSide = 0.12 * slow;
+    step.crouch = 0.06 + 0.12 * down;
+    step.x = 0.05 * slow;
+    step.left = { sw: 0.15, low: 0.3, bend: 0.5 };
+    step.right = { sw: 0.15, low: 0.3, bend: 0.5 };
+  } else if (move === "cloudtop") {
+    // 날갯짓: 두 팔을 옆으로 천천히 저으며 몸을 띄운다
+    step.crouch = 0.05 + 0.1 * down;
+    step.chestSide = 0.1 * slow;
+    step.x = 0.07 * slow;
+    step.left = { sw: 0, low: -0.35 + 0.35 * beat, bend: 0.2 };
+    step.right = { sw: 0, low: -0.35 + 0.35 * beat, bend: 0.2 };
   } else if (move === "shoe") {
     step.kickR = 0.7 + 0.1 * beat;
     step.nod = 0.28;

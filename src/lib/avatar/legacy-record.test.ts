@@ -36,7 +36,7 @@ describe("legacyAvatar — 틈 기록 안에 남은 아바타 기록", () => {
     const old = { v: 1, look: { top: "stripe", face: "nope" }, dressed: true };
     localStorage.setItem(LEGACY_KEY, JSON.stringify(old));
     const record = legacyAvatar();
-    expect([record?.look?.top, record?.look?.face]).toEqual(["stripe", "glass_heart"]);
+    expect([record?.look?.top, record?.look?.face]).toEqual(["stripe", ""]);
   });
 });
 

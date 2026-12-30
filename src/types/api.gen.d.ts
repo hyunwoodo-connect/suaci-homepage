@@ -612,6 +612,111 @@ export interface LegalDocumentView {
   history: LegalHistoryItem[]
 }
 
+// ── src/domains/lucky/lucky.types.ts
+
+/** 오늘의 세 판에 드는 놀거리. */
+export interface QuestGame {
+  eventId: string
+  slug: string
+  title: string
+}
+
+/** `GET /refresh/lucky` — 누구에게나 같은 것: 오늘의 세 판과 적어 두는 숫자. */
+export interface LuckyBoardView {
+  kstDay: string
+  quest: QuestGame[]
+  /** 등급마다 나올 확률(%). 합은 100. */
+  odds: Record<LuckyTier, number>
+  cost: number
+  pity: number
+  goUp: number
+  goMax: number
+  stampsFull: number
+  digsPerDay: number
+}
+
+/** 상자의 지금. locked: 아직 세 판을 못 깼다, ready: 열거나 GO, open: 열었다. */
+export interface ChestView {
+  state: 'locked' | 'ready' | 'open'
+  /** 어느 날의 상자인가 — GO 와 열기에 그대로 돌려보낸다. */
+  kstDay: string
+  tier: LuckyTier
+  goes: number
+  canGo: boolean
+  prize?: LuckyPrize
+}
+
+/** `GET /me/lucky` — 내 것. */
+export interface MyLuckyView {
+  balance: number
+  tickets: number
+  /** 전설이 꼭 나올 때까지 남은 횟수(1 이면 다음이 전설). */
+  untilLegend: number
+  stamps: number
+  /** 오늘의 세 판 가운데 깬 것. */
+  cleared: string[]
+  chest: ChestView
+  /** 오늘 더 팔 수 있는 섬 수. */
+  digsLeft: number
+}
+
+/** 무엇이 나왔나와 그 뒤의 내 것. */
+export interface LuckyDrawView {
+  prize: LuckyPrize
+  mine: MyLuckyView
+}
+
+/** `POST /me/lucky/pull` 본문. */
+export interface PullInput {
+  /** 화면이 한 번 돌릴 때마다 만드는 키 — 같은 키로 다시 오면 처음 결과를 돌려준다. */
+  idempotencyKey: string
+  pay: 'points' | 'ticket'
+}
+
+/** `POST /me/lucky/open` 본문. 화면에 보이던 상자의 날 — 늦게 온 요청이 다른 날의 상자를 열지 않게. */
+export interface OpenInput {
+  kstDay: string
+}
+
+/** `POST /me/lucky/go` 본문. `goes` 는 지금까지 부른 GO 의 수 — 같은 수로 두 번 와도 한 번만 부른다. */
+export interface GoInput extends OpenInput {
+  goes: number
+}
+
+/** `GET /me/island` — 내 섬의 코드(처음이면 만든다). */
+export interface MyIslandView {
+  code: string
+}
+
+/** 섬에 걸리는 이번 주 기록 하나. */
+export interface IslandRecordView {
+  slug: string
+  title: string
+  kind: 'seconds' | 'score'
+  value: number
+}
+
+/** `GET /islands/{code}` — 남이 보는 섬. 회원 번호와 실명은 없다. */
+export interface IslandView {
+  code: string
+  name: string
+  look?: WardrobeLook
+  records: IslandRecordView[]
+}
+
+/** `POST /islands/{code}/dig` 본문. */
+export interface DigInput {
+  spot: number
+}
+
+/** 판 결과. `spots` 는 세 자리에 묻혀 있던 것 전부(고르기 전에 정해져 있었다). */
+export interface DigView {
+  spot: number
+  spots: LuckyPrize[]
+  prize: LuckyPrize
+  mine: MyLuckyView
+}
+
 // ── src/domains/order/order.fulfillment.ts
 
 /** 관리 툴이 누르는 배송 동작. */
@@ -1767,6 +1872,18 @@ export type LegalSlug = (typeof LEGAL_SLUGS)[number]
 /** 판 상태. `draft` 만 고칠 수 있고 `published` 는 불변. */
 export type LegalVersionStatus = 'draft' | 'published'
 
+// ── src/types/lucky.ts
+
+export declare const LUCKY_TIERS: readonly ["points", "rare", "epic", "legend"]
+
+/** 등급 하나. */
+export type LuckyTier = (typeof LUCKY_TIERS)[number]
+
+/** 나온 것 하나. 등급의 옷을 다 가졌으면 그 등급 값의 포인트로 나온다. */
+export type LuckyPrize = { tier: LuckyTier } & (
+  { kind: 'item'; item: string } | { kind: 'points'; points: number } | { kind: 'ticket'; tickets: number }
+)
+
 // ── src/types/open-work.ts
 
 /** 열린 주문 상태 — pending(결제 대기), to_ship(보낼 주문). */
@@ -2042,8 +2159,11 @@ export interface PlayClient {
 
 // ── src/types/point.ts
 
-/** 변동 종류. play: 놀이 보상, claim: 손님 때 받은 것을 옮김, buy: 옷을 삼, adjust: 관리자가 주거나 거둠. */
-export type PointLedgerType = 'play' | 'claim' | 'buy' | 'adjust'
+/**
+ * 변동 종류. play: 놀이 보상, claim: 손님 때 받은 것을 옮김, buy: 옷을 삼, adjust: 관리자가 주거나 거둠,
+ * pull: 뽑기(낸 값과 나온 포인트를 더한 것), chest: 오늘의 상자, dig: 친구 섬 파기, host: 내 섬에 온 손님.
+ */
+export type PointLedgerType = 'play' | 'claim' | 'buy' | 'adjust' | 'pull' | 'chest' | 'dig' | 'host'
 
 /** 포인트 변동 한 건. `delta` 는 부호 있는 정수(0 아님). */
 export interface PointLedgerEntry {

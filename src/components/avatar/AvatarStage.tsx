@@ -14,11 +14,14 @@ import type { OpenRoom } from "@/lib/avatar/room";
 import { pushLook } from "@/lib/avatar-sync";
 import { currentLocks, loadRefreshSoon, subscribeRefresh } from "@/lib/refresh-state";
 
+import { wearIsleMood } from "./isle-mood";
+import ShareIsle from "./ShareIsle";
+
 /** 아바타 칸의 상태: 받는 중 · 서 있음 · 받지 못함 */
 type StageStatus = "loading" | "ready" | "failed";
 
 /**
- * 내 섬: 떠 있는 섬에 지금 차림의 내 아바타만 산다(lib/refresh-world). 춤추고, 톡 누르면 뛰고, 밀면 돈다. 게임은 아래 로비에 있다(오너 12/30).
+ * 내 섬: 떠 있는 섬에 지금 차림의 내 아바타가 산다(lib/refresh-world). 한 벌을 모아 이사하면 섬이 통째로 바뀐다. 춤추고, 톡 누르면 뛰고, 밀면 돈다. 게임은 아래 로비에 있다(오너 12/30).
  * CUSTOMIZE 를 누르면 같은 칸이 화면 가득 커져 옷장이 열린다.
  * 완성을 누르면(또는 Esc·폰 뒤로가기) 제자리로 돌아온다 — 고른 차림은 이 기기의 아바타 기록에 남아 어느 놀이에서든 그대로 나오고, 로그인했으면 계정에도 올려 둔다(랭킹 판은 아직 차림을 그리지 않는다).
  * 아직 받지 못한 옷은 옷장에서 잠겨 있다(잠긴 옷은 서버가 정한다 — lib/refresh-state).
@@ -57,6 +60,7 @@ export default function AvatarStage() {
             if (!isOpen) void pushLook();
           },
           onTurn: () => setHasTurned(true),
+          onIsle: (mood) => wearIsleMood(canvas, mood),
           onFail: () => setStatus("failed"),
         });
       })
@@ -70,6 +74,7 @@ export default function AvatarStage() {
       unsubscribe();
       roomRef.current?.stop();
       roomRef.current = null;
+      wearIsleMood(canvas, null);
     };
   }, [locale]);
 
@@ -144,16 +149,19 @@ export default function AvatarStage() {
             <h2 id={headingId} className="play-title m-0 text-[30px] leading-none md:text-[40px]">
               {t("island")}
             </h2>
-            <button
-              type="button"
-              className="play-btn pointer-events-auto w-full max-w-[340px]"
-              disabled={status !== "ready"}
-              aria-label={t("dress")}
-              onClick={() => roomRef.current?.dress()}
-            >
-              <PlayIcon name="wear" size={28} />
-              {t("customize")}
-            </button>
+            <div className="flex w-full max-w-[400px] items-center gap-[12px]">
+              <button
+                type="button"
+                className="play-btn pointer-events-auto min-w-0 flex-1"
+                disabled={status !== "ready"}
+                aria-label={t("dress")}
+                onClick={() => roomRef.current?.dress()}
+              >
+                <PlayIcon name="wear" size={28} />
+                {t("customize")}
+              </button>
+              <ShareIsle />
+            </div>
           </figcaption>
         </div>
       </figure>

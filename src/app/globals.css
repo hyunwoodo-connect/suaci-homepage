@@ -818,6 +818,14 @@ video {
   z-index: 6;
   border-bottom: 0;
 }
+/* 밤 섬에서는 하늘이 어두워 위 줄의 글자를 밝게 뒤집는다 */
+.store-shell[data-view="refresh"][data-night] .store-nav {
+  --ink: #f6f1ff;
+  --paper: #2a2158;
+  --grey: #d9ceff;
+  --ink-soft: #ece6ff;
+  color: var(--ink);
+}
 .store-shell[data-view="refresh"] .store-mid {
   position: absolute;
   inset: 58px auto auto 0;

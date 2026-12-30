@@ -77,6 +77,6 @@ describe("readLook", () => {
 describe("lookAssetKeys", () => {
   it("끼운 부품과 입은 무늬의 에셋 키, 단색·기본은 받을 것이 없다", () => {
     const look = { ...DEFAULT_LOOK, top: "daisy", bot: "#2b2e2d", ear: "earring" };
-    expect(lookAssetKeys(look)).toEqual(["hair_bob", "glass_heart", "earring", "print_daisy"]);
+    expect(lookAssetKeys(look)).toEqual(["hair_bob", "earring", "print_daisy"]);
   });
 });

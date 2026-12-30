@@ -22,3 +22,17 @@ export type BoughtItem = Api.BoughtItemView;
 export type EventPlay = Api.EventPlayView;
 /** 이름을 정한 결과: 정한 이름(지웠으면 없다)과 랭킹에 보이는 이름 */
 export type NicknameSet = Api.NicknameView;
+/** 뽑기·상자·섬에서 나온 것 하나(등급과 함께) */
+export type LuckyPrize = Api.LuckyPrize;
+/** 나오는 것의 등급 */
+export type LuckyTier = Api.LuckyTier;
+/** 오늘의 세 판과 적어 두는 확률(누구에게나 같다) */
+export type LuckyBoard = Api.LuckyBoardView;
+/** 내 뽑기권·도장·오늘의 상자 */
+export type MyLucky = Api.MyLuckyView;
+/** 나온 것과 그 뒤의 내 것 */
+export type LuckyDraw = Api.LuckyDrawView;
+/** 남이 보는 섬 */
+export type FriendIsle = Api.IslandView;
+/** 섬을 판 결과 */
+export type DigResult = Api.DigView;

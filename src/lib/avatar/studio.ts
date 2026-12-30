@@ -5,6 +5,8 @@ import type { ClosetLabels } from "./closet-labels";
 import type { Locks, LookTab } from "./outfit";
 import { PRINTS } from "./outfit";
 import { PARTS } from "./parts";
+import type { IsleId } from "./sets";
+import { dressAs, isComplete } from "./sets";
 import type { Wardrobe } from "./wardrobe";
 
 // 꾸미기 씬: 내 섬에 선 아바타에게 카메라가 다가가고 옷장(closet)이 열린다.
@@ -58,6 +60,7 @@ export class Studio {
         onDone: () => this.show(false),
         onPick: (tab, value) => this.pick(tab, value),
         onTry: (tab, value) => this.tryOn(tab, value),
+        onSet: (isle) => this.pickSet(isle),
         onUndo: () => {
           if (this.wardrobe.undo()) this.redraw();
         },
@@ -136,6 +139,20 @@ export class Studio {
     this.redraw();
     this.closet.cheer(value);
     this.host.onPicked(tab);
+  }
+
+  // 섬의 한 벌: 다 모았으면 입고 그 섬으로 이사하고, 아니면 그 섬에 선 모습을 입어 본다. 처음 섬으로는 옷을 입은 채 돌아간다
+  private pickSet(isle: IsleId | "") {
+    const { wardrobe, host } = this;
+    if (isle === "") wardrobe.moveTo("");
+    else {
+      const locks = host.locks(),
+        isMine = isComplete(isle, locks),
+        look = dressAs(wardrobe.own, isle);
+      wardrobe.wearSet(look, isMine);
+      if (isMine) this.closet.cheerSet(host.labels.isles[isle]);
+    }
+    this.redraw();
   }
 
   // 잠긴 옷: 입어 본다. 입어 보던 것을 다시 누르면 벗는다

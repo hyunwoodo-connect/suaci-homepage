@@ -1,6 +1,7 @@
 import type { MyRank, Ranking } from "@/types";
 
 import type { RefreshApi } from "../refresh";
+import { createMockLucky } from "./lucky";
 
 /** 대역 랭킹에 늘 있는 사람들(빠른 순) — 끝 화면의 "넘었어요"·"○○님까지"를 로컬에서 볼 수 있게 */
 const RIVALS = [
@@ -66,6 +67,7 @@ export function createMockRefreshApi(): RefreshApi {
     },
     ranking: async () => mockRanking(),
     myRank: async () => mockMyRank(mine),
+    ...createMockLucky(),
   };
 }
 

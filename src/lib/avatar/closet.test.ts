@@ -14,6 +14,7 @@ function mount(locks: Map<string, string>) {
     parent,
     () => null,
     {
+      onSet: () => {},
       onPick: (tab, value) => calls.push(`pick ${tab}:${value}`),
       onTry: (tab, value) => calls.push(`try ${tab}:${value}`),
       onUndo: () => calls.push("undo"),

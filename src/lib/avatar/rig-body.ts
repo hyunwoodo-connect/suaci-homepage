@@ -126,7 +126,7 @@ export function measureRig(av: THREE.Group, slots: RigSlots): Rig {
     st: { f: 0, r: 0, b: 0 },
     held: null,
     worn: {},
-    picks: { hair: 0, hat: 0, face: 0, ear: 0, back: 0, hand: 0, board: 0, pet: 0 },
+    picks: { hair: 0, hat: 0, face: 0, ear: 0, back: 0, waist: 0, hand: 0, board: 0, pet: 0 },
   };
 }
 

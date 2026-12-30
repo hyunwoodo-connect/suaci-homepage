@@ -4,8 +4,13 @@ import type {
   BoughtItem,
   ClaimedPlays,
   ClearedPlay,
+  DigResult,
+  FriendIsle,
   LockedItem,
+  LuckyBoard,
+  LuckyDraw,
   MeRefresh,
+  MyLucky,
   MyRank,
   NicknameSet,
   Ranking,
@@ -56,6 +61,22 @@ export interface RefreshApi {
   ranking(target: PlayTarget): Promise<Ranking>;
   /** 이번 주 내 기록(로그인) */
   myRank(target: PlayTarget): Promise<MyRank>;
+  /** 오늘의 세 판과 뽑기 확률(공개) */
+  luckyBoard(): Promise<LuckyBoard>;
+  /** 내 뽑기권·도장·상자(로그인) */
+  lucky(): Promise<MyLucky>;
+  /** 한 번 돌린다. key 는 누를 때마다 새로 — 답을 잃어 같은 키로 다시 부르면 처음 결과가 온다 */
+  pull(key: string, pay: "points" | "ticket"): Promise<LuckyDraw>;
+  /** 그날의 상자를 걸고 GO(goes: 지금까지 부른 수) */
+  goChest(kstDay: string, goes: number): Promise<MyLucky>;
+  /** 그날의 상자를 연다 */
+  openChest(kstDay: string): Promise<LuckyDraw>;
+  /** 내 섬의 코드(처음이면 만든다) */
+  myIsland(): Promise<string>;
+  /** 남의 섬(공개) */
+  island(code: string): Promise<FriendIsle>;
+  /** 친구 섬의 세 자리 가운데 하나를 판다(로그인) */
+  dig(code: string, spot: number): Promise<DigResult>;
 }
 
 /** 실서버 refresh API */
@@ -117,6 +138,35 @@ export function createRefreshApi(baseUrl: string): RefreshApi {
       const query = { slug, preview: previewToken };
       return (await authedRequest<Envelope<MyRank>>("/me/ranking", { query })).data;
     },
+    async luckyBoard() {
+      return (await request<Envelope<LuckyBoard>>("/refresh/lucky")).data;
+    },
+    async lucky() {
+      return (await authedRequest<Envelope<MyLucky>>("/me/lucky")).data;
+    },
+    async pull(key, pay) {
+      const opts = { ...post, body: { idempotencyKey: key, pay } };
+      return (await authedRequest<Envelope<LuckyDraw>>("/me/lucky/pull", opts)).data;
+    },
+    async goChest(kstDay, goes) {
+      const opts = { ...post, body: { kstDay, goes } };
+      return (await authedRequest<Envelope<MyLucky>>("/me/lucky/go", opts)).data;
+    },
+    async openChest(kstDay) {
+      const opts = { ...post, body: { kstDay } };
+      return (await authedRequest<Envelope<LuckyDraw>>("/me/lucky/open", opts)).data;
+    },
+    async myIsland() {
+      return (await authedRequest<Envelope<{ code: string }>>("/me/island")).data.code;
+    },
+    async island(code) {
+      const path = `/islands/${encodeURIComponent(code)}`;
+      return (await request<Envelope<FriendIsle>>(path)).data;
+    },
+    async dig(code, spot) {
+      const path = `/islands/${encodeURIComponent(code)}/dig`;
+      return (await authedRequest<Envelope<DigResult>>(path, { ...post, body: { spot } })).data;
+    },
   };
 }
 
@@ -136,6 +186,14 @@ function createEmptyRefreshApi(): RefreshApi {
     buy: refuse,
     ranking: refuse,
     myRank: refuse,
+    luckyBoard: refuse,
+    lucky: refuse,
+    pull: refuse,
+    goChest: refuse,
+    openChest: refuse,
+    myIsland: refuse,
+    island: refuse,
+    dig: refuse,
   };
 }
 

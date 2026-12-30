@@ -34,12 +34,15 @@ export interface PrintSource {
   fetch(key: string): Promise<FetchedAsset>;
 }
 
+/** 한 벌을 통째로 입어 보는 중 — trying 이 이 값이다 */
+export const SET_TRIAL = "set";
+
 /** 되돌리기는 이만큼까지 */
 const UNDO_MAX = 30;
 
 /** 옷장을 만들 때 */
 interface WardrobeOptions {
-  /** 기록에 차림이 없는 사람(처음 온 사람)에게 아무 차림이나 입혀 둔다 — 꾸미기 씬에서 완성만 눌러도 넘어가게 */
+  /** 기록에 차림이 없는 사람(처음 온 사람)에게 처음 차림을 적어 둔다 — 꾸미기 씬에서 완성만 눌러도 넘어가게 */
   dressNewcomer: boolean;
   /** 0 이상 1 미만 난수 */
   rand: () => number;
@@ -64,6 +67,8 @@ export class Wardrobe {
   /** 전설을 걸친 사람 둘레의 별가루 */
   private readonly aura = new Aura();
   private loader: PrintSource | null = null;
+  /** 흰 점 하나 — 흰 윗옷은 이것을 무늬로 입는다 */
+  private readonly white: THREE.Texture;
   /** 무늬 그림 받기(이름마다 한 번 — 실패하면 빼서 다음에 다시) */
   private readonly prints = new Map<string, Promise<THREE.Texture>>();
 
@@ -73,6 +78,7 @@ export class Wardrobe {
     private readonly profile: AvatarProfile,
     private readonly options: WardrobeOptions,
   ) {
+    this.white = outfit.uPrT.value;
     this.ready = profile.ready.then(() => this.takeSaved());
     void this.ready.then(() =>
       avatar.whenRig((rig) => {
@@ -92,6 +98,29 @@ export class Wardrobe {
   /** 지금 차림이 받아야 할 에셋 키(첫 화면에 같이 받는다) */
   assetKeys(): string[] {
     return lookAssetKeys(this.look);
+  }
+
+  /** 섬의 한 벌을 통째로: 다 모았으면(isMine) 입고 이사하고, 아니면 입어만 본다 */
+  wearSet(look: AvatarLook, isMine: boolean) {
+    if (isMine) {
+      this.endTrial();
+      this.snap();
+      this.look = { ...look };
+      this.keep();
+    } else {
+      this.kept ??= { ...this.look };
+      this.tried = SET_TRIAL;
+      this.look = { ...look };
+    }
+    this.putOn();
+  }
+
+  /** 사는 섬만 옮긴다(빈 값은 처음 섬). 옷은 그대로 */
+  moveTo(isle: string) {
+    this.endTrial();
+    this.snap();
+    this.look = { ...this.look, isle };
+    this.keep();
   }
 
   /** 아직 받지 못한 것을 입어만 본다(기록에 남지 않는다 — endTrial 이나 다음에 고를 때 벗는다). 잠긴 것이 아니면 false */
@@ -114,7 +143,12 @@ export class Wardrobe {
     return true;
   }
 
-  /** 입어 보는 잠긴 옷(입어 보는 중이 아니면 null) */
+  /** 진짜 차림(입어 보는 중이면 그 전의 것) */
+  get own(): Readonly<AvatarLook> {
+    return this.kept ?? this.look;
+  }
+
+  /** 입어 보는 잠긴 옷(한 벌이면 SET_TRIAL, 입어 보는 중이 아니면 null) */
   get trying(): string | null {
     return this.tried;
   }
@@ -143,7 +177,8 @@ export class Wardrobe {
     this.endTrial();
     this.snap();
     const locks = this.options.locks();
-    this.look = randomLook(this.options.rand, locks);
+    const isle = this.look.isle;
+    this.look = { ...randomLook(this.options.rand, locks), isle };
     this.keep();
     this.putOn();
   }
@@ -195,8 +230,7 @@ export class Wardrobe {
     const saved = this.profile.record.look;
     if (saved) this.look = { ...saved };
     else if (this.options.dressNewcomer) {
-      const locks = this.options.locks();
-      this.look = randomLook(this.options.rand, locks);
+      this.look = { ...DEFAULT_LOOK };
       this.keep();
     }
   }
@@ -223,7 +257,9 @@ export class Wardrobe {
       u = this.outfit;
     u.uTopFx.value = isShimmer(top) ? 1 : 0;
     u.uBotFx.value = isShimmer(bot) ? 1 : 0;
-    u.uPrTon.value = 0;
+    const isPlainTop = top.startsWith("#");
+    u.uPrTon.value = isPlainTop ? 1 : 0;
+    if (isPlainTop) u.uPrT.value = this.white;
     if (isPrint(top))
       this.withPrint(top, (texture) => {
         if (this.look.top !== top) return;

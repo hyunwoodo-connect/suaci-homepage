@@ -5,11 +5,14 @@ import type { Manifest } from "@/lib/asset-kit/manifest";
 
 import type { OutfitUniforms } from "./outfit-shader";
 import { paintAvatar } from "./paint";
-import { AVATAR_BODY, isAvatarModel, isPearl } from "./parts";
+import { AVATAR_BODY, isAvatarModel, isGlowing, isPearl } from "./parts";
 import type { ModelSource } from "./rig-wear";
 
 // 아바타의 몸과 부품 모델을 받아 칠해서 내주는 곳 — 놀이 밖(꾸미기 방)에서 쓴다.
 // 놀이 안에서는 놀이의 모델 창구가 같은 일을 한다(세상의 모델과 한 창구로 받는다)
+
+/** 스스로 밝은 부품의 세기 */
+const GLOW = 0.42;
 
 /** 아바타 모델 창구 */
 export class AvatarModels implements ModelSource {
@@ -65,7 +68,12 @@ export class AvatarModels implements ModelSource {
       isPearly = isPearl(key);
     root.traverse((c) => {
       if (!(c instanceof THREE.Mesh)) return;
-      paintAvatar(c.material as THREE.MeshStandardMaterial, outfit, isPearly);
+      const material = c.material as THREE.MeshStandardMaterial;
+      paintAvatar(material, outfit, isPearly);
+      if (isGlowing(key)) {
+        material.emissive.setHex(0xfff4fb);
+        material.emissiveIntensity = GLOW;
+      }
     });
     root.updateMatrixWorld(true);
     this.arrived.set(key, root);

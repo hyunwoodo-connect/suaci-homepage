@@ -23,6 +23,7 @@ vi.mock("@/lib/auth/auth-context", () => ({
   useAuth: () => ({ status: token.value ? "authenticated" : "anonymous", user: null }),
 }));
 vi.mock("@/lib/avatar/bundle", () => ({ loadAvatarManifest: fetchManifest }));
+vi.mock("./ShareIsle", () => ({ default: () => null }));
 
 import { fakeToken } from "@/test/token";
 

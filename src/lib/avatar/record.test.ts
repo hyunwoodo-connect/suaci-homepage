@@ -33,11 +33,7 @@ describe("readAvatarRecord", () => {
 
   it("차림의 모르는 값 → 그 칸만 기본으로, dressed 는 true 일 때만 true", () => {
     const record = readAvatarRecord({ v: 1, look: { top: "stripe", face: "nope" }, dressed: 1 });
-    expect([record.look?.top, record.look?.face, record.dressed]).toEqual([
-      "stripe",
-      "glass_heart",
-      false,
-    ]);
+    expect([record.look?.top, record.look?.face, record.dressed]).toEqual(["stripe", "", false]);
   });
 
   it("모르는 칸 → 버린다", () => {

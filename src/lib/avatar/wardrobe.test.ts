@@ -7,7 +7,8 @@ import { AvatarProfile } from "./profile";
 import { emptyAvatarRecord, MemoryAvatarStore } from "./record";
 import type { RigHandle } from "./rig";
 import type { RigOwner } from "./wardrobe";
-import { Wardrobe } from "./wardrobe";
+import { dressAs } from "./sets";
+import { SET_TRIAL, Wardrobe } from "./wardrobe";
 
 /** 몸이 바로 오는 아바타와, 끼우고 뺀 것을 적는 뼈대 */
 function setup(
@@ -80,16 +81,17 @@ describe("Wardrobe · 아바타 기록", () => {
 });
 
 describe("Wardrobe", () => {
-  it("기록에 차림이 없으면 → 아무 차림을 입고 기록에 둔다, 몸이 오면 칸마다 끼운다", async () => {
+  it("기록에 차림이 없으면 → 누구나 같은 처음 차림을 입고 기록에 둔다, 몸이 오면 칸마다 끼운다", async () => {
     const { wardrobe, profile, calls } = setup();
     await wardrobe.ready;
-    expect(profile.record.look).toEqual(wardrobe.look);
+    expect([wardrobe.look, profile.record.look]).toEqual([DEFAULT_LOOK, DEFAULT_LOOK]);
     expect(calls).toEqual([
       "+hair_bob",
       "-hat",
       "-face",
       "-ear",
       "-back",
+      "-waist",
       "-hand",
       "-board",
       "-pet",
@@ -182,6 +184,26 @@ describe("Wardrobe · 입어 보기", () => {
     wardrobe.pick("top", "daisy");
     const look = profile.record.look;
     expect([look?.top, look?.back, wardrobe.look.back]).toEqual(["daisy", "", ""]);
+  });
+
+  it("한 벌을 입어 보면 → 섬까지 바뀌지만 기록은 그대로, 다 모았으면 이사한 것으로 남는다", async () => {
+    const { wardrobe, profile } = setup(saved, true, locks);
+    await wardrobe.ready;
+    const set = dressAs(wardrobe.own, "cloudtop");
+    wardrobe.wearSet(set, false);
+    const trying = [wardrobe.look.isle, wardrobe.trying, profile.record.look?.isle];
+    wardrobe.endTrial();
+    const after = [wardrobe.look.isle, wardrobe.trying];
+    wardrobe.wearSet(set, true);
+    const moved = profile.record.look?.isle;
+    wardrobe.moveTo("");
+    expect([trying, after, moved, wardrobe.look.isle, wardrobe.look.back]).toEqual([
+      ["cloudtop", SET_TRIAL, ""],
+      ["", null],
+      "cloudtop",
+      "",
+      "angel_wings",
+    ]);
   });
 
   it("잠기지 않은 옷 → 입어 보기가 아니다", async () => {

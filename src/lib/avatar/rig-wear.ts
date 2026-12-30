@@ -75,12 +75,14 @@ function place(rig: Rig, d: PartFit, root: THREE.Group): THREE.Group | null {
   m.position.copy(bc).negate();
   const yaw = rig.faceDir > 0 ? 0 : Math.PI; // 뽑아 온 부품은 앞이 +x를 본다. 그 앞을 얼굴 쪽으로
   const G = new THREE.Group();
-  const piece: Piece = { m, bs, yaw, G };
+  const turned = "turn" in d ? (d.turn ?? 0) : 0;
+  const piece: Piece = { m, bs, yaw: yaw + THREE.MathUtils.degToRad(turned), G };
   if (d.slot === "hair" || d.slot === "face") return placeOnHead(rig, d, piece);
   if (d.slot === "hat") return placeHat(rig, d, piece);
   if (d.slot === "ear") return placeEars(rig, d, piece);
   if (d.slot === "hand") return placeInHand(rig, d, piece);
   if (d.slot === "back") return placeOnBack(rig, d, piece);
+  if (d.slot === "waist") return placeOnWaist(rig, d, piece);
   if (d.slot === "pet") return placePet(rig, d, piece);
   return placeBoard(rig, d, piece);
 }
@@ -216,7 +218,8 @@ function placeOnBack(
 ): THREE.Group {
   const { sz, ct, faceDir, B } = rig;
   const k = (sz.y * d.w) / bs.z,
-    behind = sz.y * BACK_GAP + (bs.x * k) / 2,
+    thin = d.thin ?? 1,
+    behind = sz.y * BACK_GAP + (bs.x * k * thin) / 2,
     feet = -sz.y / 2;
   G.add(m);
   if (d.isTwoFaced) {
@@ -226,7 +229,8 @@ function placeOnBack(
     reverse.rotation.y = Math.PI;
     G.add(reverse);
   }
-  G.scale.setScalar(k);
+  const kx = k * thin;
+  G.scale.set(kx, k, k);
   G.rotation.y = yaw;
   const x = -faceDir * behind,
     y = feet + sz.y * d.y;
@@ -235,6 +239,28 @@ function placeOnBack(
   toBind(rig);
   const spine = B.Spine02 ?? B.Spine01 ?? B.Spine ?? B.Hips;
   attachTo(rig.av, spine, G);
+  return G;
+}
+
+// 허리: 고리의 가운데를 골반에 맞추고 골반뼈에 끼운다 — 엉덩이를 흔들면 같이 흔들린다
+function placeOnWaist(
+  rig: Rig,
+  d: Extract<PartFit, { slot: "waist" }>,
+  { m, bs, yaw, G }: Piece,
+): THREE.Group {
+  const { sz, B } = rig;
+  const longest = Math.max(bs.x, bs.z),
+    k = (sz.y * d.w) / longest;
+  G.add(m);
+  G.scale.setScalar(k);
+  G.rotation.y = yaw;
+  toBind(rig);
+  const hips = new THREE.Vector3();
+  B.Hips.getWorldPosition(hips);
+  rig.av.worldToLocal(hips);
+  G.position.copy(hips);
+  G.position.y += sz.y * d.y;
+  attachTo(rig.av, B.Hips, G);
   return G;
 }
 
