@@ -71,7 +71,10 @@ const PAW_MS = 320;
 /** 마지막 한 짝을 못 찾고 있으면 이만큼 뒤에 머리를 긁는다(ms) */
 const LOST_AFTER_MS = 2200;
 /** 시작 시연(손이 발끝을 톡)의 한 바퀴(ms) */
-const DEMO_MS = 1500;
+const DEMO_MS = 2100,
+  DEMO_DRAWN = 0.12,
+  DEMO_YANK = 0.55,
+  DEMO_END = 0.74;
 /** 끝 장면(깬 뒤 ms): 서랍을 가까이서 본다 → 마지막 뭉치가 들어가면 탁 닫힌다 → 짝 맞는 양말을 신고 러그에 눕는다 → 고양이가 옆으로 → 끝 화면 → 랜덤박스 */
 const CHEST_CUT_AT_MS = 1150,
   SHUT_AT_MS = 2250,
@@ -93,8 +96,8 @@ const LATE_WITHIN_MS = 350;
 const QUARTER_TURN = Math.PI / 2;
 /** 내 발에서 당기는 양말: 굵기의 비 · 가운데가 휘어 나가는 쪽(바깥·앞, m) · 덧신 앞코에서 떨어져 시작하는 거리(m) — 다리·덧신·치마에 닿지 않는다 */
 const FOOT_SLIM = 0.55,
-  FOOT_BOW = new THREE.Vector3(0.16, 0, 0.12),
-  TOE_CLEAR = 0.035;
+  FOOT_BOW = new THREE.Vector3(0.2, 0, 0.34),
+  TOE_CLEAR = 0.055;
 /** 시험 창구가 무릎 아래·머리 아래로 보는 높이(m) */
 const KNEE_HIGH = 0.45,
   CHIN_HIGH = 1.05;
@@ -914,6 +917,7 @@ export class Game {
     // 양말의 잡힌 끝은 두 주먹 사이에 놓인다(손을 양말에 맞추지 않는다)
     const via = isNook ? this.nooks.viaOf(grab.place as Nook) : null,
       [ground, farGround] = isNook ? this.nooks.shelfOf(grab.place as Nook) : [0, 0];
+    this.rope.block = isNook ? this.nooks.blockOf(grab.place as Nook) : null;
     this.rope.stretch(end, hero.hands, grab.tension, grab.isLoose, time, via, ground, farGround);
   }
 
@@ -929,7 +933,9 @@ export class Game {
     // 내 발의 한 짝은 신발 위에 덧신겨 있다 — 다 벗길 때까지 발에 남는다
     if (this.worn.isLoose && hero.shoe) this.worn.fit(hero.shoe);
     if (this.wornMate.isLoose && hero.otherShoe) this.wornMate.fit(hero.otherShoe);
-    this.worn.root.visible = this.isOnFoot || this.isResting;
+    const isWorn = this.isOnFoot || this.isResting;
+    this.worn.root.visible = isWorn;
+    hero.tuckShoes(isWorn, this.isResting);
     this.worn.root.position.copy(hero.foot);
     this.worn.root.quaternion.copy(hero.footTurn);
     this.wornMate.root.visible = this.isResting;
@@ -974,7 +980,7 @@ export class Game {
     return since < REST_AT_MS ? "chest" : null;
   }
 
-  // 시작 시연: 처음 뒤지기 전에는 손이 같은 무늬의 발끝을 잡아 아래로 쭉 끈다
+  // 시작 시연: 처음 뒤지기 전에는 손이 같은 무늬의 발끝을 살짝 당겨 버티다가 확 잡아챈다
   private demo(now: number) {
     const { hunt } = this.round;
     if (this.startedAt !== null || !hunt) {
@@ -982,10 +988,9 @@ export class Game {
       return;
     }
     const lap = (now % DEMO_MS) / DEMO_MS,
-      beat = lap / 0.35,
-      isPulling = lap < 0.35,
+      isPulling = lap < DEMO_END,
       press = isPulling ? 1 : 0,
-      taut = Math.min(1, beat) * press,
+      taut = demoPull(lap) * press,
       at = this.pointOf(hunt.home),
       // 화면 아래쪽의 발끝은 위로 끈다 — 손이 화면 밖으로 나가지 않는다
       isLow = at.y > this.canvas.clientHeight * 0.6,
@@ -1040,4 +1045,17 @@ export class Game {
       foot: { ...this.pointOf("foot"), isSocked: hero !== null && this.worn.root.visible },
     };
   }
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 시연의 손이 그 박자(0..1)에 당긴 정도(0..1): 살짝 당겨 팽팽하게 버티다가, 확 잡아챈다
+function demoPull(lap: number): number {
+  const start = lap / DEMO_DRAWN,
+    drawn = Math.min(1, start) * 0.3,
+    trembling = lap * 90,
+    tremble = lap < DEMO_YANK ? Math.sin(trembling) * 0.025 : 0,
+    past = (lap - DEMO_YANK) / 0.07,
+    yank = THREE.MathUtils.clamp(past, 0, 1);
+  return drawn + tremble * drawn * 3 + yank * 0.7;
 }

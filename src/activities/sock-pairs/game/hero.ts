@@ -13,6 +13,7 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { ShoeShape } from "./bootie";
 import { measureShoe } from "./bootie";
+import { ShoeTuck } from "./shoeTuck";
 import { HOME } from "./room";
 
 // 거실 한가운데 서서 양말 한 짝을 쥐고 두리번거리는 내 아바타 — 이 게임의 손은 이 아이의 몸이다.
@@ -195,11 +196,12 @@ const FALL: Partial<Pose> = {
   squat: 1,
   lean: -0.38,
   nod: -0.3,
-  leftThigh: 2.0,
-  rightThigh: 1.7,
-  leftKnee: -0.35,
-  rightKnee: -0.2,
-  split: 0.4,
+  // 다리를 앞으로 들면 벌리는 쪽이 뒤집힌다 — 음수라야 두 다리가 밖으로 벌어진다(양수면 안으로 꼬여 신발끼리 박힌다)
+  leftThigh: 1.4,
+  rightThigh: 1.25,
+  leftKnee: -0.1,
+  rightKnee: -0.1,
+  split: -0.12,
 };
 const POSES: Partial<Record<HeroAct, Partial<Pose>>> = {
   show: SHOW,
@@ -258,6 +260,8 @@ export class Hero {
   readonly otherFoot = new THREE.Vector3();
   readonly otherFootTurn = new THREE.Quaternion();
   otherShoe: ShoeShape | null = null;
+  private tuck: ShoeTuck | null = null;
+  private otherTuck: ShoeTuck | null = null;
   /** 선 채로 더 돌려 세운 각(라디안) — 시험 창구가 발을 사방에서 볼 때 쓴다 */
   turned = 0;
   private readonly pose: Pose = { ...STAND };
@@ -330,6 +334,12 @@ export class Hero {
     this.pull = pull;
     this.tension = tension;
     this.far.copy(far);
+  }
+
+  /** 양말을 덧신은 발의 신발을 오므린다(왼발 · 오른발) — 발목이 꺾여도 덧신 밖으로 나오지 않는다 */
+  tuckShoes(left: boolean, right: boolean) {
+    this.tuck?.set(left);
+    this.otherTuck?.set(right);
   }
 
   /** 헛당겼다(아직 안 풀렸다): 고개를 짧게 젓는다 */
@@ -705,7 +715,11 @@ export class Hero {
     other.getWorldQuaternion(this.turn);
     this.otherFootRest ??= this.turn.clone().invert().multiply(this.root.quaternion);
     this.otherFootTurn.copy(this.turn).multiply(this.otherFootRest);
-    if (isFirst) this.otherShoe = measureShoe(rig, other, this.otherFoot, this.otherFootTurn);
+    if (!isFirst) return;
+    this.otherShoe = measureShoe(rig, other, this.otherFoot, this.otherFootTurn);
+    // 다 잰 뒤에 — 오므린 신발을 재지 않는다
+    this.tuck = new ShoeTuck(rig, bone);
+    this.otherTuck = new ShoeTuck(rig, other);
   }
 
   // 누운 자세를 미리 잡아 보고, 그 차림의 가장 낮은 데(머리카락·등·치마)가 러그에 얹히는 높이를 잰다

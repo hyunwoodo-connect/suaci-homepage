@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { ease } from "@/lib/avatar/motion";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
+import type { Block } from "./rope";
 import type { SockKind } from "./kinds";
 import {
   CHEST_INSIDE,
@@ -52,6 +53,8 @@ interface Spec {
   via?: readonly [number, number, number];
   /** 늘어난 양말이 가구 위·가구의 테두리를 넘어 나오면 그 높이(m): 물린 쪽 3분의 1 과 내 쪽 3분의 1 — 처져도 그 아래로는 안 내려간다. 없으면 바닥 */
   shelf?: readonly [number, number];
+  /** 늘어난 양말이 넘어가는 네모난 가구 — 그 위에서는 윗면에 얹히고 앞 모서리에서 꺾여 내려온다 */
+  block?: Block;
 }
 
 const ON_FLOOR = [0, 0] as const;
@@ -112,7 +115,8 @@ const SPECS: Record<Nook, Spec> = {
     stand: [-0.2, -0.85],
     grip: [1.4, 0.84, -2.385],
     via: [1.4, 0.985, -2.34],
-    shelf: [0.94, 0.94],
+    shelf: [0.94, 0.8],
+    block: { left: 0.63, right: 1.85, back: -2.36, front: -1.77, top: 0.95 },
   },
   // 화분 것은 흙에 묻혀 테두리 밖으로 늘어져 있다: 당길 때 물린 끝은 테두리 안쪽(잎 밑)에 있고, 테두리를 넘어 나온다 — 화분의 옆면을 지나지 않는다
   plant: {
@@ -247,6 +251,11 @@ export class Nooks {
   /** 늘어난 양말이 얹히는 높이(m) 둘: 물린 쪽과 내 쪽. 가구 위를 지나면 그 윗면, 아니면 바닥(0) */
   shelfOf(nook: Nook): readonly [number, number] {
     return SPECS[nook].shelf ?? ON_FLOOR;
+  }
+
+  /** 늘어난 양말이 넘어가는 네모난 가구. 없으면 null */
+  blockOf(nook: Nook): Block | null {
+    return SPECS[nook].block ?? null;
   }
 
   /** 그곳을 누를 자리(세계)를 out 에 담는다 — 나와 있는 발끝의 가운데 */
