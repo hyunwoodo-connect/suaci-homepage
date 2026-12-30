@@ -71,18 +71,19 @@ export class Hud {
       transform: "translateX(-50%)",
       // 양쪽을 비운다(긴 글은 두 줄로)
       width: "max-content",
-      maxWidth: "calc(100% - 164px)",
+      maxWidth: "calc(100% - 32px)",
       boxSizing: "border-box",
       bottom: "calc(15px + env(safe-area-inset-bottom))",
-      padding: "7px 13px",
-      borderRadius: "17px",
-      // 밝은 땅(구름 마을의 흰 바닥) 위에서도 읽히게 먹색 반투명 바탕을 깐다
-      background: "rgba(43,46,45,.5)",
+      padding: "10px 18px",
+      borderRadius: "999px",
+      // 다른 게임의 하는 법과 같은 알약 — 어느 마을의 땅 위에서도 읽힌다
+      background: "#08341E",
       textAlign: "center",
-      fontSize: "13px",
+      fontSize: "15px",
+      fontWeight: "600",
       lineHeight: "1.4",
       fontFamily: HUD_FONT,
-      color: "#fff",
+      color: "#CAF15E",
       pointerEvents: "none",
       transition: "opacity .6s",
     });
@@ -202,8 +203,9 @@ export class Hud {
     this.toast = seconds;
   }
 
-  /** 안내 글자를 숨긴다(끌거나 칙 하면) */
+  /** 안내 글자를 숨긴다(끌거나 칙 하면). 먼저 읽혀야 하는 안내는 지키는 동안 남는다 — 처음 온 손은 바로 끌기 시작한다 */
   hideHint() {
+    if (this.guard > 0) return;
     this.hint.style.opacity = "0";
   }
 

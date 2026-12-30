@@ -88,6 +88,14 @@ const RETURN_STAGGER = 0.07,
 /** 핀: 물풍선 가운데에서 이만큼(m) 위를 가리킨다 · 내가 이 거리(m) 안이면 안 보이고 → 이 거리부터 다 보인다 */
 const PIN_ABOVE = BALLOON_RADIUS * 1.5,
   PIN_NEAR: readonly [number, number] = [30, 70];
+/** 물풍선이 머리 위에 있을 때 오르는 법, 들어와서 알리는 횟수, 그 사이(초) */
+const CLIMB_HOW = say({
+    ko: "놀이기구를 타고 올라가요",
+    en: "Take a ride up to reach it",
+    ja: "乗り物に乗って上へ",
+  }),
+  CLIMB_TELLS = 2,
+  CLIMB_REST = 14;
 /** 놀이를 알리는 첫 안내(세상이 보이자마자 — 첫 글이 목표다): 떠 있는 시간(초) · 그 가운데 다른 안내가 덮지 못하는 시간(초) */
 const GREET_SECONDS = 6,
   GREET_FIRST = 3.5;
@@ -158,6 +166,9 @@ export class WaterBalloons implements Thing {
   private readonly before = new THREE.Vector3();
   private jumps = -1;
   private hasGreeted = false;
+  /** 오르는 법을 알린 횟수 · 다시 알리기까지 남은 초 */
+  private climbTold = 0;
+  private climbRest = 0;
 
   /** spots: 지도의 물풍선 자리(하나 이상), parent: 화면을 얹을 곳(캔버스의 부모), wordmark: 물풍선에 두를 워드마크 그림 */
   constructor(
@@ -278,9 +289,18 @@ export class WaterBalloons implements Thing {
     );
   }
 
+  // 바로 위에 있는데 못 올라가고 있으면 오르는 법을 알린다(들어와서 두 번까지)
+  private teachClimb() {
+    if (this.climbTold >= CLIMB_TELLS || this.climbRest > 0) return;
+    this.climbTold += 1;
+    this.climbRest = CLIMB_REST;
+    this.s.hud.say(CLIMB_HOW, 4);
+  }
+
   // 물풍선마다 이번 프레임의 자리·크기를 정해 묶음의 앞 칸부터 채운다(먹힌 것·아직 안 나온 것은 칸을 쓰지 않는다).
   // 목표 수를 채운 뒤에는 남은 것도 먹힌 것처럼 터져 사라진다
   private float(f: Frame) {
+    this.climbRest -= f.dt;
     const { dt, time } = f,
       round = this.round,
       eaten = round.eaten,
@@ -427,6 +447,7 @@ export class WaterBalloons implements Thing {
       height = target.length() - P.length(),
       climb = climbHint(ground, height);
     this.hud.showClimb(climb);
+    if (climb === "up") this.teachClimb();
     if (climb) {
       this.hud.pointTo(null);
       return;

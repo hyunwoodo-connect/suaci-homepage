@@ -72,7 +72,8 @@ export class GameFrame {
     this.tip = add(this.root, "p", {
       position: "absolute",
       left: "50%",
-      bottom: "calc(44px + env(safe-area-inset-bottom))",
+      // 눕힌 폰에서는 놀이판을 덮지 않게 바닥에 붙는다
+      bottom: "calc(min(44px, 5dvh) + env(safe-area-inset-bottom))",
       transform: "translateX(-50%)",
       margin: "0",
       padding: "13px 20px",

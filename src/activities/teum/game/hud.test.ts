@@ -101,6 +101,18 @@ describe("Hud 끌기 동그라미", () => {
 });
 
 describe("Hud 먼저 읽혀야 하는 안내", () => {
+  it("지키는 동안 끌기 시작해도 → 남아 있고, 지나면 → 숨는다", () => {
+    const parent = document.createElement("div");
+    const hud = new Hud(parent);
+    hud.sayFirst("목표", 6, 3);
+    hud.hideHint();
+    const during = hud.hint.style.opacity;
+    hud.update({ dt: 3.1, time: 3.1 });
+    hud.hideHint();
+    expect([during, hud.hint.style.opacity]).toEqual(["1", "0"]);
+    hud.dispose();
+  });
+
   it("지키는 동안 → 다른 안내가 덮지 못하고, 지나면 → 덮는다", () => {
     const parent = document.createElement("div");
     const hud = new Hud(parent);

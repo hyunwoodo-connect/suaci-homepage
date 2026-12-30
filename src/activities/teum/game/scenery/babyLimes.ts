@@ -101,7 +101,6 @@ export class BabyLimes implements Thing {
           fx.burst(P, 8, 7);
           const n = this.joined,
             all = this.list.length;
-          hud.say(`LIME ${n}/${all}`);
           if (n === all)
             for (let k = 0; k < 3; k++) {
               const power = 9 + k * 4;

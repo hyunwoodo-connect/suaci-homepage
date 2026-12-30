@@ -62,8 +62,8 @@ describe("WaterBalloonHud 걸린 시간", () => {
     hud.showTime(56.94);
     const pill = parent.querySelector('[role="status"]')!;
     expect([pill.textContent, pill.getAttribute("aria-label")]).toEqual([
-      "6 / 656.9",
-      "물풍선 6/6, 56.9",
+      "6 / 60:56.9",
+      "물풍선 6/6, 0:56.9",
     ]);
   });
 

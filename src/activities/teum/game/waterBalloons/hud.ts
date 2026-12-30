@@ -1,3 +1,4 @@
+import { preciseClockText } from "@/lib/game-kit/frame";
 import { say } from "@/lib/game-words";
 
 import { TEUM_GOAL } from "../../goal";
@@ -174,7 +175,7 @@ export class WaterBalloonHud {
 
   /** 깬 순간: 걸린 시간(초, 소수 한 자리)을 수 옆에 붙인다 — 다음 화면(랜덤박스)이 뜨기 전에도 기록이 보인다 */
   showTime(seconds: number) {
-    const text = `${seconds.toFixed(1)}`,
+    const text = preciseClockText(seconds),
       spoken = this.pill.getAttribute("aria-label") ?? "";
     this.timeText.textContent = text;
     this.timeText.style.display = "";

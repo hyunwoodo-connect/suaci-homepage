@@ -77,8 +77,10 @@ export class Hud {
       on,
     );
     const { pill, root, tip } = this.frame;
-    // 좁은 폰에서 오른쪽 아래의 흔들기 단추와 겹치지 않게
-    tip.style.bottom = "calc(100px + env(safe-area-inset-bottom))";
+    // 세운 폰: 상자와 팻말 사이(흔들기 단추와도 겹치지 않는다). 눕힌 폰: 상자를 덮지 않게 바닥
+    const isLying = window.innerWidth > window.innerHeight,
+      rise = isLying ? "8px" : "116px";
+    tip.style.bottom = `calc(${rise} + env(safe-area-inset-bottom))`;
     this.row = document.createElement("div");
     style(this.row, { display: "flex", gap: "4px" });
     this.row.setAttribute("role", "status");
