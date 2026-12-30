@@ -18,7 +18,7 @@ interface StartOptions {
   onProgress?: (ratio: number) => void;
   /** 받다가 실패했다(틀이 알린다) */
   onFail?: () => void;
-  /** 아직 받지 못한 옷(지금 — 옷장이 그 칸을 잠근다). 놀이를 깨면 줄어든다 */
+  /** 아직 받지 못한 옷(지금 — 처음 온 사람의 아무 차림에서 뺀다). 놀이를 깨면 줄어든다 */
   locks: () => Locks;
   /** 판의 시계가 돌기 시작했다(처음 움직인 때). 한 번 더 하면 또 알린다 */
   onRound: () => void;

@@ -4,7 +4,7 @@ import { Closet } from "./closet";
 import { closetLabels } from "./closet-labels";
 import { DEFAULT_LOOK } from "./outfit";
 
-const IDLE = { isTrying: false, canUndo: false };
+const IDLE = { trying: null, canUndo: false };
 
 // 옷장 하나와, 눌린 것을 적는 칸
 function mount(locks: Map<string, string>) {
@@ -26,7 +26,8 @@ function mount(locks: Map<string, string>) {
   );
   closet.show(true);
   const buttons = () => [...parent.querySelectorAll("button")];
-  const named = (name: string) => buttons().find((b) => b.getAttribute("aria-label") === name)!;
+  const named = (name: string) =>
+    buttons().find((b) => b.getAttribute("aria-label")?.split(":")[0] === name)!;
   const cell = (value: string) => buttons().find((b) => b.dataset.value === value)!;
   const tip = () => parent.querySelector('[aria-live="polite"]')!.textContent;
   return { parent, closet, calls, named, cell, tip };
@@ -44,7 +45,7 @@ describe("Closet", () => {
     const { closet, named } = mount(new Map());
     closet.draw(DEFAULT_LOOK, IDLE);
     const before = named("되돌리기").style.visibility;
-    closet.draw(DEFAULT_LOOK, { isTrying: false, canUndo: true });
+    closet.draw(DEFAULT_LOOK, { trying: null, canUndo: true });
     expect([before, named("되돌리기").style.visibility]).toEqual(["hidden", "visible"]);
   });
 
@@ -69,7 +70,7 @@ describe("Closet", () => {
 
   it("입어 보는 중 → 어디서 받는지 적고, 그만두면 지운다", () => {
     const { closet, tip } = mount(new Map([["board", "틈"]]));
-    closet.draw({ ...DEFAULT_LOOK, board: "board" }, { isTrying: true, canUndo: true });
+    closet.draw({ ...DEFAULT_LOOK, board: "board" }, { trying: "board", canUndo: true });
     const during = tip();
     closet.draw(DEFAULT_LOOK, IDLE);
     expect([during, tip()]).toEqual(["DROP · 틈", ""]);

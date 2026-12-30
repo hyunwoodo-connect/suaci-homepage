@@ -56,6 +56,8 @@ export class Wardrobe {
   private readonly history: string[] = [];
   /** 잠긴 옷을 입어 보는 동안의 진짜 차림(기록에 있는 것). 입어 보는 중이 아니면 null */
   private kept: AvatarLook | null = null;
+  /** 입어 보는 옷 */
+  private tried: string | null = null;
   private rig: RigHandle | null = null;
   /** 칸마다 지금 끼운 부품 키(같은 것을 다시 끼우지 않게) */
   private readonly wearing: Partial<Record<PartSlot, string>> = {};
@@ -96,6 +98,7 @@ export class Wardrobe {
   tryOn(tab: LookTab, value: string): boolean {
     if (!this.options.locks().has(value)) return false;
     this.kept ??= { ...this.look };
+    this.tried = value;
     this.look = { ...this.kept, [tab]: value };
     this.putOn();
     return true;
@@ -106,18 +109,19 @@ export class Wardrobe {
     if (!this.kept) return false;
     this.look = this.kept;
     this.kept = null;
+    this.tried = null;
     this.putOn();
     return true;
   }
 
-  /** 잠긴 옷을 입어 보는 중인가 */
-  get isTrying(): boolean {
-    return this.kept !== null;
+  /** 입어 보는 잠긴 옷(입어 보는 중이 아니면 null) */
+  get trying(): string | null {
+    return this.tried;
   }
 
   /** 되돌릴 것이 있나(입어 보던 것을 벗는 것도 되돌리기다) */
   get canUndo(): boolean {
-    return this.isTrying || this.history.length > 0;
+    return this.tried !== null || this.history.length > 0;
   }
 
   /** 한 탭의 것을 고른다(되돌리기에 남고 기록에 둔다). 이미 입은 것이거나 아직 받지 못한 것이면 false */

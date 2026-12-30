@@ -61,7 +61,7 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 const query = map ? `map=${map}&` : "";
-await page.goto(`${origin}/events/teum?${query}seed=7&fest=0&quick`, {
+await page.goto(`${origin}/events/teum?${query}seed=7&fest=0`, {
   waitUntil: "domcontentloaded",
   timeout: 120000,
 });

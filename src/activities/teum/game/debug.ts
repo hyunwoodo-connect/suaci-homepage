@@ -10,7 +10,6 @@ import type { GameMap } from "./maps/map";
 // ?seed=숫자: 게임 난수를 고정하고 시험 창구(window.__teum.probe)를 건다.
 // ?map=이름: 그 지도로 짓는다(maps/index 의 목록). 운영은 늘 기본 지도.
 // ?fest=숫자: 오늘의 축제 지역을 그 지역으로 고정한다(운영은 늘 한국 시간 날짜로).
-// ?quick: 처음 온 사람에게 먼저 뜨는 꾸미기 씬을 건너뛴다.
 // 지문(tools/fingerprint.mjs)이 배치 목록·몸 상태·놀이기구 자리를 읽어 바꾸기 전후가 같은지 비교한다.
 // 지도 점검 명령(tools/map-check.sh)은 counts·firstScreen·check 를 읽는다
 

@@ -52,7 +52,7 @@ export default function GameLobby({ games }: GameLobbyProps) {
   const rest = games.filter((game) => game !== today);
   const fresh = rest.filter(({ event }) => event.phase !== "live" || !cleared.has(event.eventId));
   // 스티커에는 지금 열린 게임만 — 닫힌 게임이 섞이면 위의 '몇 개 중 몇 개'와 스티커 수가 어긋난다
-  const done = rest.filter(({ event }) => event.phase === "live" && cleared.has(event.eventId));
+  const done = games.filter(({ event }) => event.phase === "live" && cleared.has(event.eventId));
   const playable = games.filter(({ event }) => event.phase === "live" && event.play);
   const doneCount = playable.filter(({ event }) => cleared.has(event.eventId)).length;
   const takenToday = new Set(me?.clearedToday ?? []);
@@ -205,7 +205,7 @@ function GameTile({ game }: GameTileProps) {
 }
 
 interface StickerBookProps {
-  /** 깬 게임(오늘의 한 판으로 올라간 것은 빼고) */
+  /** 깬 게임 */
   done: readonly LobbyGame[];
   doneCount: number;
   total: number;

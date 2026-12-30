@@ -17,15 +17,15 @@ describe("Dancer", () => {
     expect([...seen].sort()).toEqual(["bounce", "march", "stand", "sway", "twist"]);
   });
 
-  it("옷장에서는(isLively 끔) → 저절로 춤추지 않는다", () => {
+  it("옷장에서는 → 저절로 춤추지 않는다", () => {
     const dancer = new Dancer(false);
-    dancer.isLively = false;
+    dancer.setLively(false);
     expect([...run(dancer, 20)]).toEqual(["stand"]);
   });
 
   it("신발을 고르면 → 발을 내밀어 보이고 다시 선다", () => {
     const dancer = new Dancer(false);
-    dancer.isLively = false;
+    dancer.setLively(false);
     dancer.react("shoe");
     const during = dancer.move;
     run(dancer, 3);

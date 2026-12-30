@@ -235,7 +235,7 @@ export class WaterBalloons implements Thing {
     const round = this.round;
     if (round.stage === "over") return;
     this.greet();
-    // 시계는 내가 처음 움직일 때부터(꾸미기 씬 동안은 입력이 막혀 있어 켜지지 않는다)
+    // 시계는 내가 처음 움직일 때부터
     const hasStartedNow = round.stage === "waiting" && player.m0 > 0;
     if (hasStartedNow) this.startRound();
     // 기록은 벽시계다 — 서버가 재는 시간과 어긋나면 랭킹에 오르지 않는다

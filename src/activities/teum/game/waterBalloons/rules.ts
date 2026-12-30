@@ -9,7 +9,7 @@ export interface Point {
   z: number;
 }
 
-/** 화살표가 다닐 수 있는 화면 칸(px) — 위쪽 개수 알약·아래쪽 옷장 단추를 피해 안쪽으로 들인다 */
+/** 화살표가 다닐 수 있는 화면 칸(px) — 위쪽 개수 알약·아래쪽 안내 줄을 피해 안쪽으로 들인다 */
 export interface HintBox {
   left: number;
   top: number;

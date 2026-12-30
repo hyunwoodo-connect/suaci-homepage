@@ -16,7 +16,7 @@ export interface BalloonPin {
   alpha: number;
 }
 
-/** 화살표가 다니는 칸의 안쪽 여백(px): 위는 개수 알약·소리 단추 아래로, 아래는 옷장 단추·안내 줄 위로 */
+/** 화살표가 다니는 칸의 안쪽 여백(px): 위는 개수 알약·소리 단추 아래로, 아래는 안내 줄 위로 */
 const EDGE_TOP = 78,
   EDGE_BOTTOM = 100,
   EDGE_SIDE = 30;

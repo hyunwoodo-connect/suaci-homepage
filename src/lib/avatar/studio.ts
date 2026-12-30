@@ -97,19 +97,20 @@ export class Studio {
   /** 지금 차림으로 옷장을 다시 그린다(열려 있을 때만) */
   redraw() {
     if (!this.open) return;
-    const { look, isTrying, canUndo } = this.wardrobe;
-    this.closet.draw(look, { isTrying, canUndo });
+    const { look, trying, canUndo } = this.wardrobe;
+    this.closet.draw(look, { trying, canUndo });
   }
 
   /** 열려 있으면 카메라를 옷장이 가리지 않는 자리에 맞춘다 */
   update() {
     if (!this.open) return;
+    this.closet.fit();
     const { camera } = this.host;
     // 단추 줄과 옷장 판 사이에 머리끝부터 발밑까지 담기는 거리
     const height = Math.max(1, innerHeight),
       foot = height - this.closet.sheetHeight,
       free = foot - HEAD_PX,
-      room = Math.max(160, free),
+      room = Math.max(120, free),
       perPx = (TOP - FLOOR) / room,
       halfFov = THREE.MathUtils.degToRad(FOV) / 2,
       distance = (perPx * height) / 2 / Math.tan(halfFov);
@@ -139,7 +140,7 @@ export class Studio {
 
   // 잠긴 옷: 입어 본다. 입어 보던 것을 다시 누르면 벗는다
   private tryOn(tab: LookTab, value: string) {
-    const isSame = this.wardrobe.isTrying && this.wardrobe.look[tab] === value;
+    const isSame = this.wardrobe.trying === value;
     if (isSame) this.wardrobe.endTrial();
     else if (!this.wardrobe.tryOn(tab, value)) return;
     this.redraw();

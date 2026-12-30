@@ -149,7 +149,7 @@ export function openAvatarRoom(
     need: (key) => models.need(key),
     onToggle(isOpen) {
       isDressing = isOpen;
-      dancer.isLively = !isOpen;
+      dancer.setLively(!isOpen);
       tiltG.rotation.y = 0;
       on.onToggle(isOpen);
     },
@@ -182,7 +182,10 @@ export function openAvatarRoom(
     // 보드를 탄 사람은 떠서 타고, 나머지는 땅을 딛고 춤춘다
     if (hasBoard) {
       rig?.pose(frame);
-      if (rig) rig.hold.position.y += BOARD_LIFT + lift;
+      if (rig) {
+        rig.hold.position.x = 0;
+        rig.hold.position.y += BOARD_LIFT + lift;
+      }
     } else rig?.dance(pose, GROUND, lift);
     studio.update();
     set.step(dt, camera, isDressing);

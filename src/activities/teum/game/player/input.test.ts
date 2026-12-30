@@ -45,13 +45,6 @@ describe("Input 끌기 동그라미", () => {
     expect([hud.coach.style.display, intent.fy, intent.m]).toEqual(["none", 1, 1]);
   });
 
-  it("꾸미기 씬 동안(hold) → 닿아도 동그라미가 뜨지 않는다", () => {
-    const { hud, input, send } = mount();
-    input.hold(true);
-    send("pointerdown", 120, 600);
-    expect(hud.stick.style.display).toBe("none");
-  });
-
   it("방향키로 움직여도 → 끌기 시연이 사라진다", () => {
     const { hud } = mount();
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp" }));

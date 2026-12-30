@@ -19,6 +19,9 @@ const SHEET_OPENING = "transform .28s cubic-bezier(.2,1.1,.4,1)",
   SHEET_CLOSING = "transform .2s, visibility 0s linear .2s";
 /** 왼쪽에 세우는 장비 칸. 나머지는 오른쪽 */
 const LEFT_TABS: readonly LookTab[] = ["hat", "hair", "face", "top", "bot", "shoe"];
+/** 장비 칸이 시작하는 높이(px)와, 이보다 낮으면 눕힌 폰으로 치는 화면 높이(px) */
+const SLOTS_TOP = 78,
+  SHORT_PX = 480;
 /** 톡 누른 것으로 치는 움직임(px) */
 const TAP_SLOP = 8;
 /** 고를 때 터지는 조각의 수와 색(등급마다) */
@@ -53,8 +56,8 @@ interface ClosetHandlers {
 
 /** 차림 말고 옷장이 보여 줄 것 */
 interface ClosetState {
-  /** 잠긴 옷을 입어 보는 중이다 */
-  isTrying: boolean;
+  /** 입어 보는 잠긴 옷(없으면 null) */
+  trying: string | null;
   canUndo: boolean;
 }
 
@@ -66,11 +69,13 @@ export class Closet {
   private readonly sheet: HTMLDivElement;
   private readonly heading: HTMLParagraphElement;
   private readonly grid: HTMLDivElement;
+  private readonly done: HTMLButtonElement;
+  private readonly columns: HTMLDivElement[];
   private readonly slots = new Map<LookTab, HTMLButtonElement>();
   private readonly labels: ClosetLabels;
   private tab: LookTab = "top";
   private look: Readonly<AvatarLook> | null = null;
-  private state: ClosetState = { isTrying: false, canUndo: false };
+  private state: ClosetState = { trying: null, canUndo: false };
 
   /** urlOf: 에셋 키 → 받을 주소(없는 키면 null) */
   constructor(
@@ -109,6 +114,7 @@ export class Closet {
     this.undo.addEventListener("click", () => on.onUndo());
     const leftSlots = this.slotColumn("left"),
       rightSlots = this.slotColumn("right");
+    this.columns = [leftSlots, rightSlots];
     this.stage.append(back, this.undo, dice, leftSlots, rightSlots);
     this.listenHands();
 
@@ -175,6 +181,7 @@ export class Closet {
     done.textContent = labels.done;
     Object.assign(done.style, { width: "100%", marginTop: "10px", fontFamily: FONT });
     done.addEventListener("click", () => on.onDone());
+    this.done = done;
     this.sheet.append(this.tip, this.heading, this.grid, done);
     parent.append(this.stage, this.sheet);
   }
@@ -182,6 +189,16 @@ export class Closet {
   /** 옷장 판의 높이(px) — 카메라가 그 위에 아바타를 담는다 */
   get sheetHeight(): number {
     return this.sheet.offsetHeight;
+  }
+
+  /** 화면 크기에 맞춘다: 장비 칸은 판에 가리지 않게 줄을 나누고, 눕힌 폰에서는 판을 줄인다(뒤로 단추가 있어 OK 는 접는다) */
+  fit() {
+    const isShort = innerHeight < SHORT_PX;
+    this.heading.style.display = isShort ? "none" : "flex";
+    this.done.style.display = isShort ? "none" : "";
+    this.grid.style.height = isShort ? "88px" : "min(196px, 26vh)";
+    const free = innerHeight - this.sheetHeight - SLOTS_TOP - 8;
+    for (const column of this.columns) column.style.height = `${free}px`;
   }
 
   /** 열고 닫는다 */
@@ -198,6 +215,8 @@ export class Closet {
   draw(look: Readonly<AvatarLook>, state: ClosetState) {
     this.look = look;
     this.state = state;
+    // 숨는 단추에 있던 초점은 장비 칸으로 옮긴다
+    if (!state.canUndo && document.activeElement === this.undo) this.slots.get(this.tab)?.focus();
     this.undo.style.visibility = state.canUndo ? "visible" : "hidden";
     this.redraw();
   }
@@ -242,15 +261,15 @@ export class Closet {
           : undefined;
     const cells = values.map((value) => this.cell(value, look, locks));
     this.grid.replaceChildren(...cells);
-    this.drawTip(look, locks);
+    this.drawTip(locks);
     if (refocus === undefined) return;
     cells.find((cell) => cell.dataset.value === refocus)?.focus();
   }
 
   // 입어 보는 옷을 어디서 받는지 적는다(입어 보는 중이 아니면 숨긴다)
-  private drawTip(look: Readonly<AvatarLook>, locks: Locks) {
-    const tried = LOOK_TABS.map((tab) => look[tab]).find((value) => locks.has(value));
-    const from = this.state.isTrying && tried ? locks.get(tried) : undefined;
+  private drawTip(locks: Locks) {
+    const trying = this.state.trying;
+    const from = trying === null ? undefined : locks.get(trying);
     this.tip.style.visibility = from === undefined ? "hidden" : "visible";
     this.tip.textContent = from === undefined ? "" : this.dropLine(from);
   }
@@ -291,7 +310,7 @@ export class Closet {
     b.setAttribute("aria-label", label);
     b.setAttribute("aria-pressed", pressed);
     // 이미 제 옷으로 입고 있는 것은 잠겨 있어도 잠긴 칸이 아니다
-    const isMine = isOn && !this.state.isTrying,
+    const isMine = isOn && this.state.trying !== value,
       from = isMine ? undefined : locks.get(value);
     if (from === undefined) {
       b.addEventListener("click", () => this.on.onPick(tab, value));
@@ -369,9 +388,14 @@ export class Closet {
     const column = document.createElement("div");
     Object.assign(column.style, {
       position: "absolute",
-      top: "calc(78px + env(safe-area-inset-top))",
+      top: `calc(${SLOTS_TOP}px + env(safe-area-inset-top))`,
       display: "flex",
       flexDirection: "column",
+      // 세로로 다 못 서면 아바타 쪽으로 한 줄 더 선다
+      flexWrap: side === "left" ? "wrap" : "wrap-reverse",
+      alignContent: "flex-start",
+      // 줄 사이의 빈 곳은 무대다 — 밀어서 돌리는 손을 막지 않는다
+      pointerEvents: "none",
       gap: "7px",
       // 넓은 화면에서는 아바타 가까이 선다
       [side]: `max(12px + env(safe-area-inset-${side}), 50vw - 330px)`,
@@ -381,8 +405,6 @@ export class Closet {
       if (LEFT_TABS.includes(tab) !== isLeft) continue;
       const slot = document.createElement("button");
       slot.type = "button";
-      const name = this.labels.tabs[tab];
-      slot.setAttribute("aria-label", name);
       slot.addEventListener("click", () => {
         this.tab = tab;
         this.grid.scrollTop = 0;
@@ -404,6 +426,9 @@ export class Closet {
     const isOn = tab === this.tab,
       pressed = String(isOn);
     slot.setAttribute("aria-pressed", pressed);
+    const name = this.labels.tabs[tab],
+      worn = this.optionLabel(tab, value);
+    slot.setAttribute("aria-label", `${name}: ${worn}`);
     slot.replaceChildren();
     slot.style.cssText = "";
     Object.assign(slot.style, {
@@ -420,6 +445,7 @@ export class Closet {
       boxShadow: isOn ? `0 0 0 4px ${PAPER}, 0 0 0 6.5px ${INK}` : `0 3px 0 ${INK}`,
       color: INK,
       cursor: "pointer",
+      pointerEvents: "auto",
       touchAction: "manipulation",
     });
     if (value) {

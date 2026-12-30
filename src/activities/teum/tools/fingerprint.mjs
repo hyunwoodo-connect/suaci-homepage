@@ -61,7 +61,7 @@ page.on("console", (m) => {
   if (m.type() === "error") errors.push(m.text());
 });
 const mapParam = map ? `&map=${map}` : "";
-await page.goto(`${origin}/events/teum?seed=7&fest=0&quick${mapParam}`, {
+await page.goto(`${origin}/events/teum?seed=7&fest=0${mapParam}`, {
   waitUntil: "domcontentloaded",
   timeout: 120000,
 });

@@ -52,8 +52,7 @@ const DANCES: readonly Move[] = ["bounce", "sway", "twist", "march"];
 
 /** 춤의 차례를 맡는다: 추고 쉬기를 되풀이하고, 톡 누르면 뛰며 다음 춤, 옷을 고르면 그 자리를 보여 준다 */
 export class Dancer {
-  /** 저절로 춤춘다(옷장에서는 끄고 가만히 서 있는다) */
-  isLively = true;
+  private isLively = true;
   move: Move = "stand";
   private beats = 0;
   private left = REST_SECONDS;
@@ -63,6 +62,12 @@ export class Dancer {
   private hop = 1;
 
   constructor(private readonly isStill: boolean) {}
+
+  /** 저절로 춤출지 정한다. 끄면(옷장) 추던 춤도 멈추고 선다 */
+  setLively(on: boolean) {
+    this.isLively = on;
+    if (!on) this.start("stand", REST_SECONDS);
+  }
 
   /** 폴짝 뛰며 다음 춤을 춘다 */
   next() {
