@@ -572,7 +572,7 @@ export class Hero {
     const facing = this.yaw + this.turned,
       reelPhase = this.time * 9,
       rock = Math.sin(reelPhase) * 0.1 * this.reel * still,
-      staggered = this.reel * (1 - this.reel) * 0.45;
+      staggered = this.reel * (1 - this.reel) * 0.45 * still;
     root.position.x -= Math.sin(this.yaw) * staggered;
     root.position.z -= Math.cos(this.yaw) * staggered;
     root.rotation.set(0, facing, rock);

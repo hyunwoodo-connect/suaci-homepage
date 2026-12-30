@@ -800,7 +800,8 @@ export class Game {
     const goal = this.isGoalOn ? GOAL : null;
     this.hud.setCount(this.round.count, goal);
     // 절반을 찾으면 해가 진다 — 스탠드가 켜지고 방이 밤이 된다
-    const isNight = this.isGoalOn && this.round.count >= NIGHT_FROM;
+    // 한 번 진 해는 이 판에서 다시 뜨지 않는다(고양이가 한 켤레를 도로 물어 가도)
+    const isNight = this.isNight || (this.isGoalOn && this.round.count >= NIGHT_FROM);
     if (isNight && !this.isNight) {
       this.sounds.play("pat", 0.8);
       this.hud.frame.after(NIGHT_WORD_MS, () => {
