@@ -743,7 +743,6 @@ export class Hero {
 
   // 두 손은 양말의 것이다 — 들고 있던 것과 보드는 내려놓는다(늦게 끼워질 수 있어 프레임마다)
   private emptyHands(rig: Rig) {
-    this.actor.hideBoard();
     const { hand } = rig.worn;
     if (hand) hand.visible = false;
   }
