@@ -13,8 +13,8 @@ export interface Spot {
 const HAND = 40,
   TIP_X = 15,
   TIP_Y = 3;
-/** 한 번 보여 주는 데 드는 시간(ms) */
-const LAP_MS = 2200;
+/** 한 획을 보여 주는 데 드는 시간(ms) */
+const STROKE_MS = 2200;
 /** 길에서 이보다 멀리(px) 건너뛰는 곳은 손을 뗀 것으로 보고 자국을 잇지 않는다 */
 const JUMP = 90;
 const HAND_PATH =
@@ -64,7 +64,10 @@ export function showDemo(parent: HTMLElement, path: readonly Spot[], trail?: Tra
   hand.style.transform = at(first);
   if (REDUCED_MOTION || path.length < 2) return remove;
   const frames = path.map((spot) => ({ transform: at(spot) }));
-  const move = hand.animate(frames, { duration: LAP_MS, iterations: Infinity, easing: "linear" });
+  // 양쪽을 다 보여 줄 때는 그만큼 길게 — 손이 두 배로 빨라지면 못 따라간다
+  const lifts = path.filter((spot, index) => index > 0 && gapOf(path[index - 1], spot) > JUMP),
+    lapMs = STROKE_MS * (1 + Math.min(1, lifts.length) * 0.6);
+  const move = hand.animate(frames, { duration: lapMs, iterations: Infinity, easing: "linear" });
   if (!trail) return remove;
   paper.width = parent.clientWidth;
   paper.height = parent.clientHeight;
@@ -73,9 +76,9 @@ export function showDemo(parent: HTMLElement, path: readonly Spot[], trail?: Tra
   const draw = () => {
     frame = requestAnimationFrame(draw);
     const time = Number(move.currentTime ?? 0),
-      laps = time / LAP_MS,
+      laps = time / lapMs,
       nowLap = Math.floor(laps),
-      share = (time % LAP_MS) / LAP_MS;
+      share = (time % lapMs) / lapMs;
     if (nowLap !== lap) {
       lap = nowLap;
       trail.onDone();

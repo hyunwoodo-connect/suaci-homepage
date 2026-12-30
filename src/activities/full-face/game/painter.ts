@@ -34,6 +34,9 @@ const COVER_EVEN = 0.8,
 /** 결을 펼 때 얼굴을 이만큼 줄였다 늘린다(잡티가 뭉개질 만큼, 이목구비는 남을 만큼) */
 const SMOOTH_SHRINK = 7;
 
+/** 그림 밖을 채울 때 늘이는 가장자리의 굵기(그림 px) */
+const EDGE = 3;
+
 /** 얼굴을 그리는 사람 */
 export class Painter {
   private readonly scratch = sheet(LAYER_W, LAYER_H);
@@ -49,6 +52,27 @@ export class Painter {
     this.sparkles = [sparkleSheet(), sparkleSheet()];
     smoothInto(this.smooth, art.face);
     this.backdrop = topColor(art.face);
+  }
+
+  // 그림의 가장자리 한 줄씩을 바깥으로 늘여 그린다(그림이 화면을 덮는 자리에서는 아무것도 안 보인다)
+  private stretchEdges(ctx: CanvasRenderingContext2D, scale: number, view: View) {
+    const { face } = this.art,
+      left = -view.x * scale,
+      top = -view.y * scale,
+      wide = LAYER_W * scale,
+      tall = LAYER_H * scale,
+      far = LAYER_W - EDGE,
+      // 이음새가 비치지 않게 그림 밑으로 1px 겹친다
+      right = left + wide - 1,
+      above = top + 1,
+      beside = left + 1;
+    if (top > 0) ctx.drawImage(face, 0, 0, LAYER_W, EDGE, left, 0, wide, above);
+    if (left <= 0) return;
+    ctx.drawImage(face, 0, 0, EDGE, LAYER_H, 0, top, beside, tall);
+    ctx.drawImage(face, far, 0, EDGE, LAYER_H, right, top, beside, tall);
+    if (top <= 0) return;
+    ctx.drawImage(face, 0, 0, EDGE, EDGE, 0, 0, beside, above);
+    ctx.drawImage(face, far, 0, EDGE, EDGE, right, 0, beside, above);
   }
 
   /** view 가 보는 자리를 ctx 의 (0, 0, width, height) 에 그린다. isBare 면 민낯만 */
@@ -69,11 +93,13 @@ export class Painter {
     const { layers, has } = this.makeup;
     const lay = (name: LayerName, mode: GlobalCompositeOperation, alpha: number) =>
       put(layers[name].canvas, mode, alpha);
-    // 보는 칸이 그림 밖으로 나가면(물러나 잡은 자리) 남는 칸은 그림 맨 윗줄의 색으로 채운다
+    // 보는 칸이 그림 밖으로 나가면(물러나 잡은 자리) 남는 칸은 그림 가장자리를 늘여 잇는다 — 한 색으로만 채우면 사진의 네모난 끝이 보인다
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
     ctx.fillStyle = this.backdrop;
     ctx.fillRect(0, 0, width, height);
+    const scale = width / view.w;
+    this.stretchEdges(ctx, scale, view);
     put(this.art.face, "source-over", 1);
     if (!isBare) {
       // 쿠션: 바른 자리의 결이 고르게 펴지고 톤이 한 단계 환해진다 — 색만 옅게 얹으면 발랐는지 모른다

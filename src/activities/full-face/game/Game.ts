@@ -7,9 +7,10 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { ART, SOUNDS } from "./assets";
 import { openCard } from "./card";
 import { hexToRgb, rgba } from "./color";
+import type { Spot } from "./demo";
 import { showDemo } from "./demo";
 import { FACE } from "./face";
-import type { Reading } from "./grade";
+import type { Reading, Target } from "./grade";
 import { isMessy, isSideFilled, starsOf } from "./grade";
 import { Makeup } from "./Makeup";
 import type { Order } from "./orders";
@@ -18,7 +19,7 @@ import { Painter, lensSheet } from "./painter";
 import { loadImage } from "./paper";
 import type { ProductId, ZoneName } from "./products";
 import { productsFor } from "./products";
-import { DEADLINE_SECONDS, Round } from "./round";
+import { DEADLINE_SECONDS, LAST_CALL_SECONDS, Round } from "./round";
 import { bandOf, spineOf } from "./targets";
 import { Stage } from "./Stage";
 import type { ChipState } from "./Ticket";
@@ -64,8 +65,10 @@ const WIDE_STAGE = 0.8,
 const SLIP = 0.08;
 /** 틀렸을 때의 소리: 톡 소리를 이만큼 낮춘다 */
 const WRONG_PITCH = 0.5;
-/** 마감 직전의 이만큼(초)은 띠가 붉어지고 초마다 소리가 높아지며 조여 온다 */
-const TIGHT_SECONDS = 10;
+/** 마감 직전의 이만큼(초)은 띠가 붉어지고 초마다 소리가 높아지며 조여 온다 — 재촉받은 때부터 바로 센다 */
+const TIGHT_SECONDS = LAST_CALL_SECONDS;
+/** 하나만 남았을 때 손님이 하는 재촉 */
+const HURRY_SAYS = "택시 왔대요! 하나만 더, 빨리요!";
 /** 마감이 됐을 때 손님이 하는 말과, 그 말을 듣고 사진이 찍힐 때까지(ms) */
 const LEAVING_SAYS = "저 가야 돼요!",
   LEAVE_MS = 900;
@@ -96,6 +99,8 @@ const HINT_MS = 3200,
   HINT_EVERY_MS = 5000;
 /** 가는 자리는 점선 대신 이 굵기(층 px)의 띠로 보인다 */
 const WASH: Partial<Record<ProductId, number>> = { brow: 20, liner: 14 };
+/** 시연의 길이 밑그림 끝에서 떨어지는 칸 수(쿠션만) */
+const INNER = 6;
 /** 채점 표 */
 const GRID = { w: GRADE_W, h: GRADE_H, cell: GRADE_CELL };
 /** 시연의 칠 자국: 색이 없는 제품의 색과, 자국의 진하기 */
@@ -329,9 +334,14 @@ export class Game {
       radius = product.radius * SCALE,
       band = bandOf(radius),
       target = makeup.target(id),
-      // 첫 손짓 하나만 보여 준다(쪽마다 한 획이다) — 실제로 긋게 될 크기 그대로
-      spine = spineOf(target, GRID, band).find((each) => each.length > 1) ?? [],
-      path = spine.map(([x, y]) => stage.toScreen(x, y)),
+      // 얼굴 전체처럼 넓은 자리는 점선에서 더 안쪽만 짚는다
+      reachIn = id === "base" ? INNER : 0,
+      // 화면에 보이는 쪽을 다 보여 준다(쪽마다 한 획) — 한쪽만 보이면 반대쪽을 안 바르게 된다
+      strokes = spineOf(target, GRID, band).map((each) => {
+        const inner = each.filter(([x, y]) => isWellInside(target, x, y, reachIn));
+        return inner.map(([x, y]) => stage.toScreen(x, y));
+      }),
+      path = strokes.filter((each) => each.length > 1 && this.isOnStage(each)).flat(),
       reach = radius * 1.8,
       edge = stage.toScreen(reach, 0),
       origin = stage.toScreen(0, 0),
@@ -348,6 +358,12 @@ export class Game {
       },
       onDone: () => this.ticket?.pop(id),
     });
+  }
+
+  // 길이 화면 안에 다 보이나(한쪽 눈을 당겨 볼 때 반대쪽은 화면 밖이다)
+  private isOnStage(path: readonly Spot[]): boolean {
+    const { clientWidth, clientHeight } = this.parent;
+    return path.every(({ x, y }) => x >= 0 && y >= 0 && x <= clientWidth && y <= clientHeight);
   }
 
   // 손을 댔다: 시연을 치운다
@@ -450,6 +466,10 @@ export class Game {
       this.sounds.play("ready", 0.7);
       this.holdForNews(twist.into.product);
     }
+    if (round.callLast(applied, performance.now())) {
+      ticket.say(HURRY_SAYS, true);
+      this.sounds.play("ready", 0.7);
+    }
     this.showAll(applied);
     // 별이 붙었거나 올랐나(-1 은 아직 안 바른 것)
     const stars = this.starsFor(id),
@@ -457,6 +477,8 @@ export class Game {
       isNew = stars !== null && stars > before;
     if (stars === null) this.stars.delete(id);
     else this.stars.set(id, stars);
+    const reading = makeup.reading(id),
+      hasSlipped = this.react(reading);
     const isComplete = done.length > this.doneCount && round.isComplete(applied);
     this.doneCount = done.length;
     if (isNew && stars > 0) {
@@ -465,17 +487,15 @@ export class Game {
       this.bloom(id, stars);
     } else if (isNew) {
       // 바르긴 했는데 삐뚤다: 반짝이지 않고 낮은 소리로 한마디
-      this.sounds.play("dab", WRONG_PITCH);
+      this.sounds.play("pick", WRONG_PITCH);
       ticket.hint(CROOKED_SAYS, HINT_MS);
       this.hintedAt = performance.now();
-    } else {
+    } else if (!hasSlipped) {
       // 같은 소리가 이어지면 지루하다 — 높이를 조금씩 바꾼다
       const pitch = 0.9 + Math.random() * 0.3;
       this.sounds.play("dab", pitch);
     }
     if (isComplete) this.vanity?.celebrate();
-    const reading = makeup.reading(id);
-    this.react(reading);
     this.guide(reading);
     this.helpOut(reading);
   }
@@ -531,15 +551,16 @@ export class Game {
     this.showAll();
   }
 
-  // 방금 그은 획에 답한다: 밑그림 밖에 묻혔으면 낮은 소리와 깜빡임
-  private react(reading: Reading) {
+  // 방금 그은 획에 답한다: 밑그림 밖에 묻혔으면 톡 대신 둔한 소리가 나고 밑그림이 깜빡인다. 빗나갔으면 true
+  private react(reading: Reading): boolean {
     const { makeup, stage } = this;
-    if (!makeup || !stage) return;
+    if (!makeup || !stage) return false;
     const slipped = reading.stray - this.spillBefore;
     this.spillBefore = reading.stray;
-    if (makeup.tool !== "apply" || slipped <= SLIP) return;
-    this.sounds.play("dab", WRONG_PITCH);
+    if (makeup.tool !== "apply" || slipped <= SLIP) return false;
+    this.sounds.play("pick", WRONG_PITCH);
     stage.blink();
+    return true;
   }
 
   // 사정이 바뀌는 순간: 손을 잠깐 잡아 말풍선을 보게 하고, 새로 들어온 칸을 튀긴다
@@ -592,7 +613,7 @@ export class Game {
     this.ticket?.setTight(shown);
     if (!isTight || seconds === this.tickedAt) return;
     this.tickedAt = seconds;
-    const pitch = 1.1 + (TIGHT_SECONDS - seconds) * 0.1;
+    const pitch = 1.1 + (TIGHT_SECONDS - seconds) * 0.05;
     this.sounds.play("pick", pitch);
   }
 
@@ -733,7 +754,7 @@ export class Game {
       // 이 게임은 빨리가 아니라 잘 바른 만큼 겨룬다 — 틀과 랭킹이 초 대신 점수로 견준다
       this.host.onClear({ seconds, score });
     }
-    const bonus = round.timeBonus(now);
+    const bonus = round.timeBonus(applied, now);
     this.frame.after(FLASH_MS, () => this.showCard(applied, score, bonus));
   }
 
@@ -770,7 +791,10 @@ export class Game {
         points = makeup.score(id),
         said = whyOf(id, flaw),
         // 흠이 없는 판도 다음에 올릴 데를 짚는다(다 만점이면 칭찬만)
-        why = said === NO_FLAW && points < 100 ? `${name} ${points}점만 더 올리면 돼요` : said;
+        why =
+          said === NO_FLAW && points < 100
+            ? `${name} ${100 - points}점만 더 올리면 만점이에요`
+            : said;
       return { product: id, score: points, why };
     });
     const low = Math.min(...marks.map((mark) => mark.score)),
@@ -822,6 +846,22 @@ export class Game {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 그 점(층 px)이 밑그림 안쪽인가(위아래·양옆 reach 칸까지) — 시연의 손끝이 점선 밖에서 시작하지 않게 한다
+function isWellInside(target: Target, x: number, y: number, reach: number): boolean {
+  const across = x / GRADE_CELL,
+    down = y / GRADE_CELL,
+    column = Math.floor(across),
+    row = Math.floor(down);
+  const around = [
+    [0, 0],
+    [reach, 0],
+    [-reach, 0],
+    [0, reach],
+    [0, -reach],
+  ];
+  return around.every(([dx, dy]) => target.part[(row + dy) * GRADE_W + column + dx] > 0);
+}
 
 // 시험 창구(개발 빌드에만): 대신 발라 보는 스크립트가 밑그림을 따라가는 길과 읽은 값을 꺼내 보고,
 // 주문에 없는 제품도 집어 보고, 층의 점이 화면 어디인지 묻는다

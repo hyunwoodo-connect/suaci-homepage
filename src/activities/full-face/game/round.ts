@@ -8,8 +8,10 @@ import type { ProductId } from "./products";
 
 /** 손님이 기다려 주는 시간(초): 서툰 손도 일곱 가지를 한 번씩 만져 볼 만큼 */
 export const DEADLINE_SECONDS = 100;
-/** 시간을 이만큼(몫) 넘게 남기고 찍으면 덤 점수를 다 받는다 */
-const FULL_BONUS_LEFT = 0.3;
+/** 시간을 이만큼(몫) 넘게 남기고 찍으면 덤 점수를 다 받는다 — 잘하는 손끼리도 빠르기로 갈리게 넉넉히 잡는다 */
+const FULL_BONUS_LEFT = 0.6;
+/** 하나만 남으면 손님이 재촉한다: 마감이 이만큼(초) 뒤로 당겨진다 */
+export const LAST_CALL_SECONDS = 20;
 /** 이만큼(가지 수)은 발랐고 가지마다의 점수 평균이 이만큼은 돼야 사진을 찍는다 —
  * 가만히 두거나, 마구 누르거나, 네모로 덮어 놓고 마감만 기다린 손은 판을 깨지 못한다 */
 const SHOOT_ITEMS = 3,
@@ -22,6 +24,8 @@ export class Round {
   private hasTwisted = false;
   /** 첫 손길의 때(ms). 아직이면 null */
   private startedAt: number | null = null;
+  /** 손님이 재촉한 때(ms). 아직이면 null */
+  private calledAt: number | null = null;
   /** 사진을 찍은 때(ms). 아직이면 null */
   private shotAt: number | null = null;
 
@@ -58,13 +62,23 @@ export class Round {
     return true;
   }
 
-  /** 마감까지 남은 시간의 몫(1 → 0). 손을 대기 전이면 null */
+  /** 하나만 남았으면 손님이 재촉한다(판에 한 번). 이번에 재촉했으면 true */
+  callLast(applied: readonly ProductId[], now: number): boolean {
+    const open = this.steps.length - this.done(applied).length;
+    if (this.calledAt !== null || open !== 1) return false;
+    this.calledAt = now;
+    return true;
+  }
+
+  /** 마감까지 남은 시간의 몫(1 → 0). 재촉한 뒤에는 당겨진 마감까지다. 손을 대기 전이면 null */
   timeLeft(now: number): number | null {
-    if (this.startedAt === null) return null;
+    const left = this.unhurriedLeft(now);
+    if (left === null || this.calledAt === null) return left;
     const until = this.shotAt ?? now,
-      spent = (until - this.startedAt) / 1000,
-      left = 1 - spent / DEADLINE_SECONDS;
-    return Math.max(0, left);
+      waited = (until - this.calledAt) / 1000,
+      last = (LAST_CALL_SECONDS - waited) / DEADLINE_SECONDS,
+      nearer = Math.min(left, last);
+    return Math.max(0, nearer);
   }
 
   /** 하지 말라는데 바른 것 */
@@ -72,16 +86,17 @@ export class Round {
     return this.order.avoid.filter((id) => applied.includes(id));
   }
 
-  /** 시간을 남긴 몫(0~1): 넉넉히 남기고 찍었으면 다 받고, 마감에 찍혔으면 못 받는다 */
-  timeShare(now: number): number {
-    const left = this.timeLeft(now) ?? 0,
+  /** 시간을 남긴 몫(0~1): 넉넉히 남기고 찍었으면 다 받고, 다 못 바르고 찍혔으면 못 받는다 */
+  timeShare(applied: readonly ProductId[], now: number): number {
+    if (!this.isComplete(applied)) return 0;
+    const left = this.unhurriedLeft(now) ?? 0,
       share = left / FULL_BONUS_LEFT;
     return Math.min(1, share);
   }
 
   /** 시간을 남겨 얹는 점수(끝 카드에 찍는다) */
-  timeBonus(now: number): number {
-    const points = this.timeShare(now) * RUSH_BONUS;
+  timeBonus(applied: readonly ProductId[], now: number): number {
+    const points = this.timeShare(applied, now) * RUSH_BONUS;
     return Math.round(points);
   }
 
@@ -106,8 +121,17 @@ export class Round {
     offTone = 0,
   ): number {
     const marks = this.marks(applied, scoreOf),
-      share = this.timeShare(now),
+      share = this.timeShare(applied, now),
       broken = this.avoided(applied).length + offTone;
     return roundScore(marks, share, broken);
+  }
+
+  // 재촉과 상관없이 처음 마감까지 남은 몫: 덤 점수는 이것으로 준다(재촉받았다고 덤이 깎이지 않는다)
+  private unhurriedLeft(now: number): number | null {
+    if (this.startedAt === null) return null;
+    const until = this.shotAt ?? now,
+      spent = (until - this.startedAt) / 1000,
+      left = 1 - spent / DEADLINE_SECONDS;
+    return Math.max(0, left);
   }
 }

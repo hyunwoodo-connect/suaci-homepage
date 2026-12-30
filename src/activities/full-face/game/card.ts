@@ -71,7 +71,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
   const print = add(card, "div", {
     position: "relative",
     flex: "none",
-    width: isWide ? "min(30vw, 54vh, 300px)" : "min(68vw, 30vh, 320px)",
+    width: isWide ? "min(30vw, 54vh, 300px)" : "min(68vw, 27vh, 320px)",
     padding: "10px 10px 46px",
     background: "#fff",
     boxShadow: "0 14px 36px rgba(11,92,53,.28)",
@@ -119,7 +119,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
-    gap: "18px",
+    gap: isWide ? "12px" : "clamp(8px, 1.8vh, 18px)",
     minWidth: "0",
   });
   const line = add(side, "p", {
@@ -166,6 +166,20 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     reason = weak ? weak.why : "",
     onTime = spec.bonus > 0 ? ` · +${spec.bonus} 남긴 시간` : "",
     record = recordNote(spec.score, spec.best);
+  // 지난 나와의 승부는 작은 글에 묻지 않고 따로 크게 보인다
+  if (record) {
+    const rival = add(side, "p", {
+      margin: "0",
+      padding: "4px 14px",
+      borderRadius: "999px",
+      background: INK,
+      color: LIME,
+      fontSize: "15px",
+      fontWeight: "800",
+      fontVariantNumeric: "tabular-nums",
+    });
+    rival.textContent = record;
+  }
   const note = add(side, "p", {
     margin: "0",
     fontSize: "13px",
@@ -173,7 +187,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     textAlign: "center",
     wordBreak: "keep-all",
   });
-  note.textContent = `${reason}${onTime}${record}`;
+  note.textContent = `${reason}${onTime}`;
   if (spec.next) {
     const teaser = add(side, "p", {
       margin: "0",
@@ -295,7 +309,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
 function recordNote(score: number, best: number | undefined): string {
   if (best === undefined) return "";
   const gap = score - best;
-  if (gap > 0) return ` · 지난 최고보다 +${gap}`;
-  if (gap === 0) return " · 지난 최고와 같아요";
-  return ` · 지난 최고 ${best}점까지 ${-gap}점`;
+  if (gap > 0) return `내 최고 ${best}점, 이번 +${gap}`;
+  if (gap === 0) return `내 최고 ${best}점과 같아요`;
+  return `내 최고 ${best}점까지 ${-gap}점`;
 }
