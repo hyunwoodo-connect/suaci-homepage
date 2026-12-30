@@ -260,6 +260,8 @@ export class Vanity {
   setFirst(ids: readonly ProductId[]) {
     const slots = ids.map((id) => this.slots.get(id)).filter((slot) => slot !== undefined);
     this.row?.prepend(...slots);
+    // 지난 판에서 밀어 둔 줄을 맨 앞으로 돌린다(고른 것이 화면 밖에 있지 않게)
+    this.row?.scrollTo({ left: 0 });
   }
 
   /** 밖에서 제품을 집는다(주문표의 칸을 눌렀다) */
@@ -427,7 +429,8 @@ export class Vanity {
       this.on.onPick();
     }
     this.fillPans();
-    this.slots.get(id)?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    const behavior = REDUCED_MOTION ? "auto" : "smooth";
+    this.slots.get(id)?.scrollIntoView({ behavior, inline: "center", block: "nearest" });
     this.on.onChange();
   }
 
