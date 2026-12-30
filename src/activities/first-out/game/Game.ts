@@ -46,7 +46,7 @@ const ARRIVE_MS = 730,
 const MINE_BEHIND = 3.1,
   DRIVE_AWAY = 18;
 /** 첫 손짓이 닿을 때까지 갇힌 내 차까지 한 화면에 담느라 뒤로 더 담는 길이(m) · 내 차 위의 말 */
-const INTRO_ROOM = 3.6,
+const INTRO_ROOM = 2.4,
   MINE_SAYS = "내 차",
   MINE_LIFT = 0.2;
 /** 주차한 차가 굴러 들어가는 자리(건너편 칸, x) */
@@ -111,7 +111,6 @@ export class Game {
   private isShowingDrag = false;
   private gateSaysUntil = 0;
   private mineAt = 0;
-  /** 판의 첫머리가 남은 시간(ms) — 아바타가 놓인 뒤부터 센다 */
   /** 이번 판을 깨기 전의 내 최고(끝 글이 이것과 견준다) */
   private bestBefore: number | undefined;
   private raf = 0;

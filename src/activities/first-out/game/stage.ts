@@ -27,7 +27,7 @@ const WIDE: Side = { perSpan: 0.8, least: 7.6, most: 9.5, behind: -0.16, yaw: 0.
  * 세운 폰의 옆모습(아바타의 발밑에서): 화각 · 아바타 뒤와 빈 칸 끝 너머로 더 담는 길이(m) · 통로에서 떨어지는 거리의 범위 ·
  * 아바타 쪽으로 살짝 물러선 각(가까운 아바타가 크고, 통로가 오른쪽 위로 뻗는다) · 눈높이(거리의 배수 + m) · 보는 높이
  */
-const TALL = { fov: 50, back: 1, front: 0.2, least: 11.6, most: 17, behind: 0.25, rise: 0.3, lift: 0.4, aimY: 4.4 }; // prettier-ignore
+const TALL = { fov: 50, back: 1, front: 0.2, least: 11.6, most: 21, behind: 0.25, rise: 0.3, lift: 0.4, aimY: 4.4 }; // prettier-ignore
 /** 다 깬 뒤: 내 차 곁에서 손 흔드는 아바타를 앞 옆에서 본다(아바타의 발밑에서). 세운 폰은 폭이 좁아 이 배수만큼 물러선다 */
 const FINALE_EYE = new THREE.Vector3(4.4, 2.5, -4.4),
   FINALE_AIM = new THREE.Vector3(0, 1.7, 0),

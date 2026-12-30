@@ -49,24 +49,24 @@ interface Pose {
 }
 
 const POSES: Readonly<Record<HeroAct, Pose>> = {
-  stand: { lean: 0, bend: 0, pivot: 1, lift: 0, thigh: 0, knee: 0, kick: 0, reach: 0.2, drop: 1.2, elbow: 0.3, head: 0.05, call: 0, hi: 0 }, // prettier-ignore
-  brace: { lean: 0.16, bend: 0.26, pivot: 1, lift: 0, thigh: 0.08, knee: -0.16, kick: 0, reach: 0.7, drop: 1.34, elbow: 0.04, head: 0.4, call: 0, hi: 0 }, // prettier-ignore
-  push: { lean: 0.22, bend: 0.3, pivot: 1, lift: 0, thigh: 0.1, knee: -0.22, kick: 0.3, reach: 0.7, drop: 1.35, elbow: 0.02, head: 0.5, call: 0, hi: 0 }, // prettier-ignore
-  pull: { lean: -0.08, bend: 0.36, pivot: 1, lift: 0, thigh: 0.3, knee: -0.55, kick: 0.2, reach: 0.9, drop: 1.32, elbow: 0.02, head: 0.2, call: 0, hi: 0 }, // prettier-ignore
-  jog: { lean: 0.2, bend: 0.08, pivot: 1, lift: 0, thigh: 0.15, knee: -0.4, kick: 0.6, reach: 0.6, drop: 1.2, elbow: 1, head: 0.15, call: 0, hi: 0 }, // prettier-ignore
+  stand: { lean: 0, bend: 0, pivot: 1, lift: 0, thigh: 0, knee: 0, kick: 0, reach: 0.3, drop: 0.15, elbow: 0.3, head: 0.05, call: 0, hi: 0 }, // prettier-ignore
+  brace: { lean: 0.16, bend: 0.26, pivot: 1, lift: 0, thigh: 0.08, knee: -0.16, kick: 0, reach: 1.2, drop: 0.8, elbow: 0.1, head: 0.4, call: 0, hi: 0 }, // prettier-ignore
+  push: { lean: 0.22, bend: 0.3, pivot: 1, lift: 0, thigh: 0.1, knee: -0.22, kick: 0.3, reach: 1.3, drop: 0.8, elbow: 0.1, head: 0.5, call: 0, hi: 0 }, // prettier-ignore
+  pull: { lean: -0.08, bend: 0.36, pivot: 1, lift: 0, thigh: 0.3, knee: -0.55, kick: 0.2, reach: 1.3, drop: 0.8, elbow: 0.1, head: 0.2, call: 0, hi: 0 }, // prettier-ignore
+  jog: { lean: 0.2, bend: 0.08, pivot: 1, lift: 0, thigh: 0.15, knee: -0.4, kick: 0.6, reach: 0.6, drop: 0.6, elbow: 1, head: 0.15, call: 0, hi: 0 }, // prettier-ignore
   kick: { lean: -0.15, bend: 0, pivot: 1, lift: 0, thigh: 0.75, knee: -0.2, kick: 0.5, reach: 0, drop: 0.8, elbow: 0.3, head: 0.3, call: 0, hi: 0 }, // prettier-ignore
   reel: { lean: -0.16, bend: -0.1, pivot: 1, lift: 0, thigh: 0.32, knee: -0.5, kick: 0.22, reach: 0.8, drop: 1.1, elbow: 0.3, head: -0.25, call: 0, hi: 0 }, // prettier-ignore
-  phone: { lean: -0.05, bend: 0, pivot: 1, lift: 0, thigh: 0, knee: 0, kick: 0, reach: 0.1, drop: 1.15, elbow: 0.2, head: 0.1, call: 1, hi: 0 }, // prettier-ignore
-  wave: { lean: 0, bend: 0, pivot: 1, lift: 0, thigh: 0, knee: 0, kick: 0, reach: 0.15, drop: 1.2, elbow: 0.3, head: 0.12, call: 0, hi: 1 }, // prettier-ignore
+  phone: { lean: -0.05, bend: 0, pivot: 1, lift: 0, thigh: 0, knee: 0, kick: 0, reach: 0.25, drop: 0.15, elbow: 0.2, head: 0.1, call: 1, hi: 0 }, // prettier-ignore
+  wave: { lean: 0, bend: 0, pivot: 1, lift: 0, thigh: 0, knee: 0, kick: 0, reach: 0.25, drop: 0.15, elbow: 0.3, head: 0.12, call: 0, hi: 1 }, // prettier-ignore
 };
 const PARTS = Object.keys(POSES.stand) as (keyof Pose)[];
 
 /** 전화를 얼굴 앞에 든 오른팔(윗팔은 어깨 아래에 둔다 — 소매가 늘어나지 않는다): 앞으로 든 각·옆으로 내린 각·팔꿈치 */
 const CALL_ARM = { reach: 1.05, drop: 1.25, elbow: 1.7 };
 /** 손을 흔드는 오른팔: 몸 바깥으로 어깨 높이까지 펴 들고 팔을 통째로 위아래로 흔든다(팔꿈치를 접으면 소매가 조각난다) · 박자(라디안/초)와 폭 */
-const HI_ARM = { reach: 0.25, drop: -0.7, elbow: 0.1 },
+const HI_ARM = { reach: 0.25, drop: -1.1, elbow: 0.1 },
   HI_BEAT = 13,
-  HI_SWAY = 0.32;
+  HI_SWAY = 0.4;
 /** 휘청: 뒤로 밀려났다 돌아오는 거리(m) · 몸이 앞뒤로 흔들리는 폭(라디안)과 횟수 */
 const REEL_BACK = 0.4,
   REEL_SWAY = 0.12,
@@ -78,7 +78,7 @@ const HOLD_HIGH = 0.94,
   HOLD_DOWN = -0.4,
   HOLD_UP = 0.6;
 /** 출구 쪽을 보되 옆의 카메라로 어깨를 연 각(얼굴 옆선이 보인다) · 밀지 않을 때 몸을 더 여는 각(얼굴이 보인다) · 전화 때 카메라 쪽으로 돌아서는 각 */
-const AHEAD = Math.PI - 0.3,
+const AHEAD = Math.PI - 0.55,
   OPEN = Math.PI - 1.05,
   TURNED = 1.25;
 /** 위에서 떨어져 놓일 때의 높이(m)와 빠르기(m/초²) */

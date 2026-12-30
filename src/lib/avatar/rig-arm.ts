@@ -230,8 +230,10 @@ function keepOutside(way: THREE.Vector3, outward: number, faceDir: number) {
   const forward = way.x * faceDir,
     reached = forward / AHEAD,
     ahead = THREE.MathUtils.clamp(reached, 0, 1),
-    isUp = way.y > 0,
-    least = isUp ? -CROSS : THREE.MathUtils.lerp(HANG, -CROSS, ahead),
+    // 어깨 위로 든 팔은 막지 않는다 — 수평 둘레에서 서서히 푼다(한 번에 풀면 팔이 튄다)
+    lifted = THREE.MathUtils.smoothstep(way.y, -0.1, 0.3),
+    freed = Math.max(ahead, lifted),
+    least = THREE.MathUtils.lerp(HANG, -CROSS, freed),
     across = way.z * outward;
   if (across >= least) return;
   const rest = Math.hypot(way.x, way.y),
