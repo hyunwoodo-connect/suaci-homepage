@@ -4,6 +4,7 @@ import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
+import { buzz } from "@/lib/game-kit/haptic";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
@@ -15,7 +16,7 @@ import { CatKit } from "./cat";
 import { Controls } from "./controls";
 import { Encore } from "./encore";
 import { Finale } from "./finale";
-import { BIN_SOUNDS, pitchOf, vibrate } from "./feel";
+import { BIN_SOUNDS, pitchOf } from "./feel";
 import { Fx } from "./fx";
 import type { HeroAct } from "./hero";
 import { Hero } from "./hero";
@@ -334,7 +335,7 @@ export class Game {
     const rate = 0.95 + Math.random() * 0.15;
     this.sounds.play("peel", rate);
     if (at) this.fx.puff("label", at);
-    vibrate(6);
+    buzz(6);
   }
 
   private pet(hero: Hero, left: number) {
@@ -344,7 +345,7 @@ export class Game {
     const rate = 1.3 - left * 0.15;
     this.sounds.play("purr", rate);
     if (at) this.fx.puff("fur", at);
-    vibrate(6);
+    buzz(6);
   }
 
   // 물건이 통에 닿았다: 들어갔으면 통이 꿀꺽하고 색종이가 튀고, 아니면 도리질하며 뱉는다
@@ -356,7 +357,7 @@ export class Game {
       this.sounds.play("spit", rate);
       this.fx.puff("spit", at);
       if (!REDUCED_MOTION) this.stage.bump(0.4);
-      vibrate(30);
+      buzz(30);
       return;
     }
     const heat = combo / COMBO_FULL,
@@ -378,7 +379,7 @@ export class Game {
       size: 0.06,
     });
     this.showCount();
-    vibrate(10);
+    buzz(10);
     const spot = this.stage.project(at);
     if (combo >= COMBO_FROM && !isLast) this.hud.showCombo(combo, spot);
     if (combo > 0 && combo % 10 === 0 && !REDUCED_MOTION) this.stage.bump(0.3);
@@ -390,7 +391,7 @@ export class Game {
     this.sounds.play("win");
     this.fx.puff("win", at);
     if (!REDUCED_MOTION) this.stage.bump(0.8);
-    vibrate(60);
+    buzz(60);
   }
 
   // 마지막 것을 던진 순간이 깬 순간이다. round 가 한 번만 알리므로 여기도 한 번만 온다
@@ -430,7 +431,7 @@ export class Game {
     this.sounds.play("land", 0.7);
     if (!REDUCED_MOTION) this.stage.bump(0.7);
     this.fx.puff("thud", this.encore.spot);
-    vibrate(40);
+    buzz(40);
   }
 
   private showEnding() {

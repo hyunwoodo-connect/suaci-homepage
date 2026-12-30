@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { seeded } from "@/lib/game-kit/random";
+
 import { makeLayout, PAR_MARKS } from "./layout";
 import type { Dir } from "./room";
 import { DIRS } from "./room";
 import { WAVES } from "./rules";
 import { newRun } from "./run";
-import { seeded } from "./seeded";
 import { blind, clumsy, judged, play, skilled, sloppy } from "./testing/player";
 
 // 꼼수가 안 통하고, 실력이 기록에 실린다는 것을 손 여럿으로 돌려서 지킨다

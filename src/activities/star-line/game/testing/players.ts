@@ -1,5 +1,6 @@
-import type { Rng } from "../rng";
-import { seeded } from "../rng";
+import { seeded } from "@/lib/game-kit/random";
+import type { Rng } from "@/lib/game-kit/random";
+
 import type { Round } from "../round";
 import { drag, isStunned, lift, press, startRound, targetStar, tick, tipStar } from "../round";
 import { passerAt, starAt } from "../sky";

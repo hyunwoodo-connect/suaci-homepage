@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { seeded } from "@/lib/game-kit/random";
+
 import type { Item, Round, RoundEvent } from "./round";
 import { isNice } from "./kinds";
 import {
@@ -12,7 +14,6 @@ import {
   stepRound,
   waveAt,
 } from "./round";
-import { seeded } from "./seeded";
 import {
   GOOD,
   MACHINE,

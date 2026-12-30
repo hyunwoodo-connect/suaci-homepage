@@ -1,11 +1,11 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 
 import type { SockKind } from "./kinds";
 import { CHEST, CHEST_FRONT, CHEST_GAP, CHEST_INSIDE, KNOB } from "./palette";
 import type { Socks } from "./socks";
-import { Solid, toyMaterial } from "./solid";
 
 // 서랍장. 맨 아래 서랍이 내 옆으로 길게 빠져 있고, 맞춘 켤레가 한 뭉치씩 줄지어 들어간다.
 // 다 차면 스르륵 닫힌다. 고양이는 이 위에 올라앉아 지켜본다

@@ -1,11 +1,11 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 
 import { BOX_HEIGHT } from "./field";
 import { CAT, CAT_PINK, CAT_WHITE, EYE } from "./palette";
 import { EMPTY_SCALE } from "./parcel";
-import { Solid, toyMaterial } from "./solid";
 
 // 짝: 빈 상자만 보면 들어가는 고양이. 상자가 하나 뜯길 때마다 방금 빈 상자로 폴짝 옮겨 가 고개만 내민다.
 // 삐끗하면 놀라서 쏙 숨는다. 셋째 상자에서는 뜯을 상자 위에 올라앉아 테이프를 깔고 앉는다 — 칼로 콕 건드리면 제 상자로 돌아간다

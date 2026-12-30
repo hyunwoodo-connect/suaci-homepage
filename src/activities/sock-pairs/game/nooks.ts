@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { SockKind } from "./kinds";
@@ -26,7 +27,6 @@ import type { Nook, Toe } from "./round";
 import { NOOKS } from "./round";
 import type { Socks } from "./socks";
 import { FOOT_LINE, SOCK_LENGTH, TOE_REACH } from "./socks";
-import { Solid, toyMaterial } from "./solid";
 
 // 숨을 곳 일곱과 거기서 삐져나온 발끝. 숨은 양말은 통째로 보이지 않는다 — 입구에서 자르는 면으로 잘라 발끝만 그리고, 그 발끝이 꼼지락거린다.
 // 발끝을 톡 누르면 살짝 늘었다 돌아오고(끌어야 한다), 잡아 당기는 동안에는 그곳이 양말을 붙들고 버틴다: 힘을 줄 때 수건·쿠션·바구니·화분이 바르르 떤다.

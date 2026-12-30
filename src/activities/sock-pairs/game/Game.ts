@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
+import { seeded } from "@/lib/game-kit/random";
 import { recordLine, recordText } from "@/lib/game-labels";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
@@ -31,7 +32,7 @@ import { CHEST_FOOT, Dresser } from "./dresser";
 import { Hero } from "./hero";
 import { Hud } from "./hud";
 import type { SockKind } from "./kinds";
-import { GOAL, seeded } from "./kinds";
+import { GOAL } from "./kinds";
 import { CAT_SEAT, Nooks } from "./nooks";
 import { HOME, Room } from "./room";
 import type { Hunt, Nook, Place, RoundEvent } from "./round";

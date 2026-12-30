@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { Solid, drawTexture, toyMaterial } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { Target } from "./flight";
@@ -8,7 +9,6 @@ import { BIN_HEIGHT, FOOT_RADIUS, RIM_RADIUS } from "./flight";
 import { BIN, BIN_INSIDE, ROBOT, ROBOT_LIGHT, ROBOT_RING } from "./palette";
 import { ROBOT_HEIGHT } from "./round";
 import type { Spot } from "./stages";
-import { Solid, drawTexture, toyMaterial } from "./solid";
 
 // 휴지통: 노란 철망 통. 들어가면 꿀꺽 삼키듯 눌렸다 튀고, 테두리에 맞으면 팽이처럼 비틀거린다.
 // 로봇청소기에 실리면 그 위에 얹혀 좌우로 오간다 — 오가는 길과 머무는 양 끝은 바닥에 그려 둔다(앞서 겨눌 단서).

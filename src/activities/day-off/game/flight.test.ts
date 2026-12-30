@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { seeded } from "@/lib/game-kit/random";
+
 import { DAY_OFF_GOAL } from "../goal";
 import type { Flight, FlightEvent } from "./flight";
 import { MID } from "./course";
 import { SHIELD_SECONDS, flyOn, pickReach, startFlight, stepFlight } from "./flight";
 import { BASE_SPEED, BODY, CALM_PICK, CEIL, EASY_PICK, FLOOR, PICK, TOP_SPEED } from "./rules";
 import { DT, FAIR, GOOD, LOST, POOR, flyGreedy, flyHuman, flyPerfect, shouldHold, spread } from "./testing/pilots"; // prettier-ignore
-import { seeded } from "./seeded";
 
 const GOAL = DAY_OFF_GOAL.count;
 

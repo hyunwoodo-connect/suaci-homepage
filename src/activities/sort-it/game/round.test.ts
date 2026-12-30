@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { seeded } from "@/lib/game-kit/random";
+
 import type { Dir } from "./items";
 import { DIRS, HOME } from "./items";
-import { GOAL, UP_FROM, buildQueue, seeded } from "./queue";
+import { GOAL, UP_FROM, buildQueue } from "./queue";
 import type { Input, Round, RoundEvent } from "./round";
 import { BUFFER_SECONDS, act, answerOf, gapOf, needsHint, openDirs, startRound } from "./round";
 import { stepRound } from "./round";

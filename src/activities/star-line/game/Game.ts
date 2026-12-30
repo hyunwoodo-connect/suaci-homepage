@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
+import { buzz } from "@/lib/game-kit/haptic";
 import { isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 import { recordLine, recordText } from "@/lib/game-labels";
@@ -396,7 +397,7 @@ export class Game {
       if (event.node > 0) hero?.swing();
       const pitch = event.isBright ? 1.15 + event.gauge * 0.1 : 0.9;
       sounds.play("link", pitch);
-      navigator.vibrate?.(BUZZ_LINK);
+      buzz(BUZZ_LINK);
       hud.setGauge(event.gauge, GAUGE_FULL);
       if (event.node === 0) this.begin();
       if (event.isBright) sounds.play("bright");
@@ -413,7 +414,7 @@ export class Game {
       hud.say(word);
       hud.setGauge(0, GAUGE_FULL);
       sounds.play("slip");
-      navigator.vibrate?.(BUZZ_SLIP);
+      buzz(BUZZ_SLIP);
     }
     if (event.type === "cut") {
       const stunned = round.stunUntil - now;
@@ -432,7 +433,7 @@ export class Game {
       hud.say(word);
       hud.setGauge(round.gauge, GAUGE_FULL);
       sounds.play("slip", 1.25);
-      navigator.vibrate?.(BUZZ_SLIP);
+      buzz(BUZZ_SLIP);
     }
     if (event.type === "nudge") {
       heavens.frown(event.star);

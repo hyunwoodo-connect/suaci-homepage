@@ -4,6 +4,7 @@ import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
+import { buzz } from "@/lib/game-kit/haptic";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
@@ -830,9 +831,4 @@ function besideTape(at: Point, from: Point, to: Point): Point {
     gapY = out.y - at.y,
     room = Math.hypot(gapX, gapY);
   return room >= CAT_ASIDE * 0.8 ? out : step(-side);
-}
-
-// 떨림(되는 기기만)
-function buzz(pattern: number | number[]) {
-  if (typeof navigator.vibrate === "function") navigator.vibrate(pattern);
 }

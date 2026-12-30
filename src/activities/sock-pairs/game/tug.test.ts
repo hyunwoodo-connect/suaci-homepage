@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { seeded } from "./kinds";
+import { seeded } from "@/lib/game-kit/random";
+
 import type { Beat, Tug, TugStep } from "./tug";
 import { EASE_LINE, easedBeat, isSlack, makeBeat, startTug, stepTug, tensionAt } from "./tug";
 

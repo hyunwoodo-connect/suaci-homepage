@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { roundSeed, seeded } from "./seeded";
+import { seeded } from "@/lib/game-kit/random";
+
+import { roundSeed } from "./seeded";
 
 describe("seeded", () => {
   it("씨앗이 같으면 같은 차례가 나온다", () => {

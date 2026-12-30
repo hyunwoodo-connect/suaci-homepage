@@ -1,7 +1,8 @@
+import { seeded } from "@/lib/game-kit/random";
+
 import type { Round } from "../round";
 import { beginRound, startRound, stepRound } from "../round";
 import { CATCH_Y, KINDS, LATE_CATCH } from "../rules";
-import { seeded } from "../seeded";
 
 import { PAYDAY_GOAL } from "../../goal";
 

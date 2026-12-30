@@ -1,3 +1,5 @@
+import type { Rng } from "@/lib/game-kit/random";
+
 // 양말의 무늬. 두 색으로만 그리므로 무늬는 색과 모양으로 갈린다.
 // 대부분은 멀리서도 갈리고, 두 쌍(주황 빗금과 주황 발끝, 파란 점과 파란 고리)은 색이 같아 닮았다 — 뒤쪽 판의 가짜 발끝이 된다
 
@@ -29,32 +31,6 @@ export const ALL_KINDS: readonly SockKind[] = [
   ...TWIN_KINDS.filter((kind) => kind !== "backslash"),
   ...LATE_KINDS,
 ];
-
-/** 0 이상 1 미만의 난수를 내는 함수 */
-export type Rng = () => number;
-
-/** 씨앗으로 고정한 난수(시험과 다시 보기에 쓴다) */
-export function seeded(seed: number): Rng {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** 섞은 사본 */
-export function shuffled<T>(items: readonly T[], rng: Rng): T[] {
-  const out = [...items];
-  for (let k = out.length - 1; k > 0; k -= 1) {
-    const roll = rng() * (k + 1),
-      pick = Math.floor(roll);
-    [out[k], out[pick]] = [out[pick], out[k]];
-  }
-  return out;
-}
 
 /** 0 이상 count 미만의 정수 하나 */
 export function pickIndex(count: number, rng: Rng): number {

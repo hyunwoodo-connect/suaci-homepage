@@ -1,9 +1,10 @@
+import { seeded } from "@/lib/game-kit/random";
+
 import { GENTLE_SPEED } from "../gentle";
 import type { Point } from "../path";
 import { pointAt } from "../path";
 import type { Round } from "../round";
 import { drag, lift, NEXT_BOX_SECONDS, pawStop, press, reachOf, shoo, startRound } from "../round";
-import { seeded } from "../seeded";
 import { GOAL } from "../tapes";
 
 import { stopBefore } from "./player";

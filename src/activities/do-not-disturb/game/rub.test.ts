@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { seeded } from "@/lib/game-kit/random";
+
 import { isNice } from "./kinds";
 import type { Item, Round } from "./round";
 import { beginStroke, slashRound, startRound, stepRound } from "./round";
-import { seeded } from "./seeded";
 import { USUAL, median, times } from "./testing/players";
 
 // 꼼수 막기: 알림을 보지 않고 화면을 비비기만 하는 손은 보고 긋는 보통 사람보다 느려야 한다

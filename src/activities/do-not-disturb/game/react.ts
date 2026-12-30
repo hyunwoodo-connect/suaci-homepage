@@ -1,3 +1,4 @@
+import { buzz } from "@/lib/game-kit/haptic";
 import type { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { say } from "@/lib/game-words";
@@ -121,7 +122,7 @@ export class Reactions {
     sounds.play("pop", rate);
     if (hits === 1) sounds.play("swish", swishRate);
     hero.cheer(nod);
-    navigator.vibrate?.(8);
+    buzz(8);
     if (bonus > 0) {
       const comboRate = hits >= 5 ? 1.26 : 1;
       sounds.play("combo", comboRate);
@@ -152,7 +153,7 @@ export class Reactions {
     fx.ring(item.x, item.y, HALO);
     const rate = 0.95 + Math.random() * 0.1;
     sounds.play("oops", rate);
-    navigator.vibrate?.([30, 40, 30]);
+    buzz([30, 40, 30]);
     this.wail = WAILS[item.kind as NiceKind] ?? WAILS.heart;
     this.shock = 1.15;
     if (lost > 0) {

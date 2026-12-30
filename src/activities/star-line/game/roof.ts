@@ -16,11 +16,11 @@ import {
   WINDOW,
 } from "./palette";
 import { ease } from "@/lib/avatar/motion";
+import { seeded } from "@/lib/game-kit/random";
+import type { Rng } from "@/lib/game-kit/random";
+import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 
-import type { Rng } from "./rng";
-import { seeded } from "./rng";
 import { disposeModel, fitModel, glowModel } from "./models";
-import { Solid, toyMaterial } from "./solid";
 
 // 무대: 퇴근한 밤의 옥상. 초록 바닥에 돗자리 한 장, 난간 너머로 불 켜진 건물들과 졸린 달.
 // 놀 때는 카메라가 하늘을 올려다봐서 난간과 건물 머리만 보이고, 끝 장면에서 카메라가 올라가면 돗자리가 드러난다

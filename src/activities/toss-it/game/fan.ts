@@ -1,9 +1,9 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 
 import { FAN_BLADE, FAN_BODY, RIBBON } from "./palette";
-import { Solid, toyMaterial } from "./solid";
 
 // 선풍기와 바람: 바람의 방향은 선풍기가 선 쪽, 세기는 리본이 눕는 각과 바닥을 스치는 바람 줄기의 빠르기로 읽힌다.
 // 숫자는 없다 — 리본이 축 늘어지면 약하고, 곧게 누워 파르르 떨면 세다

@@ -5,11 +5,11 @@ import type { Rig, SkinPoint } from "@/lib/avatar/rig-body";
 import { handSkinPoints, palmCenter } from "@/lib/avatar/rig-hand";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
+import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { BOX_SIZE, TOP_Y } from "./field";
 import { BLADE, CALM, HOT, KNIFE, SNORE, SNORE_INK, WARM } from "./palette";
-import { Solid, toyMaterial } from "./solid";
 
 // 상자 너머에 무릎 꿇고 앉은 내 아바타. 오른손이 칼을 쥐고 내가 긋는 대로 테이프를 따라간다 —
 // 팔은 표가 아니라 칼의 자리를 보고 푼다(어깨·팔꿈치를 조금씩 돌려 손바닥을 칼에 맞춘다).

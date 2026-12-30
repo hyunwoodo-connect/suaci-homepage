@@ -1,10 +1,10 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 
 import { BOX_HEIGHT, BOX_SIZE } from "./field";
 import { CARDBOARD, CARDBOARD_DARK, INSIDE, LABEL } from "./palette";
-import { Solid, toyMaterial } from "./solid";
 
 // 택배 상자 하나: 몸통과 좌우로 벌어지는 뚜껑 날개 둘. 뜯는 상자는 무대 한가운데에 있고,
 // 다 뜯기면 날개가 벌어진 채 고양이 자리로 날아가 빈 상자로 남는다

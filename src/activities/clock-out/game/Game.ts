@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
+import { buzz } from "@/lib/game-kit/haptic";
 import { recordLine, recordText } from "@/lib/game-labels";
 import { recordSeconds } from "@/lib/game-kit/frame";
 import { fetchCast } from "@/lib/game-kit/fetch";
@@ -12,7 +13,6 @@ import { CLOCK_OUT_GOAL } from "../goal";
 import type { ModelKey } from "./assets";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { farewell } from "./farewell";
-import { buzz } from "./feel";
 import { FLOORS, floorOf } from "./floors";
 import { isSeeing } from "./gaze";
 import { Hero } from "./hero";

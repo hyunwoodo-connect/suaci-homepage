@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { Solid, drawTexture, toyMaterial } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import {
@@ -25,7 +26,6 @@ import { glow, isStunned, litStars, previewStar, targetStar, tipStar } from "./r
 import type { Passer, Sky } from "./sky";
 import { WARN_MS, passerAt, passerDue, starAt } from "./sky";
 import { disposeModel, fitModel, glowModel } from "./models";
-import { Solid, drawTexture, toyMaterial } from "./solid";
 import { buildToy } from "./toys";
 import type { Fit, Point } from "./view";
 import { gap, toScreen } from "./view";

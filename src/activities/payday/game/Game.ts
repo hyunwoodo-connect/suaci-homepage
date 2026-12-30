@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
+import { buzz } from "@/lib/game-kit/haptic";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
@@ -432,11 +433,4 @@ function newRound(): Round {
   const dice = Math.random() * 0xffffffff,
     seed = Math.floor(dice);
   return startRound(PAYDAY_GOAL.count, seed);
-}
-
-// 되는 기기에서만 짧게 떤다
-function buzz(ms: number) {
-  try {
-    navigator.vibrate?.(ms);
-  } catch {}
 }

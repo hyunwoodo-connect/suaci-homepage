@@ -1,4 +1,5 @@
-import type { Rng } from "./rng";
+import type { Rng } from "@/lib/game-kit/random";
+
 import type { Shape } from "./shapes";
 import { SHAPES } from "./shapes";
 import type { Arena, Point } from "./view";

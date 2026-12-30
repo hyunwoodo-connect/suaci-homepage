@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { GOAL, TWINS, seeded } from "./kinds";
+import { seeded } from "@/lib/game-kit/random";
+
+import { GOAL, TWINS } from "./kinds";
 import type { Hunt, Place, RoundEvent } from "./round";
 import {
   CAT_LIMIT,

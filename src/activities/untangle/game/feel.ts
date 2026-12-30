@@ -1,3 +1,4 @@
+import { buzz } from "@/lib/game-kit/haptic";
 import type { Sounds } from "@/lib/game-kit/sound";
 import { say } from "@/lib/game-words";
 
@@ -31,11 +32,6 @@ const PUZZLED_AFTER = 5;
 const SCALE: readonly number[] = [0, 2, 4, 7, 9, 12, 14, 16];
 /** 겹침이 느는 소리는 이보다 자주 내지 않는다(초) */
 const SNAG_GAP = 0.28;
-
-/** 손에 오는 짧은 떨림(되는 기기에서만) */
-export function buzz(ms: number) {
-  if (typeof navigator.vibrate === "function") navigator.vibrate(ms);
-}
 
 /** 답하는 데 쓰는 것들 */
 export interface FeelParts {

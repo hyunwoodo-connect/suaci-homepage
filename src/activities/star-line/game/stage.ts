@@ -1,12 +1,12 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { ease } from "@/lib/avatar/motion";
+import { drawTexture } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { createRenderer, roomReflection } from "@/lib/game-kit/view";
 
 import { SKY_LOW, SKY_MID, SKY_TOP } from "./palette";
 import { SEAT, WALL_TOP, WALL_Z } from "./roof";
-import { drawTexture } from "./solid";
 
 // 그리는 틀: 렌더러·장면·카메라·빛. 카메라는 돗자리에 앉은 사람의 옆 앞에서 살짝 올려다본다 —
 // 사람의 온몸과 얼굴이 화면 아래 3분의 1 에(눕힌 화면은 왼쪽 아래에), 하늘이 그 위와 옆에 온다.
@@ -60,19 +60,11 @@ export class Stage {
   private height = 1;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    // 배율을 올리면 그릴 픽셀 수가 제곱으로 는다 — 고해상도 화면도 2 까지만
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    renderer.setPixelRatio(ratio);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const renderer = createRenderer(canvas);
     this.renderer = renderer;
     this.backdrop = drawTexture(4, 256, paintNight);
     this.scene.background = this.backdrop;
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    this.reflection = pmrem.fromScene(room, 0.04).texture;
-    pmrem.dispose();
+    this.reflection = roomReflection(renderer);
     this.scene.environment = this.reflection;
     const glow = new THREE.HemisphereLight(0xc9d2ff, 0xffb38a, 1.15);
     const moon = this.moon;

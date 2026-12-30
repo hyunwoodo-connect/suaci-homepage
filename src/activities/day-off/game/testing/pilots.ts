@@ -1,7 +1,8 @@
+import { seeded } from "@/lib/game-kit/random";
+
 import { pathAt } from "../course";
 import type { Flight } from "../flight";
 import { startFlight, stepFlight } from "../flight";
-import { seeded } from "../seeded";
 
 // 판정만 돌려 보는 조종사들: 빈틈없는 손과, 늦게 보고 잘못 보고 가끔 넋을 놓는 사람 모형
 

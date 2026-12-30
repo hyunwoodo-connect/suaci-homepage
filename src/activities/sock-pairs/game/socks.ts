@@ -1,10 +1,10 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { drawTexture } from "@/lib/game-kit/solid";
 
 import type { SockKind } from "./kinds";
 import { KIND_COLORS, PATTERN_SIZE, paintPattern } from "./patterns";
-import { drawTexture } from "./solid";
 
 // 양말을 빚는 곳: 무늬마다의 재질, 납작하고 통통한 양말 한 짝, 돌돌 만 켤레 뭉치.
 // 뭉치는 내 손에서 말려 어깨 너머 서랍 칸으로 크게 날아간다

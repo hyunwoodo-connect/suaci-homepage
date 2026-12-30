@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { seeded } from "./rng";
+import { seeded } from "@/lib/game-kit/random";
+
 import { WRONG_HIT } from "./round";
 import { SHAPES } from "./shapes";
 import { STAGES, TRAIN_MOST, buildSky, easeSky, lineUp, passerAt, stageAt } from "./sky";

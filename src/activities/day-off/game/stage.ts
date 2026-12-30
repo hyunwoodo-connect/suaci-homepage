@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { createRenderer, roomReflection } from "@/lib/game-kit/view";
 
 import { MID } from "./course";
 import { ease, wave } from "./motion";
@@ -53,18 +53,10 @@ export class Stage {
   private readonly spot = new THREE.Vector3();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    // 배율을 올리면 그릴 픽셀 수가 제곱으로 는다 — 고해상도 화면도 2 까지만
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    renderer.setPixelRatio(ratio);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const renderer = createRenderer(canvas);
     this.renderer = renderer;
     this.scene.fog = new THREE.Fog("#c4eaff", 42, 150);
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    this.reflection = pmrem.fromScene(room, 0.04).texture;
-    pmrem.dispose();
+    this.reflection = roomReflection(renderer);
     this.scene.environment = this.reflection;
     const { sun } = this;
     sun.castShadow = true;

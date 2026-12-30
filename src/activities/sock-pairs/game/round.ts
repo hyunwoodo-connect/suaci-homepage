@@ -1,5 +1,8 @@
-import type { Rng, SockKind } from "./kinds";
-import { ALL_KINDS, GOAL, TWINS, pickIndex, shuffled } from "./kinds";
+import { shuffled } from "@/lib/game-kit/random";
+import type { Rng } from "@/lib/game-kit/random";
+
+import type { SockKind } from "./kinds";
+import { ALL_KINDS, GOAL, TWINS, pickIndex } from "./kinds";
 import type { Beat } from "./tug";
 import { makeBeat } from "./tug";
 

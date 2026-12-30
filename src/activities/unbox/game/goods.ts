@@ -1,11 +1,11 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { seeded } from "@/lib/game-kit/random";
+import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 
 import { BOX_HEIGHT } from "./field";
 import { EYE, GLINT } from "./palette";
-import { seeded } from "./seeded";
-import { Solid, toyMaterial } from "./solid";
 import { GOAL } from "./tapes";
 
 // 상자에서 나온 물건들: 눈 달린 풍선 장난감(받은 모델). 판마다 묶음에서 열 개를 다른 차례로 뽑는다.

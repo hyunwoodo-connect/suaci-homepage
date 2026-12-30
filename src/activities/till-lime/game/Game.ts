@@ -4,6 +4,7 @@ import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
+import { buzz } from "@/lib/game-kit/haptic";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
@@ -562,13 +563,6 @@ function newRound(): Round {
   const any = Math.random() * 0x7fffffff,
     seed = Math.floor(any);
   return startRound(seed);
-}
-
-// 되는 기기에서는 손에도 알린다(진동)
-function buzz(pattern: number | readonly number[]) {
-  if (REDUCED_MOTION || typeof navigator.vibrate !== "function") return;
-  const beats = typeof pattern === "number" ? pattern : [...pattern];
-  navigator.vibrate(beats);
 }
 
 function countDown(left: number, dt: number): number {

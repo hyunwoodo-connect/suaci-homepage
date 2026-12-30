@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { Solid, drawTexture, toyMaterial } from "@/lib/game-kit/solid";
 import { INK, LIME } from "@/lib/game-kit/theme";
 
 import { toWorld, TOP_Y, UNIT } from "./field";
@@ -25,7 +26,6 @@ import {
 } from "./palette";
 import type { Line, Point } from "./path";
 import { pointAt } from "./path";
-import { drawTexture, Solid, toyMaterial } from "./solid";
 import type { Span, Tape } from "./tapes";
 import { LAND, STICKER_CLEAR } from "./tapes";
 

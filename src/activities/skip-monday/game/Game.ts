@@ -1,6 +1,7 @@
 import type { GameHost } from "@/activities/game";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
+import { buzz } from "@/lib/game-kit/haptic";
 import { isForButton, isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 import { recordLine, recordText } from "@/lib/game-labels";
@@ -458,8 +459,3 @@ export class Game {
 }
 
 /* ─── 내부 ─────────────────────────── */
-
-// 손에 닿는 떨림(되는 기기에서만 — 아이폰 사파리에는 없다)
-function buzz(pattern: number | number[]) {
-  if ("vibrate" in navigator) navigator.vibrate(pattern);
-}

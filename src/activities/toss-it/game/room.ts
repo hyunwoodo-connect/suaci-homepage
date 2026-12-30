@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { Solid, drawTexture, toyMaterial } from "@/lib/game-kit/solid";
+
 import { WALL_Z } from "./flight";
 import {
   CABINET,
@@ -21,7 +23,6 @@ import {
   WALL_DARK,
   WATER,
 } from "./palette";
-import { Solid, drawTexture, toyMaterial } from "./solid";
 
 // 다들 퇴근한 밤의 사무실: 산호색 카펫, 남색 벽에 길게 난 창(밖은 밤의 도시), 내 책상과 불 꺼진 남의 책상들.
 // 가구는 한 덩이로 구워 한 번에 그린다. 가운데(종이가 나는 길)는 비워 둔다

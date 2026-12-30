@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { createRenderer } from "@/lib/game-kit/view";
 
 // 무대: 퇴근 뒤의 작은 부엌. 아바타는 낮은 조리대 뒤에 서 있고, 냄비는 그 앞(카메라 쪽)에 있다
 
@@ -59,11 +60,7 @@ export class Stage {
   private readonly far = new THREE.Vector3();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    const ratio = Math.min(2, window.devicePixelRatio);
-    renderer.setPixelRatio(ratio);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const renderer = createRenderer(canvas);
     this.renderer = renderer;
     this.scene.background = new THREE.Color("#ffe2c2");
     const sky = new THREE.HemisphereLight("#ffffff", "#ffd2b0", 1.25),

@@ -1,7 +1,9 @@
+import { seeded } from "@/lib/game-kit/random";
+
 import type { Dir, Kind } from "./items";
 import { DIRS, HOME, TENDED } from "./items";
 import type { Rand, Slot } from "./queue";
-import { GOAL, anyKind, binsAt, buildQueue, seeded } from "./queue";
+import { GOAL, anyKind, binsAt, buildQueue } from "./queue";
 
 // 한 판의 판정(그리지 않는다): 손앞의 물건 하나, 밀기와 톡 누르기, 맞으면 다음 것이 오고 틀리면 통이 뱉어 다시 온다.
 // 이어서 맞힐수록 다음 것이 빨리 온다 — 기록을 줄이는 길은 그것뿐이다

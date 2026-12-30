@@ -1,6 +1,7 @@
 import type { GameHost } from "@/activities/game";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
+import { buzz } from "@/lib/game-kit/haptic";
 import { isForButton, isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -445,11 +446,6 @@ export class Game {
     this.isFinished = true;
     this.host.onFinished();
   }
-}
-
-// 손에 오는 짧은 떨림(되는 기기에서만)
-function buzz(pattern: number | number[]) {
-  if (typeof navigator.vibrate === "function") navigator.vibrate(pattern);
 }
 
 // 같은 소리가 되풀이되지 않게 높이를 조금씩 흔든다

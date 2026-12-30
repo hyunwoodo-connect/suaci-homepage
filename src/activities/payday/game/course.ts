@@ -1,3 +1,5 @@
+import { seeded } from "@/lib/game-kit/random";
+
 import type { Kind } from "./rules";
 import {
   BONUS_EVERY,
@@ -9,7 +11,6 @@ import {
   difficultyAt,
 } from "./rules";
 import { SUB_EVERY, SUB_TIMES, isBaitClear, isClearOfPath, isFair, pathAt } from "./fair";
-import { seeded } from "./seeded";
 
 // 떨어질 것의 차례를 짠다. 받을 것은 한 줄의 '길'로 놓는다 — 앞의 것을 받고 다음 것까지 걸어갈 수 있는 거리만큼만 옮긴다.
 // 피할 것은 그 길에서 떨어진 자리에만 놓는다(길을 따라가면 맞지 않는다). 그리기도 판정도 모른다

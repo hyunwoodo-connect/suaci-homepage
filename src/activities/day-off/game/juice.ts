@@ -1,3 +1,4 @@
+import { buzz } from "@/lib/game-kit/haptic";
 import type { Sounds } from "@/lib/game-kit/sound";
 
 import type { SOUNDS } from "./assets";
@@ -124,7 +125,7 @@ export class Juice {
     this.parts.sounds.play("win");
     this.puff(FX.CONFETTI, 1, 0.5, carried);
     this.parts.stage.nudge(1);
-    navigator.vibrate?.([30, 40, 30]);
+    buzz([30, 40, 30]);
   }
 
   /* ─── 내부 ─────────────────────────── */
@@ -138,7 +139,7 @@ export class Juice {
       this.say("+4", "good");
       stage.nudge(0.8);
       glider.swell(1);
-      navigator.vibrate?.(18);
+      buzz(18);
     } else {
       const pitch = chainPitch(chain);
       sounds.play("stamp", pitch);
@@ -176,7 +177,7 @@ export class Juice {
     this.say(cost, "bad");
     hud.setCount(flight.count, flight.goal, "down");
     hud.dropChain();
-    navigator.vibrate?.(60);
+    buzz(60);
   }
 
   // 자동응답이 튕겨 냈다

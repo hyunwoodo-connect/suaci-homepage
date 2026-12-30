@@ -1,8 +1,9 @@
 import * as THREE from "three";
 
+import { seeded } from "@/lib/game-kit/random";
+
 import { wave } from "./motion";
 import * as C from "./palette";
-import { seeded } from "./seeded";
 import { Toy } from "./toy";
 
 // 하늘: 파랑이 짙은 한낮의 하늘, 뭉게구름, 휘어진 땅 너머로 겹겹이 앉은 언덕. 사람을 따라다녀 늘 그 거리에 있다

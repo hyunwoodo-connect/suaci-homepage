@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import { fetchCast } from "@/lib/game-kit/fetch";
+import { buzz } from "@/lib/game-kit/haptic";
 import { Sounds } from "@/lib/game-kit/sound";
 import { recordLine, recordText } from "@/lib/game-labels";
 import { recordSeconds } from "@/lib/game-kit/frame";
@@ -451,12 +452,4 @@ export class Game {
     this.isFinished = true;
     this.host.onFinished();
   }
-}
-
-// 터지는 손맛: 되는 기기에서는 짧게 떤다(움직임을 줄여 달라고 한 기기에서는 떨지 않는다)
-function buzz(ms: number) {
-  if (REDUCED_MOTION || typeof navigator.vibrate !== "function") return;
-  try {
-    navigator.vibrate(ms);
-  } catch {}
 }

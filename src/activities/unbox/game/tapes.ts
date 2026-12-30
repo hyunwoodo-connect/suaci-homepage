@@ -1,6 +1,7 @@
+import { seeded } from "@/lib/game-kit/random";
+
 import type { Line, Point } from "./path";
 import { lineOf } from "./path";
-import { seeded } from "./seeded";
 
 // 상자 열 개의 테이프. 칸마다 모양이 두세 개 있고 판마다 하나를 뽑아 뒤집고 돌린다 —
 // 두 번째 판은 다르게 보이지만, 한 칸의 모양들은 길이·꺾임 수·굵기가 같아 운으로 기록이 갈리지 않는다.

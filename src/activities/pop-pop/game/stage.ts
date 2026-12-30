@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { ease } from "@/lib/avatar/motion";
+import { createRenderer, roomReflection } from "@/lib/game-kit/view";
 
 import type { Plan } from "./layout";
 import { arrange, FILM_Y, spotOf, xOf, zOf } from "./layout";
@@ -60,16 +60,9 @@ export class Stage {
   private time = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    renderer.setPixelRatio(ratio);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const renderer = createRenderer(canvas);
     this.renderer = renderer;
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    this.reflection = pmrem.fromScene(room, 0.04).texture;
-    pmrem.dispose();
+    this.reflection = roomReflection(renderer);
     this.scene.environment = this.reflection;
     this.scene.background = new THREE.Color(FLOOR);
     const sky = new THREE.HemisphereLight("#fff7ea", "#f0b060", 0.6);

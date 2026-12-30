@@ -21,17 +21,6 @@ export interface Slot {
 /** 0 이상 1 미만의 수를 차례로 내는 것 */
 export type Rand = () => number;
 
-/** 씨앗이 같으면 같은 수를 차례로 낸다(mulberry32) */
-export function seeded(seed: number): Rand {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = Math.imul(state ^ (state >>> 15), state | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** 한 판의 차례(GOAL 개) */
 export function buildQueue(rand: Rand): Slot[] {
   const kinds: Kind[] = [

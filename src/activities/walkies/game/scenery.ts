@@ -1,12 +1,13 @@
 import * as THREE from "three";
 
+import { seeded } from "@/lib/game-kit/random";
+
 import type { WorldUniforms } from "./bend";
 import { toyMaterial } from "./materials";
 import type { Section } from "./rules";
 import { SECTION_LENGTH, sectionAt } from "./rules";
 import type { SceneryModel } from "./scenery-models";
 import { SCENERY_BUILDERS } from "./scenery-models";
-import { seeded } from "./seeded";
 
 // 길가를 심는 법: 무엇을 어느 구간에 몇 m 마다 어디쯤 놓나. 앞으로 간 만큼 앞에 새로 심고,
 // 가장 오래된(이미 지나간) 자리를 돌려쓴다 — 끝없이 달려도 만드는 것이 없다

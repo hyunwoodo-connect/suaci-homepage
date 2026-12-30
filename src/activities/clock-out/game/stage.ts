@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { ease } from "@/lib/avatar/motion";
+import { createRenderer, roomReflection } from "@/lib/game-kit/view";
 
 import { BACKDROP } from "./palette";
 
@@ -40,20 +40,12 @@ export class Stage {
   private readonly spot = new THREE.Vector3();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    // 배율을 올리면 그릴 픽셀 수가 제곱으로 는다 — 고해상도 화면도 2 까지만
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    renderer.setPixelRatio(ratio);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const renderer = createRenderer(canvas);
     this.renderer = renderer;
     const backdrop = new THREE.Color(BACKDROP);
     this.scene.background = backdrop;
     this.scene.fog = new THREE.Fog(backdrop, 17, 30);
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    this.reflection = pmrem.fromScene(room, 0.04).texture;
-    pmrem.dispose();
+    this.reflection = roomReflection(renderer);
     this.scene.environment = this.reflection;
     const sky = new THREE.HemisphereLight(0xffffff, 0xb4bbb7, 1.15);
     const sun = this.sun;

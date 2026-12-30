@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
+import { seeded } from "@/lib/game-kit/random";
 import { recordLine, recordText } from "@/lib/game-labels";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
@@ -31,7 +32,7 @@ import {
   startRound,
   stepRound,
 } from "./round";
-import { firstPlay, roundSeed, seeded } from "./seeded";
+import { firstPlay, roundSeed } from "./seeded";
 import { Shapes } from "./shapes";
 import { PLANE_Z, Stage } from "./stage";
 

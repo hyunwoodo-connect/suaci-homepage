@@ -1,6 +1,7 @@
+import { seeded } from "@/lib/game-kit/random";
+
 import type { Item, Round } from "../round";
 import { GRAVITY, beginStroke, slashRound, startRound, stepRound } from "../round";
-import { seeded } from "../seeded";
 
 // 판정에 붙여 한 판을 끝까지 노는 사람 모형(테스트만 쓴다). 보고 → 반응하고 → 길을 따라 긋고 → 쉰다.
 // 기록은 판의 시간이다 — 껐을 때의 잠깐 멈춤은 기록에 들지 않는다

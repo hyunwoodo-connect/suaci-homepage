@@ -1,5 +1,6 @@
-import type { Rng } from "./rng";
-import { seeded } from "./rng";
+import { seeded } from "@/lib/game-kit/random";
+import type { Rng } from "@/lib/game-kit/random";
+
 import type { Shape } from "./shapes";
 import type { PasserKind, Sky } from "./sky";
 import {

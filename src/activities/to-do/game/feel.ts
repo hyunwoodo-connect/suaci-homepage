@@ -30,11 +30,6 @@ export function chainRate(chain: number): number {
   return 2 ** (SCALE[note] / 12) * about(0.96, 0.08);
 }
 
-/** 폰의 짧은 떨림(되는 기기에서만) */
-export function buzz(ms: number) {
-  if (typeof navigator.vibrate === "function") navigator.vibrate(ms);
-}
-
 /** 조각과 고리에 쓸 종이 색 */
 export function paperOf(note: Note): string {
   return note.kind === "plain" ? PLAIN_PAPERS[0] : PAPER[note.kind];

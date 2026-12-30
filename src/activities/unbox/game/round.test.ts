@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { seeded } from "@/lib/game-kit/random";
+
 import { GENTLE_SPEED } from "./gentle";
 import { pointAt } from "./path";
 import type { Round } from "./round";
@@ -16,7 +18,6 @@ import {
   shoo,
   startRound,
 } from "./round";
-import { seeded } from "./seeded";
 import { CAT_BOX, GOAL, LAND, LAST } from "./tapes";
 
 /** 아홉째 상자(0부터 센 차례) — 곧은 한 줄이 통째로 살살 구간이다 */

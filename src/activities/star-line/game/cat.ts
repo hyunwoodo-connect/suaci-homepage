@@ -1,10 +1,10 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 
 import { CAT, CAT_BELLY, CAT_STRIPE, EYE } from "./palette";
 import { WALL_TOP, WALL_Z } from "./roof";
-import { Solid, toyMaterial } from "./solid";
 
 // 짝: 난간 위에 앉아 같이 하늘을 보는 치즈 고양이. 등을 보이고 앉아 고개로 별을 따라가고,
 // 별똥별이 지나가면 앞발을 휘젓고, 별자리가 뜨면 꼬리를 세우고, 손을 놓치면 귀를 접고 돌아본다

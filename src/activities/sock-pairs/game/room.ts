@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { Solid, drawTexture, toyMaterial } from "@/lib/game-kit/solid";
+
 import {
   CUSHION,
   FLOOR,
@@ -16,7 +18,6 @@ import {
   TRIM,
   WALL,
 } from "./palette";
-import { drawTexture, Solid, toyMaterial } from "./solid";
 
 // 빨래를 걷는 저녁의 거실: 노을 든 창, 민트 러그, 빨래 바구니. 침대는 벽을 따라 한참 왼쪽(화면 밖)의 내 방에 있고 끝 장면에만 보인다.
 // 침대와 바구니는 받은 모델이고, 서랍장은 dresser 가, 건조대·소파·화분은 nooks 가 따로 그린다(움직인다)

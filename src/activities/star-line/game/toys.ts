@@ -1,8 +1,9 @@
 import * as THREE from "three";
 
+import { Solid, toyMaterial } from "@/lib/game-kit/solid";
+
 import { BLUSH, EYE, TOY } from "./palette";
 import type { ShapeId } from "./shapes";
-import { Solid, toyMaterial } from "./solid";
 
 // 별자리를 다 그리면 하늘에 뜨는 장난감. 별자리의 윤곽과 같은 물건이 눈을 달고 통통하게 떠오른다.
 // 크기는 가로세로 1 쯤의 덩이 — 띄우는 쪽에서 별자리 크기에 맞춰 키운다

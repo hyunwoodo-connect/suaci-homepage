@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { ease } from "@/lib/avatar/motion";
+import { createRenderer, roomReflection } from "@/lib/game-kit/view";
 
 import { SCOOP_STEP } from "./tower";
 import { HOVER, RIM } from "./towerView";
@@ -69,18 +69,11 @@ export class Stage {
   private readonly spot = new THREE.Vector3();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    renderer.setPixelRatio(ratio);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const renderer = createRenderer(canvas);
     renderer.shadowMap.autoUpdate = false;
     renderer.autoClear = false;
     this.renderer = renderer;
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    this.reflection = pmrem.fromScene(room, 0.04).texture;
-    pmrem.dispose();
+    this.reflection = roomReflection(renderer);
     this.scene.environment = this.reflection;
     const sky = new THREE.HemisphereLight("#fff6f0", "#ffb9b0", 1.25);
     // 왼쪽 뒤에서 드는 분홍 빛 — 크림의 가장자리를 비춘다
@@ -101,7 +94,7 @@ export class Stage {
       far: 30,
     });
     this.scene.add(sky, sun, sun.target, back);
-    this.lens = new Lens(ratio);
+    this.lens = new Lens(renderer.getPixelRatio());
     this.resize();
   }
 

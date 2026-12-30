@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 
+import { buzz } from "@/lib/game-kit/haptic";
 import type { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { say } from "@/lib/game-words";
@@ -133,7 +134,7 @@ export class Feel {
     hud.setStreak(combo);
     const word = goalWord(style, combo);
     this.sayAt(word, bin.mouth, true);
-    if (typeof navigator.vibrate === "function") navigator.vibrate(12);
+    buzz(12);
   }
 
   /** 빗나갔다. at: 한마디가 뜰 자리 */

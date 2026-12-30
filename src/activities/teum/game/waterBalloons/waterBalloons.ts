@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { buzz } from "@/lib/game-kit/haptic";
 import { say } from "@/lib/game-words";
 
 import type { Frame, Thing } from "../core/frame";
@@ -11,7 +12,6 @@ import { BALLOON_TINT, createBalloonGeometry, createBalloonMaterial } from "./ba
 import { BalloonFinale } from "./finale";
 import type { BalloonPin } from "./hud";
 import { WaterBalloonHud } from "./hud";
-import { REDUCED_MOTION } from "./hudStyle";
 import { BalloonRound } from "./round";
 import {
   climbHint,
@@ -384,7 +384,7 @@ export class WaterBalloons implements Thing {
     this.away[i] = true;
     // 물풍선 소리를 빛 방울보다 먼저 알린다 — 빛 방울의 울림이 같은 소리를 먼저 잡으면 먹은 수만큼 높인 음이 묻힌다
     events.emit("waterBalloonPopped", { count, goal });
-    buzz();
+    buzz(POP_BUZZ_MS);
     this.splash.burst(b.centre, b.v, BALLOON_TINT, POP_DROPS, POP_SPEED);
     fx.burst(b.centre, 10, 9);
     this.hud.setCount(count, goal);
@@ -460,12 +460,6 @@ export class WaterBalloons implements Thing {
 }
 
 /* ─── 내부 ─────────────────────────── */
-
-// 터지는 순간 손에 짧게 떨림을 준다(되는 기기에서만 — 아이폰 사파리에는 없다). 움직임 줄이기면 하지 않는다
-function buzz() {
-  if (REDUCED_MOTION || typeof navigator === "undefined") return;
-  if (typeof navigator.vibrate === "function") navigator.vibrate(POP_BUZZ_MS);
-}
 
 // 몸 크기(0 없음 … 1 제 크기): 먹히면 잠깐 더 부풀었다 사라지고, 다시 놓이면 조금 넘쳤다가 제 크기로 자란다
 function bodyScale(b: WaterBalloon, isEaten: boolean): number {

@@ -1,5 +1,3 @@
-import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-
 import type { SoundKey } from "./assets";
 import type { Dir } from "./items";
 
@@ -25,10 +23,4 @@ export function pitchOf(combo: number): number {
     step = over <= 0 ? combo - 1 : from + ((over - 1) % TOP_NOTES),
     note = SCALE[step] ?? 0;
   return 2 ** (note / 12);
-}
-
-/** 손에 오는 작은 떨림(되는 기기에서만). 움직임 줄이기를 켰으면 뺀다 */
-export function vibrate(ms: number) {
-  if (REDUCED_MOTION || typeof navigator.vibrate !== "function") return;
-  navigator.vibrate(ms);
 }

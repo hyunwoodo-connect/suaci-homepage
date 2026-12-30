@@ -1,6 +1,7 @@
 import type { GameHost } from "@/activities/game";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
+import { buzz } from "@/lib/game-kit/haptic";
 import { isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 import { recordLine, recordText } from "@/lib/game-labels";
@@ -10,7 +11,7 @@ import { UNTANGLE_GOAL } from "../goal";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Coil } from "./coil";
 import { Desk } from "./desk";
-import { Feel, buzz } from "./feel";
+import { Feel } from "./feel";
 import { Hands } from "./hands";
 import { Hero } from "./hero";
 import type { HeroMood } from "./hero";

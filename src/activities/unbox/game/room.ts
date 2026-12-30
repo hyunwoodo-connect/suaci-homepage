@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { Solid, toyMaterial } from "@/lib/game-kit/solid";
+
 import {
   CARDBOARD,
   CARDBOARD_DARK,
@@ -26,7 +28,6 @@ import {
   WALL_TRIM,
 } from "./palette";
 import { rampColor } from "./dusk";
-import { Solid, toyMaterial } from "./solid";
 
 // 현관: 뒤에 민트 문과 신발장, 바닥에 둥근 깔개. 문 옆에 아직 안 뜯은 택배가 쌓여 있고 하나 뜯을 때마다 줄어든다.
 // 문의 둥근 창으로 저녁이 온다 — 하늘이 노을로, 다 뜯으면 밤이 되고 스탠드가 켜진다

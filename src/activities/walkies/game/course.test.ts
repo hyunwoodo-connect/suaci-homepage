@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { seeded } from "@/lib/game-kit/random";
+
 import { WALKIES_GOAL } from "../goal";
 import type { Thing } from "./course";
 import { LESSON_END, ballBudget, createCourse, isBlock, layCourse, setBack } from "./course";
 import { LANES } from "./rules";
 import { maxSpeed } from "./run";
-import { seeded } from "./seeded";
 
 const SOLID = ["bench", "gate", "cart", "stroller"];
 

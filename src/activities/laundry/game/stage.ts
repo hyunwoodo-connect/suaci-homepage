@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { createRenderer } from "@/lib/game-kit/view";
 
 import { LIE, LIE_BACK, LIE_X } from "./hero";
 import { HALL, RUG } from "./rules";
@@ -86,11 +87,7 @@ export class Stage {
   private readonly spot = new THREE.Vector3();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    const ratio = Math.min(2, window.devicePixelRatio);
-    renderer.setPixelRatio(ratio);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const renderer = createRenderer(canvas);
     this.renderer = renderer;
     this.scene.background = this.wall;
     const { sun, sky } = this;

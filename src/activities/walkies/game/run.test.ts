@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { seeded } from "@/lib/game-kit/random";
+
 import { WALKIES_GOAL } from "../goal";
 import type { Thing, ThingKind } from "./course";
 import { LESSON_END, isBlock } from "./course";
 import type { Run, RunEvent } from "./run";
 import { DOWN_SECONDS, TURBO_SECONDS, command, comboSpeed, cruiseSpeed } from "./run";
 import { moveAhead, startRun, stepRun } from "./run";
-import { seeded } from "./seeded";
 import type { Move } from "./swipe";
 
 const DT = 1 / 60;

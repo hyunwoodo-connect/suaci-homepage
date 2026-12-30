@@ -1,3 +1,5 @@
+import { seeded } from "@/lib/game-kit/random";
+
 import type { Dir, Room } from "./room";
 import {
   buildRoom,
@@ -22,7 +24,6 @@ import {
   WAVE_SIZE,
   WAVES,
 } from "./rules";
-import { seeded } from "./seeded";
 
 // 한 판의 배치: 방 하나, 먼지 다섯 묶음, 양말. 판마다 다르지만 "가장 잘 돌았을 때 걸리는 시간"은 늘 같게 맞춘다 —
 // 묶음마다 후보를 여럿 깔아 보고, 거기까지의 가장 빠른 시간이 정해 둔 값에 가장 가까운 것을 고른다(먼지 자리의 운이 기록을 가르지 않게)

@@ -1,5 +1,6 @@
+import { seeded } from "@/lib/game-kit/random";
+
 import { CEIL, FLOOR, STEP, clamp01, lerp } from "./rules";
-import { seeded } from "./seeded";
 
 // 하늘길: 매듭(knot)을 부드럽게 이은 물결 하나와, 그 위에 줄지어 놓인 도장, 길 밖에 뜬 회사의 것들.
 // 판마다 똑같이 놓인다(씨앗 고정) — 기록은 운이 아니라 손이 가른다. 길을 따라가면 아무것에도 부딪히지 않는다

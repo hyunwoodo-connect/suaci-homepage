@@ -6,11 +6,11 @@ import { followHand, handSkinPoints, palmCenter } from "@/lib/avatar/rig-hand";
 import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
+import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { Throw } from "./flick";
 import { CHAIR, CHAIR_DARK, TRIM } from "./palette";
-import { Solid, toyMaterial } from "./solid";
 
 // 사무실 의자에 앉은 내 아바타. 등 뒤에서 보이므로 몸짓은 팔과 어깨, 의자로 말한다:
 // 종이를 구기고, 오른팔을 뒤로 젖혀 겨누고, 휙 던지고, 들어가면 만세(연속이면 의자째 빙글), 빗나가면 머리를 감싼다

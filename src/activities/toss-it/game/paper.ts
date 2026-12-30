@@ -1,11 +1,11 @@
 import * as THREE from "three";
 
+import { drawTexture } from "@/lib/game-kit/solid";
 import { say } from "@/lib/game-words";
 
 import type { Ball, FlightEvent, Target } from "./flight";
 import { BALL_RADIUS, FLIGHT_STEP, stepBall } from "./flight";
 import { PAPER, PAPER_SHADE, STAMP } from "./palette";
-import { drawTexture } from "./solid";
 
 // 화면에 나가는 말
 const REDO_TEXT = say({ ko: "반려", en: "REDO", ja: "却下" });
