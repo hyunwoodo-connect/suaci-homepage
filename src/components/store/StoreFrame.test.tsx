@@ -24,11 +24,6 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
-// 틀에 선 조각은 여기서 보지 않는다
-vi.mock("./Ticker", () => ({ default: () => null }));
-vi.mock("./StoreNav", () => ({ default: () => <nav className="store-nav" /> }));
-vi.mock("./StoreFoot", () => ({ default: () => <nav className="store-foot" /> }));
-
 function stubScreen({ isWide = true, isStill = false } = {}) {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query.includes("reduce") ? isStill : isWide,
@@ -39,7 +34,11 @@ function stubScreen({ isWide = true, isStill = false } = {}) {
 
 function frame() {
   return (
-    <StoreFrame>
+    <StoreFrame
+      ticker={null}
+      nav={<nav className="store-nav" />}
+      foot={<nav className="store-foot" />}
+    >
       <StoreLink href="/story">story</StoreLink>
       <StoreLink href="/">home</StoreLink>
     </StoreFrame>
