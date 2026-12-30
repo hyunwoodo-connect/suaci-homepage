@@ -1,3 +1,5 @@
+import { say } from "@/lib/game-words";
+
 import type { Point } from "./view";
 
 // 별자리의 모양. 진짜 별자리가 아니라 오늘 하루에서 온 것들 — 별을 순서대로 이으면 그 물건의 윤곽이 된다.
@@ -22,14 +24,14 @@ export interface Shape {
 export const SHAPES: readonly Shape[] = [
   {
     id: "sleep",
-    name: "늦잠자리",
+    name: say({ ko: "늦잠자리", en: "Sleep-In", ja: "寝坊座" }),
     tier: 0,
     points: [at(0.15, 0.12), at(0.85, 0.12), at(0.15, 0.88), at(0.85, 0.88)],
     path: [0, 1, 2, 3],
   },
   {
     id: "pillow",
-    name: "이불자리",
+    name: say({ ko: "이불자리", en: "Blanket", ja: "ふとん座" }),
     tier: 0,
     points: [
       at(0.06, 0.3),
@@ -43,7 +45,7 @@ export const SHAPES: readonly Shape[] = [
   },
   {
     id: "chicken",
-    name: "치킨자리",
+    name: say({ ko: "치킨자리", en: "Fried Chicken", ja: "チキン座" }),
     tier: 1,
     points: [
       at(0.1, 0.86),
@@ -58,7 +60,7 @@ export const SHAPES: readonly Shape[] = [
   },
   {
     id: "home",
-    name: "칼퇴자리",
+    name: say({ ko: "칼퇴자리", en: "Home Time", ja: "定時退社座" }),
     tier: 1,
     points: [
       at(0.08, 0.92),
@@ -72,7 +74,7 @@ export const SHAPES: readonly Shape[] = [
   },
   {
     id: "ramen",
-    name: "라면자리",
+    name: say({ ko: "라면자리", en: "Ramen", ja: "ラーメン座" }),
     tier: 1,
     points: [
       at(0.88, 0.02),
@@ -86,7 +88,7 @@ export const SHAPES: readonly Shape[] = [
   },
   {
     id: "fish",
-    name: "붕어빵자리",
+    name: say({ ko: "붕어빵자리", en: "Fish Bun", ja: "たい焼き座" }),
     tier: 1,
     points: [
       at(0.03, 0.5),
@@ -100,7 +102,7 @@ export const SHAPES: readonly Shape[] = [
   },
   {
     id: "parcel",
-    name: "택배자리",
+    name: say({ ko: "택배자리", en: "Parcel", ja: "荷物座" }),
     tier: 2,
     points: [
       at(0.06, 0.4),
@@ -115,7 +117,7 @@ export const SHAPES: readonly Shape[] = [
   },
   {
     id: "crown",
-    name: "월급자리",
+    name: say({ ko: "월급자리", en: "Payday", ja: "給料座" }),
     tier: 2,
     points: [
       at(0.1, 0.9),
@@ -130,7 +132,7 @@ export const SHAPES: readonly Shape[] = [
   },
   {
     id: "beer",
-    name: "맥주자리",
+    name: say({ ko: "맥주자리", en: "Beer", ja: "ビール座" }),
     tier: 2,
     points: [
       at(0.68, 0.95),

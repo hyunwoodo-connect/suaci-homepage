@@ -1,5 +1,6 @@
 import type { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
 import type { SOUNDS } from "./assets";
 import type { Flock } from "./flock";
@@ -35,9 +36,9 @@ export interface ReactParts {
 
 /** 반가운 것을 그었을 때의 한마디 */
 const WAILS: Readonly<Record<NiceKind, string>> = {
-  chicken: "내 치킨!",
-  parcel: "내 택배!",
-  heart: "앗, 그건!",
+  chicken: say({ ko: "내 치킨!", en: "My chicken!", ja: "私のチキン！" }),
+  parcel: say({ ko: "내 택배!", en: "My package!", ja: "私の荷物！" }),
+  heart: say({ ko: "앗, 그건!", en: "Not that one!", ja: "あっ、それは！" }),
 };
 /** 이어 끌 때 한 번에 오르는 음(반음)과 가장 높은 데 */
 const PITCH_STEP = 2,
@@ -123,7 +124,7 @@ export class Reactions {
       const comboRate = hits >= 5 ? 1.26 : 1;
       sounds.play("combo", comboRate);
       const at = this.parts.toScreen(item.x, item.y);
-      hud.popChip(`${hits}개 한 번에 +${bonus}`, at);
+      hud.popChip(`COMBO ×${hits} +${bonus}`, at);
     }
     if (REDUCED_MOTION) return;
     const stop = HITSTOP + HITSTOP_MORE * (chained - 1),

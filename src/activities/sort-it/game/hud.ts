@@ -2,6 +2,8 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
+import { SORT_IT_GOAL } from "../goal";
 
 // 이 게임의 화면 표시: 공용 틀(GameFrame)에 남은 수, 이어 맞힌 수, 그리고 무엇을 할지 보여 주는 손 그림을 더한다
 
@@ -42,7 +44,16 @@ export class Hud {
   private shownCount = -1;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
-    this.frame = new GameFrame(parent, "같은 색 통으로 휙 밀어요", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({
+        ko: "같은 색 통으로 밀어요",
+        en: "Swipe to the matching bin",
+        ja: "同じ色の箱へスワイプ",
+      }),
+      isMuted,
+      on,
+    );
     const { pill, root } = this.frame;
     const icon = document.createElement("span");
     style(icon, { display: "grid" });
@@ -81,12 +92,12 @@ export class Hud {
   }
 
   /** 남은 수(끝없이 놀 때는 넣은 수) */
-  setCount(count: number, label: string) {
+  setCount(count: number) {
     if (count === this.shownCount) return;
     const isFirst = this.shownCount < 0;
     this.shownCount = count;
     this.left.textContent = String(count);
-    this.left.setAttribute("aria-label", `${label} ${count}개`);
+    this.left.setAttribute("aria-label", `${say(SORT_IT_GOAL.name)} ${count}`);
     if (isFirst || REDUCED_MOTION) return;
     this.left.animate(
       [

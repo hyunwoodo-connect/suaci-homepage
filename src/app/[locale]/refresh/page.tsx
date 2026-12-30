@@ -10,9 +10,12 @@ import ItemShop from "@/components/refresh/ItemShop";
 import Rankings from "@/components/refresh/Rankings";
 import RefreshMine from "@/components/refresh/RefreshMine";
 import StoreView from "@/components/store/StoreView";
+import type { Locale } from "@/i18n/routing";
 import { eventsApi } from "@/lib/api";
 import { refreshApi } from "@/lib/api/refresh";
 import type { EventSummary, LuckyBoard } from "@/types";
+import { gameTitle } from "@/lib/game-titles";
+import { asLocale } from "@/lib/game-words";
 import { pageAddress } from "@/lib/page-address";
 
 export const revalidate = 60;
@@ -37,12 +40,16 @@ export async function generateMetadata({
  */
 export default async function RefreshPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
+  const language = asLocale(locale);
   const t = await getTranslations({ locale, namespace: "refresh" });
 
   const eventsJob = eventsApi.list().catch((): EventSummary[] => []);
   const boardJob = refreshApi.luckyBoard().catch((): LuckyBoard | null => null);
   const [listed, board] = await Promise.all([eventsJob, boardJob]);
-  const events = [...listed].sort((a, b) => a.card.order - b.card.order);
+  // 다른 언어에서는 옮긴 이름만 보인다 — 한 줄 소개는 기록에 한국어로만 있다
+  const events = listed
+    .map((event) => localized(event, language))
+    .sort((a, b) => a.card.order - b.card.order);
 
   // 줄 세우는 게임만 랭킹이 있다(끝난 게임의 랭킹은 보이지 않는다)
   const ranked = events
@@ -88,4 +95,12 @@ function RefreshMid() {
       <p className="store-lead">{t("body")}</p>
     </>
   );
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+function localized(event: EventSummary, locale: Locale): EventSummary {
+  if (locale === "ko") return event;
+  const title = gameTitle(event.activityId, event.card.title, locale);
+  return { ...event, card: { ...event.card, title, summary: "" } };
 }

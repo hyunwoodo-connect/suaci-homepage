@@ -1,3 +1,5 @@
+import { say } from "@/lib/game-words";
+
 import { unit } from "./maths";
 import type { Round } from "./round";
 import type { Spot } from "./sheets";
@@ -18,10 +20,14 @@ const IDLE = 1.2;
 const IDLE_BIG = 0.2;
 /** 안내 한 줄 */
 const TIPS: Readonly<Record<Lesson, string>> = {
-  rub: "쓱 문지르면 뽁",
-  big: "큰 건 꾹 누르고 있기",
-  tape: "테이프 끝을 잡고 쭉",
-  cat: "자는 고양이는 건드리지 않기",
+  rub: say({ ko: "쓱 문질러 터뜨려요", en: "Rub to pop", ja: "こすってプチプチ" }),
+  big: say({ ko: "큰 건 꾹 눌러요", en: "Press and hold the big ones", ja: "大きいのは長押し" }),
+  tape: say({
+    ko: "테이프 끝을 잡고 쭉",
+    en: "Pull the tape by its end",
+    ja: "テープの端を引っぱる",
+  }),
+  cat: say({ ko: "자는 고양이는 피해요", en: "Don't wake the cat", ja: "寝てる猫はそっと" }),
 };
 
 /** 지금 보여 줄 안내 */

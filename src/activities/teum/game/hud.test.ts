@@ -39,7 +39,7 @@ describe("Hud 나가기 단추", () => {
     const hud = new Hud(parent);
     let left = 0;
     hud.showLeave(() => left++);
-    const button = parent.querySelector<HTMLButtonElement>('button[aria-label="나가기"]')!;
+    const button = parent.querySelector<HTMLButtonElement>('button[aria-label="EXIT"]')!;
     button.click();
     expect([left, parseInt(button.style.width), parseInt(button.style.height)]).toEqual([
       1, 44, 44,
@@ -110,17 +110,6 @@ describe("Hud 먼저 읽혀야 하는 안내", () => {
     hud.update({ dt: 3.1, time: 3.1 });
     hud.say("고래가 지나갑니다");
     expect([during, hud.hint.textContent]).toEqual(["목표", "고래가 지나갑니다"]);
-    hud.dispose();
-  });
-
-  it("지키는 동안 지나간 '한 번만' 안내 → 나중에 다시 만나면 그때 뜬다", () => {
-    const parent = document.createElement("div");
-    const hud = new Hud(parent);
-    hud.sayFirst("목표", 6, 3);
-    hud.sayOnce("grow", "굴릴수록 커집니다");
-    hud.update({ dt: 3.1, time: 3.1 });
-    hud.sayOnce("grow", "굴릴수록 커집니다");
-    expect(hud.hint.textContent).toBe("굴릴수록 커집니다");
     hud.dispose();
   });
 });

@@ -1,9 +1,14 @@
 import * as THREE from "three";
 
+import { say } from "@/lib/game-words";
+
 import type { Ball, FlightEvent, Target } from "./flight";
 import { BALL_RADIUS, FLIGHT_STEP, stepBall } from "./flight";
 import { PAPER, PAPER_SHADE, STAMP } from "./palette";
 import { drawTexture } from "./solid";
+
+// 화면에 나가는 말
+const REDO_TEXT = say({ ko: "반려", en: "REDO", ja: "却下" });
 
 // 종이: 손에 쥔 것(반려 도장 찍힌 보고서 한 장이 뭉치로 구겨진다), 날아가는 뭉치, 바닥에 흩어진 빗나간 뭉치들.
 // 빗나간 것은 치우지 않는다 — 어디로 빗나갔는지가 다음 던지기의 길잡이다
@@ -234,5 +239,5 @@ function paintReport(pen: CanvasRenderingContext2D) {
   pen.font = "800 30px sans-serif";
   pen.textAlign = "center";
   pen.textBaseline = "middle";
-  pen.fillText("반려", 0, 2);
+  pen.fillText(REDO_TEXT, 0, 2);
 }

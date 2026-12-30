@@ -7,6 +7,7 @@ import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
+import { tallyLine } from "@/lib/game-words";
 
 import { TILL_LIME_GOAL } from "../goal";
 import { aimsAtTwin, openTwins } from "./aim";
@@ -22,7 +23,6 @@ import type { HeroAct } from "./hero";
 import { Hero } from "./hero";
 import { Hud } from "./hud";
 import { Juice } from "./juice";
-import { recapLine } from "./note";
 import { AWNING_CREAM, JUICE } from "./palette";
 import { clampInside, landingY } from "./physics";
 import type { Body } from "./physics";
@@ -451,7 +451,7 @@ export class Game {
     if (!this.isEndingShown && this.phaseTime > ENDING_AFTER) {
       this.isEndingShown = true;
       this.sounds.play("win");
-      const note = `${recapLine(this.round)} 결국 라임`;
+      const note = tallyLine({ misses: this.round.misses, combo: this.round.bestChain });
       this.hud.frame.showEnding(note, this.record, 5, this.compared);
     }
     if (this.isFinished || this.phaseTime < ENDING_AFTER + ENDING_SECONDS) return;

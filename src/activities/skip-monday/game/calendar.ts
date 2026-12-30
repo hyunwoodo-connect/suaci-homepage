@@ -1,10 +1,20 @@
+import { say } from "@/lib/game-words";
+
 import { DAYS_IN_WEEK, WEEKEND } from "./course";
 
 // 달력의 숫자: 이번 주의 진짜 날짜부터 이어진다
 
 const DAY_MS = 86_400_000;
 /** 요일의 글자(월요일부터) */
-export const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"] as const;
+export const WEEKDAYS = [
+  say({ ko: "월", en: "MON", ja: "月" }),
+  say({ ko: "화", en: "TUE", ja: "火" }),
+  say({ ko: "수", en: "WED", ja: "水" }),
+  say({ ko: "목", en: "THU", ja: "木" }),
+  say({ ko: "금", en: "FRI", ja: "金" }),
+  say({ ko: "토", en: "SAT", ja: "土" }),
+  say({ ko: "일", en: "SUN", ja: "日" }),
+] as const;
 
 /** 달력에 찍히는 날 */
 export interface PrintedDate {

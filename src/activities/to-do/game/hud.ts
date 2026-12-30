@@ -2,6 +2,8 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
+import { TO_DO_GOAL } from "../goal";
 
 // 이 게임의 화면 표시: 공용 틀(GameFrame)에 남은 장수, 이어 뗀 수, 처음에 보여 주는 '옆으로 밀기' 손짓을 더한다
 
@@ -28,7 +30,12 @@ export class Hud {
   private chip: HTMLElement | null = null;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
-    this.frame = new GameFrame(parent, "밀어서 받아쳐요", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({ ko: "밀어서 받아쳐요", en: "Swipe to hit it back", ja: "スワイプで打ち返す" }),
+      isMuted,
+      on,
+    );
     const { pill, root } = this.frame;
     this.counter = document.createElement("div");
     style(this.counter, { display: "flex", alignItems: "center", gap: "5px" });
@@ -81,7 +88,7 @@ export class Hud {
       isFirst = this.shown < 0;
     this.shown = count;
     this.number.textContent = String(count);
-    this.counter.setAttribute("aria-label", `남은 포스트잇 ${count}장`);
+    this.counter.setAttribute("aria-label", `${say(TO_DO_GOAL.name)} ${count}`);
     if (REDUCED_MOTION || isFirst) return;
     const frames = isBack
       ? [
@@ -100,7 +107,7 @@ export class Hud {
   setTally(count: number) {
     this.shown = -1;
     this.number.textContent = String(count);
-    this.counter.setAttribute("aria-label", `뗀 포스트잇 ${count}장`);
+    this.counter.setAttribute("aria-label", `${say(TO_DO_GOAL.name)} ${count}`);
   }
 
   /** 옆으로 미는 손짓을 보이고 감춘다 */

@@ -4,18 +4,17 @@ import { recordSeconds } from "@/lib/game-kit/frame";
 import { isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 import { recordLine, recordText } from "@/lib/game-labels";
+import { tallyLine } from "@/lib/game-words";
 
 import { UNTANGLE_GOAL } from "../goal";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Coil } from "./coil";
 import { Desk } from "./desk";
-import { punchline } from "./farewell";
 import { Feel, buzz } from "./feel";
 import { Hands } from "./hands";
 import { Hero } from "./hero";
 import type { HeroMood } from "./hero";
 import { Hud } from "./hud";
-import { KNOTS } from "./knots";
 import { Paw } from "./paw";
 import type { Round } from "./round";
 import { pointOut, preview, resetClock, startRound, stepRound } from "./round";
@@ -300,9 +299,7 @@ export class Game {
     this.go("ending");
     this.endStep = 0;
     this.canSkip = before !== undefined;
-    const { moves, swats, helped } = this.round,
-      par = KNOTS.reduce((sum, knot) => sum + knot.moves, 0);
-    this.endNote = punchline({ moves, par, swats, helped });
+    this.endNote = tallyLine({});
     this.endTitle = recordText(seconds);
     this.endExtra = recordLine(seconds, before) ?? "";
     this.hud.frame.setClock(seconds);

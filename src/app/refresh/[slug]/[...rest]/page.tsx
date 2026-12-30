@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getActivity } from "@/activities";
 
 import { entranceUrl } from "../eventUrl";
+import { gameLocale } from "../gameLocale";
 import { loadEvent } from "../loadEvent";
 
 interface EventSubPageProps {
@@ -22,6 +23,7 @@ export default async function EventSubPage({ params, searchParams }: EventSubPag
   const h = await headers();
   const screen = activity.route(rest, event, {
     userAgent: h.get("user-agent") ?? "",
+    locale: await gameLocale(),
     url: entranceUrl(h, slug, previewToken),
   });
   if (!screen) notFound();

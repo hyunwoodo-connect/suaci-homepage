@@ -2,7 +2,9 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
+import { CLOCK_OUT_GOAL } from "../goal";
 import { HandCue } from "./hand";
 import type { Advice } from "./hint";
 
@@ -14,6 +16,8 @@ import type { Advice } from "./hint";
 const DOOR_MS = REDUCED_MOTION ? 0 : 260,
   LABEL_MS = 340;
 /** 도장이 찍혀 있는 시간(ms): 여느 도장 · 마지막 도장 */
+/** 도장에 새긴 글자 */
+const STAMP = { ko: "퇴근", en: "OUT", ja: "退勤" };
 const STAMP_MS = 520,
   LAST_STAMP_MS = 900;
 /** 속도선의 수 */
@@ -42,7 +46,16 @@ export class Hud {
 
   /** count: 모을 도장의 수 */
   constructor(parent: HTMLElement, count: number, isMuted: boolean, on: FrameHandlers) {
-    this.frame = new GameFrame(parent, "누르면 걷고, 떼면 숨어요", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({
+        ko: "누르면 걷고, 떼면 숨어요",
+        en: "Hold to walk, let go to hide",
+        ja: "押すと歩く、離すと隠れる",
+      }),
+      isMuted,
+      on,
+    );
     this.root = this.frame.root;
     const { pill } = this.frame;
     this.slotRow = document.createElement("div");
@@ -82,7 +95,7 @@ export class Hud {
       fontWeight: "700",
       whiteSpace: "nowrap",
     });
-    this.bubble.textContent = "잠깐만!";
+    this.bubble.textContent = say({ ko: "잠깐만!", en: "Hold on!", ja: "ちょっと待って！" });
 
     this.lift = add(this.root, "div", { position: "absolute", inset: "0", display: "none" });
     this.liftDoors = [this.addLiftDoor("left"), this.addLiftDoor("right")];
@@ -117,7 +130,7 @@ export class Hud {
       letterSpacing: "-0.06em",
       transform: "rotate(-12deg)",
     });
-    this.stamp.textContent = "퇴근";
+    this.stamp.textContent = say(STAMP);
     this.stampRing = add(this.root, "div", {
       position: "absolute",
       left: "50%",
@@ -215,7 +228,7 @@ export class Hud {
       );
     this.slots.forEach((slot, i) => {
       const isStamped = i < count;
-      slot.textContent = isStamped ? "퇴근" : "";
+      slot.textContent = isStamped ? say(STAMP) : "";
       style(slot, {
         background: isStamped ? INK : "transparent",
         color: isStamped ? LIME : INK,
@@ -223,7 +236,7 @@ export class Hud {
         transform: isStamped ? "rotate(-12deg)" : "none",
       });
     });
-    const spoken = `퇴근 도장 ${this.slots.length}개 가운데 ${count}개`;
+    const spoken = `${say(CLOCK_OUT_GOAL.name)} ${count}/${this.slots.length}`;
     this.slotRow.setAttribute("aria-label", spoken);
   }
 
@@ -231,7 +244,7 @@ export class Hud {
   setDepth(depth: number | null) {
     this.slotRow.style.display = depth === null ? "flex" : "none";
     this.depth.style.display = depth === null ? "none" : "block";
-    if (depth !== null) this.depth.textContent = `지하 ${depth}층`;
+    if (depth !== null) this.depth.textContent = `B${depth}`;
   }
 
   /** 들켰을 때의 말풍선을 그 자리(px)에. null 이면 숨긴다 */

@@ -4,6 +4,7 @@ import { recordSeconds } from "@/lib/game-kit/frame";
 import { isForButton, isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 import { recordLine, recordText } from "@/lib/game-labels";
+import { say, tallyLine } from "@/lib/game-words";
 
 import { SKIP_MONDAY_GOAL } from "../goal";
 import type { ModelKey } from "./assets";
@@ -14,11 +15,14 @@ import { Hero } from "./hero";
 import { Hud } from "./hud";
 import { FULL_HOLD, holdFor } from "./jump";
 import { loadType } from "./print";
-import { endingNote, fallLine, perfectLine, weekendLine } from "./quips";
 import type { Round, RoundEvent } from "./round";
 import { cancel, currentWeek, goOn, press, release, startRound, stepRound } from "./round";
 import { Show, loadOf } from "./show";
 import { Stage } from "./stage";
+
+// 화면에 나가는 말
+const DAY_OFF_TEXT = say({ ko: "연차!", en: "Day off!", ja: "有給！" }),
+  HOLIDAY_TEXT = say({ ko: "빨간 날!", en: "Holiday!", ja: "祝日！" });
 
 // 게임의 진행: 받기 → 첫 손길(시계 시작) → 날짜 칸을 건너 주말 넷 → 의자에 눕고 끝 화면. 판정은 round, 그리기는 show·stage,
 // 글자는 hud 가 한다. 여기서는 손짓을 넘기고, 일어난 일의 순서대로 그들을 부른다
@@ -352,10 +356,10 @@ export class Game {
       sounds.play(sound, rate);
     }
     if (event.type === "land") this.land(event.isMoved, event.combo);
-    if (event.type === "leave") this.say("연차!");
-    if (event.type === "holiday") this.say("빨간 날!");
+    if (event.type === "leave") this.say(DAY_OFF_TEXT);
+    if (event.type === "holiday") this.say(HOLIDAY_TEXT);
     if (event.type === "skipMonday") {
-      this.say("월요일 건너뜀!");
+      this.say("SKIP!");
       show.cheerSkip();
       sounds.play("back", 1.3);
     }
@@ -366,16 +370,14 @@ export class Game {
       this.freeze = HIT_STOP;
       this.weekFalls = 0;
       if (this.isGoalOn) this.hud.setWeekends(round.weekends);
-      const line = weekendLine(round.weekends);
-      this.say(line);
+      this.say(`${say(SKIP_MONDAY_GOAL.name)} ×${round.weekends}`);
     }
     if (event.type === "fall") {
       show.drop();
       sounds.play("fall", 1.25);
       this.isHelped = true;
       this.weekFalls += 1;
-      const line = fallLine(event.weekday);
-      this.say(line, true);
+      this.say("MISS", true);
     }
     if (event.type === "back") {
       show.comeBack(round);
@@ -403,8 +405,8 @@ export class Game {
     if (combo === 0) return;
     const pitch = COMBO_RATES[combo - 1];
     sounds.play("perfect", pitch);
-    const line = perfectLine(combo);
-    this.say(line);
+    const word = combo > 1 ? `PERFECT ×${combo}` : "PERFECT!";
+    this.say(word);
   }
 
   private say(text: string, isLine = false) {
@@ -441,10 +443,7 @@ export class Game {
     if (!this.isEndingShown && this.endingTime > ENDING_AFTER) {
       this.isEndingShown = true;
       this.sounds.play("win");
-      const now = new Date(),
-        quip = endingNote(now, this.round),
-        // 요일 농담은 "주말이다"를 받아서 웃긴다 — 큰 글 자리를 시간에 내주고 한 줄로 잇는다
-        note = `주말이다 · ${quip}`;
+      const note = tallyLine({});
       const { record, before } = this,
         title = recordText(record),
         line = recordLine(record, before) ?? "";

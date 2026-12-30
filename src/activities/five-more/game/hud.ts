@@ -2,6 +2,7 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
 import { BUNDLE } from "./assets";
 import { swing } from "./curve";
@@ -43,7 +44,16 @@ export class Hud {
   private shown = "";
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
-    this.frame = new GameFrame(parent, "울리면 톡, 고양이는 말고", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({
+        ko: "울리면 톡, 고양이는 말고",
+        en: "Tap what rings, not the cat",
+        ja: "鳴ったらタップ、猫はダメ",
+      }),
+      isMuted,
+      on,
+    );
     this.root = this.frame.root;
     this.tip = this.root.querySelector("p");
     // 새벽의 어둑한 가장자리 — 가운데 침대로 눈이 모인다

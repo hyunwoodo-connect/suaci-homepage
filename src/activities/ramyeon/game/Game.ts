@@ -7,6 +7,7 @@ import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
 import { isForButton, isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
+import { say, tallyLine } from "@/lib/game-words";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Hero } from "./hero";
@@ -17,6 +18,9 @@ import { Dial, Table } from "./props";
 import type { Round, RoundEvent, Step, TwistKind } from "./rules";
 import { addedOf, bandOf, begin, doneOf, keepGoing, newRound, stepRound, WARN } from "./rules";
 import { Stage } from "./stage";
+
+// 화면에 나가는 말
+const SLURP_TEXT = say({ ko: "후루룩!", en: "Slurp!", ja: "ズズッ！" });
 
 // 라면 물 올렸어: 판(rules)을 돌리고, 그 결과를 부엌·냄비·아바타·표시에 옮긴다
 
@@ -59,15 +63,29 @@ const DEMO_FILL = 2.5;
 const STREAK = 500;
 /** 단계가 바뀔 때의 한마디 */
 const LINES: Readonly<Record<Step, string>> = {
-  boil: "물부터 팔팔",
-  noodle: "면 넣었다, 불 줄여!",
-  soup: "스프 투하, 넘칠라",
-  egg: "달걀은 약불에 살살",
+  boil: say({ ko: "센 불로 물 끓이기", en: "Boil the water", ja: "強火でお湯をわかす" }),
+  noodle: say({
+    ko: "면! 불 줄이기",
+    en: "Noodles in! Lower the heat",
+    ja: "麺を入れた！火を弱く",
+  }),
+  soup: say({
+    ko: "스프! 넘치지 않게",
+    en: "Soup in! Don't let it spill",
+    ja: "スープ！ふきこぼれ注意",
+  }),
+  egg: say({ ko: "달걀! 약한 불로", en: "Egg in! Keep it low", ja: "卵！弱火で" }),
 };
 /** 고비를 알릴 때와 닥쳤을 때의 한마디 */
 const TWIST_LINES: Readonly<Record<TwistKind, readonly [string, string]>> = {
-  dumpling: ["냉동만두 들어간다!", "식는다, 불 올려!"],
-  phone: ["지잉— 카톡 왔나?", "한눈판 사이 불이 확!"],
+  dumpling: [
+    say({ ko: "만두 추가!", en: "Dumplings in!", ja: "ギョーザ追加！" }),
+    say({ ko: "식어요! 불 올리기", en: "Cooling down! Heat up", ja: "冷めてきた！火を強く" }),
+  ],
+  phone: [
+    say({ ko: "전화다!", en: "Phone!", ja: "電話だ！" }),
+    say({ ko: "불이 세졌어요!", en: "The flame jumped!", ja: "火が強くなった！" }),
+  ],
 };
 
 /** 냄비에 옮길 끓음: 열, 거품, 끓는 높이, 띠 안인가, 띠가 반짝이는 정도 */
@@ -246,7 +264,7 @@ export class Game implements RunningGame {
   // 그릇이 상에 놓이며 "크아"
   private sigh(before: number) {
     const mark = CUT + 0.17 + AAH.from;
-    if (before < mark && this.cheer >= mark && this.isSeated) this.hud.say("크아—", 1000);
+    if (before < mark && this.cheer >= mark && this.isSeated) this.hud.say("♨", 1000);
   }
 
   // 누름: 첫 손가락만 센다(둘째 손가락이 닿아도 불은 그대로다)
@@ -338,17 +356,17 @@ export class Game implements RunningGame {
       this.stage.jolt();
       this.hero?.flinch();
       this.sounds.play("spill");
-      hud.say("넘친다, 넘쳐!", 1200);
+      hud.say("OVERFLOW!", 1200);
     }
     if (event.type === "cold") {
       this.mess = "cold";
       this.hero?.flinch();
       this.sounds.play("cold");
-      hud.say("다 식었네… 다시", 1200);
+      hud.say("TOO COLD!", 1200);
     }
     if (event.type === "back") this.mess = null;
     if (event.type === "bowl") {
-      const line = event.isClean ? "한 그릇 뚝딱" : "한 그릇 완성";
+      const line = event.isClean ? "PERFECT!" : "NICE!";
       hud.say(line, 1100);
       this.sounds.play("bowl");
       const made = event.bowl + 1;
@@ -387,10 +405,8 @@ export class Game implements RunningGame {
     this.hud.setDone(1);
     const before = this.host.best();
     const { spills, colds } = this.round,
-      parts = [spills > 0 ? `넘침 ${spills}번` : "", colds > 0 ? `식힘 ${colds}번` : ""].filter(
-        Boolean,
-      ),
-      note = parts.length > 0 ? parts.join(" · ") : "한 번도 안 넘겼다";
+      misses = spills + colds,
+      note = tallyLine({ misses });
     this.host.onClear({ seconds, note });
     this.ending = { note, title: recordText(seconds), extra: recordLine(seconds, before) ?? "" };
   }
@@ -547,7 +563,7 @@ export class Game implements RunningGame {
         if (this.round.phase !== "done") return;
         this.seat(true);
         this.table.serve(true);
-        this.hud.say("후루룩— 이 맛이지", 1500);
+        this.hud.say(SLURP_TEXT, 1500);
       });
     if (!this.isEndingShown && this.cheer > ENDING && this.ending) {
       this.isEndingShown = true;

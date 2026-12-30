@@ -151,7 +151,7 @@ export class Stars implements Thing, Tappable {
 
   /** 제자리에서 반짝이다가, 스치면 꼬리를 따라오고, 칙 하면 터졌다 돌아간다 */
   update(f: Frame) {
-    const { player, hud, fx, culler } = this.s,
+    const { player, fx, culler } = this.s,
       dt = f.dt,
       time = f.time,
       p = player.p,
@@ -170,7 +170,6 @@ export class Stars implements Thing, Tappable {
         if (!player.held && close && Math.abs(altGap) < 4.5) {
           st.st = 1;
           this.followers.push(st);
-          hud.sayOnce("star", "별이 따라붙었어요. 칙 하면 터져요");
         }
       } else if (st.st === 1) this.follow(st, time, dt);
       else {

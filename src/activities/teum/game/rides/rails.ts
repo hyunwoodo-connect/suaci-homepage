@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { say } from "@/lib/game-words";
+
 import type { Frame, Thing } from "../core/frame";
 import { ease } from "../core/frame";
 import type { Tappable } from "../core/tap";
@@ -8,6 +10,13 @@ import type { Services } from "../services";
 import { S } from "../settings";
 import { railPath } from "../world/paths";
 import { claimSpots } from "./shared";
+
+// 화면에 나가는 말
+const SPRAY_TO_JUMP_TEXT = say({
+  ko: "칙 뿌리면 점프!",
+  en: "Spray to jump!",
+  ja: "シュッとするとジャンプ！",
+});
 
 // 무지개 레일 — 닿으면 붙어 점점 빠르게 미끄러지고, 칙 하면 뛰어오른다. 레일은 구슬을 꿴 것 같은 마디(한 번에 그리는 묶음)
 
@@ -146,7 +155,7 @@ export class Rails implements Thing, Tappable {
       this.railSp = Math.max(1.3, slowerSp);
     }
     if (onRail && !this.wasOn) {
-      hud.say("무지개 레일이에요. 칙 하면 뛰어올라요");
+      hud.say(SPRAY_TO_JUMP_TEXT);
       this.s.events.emit("railed", {});
     }
     this.wasOn = onRail;

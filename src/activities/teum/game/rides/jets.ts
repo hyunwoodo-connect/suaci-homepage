@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { say } from "@/lib/game-words";
+
 import type { Frame, Thing } from "../core/frame";
 import { ease } from "../core/frame";
 import type { LayoutJet } from "../maps/layout";
@@ -169,8 +171,16 @@ export class Jets implements Thing {
     if (inJet && !this.wasJet) {
       const isFarFromPlaza = p.angleTo(START) * S.R > 560;
       const message = isFarFromPlaza
-        ? "오로라 길이 광장까지 태워 줘요. 옆으로 끌면 내려요"
-        : "제트 기류가 멀리 태워 줘요. 옆으로 끌면 내려요";
+        ? say({
+            ko: "옆으로 끌면 내려요",
+            en: "Drag sideways to hop off",
+            ja: "横にドラッグで降りる",
+          })
+        : say({
+            ko: "옆으로 끌면 내려요",
+            en: "Drag sideways to hop off",
+            ja: "横にドラッグで降りる",
+          });
       hud.say(message);
     }
     this.wasJet = inJet;

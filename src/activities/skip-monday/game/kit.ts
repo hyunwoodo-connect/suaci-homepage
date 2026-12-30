@@ -1,11 +1,17 @@
 import * as THREE from "three";
 
 import { dropUnusedMaps } from "@/lib/asset-kit/material";
+import { say } from "@/lib/game-words";
 
 import type { ModelKey } from "./assets";
 import { BLUE, RED, TYPE } from "./palette";
 import { printBall, printEdges, printNote, printSun, printTorn } from "./print";
 import { buildClip, buildMug, buildParasol, buildPencil, buildPin, buildStack } from "./shapes";
+
+// 화면에 나가는 말
+const MTG_TEXT = say({ ko: "회의", en: "MTG", ja: "会議" }),
+  OT_TEXT = say({ ko: "야근", en: "OT", ja: "残業" }),
+  OFF_TEXT = say({ ko: "공휴일", en: "OFF", ja: "祝日" });
 
 // 여러 칸과 섬이 같이 쓰는 모양과 재질. 한 번 만들어 두고 주가 바뀌어도 다시 쓴다
 
@@ -24,9 +30,9 @@ export class Kit {
   readonly edge = new THREE.MeshLambertMaterial({ map: this.edgeMap });
   readonly nightEdge = new THREE.MeshLambertMaterial({ map: this.edgeMap, color: "#4a5060" });
   readonly notes = {
-    meeting: noteMaterial("회의"),
-    overtime: noteMaterial("야근"),
-    holiday: noteMaterial("공휴일"),
+    meeting: noteMaterial(MTG_TEXT),
+    overtime: noteMaterial(OT_TEXT),
+    holiday: noteMaterial(OFF_TEXT),
   };
   readonly pen = new THREE.MeshBasicMaterial({ color: RED });
   /** 꼭짓점 색을 그대로 쓰는 매끈한 장난감 */

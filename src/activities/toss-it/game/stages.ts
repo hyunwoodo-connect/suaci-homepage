@@ -1,3 +1,6 @@
+import { say } from "@/lib/game-words";
+import type { Words } from "@/lib/game-words";
+
 // 판의 차례(판정): 골 하나마다 휴지통의 자리가 바뀌고, 두 골마다 새 보고서가 반려되어 바람이 바뀌고 변주가 하나씩 는다.
 // 바람은 한 보고서 동안 그대로다 — 첫 장으로 읽은 바람을 다음 장에 써먹을 수 있게
 // 손을 떠나는 자리는 x 0, z -0.3 — 통은 그 앞(-z)에 놓인다
@@ -38,13 +41,13 @@ export const SPOTS: readonly Spot[] = [
 ];
 
 /** 반려되어 돌아온 보고서의 파일 이름 — 뒤로 갈수록 절박해진다 */
-export const REPORTS: readonly string[] = [
-  "보고서_최종",
-  "보고서_최종2",
-  "보고서_진짜최종",
-  "보고서_진짜진짜최종",
-  "보고서_이게마지막",
-  "보고서_제발",
+export const REPORTS: readonly Words[] = [
+  { ko: "보고서_최종", en: "Report_final", ja: "報告書_最終" },
+  { ko: "보고서_최종2", en: "Report_final2", ja: "報告書_最終2" },
+  { ko: "보고서_진짜최종", en: "Report_FINAL_final", ja: "報告書_本当に最終" },
+  { ko: "보고서_진짜최종2", en: "Report_FINAL_final2", ja: "報告書_本当に最終2" },
+  { ko: "보고서_이게마지막", en: "Report_last_one", ja: "報告書_これで最後" },
+  { ko: "보고서_제발", en: "Report_please", ja: "報告書_お願い" },
 ];
 
 /** at 번째 자리. 목표를 넘으면(계속 놀기) 끝없이 지어낸다 — 같은 번호는 늘 같은 자리다 */
@@ -76,9 +79,9 @@ export function spotAt(at: number): Spot {
 /** 그 보고서의 파일 이름(계속 놀면 번호가 붙는다) */
 export function reportName(stage: number): string {
   const known = REPORTS[stage];
-  if (known) return known;
+  if (known) return say(known);
   const again = stage - REPORTS.length + 2;
-  return `보고서_제발${again}`;
+  return `${say(REPORTS[REPORTS.length - 1])}${again}`;
 }
 
 /* ─── 내부 ─────────────────────────── */

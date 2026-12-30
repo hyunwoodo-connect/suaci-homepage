@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { say } from "@/lib/game-words";
+
 import type { Frame, Thing } from "../core/frame";
 import { ease } from "../core/frame";
 import type { HeldBody, Holder } from "../player/player";
@@ -17,6 +19,13 @@ import {
 import { cruiseTable, roofTable, sightOf, topsTable } from "./whaleProfile";
 import type { WhaleRoute } from "./whaleRoute";
 import { grandTour, islandLoop } from "./whaleRoute";
+
+// 화면에 나가는 말
+const DRAG_TO_HOP_OFF_TEXT = say({
+  ko: "끌면 내려요",
+  en: "Drag to hop off",
+  ja: "ドラッグで降りる",
+});
 
 // 고래 등 — 고래는 한자리를 돌지 않는다. 정해진 길(whaleRoute — 온 행성이 뭍이면 여섯 마을을 지나는 큰 바퀴, 섬이면 섬 일주)을
 // 따라 마을 하늘을 차례로 지난다. 높이는 길 아래 가장 높은 것 위로 배를 띄우게 미리 재 둔 표(whaleProfile.ts — 빈 들판 위에서는 낮게
@@ -250,14 +259,24 @@ export class Whale implements Thing, Holder {
     // 가까이 왔다는 안내와 소리
     if (d < HINT_IN && !this.hinted) {
       this.hinted = true;
-      hud.say("고래가 지나가요. 하늘로 올라가 등에 앉아 봐요", 5.5);
+      hud.say(
+        say({
+          ko: "고래다! 등에 올라타 봐요",
+          en: "A whale! Hop on its back",
+          ja: "クジラだ！背中に乗ってみよう",
+        }),
+        5.5,
+      );
     } else if (d > HINT_OUT) {
       this.hinted = false;
       this.offered = false;
     }
     if (this.isOffering && !this.offered) {
       this.offered = true;
-      hud.say("고래가 등을 내줬어요. 위로 가면 태워 줘요", 4.5);
+      hud.say(
+        say({ ko: "고래 등 위로 올라가요", en: "Fly above its back", ja: "背中の上へ" }),
+        4.5,
+      );
     }
     const isNear = d < NEAR_SOUND;
     if (isNear && !this.near) events.emit("whaleNear", {});
@@ -429,7 +448,7 @@ export class Whale implements Thing, Holder {
     this.phase = "riding";
     this.t = 0;
     this.sink = TOUCH_SINK;
-    hud.say("고래 등이에요. 끌면 내려요");
+    hud.say(DRAG_TO_HOP_OFF_TEXT);
   }
 
   // 등에 태우고 간다. 끌거나 오래(90초) 타면 내려 준다

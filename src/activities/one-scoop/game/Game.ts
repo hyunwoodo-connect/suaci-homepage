@@ -5,10 +5,10 @@ import { isForButton, isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine } from "@/lib/game-labels";
+import { tallyLine } from "@/lib/game-words";
 
 import { ONE_SCOOP_GOAL } from "../goal";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
-import { farewell } from "./farewell";
 import { Hero } from "./hero";
 import { Hud } from "./hud";
 import type { Shot } from "./stage";
@@ -323,8 +323,8 @@ export class Game {
     if (event.type === "warn") {
       const urgency = tower.mode === "teeter" ? 1.15 : 0.95;
       sounds.play("wobble", urgency);
-      if (tower.mode === "teeter") this.shout("어, 어어?", TEETER_SHOUT);
-      else this.shout("휘청");
+      if (tower.mode === "teeter") this.shout("!!!", TEETER_SHOUT);
+      else this.shout("!");
     }
     if (event.type === "topple") {
       this.pour(event.lost, event.side);
@@ -343,7 +343,7 @@ export class Game {
     if (event.type === "gust") {
       sounds.play("wind", pitch);
       // 소리를 꺼도 알게: 처음 부는 바람은 말로도 알린다(그 뒤로는 흰 줄이 보인다)
-      if (!this.hasFeltWind) this.shout("휘이잉", TEETER_SHOUT);
+      if (!this.hasFeltWind) this.shout("WIND!", TEETER_SHOUT);
       this.hasFeltWind = true;
     }
     if (event.type === "clear") this.clear();
@@ -366,9 +366,9 @@ export class Game {
     this.shake(0.16);
     buzz(BUZZ_SNAP);
     // 딱을 이으면 다음 스쿱이 빨리 온다는 것을 말로도 알린다
-    if (combo >= QUICK_SHOUT) this.shout(`딱 ×${combo} · 더 빨리`);
-    else if (combo >= 2) this.shout(`딱 ×${combo}`);
-    else this.shout("딱!");
+    if (combo >= QUICK_SHOUT) this.shout(`PERFECT ×${combo} · SPEED UP`);
+    else if (combo >= 2) this.shout(`PERFECT ×${combo}`);
+    else this.shout("PERFECT!");
   }
 
   // 흘린 스쿱: 첫 번째는 아바타의 머리로, 나머지는 바닥으로
@@ -436,7 +436,7 @@ export class Game {
   private end(seconds: number) {
     if (!this.isEndingShown && seconds > ENDING_AFTER) {
       this.isEndingShown = true;
-      const note = farewell(this.feast),
+      const note = tallyLine({ misses: this.feast.spilled, combo: this.feast.best }),
         line = recordLine(this.feast.seconds, this.record) ?? "";
       this.hud.showEnding(note, this.feast.seconds, line);
     }

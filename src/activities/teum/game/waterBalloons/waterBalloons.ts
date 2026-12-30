@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { say } from "@/lib/game-words";
+
 import type { Frame, Thing } from "../core/frame";
 import type { WaterBalloonSpot } from "../maps/map";
 import type { Services } from "../services";
@@ -265,7 +267,15 @@ export class WaterBalloons implements Thing {
     const hud = this.s.hud;
     if (this.hasGreeted) return;
     this.hasGreeted = true;
-    hud.sayFirst(`끌어서 날아가 물풍선 ${this.round.goal}개를 먹어요`, GREET_SECONDS, GREET_FIRST);
+    hud.sayFirst(
+      say({
+        ko: "끌어서 날아다니며 물풍선 모으기",
+        en: "Drag to fly and grab the balloons",
+        ja: "ドラッグで飛んで水風船を集める",
+      }),
+      GREET_SECONDS,
+      GREET_FIRST,
+    );
   }
 
   // 물풍선마다 이번 프레임의 자리·크기를 정해 묶음의 앞 칸부터 채운다(먹힌 것·아직 안 나온 것은 칸을 쓰지 않는다).

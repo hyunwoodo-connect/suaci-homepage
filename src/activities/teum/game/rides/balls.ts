@@ -108,7 +108,7 @@ export class Balls implements Thing {
 
   /** 밀면 굴러가며 커지고, 종·기둥·범퍼를 건드린다. 라임 공은 혼자 천천히 굴러다닌다 */
   update(f: Frame) {
-    const { player, hud, terrain } = this.s,
+    const { player, terrain } = this.s,
       { chimes, pillars, bumpers } = this.targets,
       dt = f.dt,
       p = player.p,
@@ -137,7 +137,6 @@ export class Balls implements Thing {
           const pushSpeed = S.speed * pushTot * 1.6;
           b.sp = Math.max(b.sp, pushSpeed);
           b.hit = 0.4;
-          hud.sayOnce("ball", "큰 공은 밀면 굴러가요");
         }
       }
       if (b.sp > 0.05) {
@@ -181,8 +180,7 @@ export class Balls implements Thing {
 
   // 밀어서 굴릴수록 커지고, 세 배쯤 되면 펑 터져 다시 작아진다(둘레 꽃도 핀다)
   private grow(b: Ball, dt: number) {
-    const { hud, fx, terrain } = this.s;
-    if (!b.grow) hud.sayOnce("grow", "굴릴수록 커져요");
+    const { fx, terrain } = this.s;
     b.grow = (b.grow || 0) + b.sp * dt * 0.012;
     if (b.grow <= 1.9) return;
     popAt.copy(b.m.position);
@@ -192,7 +190,6 @@ export class Balls implements Thing {
     }
     b.grow = 0;
     b.sp *= 0.3;
-    hud.say("펑, 도로 작아졌네");
     terrain.lightFlowers(b.v, 1600);
   }
 }

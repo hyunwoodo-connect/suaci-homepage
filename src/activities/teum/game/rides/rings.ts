@@ -106,7 +106,7 @@ export class Rings implements Thing, Tappable, Echoing {
 
   /** 통과하면 고리 방향으로 밀려 올라간다 */
   update(f: Frame) {
-    const { player, mats, fx, hud } = this.s,
+    const { player, mats, fx } = this.s,
       dt = f.dt,
       p = player.p;
     for (const r of this.list) {
@@ -123,7 +123,6 @@ export class Rings implements Thing, Tappable, Echoing {
         r.cool = 1.6;
         r.lit = 1;
         this.s.events.emit("ringPassed", { i: r.i });
-        if (r.i === 0 && sgn > 0) hud.say("고리를 따라가면 하늘까지 올라가요");
       }
       if (r.lit > 0) {
         const dimmed = r.lit - dt * 0.5;

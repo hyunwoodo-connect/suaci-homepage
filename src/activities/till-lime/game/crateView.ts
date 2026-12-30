@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { say } from "@/lib/game-words";
 
 import { AWNING_CREAM, WARNING, WOOD, WOOD_GRAIN, WOOD_INSIDE, WOOD_SHADOW } from "./palette";
 import { CRATE_HEIGHT, CRATE_WIDTH } from "./physics";
@@ -17,8 +18,8 @@ const DEPTH = 0.92,
 /** 땅의 높이(m) — 상자는 받침 위에 올라 있다 */
 export const GROUND_Y = -0.98;
 /** 상자에 달린 표의 글: 라임이 없을 때와 들어왔을 때 */
-const SOLD_OUT = "라임 품절",
-  RESTOCKED = "라임 입고";
+const SOLD_OUT = say({ ko: "라임 품절", en: "SOLD OUT", ja: "ライム品切れ" }),
+  RESTOCKED = say({ ko: "라임 입고", en: "LIME!", ja: "ライム入荷" });
 
 /** 상자 */
 export class CrateView {

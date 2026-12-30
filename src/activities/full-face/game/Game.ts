@@ -3,6 +3,7 @@ import { add } from "@/lib/game-kit/dom";
 import { GameFrame, recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
 import { ART, SOUNDS } from "./assets";
 import { openCard } from "./card";
@@ -27,7 +28,7 @@ import { Ticket } from "./Ticket";
 import { Vanity } from "./Vanity";
 import { verdictOf } from "./verdict";
 import type { Preset } from "./view";
-import { NO_FLAW, whyOf } from "./why";
+import { NO_FLAW, NOT_DONE, whyOf } from "./why";
 import { nextEyePreset } from "./view";
 import { GRADE_CELL, GRADE_H, GRADE_W, SCALE, loadFaceArt } from "./zones";
 
@@ -71,33 +72,52 @@ const TIGHT_SECONDS = 20;
 const NEXT_AFTER_MS = 2000,
   LAST_PICK_MS = 700;
 /** 하나만 남았을 때 손님이 하는 재촉 */
-const hurrySays = (name: string) => `택시 왔대요! ${name}만 더, 빨리요!`;
+const hurrySays = (name: string) =>
+  say(
+    {
+      ko: "택시 왔어요! {name}만 더요!",
+      en: "My taxi is here! Just the {name}!",
+      ja: "タクシーが来ました！あと{name}だけ！",
+    },
+    { name },
+  );
 /** 마감이 됐을 때 손님이 하는 말과, 그 말을 듣고 사진이 찍힐 때까지(ms) */
-const LEAVING_SAYS = "저 가야 돼요!",
+const LEAVING_SAYS = say({ ko: "저 이제 가야 해요!", en: "I have to go!", ja: "もう行かなきゃ！" }),
   LEAVE_MS = 900;
 /** 찍을 만한 얼굴이 아닐 때: 마감에 손님이 하는 말(바른 것이 없을 때·죄다 삐뚤 때)과 새 판까지(ms), 일찍 찍으려는 손에게 하는 말 */
-const BARE_SAYS = "아직 민낯인데요… 처음부터 다시 해요!",
-  MESSY_SAYS = "이 얼굴론 못 나가요… 처음부터 다시 해요!",
-  NOT_YET_SAYS = "이 얼굴론 못 나가요. 붉은 칸을 눌러 다시!",
+const BARE_SAYS = say({
+    ko: "아직 민낯이에요! 다시 해 주세요.",
+    en: "I'm still bare-faced! Start over, please.",
+    ja: "まだすっぴんです！もう一度お願いします。",
+  }),
+  MESSY_SAYS = say({
+    ko: "이대로는 못 나가요! 다시 해 주세요.",
+    en: "I can't go out like this! Start over, please.",
+    ja: "このままじゃ出かけられません！もう一度お願いします。",
+  }),
+  NOT_YET_SAYS = say({
+    ko: "빨간 칸을 눌러 다시 발라 주세요.",
+    en: "Tap the red ones and redo them.",
+    ja: "赤いマスを押してぬり直してください。",
+  }),
   BACK_MS = 2200;
 /** 삐뚤게 발랐을 때 손님이 하는 말 */
-const CROOKED_SAYS = "삐뚤어요, 면봉? 붉은 칸을 누르면 새로 발라요.";
+const CROOKED_SAYS = say({
+  ko: "삐뚤어요! 면봉으로 지워 주세요.",
+  en: "It's crooked! Fix it with the swab.",
+  ja: "ずれてます！綿棒で直してください。",
+});
 /** 한 가지를 바른 순간의 반짝 소리: 톡 소리를 높여 두 번 잇는다(높이, 앞 소리와의 간격 ms) */
 const SPARKLE: readonly (readonly [number, number])[] = [
   [1.9, 110],
   [2.4, 220],
 ];
 /** 밖에 많이 묻어 막혔을 때 손님이 하는 말(자리마다)과, 그 말을 띄워 두는 시간·다시 하기까지의 간격(ms) */
-const MESS_SAYS: Readonly<Record<ZoneName, string>> = {
-  skin: "밖에 묻었어요. 면봉으로 톡!",
-  glow: "밖에 묻었어요. 면봉으로 톡!",
-  any: "눈에 묻었어요. 면봉으로 톡!",
-  brow: "눈썹 밖에 묻었어요. 면봉으로 톡!",
-  eye: "눈에 묻었어요. 면봉으로 톡!",
-  lineZone: "눈에 묻었어요. 면봉으로 톡!",
-  lash: "눈에 묻었어요. 면봉으로 톡!",
-  lip: "입술 밖에 묻었어요. 면봉으로 톡!",
-};
+const SMUDGED = say({
+  ko: "번졌어요! 면봉으로 지워 주세요.",
+  en: "It smudged! Use the swab.",
+  ja: "はみ出しました！綿棒で消してください。",
+});
 const HINT_MS = 3200,
   HINT_EVERY_MS = 5000;
 /** 가는 자리는 점선 대신 이 굵기(층 px)의 띠로 보인다 */
@@ -482,7 +502,7 @@ export class Game {
     // 마감에 끊긴 획은 재촉하지 않는다(일어선다는 말과 겹친다)
     if (!this.isLeaving && round.callLast(applied, now)) {
       const last = this.nextOpen(applied),
-        name = makeup.products.find((each) => each.id === last)?.name ?? "하나";
+        name = makeup.products.find((each) => each.id === last)?.name ?? "…";
       const says = hurrySays(name);
       ticket.say(says, true);
       this.sounds.play("ready", 0.7);
@@ -571,7 +591,7 @@ export class Game {
     if (wasOff && !this.isOff && makeup.tool === "erase") vanity.useTool("apply");
     if (!this.isOff || makeup.tool !== "apply" || now - this.hintedAt < HINT_EVERY_MS) return;
     this.hintedAt = now;
-    const says = isMessy(reading) ? MESS_SAYS[makeup.product.zone] : CROOKED_SAYS;
+    const says = isMessy(reading) ? SMUDGED : CROOKED_SAYS;
     ticket.hint(says, HINT_MS);
     vanity.nudge("erase");
   }
@@ -594,7 +614,7 @@ export class Game {
     const applied = this.applied();
     this.doneCount = round.done(applied).length;
     this.hintedAt = performance.now();
-    ticket.hint(`${name}만 새로 발라요.`, HINT_MS);
+    ticket.hint(`REDO · ${name}`, HINT_MS);
     this.showAll();
   }
 
@@ -836,23 +856,15 @@ export class Game {
         name = makeup.products.find((each) => each.id === id)?.name ?? "";
       const points = marks[index];
       // 마감에 찍혀 손도 못 댄 것은 0점이다. 바르다 만 것은 칠한 만큼 받고 어디가 비었는지 말한다
-      if (points === 0) return { product: id, score: 0, why: `${name}: 못 발랐어요` };
+      if (points === 0) return { product: id, score: 0, why: `${name}: ${NOT_DONE}` };
       const flaw = makeup.flaw(id),
-        said = whyOf(id, flaw),
+        said = whyOf(id, name, flaw),
         // 흠이 없는 판도 다음에 올릴 데를 짚는다(다 만점이면 칭찬만)
-        why =
-          said === NO_FLAW && points < 100
-            ? `${name} ${points}점, 조금만 더 채우면 만점이에요`
-            : said;
+        why = said === NO_FLAW && points < 100 ? `${name} ${points}` : said;
       return { product: id, score: points, why };
     });
-    const low = Math.min(...marks),
-      lowest = steps.find((step) => step.score === low)?.product ?? null;
     const hasAvoided = round.avoided(applied).length > 0,
-      isBrowAsked = round.steps.some((step) => step.product === "brow"),
-      { hair, hasLens } = this,
-      { ends } = round.order,
-      line = verdictOf({ readings, lowest, hasAvoided, isBrowAsked, ends, score, hair, hasLens });
+      line = verdictOf(score, hasAvoided);
     // 선물은 판마다 한 번이다. 계속 놀다가 다시 찍은 사진에서는 화장대로 돌아간다
     const isFirst = !this.hasFinished;
     // 다시 할 이유: 다음 손님을 미리 정해 한마디를 보여 준다(새 판이 그 손님으로 시작한다)
@@ -868,7 +880,7 @@ export class Game {
       bonus,
       next,
       line,
-      action: isFirst ? "선물 받으러 가기" : "계속 꾸미기",
+      action: isFirst ? "NEXT" : "KEEP PLAYING",
       canRetry: this.hasSeenGift,
       onRetry: () => this.playAgain(),
       isWide: this.isWide,

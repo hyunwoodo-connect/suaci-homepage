@@ -6,7 +6,6 @@ import {
   edgeHint,
   floodCos,
   isAboveInColumn,
-  formatElapsed,
   isOverHorizon,
   nearestRemaining,
   pinFade,
@@ -78,24 +77,6 @@ describe("nearestRemaining", () => {
 
   it("다 먹었다 → -1", () => {
     expect(nearestRemaining(at(0, 0, 0), centres, [true, true, true])).toBe(-1);
-  });
-});
-
-describe("formatElapsed", () => {
-  it("151.9초 → 2분 31초(초 아래는 버린다)", () => {
-    expect(formatElapsed(151.9)).toBe("2분 31초");
-  });
-
-  it("1분이 안 된다 → 초만", () => {
-    expect(formatElapsed(42.99)).toBe("42초");
-  });
-
-  it("딱 1분 → 1분 0초", () => {
-    expect(formatElapsed(60)).toBe("1분 0초");
-  });
-
-  it("0 이하 → 0초", () => {
-    expect([formatElapsed(0), formatElapsed(-3)]).toEqual(["0초", "0초"]);
   });
 });
 

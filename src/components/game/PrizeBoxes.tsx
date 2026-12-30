@@ -5,17 +5,11 @@ import type { MouseEvent } from "react";
 import Image from "next/image";
 
 import { closetLabels } from "@/lib/avatar/closet-labels";
-import { RARITY_BACKDROP, rarityOf } from "@/lib/avatar/rarity";
+import { pageLocale } from "@/lib/game-words";
+import { type Rarity, RARITY_BACKDROP, rarityOf } from "@/lib/avatar/rarity";
 import { LOGIN_PATH, REFRESH_PATH } from "@/constants/site";
 import type { PlayRecord, Rival, Standing, Target } from "@/lib/compete";
-import {
-  GAME_LABELS,
-  fillLabel,
-  selfLine,
-  standingLine,
-  targetLine,
-  valueText,
-} from "@/lib/game-labels";
+import { gameLabel, selfLine, standingLine, targetLine, valueText } from "@/lib/game-labels";
 import type { NextGame } from "@/lib/next-game";
 import type { PlayOutcome } from "@/lib/play-session";
 import type { BoxPrize } from "@/types";
@@ -160,7 +154,7 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
   // 박스마다 읽는 이름("랜덤박스 1 열기")
   const openLabels: string[] = [];
   for (let n = 1; n <= count; n++) {
-    const openLabel = fillLabel(GAME_LABELS.openBox, { n });
+    const openLabel = gameLabel("openBox", { n });
     openLabels.push(openLabel);
   }
   return (
@@ -181,7 +175,7 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
           id={titleId}
           className="relative m-0 animate-[game-pop_0.5s_cubic-bezier(.3,1.6,.5,1)_both] text-[64px] [@media(max-height:480px)]:text-[32px] leading-none font-medium tracking-[-0.05em]"
         >
-          {GAME_LABELS.cleared}
+          {gameLabel("cleared")}
         </h2>
       </div>
       <div className="mt-auto mb-[24px] flex flex-col items-center gap-[12px]">
@@ -218,7 +212,7 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
           >
             <path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a5 5 0 0 1-4-2L4 14.5a1.5 1.5 0 0 1 2.3-1.9L9 15V11" />
           </svg>
-          {GAME_LABELS.tap}
+          {gameLabel("tap")}
         </p>
       </div>
     </div>
@@ -303,10 +297,10 @@ function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenScene
           <span
             className={`mr-[10px] inline-block rounded-full border-2 border-ink px-[12px] py-[5px] align-middle text-[15px] leading-none font-extrabold ${rarity === "legend" ? "bg-ink text-paper" : "bg-white"}`}
           >
-            {closetLabels("ko").rarity[rarity]}
+            {rarityName(rarity)}
           </span>
         ) : null}
-        {isPopped ? name : GAME_LABELS.box}
+        {isPopped ? name : gameLabel("box")}
       </h2>
       <div className="mt-auto flex w-full flex-col items-center gap-[20px] px-[16px] pb-[28px]">
         <BoxRow total={total} opened={opened} />
@@ -316,7 +310,7 @@ function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenScene
           disabled={!isPopped}
           className="play-btn w-full max-w-[420px] disabled:invisible"
         >
-          {GAME_LABELS.next}
+          {gameLabel("next")}
         </button>
       </div>
     </div>
@@ -333,7 +327,7 @@ function BoxRow({ total, opened }: BoxRowProps) {
   return (
     <div
       role="img"
-      aria-label={fillLabel(GAME_LABELS.boxes, { total, opened })}
+      aria-label={gameLabel("boxes", { total, opened })}
       className="flex items-center gap-[8px]"
     >
       {Array.from({ length: total }, (_, i) => (
@@ -388,7 +382,7 @@ function EndScene({
       <div className="flex h-[50px] shrink-0 items-center px-[4px] pt-[6px]">
         <button
           type="button"
-          aria-label={GAME_LABELS.close}
+          aria-label={gameLabel("close")}
           onClick={onClose}
           className="flex size-[44px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-ink"
         >
@@ -410,7 +404,7 @@ function EndScene({
       <div className="flex flex-1 flex-col items-center justify-center gap-[22px] px-[16px] py-[12px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:gap-[32px] [@media(max-height:480px)]:py-[4px]">
         <div className={RESULT_HALF}>
           <h2 id={titleId} className={`m-0 leading-none font-medium ${headingSize}`}>
-            {GAME_LABELS.cleared}
+            {gameLabel("cleared")}
           </h2>
           {record ? <RecordHero record={record} /> : null}
           {record?.note ? (
@@ -422,18 +416,18 @@ function EndScene({
           {earned > 0 ? (
             <p className="m-0 flex flex-col items-center gap-[6px]">
               <span className="num text-[40px] leading-none font-medium tracking-[-0.04em]">
-                {fillLabel(GAME_LABELS.earned, { points: earned })}
+                {gameLabel("earned", { points: earned })}
               </span>
               {outcome.balance === undefined ? null : (
                 <span className="num text-[14px] text-grey">
-                  {fillLabel(GAME_LABELS.balance, { balance: outcome.balance })}
+                  {gameLabel("balance", { balance: outcome.balance })}
                 </span>
               )}
             </p>
           ) : null}
           {items.length > 0 ? (
             <ul
-              aria-label={GAME_LABELS.won}
+              aria-label={gameLabel("won")}
               className="m-0 flex w-full max-w-[420px] list-none justify-center gap-[10px] p-0"
             >
               {items.map((prize, i) => (
@@ -456,7 +450,7 @@ function EndScene({
                 href={`${LOGIN_PATH}?next=${REFRESH_PATH}`}
                 className="flex min-h-[44px] items-center text-[15px] font-medium text-ink underline underline-offset-[4px]"
               >
-                {GAME_LABELS.login}
+                {gameLabel("login")}
               </a>
             </p>
           ) : null}
@@ -469,7 +463,7 @@ function EndScene({
           onClick={onAgain}
           className="play-btn mx-auto w-full max-w-[420px] [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1"
         >
-          {GAME_LABELS.again}
+          {gameLabel("again")}
         </button>
         {next ? (
           // 게임 틀은 게임마다 새로 선다 — 앞 게임의 3D 를 확실히 내려놓게 새 문서로 연다
@@ -479,9 +473,7 @@ function EndScene({
             data-size="sm"
             className="play-btn mx-auto w-full max-w-[420px] no-underline [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1"
           >
-            <span className="truncate">
-              {fillLabel(GAME_LABELS.nextGame, { title: next.title })}
-            </span>
+            <span className="truncate">{gameLabel("nextGame", { title: next.title })}</span>
           </a>
         ) : null}
         <button
@@ -489,7 +481,7 @@ function EndScene({
           onClick={onLeave}
           className="mx-auto h-[48px] shrink-0 cursor-pointer border-0 bg-transparent px-[16px] text-[15px] text-ink underline underline-offset-[3px]"
         >
-          {GAME_LABELS.leave}
+          {gameLabel("leave")}
         </button>
       </div>
     </div>
@@ -565,11 +557,11 @@ function WeekLadder({ standing }: WeekLadderProps) {
     : "text-[17px]";
   return (
     <section
-      aria-label={GAME_LABELS.week}
+      aria-label={gameLabel("week")}
       className="flex w-full max-w-[420px] animate-[game-rise_0.4s_ease-out_both] flex-col gap-[10px] motion-reduce:animate-none"
     >
       <p aria-hidden="true" className="m-0 text-[13px] leading-none text-grey">
-        {GAME_LABELS.week}
+        {gameLabel("week")}
       </p>
       {rows.length > 0 ? (
         <ol className="m-0 flex list-none flex-col p-0">
@@ -579,7 +571,7 @@ function WeekLadder({ standing }: WeekLadderProps) {
               aria-current={row.isMe ? "true" : undefined}
               className={`num grid h-[40px] grid-cols-[44px_1fr_auto] items-center gap-[8px] px-[12px] text-[16px] ${row.isMe ? "rounded-[2px] bg-ink font-medium text-paper" : ""}`}
             >
-              <span className="text-[14px]">{fillLabel(GAME_LABELS.rank, { rank: row.rank })}</span>
+              <span className="text-[14px]">{gameLabel("rank", { rank: row.rank })}</span>
               <span className="min-w-0 truncate">{row.name}</span>
               <span>{row.value}</span>
             </li>
@@ -613,10 +605,17 @@ function PrizeTile({ prize }: PrizeTileProps) {
 
 /* ─── 내부 ─────────────────────────── */
 
+// 등급의 이름(손님의 언어로)
+function rarityName(rarity: Rarity): string {
+  const locale = pageLocale();
+  return closetLabels(locale).rarity[rarity];
+}
+
 // 나온 것의 이름: 덤 포인트는 "5포인트", 옷장 칸은 옷장에 보이는 이름 그대로(게임 화면은 한국어)
 function prizeName(prize: BoxPrize): string {
-  if (prize.kind === "points") return fillLabel(GAME_LABELS.points, { points: prize.points });
-  const { options, isles } = closetLabels("ko");
+  if (prize.kind === "points") return gameLabel("points", { points: prize.points });
+  const locale = pageLocale(),
+    { options, isles } = closetLabels(locale);
   return options[prize.item] ?? isles[prize.item] ?? prize.item;
 }
 
@@ -645,7 +644,7 @@ function ladderRows({ kind, value, rank, above, below }: Standing): LadderRow[] 
     return { rank: rival.rank, name: rival.name, value: text, isMe: false };
   };
   const mine = valueText(kind, value);
-  const me: LadderRow = { rank, name: GAME_LABELS.me, value: mine, isMe: true };
+  const me: LadderRow = { rank, name: gameLabel("me"), value: mine, isMe: true };
   const upper = above ? [above].map(toRow) : [];
   const lower = below ? [below].map(toRow) : [];
   return [...upper, me, ...lower];
@@ -659,14 +658,14 @@ function guestNote(
   if (outcome.isMember) return null;
   const isRewarded = outcome.status === "rewarded";
   const top = target?.is === "top" ? targetLine(target) : null;
-  if (top === null) return isRewarded ? { top, text: GAME_LABELS.guest } : null;
-  return { top, text: isRewarded ? GAME_LABELS.guestBoth : GAME_LABELS.guestRank };
+  if (top === null) return isRewarded ? { top, text: gameLabel("guest") } : null;
+  return { top, text: isRewarded ? gameLabel("guestBoth") : gameLabel("guestRank") };
 }
 
 // 보상이 없는 판의 까닭 한 줄(보상을 받았으면 없다)
 function outcomeNote(outcome: PlayOutcome): string | null {
-  if (outcome.status === "repeat") return GAME_LABELS.repeat;
-  if (outcome.status === "rejected") return GAME_LABELS.rejected;
-  if (outcome.status === "failed") return GAME_LABELS.unsaved;
+  if (outcome.status === "repeat") return gameLabel("repeat");
+  if (outcome.status === "rejected") return gameLabel("rejected");
+  if (outcome.status === "failed") return gameLabel("unsaved");
   return null;
 }

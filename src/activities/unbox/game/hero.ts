@@ -612,7 +612,7 @@ function buildSnore(): THREE.Sprite {
     pen.font = "700 58px sans-serif";
     pen.textAlign = "center";
     pen.textBaseline = "middle";
-    pen.fillText("쿨… z", 128, 66);
+    pen.fillText("z z z", 128, 66);
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;

@@ -1,6 +1,16 @@
 import * as THREE from "three";
 
+import { say } from "@/lib/game-words";
+
 import * as C from "./palette";
+
+// 화면에 나가는 말
+const OK_TEXT = say({ ko: "승인", en: "OK", ja: "承認" }),
+  URGENT_TEXT = say({ ko: "급", en: "!!", ja: "急" }),
+  DAY_OFF_TEXT = say({ ko: "연차 신청서", en: "DAY OFF", ja: "有給申請" }),
+  MEETING_TEXT = say({ ko: "회의 초대", en: "Meeting", ja: "会議の招待" }),
+  NOW_TEXT = say({ ko: "지금", en: "NOW", ja: "今すぐ" }),
+  T30_MIN_TEXT = say({ ko: "30분만요", en: "30 min", ja: "30分だけ" });
 
 // 종이에 찍힌 것들을 그림으로 만든다: 비행기가 된 연차 신청서, 여행 도장, 회사에서 날아온 것들의 앞면.
 // 글자는 세계 안의 소품이다(화면 위에 얹는 글이 아니다)
@@ -9,9 +19,9 @@ const FONT = "'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic
 
 /** 메신저 말풍선에 적힌 말 */
 export const CHAT_LINES: readonly string[] = [
-  "잠깐 통화 돼요?",
-  "혹시 지금 가능?",
-  "이것만 봐 주세요",
+  say({ ko: "잠깐 통화 돼요?", en: "Got a minute?", ja: "ちょっと電話いい？" }),
+  say({ ko: "지금 가능해요?", en: "You there?", ja: "今いける？" }),
+  say({ ko: "이것만 봐 주세요", en: "Just one thing", ja: "これだけ見て" }),
 ];
 
 /** 가로 width·세로 height 의 그림판에 draw 로 그려 텍스처로 */
@@ -42,7 +52,7 @@ export function leaveForm(): THREE.CanvasTexture {
     ctx.fillStyle = C.INK_BLUE;
     ctx.font = `800 44px ${FONT}`;
     ctx.textBaseline = "middle";
-    ctx.fillText("연차 신청서", 150, 60);
+    ctx.fillText(DAY_OFF_TEXT, 150, 60);
     ctx.fillRect(150, 92, 330, 5);
     ctx.globalAlpha = 0.35;
     for (let row = 0; row < 5; row += 1) {
@@ -67,7 +77,7 @@ export function leaveForm(): THREE.CanvasTexture {
     ctx.stroke();
     ctx.font = `900 50px ${FONT}`;
     ctx.textAlign = "center";
-    ctx.fillText("승인", 0, 4);
+    ctx.fillText(OK_TEXT, 0, 4);
   });
 }
 
@@ -134,7 +144,7 @@ export function docsFace(): THREE.CanvasTexture {
     ctx.font = `900 58px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("급", 196, 246);
+    ctx.fillText(URGENT_TEXT, 196, 246);
   });
 }
 
@@ -149,13 +159,13 @@ export function inviteFace(): THREE.CanvasTexture {
     ctx.font = `800 44px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("회의 초대", 128, 42);
+    ctx.fillText(MEETING_TEXT, 128, 42);
     ctx.fillStyle = "#2b3350";
     ctx.font = `900 76px ${FONT}`;
-    ctx.fillText("지금", 128, 146);
+    ctx.fillText(NOW_TEXT, 128, 146);
     ctx.fillStyle = "#9aa6c8";
     ctx.font = `700 30px ${FONT}`;
-    ctx.fillText("30분만요", 128, 214);
+    ctx.fillText(T30_MIN_TEXT, 128, 214);
   });
 }
 

@@ -143,9 +143,7 @@ export class LogoBalloons {
   }
 
   // 처음 잡거나 처음 뚫을 때 한 번만 "take suaci."
-  private sayTakeOnce() {
-    this.s.hud.sayOnce("take", "take suaci.");
-  }
+  private sayTakeOnce() {}
 
   // 풍선 하나: 잡으면 머리 위에서 끌어 올리고(약 3초), 놓으면 날아갔다가 한참 뒤 제자리에 다시 뜬다. 높은 풍선은 뚫으면 안개
   private balloon(b: LogoBalloon, altA: number, f: Frame, mists: Mists) {

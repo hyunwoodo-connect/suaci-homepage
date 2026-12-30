@@ -6,11 +6,11 @@ import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
+import { say, tallyLine } from "@/lib/game-words";
 
 import type { ModelKey } from "./assets";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { dealWeek } from "./deal";
-import { farewell, lostLine } from "./farewell";
 import { buzz } from "./feel";
 import type { HeroAct, HeroBase } from "./hero";
 import { Hero } from "./hero";
@@ -47,7 +47,7 @@ const MINE_BEHIND = 3.1,
   DRIVE_AWAY = 18;
 /** 첫 손짓이 닿을 때까지 갇힌 내 차까지 한 화면에 담느라 뒤로 더 담는 길이(m) · 내 차 위의 말 */
 const INTRO_ROOM = 2.4,
-  MINE_SAYS = "내 차",
+  MINE_SAYS = say({ ko: "내 차", en: "My car", ja: "私の車" }),
   MINE_LIFT = 0.2;
 /** 주차한 차가 굴러 들어가는 자리(건너편 칸, x) */
 const SCOOT_X = -SLOT_X - 0.15;
@@ -61,10 +61,14 @@ const GATE_ROOM = 2.4,
 /** 이어서 주차할 때마다 소리가 높아진다 */
 const CHAIN_STEP = 0.06;
 /** 말풍선: 전화 · 쿵 · 굴러오는 차 · 내려오는 차단기. 쿵은 이만큼 떠 있다(ms) */
-const CALL_SAYS = "“차 좀 빼 주세요”",
-  HONK_SAYS = "빵—!",
-  ROLL_SAYS = "어어, 굴러온다!",
-  GATE_SAYS = "차단기 내려와요!",
+const CALL_SAYS = say({
+    ko: "차 좀 빼 주세요",
+    en: "Please move your car",
+    ja: "車どかしてください",
+  }),
+  HONK_SAYS = say({ ko: "빵!", en: "Honk!", ja: "プップー！" }),
+  ROLL_SAYS = say({ ko: "어, 굴러온다!", en: "It's rolling!", ja: "転がってくる！" }),
+  GATE_SAYS = say({ ko: "차단기 내려와요!", en: "Gate's closing!", ja: "ゲートが閉まる！" }),
   HONK_MS = 900;
 /** 폰이 떠는 박자(ms): 전화 · 쿵 */
 const CALL_BUZZ = [70, 90, 70],
@@ -93,7 +97,6 @@ export class Game {
   private wagons: Wagon[] = [];
   private mine: Wagon | null = null;
   private round!: Round;
-  private note = "";
   private isGoalOn = true;
   private hasStarted = false;
   /** 화면에 얹힌 손가락: 지금 자리와 누른 때, 그동안 움직인 길이 */
@@ -655,14 +658,11 @@ export class Game {
       elapsed = round.elapsed(now),
       record = recordSeconds(elapsed),
       best = this.bestBefore,
-      note = farewell(Math.random, this.note, round.calls, round.bumps),
+      note = tallyLine({ misses: round.bumps }),
       title = recordText(record),
-      line = recordLine(record, best) ?? "",
-      names = DAYS.map((day) => day.name),
-      lost = lostLine(names, round.bumpsByDay);
+      line = recordLine(record, best) ?? "";
     this.hasBanner = true;
-    this.note = note;
-    this.hud.showEnding(note, title, line, lost);
+    this.hud.showEnding(note, title, line);
   }
 
   // 안내 한 줄과 손 그림: 월요일은 첫 손짓까지 끌기를, 넘친 차 앞에서는 당기기를, 오르막은 칸 위에서 톡 누르기를 보여 준다

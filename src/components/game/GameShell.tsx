@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import type { RunningGame } from "@/activities/game";
 import { getGame } from "@/activities/games";
 import { REFRESH_PATH } from "@/constants/site";
+import type { Locale } from "@/i18n/routing";
 import { eventsApi } from "@/lib/api/events";
 import { refreshApi } from "@/lib/api/refresh";
 import { tokenStore } from "@/lib/auth/token-store";
 import type { PlayRecord } from "@/lib/compete";
-import { GAME_LABELS, valueText } from "@/lib/game-labels";
+import { gameLabel, valueText } from "@/lib/game-labels";
 import { pickNextGame } from "@/lib/next-game";
 import type { NextGame } from "@/lib/next-game";
 import { readClear, recordClear } from "@/lib/play-record";
@@ -32,6 +33,8 @@ import PrizeBoxes from "./PrizeBoxes";
 import { useRivals } from "./useRivals";
 
 interface GameShellProps {
+  /** 손님의 언어(레이아웃이 html 에 적은 것과 같다) */
+  locale: Locale;
   title: string;
   eventId: string;
   /** 놀거리 주소 — 서버에 판을 열 때 쓴다 */
@@ -52,6 +55,7 @@ interface GameShellProps {
  * 서버에 닿지 못해도 게임은 그대로 가고 끝 화면이 남기지 못했다고 알린다. 나가면 내 아바타와 게임들이 있는 refresh 로 간다
  */
 export default function GameShell({
+  locale,
   title,
   eventId,
   slug,
@@ -170,6 +174,7 @@ export default function GameShell({
       </div>
       {hasStarted || !game ? null : (
         <GameIntro
+          locale={locale}
           title={title}
           goal={game.goal}
           boxes={boxes}
@@ -186,7 +191,7 @@ export default function GameShell({
           role="status"
           className="absolute inset-0 m-0 flex animate-[game-pop_0.3s_0.6s_both] items-center justify-center bg-paper text-[20px] font-extrabold tracking-[-0.02em] text-ink"
         >
-          {GAME_LABELS.loading}
+          {gameLabel("loading", {}, locale)}
         </p>
       ) : null}
       {outcome ? (

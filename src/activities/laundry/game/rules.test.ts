@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { LAUNDRY_GOAL } from "../goal";
-import { recapNote, restLine } from "./recap";
 import type { Mix, Round, RoundEvent } from "./rules";
 import {
   begin,
@@ -512,35 +511,6 @@ describe("빨래 끝", () => {
 
   it("시작 화면의 목표 수는 날라야 하는 탑의 수다", () => {
     expect(LAUNDRY_GOAL.count).toBe(TRIPS);
-  });
-
-  it("깬 뒤의 말: 안 엎었으면 자랑, 엎었으면 가장 오래 걸린 탑을 탓한다", () => {
-    const none = { cat: false, toy: false, dark: false, late: false },
-      clean = [none, none, none, none, none];
-    expect(restLine({ spills: 0, laps: [6, 7, 12, 9, 11], marks: clean })).toBe(
-      "오늘 갠 것 중\n제일 반듯한 건 나",
-    );
-    // 탓은 그 탑에서 실제로 있었던 일만: 문이 안 닫혔으면 문을, 고양이에 안 걸렸으면 고양이를 탓하지 않는다
-    expect(restLine({ spills: 3, laps: [6, 7, 8, 9, 15], marks: clean })).toBe(
-      "세 번 엎고도\n다 넣었다",
-    );
-    expect(restLine({ spills: 2, laps: [6, 7, 12, 9, 11], marks: clean })).not.toContain("고양이");
-    expect(restLine({ spills: 14, laps: [6, 7, 12, 9, 11], marks: [] })).toContain("14번 엎고도");
-    const late = [none, none, none, none, { ...none, late: true }],
-      cat = [none, none, { ...none, cat: true }, none, none],
-      dark = [none, none, none, { ...none, dark: true, toy: true }, none];
-    expect(restLine({ spills: 1, laps: [6, 7, 8, 9, 15], marks: late })).toContain("문만");
-    expect(restLine({ spills: 2, laps: [6, 7, 12, 9, 11], marks: cat })).toContain("고양이만");
-    expect(restLine({ spills: 2, laps: [6, 7, 8, 19, 11], marks: dark })).toContain("불만");
-    // 고양이에 걸린 것은 3번째 탑인데 가장 오래 걸린 것이 5번째 탑이면 고양이를 탓하지 않는다
-    expect(restLine({ spills: 2, laps: [6, 7, 12, 9, 15], marks: cat })).toContain("두 번 엎고도");
-    for (const marks of [clean, late, cat, dark])
-      for (const line of restLine({ spills: 2, laps: [6, 7, 8, 19, 21], marks }).split("\n"))
-        expect(line.length).toBeLessThanOrEqual(11);
-    expect(recapNote({ spills: 2, laps: [6, 7, 8, 18.24, 11] })).toBe(
-      "엎은 것 2번 · 제일 오래 든 4번째 탑 18.2초",
-    );
-    expect(recapNote({ spills: 0, laps: [6, 7, 8, 9, 11] })).toContain("한 번도 안 엎었다");
   });
 
   it("일지: 걸린 것·늦은 문은 그 탑에 적히고, 걸린 직후에 엎으면 엎은 까닭이 그것이다", () => {

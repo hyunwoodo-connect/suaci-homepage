@@ -134,7 +134,7 @@ export class Funnels implements Thing, Holder {
 
   /** 가장자리에 들어가면 돌며 빨려들고, 가운데서 솟구친다 */
   update(f: Frame) {
-    const { player, mats, fx, hud, camera } = this.s,
+    const { player, mats, fx, camera } = this.s,
       dt = f.dt,
       p = player.p;
     for (const fu of this.list) {
@@ -147,7 +147,6 @@ export class Funnels implements Thing, Holder {
           ax.crossVectors(fu.v, p);
           const sgn = ax.dot(player.vel) >= 0 ? 1 : -1;
           this.ride = { f: fu, r, sgn };
-          hud.say("깔때기다, 빙글빙글 빨려 들어가요");
         }
       }
       const dimmed = fu.lit - dt * 0.7;

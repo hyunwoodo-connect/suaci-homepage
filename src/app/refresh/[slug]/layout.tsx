@@ -4,6 +4,8 @@ import { Fraunces, Geist, Gowun_Batang } from "next/font/google";
 import Analytics from "@/components/analytics/Analytics";
 import { PRETENDARD_CSS } from "@/constants/fonts";
 
+import { gameLocale } from "./gameLocale";
+
 import "../../globals.css";
 
 export const metadata: Metadata = {
@@ -32,17 +34,21 @@ const gowunBatang = Gowun_Batang({
 });
 
 // 루트 레이아웃은 <html>을 그리지 않고 [locale] 레이아웃이 그린다.
-// 이 경로는 [locale] 밖이라 한국어 단독 <html>을 여기서 직접 그린다.
-export default function EventLayout({ children }: { children: React.ReactNode }) {
+// 이 경로는 [locale] 밖이라 <html>을 여기서 직접 그린다. 게임은 여기 적힌 언어(lang)로 말을 고른다(lib/game-words).
+export default async function EventLayout({ children }: { children: React.ReactNode }) {
+  const locale = await gameLocale();
   return (
-    <html lang="ko" className={`${geist.variable} ${fraunces.variable} ${gowunBatang.variable}`}>
+    <html
+      lang={locale}
+      className={`${geist.variable} ${fraunces.variable} ${gowunBatang.variable}`}
+    >
       <head>
         <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
         <link rel="stylesheet" href={PRETENDARD_CSS} crossOrigin="anonymous" />
       </head>
       <body className="antialiased">
         {/* 동의 배너가 화면 맨 위에 뜨므로 읽는 순서도 맨 앞 */}
-        <Analytics locale="ko" />
+        <Analytics locale={locale} />
         {children}
       </body>
     </html>

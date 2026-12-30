@@ -1,4 +1,5 @@
 import type { Sounds } from "@/lib/game-kit/sound";
+import { say } from "@/lib/game-words";
 
 import type { SoundKey } from "./assets";
 import type { Coil } from "./coil";
@@ -13,6 +14,10 @@ import { CAT_X, CAT_Y, WIND_TURNS } from "./rules";
 import type { Sparkles } from "./sparkles";
 import type { Stage } from "./stage";
 import type { Strings } from "./strings";
+
+// 화면에 나가는 말
+const TAP_THE_PAW_TEXT = say({ ko: "발을 톡!", en: "Tap the paw!", ja: "前足をタップ！" }),
+  MEOW_TEXT = say({ ko: "야옹", en: "Meow", ja: "ニャー" });
 
 // 손맛: 판정에서 일어난 일 하나하나에 소리·빛·흔들림·몸짓으로 답한다
 
@@ -197,7 +202,7 @@ export class Feel {
     else hud.setTally(done);
     if (!isNeat) return;
     const at = stage.project(0, 0.2, 0),
-      text = streak >= 2 ? `깔끔! ×${streak}` : "깔끔!";
+      text = streak >= 2 ? `PERFECT ×${streak}` : "PERFECT!";
     hud.pop(text, at);
   }
 
@@ -207,7 +212,7 @@ export class Feel {
     paw.tell();
     sounds.play("meow");
     const at = stage.project(CAT_X, 0.3, CAT_Y);
-    hud.pop("발을 톡!", at, 1900);
+    hud.pop(TAP_THE_PAW_TEXT, at, 1900);
   }
 
   // 발을 눌러 고양이를 쫓았다
@@ -219,7 +224,7 @@ export class Feel {
     buzz(14);
     this.cheerLeft = CHEER_SECONDS * 0.6;
     const at = stage.project(CAT_X, 0.3, CAT_Y);
-    hud.pop("저리 가!", at);
+    hud.pop("NICE!", at);
   }
 
   private swatted(beads: readonly number[]) {
@@ -231,7 +236,7 @@ export class Feel {
     buzz(40);
     this.startleLeft = STARTLE_SECONDS;
     const at = stage.project(0.3, 0.25, 0.1);
-    hud.pop("야옹", at);
+    hud.pop(MEOW_TEXT, at);
   }
 
   private clicked(turns: number) {

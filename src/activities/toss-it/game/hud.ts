@@ -2,6 +2,8 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
+import { TOSS_IT_GOAL } from "../goal";
 
 // 구겨서 던져의 화면 표시: 공용 틀(GameFrame)에 넣은 수와 연속 수, 통 위에 튀는 한마디, 새로 반려된 보고서의 이름표,
 // 처음에 밀어 보라고 움직이는 손, 누른 자리의 고리를 더한다. 판정은 모르고 시키는 대로 보여 주기만 한다
@@ -29,7 +31,16 @@ export class Hud {
   private goal: number | null = 0;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
-    this.frame = new GameFrame(parent, "밀어서 겨누고 놓아요", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({
+        ko: "밀어서 겨누고 놓아요",
+        en: "Swipe to aim, then let go",
+        ja: "スワイプで狙って離す",
+      }),
+      isMuted,
+      on,
+    );
     this.root = this.frame.root;
     const { pill } = this.frame;
     const icon = document.createElement("span");
@@ -96,7 +107,7 @@ export class Hud {
       fontWeight: "800",
       transform: "rotate(-9deg)",
     });
-    this.rejected.textContent = "반려";
+    this.rejected.textContent = say({ ko: "반려", en: "REDO", ja: "却下" });
 
     this.anchor = add(this.root, "div", {
       position: "absolute",
@@ -150,8 +161,8 @@ export class Hud {
   /** 넣은 수. hasChanged 면 숫자가 튄다 */
   setCount(made: number, hasChanged: boolean) {
     const { goal } = this;
-    this.count.textContent = goal === null ? `${made}골` : `${made}/${goal}`;
-    const spoken = goal === null ? `${made}골` : `골인 ${goal}개 가운데 ${made}개`;
+    this.count.textContent = goal === null ? String(made) : `${made}/${goal}`;
+    const spoken = `${say(TOSS_IT_GOAL.name)} ${this.count.textContent}`;
     this.count.setAttribute("aria-label", spoken);
     if (!hasChanged || REDUCED_MOTION) return;
     this.frame.pill.animate(
@@ -163,7 +174,7 @@ export class Hud {
   /** 연속으로 넣은 수(둘부터 보인다) */
   setStreak(combo: number) {
     this.streak.style.display = combo >= 2 ? "block" : "none";
-    this.streak.textContent = `${combo}연속`;
+    this.streak.textContent = `COMBO ×${combo}`;
   }
 
   /** 그 자리(px)에 한마디를 튀긴다. isGood: 골의 말(짙은 바탕) · 아니면 빗나간 말(라임 바탕) */

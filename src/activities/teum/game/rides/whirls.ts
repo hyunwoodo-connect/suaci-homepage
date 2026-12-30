@@ -85,7 +85,7 @@ export class Whirls implements Thing, Holder {
 
   /** 닿으면 빨려 들어가 돌며 솟는다 */
   update(f: Frame) {
-    const { player, camera, hud } = this.s,
+    const { player, camera } = this.s,
       dt = f.dt;
     for (const w of this.list) {
       const riding = this.ride !== null && this.ride.w === w;
@@ -98,7 +98,6 @@ export class Whirls implements Thing, Holder {
         if (body) {
           this.ride = { w, t: 0 };
           camera.lockHeading(body.h);
-          hud.say("회오리다, 빙글빙글 올라가요");
         }
       }
     }

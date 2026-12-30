@@ -64,7 +64,9 @@ afterEach(() => {
 
 describe("EntranceScreen", () => {
   it("폰 브라우저·진행 중 → No.01 쪽지(안내로)와 커튼 열기(부스로)", () => {
-    render(<EntranceScreen event={event("live")} userAgent={UA.iosSafari} url={PAGE_URL} />);
+    render(
+      <EntranceScreen locale="ko" event={event("live")} userAgent={UA.iosSafari} url={PAGE_URL} />,
+    );
     expect(screen.getByRole("link", { name: /No\.01\s*인화해서 보내 드려요/ })).toHaveAttribute(
       "href",
       "/refresh/take-four/info",
@@ -77,13 +79,16 @@ describe("EntranceScreen", () => {
   });
 
   it("머리 라벨 → 이벤트 내용의 회차 이름(소문자)", () => {
-    render(<EntranceScreen event={event("live")} userAgent={UA.iosSafari} url={PAGE_URL} />);
+    render(
+      <EntranceScreen locale="ko" event={event("live")} userAgent={UA.iosSafari} url={PAGE_URL} />,
+    );
     expect(screen.getByText("no.01")).toBeInTheDocument();
   });
 
   it("이벤트 내용이 없는 이벤트 → 회차 라벨·쪽지 없이 커튼 열기만", () => {
     render(
       <EntranceScreen
+        locale="ko"
         event={event("live", {}, "unknown")}
         userAgent={UA.iosSafari}
         url={PAGE_URL}
@@ -95,12 +100,21 @@ describe("EntranceScreen", () => {
   });
 
   it("열기 전 → 쪽지가 있다", () => {
-    render(<EntranceScreen event={event("upcoming")} userAgent={UA.iosSafari} url={PAGE_URL} />);
+    render(
+      <EntranceScreen
+        locale="ko"
+        event={event("upcoming")}
+        userAgent={UA.iosSafari}
+        url={PAGE_URL}
+      />,
+    );
     expect(screen.getByText("인화해서 보내 드려요")).toBeInTheDocument();
   });
 
   it("마감 → 쪽지는 떼고 커튼 열기는 그대로", () => {
-    render(<EntranceScreen event={event("ended")} userAgent={UA.iosSafari} url={PAGE_URL} />);
+    render(
+      <EntranceScreen locale="ko" event={event("ended")} userAgent={UA.iosSafari} url={PAGE_URL} />,
+    );
     expect(screen.queryByText("인화해서 보내 드려요")).toBeNull();
     expect(screen.getByRole("link", { name: "커튼 열기" })).toBeInTheDocument();
   });
@@ -108,6 +122,7 @@ describe("EntranceScreen", () => {
   it("switches.wall이 아니면 → 다른 사람들 네컷 보기 없음", () => {
     render(
       <EntranceScreen
+        locale="ko"
         event={event("live", { wall: false })}
         userAgent={UA.iosSafari}
         url={PAGE_URL}
@@ -119,6 +134,7 @@ describe("EntranceScreen", () => {
   it("switches.wall이 true여도 2단계 전(STAGE.wall false) → 다른 사람들 네컷 보기 없음", () => {
     render(
       <EntranceScreen
+        locale="ko"
         event={event("live", { wall: true })}
         userAgent={UA.iosSafari}
         url={PAGE_URL}
@@ -131,6 +147,7 @@ describe("EntranceScreen", () => {
     stage.shipped = { wall: true, entry: false };
     render(
       <EntranceScreen
+        locale="ko"
         event={event("live", { wall: true })}
         userAgent={UA.iosSafari}
         url={PAGE_URL}
@@ -143,7 +160,9 @@ describe("EntranceScreen", () => {
   });
 
   it("안드로이드 인앱 → 안내 + 지금 주소를 크롬 intent로 여는 브라우저로 열기, 커튼 열기 없음", () => {
-    render(<EntranceScreen event={event()} userAgent={UA.androidInstagram} url={PAGE_URL} />);
+    render(
+      <EntranceScreen locale="ko" event={event()} userAgent={UA.androidInstagram} url={PAGE_URL} />,
+    );
     expect(screen.getByText(/여기선 카메라가 안 열려요/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "브라우저로 열기" })).toHaveAttribute(
       "href",
@@ -153,7 +172,9 @@ describe("EntranceScreen", () => {
   });
 
   it("라인 → 같은 주소(미리보기 토큰 그대로)에 openExternalBrowser=1", () => {
-    render(<EntranceScreen event={event()} userAgent={UA.androidLine} url={PAGE_URL} />);
+    render(
+      <EntranceScreen locale="ko" event={event()} userAgent={UA.androidLine} url={PAGE_URL} />,
+    );
     expect(screen.getByRole("link", { name: "브라우저로 열기" })).toHaveAttribute(
       "href",
       `${PAGE_URL}&openExternalBrowser=1`,
@@ -161,7 +182,9 @@ describe("EntranceScreen", () => {
   });
 
   it("인앱 → 브라우저를 못 바꿔도 앨범에서 넉 장 고르기로 지나간다", () => {
-    render(<EntranceScreen event={event()} userAgent={UA.iosInstagram} url={PAGE_URL} />);
+    render(
+      <EntranceScreen locale="ko" event={event()} userAgent={UA.iosInstagram} url={PAGE_URL} />,
+    );
     expect(screen.getByRole("link", { name: "앨범에서 넉 장 고르기" })).toHaveAttribute(
       "href",
       "/refresh/take-four/album",
@@ -169,12 +192,12 @@ describe("EntranceScreen", () => {
   });
 
   it("폰 브라우저 → 앨범 링크 없음(커튼 열기만)", () => {
-    render(<EntranceScreen event={event()} userAgent={UA.iosSafari} url={PAGE_URL} />);
+    render(<EntranceScreen locale="ko" event={event()} userAgent={UA.iosSafari} url={PAGE_URL} />);
     expect(screen.queryByText("앨범에서 넉 장 고르기")).toBeNull();
   });
 
   it("iOS 카카오톡 → 카카오톡 외부 열기 스킴", () => {
-    render(<EntranceScreen event={event()} userAgent={UA.iosKakao} url={PAGE_URL} />);
+    render(<EntranceScreen locale="ko" event={event()} userAgent={UA.iosKakao} url={PAGE_URL} />);
     expect(screen.getByRole("link", { name: "브라우저로 열기" })).toHaveAttribute(
       "href",
       `kakaotalk://web/openExternal?url=${encodeURIComponent(PAGE_URL)}`,
@@ -184,7 +207,9 @@ describe("EntranceScreen", () => {
   it("iOS 인스타 → 안내 + 주소 복사하기, 누르면 복사하고 토스트", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-    render(<EntranceScreen event={event()} userAgent={UA.iosInstagram} url={PAGE_URL} />);
+    render(
+      <EntranceScreen locale="ko" event={event()} userAgent={UA.iosInstagram} url={PAGE_URL} />,
+    );
     expect(screen.getByText(/오른쪽 위 ··· → 다른 브라우저로 열기/)).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "주소 복사하기" }));
@@ -200,7 +225,9 @@ describe("EntranceScreen", () => {
     const execCommand = vi.fn().mockReturnValue(false);
     Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true });
     try {
-      render(<EntranceScreen event={event()} userAgent={UA.iosInstagram} url={PAGE_URL} />);
+      render(
+        <EntranceScreen locale="ko" event={event()} userAgent={UA.iosInstagram} url={PAGE_URL} />,
+      );
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "주소 복사하기" }));
       });
@@ -213,7 +240,7 @@ describe("EntranceScreen", () => {
 
   it("서버 그림(하이드레이션 전) → 안드로이드 intent 링크는 이미 href가 있다", () => {
     const html = renderToStaticMarkup(
-      <EntranceScreen event={event()} userAgent={UA.androidInstagram} url={PAGE_URL} />,
+      <EntranceScreen locale="ko" event={event()} userAgent={UA.androidInstagram} url={PAGE_URL} />,
     );
     expect(html).toContain(
       'href="intent://takesuaci.com/refresh/take-four?preview=tok-1234567890abcd#Intent;scheme=https;package=com.android.chrome;end"',
@@ -222,7 +249,7 @@ describe("EntranceScreen", () => {
 
   it("서버 그림(하이드레이션 전) → 복사 버튼은 비활성", () => {
     const html = renderToStaticMarkup(
-      <EntranceScreen event={event()} userAgent={UA.iosInstagram} url={PAGE_URL} />,
+      <EntranceScreen locale="ko" event={event()} userAgent={UA.iosInstagram} url={PAGE_URL} />,
     );
     expect(html).toMatch(/<button[^>]*disabled[^>]*>주소 복사하기<\/button>/);
   });
@@ -230,7 +257,9 @@ describe("EntranceScreen", () => {
   it("복사 토스트는 2초 뒤 사라진다", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: vi.fn() } });
-    render(<EntranceScreen event={event()} userAgent={UA.iosInstagram} url={PAGE_URL} />);
+    render(
+      <EntranceScreen locale="ko" event={event()} userAgent={UA.iosInstagram} url={PAGE_URL} />,
+    );
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "주소 복사하기" }));
     });
@@ -241,7 +270,7 @@ describe("EntranceScreen", () => {
   });
 
   it("PC UA → 폰에서만 열려요 안내와 주소, 커튼 열기 없음", () => {
-    render(<EntranceScreen event={event()} userAgent={UA.macChrome} url={PAGE_URL} />);
+    render(<EntranceScreen locale="ko" event={event()} userAgent={UA.macChrome} url={PAGE_URL} />);
     expect(screen.getByText("폰에서만 열려요.")).toBeInTheDocument();
     expect(screen.getByText("takesuaci.com/refresh/take-four")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /QR 코드/ })).toBeInTheDocument();

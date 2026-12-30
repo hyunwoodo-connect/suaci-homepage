@@ -73,14 +73,14 @@ export class Shop {
   private fillShelves(fruits: FruitView) {
     const planks: Plank[] = [];
     const bins = [
-      { x: -2.75, y: 0.2, z: 0, tier: 3, price: "사과 3,000" },
-      { x: 2.75, y: 0.2, z: 0, tier: 2, price: "귤 2,000" },
-      { x: -2.75, y: 1.45, z: -0.85, tier: 5, price: "참외 5,000" },
-      { x: 2.75, y: 1.45, z: -0.85, tier: 4, price: "복숭아 4,000" },
-      { x: -4.75, y: 0.2, z: 0, tier: 4, price: "복숭아 4,000" },
-      { x: 4.75, y: 0.2, z: 0, tier: 1, price: "체리 6,000" },
-      { x: -4.75, y: 1.45, z: -0.85, tier: 1, price: "체리 6,000" },
-      { x: 4.75, y: 1.45, z: -0.85, tier: 5, price: "참외 5,000" },
+      { x: -2.75, y: 0.2, z: 0, tier: 3, price: "3,000" },
+      { x: 2.75, y: 0.2, z: 0, tier: 2, price: "2,000" },
+      { x: -2.75, y: 1.45, z: -0.85, tier: 5, price: "5,000" },
+      { x: 2.75, y: 1.45, z: -0.85, tier: 4, price: "4,000" },
+      { x: -4.75, y: 0.2, z: 0, tier: 4, price: "4,000" },
+      { x: 4.75, y: 0.2, z: 0, tier: 1, price: "6,000" },
+      { x: -4.75, y: 1.45, z: -0.85, tier: 1, price: "6,000" },
+      { x: 4.75, y: 1.45, z: -0.85, tier: 5, price: "5,000" },
     ];
     for (const { x, y, z, tier, price } of bins) {
       const bin = binPlanks(x, y, z);

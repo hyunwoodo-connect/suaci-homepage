@@ -3,12 +3,12 @@ import { recordSeconds } from "@/lib/game-kit/frame";
 import { MUTED_KEY } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
+import { tallyLine } from "@/lib/game-words";
 
 import { ballSpot } from "./ball";
 import { Controls } from "./controls";
 import type { Probe } from "./debug";
 import { exposeProbe } from "./debug";
-import { farewell, recapLine, WAVE_LINES } from "./farewell";
 import type { Demo } from "./demo";
 import { demoAt } from "./demo";
 import { toRoom } from "./fit";
@@ -153,7 +153,6 @@ export class Game {
 
   private redeal(isEndless: boolean) {
     this.hud.frame.clear();
-    this.hud.showRecap(null);
     this.hud.hush();
     this.run = deal(isEndless);
     this.homing = null;
@@ -276,7 +275,7 @@ export class Game {
     for (const event of events) {
       this.view?.react(event, this.run);
       if (event.type === "eat") this.hud.setCount(event.eaten, !this.run.isEndless);
-      if (event.type === "wave") this.hud.say(WAVE_LINES[event.wave]);
+      if (event.type === "wave") this.hud.say(`WAVE ${event.wave + 1}`);
       if (event.type === "clear") this.finish();
     }
   }
@@ -293,7 +292,7 @@ export class Game {
     this.hud.hush();
     this.homing = new Homing(this.run.layout.room, this.run.at);
     this.phase = "home";
-    const note = recapLine(this.run);
+    const note = this.tally();
     this.host.onClear({ seconds: this.record, note });
   }
 
@@ -306,19 +305,23 @@ export class Game {
       if (beat === "ending") this.showEnding();
       if (beat === "finished") {
         // 틀이 박스 화면을 얹는다 — 그 위로 비치지 않게 거둔다
-        this.hud.showRecap(null);
         this.host.onFinished();
       }
     }
   }
 
+  // 가구에 박은 것과 먹어 버린 양말을 같이 센다
+  private tally(): string {
+    const { bonks, socksEaten } = this.run;
+    const misses = bonks + socksEaten;
+    return tallyLine({ misses });
+  }
+
   private showEnding() {
-    const note = farewell(this.run),
+    const note = this.tally(),
       title = recordText(this.record),
       extra = recordLine(this.record, this.bestBefore) ?? "";
     this.hud.frame.showEnding(note, title, ENDING_FROM, extra);
-    const facts = recapLine(this.run);
-    this.hud.showRecap(facts);
   }
 
   // 화면에 보이는 것만 내준다(시험 창구)

@@ -7,6 +7,7 @@ import { recordSeconds } from "@/lib/game-kit/frame";
 import { isForButton, isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { tallyLine } from "@/lib/game-words";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Closet } from "./closet";
@@ -14,7 +15,6 @@ import { Hero, LET_GO, RESTED, slideShare } from "./hero";
 import type { Demo } from "./hud";
 import { Hud } from "./hud";
 import { Things, Tower } from "./props";
-import { recapNote, restLine } from "./recap";
 import type { Round, RoundEvent } from "./rules";
 import {
   begin,
@@ -47,12 +47,6 @@ const REST_HOLD = 3.7,
   DOOR_SHUT = [0.5, 1.1] as const;
 /** 넘어가기 직전의 삐걱 소리: 기욺이 한계의 60% 를 넘으면 이 간격(초)으로, 기울수록 잦고 높게 */
 const CREAK = { every: 0.46, quicker: 0.22, low: 0.75, rise: 0.7 } as const;
-/** 걸린 것에 따라 외치는 말: 걸렸을 때 · 살살 지나갔을 때 */
-const CRY = { toy: "앗, 오리!", cat: "야옹이 비켜!", stroll: "지나가던 야옹이!" } as const,
-  HUSH = { toy: "오리 조심", cat: "살금살금…", stroll: "살금살금…" } as const;
-/** 엎었을 때의 말: 걸려서(또는 어두워서) 엎었으면 그 까닭을, 그냥 놓쳤으면 돌아가며 한마디 */
-const TRIPPED = { toy: "오리…", cat: "고양이…", stroll: "고양이…", dark: "안 보여…" } as const,
-  SIGH = ["아…", "와르르…", "또 개야 해…", "내 칼각…"] as const;
 /** 첫 탑: 탑이 이만큼 기울면 손 시연이 반대로 미는 그림으로 바뀐다(rad) */
 const DEMO_LEAN = 0.15;
 /** 복도의 불이 바뀌는 빠르기(1/s): 깜빡일 때 · 움직임 줄이기에서 한 번에 바뀔 때 */
@@ -354,7 +348,7 @@ export class Game implements RunningGame {
       this.stumble = 1;
       this.stumbleSide = -event.side;
       this.things.hit(event, round.dist);
-      hud.shout(CRY[event.kind], 800);
+      hud.shout("!", 800);
       const voice = event.kind === "toy" ? "oops" : "meow";
       const pitch1 = this.pitch();
       this.sounds.play(voice, pitch1);
@@ -363,15 +357,13 @@ export class Game implements RunningGame {
       // 달려서 지나칠 때 길 가운데 앉은 고양이는 펄쩍 비킨다(어슬렁 비켜서는 다리에 닿는다)
       const isSoft = !(event.isQuick && event.kind === "cat");
       this.things.hit(event, round.dist, isSoft);
-      const quick = event.kind === "stroll" ? "휙! 고양이 뒤로" : "휙! 칼각 통과",
-        hush = event.isQuick ? quick : HUSH[event.kind];
+      const hush = event.isQuick ? "NICE!" : "SAFE!";
       hud.shout(hush, 700);
       const swish = event.isQuick ? 1.25 : 0.85;
       this.sounds.play("whoosh", swish);
     }
     if (event.type === "rug") {
       this.stage.rugGlow.material.opacity = REDUCED_MOTION ? 0.5 : 1;
-      hud.shout("러그까지 왔다", 900);
       const pitch2 = this.pitch();
       this.sounds.play("chime", pitch2);
     }
@@ -379,9 +371,7 @@ export class Game implements RunningGame {
       this.tower.scatter(round.lean);
       this.things.shoo(round.dist);
       this.isRustled = false;
-      const nth = (round.spills - 1) % SIGH.length,
-        said = event.cause ? TRIPPED[event.cause] : SIGH[nth];
-      hud.shout(said, 1100);
+      hud.shout("MISS", 1100);
       const pitch3 = this.pitch();
       this.sounds.play("spill", pitch3);
     }
@@ -390,12 +380,12 @@ export class Game implements RunningGame {
       this.things.lay(bumps, round.dist);
     }
     if (event.type === "door") {
-      hud.shout("옷장 문이 닫힌다!", 1300);
+      hud.shout("HURRY!", 1300);
       this.sounds.play("creak", 0.55);
     }
     if (event.type === "arrive") {
-      const made = event.isClean ? "칼각 그대로!" : "넣었다!",
-        cheer = event.isLate ? "문 좀 열어 줘…" : made,
+      const made = event.isClean ? "PERFECT!" : "NICE!",
+        cheer = event.isLate ? "TOO LATE" : made,
         shown = event.isLate ? 1700 : 900;
       hud.shout(cheer, shown);
       const tone = 0.9 + event.trip * 0.06;
@@ -423,8 +413,8 @@ export class Game implements RunningGame {
     this.startedAt = null;
     this.hud.frame.setClock(seconds);
     const before = this.host.best();
-    const note = recapNote(this.round),
-      line = restLine(this.round),
+    const note = tallyLine({ misses: this.round.spills }),
+      line = "CLEAR!",
       title = recordText(seconds),
       extra = recordLine(seconds, before) ?? "";
     this.host.onClear({ seconds, note });
@@ -592,7 +582,7 @@ export class Game implements RunningGame {
     const isShutNow = this.door < 0.04 && before >= 0.04;
     if (isShutNow && phase !== "done") {
       this.sounds.play("door");
-      hud.shout("문이 닫혔다…", 1200);
+      hud.shout("TOO LATE", 1200);
     }
     if (shut >= 1 && !this.isDoorShut) {
       this.isDoorShut = true;

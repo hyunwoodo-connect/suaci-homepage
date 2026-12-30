@@ -10,7 +10,6 @@ import type { Hero } from "./hero";
 import type { Hud } from "./hud";
 import type { Pests } from "./pests";
 import { chainPitch, vary } from "./pitch";
-import { quipOf } from "./quips";
 import { CEIL, FLOOR } from "./rules";
 import type { Stage } from "./stage";
 
@@ -47,7 +46,6 @@ export class Juice {
   /** 아바타(받은 뒤에 붙는다) */
   hero: Hero | null = null;
   private trail = 0;
-  private quipTurn = 0;
 
   constructor(private readonly parts: JuiceParts) {}
 
@@ -91,7 +89,7 @@ export class Juice {
       case "gust":
         sounds.play("gust");
         this.puff(FX.GUST, -1, 0, -4);
-        this.say("바람 탔다", "good");
+        this.say("SPEED UP!", "good");
         hud.cheerWind();
         stage.nudge(1);
         break;
@@ -147,7 +145,7 @@ export class Juice {
       bits.burst(at, stamp.y, 0, FX.POP);
       glider.swell(0.45);
     }
-    if (STREAKS.includes(chain)) this.say(`${chain}개째!`, "good");
+    if (STREAKS.includes(chain)) this.say(`COMBO ×${chain}`, "good");
     this.hero?.bounce(0.5);
     hud.setCount(flight.count, flight.goal, "up");
     hud.setChain(chain);
@@ -157,7 +155,7 @@ export class Juice {
   private breakChain(broke: number) {
     if (broke >= SAY_BROKEN_FROM) {
       this.parts.sounds.play("boing", 0.55);
-      this.say(`${broke}개에서 뚝`, "bad");
+      this.say("COMBO BREAK", "bad");
     }
     this.parts.hud.dropChain();
     this.parts.glider.shudder(0.35);
@@ -174,10 +172,8 @@ export class Juice {
     glider.shudder(1);
     bits.burst(at, pest.y, 0, FX.PAPERS);
     if (lost > 0) this.puff({ ...FX.DROPPED, count: lost }, -0.6, 0.3, -3);
-    const quip = quipOf(pest.kind, this.quipTurn),
-      cost = lost > 0 ? ` -${lost}` : "";
-    this.quipTurn += 1;
-    this.say(`${quip}${cost}`, "bad");
+    const cost = lost > 0 ? `-${lost}` : "MISS";
+    this.say(cost, "bad");
     hud.setCount(flight.count, flight.goal, "down");
     hud.dropChain();
     navigator.vibrate?.(60);
@@ -190,7 +186,7 @@ export class Juice {
     this.parts.pests.fling(pest, this.shift, 9, away);
     this.ring("boing", 1, 0.12);
     this.parts.bits.burst(at, pest.y, 0, FX.BOUNCE);
-    this.say("부재중", "good");
+    this.say("BLOCK!", "good");
     this.parts.stage.nudge(0.6);
   }
 

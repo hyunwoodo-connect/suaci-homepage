@@ -3,12 +3,14 @@ import Link from "next/link";
 
 import type { GameGoal } from "@/activities/game";
 import { REFRESH_PATH } from "@/constants/site";
+import type { Locale } from "@/i18n/routing";
 import type { Target } from "@/lib/compete";
-import { GAME_LABELS, fillLabel, targetLine } from "@/lib/game-labels";
+import { gameLabel, targetLine } from "@/lib/game-labels";
 
 import { BOX_PICTURE } from "./pictures";
 
 interface GameIntroProps {
+  locale: Locale;
   title: string;
   goal: GameGoal;
   /** 깨면 받는 박스 수(없으면 0 — 박스 그림이 빠진다) */
@@ -30,6 +32,7 @@ interface GameIntroProps {
  * 그 아래 겨룰 것 두 줄 — 내 최고와 넘을 기록(있을 때만). 모든 게임이 같은 이 화면으로 연다. 게임을 받는 동안 시작 자리에 진행 막대가 차고, 다 받으면 시작 단추로 바뀐다
  */
 export default function GameIntro({
+  locale,
   title,
   goal,
   boxes,
@@ -45,8 +48,12 @@ export default function GameIntro({
     hundredth = filled * 100,
     percent = Math.round(hundredth);
   const goalKey = goalLabel(boxes, points);
-  const goalName = fillLabel(goalKey, { goal: goal.name, count: goal.count, boxes, points });
-  const myBest = bestText === null ? null : fillLabel(GAME_LABELS.myBest, { record: bestText });
+  const goalName = gameLabel(
+    goalKey,
+    { goal: goal.name[locale], count: goal.count, boxes, points },
+    locale,
+  );
+  const myBest = bestText === null ? null : gameLabel("myBest", { record: bestText });
   const rival = target ? targetLine(target) : null;
   return (
     <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-paper px-[20px] text-ink select-none md:px-[32px]">
@@ -56,7 +63,7 @@ export default function GameIntro({
           href={REFRESH_PATH}
           className="flex h-[44px] items-center text-[14px] text-ink underline underline-offset-[4px]"
         >
-          {GAME_LABELS.leave}
+          {gameLabel("leave", {}, locale)}
         </Link>
       </div>
       <h1
@@ -71,8 +78,8 @@ export default function GameIntro({
         aria-hidden="true"
         className="num m-0 mt-[24px] flex items-center gap-[10px] text-[20px] font-extrabold tracking-[-0.02em] [@media(max-height:480px)]:mt-[14px]"
       >
-        <span className="play-tag">{GAME_LABELS.mission}</span>
-        {goal.name} {goal.count}
+        <span className="play-tag">{gameLabel("mission", {}, locale)}</span>
+        {goal.name[locale]} {goal.count}
       </p>
       <p
         aria-hidden="true"
@@ -128,18 +135,18 @@ export default function GameIntro({
       <div className="sticky bottom-0 mt-auto flex h-[84px] w-full max-w-[420px] shrink-0 items-center bg-paper pb-[28px] [@media(max-height:480px)]:h-[62px] [@media(max-height:480px)]:pb-[10px]">
         {isFailed ? (
           <p role="alert" className="m-0 text-[15px] text-alert">
-            {GAME_LABELS.failed}
+            {gameLabel("failed", {}, locale)}
           </p>
         ) : isReady ? (
           <button type="button" onClick={onStart} className="play-btn w-full">
-            {GAME_LABELS.start}
+            {gameLabel("start", {}, locale)}
           </button>
         ) : (
           <div className="flex w-full flex-col gap-[10px]">
             <div
               className="h-[2px] w-full bg-line"
               role="progressbar"
-              aria-label={GAME_LABELS.loading}
+              aria-label={gameLabel("loading", {}, locale)}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={percent}
@@ -150,7 +157,7 @@ export default function GameIntro({
               />
             </div>
             <p aria-hidden="true" className="num m-0 text-[13px] text-grey">
-              {GAME_LABELS.loading} {percent}%
+              {gameLabel("loading", {}, locale)} {percent}%
             </p>
           </div>
         )}
@@ -164,15 +171,20 @@ export default function GameIntro({
 /** 한 글자 이름('틈')의 크기(화면 폭의 %) — 이보다 크면 아래 목표가 밀려난다 */
 const TITLE_MAX_VW = 34;
 
+// 영문은 한글·일본어보다 좁다 — 한 글자를 0.62자로 친다
+function letterWidth(title: string): number {
+  return [...title].reduce((sum, letter) => sum + (letter.charCodeAt(0) < 0x250 ? 0.62 : 1), 0);
+}
+
 // 게임 이름은 화면 폭을 채운다: 글자 수로 나눠, 긴 이름도 한 줄에 다 보인다. 낮은 화면에서는 높이로도 묶는다(시작 단추가 밀려나지 않게)
 function titleSize(title: string): string {
-  const perLetter = 100 / title.length,
+  const perLetter = 100 / letterWidth(title),
     share = Math.min(TITLE_MAX_VW, perLetter);
   return `clamp(40px, min(${share}vw, 26dvh), 220px)`;
 }
 
 // 목표 한 줄: 무엇을 받는지(포인트·박스)에 따라 고른다
-function goalLabel(boxes: number, points: number): string {
-  if (points > 0) return boxes > 0 ? GAME_LABELS.goalPoints : GAME_LABELS.goalPointsOnly;
-  return boxes > 0 ? GAME_LABELS.goal : GAME_LABELS.goalOnly;
+function goalLabel(boxes: number, points: number) {
+  if (points > 0) return boxes > 0 ? "goalPoints" : "goalPointsOnly";
+  return boxes > 0 ? "goal" : "goalOnly";
 }

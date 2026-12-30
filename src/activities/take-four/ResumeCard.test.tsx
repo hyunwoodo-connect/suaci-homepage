@@ -22,6 +22,7 @@ async function renderEntrance() {
   await act(async () => {
     render(
       <EntranceScreen
+        locale="ko"
         event={EVENT}
         userAgent={IOS_SAFARI}
         url="https://takesuaci.com/refresh/take-four"

@@ -4,6 +4,7 @@ import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { tallyLine } from "@/lib/game-words";
 
 import { DAY_OFF_GOAL } from "../goal";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
@@ -21,7 +22,6 @@ import { Island } from "./island";
 import { Juice } from "./juice";
 import { advanceJourney, moodAt, startJourney } from "./journey";
 import { ease } from "./motion";
-import { flightNote } from "./note";
 import { Pests } from "./pests";
 import { BASE_SPEED, TOP_SPEED } from "./rules";
 import { Scenery } from "./scenery";
@@ -348,7 +348,7 @@ export class Game {
     flight.course.pests.length = 0;
     flight.course.stamps.length = 0;
     this.juice.win(flight.speed);
-    const note = flightNote(flight),
+    const note = tallyLine({ misses: flight.hits, combo: flight.bestChain }),
       extra = recordLine(seconds, before) ?? "";
     this.finale.start({
       x: this.x,

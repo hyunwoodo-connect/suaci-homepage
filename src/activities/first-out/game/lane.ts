@@ -504,7 +504,7 @@ function drawSign(pen: CanvasRenderingContext2D, mark: string) {
   pen.font = "800 70px system-ui, sans-serif";
   pen.textAlign = "center";
   pen.textBaseline = "middle";
-  pen.fillText(`${mark}요일 퇴근 →`, 256, 68, 470);
+  pen.fillText(`${mark} EXIT →`, 256, 68, 470);
 }
 
 // 빈 칸: 바닥에 칠한 라임색 네모와 흰 점선 테두리, 가운데 P

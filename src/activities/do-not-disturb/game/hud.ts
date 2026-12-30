@@ -2,6 +2,8 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
+import { DO_NOT_DISTURB_GOAL } from "../goal";
 
 // 이 게임의 화면 표시: 공용 틀(GameFrame)에 끈 알림의 수, 첫 손길 전의 긋기 시연(움직이는 손),
 // 한 획에 여럿을 껐을 때의 딱지, 반가운 것을 그었을 때의 말풍선, 다 껐을 때 탁 켜지는 '방해 금지' 스위치를 더한다
@@ -55,7 +57,12 @@ export class Hud {
     isMuted: boolean,
     on: FrameHandlers,
   ) {
-    this.frame = new GameFrame(parent, "쓱 그어서 꺼요", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({ ko: "쓱 그어서 꺼요", en: "Swipe to silence", ja: "スワイプで消す" }),
+      isMuted,
+      on,
+    );
     this.root = this.frame.root;
     this.tally = document.createElement("div");
     style(this.tally, { display: "flex", alignItems: "center", gap: "5px" });
@@ -128,9 +135,8 @@ export class Hud {
     const text = isGoalOn ? `${count}/${this.goal}` : String(count);
     if (this.number.textContent === text) return;
     this.number.textContent = text;
-    const spoken = isGoalOn
-      ? `알림 ${this.goal}개 가운데 ${count}개 껐어요`
-      : `알림 ${count}개 껐어요`;
+    const total = isGoalOn ? `/${this.goal}` : "",
+      spoken = `${say(DO_NOT_DISTURB_GOAL.name)} ${count}${total}`;
     this.tally.setAttribute("aria-label", spoken);
     const isUp = count > this.shown;
     const wasShown = this.shown >= 0;

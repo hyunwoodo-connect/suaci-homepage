@@ -1,6 +1,16 @@
+import { say } from "@/lib/game-words";
+
 import type { Rgb } from "./color";
 import { blend, lighten, rgbToHex, tone } from "./color";
 import type { Need } from "./grade";
+
+// 화면에 나가는 말
+const LIGHTER_TEXT = say({ ko: "밝게", en: "Lighter", ja: "明るめ" }),
+  MY_SHADE_TEXT = say({ ko: "내 톤", en: "My shade", ja: "自分のトーン" }),
+  SOFTER_TEXT = say({ ko: "차분하게", en: "Softer", ja: "落ち着きめ" }),
+  PEACH_CORRECTOR_TEXT = say({ ko: "피치 코렉터", en: "Peach corrector", ja: "ピーチコレクター" }),
+  LIGHT_TEXT = say({ ko: "밝은 톤", en: "Light", ja: "明るいトーン" }),
+  DEEP_TEXT = say({ ko: "어두운 톤", en: "Deep", ja: "暗いトーン" });
 
 // 화장품. 제품마다 자기 층에 올라간다 — 같은 층에 다른 색을 덧바르면 얼굴 위에서 섞이고, 다른 층은 위에 겹친다.
 // 붓의 성격(크기·한 번에 올라오는 양·모양)이 제품마다 다르다: 쿠션은 크고 얇게, 립스틱은 한 번에, 틴트는 여러 번
@@ -99,18 +109,22 @@ export function productsFor(skin: Rgb): readonly Product[] {
     mine = lighten(skin, 0.08),
     calm = tone(skin, [0.96, 0.94, 0.92]),
     dark = tone(skin, [0.9, 0.86, 0.82]);
-  const basePigments = [pig("밝게", bright), pig("내 톤", mine), pig("차분하게", calm)],
+  const basePigments = [
+      pig(LIGHTER_TEXT, bright),
+      pig(MY_SHADE_TEXT, mine),
+      pig(SOFTER_TEXT, calm),
+    ],
     coverPigments = [
-      pig("피치 코렉터", corrector),
-      pig("밝은 톤", brighter),
-      pig("내 톤", skin),
-      pig("어두운 톤", dark),
+      pig(PEACH_CORRECTOR_TEXT, corrector),
+      pig(LIGHT_TEXT, brighter),
+      pig(MY_SHADE_TEXT, skin),
+      pig(DEEP_TEXT, dark),
     ];
   return [
     // 쿠션: 큰 퍼프로 얼굴 전체 톤을 고르게, 얇게
     {
       id: "base",
-      name: "쿠션",
+      name: say({ ko: "쿠션", en: "Cushion", ja: "クッション" }),
       layer: "base",
       zone: "skin",
       radius: 72,
@@ -124,7 +138,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
     // 크림: 톡톡 두드리면 잘 가려진다
     {
       id: "conceal",
-      name: "컨실러",
+      name: say({ ko: "컨실러", en: "Concealer", ja: "コンシーラー" }),
       layer: "cover",
       zone: "glow",
       radius: 32,
@@ -139,17 +153,23 @@ export function productsFor(skin: Rgb): readonly Product[] {
     // 눈썹 펜슬: 결 방향으로 짧게 그어 채운다
     {
       id: "brow",
-      name: "눈썹",
+      name: say({ ko: "눈썹", en: "Brows", ja: "アイブロウ" }),
       layer: "brow",
       zone: "brow",
       radius: 9,
       flow: 0.1,
       tip: { flat: 0.5, isFollowing: true },
       pigments: [
-        { name: "애쉬 브라운", hex: "#85705F" },
-        { name: "다크 브라운", hex: "#4E392E" },
-        { name: "그레이", hex: "#5E5753" },
-        { name: "블랙", hex: "#2A2220" },
+        {
+          name: say({ ko: "애쉬 브라운", en: "Ash brown", ja: "アッシュブラウン" }),
+          hex: "#85705F",
+        },
+        {
+          name: say({ ko: "다크 브라운", en: "Dark brown", ja: "ダークブラウン" }),
+          hex: "#4E392E",
+        },
+        { name: say({ ko: "그레이", en: "Gray", ja: "グレー" }), hex: "#5E5753" },
+        { name: say({ ko: "블랙", en: "Black", ja: "ブラック" }), hex: "#2A2220" },
       ],
       first: 1,
       need: { spare: 0.08, half: 0.5 },
@@ -157,28 +177,28 @@ export function productsFor(skin: Rgb): readonly Product[] {
     // 납작한 붓: 눈두덩 모양대로 옆으로 넓게
     {
       id: "eye",
-      name: "섀도",
+      name: say({ ko: "섀도", en: "Eyeshadow", ja: "アイシャドウ" }),
       layer: "eye",
       zone: "eye",
       radius: 23,
       flow: 0.07,
       tip: { flat: 0.75 },
       pigments: [
-        { name: "아이보리", hex: "#F3E6D4" },
-        { name: "샴페인", hex: "#EBCFB2" },
-        { name: "베이지", hex: "#DDB79A" },
-        { name: "피치", hex: "#F2A27E" },
-        { name: "코랄", hex: "#E77E62" },
-        { name: "핑크", hex: "#E79AB0" },
-        { name: "로즈", hex: "#B8667A" },
-        { name: "브라운", hex: "#8C5236" },
-        { name: "다크브라운", hex: "#4E2A1C" },
-        { name: "버건디", hex: "#7A2E3F" },
-        { name: "카키", hex: "#6E6B3A" },
-        { name: "네이비", hex: "#2E3A6E" },
-        { name: "라벤더", hex: "#A58AD0" },
-        { name: "골드", hex: "#C9A04A" },
-        { name: "블랙", hex: "#241E20" },
+        { name: say({ ko: "아이보리", en: "Ivory", ja: "アイボリー" }), hex: "#F3E6D4" },
+        { name: say({ ko: "샴페인", en: "Champagne", ja: "シャンパン" }), hex: "#EBCFB2" },
+        { name: say({ ko: "베이지", en: "Beige", ja: "ベージュ" }), hex: "#DDB79A" },
+        { name: say({ ko: "피치", en: "Peach", ja: "ピーチ" }), hex: "#F2A27E" },
+        { name: say({ ko: "코랄", en: "Coral", ja: "コーラル" }), hex: "#E77E62" },
+        { name: say({ ko: "핑크", en: "Pink", ja: "ピンク" }), hex: "#E79AB0" },
+        { name: say({ ko: "로즈", en: "Rose", ja: "ローズ" }), hex: "#B8667A" },
+        { name: say({ ko: "브라운", en: "Brown", ja: "ブラウン" }), hex: "#8C5236" },
+        { name: say({ ko: "다크브라운", en: "Dark brown", ja: "ダークブラウン" }), hex: "#4E2A1C" },
+        { name: say({ ko: "버건디", en: "Burgundy", ja: "バーガンディ" }), hex: "#7A2E3F" },
+        { name: say({ ko: "카키", en: "Khaki", ja: "カーキ" }), hex: "#6E6B3A" },
+        { name: say({ ko: "네이비", en: "Navy", ja: "ネイビー" }), hex: "#2E3A6E" },
+        { name: say({ ko: "라벤더", en: "Lavender", ja: "ラベンダー" }), hex: "#A58AD0" },
+        { name: say({ ko: "골드", en: "Gold", ja: "ゴールド" }), hex: "#C9A04A" },
+        { name: say({ ko: "블랙", en: "Black", ja: "ブラック" }), hex: "#241E20" },
       ],
       first: 7,
       // 납작한 붓이 눈두덩보다 넓다 — 곱게 발라도 조금은 넘는다
@@ -187,7 +207,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
     // 펜: 또렷한 선, 빨리 빼면 가늘어진다
     {
       id: "liner",
-      name: "아이라인",
+      name: say({ ko: "아이라인", en: "Eyeliner", ja: "アイライン" }),
       layer: "ink",
       zone: "lineZone",
       radius: 3.6,
@@ -195,10 +215,10 @@ export function productsFor(skin: Rgb): readonly Product[] {
       tip: { hard: 1 },
       isTapered: true,
       pigments: [
-        { name: "블랙", hex: "#1D1614" },
-        { name: "브라운", hex: "#3A2418" },
-        { name: "버건디", hex: "#5A1A2A" },
-        { name: "네이비", hex: "#1C2550" },
+        { name: say({ ko: "블랙", en: "Black", ja: "ブラック" }), hex: "#1D1614" },
+        { name: say({ ko: "브라운", en: "Brown", ja: "ブラウン" }), hex: "#3A2418" },
+        { name: say({ ko: "버건디", en: "Burgundy", ja: "バーガンディ" }), hex: "#5A1A2A" },
+        { name: say({ ko: "네이비", en: "Navy", ja: "ネイビー" }), hex: "#1C2550" },
       ],
       first: 0,
       // 가는 선은 손이 조금만 비껴도 칸을 놓친다 — 문턱을 낮춘다. 떨리는 손이 여러 번 그어도 갇히지 않게 밖에 묻은 것도 넉넉히 봐준다(점수는 깎인다)
@@ -207,7 +227,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
     // 솔: 쓸어 올릴수록 속눈썹이 짙어진다
     {
       id: "lash",
-      name: "마스카라",
+      name: say({ ko: "마스카라", en: "Mascara", ja: "マスカラ" }),
       layer: "lash",
       zone: "lash",
       radius: 20,
@@ -219,7 +239,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
     // 가루, 큰 붓: 넓고 옅게, 가루가 흩어지듯
     {
       id: "cheek",
-      name: "블러셔",
+      name: say({ ko: "블러셔", en: "Blush", ja: "チーク" }),
       layer: "face",
       zone: "skin",
       radius: 84,
@@ -227,12 +247,12 @@ export function productsFor(skin: Rgb): readonly Product[] {
       scatter: 0.15,
       fade: 9,
       pigments: [
-        { name: "피치", hex: "#F6A486" },
-        { name: "핑크", hex: "#F28FA6" },
-        { name: "코랄", hex: "#F07A6A" },
-        { name: "로즈", hex: "#D9667E" },
-        { name: "라벤더", hex: "#C6A3E0" },
-        { name: "브릭", hex: "#B8553F" },
+        { name: say({ ko: "피치", en: "Peach", ja: "ピーチ" }), hex: "#F6A486" },
+        { name: say({ ko: "핑크", en: "Pink", ja: "ピンク" }), hex: "#F28FA6" },
+        { name: say({ ko: "코랄", en: "Coral", ja: "コーラル" }), hex: "#F07A6A" },
+        { name: say({ ko: "로즈", en: "Rose", ja: "ローズ" }), hex: "#D9667E" },
+        { name: say({ ko: "라벤더", en: "Lavender", ja: "ラベンダー" }), hex: "#C6A3E0" },
+        { name: say({ ko: "브릭", en: "Brick", ja: "ブリック" }), hex: "#B8553F" },
       ],
       first: 0,
       // 붓이 볼 자리만큼 크다 — 곱게 발라도 둘레로 조금 넘는다
@@ -241,7 +261,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
     // 사선 붓: 쓸어 가는 방향으로 길쭉하게
     {
       id: "contour",
-      name: "쉐딩",
+      name: say({ ko: "쉐딩", en: "Contour", ja: "シェーディング" }),
       layer: "shade",
       zone: "skin",
       radius: 52,
@@ -249,9 +269,9 @@ export function productsFor(skin: Rgb): readonly Product[] {
       scatter: 0.2,
       fade: 7,
       pigments: [
-        { name: "토프", hex: "#C4A797" },
-        { name: "브라운", hex: "#B39480" },
-        { name: "딥", hex: "#9C7B66" },
+        { name: say({ ko: "토프", en: "Taupe", ja: "トープ" }), hex: "#C4A797" },
+        { name: say({ ko: "브라운", en: "Brown", ja: "ブラウン" }), hex: "#B39480" },
+        { name: say({ ko: "딥", en: "Deep", ja: "ディープ" }), hex: "#9C7B66" },
       ],
       first: 0,
       need: { top: 0.7, spare: 0.03 },
@@ -259,17 +279,17 @@ export function productsFor(skin: Rgb): readonly Product[] {
     // 손끝으로 얹는 빛
     {
       id: "high",
-      name: "하이라이터",
+      name: say({ ko: "하이라이터", en: "Highlighter", ja: "ハイライト" }),
       layer: "light",
       zone: "glow",
       radius: 30,
       flow: 0.06,
       tap: 2,
       pigments: [
-        { name: "샴페인", hex: "#FFE9C4" },
-        { name: "펄", hex: "#FFFFFF" },
-        { name: "핑크", hex: "#FFD3DE" },
-        { name: "골드", hex: "#F5D58A" },
+        { name: say({ ko: "샴페인", en: "Champagne", ja: "シャンパン" }), hex: "#FFE9C4" },
+        { name: say({ ko: "펄", en: "Pearl", ja: "パール" }), hex: "#FFFFFF" },
+        { name: say({ ko: "핑크", en: "Pink", ja: "ピンク" }), hex: "#FFD3DE" },
+        { name: say({ ko: "골드", en: "Gold", ja: "ゴールド" }), hex: "#F5D58A" },
       ],
       first: 0,
       need: {},
@@ -277,7 +297,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
     // 알갱이: 번지지 않고 톡톡 박힌다
     {
       id: "glitter",
-      name: "글리터",
+      name: say({ ko: "글리터", en: "Glitter", ja: "グリッター" }),
       layer: "glitter",
       zone: "any",
       radius: 12,
@@ -291,19 +311,19 @@ export function productsFor(skin: Rgb): readonly Product[] {
     // 물: 옅게 스며든다. 여러 번 덧발라야 진해진다
     {
       id: "tint",
-      name: "틴트",
+      name: say({ ko: "틴트", en: "Lip tint", ja: "ティント" }),
       layer: "lip",
       zone: "lip",
       radius: 19,
       flow: 0.045,
       pigments: [
-        { name: "체리", hex: "#C2183A" },
-        { name: "코랄", hex: "#F0603F" },
-        { name: "로즈", hex: "#C8466A" },
-        { name: "오렌지", hex: "#F07A22" },
-        { name: "플럼", hex: "#7A2460" },
-        { name: "레드", hex: "#D01A22" },
-        { name: "핑크", hex: "#F0709A" },
+        { name: say({ ko: "체리", en: "Cherry", ja: "チェリー" }), hex: "#C2183A" },
+        { name: say({ ko: "코랄", en: "Coral", ja: "コーラル" }), hex: "#F0603F" },
+        { name: say({ ko: "로즈", en: "Rose", ja: "ローズ" }), hex: "#C8466A" },
+        { name: say({ ko: "오렌지", en: "Orange", ja: "オレンジ" }), hex: "#F07A22" },
+        { name: say({ ko: "플럼", en: "Plum", ja: "プラム" }), hex: "#7A2460" },
+        { name: say({ ko: "레드", en: "Red", ja: "レッド" }), hex: "#D01A22" },
+        { name: say({ ko: "핑크", en: "Pink", ja: "ピンク" }), hex: "#F0709A" },
       ],
       first: 0,
       need: {},
@@ -311,24 +331,27 @@ export function productsFor(skin: Rgb): readonly Product[] {
     // 납작한 단면: 한 번에 색이 올라오고 가장자리가 또렷하다
     {
       id: "stick",
-      name: "립스틱",
+      name: say({ ko: "립스틱", en: "Lipstick", ja: "口紅" }),
       layer: "lip",
       zone: "lip",
       radius: 16,
       flow: 0.2,
       tip: { hard: 0.7, flat: 0.55 },
       pigments: [
-        { name: "누드", hex: "#DDA08F" },
+        { name: say({ ko: "누드", en: "Nude", ja: "ヌード" }), hex: "#DDA08F" },
         { name: "MLBB", hex: "#BE7172" },
-        { name: "말린 장미", hex: "#B5656A" },
-        { name: "코랄 브릭", hex: "#C4573F" },
-        { name: "코랄", hex: "#F0705A" },
-        { name: "로즈", hex: "#D4506E" },
-        { name: "레드", hex: "#C8202F" },
-        { name: "버건디", hex: "#6E1A33" },
-        { name: "브라운", hex: "#7E4634" },
-        { name: "핑크", hex: "#F28CA8" },
-        { name: "플럼", hex: "#6B2A5A" },
+        { name: say({ ko: "말린 장미", en: "Dried rose", ja: "ドライローズ" }), hex: "#B5656A" },
+        {
+          name: say({ ko: "코랄 브릭", en: "Coral brick", ja: "コーラルブリック" }),
+          hex: "#C4573F",
+        },
+        { name: say({ ko: "코랄", en: "Coral", ja: "コーラル" }), hex: "#F0705A" },
+        { name: say({ ko: "로즈", en: "Rose", ja: "ローズ" }), hex: "#D4506E" },
+        { name: say({ ko: "레드", en: "Red", ja: "レッド" }), hex: "#C8202F" },
+        { name: say({ ko: "버건디", en: "Burgundy", ja: "バーガンディ" }), hex: "#6E1A33" },
+        { name: say({ ko: "브라운", en: "Brown", ja: "ブラウン" }), hex: "#7E4634" },
+        { name: say({ ko: "핑크", en: "Pink", ja: "ピンク" }), hex: "#F28CA8" },
+        { name: say({ ko: "플럼", en: "Plum", ja: "プラム" }), hex: "#6B2A5A" },
       ],
       first: 2,
       need: {},
@@ -336,7 +359,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
     // 투명한 막: 색은 그대로 두고 빛만 얹는다
     {
       id: "gloss",
-      name: "글로스",
+      name: say({ ko: "글로스", en: "Lip gloss", ja: "グロス" }),
       layer: "gloss",
       zone: "lip",
       radius: 18,

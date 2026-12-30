@@ -2,7 +2,9 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
+import { SKIP_MONDAY_GOAL } from "../goal";
 import type { Demo } from "./demo";
 
 // 월요일 건너뛰기의 화면 표시: 공용 틀(GameFrame)에 주말 네 칸과, 그 순간의 한마디, 조작을 보여 주는 손을 더한다.
@@ -52,7 +54,16 @@ export class Hud {
 
   /** count: 모을 주말의 수 */
   constructor(parent: HTMLElement, count: number, isMuted: boolean, on: FrameHandlers) {
-    this.frame = new GameFrame(parent, "꾹 누르고, 떼면 뛰어요", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({
+        ko: "꾹 눌렀다 떼면 뛰어요",
+        en: "Hold, then let go to jump",
+        ja: "長押しして、離すとジャンプ",
+      }),
+      isMuted,
+      on,
+    );
     this.slotRow = document.createElement("div");
     style(this.slotRow, { display: "flex", gap: "4px" });
     this.slotRow.setAttribute("role", "status");
@@ -117,7 +128,7 @@ export class Hud {
     this.slots.forEach((slot, i) => {
       const isReached = i < count;
       const wasReached = slot.textContent !== "";
-      slot.textContent = isReached ? "일" : "";
+      slot.textContent = isReached ? say({ ko: "일", en: "S", ja: "日" }) : "";
       style(slot, {
         background: isReached ? INK : "transparent",
         color: isReached ? LIME : INK,
@@ -129,7 +140,7 @@ export class Hud {
         { duration: 420, easing: "cubic-bezier(.2,1.6,.4,1)" },
       );
     });
-    const spoken = `주말 ${this.slots.length}번 가운데 ${count}번`;
+    const spoken = `${say(SKIP_MONDAY_GOAL.name)} ${count}/${this.slots.length}`;
     this.slotRow.setAttribute("aria-label", spoken);
   }
 
@@ -137,7 +148,7 @@ export class Hud {
   setWeek(week: number | null) {
     this.slotRow.style.display = week === null ? "flex" : "none";
     this.week.style.display = week === null ? "none" : "block";
-    if (week !== null) this.week.textContent = `${week}주째`;
+    if (week !== null) this.week.textContent = `WEEK ${week}`;
   }
 
   /** 그 자리(px) 위에 한마디를 띄운다. isLine: 긴 말(조금 작고 오래) */

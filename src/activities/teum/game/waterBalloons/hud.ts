@@ -1,3 +1,6 @@
+import { say } from "@/lib/game-words";
+
+import { TEUM_GOAL } from "../../goal";
 import type { Frame } from "../core/frame";
 import { HUD_FONT } from "../hud";
 import { INK, LIME, PAPER, REDUCED_MOTION } from "./hudStyle";
@@ -155,7 +158,7 @@ export class WaterBalloonHud {
     const share = (count / goal) * 100,
       filled = Math.round(share);
     this.pill.style.background = `linear-gradient(90deg, ${LIME} ${filled}%, ${PAPER} ${filled}%)`;
-    const spoken = `물풍선 ${goal}개 가운데 ${count}개`;
+    const spoken = `${say(TEUM_GOAL.name)} ${count}/${goal}`;
     this.pill.setAttribute("aria-label", spoken);
     // 새 판이면(수가 줄었다) 지난 판의 걸린 시간을 지운다
     if (count < this.count) {
@@ -171,7 +174,7 @@ export class WaterBalloonHud {
 
   /** 깬 순간: 걸린 시간(초, 소수 한 자리)을 수 옆에 붙인다 — 다음 화면(랜덤박스)이 뜨기 전에도 기록이 보인다 */
   showTime(seconds: number) {
-    const text = `${seconds.toFixed(1)}초`,
+    const text = `${seconds.toFixed(1)}`,
       spoken = this.pill.getAttribute("aria-label") ?? "";
     this.timeText.textContent = text;
     this.timeText.style.display = "";

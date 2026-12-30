@@ -168,11 +168,11 @@ export class GameFrame {
   /* ─── 내부 ─────────────────────────── */
 
   private addButtons(isMuted: boolean, on: FrameHandlers) {
-    const leave = this.addButton({ left: "12px" }, "나가기");
+    const leave = this.addButton({ left: "12px" }, "EXIT");
     leave.innerHTML = LEAVE_ICON;
     leave.addEventListener("click", () => on.onLeave());
     let muted = isMuted;
-    const sound = this.addButton({ right: "12px" }, "소리");
+    const sound = this.addButton({ right: "12px" }, "SOUND");
     const showSound = () => {
       const pressed = String(!muted);
       sound.innerHTML = muted ? MUTED_ICON : SOUND_ICON;

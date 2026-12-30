@@ -53,8 +53,6 @@ export class Hud {
   private toast = 0;
   /** 먼저 읽혀야 하는 안내가 다른 안내를 막는 남은 시간(초) */
   private guard = 0;
-  /** 처음 한 번만 하는 안내를 이미 했나 */
-  private readonly said = new Set<string>();
   /** 소리 끄기 단추(낼 소리가 있을 때만) */
   private mute: HTMLButtonElement | null = null;
   /** 나가기 단추 */
@@ -65,7 +63,7 @@ export class Hud {
   constructor(parent: HTMLElement) {
     this.parent = parent;
     this.hint = document.createElement("div");
-    this.hint.textContent = "정처 없이 떠다녀요";
+    this.hint.textContent = "";
     Object.assign(this.hint.style, {
       position: "fixed",
       left: "50%",
@@ -203,14 +201,6 @@ export class Hud {
     this.toast = seconds;
   }
 
-  /** 이 안내(key)는 처음 한 번만 */
-  sayOnce(key: string, text: string) {
-    // 지키는 동안 지나간 안내는 '했다'고 치지 않는다 — 다음에 다시 만나면 그때 한다
-    if (this.said.has(key) || this.guard > 0) return;
-    this.said.add(key);
-    this.say(text);
-  }
-
   /** 안내 글자를 숨긴다(끌거나 칙 하면) */
   hideHint() {
     this.hint.style.opacity = "0";
@@ -259,7 +249,7 @@ export class Hud {
     const draw = () => {
       b.innerHTML = isMuted ? SPEAKER_OFF : SPEAKER_ON;
       const pressed = String(!isMuted);
-      b.setAttribute("aria-label", "소리");
+      b.setAttribute("aria-label", "SOUND");
       b.setAttribute("aria-pressed", pressed);
     };
     draw();
@@ -281,7 +271,7 @@ export class Hud {
     const b = document.createElement("button");
     b.type = "button";
     b.innerHTML = LEAVE_ICON;
-    b.setAttribute("aria-label", "나가기");
+    b.setAttribute("aria-label", "EXIT");
     Object.assign(b.style, {
       position: "fixed",
       top: "calc(8px + env(safe-area-inset-top))",

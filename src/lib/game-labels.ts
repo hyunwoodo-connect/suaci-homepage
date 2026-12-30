@@ -1,14 +1,21 @@
 // 게임 틀(시작 → 해결 → 랜덤박스)의 글자. 이 틀은 이벤트 화면(문구 묶음이 없다)에서 그려지므로 사이트의 messages 가 아니라 여기에 둔다.
-// 글은 적게 — 무엇이 일어나는지는 그림이 보여 준다
+// 글은 적게 — 무엇이 일어나는지는 그림이 보여 준다. 세 언어가 같은 게임 용어는 글자 하나로, 문장은 세 언어로 적는다
 
+import type { Locale } from "@/i18n/routing";
 import { judgeSelf } from "@/lib/compete";
 import type { PlayRecord, RecordKind, Standing, Target } from "@/lib/compete";
+import { fillWords, pageLocale } from "@/lib/game-words";
+import type { Words } from "@/lib/game-words";
 
 /** 게임 틀의 글자. 게임에서 두루 쓰는 말로 적는다(GAME START·RETRY·NEW RECORD!) — 설명하는 문장은 그림이 대신한다 */
-export const GAME_LABELS = {
+const GAME_LABELS = {
   start: "GAME START",
   loading: "LOADING",
-  failed: "로딩 실패. 새로고침해 주세요.",
+  failed: {
+    ko: "로딩 실패. 새로고침해 주세요.",
+    en: "Couldn't load. Please refresh.",
+    ja: "読み込めませんでした。再読み込みしてください。",
+  },
   cleared: "CLEAR!",
   /** 박스를 누르라는 손짓 옆 글자 */
   tap: "TAP!",
@@ -17,29 +24,53 @@ export const GAME_LABELS = {
   leave: "EXIT",
   /** 한 판 뒤에 권하는 다른 게임 */
   nextGame: "NEXT GAME · {title}",
-  close: "닫기",
+  close: { ko: "닫기", en: "Close", ja: "閉じる" },
   /** 읽는 이름(그림만 보이는 칸) */
-  box: "랜덤박스",
-  openBox: "랜덤박스 {n} 열기",
-  boxes: "랜덤박스 {total}개 가운데 {opened}개 열었어요",
-  goal: "{goal} {count}개를 모으면 랜덤박스 {boxes}개를 받아요.",
+  box: { ko: "랜덤박스", en: "Mystery box", ja: "ランダムボックス" },
+  openBox: {
+    ko: "랜덤박스 {n} 열기",
+    en: "Open mystery box {n}",
+    ja: "ランダムボックス{n}を開ける",
+  },
+  boxes: {
+    ko: "랜덤박스 {total}개 가운데 {opened}개 열었어요",
+    en: "{opened} of {total} mystery boxes opened",
+    ja: "ランダムボックス{total}個中{opened}個を開けました",
+  },
+  goal: {
+    ko: "목표 {goal} {count}, 보상 랜덤박스 {boxes}",
+    en: "Goal: {goal} {count}. Reward: {boxes} mystery boxes",
+    ja: "目標 {goal} {count}、報酬 ランダムボックス{boxes}",
+  },
   /** 목표 앞의 이름표 */
   mission: "MISSION",
   /** 포인트도 주는 게임의 목표(하루 첫 판) */
-  goalPoints: "{goal} {count}개를 모으면 하루 한 번 {points}포인트와 랜덤박스 {boxes}개를 받아요.",
+  goalPoints: {
+    ko: "목표 {goal} {count}, 하루 한 번 보상 {points}포인트와 랜덤박스 {boxes}",
+    en: "Goal: {goal} {count}. Daily reward: {points} points and {boxes} mystery boxes",
+    ja: "目標 {goal} {count}、1日1回の報酬 {points}ポイントとランダムボックス{boxes}",
+  },
   /** 포인트만 주는 게임의 목표 */
-  goalPointsOnly: "{goal} {count}개를 모으면 하루 한 번 {points}포인트를 받아요.",
+  goalPointsOnly: {
+    ko: "목표 {goal} {count}, 하루 한 번 보상 {points}포인트",
+    en: "Goal: {goal} {count}. Daily reward: {points} points",
+    ja: "目標 {goal} {count}、1日1回の報酬 {points}ポイント",
+  },
   /** 박스가 없는 게임의 목표 */
-  goalOnly: "{goal} {count}개를 모으면 끝나요.",
-  won: "받은 것",
+  goalOnly: { ko: "목표 {goal} {count}", en: "Goal: {goal} {count}", ja: "目標 {goal} {count}" },
+  won: { ko: "받은 것", en: "Rewards", ja: "獲得したもの" },
   /** 박스에서 나온 덤 포인트·오늘 받은 포인트 */
   points: "{points}P",
   earned: "+{points}P",
   balance: "TOTAL {balance}P",
   /** 이번 판의 기록(걸린 시간이나 점수)과, 이 기기의 내 최고와 견준 말 */
-  seconds: "{seconds}초",
-  minutes: "{minutes}분 {seconds}초",
-  score: "{score}점",
+  seconds: { ko: "{seconds}초", en: "{seconds}s", ja: "{seconds}秒" },
+  minutes: {
+    ko: "{minutes}분 {seconds}초",
+    en: "{minutes}m {seconds}s",
+    ja: "{minutes}分{seconds}秒",
+  },
+  score: { ko: "{score}점", en: "{score} pts", ja: "{score}点" },
   newBest: "NEW RECORD!",
   /** 최고를 깼을 때 얼마나: 초는 줄였고 점수는 올렸다 */
   cut: "-{gap}",
@@ -47,33 +78,68 @@ export const GAME_LABELS = {
   /** 못 깼을 때: 내 최고와의 차이(초는 더 걸렸고 점수는 모자랐다) */
   slower: "BEST {record} (+{gap})",
   lower: "BEST {record} (-{gap})",
-  tie: "BEST 타이 기록",
+  tie: { ko: "BEST 타이 기록", en: "TIED BEST", ja: "BESTタイ記録" },
   first: "FIRST CLEAR!",
   /** 시작 화면: 이 기기의 내 최고와 넘을 기록 */
   myBest: "MY BEST {record}",
   chase: "TARGET · {name} {record}",
-  defend: "NO.1 방어전",
+  defend: { ko: "NO.1 방어전", en: "DEFEND NO.1", ja: "NO.1防衛戦" },
   top: "NO.1 · {name} {record}",
   /** 끝 화면의 이번 주 순위 */
   week: "WEEKLY RANKING",
   rank: "#{rank}",
   me: "YOU",
-  passed: "{name} 추월!",
+  passed: { ko: "{name} 추월!", en: "Passed {name}!", ja: "{name}を抜いた！" },
   toRival: "▲ {name} {gap}",
-  sameAsRival: "▲ {name} 동점 · 먼저 깬 쪽이 위",
+  sameAsRival: {
+    ko: "▲ {name} 동점 · 먼저 깬 쪽이 위",
+    en: "▲ {name} TIE · first to clear ranks higher",
+    ja: "▲ {name} 同点 · 先にクリアした方が上",
+  },
   leading: "NO.1!",
   beyond: "#1,000+",
   /** 손님: 순위는 로그인해야 */
-  guestRank: "로그인하면 랭킹에 등록돼요",
-  guestBoth: "로그인하면 보상과 랭킹이 저장돼요",
+  guestRank: {
+    ko: "로그인하면 랭킹에 등록돼요",
+    en: "Log in to join the ranking",
+    ja: "ログインするとランキングに登録されます",
+  },
+  guestBoth: {
+    ko: "로그인하면 보상과 랭킹이 저장돼요",
+    en: "Log in to save your rewards and rank",
+    ja: "ログインすると報酬と順位が保存されます",
+  },
   /** 보상이 없는 판의 한 줄 */
-  repeat: "오늘 보상 획득 완료 · 내일 초기화",
-  rejected: "기록 무효",
-  unsaved: "연결 끊김 · 기록 저장 실패",
+  repeat: {
+    ko: "오늘 보상 획득 완료 · 내일 초기화",
+    en: "Today's reward claimed · resets tomorrow",
+    ja: "本日の報酬は獲得済み · 明日リセット",
+  },
+  rejected: { ko: "기록 무효", en: "Record not counted", ja: "記録無効" },
+  unsaved: {
+    ko: "연결 끊김 · 기록 저장 실패",
+    en: "Connection lost · record not saved",
+    ja: "接続エラー · 記録を保存できませんでした",
+  },
   /** 손님이 받았을 때 */
-  guest: "로그인하면 보상이 저장돼요",
+  guest: {
+    ko: "로그인하면 보상이 저장돼요",
+    en: "Log in to save your rewards",
+    ja: "ログインすると報酬が保存されます",
+  },
   login: "LOGIN",
-} as const;
+} as const satisfies Record<string, string | Words>;
+
+/** 틀의 글자 하나를 그 언어로. 서버에서도 그리는 화면(시작 화면)은 언어를 직접 넘긴다 */
+export function gameLabel(
+  key: keyof typeof GAME_LABELS,
+  values: Readonly<Record<string, string | number>> = {},
+  locale: Locale = pageLocale(),
+): string {
+  const label: string | Words = GAME_LABELS[key];
+  const text = typeof label === "string" ? label : label[locale];
+  return fillWords(text, values);
+}
 
 /** 걸린 시간을 읽는 글로: 49.4초 · 1분 12.3초(소수 한 자리) */
 export function recordText(seconds: number): string {
@@ -84,15 +150,15 @@ export function recordText(seconds: number): string {
     spare = tenths % 600,
     minutes = (tenths - spare) / 600,
     rest = (spare / 10).toFixed(1);
-  if (minutes === 0) return fillLabel(GAME_LABELS.seconds, { seconds: rest });
-  return fillLabel(GAME_LABELS.minutes, { minutes, seconds: rest });
+  if (minutes === 0) return gameLabel("seconds", { seconds: rest });
+  return gameLabel("minutes", { minutes, seconds: rest });
 }
 
 /** 기록을 읽는 글로: 초는 49.4초, 점수는 1,350점 */
 export function valueText(kind: RecordKind, value: number): string {
   if (kind === "seconds") return recordText(value);
   const score = value.toLocaleString("en-US");
-  return fillLabel(GAME_LABELS.score, { score });
+  return gameLabel("score", { score });
 }
 
 /**
@@ -101,16 +167,16 @@ export function valueText(kind: RecordKind, value: number): string {
  */
 export function selfLine(record: PlayRecord): { stamp?: string; text: string } {
   const verdict = judgeSelf(record);
-  if (verdict.is === "first") return { text: GAME_LABELS.first };
-  if (verdict.is === "tie") return { text: GAME_LABELS.tie };
+  if (verdict.is === "first") return { text: gameLabel("first") };
+  if (verdict.is === "tie") return { text: gameLabel("tie") };
   const gap = valueText(record.kind, verdict.gap);
   if (verdict.is === "best") {
-    const how = record.kind === "seconds" ? GAME_LABELS.cut : GAME_LABELS.raised;
-    return { stamp: GAME_LABELS.newBest, text: fillLabel(how, { gap }) };
+    const how = record.kind === "seconds" ? "cut" : "raised";
+    return { stamp: gameLabel("newBest"), text: gameLabel(how, { gap }) };
   }
   const best = valueText(record.kind, verdict.best);
-  const behind = record.kind === "seconds" ? GAME_LABELS.slower : GAME_LABELS.lower;
-  return { text: fillLabel(behind, { record: best, gap }) };
+  const behind = record.kind === "seconds" ? "slower" : "lower";
+  return { text: gameLabel(behind, { record: best, gap }) };
 }
 
 /**
@@ -126,25 +192,18 @@ export function recordLine(seconds: number, before: number | undefined): string 
 /** 이번 주 내 자리의 한 줄: 넘었으면 그 사람, 아니면 바로 위 사람까지 남은 차이, 맨 위면 1위라고 */
 export function standingLine(standing: Standing): string {
   const { kind, rank, above, passed, gap } = standing;
-  if (rank === undefined) return GAME_LABELS.beyond;
-  if (passed) return fillLabel(GAME_LABELS.passed, { name: passed.name });
-  if (!above || gap === undefined) return GAME_LABELS.leading;
-  if (gap === 0) return fillLabel(GAME_LABELS.sameAsRival, { name: above.name });
+  if (rank === undefined) return gameLabel("beyond");
+  if (passed) return gameLabel("passed", { name: passed.name });
+  if (!above || gap === undefined) return gameLabel("leading");
+  if (gap === 0) return gameLabel("sameAsRival", { name: above.name });
   const gapText = valueText(kind, gap);
-  return fillLabel(GAME_LABELS.toRival, { name: above.name, gap: gapText });
+  return gameLabel("toRival", { name: above.name, gap: gapText });
 }
 
 /** 시작 화면의 넘을 기록 한 줄 */
 export function targetLine(target: Target): string {
-  if (target.is === "defend") return GAME_LABELS.defend;
+  if (target.is === "defend") return gameLabel("defend");
   const record = valueText(target.kind, target.rival.value);
-  const label = target.is === "chase" ? GAME_LABELS.chase : GAME_LABELS.top;
-  return fillLabel(label, { name: target.rival.name, record });
-}
-
-/** 글자 속 {이름} 자리에 값을 넣는다 */
-export function fillLabel(text: string, values: Readonly<Record<string, string | number>>): string {
-  return text.replace(/\{(\w+)\}/g, (whole, key: string) =>
-    Object.hasOwn(values, key) ? String(values[key]) : whole,
-  );
+  const label = target.is === "chase" ? "chase" : "top";
+  return gameLabel(label, { name: target.rival.name, record });
 }

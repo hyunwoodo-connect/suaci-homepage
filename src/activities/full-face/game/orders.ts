@@ -1,3 +1,5 @@
+import { say } from "@/lib/game-words";
+
 import type { ProductId } from "./products";
 
 // 오늘 약속: 판마다 손님이 다른 주문을 들고 온다. 바를 것 일곱 가지와 하지 말 것이 있고,
@@ -26,8 +28,6 @@ export interface Order {
   avoid: readonly ProductId[];
   /** 하지 말라는 것을 손님이 말로 하는 한마디(없으면 빈 글) */
   skip: string;
-  /** 끝난 뒤의 한 줄: 잘 됐을 때와 무난했을 때 */
-  ends: { good: string; fine: string };
   twist: Twist;
 }
 
@@ -54,7 +54,11 @@ const CHERRY = "#C2183A",
 export const ORDERS: readonly Order[] = [
   {
     id: "monday",
-    says: "9시 회의예요. 사람처럼만 보이게요.",
+    says: say({
+      ko: "9시 회의예요. 자연스럽게 해 주세요.",
+      en: "I have a 9 a.m. meeting. Keep it natural.",
+      ja: "9時から会議です。ナチュラルにお願いします。",
+    }),
     steps: [
       { product: "base" },
       { product: "conceal" },
@@ -65,20 +69,24 @@ export const ORDERS: readonly Order[] = [
       { product: "high" },
     ],
     avoid: ["glitter"],
-    skip: "반짝이는 빼고요.",
-    ends: {
-      good: "회의에서 아무도 안 졸았다. 얼굴 덕이라고 믿기로 했다.",
-      fine: "사람처럼은 보였다. 9시치고는 선방이다.",
-    },
+    skip: say({ ko: "글리터는 빼 주세요.", en: "No glitter, please.", ja: "グリッターはなしで。" }),
     twist: {
-      says: "발표를 제가 한대요. 입술은 또렷하게요.",
+      says: say({
+        ko: "제가 발표하게 됐어요! 입술은 또렷하게요.",
+        en: "I'm presenting now! Make my lips stand out.",
+        ja: "発表することになりました！リップははっきりめで。",
+      }),
       out: "tint",
       into: step("stick", MLBB),
     },
   },
   {
     id: "date",
-    says: "7시에 소개팅이에요. 꾸민 듯 안 꾸민 듯.",
+    says: say({
+      ko: "7시에 소개팅이에요. 은은하게 해 주세요.",
+      en: "Blind date at 7. Something soft, please.",
+      ja: "7時にデートなんです。ふんわりめでお願いします。",
+    }),
     steps: [
       { product: "base" },
       { product: "brow" },
@@ -89,20 +97,28 @@ export const ORDERS: readonly Order[] = [
       { product: "gloss" },
     ],
     avoid: ["contour"],
-    skip: "쉐딩은 빼고요.",
-    ends: {
-      good: "상대가 메뉴판을 거꾸로 들고 있었다.",
-      fine: "꾸민 듯 꾸몄다. 안 꾸민 듯은 다음에.",
-    },
+    skip: say({
+      ko: "쉐딩은 빼 주세요.",
+      en: "No contour, please.",
+      ja: "シェーディングはなしで。",
+    }),
     twist: {
-      says: "사진보다 실물이 낫대요. 반짝이 조금만요.",
+      says: say({
+        ko: "장소가 와인바로 바뀌었어요! 글리터 조금만요.",
+        en: "It's a wine bar now! A little glitter, please.",
+        ja: "ワインバーに変わりました！グリッターを少し。",
+      }),
       out: "gloss",
       into: step("glitter"),
     },
   },
   {
     id: "wedding",
-    says: "전 애인 결혼식이에요. 이유는 묻지 마요.",
+    says: say({
+      ko: "친구 결혼식이에요. 화사하게 해 주세요.",
+      en: "It's my friend's wedding. Make me glow.",
+      ja: "友だちの結婚式です。華やかにお願いします。",
+    }),
     steps: [
       { product: "base" },
       { product: "contour" },
@@ -114,19 +130,23 @@ export const ORDERS: readonly Order[] = [
     ],
     avoid: [],
     skip: "",
-    ends: {
-      good: "신부보다 사진이 잘 나왔다. 일부러는 아니다.",
-      fine: "하객 사진 뒷줄에서 무난했다.",
-    },
     twist: {
-      says: "부케를 제가 받는대요. 볼에 생기도요.",
+      says: say({
+        ko: "제가 부케를 받는대요! 볼에 생기도요.",
+        en: "I'm catching the bouquet! Add some blush.",
+        ja: "ブーケを受け取ることに！チークもお願いします。",
+      }),
       out: "high",
       into: step("cheek", CORAL_CHEEK),
     },
   },
   {
     id: "store",
-    says: "편의점만 갔다 올 건데요, 혹시 모르니까.",
+    says: say({
+      ko: "편의점 갈 건데, 가볍게만 해 주세요.",
+      en: "Just going to the store. Keep it light.",
+      ja: "コンビニに行くだけなので、軽めで。",
+    }),
     steps: [
       { product: "base" },
       { product: "conceal" },
@@ -137,20 +157,28 @@ export const ORDERS: readonly Order[] = [
       { product: "gloss" },
     ],
     avoid: ["glitter", "contour"],
-    skip: "반짝이랑 쉐딩은 빼고요.",
-    ends: {
-      good: "편의점 알바가 영수증을 두 번 줬다.",
-      fine: "혹시 모르는 일은 없었다. 삼각김밥은 샀다.",
-    },
+    skip: say({
+      ko: "글리터랑 쉐딩은 빼 주세요.",
+      en: "No glitter or contour, please.",
+      ja: "グリッターとシェーディングはなしで。",
+    }),
     twist: {
-      says: "편의점 앞에 걔가 있대요. 눈매도요.",
+      says: say({
+        ko: "친구들도 온대요! 아이라인도요.",
+        en: "My friends are coming! Add eyeliner.",
+        ja: "友だちも来るって！アイラインもお願いします。",
+      }),
       out: "gloss",
       into: step("liner", BROWN_LINE),
     },
   },
   {
     id: "festival",
-    says: "페스티벌 가요. 오늘은 과해도 돼요.",
+    says: say({
+      ko: "페스티벌 가요! 화려하게 해 주세요.",
+      en: "I'm off to a festival! Go bold.",
+      ja: "フェスに行きます！派手にお願いします。",
+    }),
     steps: [
       { product: "base" },
       { product: "eye", tone: PINK_EYE },
@@ -162,15 +190,23 @@ export const ORDERS: readonly Order[] = [
     ],
     avoid: [],
     skip: "",
-    ends: {
-      good: "전광판에 3초 잡혔다. 친구들이 캡처했다.",
-      fine: "과해도 된다고 했는데 덜 과했다.",
+    twist: {
+      says: say({
+        ko: "비가 온대요! 마스카라도요.",
+        en: "It's going to rain! Add mascara.",
+        ja: "雨が降るそうです！マスカラもお願いします。",
+      }),
+      out: "gloss",
+      into: step("lash"),
     },
-    twist: { says: "비 온대요. 속눈썹은 단단히요.", out: "gloss", into: step("lash") },
   },
   {
     id: "interview",
-    says: "면접이에요. 단정하게, 눈썹이 인상이래요.",
+    says: say({
+      ko: "면접이에요. 단정하게 해 주세요.",
+      en: "I have an interview. Neat and tidy, please.",
+      ja: "面接です。きちんとした感じでお願いします。",
+    }),
     steps: [
       { product: "base" },
       { product: "conceal" },
@@ -181,13 +217,13 @@ export const ORDERS: readonly Order[] = [
       { product: "contour" },
     ],
     avoid: ["glitter"],
-    skip: "반짝이는 빼고요.",
-    ends: {
-      good: "면접관이 눈썹을 보고 끄덕였다. 아마도.",
-      fine: "단정했다. 눈썹이 조금 겸손했다.",
-    },
+    skip: say({ ko: "글리터는 빼 주세요.", en: "No glitter, please.", ja: "グリッターはなしで。" }),
     twist: {
-      says: "화상 면접으로 바뀌었대요. 쉐딩 말고 혈색이요.",
+      says: say({
+        ko: "화상 면접으로 바뀌었어요! 쉐딩 말고 블러셔요.",
+        en: "It's a video call now! Blush instead of contour.",
+        ja: "オンライン面接に変わりました！シェーディングよりチークで。",
+      }),
       out: "contour",
       into: step("cheek", PEACH_CHEEK),
     },

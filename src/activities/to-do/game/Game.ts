@@ -7,6 +7,7 @@ import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { recordLine, recordText } from "@/lib/game-labels";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { tallyLine } from "@/lib/game-words";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { BALL_Z, Balls } from "./balls";
@@ -15,7 +16,6 @@ import { cellX, cellY } from "./board";
 import type { Note } from "./board";
 import type { Ball } from "./bounce";
 import { Controls } from "./controls";
-import { PUNCHLINE, recapLine } from "./farewell";
 import { about, buzz, chainRate, countDown, lastSpot, newRound, paperOf, watchedX } from "./feel";
 import type { HeroAct } from "./hero";
 import { Hero } from "./hero";
@@ -434,11 +434,10 @@ export class Game {
     if (!this.isEndingShown && this.phaseTime > ENDING_AFTER) {
       this.isEndingShown = true;
       const { misses, bestChain } = this.round,
-        seconds = this.round.time,
-        recap = recapLine({ torn: GOAL, misses, bestChain, seconds }),
+        note = tallyLine({ misses, combo: bestChain }),
         title = recordText(this.record),
         line = recordLine(this.record, this.before) ?? "";
-      this.hud.frame.showEnding(`${recap} ${PUNCHLINE}`, title, 30, line);
+      this.hud.frame.showEnding(note, title, 30, line);
     }
     if (this.isFinished || this.phaseTime < ENDING_AFTER + ENDING_SECONDS) return;
     this.isFinished = true;

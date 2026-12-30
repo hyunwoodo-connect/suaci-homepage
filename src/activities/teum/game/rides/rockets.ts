@@ -101,7 +101,7 @@ export class Rockets implements Thing, Holder {
 
   /** 올라타면 떨다가 솟구친다 */
   update(f: Frame) {
-    const { player, mats, fx, hud } = this.s,
+    const { player, mats, fx } = this.s,
       dt = f.dt,
       p = player.p;
     for (const o of this.list) {
@@ -109,7 +109,6 @@ export class Rockets implements Thing, Holder {
       else if (!this.ride && isTouching(player, o.v, 3, 3.2)) {
         if (player.grab(this)) {
           this.ride = { o, t: 0 };
-          hud.say("로켓 풍선, 하늘 끝까지 가요");
         }
       }
       const isRiding = this.ride !== null && this.ride.o === o;

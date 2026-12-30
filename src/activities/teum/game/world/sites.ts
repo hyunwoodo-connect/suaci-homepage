@@ -255,7 +255,7 @@ export class Sites implements Thing, Holder, HasHeights {
 
   /** 인사·이름표·부딪힘·저마다의 움직임, 그리고 미끄럼틀 타기 */
   update(f: Frame) {
-    const { player, fx, hud, terrain, mats } = this.s,
+    const { player, fx, terrain, mats } = this.s,
       p = player.p,
       P = player.P,
       dt = f.dt,
@@ -278,10 +278,7 @@ export class Sites implements Thing, Holder, HasHeights {
       if (nr && !st.wasNear) {
         st.hello = 1;
         this.s.events.emit("landmarkGreeted", { kind: st.k });
-        if (st.cool <= 0) {
-          hud.say(st.msg);
-          st.cool = 5;
-        }
+        if (st.cool <= 0) st.cool = 5;
       }
       st.wasNear = nr;
       st.tag.material.opacity = st.near;
@@ -417,7 +414,6 @@ export class Sites implements Thing, Holder, HasHeights {
           b = st.v.clone().addScaledVector(d, frontArc).normalize();
         const s0 = player.p.clone();
         this.ride = { t: 0, s: st, s0, a, b, d };
-        this.s.hud.say(st.msg);
         return true;
       }
       case "stairs":

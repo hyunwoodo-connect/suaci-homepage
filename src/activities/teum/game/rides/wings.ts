@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { say } from "@/lib/game-words";
+
 import type { Frame, Thing } from "../core/frame";
 import type { Tappable } from "../core/tap";
 import type { Hold } from "../models/library";
@@ -7,6 +9,13 @@ import type { Services } from "../services";
 import { S } from "../settings";
 import { from, UP } from "../world/sphere";
 import { claimSpots } from "./shared";
+
+// 화면에 나가는 말
+const SPRAY_TO_FLAP_TEXT = say({
+  ko: "칙 뿌리면 날갯짓",
+  en: "Spray to flap",
+  ja: "シュッとすると羽ばたく",
+});
 
 // 날개 — 주우면 한동안 천천히 떨어지고, 칙 할 때마다 날갯짓해서 올라간다.
 // 모델이 오면 코드로 그린 흰 판 두 장 대신 나비 날개를 쓴다. 등에 붙는 것과 땅에 놓인 아이템이 같은 모델이고,
@@ -111,7 +120,7 @@ export class Wings implements Thing, Tappable {
       else if (player.p.angleTo(w.v) * S.R < 2.8 && Math.abs(altOffset) < 4.5) {
         player.giveWings(16);
         w.cool = 12;
-        hud.say("날개가 생겼어요. 칙 할 때마다 퍼덕");
+        hud.say(SPRAY_TO_FLAP_TEXT);
       }
       w.g.visible = w.cool <= 0;
       const bobPhase = time * 1.8 + w.dist;

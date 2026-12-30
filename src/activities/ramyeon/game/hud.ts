@@ -2,6 +2,7 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { TallyHud } from "@/lib/game-kit/tally-hud";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
 import { BOWLS } from "./rules";
 
@@ -30,7 +31,17 @@ export class Hud extends TallyHud {
   private isPressed: boolean | null = null;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
-    super(parent, "꾹 누르면 센 불, 떼면 약한 불", BOWL_ICON, isMuted, on);
+    super(
+      parent,
+      say({
+        ko: "꾹 누르면 센 불, 떼면 약한 불",
+        en: "Hold for high heat, let go for low",
+        ja: "押すと強火、離すと弱火",
+      }),
+      BOWL_ICON,
+      isMuted,
+      on,
+    );
     const isLow = window.innerHeight < LOW_SCREEN;
     // 한마디(말풍선)는 지금 틀의 맨 끝(막) 바로 앞에 놓인 요소다 — 다른 것을 덧붙이기 전에 찾아 둔다
     const bubble = this.frame.root.lastElementChild?.previousElementSibling;
@@ -142,7 +153,9 @@ export class Hud extends TallyHud {
     if (isPressed === this.isPressed) return;
     this.isPressed = isPressed;
     this.hand.style.transform = isPressed ? "translateY(-5px) scale(.94)" : "translateY(3px)";
-    this.word.textContent = isPressed ? "꾹" : "뗌";
+    this.word.textContent = isPressed
+      ? say({ ko: "꾹", en: "Hold", ja: "押す" })
+      : say({ ko: "떼기", en: "Let go", ja: "離す" });
     style(this.ring, {
       transform: isPressed ? "scale(1)" : "scale(1.5)",
       opacity: isPressed ? "1" : "0",

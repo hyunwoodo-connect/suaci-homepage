@@ -15,10 +15,7 @@ describe("WaterBalloonHud 개수 알약", () => {
     const { parent, hud } = mount();
     hud.setCount(3, 10);
     const pill = parent.querySelector('[role="status"]')!;
-    expect([pill.textContent, pill.getAttribute("aria-label")]).toEqual([
-      "3 / 10",
-      "물풍선 10개 가운데 3개",
-    ]);
+    expect([pill.textContent, pill.getAttribute("aria-label")]).toEqual(["3 / 10", "물풍선 3/10"]);
   });
 
   it("수가 오르면 → 잠깐 커졌다가 프레임 시계로 제 크기로 돌아온다", () => {
@@ -65,8 +62,8 @@ describe("WaterBalloonHud 걸린 시간", () => {
     hud.showTime(56.94);
     const pill = parent.querySelector('[role="status"]')!;
     expect([pill.textContent, pill.getAttribute("aria-label")]).toEqual([
-      "6 / 656.9초",
-      "물풍선 6개 가운데 6개, 56.9초",
+      "6 / 656.9",
+      "물풍선 6/6, 56.9",
     ]);
   });
 

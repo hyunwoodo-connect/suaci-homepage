@@ -117,7 +117,7 @@ export class BubbleTrail implements Thing {
 
   /** 움직이고 있으면 앞쪽에 줄을 세우고, 스치면 터지며, 지나치면 거둔다 */
   update(f: Frame) {
-    const { player, fx, occ, terrain, hud } = this.s,
+    const { player, fx, occ, terrain } = this.s,
       p = player.p,
       h = player.h,
       P = player.P,
@@ -214,7 +214,6 @@ export class BubbleTrail implements Thing {
           fx.burst(b.m.position, 5, 6);
           this.s.events.emit("trailBubblePopped", { step: tr.popped, last: isLast });
           tr.popped++;
-          hud.sayOnce("trail", "방울을 먹으면 빨라져요");
           if (isLast) {
             player.lift(LAST_LIFT);
             fx.burst(b.m.position, 10, 10);

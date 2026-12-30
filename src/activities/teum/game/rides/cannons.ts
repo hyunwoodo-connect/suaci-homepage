@@ -127,14 +127,13 @@ export class Cannons implements Thing, Holder {
 
   /** 들어가면 움츠렸다가 쏘아 올린다 */
   update(f: Frame) {
-    const { player, mats, fx, hud } = this.s,
+    const { player, mats, fx } = this.s,
       dt = f.dt;
     for (const c of this.list) {
       if (c.cool > 0) c.cool -= dt;
       else if (!this.ride && isTouching(player, c.v, 2, 3.4)) {
         if (player.grab(this)) {
           this.ride = { c, t: 0 };
-          hud.say("대포다. 멀리 날아가요");
         }
       }
       const dimmed = c.lit - dt;

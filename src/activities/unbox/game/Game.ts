@@ -7,6 +7,7 @@ import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
+import { tallyLine } from "@/lib/game-words";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Cat, END_NOOKS, NOOKS, WIDE_NOOKS } from "./cat";
@@ -37,18 +38,7 @@ import { Stage } from "./stage";
 import { TapeArt } from "./tape";
 import type { Tape } from "./tapes";
 import { FIELD, GOAL, MARGIN } from "./tapes";
-import {
-  boxWord,
-  CAT_AGAIN_WORD,
-  CAT_WORD,
-  HERE,
-  OPENING,
-  punchline,
-  RING_TIP,
-  RUSH_SLIP,
-  slipWord,
-  STICKER_SLIP,
-} from "./words";
+import { boxWord, CAT_WORD, HERE, RING_TIP, RUSH_SLIP, SLIP_WORD, STICKER_SLIP } from "./words";
 
 // 택배 왔다: 현관에 쌓인 택배 열 개를, 테이프를 따라 칼로 그어 뜯는다.
 // 판정은 round 가 하고(상자 칸의 단위), 여기서는 손길을 상자 윗면의 자리로 옮겨 넘기고 무대의 것들에게 결과를 알린다
@@ -293,7 +283,6 @@ export class Game {
   private greet() {
     this.hud.hush();
     if (this.phase !== "ready" || !this.isGoalOn || !this.hero) return;
-    this.say(OPENING, true);
   }
 
   private go(phase: Phase) {
@@ -614,7 +603,7 @@ export class Game {
       sounds.play("rip", pitch);
     }
     if (out === "slip") {
-      const said = { sticker: STICKER_SLIP, rush: RUSH_SLIP, edge: slipWord(round.slips) };
+      const said = { sticker: STICKER_SLIP, rush: RUSH_SLIP, edge: SLIP_WORD };
       this.oopsFor = OOPS_SECONDS;
       this.parcels[this.live].rattle();
       this.cat.startle();
@@ -654,9 +643,7 @@ export class Game {
     if (this.hasToldCat) return;
     this.hasToldCat = true;
     this.sounds.play("meow", 1.2);
-    const isAgain = this.round.tape.pawFrom > 0,
-      word = isAgain ? CAT_AGAIN_WORD : CAT_WORD;
-    this.say(word);
+    this.say(CAT_WORD);
   }
 
   // 상자 하나를 뜯었다: 빈 상자는 고양이에게 날아가고, 물건이 옆으로 튀어나오고, 조금 뒤에 새 상자가 놓인다
@@ -741,7 +728,7 @@ export class Game {
       before = this.host.best();
     this.startedAt = null;
     this.go("ending");
-    this.endNote = punchline(this.round.slips, this.round.slipsBy, this.round.causesBy);
+    this.endNote = tallyLine({ misses: this.round.slips });
     this.endTitle = recordText(seconds);
     this.endExtra = recordLine(seconds, before) ?? "";
     this.hud.frame.setClock(seconds);

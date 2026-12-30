@@ -107,6 +107,5 @@ export class Landmarks implements Thing {
 // 몇 번째 방문 → 글(대사 파일에서): 처음이면 그 지역의 인사
 function textOf(n: number, region: string): string {
   if (n === 1) return LANDMARK_HELLO[region] ?? LANDMARK_LINES.hello;
-  const count = String(n);
-  return LANDMARK_LINES.again.replace("{n}", count);
+  return LANDMARK_LINES.again;
 }

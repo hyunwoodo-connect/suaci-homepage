@@ -147,16 +147,6 @@ export function pinFade(distance: number, near: number, far: number): number {
   return Math.min(1, low);
 }
 
-/** 걸린 시간 글: 151.9 → "2분 31초", 42 → "42초"(초 아래는 버린다) */
-export function formatElapsed(seconds: number): string {
-  const whole = Math.max(0, seconds),
-    total = Math.floor(whole),
-    rest = total % 60,
-    minutes = (total - rest) / 60;
-  if (minutes === 0) return `${rest}초`;
-  return `${minutes}분 ${rest}초`;
-}
-
 /**
  * 화면 밖(또는 등 뒤) 물풍선을 가리킬 화살표. 화면 안에 보이면 null.
  * view: 카메라에서 본 자리(오른쪽 +x, 위 +y, 앞이 -z), tanX·tanY: 시야 절반 각의 탄젠트(가로·세로).

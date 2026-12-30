@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { say } from "@/lib/game-words";
+
 import type { Frame, Thing } from "../core/frame";
 import type { Tappable } from "../core/tap";
 import type { Services } from "../services";
@@ -7,6 +9,13 @@ import { S } from "../settings";
 import { from, UP } from "../world/sphere";
 import { standAt } from "./bars";
 import { claimSpots, isTouching, swapIn } from "./shared";
+
+// 화면에 나가는 말
+const SPRAY_TO_LET_GO_TEXT = say({
+  ko: "칙 뿌리면 놓아요",
+  en: "Spray to let go",
+  ja: "シュッとすると離す",
+});
 
 // 풍선 — 잡으면 천천히 떠오른다. 끌면 방향을 잡을 수 있고, 칙 하면 놓는다.
 // 붙잡히는 것이 아니라 매달리는 것이라(끌기가 먹는다) 나를 붙잡지 않고 매달림(hang)으로 부탁한다
@@ -91,7 +100,7 @@ export class Balloons implements Thing, Tappable {
       else if (!this.ride && isTouching(player, b.v, 7, 3)) {
         this.ride = { b, t: 0 };
         player.hang(b);
-        hud.say("풍선 잡았다. 칙 하면 놓아요");
+        hud.say(SPRAY_TO_LET_GO_TEXT);
       }
     }
     const ride = this.ride;

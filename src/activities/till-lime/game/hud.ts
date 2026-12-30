@@ -2,7 +2,9 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
+import { TILL_LIME_GOAL } from "../goal";
 import { FRUITS } from "./fruits";
 import { AWNING_CREAM, JUICE } from "./palette";
 
@@ -64,7 +66,16 @@ export class Hud {
     isMuted: boolean,
     on: HudHandlers,
   ) {
-    this.frame = new GameFrame(parent, "끌어서 겨누고, 같은 과일 위에 톡", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({
+        ko: "끌어서 겨누고, 같은 과일 위에 놓기",
+        en: "Drag to aim, drop on the same fruit",
+        ja: "ドラッグで狙って、同じ果物の上に",
+      }),
+      isMuted,
+      on,
+    );
     const { pill, root, tip } = this.frame;
     // 좁은 폰에서 오른쪽 아래의 흔들기 단추와 겹치지 않게
     tip.style.bottom = "calc(100px + env(safe-area-inset-bottom))";
@@ -147,7 +158,7 @@ export class Hud {
       slot.style.opacity = isFilled ? "1" : "0.55";
       if (isFilled && !wasFilled) this.popIn(slot);
     });
-    const spoken = `라임 ${this.slots.length}개 가운데 ${count}개`;
+    const spoken = `${say(TILL_LIME_GOAL.name)} ${count}/${this.slots.length}`;
     this.row.setAttribute("aria-label", spoken);
   }
 
@@ -156,7 +167,7 @@ export class Hud {
     this.row.style.display = count === null ? "flex" : "none";
     this.tally.style.display = count === null ? "none" : "block";
     if (count === null) return;
-    this.tally.textContent = `라임 ${count}개`;
+    this.tally.textContent = `${say(TILL_LIME_GOAL.name)} ${count}`;
     this.popIn(this.tally);
   }
 
@@ -209,7 +220,10 @@ export class Hud {
     this.dots.forEach((dot, i) => {
       dot.style.background = i < left ? INK : "transparent";
     });
-    const label = `상자 흔들기 ${left}번 남음`;
+    const label = say(
+      { ko: "상자 흔들기 {left}", en: "Shake the box {left}", ja: "箱をゆらす {left}" },
+      { left },
+    );
     this.button.setAttribute("aria-label", label);
     this.button.style.opacity = left > 0 ? "1" : "0.45";
   }

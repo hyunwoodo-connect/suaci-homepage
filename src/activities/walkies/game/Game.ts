@@ -7,6 +7,7 @@ import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { recordLine, recordText } from "@/lib/game-labels";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { tallyLine } from "@/lib/game-words";
 
 import { WALKIES_GOAL } from "../goal";
 import type { Phase } from "./acting";
@@ -20,7 +21,7 @@ import { LESSON_END } from "./course";
 import { buzz } from "./device";
 import { Dog } from "./dog";
 import * as FX from "./effects";
-import { waitingLine, walkNote } from "./farewell";
+import { waitingLine } from "./farewell";
 import { Ground } from "./ground";
 import { planDog } from "./guide";
 import { Hero } from "./hero";
@@ -410,8 +411,7 @@ export class Game {
   private end() {
     if (!this.isEndingShown && this.phaseTime > ENDING_AFTER) {
       this.isEndingShown = true;
-      const { s: meters, hits } = this.run;
-      const note = walkNote({ seconds: this.clearSeconds, meters, hits }),
+      const note = tallyLine({ misses: this.run.hits }),
         title = recordText(this.clearSeconds),
         line = recordLine(this.clearSeconds, this.best) ?? "";
       this.hud.frame.showEnding(note, title, undefined, line);

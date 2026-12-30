@@ -1,4 +1,5 @@
 import type { Sounds } from "@/lib/game-kit/sound";
+import { say } from "@/lib/game-words";
 
 import type { Bits } from "./bits";
 import type { Pest } from "./course";
@@ -11,8 +12,8 @@ import { smooth } from "./motion";
 import type { Pests } from "./pests";
 import type { Stage } from "./stage";
 
-// 끝 장면: 섬에 내려 비행기에서 내려서면, 뒤늦게 따라온 말풍선 하나가 묻는다 — "잠깐 통화 돼요?"
-// 대답은 "비행기 모드라서요". 말풍선은 바다에 퐁당 빠지고 끝 화면이 뜬다. 깬 적 있는 사람은 눌러서 넘긴다
+// 끝 장면: 섬에 내려 비행기에서 내려서면, 뒤늦게 따라온 말풍선 하나가 묻는다 — say({ ko: "잠깐 통화 돼요?", en: "Got a minute?", ja: "ちょっと電話いい？" })
+// 대답은 say({ ko: "비행기 모드예요", en: "Airplane mode", ja: "機内モードです" }). 말풍선은 바다에 퐁당 빠지고 끝 화면이 뜬다. 깬 적 있는 사람은 눌러서 넘긴다
 
 /** 내려선 뒤의 차례(초, 다 선 때부터): 내려서기 · 말풍선 도착 · 대답 · 퐁당 · 끝 화면 · 랜덤박스 */
 const HOP_AT = 0.15,
@@ -70,7 +71,7 @@ export class Finale {
   private isReplied = false;
   private isDropped = false;
   /** 뒤늦게 따라온 말풍선 */
-  // 번호가 3의 배수라 첫 말("잠깐 통화 돼요?")이 적힌다
+  // 번호가 3의 배수라 첫 말(say({ ko: "잠깐 통화 돼요?", en: "Got a minute?", ja: "ちょっと電話いい？" }))이 적힌다
   private readonly visitor: Pest = { id: 900_000, x: 0, y: 0, kind: "chat" };
   private readonly visitors: Pest[] = [];
 
@@ -166,14 +167,24 @@ export class Finale {
     if (since > ASK_AT && !this.isAsked) {
       this.isAsked = true;
       // 3D 글씨는 넓은 화면에서 작다 — 묻는 말도 화면 글씨로 같이 띄운다
-      hud.talk("ask", "잠깐 통화 돼요?", askAt.x, askAt.y);
+      hud.talk(
+        "ask",
+        say({ ko: "잠깐 통화 돼요?", en: "Got a minute?", ja: "ちょっと電話いい？" }),
+        askAt.x,
+        askAt.y,
+      );
     }
     if (since > REPLY_AT && !this.isReplied) {
       this.isReplied = true;
       const headX = descent.x - 0.2,
         headY = LAND_Y + 1.55,
         at = stage.project(headX, headY, 1.15);
-      hud.talk("reply", "비행기 모드라서요", at.x, at.y);
+      hud.talk(
+        "reply",
+        say({ ko: "비행기 모드예요", en: "Airplane mode", ja: "機内モードです" }),
+        at.x,
+        at.y,
+      );
       hud.wilt();
       sounds.play("boing", 1.2);
     }

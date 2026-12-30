@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { say } from "@/lib/game-words";
+
 import type { PrintedDate } from "./calendar";
 import { WEEKDAYS } from "./calendar";
 import type { DayKind } from "./course";
@@ -31,7 +33,7 @@ export function siteFont(): string {
 export async function loadType() {
   const font = `800 100px ${siteFont()}`;
   try {
-    await document.fonts.load(font, "월화수목금토일0123456789");
+    await document.fonts.load(font, "월화수목금토일月火水木金土日MONTUEWEDTHUFRISATSUN0123456789");
   } catch {}
 }
 
@@ -159,7 +161,14 @@ export function printGrid() {
 export function printMonth(month: number) {
   return print(512, 256, (pen) => {
     pen.fillStyle = SHEET_TYPE;
-    write(pen, `${month}월`, 256, 138, 230, -14);
+    write(
+      pen,
+      say({ ko: "{month}월", en: "{month}", ja: "{month}月" }, { month }),
+      256,
+      138,
+      230,
+      -14,
+    );
   });
 }
 

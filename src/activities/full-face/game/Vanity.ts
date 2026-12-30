@@ -1,6 +1,7 @@
 import type { Css } from "@/lib/game-kit/dom";
 import { add, style } from "@/lib/game-kit/dom";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
 import { rgbToHex } from "./color";
 import type { Makeup, Tool } from "./Makeup";
@@ -8,6 +9,13 @@ import { SIZES } from "./Makeup";
 import type { Pigment, ProductId } from "./products";
 import { GOAL } from "./products";
 import type { Preset } from "./view";
+
+// 화면에 나가는 말
+const MIX_COLORS_TEXT = say({ ko: "색 섞기", en: "Mix colors", ja: "色をまぜる" }),
+  BLEND_TEXT = say({ ko: "펴기", en: "Blend", ja: "ぼかす" }),
+  ERASE_TEXT = say({ ko: "지우기", en: "Erase", ja: "消す" }),
+  LENSES_TEXT = say({ ko: "렌즈", en: "Lenses", ja: "カラコン" }),
+  HAIRSTYLE_TEXT = say({ ko: "머리 모양", en: "Hairstyle", ja: "髪型" });
 
 // 화장대: 글자 대신 화장품 그림으로 고른다.
 // 맨 아래 선반에 제품이 늘어서 있고, 집으면 그 위 칸에 그 제품의 색(팔레트)이 펼쳐진다.
@@ -34,19 +42,28 @@ export interface VanityEvents {
 
 /** 머리 모양: 헤어밴드(그대로) · 긴 생머리 · 앞머리 단발 · 웨이브 · 포니테일 */
 export const HAIRS: readonly { id: string | null; name: string }[] = [
-  { id: null, name: "헤어밴드" },
-  { id: "long", name: "긴 생머리" },
-  { id: "bob", name: "앞머리 단발" },
-  { id: "wave", name: "웨이브" },
-  { id: "pony", name: "포니테일" },
+  { id: null, name: say({ ko: "헤어밴드", en: "Headband", ja: "ヘアバンド" }) },
+  { id: "long", name: say({ ko: "긴 생머리", en: "Long and straight", ja: "ストレートロング" }) },
+  { id: "bob", name: say({ ko: "앞머리 단발", en: "Bob with bangs", ja: "前髪ありボブ" }) },
+  { id: "wave", name: say({ ko: "웨이브", en: "Waves", ja: "ウェーブ" }) },
+  { id: "pony", name: say({ ko: "포니테일", en: "Ponytail", ja: "ポニーテール" }) },
 ];
 /** 렌즈 */
 export const LENSES: readonly { hex: string | null; name: string }[] = [
-  { hex: null, name: "렌즈 없음" },
-  { hex: "#8A5A33", name: "브라운 렌즈" },
-  { hex: "#2A1C18", name: "초코 렌즈" },
-  { hex: "#6F7479", name: "그레이 렌즈" },
-  { hex: "#6B6A3C", name: "올리브 렌즈" },
+  { hex: null, name: say({ ko: "렌즈 없음", en: "No lenses", ja: "カラコンなし" }) },
+  {
+    hex: "#8A5A33",
+    name: say({ ko: "브라운 렌즈", en: "Brown lenses", ja: "ブラウンのカラコン" }),
+  },
+  {
+    hex: "#2A1C18",
+    name: say({ ko: "초코 렌즈", en: "Chocolate lenses", ja: "チョコのカラコン" }),
+  },
+  { hex: "#6F7479", name: say({ ko: "그레이 렌즈", en: "Gray lenses", ja: "グレーのカラコン" }) },
+  {
+    hex: "#6B6A3C",
+    name: say({ ko: "올리브 렌즈", en: "Olive lenses", ja: "オリーブのカラコン" }),
+  },
 ];
 
 /** 그림이 있는 곳 */
@@ -156,8 +173,8 @@ export class Vanity {
     });
     this.row = row;
     for (const product of makeup.products) this.addSlot(row, product.id, product.name);
-    this.addSlot(row, "lens", "렌즈");
-    this.addSlot(row, "hair", "머리 모양");
+    this.addSlot(row, "lens", LENSES_TEXT);
+    this.addSlot(row, "hair", HAIRSTYLE_TEXT);
 
     const side = add(shelf, "div", {
       display: "grid",
@@ -181,7 +198,10 @@ export class Vanity {
       transition: "background .25s, color .25s, transform .25s",
     });
     this.shutter.type = "button";
-    this.shutter.setAttribute("aria-label", "사진 찍기");
+    this.shutter.setAttribute(
+      "aria-label",
+      say({ ko: "사진 찍기", en: "Take a photo", ja: "写真を撮る" }),
+    );
     this.shutter.innerHTML = icon("camera", 30);
     this.shutter.addEventListener("click", () => on.onShutter());
     this.tally = add(this.shutter, "span", {
@@ -209,11 +229,19 @@ export class Vanity {
       eyeIcon = icon("eye", 26),
       lipsIcon = icon("lips", 26),
       bareIcon = icon("bare", 26);
-    this.undoButton = this.addRound(left, "되돌리기", undoIcon);
+    this.undoButton = this.addRound(
+      left,
+      say({ ko: "되돌리기", en: "Undo", ja: "元に戻す" }),
+      undoIcon,
+    );
     this.undoButton.addEventListener("click", () => on.onUndo());
-    this.addTool(left, "smudge", "펴기", smudgeArt);
-    this.addTool(left, "erase", "지우기", eraseArt);
-    const size = this.addRound(left, "붓 크기", "");
+    this.addTool(left, "smudge", BLEND_TEXT, smudgeArt);
+    this.addTool(left, "erase", ERASE_TEXT, eraseArt);
+    const size = this.addRound(
+      left,
+      say({ ko: "붓 크기", en: "Brush size", ja: "ブラシの大きさ" }),
+      "",
+    );
     this.sizeDot = add(size, "span", {
       borderRadius: "50%",
       background: INK,
@@ -224,10 +252,33 @@ export class Vanity {
       this.show();
       on.onChange();
     });
-    this.addPreset(right, "full", "얼굴 전체", faceIcon);
-    this.addPreset(right, "eyeNext", "눈 가까이", eyeIcon);
-    this.addPreset(right, "lips", "입술 가까이", lipsIcon);
-    const peek = this.addRound(right, "민낯 보기(누르고 있는 동안)", bareIcon);
+    this.addPreset(
+      right,
+      "full",
+      say({ ko: "얼굴 전체", en: "Whole face", ja: "顔全体" }),
+      faceIcon,
+    );
+    this.addPreset(
+      right,
+      "eyeNext",
+      say({ ko: "눈 가까이", en: "Zoom to eyes", ja: "目元をアップ" }),
+      eyeIcon,
+    );
+    this.addPreset(
+      right,
+      "lips",
+      say({ ko: "입술 가까이", en: "Zoom to lips", ja: "口元をアップ" }),
+      lipsIcon,
+    );
+    const peek = this.addRound(
+      right,
+      say({
+        ko: "민낯 보기(누르고 있는 동안)",
+        en: "Hold to see bare face",
+        ja: "押している間すっぴん",
+      }),
+      bareIcon,
+    );
     const peekOn = (event: Event) => {
       event.preventDefault();
       on.onPeek(true);
@@ -534,7 +585,7 @@ export class Vanity {
       touchAction: "manipulation",
     });
     dish.type = "button";
-    dish.setAttribute("aria-label", "색 섞기");
+    dish.setAttribute("aria-label", MIX_COLORS_TEXT);
     flag(dish, "aria-pressed", this.isMixing);
     const plus = add(dish, "span", {
       position: "absolute",
@@ -579,7 +630,7 @@ export class Vanity {
       touchAction: "manipulation",
     });
     pan.type = "button";
-    const label = isWanted ? `${pigment.name}(주문받은 색)` : pigment.name;
+    const label = isWanted ? `★ ${pigment.name}` : pigment.name;
     pan.setAttribute("aria-label", label);
     flag(pan, "aria-pressed", isIn);
     if (isWanted) {

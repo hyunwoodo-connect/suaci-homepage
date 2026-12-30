@@ -1,3 +1,5 @@
+import { say } from "@/lib/game-words";
+
 // 차 좀 뺄게요의 숫자들. 판정(round)과 그리기가 같이 읽는다 — 길이는 m, 빠르기는 m/초, 시간은 ms
 
 /** 차의 종류: 경차 · 승용차 · 버스 */
@@ -33,7 +35,6 @@ export type Stop = "tall" | "low" | "none";
  * 빈 칸의 너그러움(칸의 가운데에서 이만큼 안에 차의 가운데가 서면 주차다 — 날이 갈수록 좁아진다)
  */
 export interface Day {
-  name: string;
   mark: string;
   pool: readonly Kind[];
   must: readonly Kind[];
@@ -56,17 +57,27 @@ const FLAT: Ground = { grip: 6, slope: 0 },
  * 화요일의 첫 차에는 낮아진 턱이 남아 "살살"을 한 번 보여 준다
  */
 export const DAYS: readonly Day[] = [
-  { name: "월요일", mark: "월", pool: ["mini"], must: [], count: 2, ground: FLAT, stops: ["tall", "tall"], runaways: 0, says: "끌어서 P 에 세워요", hint: 1, bay: 0.8 }, // prettier-ignore
-  { name: "화요일", mark: "화", pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: FLAT, stops: ["low"], runaways: 0, says: "턱이 낮아졌어요 — 칸 앞에서 살살 놓기", hint: 1, bay: 0.7 }, // prettier-ignore
-  { name: "수요일", mark: "수", pool: ["mini", "sedan"], must: [], count: 3, ground: HILL, stops: [], runaways: 0, says: "오르막! 칸에서 손 떼고 톡 — 고깔 괴기", hint: 0.8, bay: 0.72 }, // prettier-ignore
-  { name: "목요일", mark: "목", pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: WET, stops: [], runaways: 0, says: "빗길이라 놓으면 더 미끄러져요", hint: 0.8, bay: 0.72 }, // prettier-ignore
-  { name: "금요일", mark: "금", pool: ["sedan", "mini"], must: [], count: 3, ground: FLAT, stops: [], runaways: 2, says: "굴러오는 차는 마주 밀어요", hint: 0, bay: 0.7 }, // prettier-ignore
+  { mark: say({ ko: "월", en: "MON", ja: "月" }), pool: ["mini"], must: [], count: 2, ground: FLAT, stops: ["tall", "tall"], runaways: 0, says: say({ ko: "끌어서 P에 세워요", en: "Drag it onto P", ja: "ドラッグしてPに止める" }), hint: 1, bay: 0.8 }, // prettier-ignore
+  { mark: say({ ko: "화", en: "TUE", ja: "火" }), pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: FLAT, stops: ["low"], runaways: 0, says: say({ ko: "턱이 낮아요. 칸 앞에서 살살 놓기", en: "Low stop. Let go gently", ja: "車止めが低い。手前でそっと離す" }), hint: 1, bay: 0.7 }, // prettier-ignore
+  { mark: say({ ko: "수", en: "WED", ja: "水" }), pool: ["mini", "sedan"], must: [], count: 3, ground: HILL, stops: [], runaways: 0, says: say({ ko: "오르막! 칸에서 손을 떼고 톡 눌러 고깔 괴기", en: "Uphill! Let go in the bay, then tap to wedge it", ja: "上り坂！枠で離して、タップで車止め" }), hint: 0.8, bay: 0.72 }, // prettier-ignore
+  { mark: say({ ko: "목", en: "THU", ja: "木" }), pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: WET, stops: [], runaways: 0, says: say({ ko: "빗길! 놓으면 더 미끄러져요", en: "Wet road! Cars slide further", ja: "雨の道！離すともっと滑る" }), hint: 0.8, bay: 0.72 }, // prettier-ignore
+  { mark: say({ ko: "금", en: "FRI", ja: "金" }), pool: ["sedan", "mini"], must: [], count: 3, ground: FLAT, stops: [], runaways: 2, says: say({ ko: "굴러오는 차는 마주 밀어요", en: "Push back rolling cars", ja: "転がる車は押し返す" }), hint: 0, bay: 0.7 }, // prettier-ignore
 ];
 
 /** 바닥이 건네는 한 줄: 오르막과 빗길은 수·목 사이에서 자리를 바꾸니, 그날의 바닥을 보고 고른다 */
 export function saysOf(day: Day, ground: Ground): string {
-  if (ground.slope > 0) return "오르막! 칸에서 손 떼고 톡 — 고깔 괴기";
-  if (ground.grip < FLAT.grip) return "빗길이라 놓으면 더 미끄러져요";
+  if (ground.slope > 0)
+    return say({
+      ko: "오르막! 칸에서 손을 떼고 톡 눌러 고깔 괴기",
+      en: "Uphill! Let go in the bay, then tap to wedge it",
+      ja: "上り坂！枠で離して、タップで車止め",
+    });
+  if (ground.grip < FLAT.grip)
+    return say({
+      ko: "빗길! 놓으면 더 미끄러져요",
+      en: "Wet road! Cars slide further",
+      ja: "雨の道！離すともっと滑る",
+    });
   return day.says;
 }
 

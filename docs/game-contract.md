@@ -33,11 +33,11 @@ API 와 관리 툴의 코드는 고치지 않는다.
 5. **나가기를 누르면** `host.onLeave()`. 어디로 갈지는 틀이 정한다.
 6. 돌려주는 것: `playAgain()`(목표를 처음으로), `keepPlaying()`(박스를 닫고 계속), `stop()`(만든 것·리스너·DOM 을 모두 치운다).
 
-**그 판의 한 줄.** 깬 순간 `note` 를 같이 실으면(`host.onClear({ seconds, note: "박음 5번 · 양말 2짝" })`) 틀이 마지막 화면(다시 하기가 있는 곳)의 기록 아래에 그대로 적는다. 그 판에서 잃은 것·아쉬운 것을 짧게 — 게임이 자기 끝 장면에서 보여 준 줄과 같은 말이면 된다.
+**그 판의 한 줄.** 깬 순간 `note` 를 같이 실으면(`host.onClear({ seconds, note: tallyLine({ misses: 5 }) })`) 틀이 마지막 화면(다시 하기가 있는 곳)의 기록 아래에 그대로 적는다. 그 판에서 잃은 것·아쉬운 것을 짧게 — 게임이 자기 끝 장면에서 보여 준 줄과 같은 말이면 된다.
 
 **최고 기록은 틀이 든다.** 게임은 `suaci.<id>.best` 같은 칸을 만들지 않는다. 이 놀거리에서 가장 빨랐던 초는 `host.best()`(깬 적이 없으면 `undefined`)로 읽는다 — `onClear` 가 이번 기록을 적으므로 **`onClear` 를 부르기 전에** 읽어 둔다. "깬 적 있는 사람"을 가릴 때도 `host.best() !== undefined`.
 
-**끝 화면의 자리**(`frame.showEnding(note, title, fromY, extra)`): `note` = 게임의 재치 한 줄, `title` = 걸린 시간 `recordText(seconds)`(가장 크게), `extra` = 내 최고와 견준 줄 `recordLine(seconds, before) ?? ""`(둘 다 `lib/game-labels` — 처음이면 줄 없음, 더 빨랐으면 "내 최고 기록! 2.2초 줄였어요", 아니면 "내 최고 49.4초까지 2.6초"). 게임마다 "신기록!" 같은 자기 말을 만들지 않는다.
+**끝 화면의 자리**(`frame.showEnding(note, title, fromY, extra)`): `note` = 그 판의 숫자 `tallyLine({ misses, combo })`(`lib/game-words` — "MISS 3 · COMBO ×5", 없으면 "PERFECT!"나 "CLEAR!"), `title` = 걸린 시간 `recordText(seconds)`(가장 크게), `extra` = 내 최고와 견준 줄 `recordLine(seconds, before) ?? ""`(둘 다 `lib/game-labels` — 처음이면 줄 없음, 더 빨랐으면 "내 최고 기록! 2.2초 줄였어요", 아니면 "내 최고 49.4초까지 2.6초"). 게임마다 "신기록!" 같은 자기 말을 만들지 않는다.
 
 **점수로 겨루는 게임**은 깬 순간 점수를 같이 싣는다: `host.onClear({ seconds, score })`(`score` 는 0 이상의 정수, `seconds` 도 늘 같이 — 서버가 판의 시간을 대어 본다). 그러면 틀의 끝 화면이 초 대신 점수로 내 최고와 견주고("150점 올렸어요"), 이 기기의 최고 점수는 `host.bestScore()` 로 읽는다. 주간 랭킹에 점수로 오르려면 어드민의 놀거리 `게임 규칙`에서 줄 세우기를 `score` 로, 받는 가장 큰 점수(`scoreMax`)를 정한다 — API 코드는 고치지 않는다.
 
@@ -61,6 +61,8 @@ API 와 관리 툴의 코드는 고치지 않는다.
 - 틀 전체 `components/game/GameShell`, 입구 `components/game/GameEntrance`(열리기 전·끝난 뒤의 문구).
 
 ## 색과 글
+
+**화면에 나가는 말은 모두 세 언어다**(`lib/game-words` 의 `say({ ko, en, ja })`, `goal.ts` 는 `Words`). 3D 물건에 찍힌 글씨와 읽어 주는 이름(`aria-label`)도 같다. 판정은 게임에서 두루 쓰는 말만 쓴다(PERFECT · MISS · COMBO ×3 · CLOSE!). 문장은 두 자리에만 둔다: 인물의 말풍선(짧은 말 한마디)과 하는 법 한 줄. 재치 있는 한 줄 평, 해설, 농담은 쓰지 않는다(오너 2026-12-30 — "AI 같은 텍스트").
 
 사이트의 두 색만 쓴다: 바탕 라임 `#CAF15E`, 글씨 짙은 초록 `#08341E`(패키지 인쇄 키컬러). 게임 세계(3D) 안은 게임의 것이지만, 그 위에 얹는 글자·단추·판은 두 색으로 그린다. 틀의 글자는 `lib/game-labels.ts`.
 

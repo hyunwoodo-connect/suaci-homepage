@@ -43,7 +43,12 @@ const BALL_BIG = 2.1;
 const BALL_OUT = 0.3;
 /** 박을 때·양말·공의 한 글자 */
 export type WordKey = "bonk" | "sock" | "bump" | "nap";
-const WORDS: Readonly<Record<WordKey, string>> = { bonk: "쿵", sock: "켁", bump: "통", nap: "z" };
+const WORDS: Readonly<Record<WordKey, string>> = {
+  bonk: "BONK",
+  sock: "OOPS",
+  bump: "BOING",
+  nap: "z",
+};
 
 /** 이번 프레임에 바닥에 놓인 것 */
 export interface BitsFrame {

@@ -383,10 +383,7 @@ describe("물풍선 화면 숨기기·치우기", () => {
     const w = playing();
     const during = w.hud.hint.textContent;
     for (let i = 0; i < 60; i++) w.frame();
-    expect([during, w.hud.hint.textContent]).toEqual([
-      "정처 없이 떠다녀요",
-      "끌어서 날아가 물풍선 3개를 먹어요",
-    ]);
+    expect([during, w.hud.hint.textContent]).toEqual(["", "끌어서 날아다니며 물풍선 모으기"]);
   });
 
   it("dispose → 장면과 화면에서 사라진다", () => {

@@ -213,7 +213,7 @@ export class Pads implements Thing, Tappable, Echoing {
 
   // 밟았다: 통통 구름은 높이, 징검 구름은 낮게 다음 칸 쪽으로
   private bounce(pd: Pad) {
-    const { player, hud } = this.s;
+    const { player } = this.s;
     pd.cool = 1.2;
     pd.sq = 1;
     if (pd.hop) {
@@ -222,11 +222,8 @@ export class Pads implements Thing, Tappable, Echoing {
       tmp.copy(pd.dir!).multiplyScalar(sg);
       player.turnTo(tmp, 0.7);
       player.boostAtLeast(0.7);
-      const lastI = pd.hop.n - 1;
-      if (pd.i === 0 || pd.i === lastI) hud.say("징검 구름은 통통 밟고 건너요");
     } else {
       player.hop(11.5);
-      hud.say("통통 구름을 밟으면 높이 튀어요");
     }
   }
 }

@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { say } from "@/lib/game-words";
+
 import type { Frame, Thing } from "../core/frame";
 import { ease } from "../core/frame";
 import type { Tappable } from "../core/tap";
@@ -11,6 +13,13 @@ import { GREY_TOY, S, WHITE } from "../settings";
 import { clamp, from, heading, UP } from "../world/sphere";
 import { placeBar } from "./bars";
 import { claimSpots, cloudPadGeometry, isTouching } from "./shared";
+
+// 화면에 나가는 말
+const LET_GO_TO_FLY_TEXT = say({
+  ko: "손을 떼면 날아가요",
+  en: "Let go to fly",
+  ja: "指を離すと飛ぶ",
+});
 
 // 그네 구름 — 매달려 흔들리다 손을 떼는 순간 날아간다. 기둥 둘과 가로대 대신 둥근 아치 하나, 구름 방석에 두 줄
 
@@ -146,7 +155,7 @@ export class Swings implements Thing, Holder, Tappable {
         if (player.grab(this)) {
           const dir = player.vel.dot(sw.d) >= 0 ? 1 : -1;
           this.ride = { sw, t: 0, dir, touched: false, kick: false };
-          hud.say("그네 구름이에요. 손을 떼면 날아가요");
+          hud.say(LET_GO_TO_FLY_TEXT);
         }
       }
       const fadedLit = sw.lit - dt * 0.8;

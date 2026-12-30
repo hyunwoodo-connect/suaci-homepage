@@ -6,6 +6,7 @@ import { recordSeconds } from "@/lib/game-kit/frame";
 import { isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 import { recordLine, recordText } from "@/lib/game-labels";
+import { tallyLine } from "@/lib/game-words";
 
 import type { PropKey } from "./assets";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
@@ -52,12 +53,9 @@ import {
   STAGE_WORDS,
   SWAT_WORD,
   TIP_WORD,
-  cutWord,
-  cutsNote,
-  farewell,
+  CUT_WORD,
   namedWord,
-  roundNote,
-  slipWord,
+  SLIP_WORD,
 } from "./words";
 
 // 게임의 진행: 받기 → 첫 별을 누른다(시계 시작) → 손을 떼지 않고 별을 이어 별자리 여덟을 그린다 → 눕는다.
@@ -411,7 +409,7 @@ export class Game {
       heavens.frown(event.star);
       hero?.startle();
       this.stage.bump(0.7);
-      const word = slipWord(Math.random);
+      const word = SLIP_WORD;
       hud.say(word);
       hud.setGauge(0, GAUGE_FULL);
       sounds.play("slip");
@@ -424,7 +422,7 @@ export class Game {
       this.pointer = null;
       heavens.wince();
       const at = toScreen(fit, event.at),
-        eased = event.isEased ? EASE_WORD : cutWord(event.by),
+        eased = event.isEased ? EASE_WORD : CUT_WORD,
         word = event.isFree ? FIRST_CUT_WORD : eased;
       heavens.flash(at);
       hero?.reel();
@@ -524,22 +522,17 @@ export class Game {
     const wonFor = this.wonFor ?? 0;
     if (!this.isVerdictShown && wonFor > VERDICT_AFTER && wonFor < ENDING_AFTER) {
       this.isVerdictShown = true;
-      const { seconds } = this.record,
-        { slips, cuts } = this.round,
-        line = farewell(seconds, slips),
-        record = `${recordText(seconds)} · ${cutsNote(cuts)}`;
+      const line = "CLEAR!",
+        record = recordText(this.record.seconds);
       this.hud.quiet();
       this.hud.showVerdict(line, record);
     }
     if (!this.isEndingShown && wonFor > ENDING_AFTER) {
       this.isEndingShown = true;
       const { seconds, before } = this.record;
-      const { slips, cutsBy, sparks } = this.round,
-        note = farewell(seconds, slips),
+      const note = tallyLine({ misses: this.round.cuts }),
         title = recordText(seconds),
-        // 그 판의 한 줄(무엇에 몇 번 끊겼나)을 내 최고와 견준 줄 옆에 싣는다
-        lines = [recordLine(seconds, before), roundNote(cutsBy, sparks)],
-        extra = lines.filter(Boolean).join(" · ");
+        extra = recordLine(seconds, before) ?? "";
       this.hud.quiet();
       this.hud.frame.showEnding(note, title, ENDING_FROM, extra);
     }

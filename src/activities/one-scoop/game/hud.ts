@@ -3,6 +3,7 @@ import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordText } from "@/lib/game-labels";
+import { say } from "@/lib/game-words";
 
 // 한 스쿱 더의 화면 표시: 공용 틀(GameFrame)에 쌓은 수와, 얹힌 순간 튀어나오는 짧은 말, 처음 몇 스쿱의 그림 안내
 // (떨어질 자리의 점선·고리와 톡 누르는 손가락), 끝 화면의 기록을 더한다
@@ -48,7 +49,12 @@ export class Hud {
   private isGuideShown = false;
 
   constructor(parent: HTMLElement, goal: number, isMuted: boolean, on: FrameHandlers) {
-    this.frame = new GameFrame(parent, "가운데 왔을 때 톡", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({ ko: "가운데 왔을 때 톡", en: "Tap when it lines up", ja: "真ん中に来たらタップ" }),
+      isMuted,
+      on,
+    );
     const row = document.createElement("div");
     style(row, { display: "flex", alignItems: "center", gap: "5px", fontWeight: "700" });
     row.setAttribute("role", "status");

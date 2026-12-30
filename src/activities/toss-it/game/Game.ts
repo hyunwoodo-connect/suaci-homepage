@@ -6,6 +6,7 @@ import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { tallyLine } from "@/lib/game-words";
 
 import { TOSS_IT_GOAL } from "../goal";
 import { AimLine } from "./aim";
@@ -23,7 +24,6 @@ import { Guide } from "./guide";
 import { Hero } from "./hero";
 import type { HeroAct } from "./hero";
 import { Hud } from "./hud";
-import { recapLine } from "./note";
 import { CONFETTI, PAPER } from "./palette";
 import { Papers } from "./paper";
 import { Room, STACK_TOP } from "./room";
@@ -322,7 +322,7 @@ export class Game {
     if (!this.isEndingShown && wonFor > ENDING_AFTER) {
       this.isEndingShown = true;
       const { seconds, before } = this.record;
-      const note = `반려를 반려 · ${recapLine(this.round)}`,
+      const note = tallyLine({ misses: this.round.misses, combo: this.round.bestCombo }),
         title = recordText(seconds),
         extra = recordLine(seconds, before) ?? "";
       this.hud.frame.showEnding(note, title, 42, extra);

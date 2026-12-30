@@ -6,6 +6,7 @@ import { Sounds } from "@/lib/game-kit/sound";
 import { recordLine, recordText } from "@/lib/game-labels";
 import { recordSeconds } from "@/lib/game-kit/frame";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { tallyLine } from "@/lib/game-words";
 
 import { POP_POP_GOAL } from "../goal";
 import type { SoundKey } from "./assets";
@@ -18,7 +19,6 @@ import { Hero } from "./hero";
 import { Hud } from "./hud";
 import { DOME_HEIGHT, DOME_RADIUS, layOn } from "./layout";
 import { unit } from "./maths";
-import { farewell } from "./note";
 import { Room } from "./room";
 import type { Round, RoundEvent } from "./round";
 import { HOLD, keepGoing, lift, startRound, step, touch, TURN } from "./round";
@@ -324,13 +324,13 @@ export class Game {
     if (event.type === "spring") event.ids.forEach((id) => sheet.spring(id));
     if (event.type === "pop") this.popped(event);
     if (event.type === "stuck") this.stuck(event.tape);
-    if (event.type === "restick") this.floatOn("챱", round.tapes[event.tape].tab);
+    if (event.type === "restick") this.floatOn("!", round.tapes[event.tape].tab);
     if (event.type === "ripped") {
       sheet.ripTape(event.tape);
       this.ring("rip", 0.1);
       this.guide.learn("tape");
       this.hero?.bounce(1.6);
-      hud.shout("찌익!");
+      hud.shout("NICE!");
       buzz(14);
     }
     if (event.type === "scold") this.scolded(event.lost);
@@ -377,11 +377,11 @@ export class Game {
       this.shake(0.55);
       if (!REDUCED_MOTION) stage.zoom(1);
       const where = stage.project(at);
-      hud.float("뻥!", where);
+      hud.float("POP!", where);
     }
     if (event.isBonus) return;
     hud.setCount(round.count, true);
-    if (event.chain % CHEER_EVERY === 0) hud.shout(`뽁 ×${event.chain}`);
+    if (event.chain % CHEER_EVERY === 0) hud.shout(`POP ×${event.chain}`);
   }
 
   private scolded(lost: readonly number[]) {
@@ -391,7 +391,7 @@ export class Game {
     this.hero?.startle();
     this.shake(0.7);
     buzz(40);
-    hud.shout("앗, 미안", 900);
+    hud.shout("SHH!", 900);
     if (lost.length === 0) return;
     lost.forEach((id) => sheet.spring(id));
     sounds.play("puff", 1);
@@ -435,14 +435,14 @@ export class Game {
     this.sounds.play("win");
     this.spot.set(0, 0.2, 0);
     this.fx.shower(this.spot, 0.9);
-    this.hud.shout("다 터졌다!", 1600);
+    this.hud.shout("CLEAR!", 1600);
     this.wonFor = 0;
   }
 
   private end(seconds: number) {
     if (!this.isEndingShown && seconds > ENDING_AFTER) {
       this.isEndingShown = true;
-      const note = farewell(this.recap),
+      const note = tallyLine({ misses: this.recap.scolds }),
         title = recordText(this.recap.seconds),
         extra = recordLine(this.recap.seconds, this.bestBefore) ?? "";
       this.hud.frame.showEnding(note, title, 30, extra);

@@ -1,10 +1,15 @@
 import * as THREE from "three";
 
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
 import { swing } from "./curve";
 import { paintTexture } from "./texture";
 import { WALL_Z } from "./spots";
+
+// 화면에 나가는 말
+const SAT_TEXT = say({ ko: "토", en: "SAT", ja: "土" }),
+  SUN_TEXT = say({ ko: "일", en: "SUN", ja: "日" });
 
 // 벽의 일력. 놀이 내내 어제 장(토)이 그대로 걸려 있다 — 아무도 안 뜯었다. 다 끄고 나면 그 장이 떨어지고 오늘이 나온다: 일
 
@@ -27,9 +32,9 @@ export class Calendar {
   constructor() {
     this.root.position.copy(CALENDAR_AT);
     this.root.rotation.z = 0.02;
-    const today = createPage("일", "27", "#e8432f");
+    const today = createPage(SUN_TEXT, "27", "#e8432f");
     today.receiveShadow = true;
-    this.sheet = createPage("토", "26", "#3a3357");
+    this.sheet = createPage(SAT_TEXT, "26", "#3a3357");
     this.sheet.position.z = 0.02;
     this.rest = Float32Array.from(this.sheet.geometry.attributes.position.array);
     const boardWidth = WIDTH + 0.05,

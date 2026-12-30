@@ -106,7 +106,7 @@ export class Bubbles implements Thing {
 
   /** 닿으면 뽁 터지며 튀어 오르고, 터진 방울은 한참 뒤 다시 생긴다 */
   update(f: Frame) {
-    const { player, fx, hud } = this.s,
+    const { player, fx } = this.s,
       p = player.p,
       P = player.P,
       dt = f.dt,
@@ -157,7 +157,6 @@ export class Bubbles implements Thing {
         }
         pI.copy(b.v).multiplyScalar(radius);
         fx.burst(pI, 5, 5);
-        hud.sayOnce("bubble", "비눗방울을 먹으면 빨라져요. 이어 터뜨리면 더 높이 튀어요");
       }
       // 터진 방울은 다시 생길 때까지 거의 0 크기로 숨기고, 있는 방울은 살짝 일렁인다
       const wobblePhase = time * 2.3 + b.ph,

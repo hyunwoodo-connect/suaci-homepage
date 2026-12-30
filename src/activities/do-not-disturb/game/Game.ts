@@ -6,6 +6,7 @@ import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say, tallyLine } from "@/lib/game-words";
 
 import { DO_NOT_DISTURB_GOAL } from "../goal";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
@@ -17,7 +18,6 @@ import type { HeroAct } from "./hero";
 import { Hud } from "./hud";
 import type { KeySlash } from "./input";
 import { Input } from "./input";
-import { eveningNote } from "./note";
 import { BLADE_EDGE, HALO } from "./palette";
 import { Reactions } from "./react";
 import { Room } from "./room";
@@ -34,6 +34,13 @@ import {
 import { firstPlay, roundSeed, seeded } from "./seeded";
 import { Shapes } from "./shapes";
 import { PLANE_Z, Stage } from "./stage";
+
+// 화면에 나가는 말
+const SWIPE_TO_SILENCE_TEXT = say({
+  ko: "쓱 그어서 꺼요",
+  en: "Swipe to silence",
+  ja: "スワイプで消す",
+});
 
 // 게임의 진행: 받기 → 첫 손길(시계 시작) → 폰에서 튀어 오르는 알림을 그어 끈다 → 목표만큼 끄면 '방해 금지'가 켜지고 끝 화면.
 // 판정은 round, 그리기는 room·flock·hero·blade·fx·stage, 글자는 hud, 눈과 귀의 반응은 react 가 한다
@@ -239,7 +246,7 @@ export class Game {
     this.room.reset();
     this.reactions?.reset();
     this.hero?.reset();
-    this.hud.setTip("쓱 그어서 꺼요");
+    this.hud.setTip(SWIPE_TO_SILENCE_TEXT);
     this.hud.setCount(0, this.isGoalOn);
   }
 
@@ -319,7 +326,13 @@ export class Game {
     if (event.type === "oops") this.blade.setDull(true);
     if (event.type === "spawn" && event.item.isNice && this.niceTipUntil === null) {
       this.niceTipUntil = this.round.time + NICE_TIP_SECONDS;
-      this.hud.setTip("반가운 건 그냥 둬요");
+      this.hud.setTip(
+        say({
+          ko: "반가운 알림은 그냥 두세요",
+          en: "Leave the good ones",
+          ja: "うれしい通知は残して",
+        }),
+      );
     }
   }
 
@@ -340,8 +353,8 @@ export class Game {
     this.sounds.play("win");
     this.hero?.toss();
     if (!REDUCED_MOTION) this.stage.zoom(1);
-    const { oops, missed, bestCombo } = this.round;
-    const note = eveningNote({ seconds, oops, missed, bestCombo });
+    const { oops, bestCombo } = this.round;
+    const note = tallyLine({ misses: oops, combo: bestCombo });
     this.hud.switchOn(() => {
       this.go("ending");
       this.ending = { note, title: recordText(seconds), extra: recordLine(seconds, before) ?? "" };

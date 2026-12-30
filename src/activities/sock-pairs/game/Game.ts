@@ -5,6 +5,7 @@ import { recordLine, recordText } from "@/lib/game-labels";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
+import { tallyLine } from "@/lib/game-words";
 
 import type { Props } from "./assets";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
@@ -12,21 +13,17 @@ import { Bootie } from "./bootie";
 import { Cat } from "./cat";
 import {
   CAUGHT_WORD,
-  CHASE_WORDS,
-  ENDING_NOTE,
-  FOOT_WORD,
+  CHASE_WORD,
   EARLY_WORD,
-  FOUND_WORDS,
+  FOOT_WORD,
+  FOUND_WORD,
   HOLD_WORD,
+  JUNK_WORD,
   LATE_WORD,
-  JUNK_WORDS,
   LOST_WORD,
-  NIGHT_WORD,
   OFF_WORD,
   OPENING_WORD,
-  SLIP_WORDS,
-  SWIPE_WORD,
-  tallyLine,
+  SLIP_WORD,
 } from "./copy";
 import type { BodyBoxes, Probe } from "./debug";
 import { devSeed, exposeProbe } from "./debug";
@@ -550,8 +547,7 @@ export class Game {
     this.sounds.play("miss");
     this.sounds.play("plop", 1.1);
     this.stage.bump(0.55);
-    const turn = this.slips % SLIP_WORDS.length;
-    this.hud.say(SLIP_WORDS[turn], 0.9);
+    this.hud.say(SLIP_WORD, 0.9);
     this.slips += 1;
     this.streak = 0;
     if (this.isBitten) this.cat?.hopTo(CAT_SEAT, 0.3, CAT_GLARE);
@@ -666,8 +662,7 @@ export class Game {
       this.wad.material = pattern;
       this.isBitten = true;
       this.cat.hopTo(CAT_SEAT, 0.3, CAT_GLARE);
-      const turn = this.chases % CHASE_WORDS.length;
-      this.hud.say(CHASE_WORDS[turn], 1.5);
+      this.hud.say(CHASE_WORD, 1.5);
       this.chases += 1;
       this.sounds.play("mew", 1.2);
     }
@@ -731,8 +726,7 @@ export class Game {
 
   // 뽑은 곳에 맞는 한마디(짧게)
   private say(place: Place, wasBitten: boolean) {
-    const turn = this.finds % FOUND_WORDS.length;
-    let word: string = FOUND_WORDS[turn];
+    let word: string = FOUND_WORD;
     if (place === "foot") word = OFF_WORD;
     if (wasBitten) word = CAUGHT_WORD;
     this.hud.say(word, 1);
@@ -751,8 +745,7 @@ export class Game {
     this.pulled.visible = true;
     hero.frown(0.45);
     this.nooks.fling(nook);
-    const turn = this.fumbles % JUNK_WORDS.length;
-    this.hud.say(JUNK_WORDS[turn], 1.2);
+    this.hud.say(JUNK_WORD, 1.2);
     this.fumbles += 1;
     this.sounds.play("miss");
     this.stage.bump(0.35);
@@ -777,7 +770,7 @@ export class Game {
       cat.setMood(0);
       cat.hopTo(CHEST_FOOT, leap, Math.PI);
       cat.then(() => cat.swat());
-      this.hud.say(SWIPE_WORD, 1.4);
+      this.hud.say(CHASE_WORD, 1.4);
       this.hero?.gasp(1);
       this.sounds.play("mew");
     });
@@ -804,9 +797,7 @@ export class Game {
     const isNight = this.isNight || (this.isGoalOn && this.round.count >= NIGHT_FROM);
     if (isNight && !this.isNight) {
       this.sounds.play("pat", 0.8);
-      this.hud.frame.after(NIGHT_WORD_MS, () => {
-        if (this.isNight) this.hud.say(NIGHT_WORD, 1.3);
-      });
+      this.hud.frame.after(NIGHT_WORD_MS, () => {});
     }
     this.isNight = isNight;
     this.stage.setNight(isNight);
@@ -833,7 +824,7 @@ export class Game {
       // 최고 기록은 onClear 가 이번 기록을 적기 전에 읽어 둔다
       before = this.host.best();
     this.hud.frame.setClock(seconds);
-    const tally = tallyLine(round.slipCount, round.swipeCount);
+    const tally = tallyLine({ misses: round.slipCount });
     this.host.onClear({ seconds, note: tally });
     const title = recordText(seconds),
       extra = recordLine(seconds, before) ?? "";
@@ -868,15 +859,7 @@ export class Game {
     if (!result || this.isEndingShown) return;
     this.isEndingShown = true;
     const { frame } = this.hud;
-    frame.showEnding(ENDING_NOTE, result.title, 30, result.extra);
-    // 다음 판에 줄일 것: 놓침와 고양이에게 뺏긴 켤레
-    const tally = document.createElement("div");
-    tally.textContent = result.tally;
-    tally.style.marginTop = "12px";
-    tally.style.fontSize = "16px";
-    tally.style.fontWeight = "600";
-    tally.style.fontVariantNumeric = "tabular-nums";
-    frame.ending.append(tally);
+    frame.showEnding(result.tally, result.title, 30, result.extra);
     this.hud.frame.after(finishAfter, () => this.host.onFinished());
   }
 

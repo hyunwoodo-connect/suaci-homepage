@@ -40,8 +40,8 @@ const LOCK_MS = 2500;
 /** 연출을 다 보여 주고 단추를 열기까지(ms) */
 const AFTER_SHOW_MS = 250;
 /** 사진 귀퉁이의 딱지 */
-const BARE_TAG = "민낯",
-  MADE_TAG = "풀메";
+const BARE_TAG = "BEFORE",
+  MADE_TAG = "AFTER";
 /** 점수 도장이 찍히는 데 드는 시간(ms) */
 const STAMP_MS = 380;
 /** 민낯을 보여 주다 화장한 얼굴로 넘어가기까지, 그리고 넘어가는 데 드는 시간(ms) */
@@ -101,7 +101,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     fontVariantNumeric: "tabular-nums",
     color: INK,
   });
-  stamp.textContent = `${spec.score}점`;
+  stamp.textContent = String(spec.score);
   const tag = add(print, "span", {
     position: "absolute",
     top: "18px",
@@ -159,12 +159,12 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
       lineHeight: "1.2",
     });
     mark.innerHTML = `<img src="${ART}/item/${step.product}.webp" width="26" height="26" alt="" draggable="false">${step.score}`;
-    mark.setAttribute("aria-label", `${step.product} ${step.score}점`);
+    mark.setAttribute("aria-label", `${step.product} ${step.score}`);
   }
   // 가장 낮은 칸이 왜 낮은지 한마디(다 잘했으면 칭찬), 제시간에 끝낸 몫, 지난 최고와 견준 말
   const weak = spec.steps.find((step) => step.score === lowest),
     reason = weak ? weak.why : "",
-    onTime = spec.bonus > 0 ? ` · +${spec.bonus} 남긴 시간` : "",
+    onTime = spec.bonus > 0 ? ` · TIME BONUS +${spec.bonus}` : "",
     record = recordNote(spec.score, spec.best);
   // 지난 나와의 승부는 작은 글에 묻지 않고 따로 크게 보인다
   if (record) {
@@ -196,7 +196,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
       textAlign: "center",
       wordBreak: "keep-all",
     });
-    teaser.textContent = `다음 손님: “${spec.next}”`;
+    teaser.textContent = `NEXT · “${spec.next}”`;
   }
   // 엄지 자리에 단추 둘: 다시 하기와 선물(또는 계속 꾸미기)
   const buttons = add(side, "div", { display: "flex", justifyContent: "center", gap: "8px" });
@@ -221,7 +221,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
       background: INK,
       color: LIME,
     });
-  again.textContent = "다시 화장하기";
+  again.textContent = "RETRY";
   if (!spec.canRetry) again.style.display = "none";
   next.textContent = spec.action;
   // 누름이 켜진 단추 위에서 새로 시작돼야 먹는다 — 단추가 켜지기 전부터 누르고 있던 손은 그대로 넘어가지 않는다.
@@ -309,7 +309,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
 function recordNote(score: number, best: number | undefined): string {
   if (best === undefined) return "";
   const gap = score - best;
-  if (gap > 0) return `BEST ${best}점 (+${gap}점)`;
-  if (gap === 0) return "BEST 타이 기록";
-  return `BEST ${best}점 (${gap}점)`;
+  if (gap > 0) return `NEW RECORD! +${gap}`;
+  if (gap === 0) return `BEST ${best}`;
+  return `BEST ${best} (${gap})`;
 }

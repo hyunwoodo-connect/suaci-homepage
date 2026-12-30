@@ -1,3 +1,5 @@
+import { gameTitle } from "@/lib/game-titles";
+import { pageLocale } from "@/lib/game-words";
 import { readClear } from "@/lib/play-record";
 import type { EventSummary } from "@/types";
 
@@ -20,7 +22,10 @@ export function pickNextGame(events: readonly EventSummary[], slug: string): Nex
     earlier = at > 0 ? live.slice(0, at) : [];
   const after = [...later, ...earlier];
   const next = after.find((e) => readClear(e.eventId) === null) ?? after[0];
-  return next ? { slug: next.slug, title: next.card.title } : null;
+  if (!next) return null;
+  const locale = pageLocale(),
+    title = gameTitle(next.activityId, next.card.title, locale);
+  return { slug: next.slug, title };
 }
 
 /**

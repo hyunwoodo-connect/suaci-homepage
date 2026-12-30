@@ -111,7 +111,7 @@ export class Chimes implements Thing, Tappable {
 
   /** 종이 차례로 울리고, 닿으면 울리며 둘레 꽃이 핀다. 그 차례에 기둥·구름·고리도 칙 소리에 반응한다 */
   update(f: Frame) {
-    const { player, mats, fx, hud, terrain } = this.s,
+    const { player, mats, fx, terrain } = this.s,
       dt = f.dt,
       time = f.time;
     for (const c of this.list) {
@@ -119,7 +119,6 @@ export class Chimes implements Thing, Tappable {
         c.ringAt = -1;
         c.lit = 1;
         this.s.events.emit("chimeRung", {});
-        hud.sayOnce("chime", "칙 하면 둘레 종이 차례로 울려요");
       }
       if (!player.held) player.block(c.v, 2.6, 8);
       const touched =
@@ -136,7 +135,6 @@ export class Chimes implements Thing, Tappable {
         for (const o of this.list)
           if (o.dist === c.dist && o.bear === c.bear && o.lit < 0.2)
             o.ringAt = time + 0.01 + o.v.angleTo(c.v) * S.R * 0.045;
-        hud.sayOnce("chime", "종은 닿아도, 칙 해도 울려요");
       }
       const dimmed = c.lit - dt * 0.7;
       c.lit = Math.max(0, dimmed);

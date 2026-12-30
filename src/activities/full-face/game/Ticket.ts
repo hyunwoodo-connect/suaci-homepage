@@ -32,7 +32,7 @@ const CENTER = CHIP / 2,
   BOTTOM = CENTER + RING;
 /** 칸 아래 딱지: 별, 또는 다시 바르라는 말 */
 const STAR = "★",
-  REDO_TEXT = "다시";
+  REDO_TEXT = "REDO";
 const CREAM = "#FFF7EA",
   ALERT = "#A51D12";
 
@@ -217,7 +217,7 @@ export class Ticket {
       whiteSpace: "nowrap",
       pointerEvents: "none",
     });
-    badge.textContent = "새로";
+    badge.textContent = "NEW";
     chip.badge = badge;
     if (REDUCED_MOTION) return;
     const frames = [{ scale: "1" }, { scale: "1.25" }, { scale: "1" }];
@@ -227,7 +227,7 @@ export class Ticket {
 
   /** 남은 초를 적는다. 마감 직전(isTight)이면 띠가 붉어지고 숫자가 튄다 */
   setSeconds(seconds: number, isTight: boolean) {
-    const text = isTight ? `${seconds}초!` : `${seconds}초, 남기면 +10`;
+    const text = isTight ? `${seconds}!` : `${seconds} · BONUS +10`;
     this.rushFill.style.background = isTight ? ALERT : INK;
     this.bonus.style.color = isTight ? ALERT : INK;
     if (this.bonus.textContent === text) return;
@@ -290,7 +290,7 @@ export class Ticket {
       });
       el.type = "button";
       el.setAttribute("role", "checkbox");
-      el.setAttribute("aria-label", `바를 것 ${product}`);
+      el.setAttribute("aria-label", product);
       const arc = (sweep: 0 | 1) =>
         `<path d="M${CENTER} ${TOP} A${RING} ${RING} 0 0 ${sweep} ${CENTER} ${BOTTOM}" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 99"/>`;
       const dot = tone

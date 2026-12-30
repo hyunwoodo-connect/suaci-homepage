@@ -2,6 +2,7 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
 // 뽁뽁이의 화면 표시: 공용 틀(GameFrame)에 터뜨린 수와 판의 진행(점), 아바타의 한마디, 떠오르는 짧은 글,
 // 조작을 보여 주는 손, 자는 고양이의 z 를 더한다
@@ -43,7 +44,12 @@ export class Hud {
     isMuted: boolean,
     on: FrameHandlers,
   ) {
-    this.frame = new GameFrame(parent, "쓱 문지르면 뽁", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({ ko: "쓱 문질러 터뜨려요", en: "Rub to pop", ja: "こすってプチプチ" }),
+      isMuted,
+      on,
+    );
     // 안내는 판 밑의 빈 자리로 내린다 — 방울을 가리지 않게
     this.frame.tip.style.bottom = "calc(14px + env(safe-area-inset-bottom))";
     const row = document.createElement("div");

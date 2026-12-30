@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { say } from "@/lib/game-words";
+
 import type { Frame, Thing } from "../core/frame";
 import { ease } from "../core/frame";
 import type { Random } from "../core/random";
@@ -8,6 +10,13 @@ import type { Holder } from "../player/player";
 import type { Services } from "../services";
 import { S } from "../settings";
 import { fromInto } from "../world/sphere";
+
+// 화면에 나가는 말
+const DRAG_TO_HOP_OFF_TEXT = say({
+  ko: "끌면 내려요",
+  en: "Drag to hop off",
+  ja: "ドラッグで降りる",
+});
 
 // 혜성 — 하늘을 빠르게 가로지른다. 높이 떠 있을 때 닿으면 올라타 멀리 날아간다
 
@@ -89,7 +98,7 @@ export class Comet implements Thing, Holder {
     ) {
       this.on = true;
       this.t = 0;
-      hud.say("혜성에 탔어요. 끌면 뛰어내려요");
+      hud.say(DRAG_TO_HOP_OFF_TEXT);
     }
     const body = player.bodyFor(this);
     if (!this.on || !body) return;

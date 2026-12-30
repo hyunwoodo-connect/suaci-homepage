@@ -173,7 +173,7 @@ export class Bumpers implements Thing {
 
   // 부딪혔다: 들어오던 쪽으로 되튕기거나(마주 오면) 밀어내는 쪽으로 틀고, 잠깐 빨라지며 방향이 안 먹는다
   private hit(b: Bumper) {
-    const { player, hud } = this.s,
+    const { player } = this.s,
       p = player.p,
       vel = player.vel;
     tmp.copy(p).sub(b.v);
@@ -189,6 +189,5 @@ export class Bumpers implements Thing {
     player.stun(0.45);
     b.lit = 1;
     b.cool = 0.35;
-    hud.sayOnce("bumper", "범퍼에 부딪히면 튕겨요");
   }
 }

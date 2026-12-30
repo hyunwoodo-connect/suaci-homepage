@@ -2,6 +2,7 @@ import type * as THREE from "three";
 
 import type { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
 import type { SOUNDS } from "./assets";
 import type { Bin } from "./bin";
@@ -14,6 +15,9 @@ import type { Round, RoundEvent } from "./round";
 import type { Sparks } from "./sparks";
 import type { Stage } from "./stage";
 import { goalWord, missWord } from "./words";
+
+// 화면에 나가는 말
+const MEOW_TEXT = say({ ko: "야옹!", en: "Meow!", ja: "ニャー！" });
 
 // 손맛: 판정에서 일어난 일 하나하나에 소리·조각·흔들림·몸짓·한마디로 답한다.
 // 들어가면 통이 꿀꺽 삼키고 색종이가 솟고, 테두리에 맞으면 통이 비틀거리고, 빗나가면 축 늘어진다
@@ -85,7 +89,7 @@ export class Feel {
     cat?.bonk();
     stage.bump(0.3);
     sparks.burst(at, { count: 8, colors: [PAPER], spread: 1.4, rise: 2, size: 0.04 });
-    if (cat) this.sayAt("야옹!", cat.head, false);
+    if (cat) this.sayAt(MEOW_TEXT, cat.head, false);
   }
 
   /** 고양이의 예고가 시작됐다: 벌떡 일어나고 짧게 운다 */
@@ -141,9 +145,7 @@ export class Feel {
     if (isNear) sounds.play("oops", rate);
     this.mood = { act: "groan", left: isNear ? GROAN_SECONDS * 1.4 : GROAN_SECONDS };
     hud.setStreak(0);
-    const isWindy = round.spot.wind !== 0,
-      nth = round.misses - 1,
-      word = missWord(isNear, isWindy, nth);
+    const word = missWord(isNear);
     this.sayAt(word, at, false);
   }
 

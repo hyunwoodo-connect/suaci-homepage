@@ -26,7 +26,7 @@ const SOCK =
     INK,
   );
 /** 고양이가 세는 것의 이름 — 다 차면 한 켤레를 꺼내 간다 */
-const MARK_WORD = "헛짚음";
+const MARK_WORD = "MISS";
 
 /** 게임 위에 얹는 것 */
 export class Hud {

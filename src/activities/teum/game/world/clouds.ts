@@ -70,7 +70,7 @@ export class Clouds implements Thing {
 
   /** 뚫고 지나가면 흩어졌다가 다시 뭉친다 */
   update(f: Frame) {
-    const { player, fx, hud } = this.s,
+    const { player, fx } = this.s,
       P = player.P,
       clouds = this.s.terrain.clouds;
     let dirty = false;
@@ -82,7 +82,6 @@ export class Clouds implements Thing {
         this.s.events.emit("cloudBurst", {});
         if (!player.held) player.raise(2.6);
         fx.burst(P, 6, 5);
-        hud.say("뭉게구름은 뚫고 지나가면 흩어져요");
       } else if (b > 0) {
         const faded = b - f.dt * 0.3;
         b = Math.max(0, faded);

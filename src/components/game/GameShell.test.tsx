@@ -53,7 +53,7 @@ beforeEach(() => {
   fake.host = null;
   fake.game = {
     id: "dots",
-    goal: { picture: "/events/box/box.webp", name: "점", count: 5 },
+    goal: { picture: "/events/box/box.webp", name: { ko: "점", en: "Dots", ja: "点" }, count: 5 },
     load: async () => ({
       start(_canvas, host) {
         fake.host = host;
@@ -80,6 +80,7 @@ const REWARD = {
 async function mount(eventId = "teum01") {
   const view = render(
     <GameShell
+      locale="ko"
       title="틈"
       eventId={eventId}
       slug="teum"

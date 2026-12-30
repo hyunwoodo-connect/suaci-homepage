@@ -4,6 +4,7 @@ import { getActivity } from "@/activities";
 
 import EventWaiting from "./EventWaiting";
 import { entranceUrl } from "./eventUrl";
+import { gameLocale } from "./gameLocale";
 import { loadEvent } from "./loadEvent";
 
 interface EventPageProps {
@@ -19,9 +20,17 @@ export default async function EventPage({ params, searchParams }: EventPageProps
 
   const activity = getActivity(event.activityId);
   if (activity) {
-    const h = await headers();
+    const h = await headers(),
+      locale = await gameLocale();
     const url = entranceUrl(h, slug, previewToken);
-    return <activity.Entrance event={event} userAgent={h.get("user-agent") ?? ""} url={url} />;
+    return (
+      <activity.Entrance
+        event={event}
+        userAgent={h.get("user-agent") ?? ""}
+        url={url}
+        locale={locale}
+      />
+    );
   }
 
   const { phase, card, copy } = event;

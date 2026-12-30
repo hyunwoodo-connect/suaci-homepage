@@ -102,7 +102,7 @@ export class Pipes implements Thing {
 
   /** 벽 쪽으로 달려들 때마다 반대로 튕기며 더 높이 */
   update(f: Frame) {
-    const { player, hud } = this.s,
+    const { player } = this.s,
       dt = f.dt,
       p = player.p,
       vel = player.vel;
@@ -134,7 +134,6 @@ export class Pipes implements Thing {
         player.stun(0.9);
         pp.cool = 0.5;
         pp.idle = 0;
-        if (pp.combo === 1) hud.say("구름 골짜기는 벽을 오갈수록 높이 올라요");
       }
     }
     for (const pp of this.list) if (pp !== inPipe || pp.idle > 6) pp.combo = 0;

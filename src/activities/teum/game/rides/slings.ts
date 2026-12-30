@@ -130,7 +130,7 @@ export class Slings implements Thing, Holder {
 
   /** 줄에 닿으면 쭉 당겨졌다가 반대로 튕긴다 */
   update(f: Frame) {
-    const { player, mats, hud } = this.s,
+    const { player, mats } = this.s,
       dt = f.dt,
       p = player.p;
     for (const sg of this.list) {
@@ -143,7 +143,6 @@ export class Slings implements Thing, Holder {
           const inc = player.vel.dot(sg.d) >= 0 ? 1 : -1;
           this.s0.copy(p);
           this.ride = { sg, t: 0, inc, s0: this.s0 };
-          hud.say("고무줄이 쭉 늘어났다가 팅, 날아가요");
         }
       }
       const fadedLit = sg.lit - dt * 0.8;

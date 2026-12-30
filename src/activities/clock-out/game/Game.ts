@@ -305,7 +305,7 @@ export class Game {
     this.scatter(16, LIME_ONLY, 0.15, 3.8);
     this.heroSpot.set(0, 2.5, -this.round.s);
     const at = this.stage.project(this.heroSpot);
-    const text = chain > 1 ? `아슬아슬 ×${chain}` : "아슬아슬!";
+    const text = chain > 1 ? `CLOSE! ×${chain}` : "CLOSE!";
     this.hud.pop(at, text);
   }
 

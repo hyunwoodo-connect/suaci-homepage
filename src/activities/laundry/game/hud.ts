@@ -2,6 +2,7 @@ import { add } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { TallyHud } from "@/lib/game-kit/tally-hud";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
 import { TRIPS } from "./rules";
 
@@ -19,11 +20,15 @@ const DEMO_REACH = 58;
 /** 손 시연의 종류: 왼쪽으로 밀기 · 오른쪽으로 밀기 · 위로 밀기(빨리 걷기) · 꾹 대고 좌우로(손을 대기 전) */
 export type Demo = "left" | "right" | "up" | "down" | "hold";
 const DEMO_HINT = {
-    hold: "꾹 대고 걷기 · 기울면 반대로",
-    left: "← 반대로 밀기",
-    right: "반대로 밀기 →",
-    up: "↑ 위로 밀면 빨리",
-    down: "↓ 당기면 살살",
+    hold: say({
+      ko: "꾹 누르면 걷고, 기울면 반대로",
+      en: "Hold to walk, lean against the tilt",
+      ja: "押すと歩く、傾いたら逆へ",
+    }),
+    left: "←",
+    right: "→",
+    up: say({ ko: "↑ 빨리", en: "↑ Faster", ja: "↑ はやく" }),
+    down: say({ ko: "↓ 살살", en: "↓ Slower", ja: "↓ ゆっくり" }),
   } as const,
   DEMO_MOVE = {
     hold: "scale(0.9)",
@@ -72,7 +77,13 @@ export class Hud extends TallyHud {
   private pressMove: Animation | null = null;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
-    super(parent, "꾹 대고 있으면 걷는다", STACK_ICON, isMuted, on);
+    super(
+      parent,
+      say({ ko: "꾹 누르면 걸어요", en: "Hold to walk", ja: "押すと歩く" }),
+      STACK_ICON,
+      isMuted,
+      on,
+    );
     this.track = add(this.frame.root, "div", {
       position: "absolute",
       left: "50%",
@@ -169,7 +180,7 @@ export class Hud extends TallyHud {
       pointerEvents: "none",
     });
     const label = add(this.door, "span", {});
-    label.textContent = "옷장 문";
+    label.textContent = say({ ko: "옷장 문", en: "Closet door", ja: "クローゼット" });
     const bar = add(this.door, "div", {
       width: `${DOOR_BAR}px`,
       height: "8px",

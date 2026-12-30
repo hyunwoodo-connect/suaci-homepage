@@ -2,6 +2,8 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
+import { UNTANGLE_GOAL } from "../goal";
 
 // 꼬인 하루의 화면 표시: 공용 틀(GameFrame)에 푼 줄의 칸, 처음에 보여 주는 손짓(끌기·돌리기), 떠오르는 한마디를 더한다
 
@@ -42,7 +44,16 @@ export class Hud {
 
   /** count: 정리할 줄의 수 */
   constructor(parent: HTMLElement, count: number, isMuted: boolean, on: FrameHandlers) {
-    this.frame = new GameFrame(parent, "구슬을 끌어서 줄을 풀어요", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({
+        ko: "구슬을 끌어서 줄을 풀어요",
+        en: "Drag the beads to untangle",
+        ja: "玉をドラッグしてほどく",
+      }),
+      isMuted,
+      on,
+    );
     const { pill, root } = this.frame;
     this.slotRow = document.createElement("div");
     style(this.slotRow, { display: "flex", gap: "5px", alignItems: "center" });
@@ -85,7 +96,7 @@ export class Hud {
     this.slots.forEach((slot, i) => {
       slot.style.background = i < count ? INK : "transparent";
     });
-    const spoken = `푼 줄 ${this.slots.length}개 가운데 ${count}개`;
+    const spoken = `${say(UNTANGLE_GOAL.name)} ${count}/${this.slots.length}`;
     this.slotRow.setAttribute("aria-label", spoken);
     const newest = this.slots[count - 1];
     if (!isMore || !newest || REDUCED_MOTION) return;
@@ -99,7 +110,7 @@ export class Hud {
   setTally(count: number) {
     this.slotRow.style.display = "none";
     this.tally.style.display = "block";
-    this.tally.textContent = `${count}줄`;
+    this.tally.textContent = `×${count}`;
   }
 
   /** 손짓: from 의 구슬을 눌러 to 로 끌어다 놓는다(되풀이) */

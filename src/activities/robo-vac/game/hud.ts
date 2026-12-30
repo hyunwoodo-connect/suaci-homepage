@@ -2,7 +2,9 @@ import { add } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
+import { ROBO_VAC_GOAL } from "../goal";
 import type { Demo } from "./demo";
 import { toScreen } from "./fit";
 import { stride } from "./room";
@@ -13,15 +15,13 @@ import { COUNTDOWN_FROM, GOAL } from "./rules";
 // 끝 화면이 떠 있는 동안에는 그 아래쪽에 이번 판의 숫자(박음·양말·공)를 한 줄로 남긴다 — 다음 판에 줄일 것
 
 /** 조작 안내 한 줄 */
-const TIP = "쓱 밀면 그쪽으로 가요";
+const TIP = say({ ko: "미는 쪽으로 가요", en: "Swipe to steer", ja: "スワイプした方へ進む" });
 /** 방 아래에 뜨는 것들의 자리(세운 폰): 조작 안내가 있던 곳 */
 const FOOT = "calc(44px + env(safe-area-inset-bottom))";
 /** 눕힌 화면에서 한 줄이 뜨는 자리: 방 왼쪽 빈자리의 위 */
 const SIDE_TOP = "calc(72px + env(safe-area-inset-top))";
 /** 세운 폰에서 조작 안내의 자리: 맨 아래 — 그 위는 시연하는 손가락의 자리다 */
 const TIP_FOOT = "calc(8px + env(safe-area-inset-bottom))";
-/** 끝 화면 위에 얹는 것의 층 — 틀의 끝 화면(2)보다 위 */
-const OVER_ENDING = "3";
 /** 세운 폰에서 시연하는 손가락의 자리: 조작 안내 위 — 아래로 밀어도 안내 한 줄에 닿지 않게 띄운다 */
 const FINGER_FOOT = "calc(64px + env(safe-area-inset-bottom))";
 /** 시연하는 손 그림: 라임 동그라미의 지름과 손끝이 가는 반 길이(px) — walkies·toss-it 와 같은 그림이다 */
@@ -55,7 +55,6 @@ export class Hud {
   private readonly count: HTMLElement;
   private readonly line: HTMLElement;
   private readonly left: HTMLElement;
-  private readonly recap: HTMLElement;
   private readonly finger: HTMLElement;
   private readonly hand: HTMLElement;
   private readonly trail: HTMLElement;
@@ -103,23 +102,6 @@ export class Hud {
       opacity: "0",
       pointerEvents: "none",
     });
-    this.recap = add(this.frame.root, "p", {
-      position: "absolute",
-      left: "50%",
-      bottom: FOOT,
-      transform: "translateX(-50%)",
-      zIndex: OVER_ENDING,
-      margin: "0",
-      padding: "9px 16px",
-      borderRadius: "999px",
-      background: INK,
-      color: LIME,
-      fontSize: "16px",
-      fontWeight: "700",
-      fontVariantNumeric: "tabular-nums",
-      whiteSpace: "nowrap",
-      display: "none",
-    });
     this.finger = add(this.frame.root, "div", {
       position: "absolute",
       left: "50%",
@@ -162,7 +144,9 @@ export class Hud {
 
   /** 먹은 먼지의 수. hasGoal 이 아니면(계속 놀 때) 수만 센다 */
   setCount(eaten: number, hasGoal: boolean) {
-    const text = hasGoal ? `먼지 ${eaten}/${GOAL}` : `먼지 ${eaten}`;
+    const text = hasGoal
+      ? `${say(ROBO_VAC_GOAL.name)} ${eaten}/${GOAL}`
+      : `${say(ROBO_VAC_GOAL.name)} ${eaten}`;
     if (this.count.textContent === text) return;
     this.count.textContent = text;
     const remaining = GOAL - eaten,
@@ -261,15 +245,6 @@ export class Hud {
     this.line.style.opacity = "0";
   }
 
-  /** 끝 화면 아래쪽에 이번 판의 숫자 한 줄을 남긴다. null 이면 거둔다 */
-  showRecap(text: string | null) {
-    this.recap.style.display = text === null ? "none" : "block";
-    if (text === null) return;
-    this.recap.textContent = text;
-    if (REDUCED_MOTION) return;
-    this.recap.animate([{ opacity: "0" }, { opacity: "0" }, { opacity: "1" }], { duration: 700 });
-  }
-
   /**
    * 눕힌 화면에서는 방이 화면 아래까지 온다 — 안내와 한 줄을 방 옆의 빈자리로 비킨다.
    * 세운 폰에서 안내는 시연하는 손가락 아래에 작게 놓인다
@@ -302,9 +277,6 @@ export class Hud {
       left: isTurned ? "56px" : "50%",
       bottom: isTurned ? "64px" : "calc(20px + env(safe-area-inset-bottom))",
       fontSize: isTurned ? "56px" : "76px",
-    });
-    Object.assign(this.recap.style, {
-      bottom: isTurned ? "12px" : FOOT,
     });
     Object.assign(this.line.style, {
       top: isTurned ? SIDE_TOP : "auto",

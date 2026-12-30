@@ -7,6 +7,7 @@ import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
+import { tallyLine } from "@/lib/game-words";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Bins, MOUTHS } from "./bins";
@@ -23,7 +24,6 @@ import { Hud } from "./hud";
 import { ItemKit } from "./itemKit";
 import type { Dir } from "./items";
 import { Mound } from "./mound";
-import { recapLine } from "./note";
 import { BIN_COLORS, CONFETTI } from "./palette";
 import { GOAL } from "./queue";
 import type { Input, Round, RoundEvent } from "./round";
@@ -224,8 +224,8 @@ export class Game {
   private showCount() {
     const { round } = this;
     const left = GOAL - round.sorted;
-    if (this.isGoalOn) this.hud.setCount(left, "남은 재활용");
-    else this.hud.setCount(round.sorted, "버린 재활용");
+    if (this.isGoalOn) this.hud.setCount(left);
+    else this.hud.setCount(round.sorted);
   }
 
   // 손이 닿았다: 판의 첫 손길이면 시계를 켠다. 깬 적 있는 사람은 끝 장면을 눌러 넘긴다
@@ -435,7 +435,7 @@ export class Game {
 
   private showEnding() {
     this.things.clearLoose();
-    const note = recapLine(this.round),
+    const note = tallyLine({ misses: this.round.mistakes, combo: this.round.bestCombo }),
       title = recordText(this.record),
       extra = recordLine(this.record, this.bestBefore) ?? "";
     this.hud.frame.showEnding(note, title, 46, extra);

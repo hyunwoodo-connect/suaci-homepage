@@ -143,7 +143,7 @@ export class Thermals implements Thing {
 
   /** 안에 있는 동안 떠오르고, 꽃잎이 나선을 그리며 올라간다 */
   update(f: Frame) {
-    const { player, mats, hud } = this.s,
+    const { player, mats } = this.s,
       p = player.p,
       dt = f.dt,
       time = f.time;
@@ -156,7 +156,6 @@ export class Thermals implements Thing {
           player.easeLift(6, liftEase);
           break;
         }
-    if (th0 && !this.inTh) hud.say("상승 기류 안에서는 계속 떠올라요");
     this.inTh = th0;
     let ti = 0;
     this.thermMat.uniforms.uT.value = time;

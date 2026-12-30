@@ -94,7 +94,7 @@ export class Lakes implements Thing {
 
   /** 낮게 스치면 빨라지고 물이 갈라지며 튄다 */
   update(f: Frame) {
-    const { player, ripples, hud } = this.s;
+    const { player, ripples } = this.s;
     let inL = false;
     if (player.air < 1.5)
       for (const l of this.list)
@@ -110,7 +110,6 @@ export class Lakes implements Thing {
         ripples.splash(player.p, 0.75, 3); // 수면을 스치면 물이 갈라지며 튄다
       }
     }
-    if (inL && !this.wasL) hud.say("호수 위를 스치면서 달려요");
     this.wasL = inL;
   }
 

@@ -6,6 +6,7 @@ import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say, tallyLine } from "@/lib/game-words";
 
 import { FIVE_MORE_GOAL } from "../goal";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
@@ -13,7 +14,6 @@ import { Bedroom, FINALE_STARS, FLUFF, SIT_SECONDS, STARS } from "./bedroom";
 import { ENDING, Finale } from "./finale";
 import { Hud } from "./hud";
 import { Input } from "./input";
-import { goodMorning } from "./morning";
 import type { Ghost, Target } from "./pick";
 import { isAfterTap, isOnHint, pick } from "./pick";
 import { Ringer } from "./ringer";
@@ -278,7 +278,7 @@ export class Game {
       sounds.play("off", 0.75);
       this.snoozes += 1;
       // 처음 몇 번만 말로도 일러 준다 — 그 뒤로는 조여 드는 고리가 말한다
-      const text = this.snoozes <= SNOOZE_TIPS ? "곧 또 울려" : "";
+      const text = this.snoozes <= SNOOZE_TIPS ? "SNOOZE!" : "";
       this.hit(event.thing, text);
     }
     if (event.type === "wait") {
@@ -351,7 +351,7 @@ export class Game {
       this.bed.sparks.burst(this.spot, FINALE_STARS);
     }
     const spot = this.bed.stage.project(at);
-    this.hud.pop("다 껐다!", spot, true);
+    this.hud.pop("ALL OFF!", spot, true);
     if (REDUCED_MOTION) return;
     this.slowLeft = LAST_SLOW.seconds;
     this.bed.stage.punch(0.05);
@@ -429,8 +429,7 @@ export class Game {
   private showEnding() {
     const { seconds, hud } = this;
     this.sounds.play("win");
-    const now = new Date(),
-      note = goodMorning(now),
+    const note = tallyLine({}),
       title = recordText(seconds),
       extra = recordLine(seconds, this.before) ?? "";
     hud.frame.showEnding(note, title, 34, extra);
@@ -487,9 +486,12 @@ export class Game {
 
   private line(): string | null {
     const { mode, time } = this.round;
-    if (mode === "flop") return time < SIT_SECONDS ? "몇 시야?!" : "5분만…";
+    if (mode === "flop")
+      return time < SIT_SECONDS
+        ? say({ ko: "몇 시야?!", en: "What time is it?!", ja: "今何時？！" })
+        : say({ ko: "5분만…", en: "5 more minutes…", ja: "あと5分…" });
     if (mode !== "clear" || time < ENDING.sit || this.finale.isShown) return null;
-    if (time < ENDING.tear + 0.9) return "지각이다!";
-    return time < ENDING.lie ? "…어?" : null;
+    if (time < ENDING.tear + 0.9) return say({ ko: "지각이다!", en: "I'm late!", ja: "遅刻だ！" });
+    return time < ENDING.lie ? "…?" : null;
   }
 }

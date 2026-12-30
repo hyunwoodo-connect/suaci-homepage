@@ -129,7 +129,7 @@ export class Streams implements Thing {
 
   /** 들어가면 흐름에 실리고, 꽃잎이 구르며 흘러간다 */
   update(f: Frame) {
-    const { player, hud } = this.s,
+    const { player } = this.s,
       dt = f.dt,
       p = player.p;
     let inS = false;
@@ -147,7 +147,6 @@ export class Streams implements Thing {
           break;
         }
       }
-    if (inS && !this.wasS) hud.say("바람길에 올라탔어요");
     this.wasS = inS;
     const mesh = this.mesh;
     if (!mesh) return;

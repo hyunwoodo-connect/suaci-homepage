@@ -2,6 +2,7 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
 import { TEMPO_LEVELS } from "./round";
 
@@ -44,7 +45,16 @@ export class Hud {
   private shown = 0;
 
   constructor(parent: HTMLElement, goal: number, isMuted: boolean, on: FrameHandlers) {
-    this.frame = new GameFrame(parent, "끌어서 받고, 고지서는 피해요", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({
+        ko: "끌어서 받고, 고지서는 피해요",
+        en: "Drag to catch, dodge the bills",
+        ja: "ドラッグで受けて、請求書はよける",
+      }),
+      isMuted,
+      on,
+    );
     const { root } = this.frame;
     const row = document.createElement("div");
     style(row, { display: "flex", alignItems: "center", gap: "5px", fontWeight: "700" });

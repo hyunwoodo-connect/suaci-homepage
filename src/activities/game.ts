@@ -1,4 +1,5 @@
 import type { Locks } from "@/lib/avatar/outfit";
+import type { Words } from "@/lib/game-words";
 
 // 게임이 지킬 약속. 게임은 캔버스를 받아 돌고, 깼다·다 보여 줬다·나간다만 알린다 —
 // 시작 화면·랜덤박스·깬 기록·아바타 차림은 게임 틀(components/game/GameShell)이 한다. 풀어 쓴 글은 docs/game-contract.md
@@ -6,7 +7,7 @@ import type { Locks } from "@/lib/avatar/outfit";
 /** 게임의 목표: 해낼 것의 그림·읽는 이름과 그 수(예: 물풍선 6개). 시작 화면이 그린다 */
 export interface GameGoal {
   picture: string;
-  name: string;
+  name: Words;
   count: number;
 }
 

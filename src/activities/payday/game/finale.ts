@@ -171,14 +171,12 @@ export class Finale {
       });
       parts.sounds.play("hit", 0.8);
       parts.sounds.play("drain");
-      parts.say("카드값", "bad");
       if (!REDUCED_MOTION) parts.stage.bump(1);
     }
     if (this.step === 2) this.drain(dt, x);
     if (this.step === 3) this.rattle(x);
     if (this.step === 4 && !this.hasLaughed && this.since >= LAUGH_AT) {
       this.hasLaughed = true;
-      parts.say("허허", "good");
     }
     if (this.step === 4 && this.since >= ENDING_AT) this.showEnding();
     if (this.step === 5 && this.since >= ENDING_AT + ENDING_SECONDS) this.finish();
@@ -236,7 +234,7 @@ export class Finale {
       speed = { x: side * 1.5, y: 0.6 };
     parts.items.roll("coin", slot, speed);
     parts.sounds.play("coin", 0.55);
-    parts.say("어?", "bad");
+    parts.say("?!", "bad");
   }
 
   private showEnding() {

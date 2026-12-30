@@ -103,7 +103,7 @@ export class Arches implements Thing {
 
   /** 마디 높이에 붙어 넘어간다 */
   update(f: Frame) {
-    const { player, hud } = this.s,
+    const { player } = this.s,
       dt = f.dt,
       p = player.p;
     let onRail = false;
@@ -125,7 +125,6 @@ export class Arches implements Thing {
           break;
         }
       }
-    if (onRail && !this.wasR) hud.say("구름 다리, 타고 넘어가요");
     this.wasR = onRail;
   }
 

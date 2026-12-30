@@ -172,20 +172,6 @@ describe("게임과 틀의 약속", () => {
     expect(host.onFinished).not.toHaveBeenCalled();
   });
 
-  it("끝 화면이 뜨면 이번 판의 숫자 한 줄이 같이 뜨고, 박스로 넘어가면 거둔다", () => {
-    const recap = () => [...parent.querySelectorAll("p")].find((p) => p.style.zIndex === "3");
-    swipe("right");
-    playToClear();
-    expect(recap()?.style.display).toBe("none");
-    // 충전대까지 길어야 1.4초, 누워서 3.1초 뒤에 끝 화면이다
-    for (let k = 0; k < 60 * 4.8; k += 1) frame();
-    expect(recap()?.style.display).toBe("block");
-    expect(recap()?.textContent).toMatch(/^박음 \d+번 · 양말 \d+짝/);
-    for (let k = 0; k < 60 * 3; k += 1) frame();
-    expect(host.onFinished).toHaveBeenCalledTimes(1);
-    expect(recap()?.style.display).toBe("none");
-  });
-
   it("남은 먼지가 다섯 개부터는 남은 수를 크게 센다 — 깨면 내린다", () => {
     const hand = skilled();
     const big = () => [...parent.querySelectorAll("p")].find((p) => p.style.fontSize === "76px");

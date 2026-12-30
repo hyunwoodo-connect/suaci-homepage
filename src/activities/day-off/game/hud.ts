@@ -2,6 +2,7 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
 import { DAY_OFF_GOAL } from "../goal";
 
@@ -54,7 +55,16 @@ export class Hud {
     on: FrameHandlers,
     private readonly onTap: () => void,
   ) {
-    this.frame = new GameFrame(parent, "꾹 누르면 오르고, 떼면 내려가요", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({
+        ko: "꾹 누르면 오르고, 떼면 내려가요",
+        en: "Hold to climb, let go to drop",
+        ja: "押すと上がる、離すと下がる",
+      }),
+      isMuted,
+      on,
+    );
     const { pill, root } = this.frame;
     root.addEventListener("pointerdown", this.onDown);
     const meter = document.createElement("div");
@@ -105,7 +115,7 @@ export class Hud {
       fontWeight: "800",
       whiteSpace: "nowrap",
     });
-    this.banner.textContent = "자동응답 켜짐";
+    this.banner.textContent = say({ ko: "자동응답 켜짐", en: "Auto-reply on", ja: "自動返信オン" });
     // 이어 모은 수: 다섯부터 알약 아래에 뜨고, 끊기면 털려 사라진다
     this.chain = add(root, "div", {
       position: "absolute",
@@ -184,7 +194,7 @@ export class Hud {
   /** 모은 도장. goal 이 null 이면 목표 없이 센다. change: 늘었다(톡 튄다)·줄었다(덜컥 흔들린다) */
   setCount(count: number, goal: number | null, change: "up" | "down" | "none" = "none") {
     this.count.textContent = goal === null ? String(count) : `${count}/${goal}`;
-    const spoken = `${DAY_OFF_GOAL.name} ${count}개`;
+    const spoken = `${say(DAY_OFF_GOAL.name)} ${count}`;
     this.count.setAttribute("aria-label", spoken);
     if (change === "none" || REDUCED_MOTION) return;
     const swell = [{ transform: "scale(1.4) rotate(-18deg)" }, { transform: "none" }],
@@ -218,7 +228,7 @@ export class Hud {
     if (chain < CHAIN_FROM) return;
     this.chainShown = chain;
     for (const run of this.chain.getAnimations()) run.cancel();
-    this.chain.textContent = `${chain}개 연속`;
+    this.chain.textContent = `COMBO ×${chain}`;
     style(this.chain, { display: "block", opacity: "1" });
   }
 

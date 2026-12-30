@@ -2,6 +2,7 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say } from "@/lib/game-words";
 
 import { WALKIES_GOAL } from "../goal";
 import { Coach } from "./coach";
@@ -26,7 +27,16 @@ export class Hud {
   private readonly bubble: HTMLElement;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
-    this.frame = new GameFrame(parent, "밀어서 비키고, 뛰고, 숙여요", isMuted, on);
+    this.frame = new GameFrame(
+      parent,
+      say({
+        ko: "밀어서 비키고, 뛰고, 숙여요",
+        en: "Swipe to dodge, jump and duck",
+        ja: "スワイプでよける・跳ぶ・かがむ",
+      }),
+      isMuted,
+      on,
+    );
     const { pill, root } = this.frame;
     const meter = document.createElement("div");
     style(meter, { display: "flex", alignItems: "center", gap: "8px" });
@@ -95,7 +105,7 @@ export class Hud {
   /** 주운 공. goal 이 null 이면 목표 없이 센다 */
   setBalls(balls: number, goal: number | null) {
     this.count.textContent = goal === null ? String(balls) : `${balls}/${goal}`;
-    const spoken = `${WALKIES_GOAL.name} ${balls}개`;
+    const spoken = `${say(WALKIES_GOAL.name)} ${balls}`;
     this.count.setAttribute("aria-label", spoken);
     this.track.style.display = goal === null ? "none" : "block";
     if (goal !== null) this.fill.style.transform = `scaleX(${balls / goal})`;

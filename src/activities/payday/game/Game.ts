@@ -7,11 +7,11 @@ import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { recordLine, recordText } from "@/lib/game-labels";
+import { tallyLine } from "@/lib/game-words";
 
 import { PAYDAY_GOAL } from "../goal";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Controls } from "./controls";
-import { farewell } from "./farewell";
 import { Finale } from "./finale";
 import { Sparks } from "./fx";
 import { Hero } from "./hero";
@@ -19,7 +19,6 @@ import type { Tone } from "./hud";
 import { Hud } from "./hud";
 import { ItemsView } from "./items";
 import { GOLD, MAGNET, NOTE } from "./palette";
-import { quipFor } from "./quips";
 import type { Round, RoundEvent } from "./round";
 import {
   MAGNET_SECONDS,
@@ -294,14 +293,13 @@ export class Game {
     // 맞아서 휘청이는 중에 스친 것까지 말하면 말풍선이 겹친다
     if (event.type === "graze" && round.daze <= 0) {
       this.playVaried("whoosh");
-      this.say("휴", "good");
+      this.say("CLOSE!", "good");
     }
     if (event.type === "floor") items.land(event.kind, event.x);
-    if (event.type === "gift") this.say("금화 온다", "good");
     if (event.type === "magnetOff") hud.hideBanner();
     if (event.type === "bonusOn") {
       sounds.play("bonus");
-      hud.showBanner("상여금 떴다", BONUS_SHOWN);
+      hud.showBanner("BONUS!", BONUS_SHOWN);
     }
     if (event.type === "bonusOff" && round.magnet <= 0) hud.hideBanner();
     if (event.type === "clear") this.clear();
@@ -316,7 +314,7 @@ export class Game {
     hud.setTempo(level);
     if (level > 0 || before < SLIP_FROM || round.mode !== "play" || round.daze > 0) return;
     this.sounds.play("whoosh", 0.6);
-    this.say("놓쳤다", "bad");
+    this.say("MISS", "bad");
   }
 
   private caught(kind: Kind, x: number, combo: number) {
@@ -352,9 +350,9 @@ export class Game {
       sounds.play("magnet");
       hero?.bear(1);
       sparks.burst(x, mouth, 12, this.blue, 1.4);
-      hud.showBanner("돈이 붙는다", MAGNET_SECONDS);
+      hud.showBanner("MAGNET!", MAGNET_SECONDS);
     }
-    if (combo % COMBO_SHOUT === 0 && kind === "coin") this.say(`${combo} 연속`, "good");
+    if (combo % COMBO_SHOUT === 0 && kind === "coin") this.say(`COMBO ×${combo}`, "good");
   }
 
   private struck(kind: Kind, x: number, lost: number) {
@@ -363,10 +361,7 @@ export class Game {
     this.playVaried("oink");
     hero?.flinch();
     items.slap(kind, x);
-    const nth = round.hits - 1,
-      quip = quipFor(kind, nth);
-    // 잃을 동전이 없으면 말만 한다
-    const line = lost > 0 ? `${quip} −${lost}` : quip,
+    const line = lost > 0 ? `−${lost}` : "MISS",
       change = lost > 0 ? "down" : "none";
     this.say(line, "bad");
     hud.setCount(round.count, change);
@@ -392,7 +387,7 @@ export class Game {
     sparks.burst(round.heroX, MOUTH_Y, 40, this.gold, 2.4);
     if (!REDUCED_MOTION) this.stage.zoom(1);
     buzz(60);
-    const note = farewell({ hits: round.hits, best: round.best }),
+    const note = tallyLine({ misses: round.hits, combo: round.best }),
       title = recordText(seconds),
       extra = recordLine(seconds, before) ?? "";
     this.finale.start(round.count, { note, title, extra });
