@@ -4,6 +4,7 @@ import type { RoomSet, SetParts } from "@/lib/avatar/room";
 import { listenTurn } from "@/lib/avatar/turn-drag";
 
 import { Island } from "./island";
+import { ISLES, PLAIN } from "./isles";
 
 // refresh 맨 위의 내 섬: 떠 있는 섬에 내 아바타만 산다.
 // 밀면 아바타가 돌고(손을 떼고 조금 뒤 다시 앞을 본다), 톡 누르면 폴짝 뛰며 다음 춤을 춘다. 페이지를 굴리면 카메라가 위로 물러난다
@@ -42,8 +43,12 @@ class World implements RoomSet {
   private readonly undo: (() => void)[] = [];
 
   constructor(private readonly parts: SetParts) {
-    this.island = new Island();
+    const asked = new URLSearchParams(location.search).get("isle"),
+      isle = ISLES.find((one) => one.id === asked) ?? PLAIN;
+    this.island = new Island(isle);
     parts.scene.add(this.island.group);
+    const keys = [...isle.things, ...isle.far].map((spot) => spot.key);
+    parts.load([...new Set(keys)], (key, model) => this.island.place(key, model));
     this.listen();
   }
 
@@ -90,7 +95,7 @@ class World implements RoomSet {
     this.lean.y += (this.leanAim.y - this.lean.y) * follow;
     // 세운 폰은 폭이 좁아 섬이 다 담기게 물러선다
     const isTall = camera.aspect < 0.8,
-      near = isTall ? NEAR.z + 0.5 : NEAR.z,
+      near = isTall ? NEAR.z + 1.3 : NEAR.z,
       nearAim = isTall ? NEAR.tallAim : NEAR.aim;
     const y = THREE.MathUtils.lerp(NEAR.y, FAR.y, back),
       z = THREE.MathUtils.lerp(near, FAR.z, back),

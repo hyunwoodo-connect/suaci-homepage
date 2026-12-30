@@ -38,6 +38,8 @@ export interface SetParts {
   onTurn(): void;
   /** 무대의 손짓을 받아도 되나(그리기 시작했고 옷장이 닫혀 있다) */
   canPlay(): boolean;
+  /** 둘레에 세울 모델을 받는다. 하나 올 때마다 onEach — 못 받은 것은 그 자리만 빈다 */
+  load(keys: readonly string[], onEach: (key: string, model: THREE.Object3D) => void): void;
   /** 움직임 줄이기를 켰다 */
   isStill: boolean;
 }
@@ -171,7 +173,12 @@ export function openAvatarRoom(
   const poke = () => dancer.next();
   const canPlay = () => isStarted && !isDressing && !stopped;
   const onTurn = () => on.onTurn();
-  const set = options.set({ scene, canvas, avatar: tiltG, poke, onTurn, canPlay, isStill });
+  const load: SetParts["load"] = (keys, onEach) => {
+    void loader.loadMany(keys, (key, asset) => {
+      if (!stopped && asset.kind === "model") onEach(key, asset.scene);
+    });
+  };
+  const set = options.set({ scene, canvas, avatar: tiltG, poke, onTurn, canPlay, load, isStill });
   // 보드를 탄 아바타의 몸짓: 제자리에서 둥실 떠 있는다
   const frame: PoseInput = { dt: 0, tot: 0, vy: 0, air: 0, fx: 0, time: 0 };
   const step = (dt: number) => {

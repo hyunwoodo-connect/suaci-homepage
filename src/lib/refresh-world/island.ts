@@ -1,10 +1,13 @@
 import * as THREE from "three";
 
+import type { Isle, Placed } from "./isles";
+
 // 내 아바타가 사는 떠 있는 섬: 라임 땅과 구름과 하늘. 섬 위에는 아바타만 있다(오너 12/30).
 // 하늘의 아래쪽은 페이지 아래 칸의 첫 색(--sky-low)이라 무대가 페이지에 이어져 보인다
 
 /** 땅의 반지름과 두께, 땅의 높이(아바타의 발밑) */
 const LAND = 1.28,
+  WIDE = 1.5,
   DEPTH = 0.75,
   GROUND = -0.8;
 
@@ -35,10 +38,17 @@ export class Island {
     [];
   private readonly trash: { dispose(): void }[] = [];
 
-  constructor() {
+  constructor(private readonly isle: Isle) {
     this.addSky();
     this.addLand();
     this.addClouds();
+    if (isle.isNight) this.addStars();
+  }
+
+  /** 받은 모델을 제자리마다 놓는다 */
+  place(key: string, model: THREE.Object3D) {
+    for (const spot of this.isle.things) if (spot.key === key) this.stand(spot, model.clone(true));
+    for (const spot of this.isle.far) if (spot.key === key) this.standFar(spot, model.clone(true));
   }
 
   update(time: number) {
@@ -61,9 +71,9 @@ export class Island {
       vertexShader: SKY_VERTEX,
       fragmentShader: SKY_FRAGMENT,
       uniforms: {
-        uLow: { value: new THREE.Color(0xdcf5ff) },
-        uMid: { value: new THREE.Color(0xb5e8fc) },
-        uTop: { value: new THREE.Color(0x6cc9f2) },
+        uLow: { value: new THREE.Color(this.isle.sky[0]) },
+        uMid: { value: new THREE.Color(this.isle.sky[1]) },
+        uTop: { value: new THREE.Color(this.isle.sky[2]) },
       },
       side: THREE.BackSide,
       depthWrite: false,
@@ -76,23 +86,87 @@ export class Island {
 
   // 땅: 위는 밝은 라임, 아래로 둥글게 좁아지는 흙
   private addLand() {
+    const land = this.isle.things.length > 0 ? WIDE : LAND;
+    this.group.add(...this.ground(land, DEPTH, GROUND));
+  }
+
+  private ground(land: number, depth: number, y: number): THREE.Mesh[] {
     const profile = [
       [0, 0],
-      [LAND * 0.94, 0],
-      [LAND, -0.05],
-      [LAND, -0.14],
-      [LAND * 0.93, -0.22],
-      [LAND * 0.72, -DEPTH * 0.62],
-      [LAND * 0.34, -DEPTH * 0.94],
-      [0, -DEPTH],
+      [land * 0.94, 0],
+      [land, -0.05],
+      [land, -0.14],
+      [land * 0.93, -0.22],
+      [land * 0.72, -depth * 0.62],
+      [land * 0.34, -depth * 0.94],
+      [0, -depth],
     ].map(([x, y]) => new THREE.Vector2(x, y));
     const grassLine = profile.slice(0, 5),
       soilLine = profile.slice(4);
-    const grass = this.turned(grassLine, 0xb4e23f),
-      soil = this.turned(soilLine, 0x6fae3a);
-    grass.position.y = GROUND;
-    soil.position.y = GROUND;
-    this.group.add(grass, soil);
+    const grass = this.turned(grassLine, this.isle.land[0]),
+      soil = this.turned(soilLine, this.isle.land[1]);
+    grass.position.y = y;
+    soil.position.y = y;
+    return [grass, soil];
+  }
+
+  // 뒤의 작은 섬: 땅과 표지가 한 덩어리로 둥실거린다
+  private standFar(spot: Isle["far"][number], node: THREE.Object3D) {
+    const holder = this.fitted(spot, node),
+      islet = new THREE.Group(),
+      y = GROUND + spot.y;
+    islet.add(...this.ground(spot.size * 0.5, spot.size * 0.5, 0), holder);
+    islet.position.set(spot.x, y, spot.z);
+    const phase = this.floating.length * 1.7;
+    this.floating.push({ node: islet, y, drift: 0.07, phase });
+    this.group.add(islet);
+  }
+
+  // 소품: 가장 긴 변을 size 로 맞추고, 바닥을 땅에 붙인다
+  private fitted(spot: Placed, node: THREE.Object3D): THREE.Group {
+    const box = new THREE.Box3().setFromObject(node),
+      span = box.getSize(new THREE.Vector3()),
+      longest = Math.max(span.x, span.y, span.z),
+      scale = spot.size / longest,
+      middle = box.getCenter(new THREE.Vector3());
+    node.position.set(-middle.x, -box.min.y, -middle.z);
+    const holder = new THREE.Group();
+    holder.add(node);
+    holder.scale.setScalar(scale);
+    holder.rotation.y = THREE.MathUtils.degToRad(spot.yaw ?? 0);
+    return holder;
+  }
+
+  private stand(spot: Placed, node: THREE.Object3D) {
+    const holder = this.fitted(spot, node);
+    const y = GROUND + (spot.lift ?? -0.02);
+    holder.position.set(spot.x, y, spot.z);
+    if (spot.lift !== undefined) {
+      const phase = this.floating.length * 1.3;
+      this.floating.push({ node: holder, y, drift: 0.08, phase });
+    }
+    this.group.add(holder);
+  }
+
+  private addStars() {
+    const count = 260,
+      at = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      // 황금각으로 하늘 위쪽에 고르게 흩는다
+      const up = 0.04 + 0.9 * ((i * 0.618) % 1),
+        round = i * 2.39996,
+        flat = Math.sqrt(1 - up * up);
+      at.set([Math.cos(round) * flat * 30, up * 30, Math.sin(round) * flat * 30], i * 3);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(at, 3));
+    const material = new THREE.PointsMaterial({
+      color: 0xfff6d6,
+      size: 2.6,
+      sizeAttenuation: false,
+    });
+    this.trash.push(geometry, material);
+    this.group.add(new THREE.Points(geometry, material));
   }
 
   private turned(line: THREE.Vector2[], color: number): THREE.Mesh {
@@ -106,10 +180,10 @@ export class Island {
   private addClouds() {
     const geometry = new THREE.SphereGeometry(0.5, 20, 14);
     const material = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
+      color: this.isle.cloud,
       roughness: 0.9,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.25,
+      emissive: this.isle.cloud,
+      emissiveIntensity: this.isle.isNight ? 0.05 : 0.25,
     });
     this.trash.push(geometry, material);
     const puffs = [
