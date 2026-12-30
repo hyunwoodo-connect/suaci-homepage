@@ -173,8 +173,8 @@ function Chest({ board, lucky, isQuestDone }: ChestProps) {
     const next = await lucky.go();
     if (!next) return;
     const moved = TIER_ORDER.indexOf(next.chest.tier) - TIER_ORDER.indexOf(tier);
-    if (moved === 0) setTurn("same");
-    else setTurn(moved > 0 ? "up" : "down");
+    const nextTurn = moved === 0 ? "same" : moved > 0 ? "up" : "down";
+    setTurn(nextTurn);
   }
 
   function closePrize() {

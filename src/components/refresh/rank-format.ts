@@ -4,9 +4,11 @@ import type { Ranking } from "@/types";
 export function formatRankValue(kind: Ranking["kind"], value: number): string {
   if (kind !== "seconds") return value.toLocaleString("en-US");
   // 먼저 0.1초로 맞춘 뒤에 나눈다 — 59.96 이 0:60.0 이 되지 않게
-  const tenths = Math.round(value * 10);
-  const minutes = Math.floor(tenths / 600);
-  const rest = (tenths % 600) / 10;
+  const scaled = value * 10;
+  const tenths = Math.round(scaled);
+  const inMinute = tenths % 600;
+  const minutes = (tenths - inMinute) / 600;
+  const rest = inMinute / 10;
   const seconds = rest.toFixed(1).padStart(4, "0");
   return `${minutes}:${seconds}`;
 }

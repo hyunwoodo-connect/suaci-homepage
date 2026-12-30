@@ -124,7 +124,8 @@ export class Studio {
       perPx = (TOP - FLOOR) / room,
       halfFov = THREE.MathUtils.degToRad(FOV) / 2,
       // 펫은 몸 옆에 떠 있다 — 좁은 화면에서는 장비 칸 뒤에 숨지 않을 만큼 물러선다
-      side = Math.max(56, innerWidth / 2 - this.closet.slotsWidth),
+      beside = innerWidth / 2 - this.closet.slotsWidth,
+      side = Math.max(56, beside),
       wide = this.wardrobe.look.pet === "" ? 0 : PET_REACH / side,
       want = Math.max(perPx, wide);
     this.zoom += (want - this.zoom) * (this.zoom === 0 ? 1 : ZOOM_EASE);

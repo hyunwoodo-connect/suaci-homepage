@@ -85,6 +85,7 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
   const price = row.price ?? 0;
   const priceText = price.toLocaleString("en-US");
   const short = me ? price - me.points.balance : 0;
+  const shortText = short.toLocaleString("en-US");
   const ratio = me && price > 0 ? me.points.balance / price : 0;
   const saved = Math.min(1, ratio) * 100;
 
@@ -152,7 +153,7 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
       ) : null}
       {me && !isOwned && short > 0 ? (
         <span className="num flex flex-col gap-[4px] text-[12px] leading-[1.2] font-semibold text-grey">
-          {t("short", { more: short.toLocaleString("en-US") })}
+          {t("short", { more: shortText })}
           <span
             aria-hidden="true"
             className="block h-[12px] overflow-hidden rounded-full border-2 border-ink bg-white"
