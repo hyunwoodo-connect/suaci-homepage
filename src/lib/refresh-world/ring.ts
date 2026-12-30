@@ -64,6 +64,8 @@ export class GameRing {
 
   /** 손을 뗐다: 밀던 빠르기(라디안/초)만큼 더 가서 가장 가까운 타일에 선다 */
   release(speed: number) {
+    // 돌리지 않고 뗐으면(톡 누름) 방금 부른 타일로 가던 길을 그대로 간다
+    if (!this.isHeld) return;
     this.isHeld = false;
     const reach = this.angle + speed * 0.28;
     const steps = -reach / this.step,
@@ -82,7 +84,11 @@ export class GameRing {
   /** 그 타일을 앞으로 부른다 — 가까운 쪽으로 돈다 */
   call(index: number) {
     const count = this.games.length;
-    let by = index - this.front;
+    // 도는 중이면 아직 앞에 온 타일이 아니라 가고 있는 타일에서 센다
+    const steps = -this.aim / this.step,
+      raw = Math.round(steps),
+      bound = ((raw % count) + count) % count;
+    let by = index - bound;
     if (this.isClosed) {
       if (by > count / 2) by -= count;
       if (by < -count / 2) by += count;

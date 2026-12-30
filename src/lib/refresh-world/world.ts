@@ -124,6 +124,7 @@ class World implements RoomSet {
   private listen() {
     const { canvas, canPlay } = this.parts;
     const down = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
       this.press = { x: e.clientX, y: e.clientY };
       this.isAvatarHeld = this.isOnAvatar(e);
     };
