@@ -63,9 +63,8 @@ const PARTS = Object.keys(POSES.stand) as (keyof Pose)[];
 
 /** 전화를 얼굴 앞에 든 오른팔(윗팔은 어깨 아래에 둔다 — 소매가 늘어나지 않는다): 앞으로 든 각·옆으로 내린 각·팔꿈치 */
 const CALL_ARM = { reach: 1.05, drop: 1.25, elbow: 1.7 };
-/** 손을 흔드는 오른팔: 윗팔은 어깨 아래에 둔 채(소매가 늘어나지 않는다) 팔꿈치를 접어 손만 가슴 앞에 든다 · 흔드는 박자(라디안/초)와 폭 */
-// 팔꿈치를 접으면 소매가 조각난다 — 편 팔을 낮게 흔든다
-const HI_ARM = { reach: 0.8, drop: 1.25, elbow: 0.04 },
+/** 손을 흔드는 오른팔: 몸 바깥으로 어깨 높이까지 펴 들고 팔을 통째로 위아래로 흔든다(팔꿈치를 접으면 소매가 조각난다) · 박자(라디안/초)와 폭 */
+const HI_ARM = { reach: 0.25, drop: -0.7, elbow: 0.1 },
   HI_BEAT = 13,
   HI_SWAY = 0.32;
 /** 휘청: 뒤로 밀려났다 돌아오는 거리(m) · 몸이 앞뒤로 흔들리는 폭(라디안)과 횟수 */
@@ -328,14 +327,13 @@ export class Hero {
       swayPhase = time * HI_BEAT,
       sway = Math.sin(swayPhase) * HI_SWAY * hi,
       leftSide = now.drop * rig.leftDir,
-      rightSide = -rightDrop * rig.leftDir,
+      rightSide = -(rightDrop + sway) * rig.leftDir,
       // 미는 손은 차의 그 높이에 닿게 팔 각을 맞춘다 · 키 큰 차는 덜 굽힌 만큼 팔도 덜 든다
       held = this.armFix * this.grip - this.upright * TALL_BEND * now.bend,
       leftReach = now.reach + held,
       rightReached = rightReach + held * own;
-    const rightBent = rightElbow + sway;
     swingArm(rig, "left", leftReach, leftSide, 0, now.elbow);
-    swingArm(rig, "right", rightReached, rightSide, 0, rightBent, 0, sway);
+    swingArm(rig, "right", rightReached, rightSide, 0, rightElbow);
     followHand(rig);
   }
 

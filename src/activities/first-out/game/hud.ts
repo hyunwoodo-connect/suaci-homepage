@@ -12,6 +12,8 @@ export type Demo = "drag" | "pull" | "tap" | null;
 const HAND_ICON = `<svg viewBox="0 0 48 60" width="48" height="60" aria-hidden="true"><path d="M18 4c3 0 5 2 5 5v17l2-.5c2-2 6-1.5 7 1 2.5-1.500 6-.5 7 2 3-.5 5.5 1.5 5.5 5v10c0 9-6 15-15 15h-3c-6 0-9-3-12-8L7 37c-2-3.5 2.5-7 5.5-4l.5.5V9c0-3 2-5 5-5z" fill="${LIME}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></svg>`;
 /** 끄는 시연의 한 바퀴(ms) — 아바타도 이 박자에 맞춰 미는 시늉을 한다 */
 export const DEMO_MS = 1500;
+/** 화면이 이보다 좁으면(px) 위쪽 띠를 줄인다 */
+const NARROW = 380;
 
 /** 게임 위에 얹는 표시: 같이 쓰는 틀 + 위 판의 요일 다섯 칸과 오늘 치울 차의 점 + 무대 위의 말풍선 + 손 그림 시연 + 끝 장면의 한 줄 */
 export class Hud {
@@ -34,12 +36,16 @@ export class Hud {
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
     this.frame = new GameFrame(parent, DAYS[0].says, isMuted, on);
+    // 좁은 폰에서는 요일을 조금 작게 — 위쪽 두 단추 밑으로 들어가지 않는다
+    const isNarrow = parent.clientWidth < NARROW,
+      chipSize = isNarrow ? "20px" : "24px",
+      chipGap = isNarrow ? "1px" : "4px";
     const week = document.createElement("span");
-    Object.assign(week.style, { display: "flex", alignItems: "center", gap: "4px" });
+    Object.assign(week.style, { display: "flex", alignItems: "center", gap: chipGap });
     for (const day of DAYS) {
       const chip = add(week, "span", {
-        width: "24px",
-        height: "24px",
+        width: chipSize,
+        height: chipSize,
         borderRadius: "50%",
         border: `2px solid ${INK}`,
         boxSizing: "border-box",
@@ -250,8 +256,8 @@ export class Hud {
               { transform: `translateX(${reach / 2}px) scale(1.2)`, opacity: 0 },
             ]
           : [
-              { transform: `translateX(${from}px) scale(1.12)`, opacity: 0 },
-              { transform: `translateX(${from}px) scale(0.94)`, opacity: 1, offset: 0.14 },
+              { transform: `translateX(${from}px) scale(1.12)`, opacity: 0.6 },
+              { transform: `translateX(${from}px) scale(0.94)`, opacity: 1, offset: 0.08 },
               { transform: `translateX(${to}px) scale(0.94)`, opacity: 1, offset: 0.6 },
               { transform: `translateX(${to}px) scale(1.12)`, opacity: 0, offset: 0.74 },
               { transform: `translateX(${from}px) scale(1.12)`, opacity: 0 },

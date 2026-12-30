@@ -488,7 +488,7 @@ function buildSign(): Flat {
   const geometry = new THREE.PlaneGeometry(4.4, 1.1),
     material = new THREE.MeshStandardMaterial({ roughness: 0.6, transparent: true }),
     sign = new THREE.Mesh(geometry, material);
-  sign.position.set(-3.6, 3.7, 0.4);
+  sign.position.set(-3.6, 2.9, 0.4);
   sign.rotation.y = 0.8;
   return sign;
 }

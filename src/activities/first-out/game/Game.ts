@@ -34,17 +34,19 @@ const DRAG_RATIO = 0.2,
 /** 톡 누르기로 치는 움직임(px)과 시간(ms) */
 const TAP_MOVE = 12,
   TAP_MS = 350;
-/** 나가는 길: 내 차가 뒤에서 와 서는 때 · 올라타는 때 · 다 깬 날 카메라가 앞으로 도는 때 · 끝 글이 뜨는 때(ms) */
+/** 나가는 길: 내 차가 뒤에서 와 서는 때 · 떠날 채비를 하는 때 · 끝 글이 뜨는 때(ms).
+ * 다 깬 날은 카메라가 먼저 앞으로 돌고, 그 뒤에 내 차가 카메라 앞을 크게 지나 나간다: 도는 때 · 떠나는 때 · 다 나간 때 */
 const ARRIVE_MS = 730,
   HOP_ON_MS = 730,
-  TURN_MS = 2100,
-  BANNER_MS = 2900;
+  TURN_MS = 500,
+  FINAL_GO_MS = 1500,
+  FINAL_GONE_MS = 3300,
+  BANNER_MS = 3100;
 /** 갇힌 내 차가 서 있는 자리(아바타의 첫 자리에서 뒤로, m) · 차단기를 지나 달려 나가는 거리(m) */
 const MINE_BEHIND = 3.1,
   DRIVE_AWAY = 18;
-/** 판의 첫머리에 갇힌 내 차까지 한 화면에 담는 시간(ms) · 그때 뒤로 더 담는 길이(m) · 내 차 위의 말 */
-const INTRO_MS = 2400,
-  INTRO_ROOM = 3.6,
+/** 첫 손짓이 닿을 때까지 갇힌 내 차까지 한 화면에 담느라 뒤로 더 담는 길이(m) · 내 차 위의 말 */
+const INTRO_ROOM = 3.6,
   MINE_SAYS = "내 차",
   MINE_LIFT = 0.2;
 /** 주차한 차가 굴러 들어가는 자리(건너편 칸, x) */
@@ -110,7 +112,6 @@ export class Game {
   private gateSaysUntil = 0;
   private mineAt = 0;
   /** 판의 첫머리가 남은 시간(ms) — 아바타가 놓인 뒤부터 센다 */
-  private introLeft = 0;
   /** 이번 판을 깨기 전의 내 최고(끝 글이 이것과 견준다) */
   private bestBefore: number | undefined;
   private raf = 0;
@@ -255,7 +256,6 @@ export class Game {
     this.mine = buildMine(this.carModels);
     this.mine.place(this.mineAt);
     this.lane.deck.add(this.mine.root);
-    this.introLeft = dayAt === 0 && !REDUCED_MOTION ? INTRO_MS : 0;
     this.finger = null;
     this.hasHoppedOn = false;
     this.hasBanner = false;
@@ -518,7 +518,6 @@ export class Game {
     if (!round.isScooting && !round.isLeaving) wagon?.place(round.car.s);
     if (round.mode === "warn") wagon?.shiver(0.6);
     for (const each of this.wagons) each.update(dt);
-    if (this.hero) this.introLeft -= dt * 1000;
     this.followCall(now);
     this.moveHero(now, dt);
     this.followLeaving(now);
@@ -556,7 +555,7 @@ export class Game {
       // 차단기가 내려오는 마지막 차는 칸 뒤의 차단기까지 담는다
       reach = round.gateLeft(now) === null ? ahead : ahead + GATE_ROOM,
       // 판의 첫머리에는 뒤에 갇힌 내 차까지 담는다(첫 손짓이 닿으면 바로 푼다)
-      isIntro = this.introLeft > 0 && round.startedAt === null,
+      isIntro = round.dayAt === 0 && round.startedAt === null,
       room = isIntro ? INTRO_ROOM : 0,
       span = round.isLeaving ? 7 : Math.max(4, reach) + room,
       edge = LOT_END - round.shift.gate;
@@ -616,7 +615,9 @@ export class Game {
       come = (ms - STEP_ASIDE_MS) / (ARRIVE_MS - STEP_ASIDE_MS),
       coming = THREE.MathUtils.clamp(come, 0, 1),
       arrived = this.mineAt + (stand - this.mineAt) * coming * (2 - coming),
-      raw = (ms - ARRIVE_MS) / (LEAVE_MS - ARRIVE_MS),
+      goes = isFinal ? FINAL_GO_MS : ARRIVE_MS,
+      gone = isFinal ? FINAL_GONE_MS : LEAVE_MS,
+      raw = (ms - goes) / (gone - goes),
       t = THREE.MathUtils.clamp(raw, 0, 1),
       // 열린 차단기를 지나 달려 나간다(다 깬 날도 — 아바타는 남아서 손을 흔든다)
       far = round.shift.gate - stand + DRIVE_AWAY,
@@ -718,7 +719,7 @@ export class Game {
     // 차단기가 내려오기 시작하면 화면 가운데에 크게 알린다
     const gateSays = now < this.gateSaysUntil ? GATE_SAYS : "";
     this.hud.warn(gateSays);
-    if (this.mine && this.introLeft > 0 && round.startedAt === null) {
+    if (this.mine && round.dayAt === 0 && round.startedAt === null) {
       text = MINE_SAYS;
       // 높이 띄우면 옆에서 본 화면에서 뒤차 위에 얹혀 보인다 — 지붕에 바로 붙인다
       const roof = this.mine.tall + MINE_LIFT,

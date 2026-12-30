@@ -111,9 +111,9 @@ describe("rig-arm", () => {
 
   it("swingArm: 아래팔 값 → 예전처럼 위팔 돌림 위에 아래팔 돌림을 얹은 자리에 손이 간다", () => {
     const rig = makeRig(),
-      sw = 0.4,
+      sw = 0.9,
       lo = -0.6,
-      foreLo = -1.1;
+      foreLo = -0.6;
     // 예전 계산: 어깨 + D위팔·위팔 + D위팔·D아래팔·아래팔 (얼굴 +x, 값은 모델 축)
     const up = new THREE.Quaternion().setFromEuler(new THREE.Euler(lo, 0, sw, "ZYX")),
       low = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), foreLo),
@@ -133,5 +133,21 @@ describe("rig-arm", () => {
     swingArm(rig, "left", 0, 2.5 * rig.leftDir, 0);
     const hand = at(rig.B.LeftHand);
     expect(hand.z).toBeLessThan(0.12);
+  });
+
+  it("swingArm: 앞으로 뻗지 않고 수직을 넘겨 내린 팔 → 몸통 속이 아니라 어깨 바깥에 매달린다", () => {
+    const rig = makeRig();
+    swingArm(rig, "left", 0.1, 1.2 * rig.leftDir, 0, 0.3);
+    const hand = at(rig.B.LeftHand),
+      shoulder = at(rig.B.LeftArm);
+    expect(hand.z).toBeLessThan(shoulder.z);
+  });
+
+  it("swingArm: 앞으로 뻗은 팔 → 두 손이 가운데에서 만날 수 있다", () => {
+    const rig = makeRig();
+    swingArm(rig, "left", 1.2, 1.4 * rig.leftDir, 0);
+    const hand = at(rig.B.LeftHand),
+      shoulder = at(rig.B.LeftArm);
+    expect(hand.z).toBeGreaterThan(shoulder.z);
   });
 });

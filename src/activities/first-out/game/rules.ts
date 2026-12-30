@@ -131,7 +131,7 @@ export const CALL_MS = 2000,
 /** 주차한 차가 옆 칸으로 비켜 들어가는 시간 · 내 차를 타고 차단기를 나가는 시간 · 마지막 날 주말 장면까지 */
 export const SCOOT_MS = 650,
   LEAVE_MS = 1900,
-  FINALE_MS = 2600;
+  FINALE_MS = 3500;
 /** 차와 차 사이(앞차의 빈 칸 끝에서 다음 차의 꽁무니까지) · 첫 차 꽁무니의 자리 */
 export const CAR_GAP = 0.3,
   FIRST_REAR = 1.1;

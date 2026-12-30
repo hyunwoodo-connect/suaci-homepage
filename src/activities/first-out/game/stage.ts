@@ -31,7 +31,7 @@ const TALL = { fov: 50, back: 1, front: 0.2, least: 11.6, most: 17, behind: 0.25
 /** 다 깬 뒤: 내 차 곁에서 손 흔드는 아바타를 앞 옆에서 본다(아바타의 발밑에서). 세운 폰은 폭이 좁아 이 배수만큼 물러선다 */
 const FINALE_EYE = new THREE.Vector3(4.4, 2.5, -4.4),
   FINALE_AIM = new THREE.Vector3(0, 1.7, 0),
-  FINALE_TALL = 1.7;
+  FINALE_TALL = 1.35;
 /** 해가 뜬 곳과 비추는 곳(아바타의 발밑에서) */
 const SUN_FROM = new THREE.Vector3(6.5, 13, 5.5),
   SUN_AT = new THREE.Vector3(0, 0, -3);
