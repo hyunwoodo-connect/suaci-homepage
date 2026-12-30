@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 
 import PageShell from "@/components/shell/PageShell";
 import WaitlistForm from "@/components/waitlist/WaitlistForm";
+import { pageAddress } from "@/lib/page-address";
 
 interface NotifyPageProps {
   params: Promise<{ locale: string }>;
@@ -12,7 +13,7 @@ interface NotifyPageProps {
 export async function generateMetadata({ params }: NotifyPageProps): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "waitlist" });
-  return { title: `${t("title")} — suaci` };
+  return { title: `${t("title")} — suaci`, alternates: pageAddress(locale, "/notify") };
 }
 
 /**

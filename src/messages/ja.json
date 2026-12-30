@@ -778,7 +778,7 @@
       "failed": "購入に失敗しました。もう一度お試しください。",
       "count": "{owned} / {total}",
       "owned": "OWNED",
-      "confirm": "{item} — {price}P 使用を確認",
+      "confirm": "OK — {item}に{price}P使用",
       "cancel": "キャンセル"
     },
     "progress": "CLEAR {done} / {total}",

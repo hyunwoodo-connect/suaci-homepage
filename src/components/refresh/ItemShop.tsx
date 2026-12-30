@@ -12,6 +12,9 @@ import type { LockedItem, MeRefresh } from "@/types";
 
 import { useRefresh } from "./useRefresh";
 
+/** 이 안에 또 누른 것은 확인으로 치지 않는다(ms) */
+const DOUBLE_TAP_MS = 400;
+
 /**
  * 포인트로 받는 옷: 값이 붙은 옷을 모은 것과 못 모은 것 모두 한눈에(그림은 옷의 원래 색). 못 모은 옷은 포인트가 모자라면 얼마나 더 모아야 하는지를 적고, 손님에게는 값만 보인다(받기는 로그인한 뒤).
  * 받으면 그 자리에서 옷장이 풀린다 — 위의 '꾸미기'에서 바로 입는다. 값이 붙은 옷이 없으면 칸을 그리지 않는다
@@ -63,9 +66,6 @@ export default function ItemShop() {
 
 /* ─── 하위 컴포넌트 ─────────────────────────── */
 
-/** 이 안에 또 누른 것은 확인으로 치지 않는다(ms) */
-const DOUBLE_TAP_MS = 400;
-
 interface ShopItemProps {
   row: LockedItem;
   me: MeRefresh | null;
@@ -82,9 +82,9 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
   const picture = usePrizePicture({ kind: "item", item: row.item });
   const [isBuying, setIsBuying] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
-  /** 받기를 한 번 누른 때 — 포인트는 되돌릴 수 없어 한 번 더 눌러야 나간다 */
-  const [askedAt, setAskedAt] = useState<number | null>(null);
-  const isAsking = askedAt !== null;
+  /** 받기를 한 번 누른 때와 그때의 값 — 포인트는 되돌릴 수 없어 한 번 더 눌러야 나간다 */
+  const [asked, setAsked] = useState<{ at: number; price: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const labels = closetLabels(locale);
   const name = labels.options[row.item] ?? row.item;
   const rarity = rarityOf(row.item);
@@ -95,10 +95,14 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
   const ratio = me && price > 0 ? me.points.balance / price : 0;
   const saved = Math.min(1, ratio) * 100;
 
+  const isAsking = asked !== null;
+  // 묻는 동안 값이 바뀌었거나 모자라졌으면 처음부터 다시 묻는다
+  if (asked && (asked.price !== price || short > 0)) setAsked(null);
+
   function press(now: number) {
-    if (askedAt === null) setAskedAt(now);
+    if (!asked) setAsked({ at: now, price });
     // 두 번 톡 친 손이 묻는 것을 못 보고 지나가지 않게
-    else if (now - askedAt > DOUBLE_TAP_MS) void buy();
+    else if (now - asked.at > DOUBLE_TAP_MS) void buy();
   }
 
   async function buy() {
@@ -111,7 +115,7 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
     } catch {
       setHasFailed(true);
       setIsBuying(false);
-      setAskedAt(null);
+      setAsked(null);
       // 포인트가 모자라거나 이미 가진 옷일 수 있다 — 지금 값을 다시 받아 화면을 맞춘다
       void reloadRefresh();
     }
@@ -154,27 +158,35 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
         )}
       </figcaption>
       {me && !isOwned && short <= 0 ? (
-        <span className="flex gap-[8px]">
+        <span className="flex gap-[6px]">
           <button
+            ref={buttonRef}
             type="button"
             data-size="sm"
             data-tone={isAsking ? "sun" : undefined}
-            className="play-btn num min-w-0 flex-1"
+            className="play-btn min-w-0 flex-1 px-0!"
             aria-label={isAsking ? t("confirm", { item: name, price: priceText }) : undefined}
             disabled={isBuying}
+            onKeyDown={(e) => {
+              // 누르고 있는 Enter 가 묻는 것을 지나치지 않게
+              if (e.repeat) e.preventDefault();
+            }}
             onClick={(e) => press(e.timeStamp)}
           >
-            {isAsking ? `-${priceText}P OK` : t("buy")}
+            {isAsking ? "OK" : t("buy")}
           </button>
           {isAsking ? (
             <button
               type="button"
               data-size="sm"
               data-tone="white"
-              className="play-btn shrink-0"
+              className="play-btn w-[34px] shrink-0 px-0!"
               aria-label={t("cancel")}
               disabled={isBuying}
-              onClick={() => setAskedAt(null)}
+              onClick={() => {
+                setAsked(null);
+                buttonRef.current?.focus();
+              }}
             >
               ✕
             </button>

@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      NEXT_PUBLIC_SITE_URL: https://suaci.com
+      NEXT_PUBLIC_SITE_URL: https://takesuaci.com
       NEXT_PUBLIC_API_MODE: mock
     steps:
       - uses: actions/checkout@v5

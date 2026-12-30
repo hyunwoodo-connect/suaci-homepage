@@ -778,7 +778,7 @@
       "failed": "purchase failed. try again.",
       "count": "{owned} / {total}",
       "owned": "OWNED",
-      "confirm": "Confirm {item} for {price}P",
+      "confirm": "OK — get {item} for {price}P",
       "cancel": "Cancel"
     },
     "progress": "CLEAR {done} / {total}",

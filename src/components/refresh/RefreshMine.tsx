@@ -16,7 +16,7 @@ import type { ClaimedPlays, MeRefresh } from "@/types";
 import PlayIcon from "./PlayIcon";
 import { useRefresh } from "./useRefresh";
 
-/** 서버의 이름 규칙(한글·영문·숫자 2~10자)과 같다 — 보내기 전에 같은 까닭을 먼저 알린다 */
+/** 서버의 이름 규칙(한글·일본어·영문·숫자 2~10자)과 같다 — 보내기 전에 같은 까닭을 먼저 알린다 */
 const NICKNAME_PATTERN = /^[가-힣ㄱ-ㅎㅏ-ㅣぁ-ゖァ-ヺー一-鿿々a-zA-Z0-9]{2,10}$/;
 
 const LOGIN_HREF = { pathname: "/login", query: { next: REFRESH_PATH } } as const;

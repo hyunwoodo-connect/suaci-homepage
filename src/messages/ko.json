@@ -778,7 +778,7 @@
       "failed": "구매 실패. 다시 시도해 주세요.",
       "count": "{owned} / {total}",
       "owned": "OWNED",
-      "confirm": "{item} — {price}P 사용 확인",
+      "confirm": "OK — {item} {price}P 사용",
       "cancel": "취소"
     },
     "progress": "CLEAR {done} / {total}",

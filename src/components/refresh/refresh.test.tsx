@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import ko from "@/messages/ko.json";
 import { ApiClientError } from "@/lib/api/errors";
 import { readOwnedItems } from "@/lib/prize-box";
-import { resetRefresh } from "@/lib/refresh-state";
+import { patchBalance, resetRefresh } from "@/lib/refresh-state";
 
 const { refreshApi, auth, token } = vi.hoisted(() => ({
   refreshApi: {
@@ -221,7 +221,7 @@ describe("Rankings", () => {
 /** 받기 → 확인. 두 번 톡 친 것으로 치지 않을 만큼 뒤에 누른다 */
 async function buyFirst() {
   fireEvent.click(screen.getByRole("button", { name: "GET" }));
-  const ok = screen.getByText(/OK$/);
+  const ok = screen.getByText("OK");
   const later = createEvent.click(ok);
   Object.defineProperty(later, "timeStamp", { value: Date.now() + 1000 });
   await act(async () => fireEvent(ok, later));
@@ -269,10 +269,20 @@ describe("ItemShop", () => {
     logIn();
     await mount(<ItemShop />);
     fireEvent.click(screen.getByRole("button", { name: "GET" }));
-    fireEvent.click(screen.getByText(/OK$/));
+    fireEvent.click(screen.getByText("OK"));
     expect(refreshApi.buy).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "취소" }));
     expect(screen.getByRole("button", { name: "GET" })).toBeTruthy();
+  });
+
+  it("묻는 동안 포인트가 모자라졌다가 다시 차면 → 처음부터 다시 묻는다", async () => {
+    logIn();
+    await mount(<ItemShop />);
+    fireEvent.click(screen.getByRole("button", { name: "GET" }));
+    act(() => patchBalance(0));
+    act(() => patchBalance(5000));
+    expect(screen.queryByText("OK")).toBeNull();
+    expect(refreshApi.buy).not.toHaveBeenCalled();
   });
 
   it("받지 못하면 → 그 옷 아래에 알리고 다시 누를 수 있다", async () => {
