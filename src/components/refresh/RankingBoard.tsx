@@ -134,7 +134,11 @@ function Piece({ item }: { item: string }) {
     >
       {picture ? (
         // eslint-disable-next-line @next/next/no-img-element -- 옷장 칸 그림은 아바타 에셋 CDN(버전마다 주소가 바뀐다)이라 next/image 최적화를 못 탄다
-        <img src={picture} alt="" className="size-[84%] object-contain" />
+        <img
+          src={picture}
+          alt=""
+          className="size-[84%] rounded-[5px] object-contain mix-blend-multiply"
+        />
       ) : null}
     </span>
   );

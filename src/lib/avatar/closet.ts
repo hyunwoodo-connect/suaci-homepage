@@ -317,7 +317,9 @@ export class Closet {
     b.style.position = "relative";
     if (!isPrint(value)) {
       const picture = b.style.backgroundImage;
-      b.style.background = `${picture} center/78% no-repeat, ${RARITY_BACKDROP[rarity]}`;
+      b.style.background = `${picture} center/82% no-repeat, ${RARITY_BACKDROP[rarity]}`;
+      // 칸 그림의 흰 바탕이 등급 색에 묻힌다
+      b.style.backgroundBlendMode = "multiply, normal, normal";
     }
     const tag = document.createElement("span");
     tag.textContent = name;

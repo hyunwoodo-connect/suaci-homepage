@@ -117,11 +117,7 @@ export default function GameIntro({
             {GAME_LABELS.failed}
           </p>
         ) : isReady ? (
-          <button
-            type="button"
-            onClick={onStart}
-            className="h-full w-full cursor-pointer rounded-[2px] border-0 bg-ink text-[17px] font-medium text-paper transition-colors hover:bg-ink-soft"
-          >
+          <button type="button" onClick={onStart} className="play-btn w-full">
             {GAME_LABELS.start}
           </button>
         ) : (

@@ -115,7 +115,11 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
         )}
         {picture ? (
           // eslint-disable-next-line @next/next/no-img-element -- 옷장 칸 그림은 아바타 에셋 CDN(버전마다 주소가 바뀐다)이라 next/image 최적화를 못 탄다
-          <img src={picture} alt="" className="size-[80%] object-contain" />
+          <img
+            src={picture}
+            alt=""
+            className="size-[84%] rounded-[8px] object-contain mix-blend-multiply"
+          />
         ) : null}
         {isOwned ? (
           <span className="absolute top-[6px] right-[6px] -rotate-[8deg] rounded-full border-[1.5px] border-ink bg-paper px-[8px] py-[4px] text-[11px] leading-none font-medium">

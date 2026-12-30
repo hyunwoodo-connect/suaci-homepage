@@ -46,12 +46,15 @@ const TABLE: Readonly<Record<string, Rarity>> = {
   yarn: "rare",
 };
 
+// 칸 가운데는 하얗게 비운다 — 그 위에 얹은 옷 그림이 제 색으로 보이고 등급 색은 가장자리에서 빛난다
+const GLOW = "radial-gradient(circle,#fff 46%,#ffffff00 76%)";
+
 /** 등급마다의 칸 바탕(그림 뒤) — 색으로 먼저 읽힌다. 전설은 무지갯빛이다 */
 export const RARITY_BACKDROP: Readonly<Record<Rarity, string>> = {
   basic: "#ffffff",
-  rare: "linear-gradient(160deg,#dff4ff,#a9dcff)",
-  epic: "linear-gradient(160deg,#f3dcff,#d2a6ff)",
-  legend: "linear-gradient(130deg,#fff3b8,#ffc9e6 34%,#cfc4ff 66%,#b5f3e4)",
+  rare: `${GLOW},linear-gradient(160deg,#c4eaff,#7cc8ff)`,
+  epic: `${GLOW},linear-gradient(160deg,#e6bdff,#b678ff)`,
+  legend: `${GLOW},linear-gradient(130deg,#ffe36b,#ff9fd3 34%,#a996ff 66%,#76ecd0)`,
 };
 
 /** 옷 하나의 등급 */

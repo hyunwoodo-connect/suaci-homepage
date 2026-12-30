@@ -265,7 +265,11 @@ function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenScene
             >
               {picture ? (
                 // eslint-disable-next-line @next/next/no-img-element -- 옷장 칸 그림은 아바타 에셋 CDN(버전마다 주소가 바뀐다)이라 next/image 최적화를 못 탄다
-                <img src={picture} alt="" className="size-[78%] rounded-[16px] object-contain" />
+                <img
+                  src={picture}
+                  alt=""
+                  className="size-[78%] rounded-[16px] object-contain mix-blend-multiply"
+                />
               ) : null}
               {prize.kind === "points" ? (
                 <span
@@ -310,7 +314,7 @@ function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenScene
           type="button"
           onClick={onNext}
           disabled={!isPopped}
-          className="h-[56px] w-full max-w-[420px] cursor-pointer rounded-[2px] border-0 bg-ink text-[17px] font-medium text-paper transition-opacity disabled:cursor-default disabled:opacity-0"
+          className="play-btn w-full max-w-[420px] disabled:invisible"
         >
           {GAME_LABELS.next}
         </button>
@@ -460,18 +464,16 @@ function EndScene({
       </div>
       {/* 낮은 화면(눕힌 폰)에서도 다시 하기가 첫 화면에 있게 바닥에 붙인다 — 내용은 그 위에서 스크롤된다 */}
       <div className="sticky bottom-0 flex shrink-0 flex-col gap-[8px] bg-paper px-[16px] pt-[8px] pb-[28px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:pb-[10px]">
-        <button
-          type="button"
-          onClick={onAgain}
-          className="mx-auto h-[56px] w-full max-w-[420px] cursor-pointer rounded-[2px] border-0 bg-ink text-[17px] font-medium text-paper [@media(max-height:480px)]:h-[48px]"
-        >
+        <button type="button" onClick={onAgain} className="play-btn mx-auto w-full max-w-[420px]">
           {GAME_LABELS.again}
         </button>
         {next ? (
           // 게임 틀은 게임마다 새로 선다 — 앞 게임의 3D 를 확실히 내려놓게 새 문서로 연다
           <a
             href={`${REFRESH_PATH}/${next.slug}`}
-            className="mx-auto flex h-[52px] w-full max-w-[420px] items-center justify-center rounded-[2px] border border-edge px-[12px] text-[16px] font-medium text-ink no-underline [@media(max-height:480px)]:h-[48px]"
+            data-tone="white"
+            data-size="sm"
+            className="play-btn mx-auto w-full max-w-[420px] no-underline"
           >
             <span className="truncate">
               {fillLabel(GAME_LABELS.nextGame, { title: next.title })}

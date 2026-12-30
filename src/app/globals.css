@@ -906,6 +906,13 @@ video {
   border-radius: 16px;
   font-size: 15px;
 }
+/* 눕힌 폰은 낮아서 단추도 낮다 */
+@media (max-height: 480px) {
+  .play-btn:not([data-size="sm"]) {
+    --depth: 4px;
+    min-height: 46px;
+  }
+}
 .play-btn[data-shape="round"] {
   width: 56px;
   min-height: 56px;
