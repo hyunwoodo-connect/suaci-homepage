@@ -47,7 +47,8 @@ export default function GameLobby({ games, hasQuest = false }: GameLobbyProps) {
     () => "",
   );
   const clearedIds = clearedKey === "" ? [] : clearedKey.split(",");
-  const cleared = new Set(clearedIds);
+  // 다른 기기에서 오늘 깬 것은 서버가 안다 — 오늘의 세 판과 스티커 수가 어긋나지 않게 합친다
+  const cleared = new Set([...clearedIds, ...(me?.clearedToday ?? [])]);
   const events = games.map((game) => game.event);
   const todayEvent = hasQuest ? undefined : pickTodayGame(events, cleared);
   const today = games.find((game) => game.event === todayEvent);

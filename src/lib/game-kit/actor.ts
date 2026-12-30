@@ -22,10 +22,11 @@ import { Wardrobe } from "@/lib/avatar/wardrobe";
 export const BODY_CENTER = 0.75;
 
 /**
- * 게임에는 두고 가는 것: 보드(발밑이 게임의 것이다), 날개와 펫(눕고 앉고 좁은 데를 지나는 게임에서 바닥과 가구를 뚫는다).
+ * 게임에는 두고 가는 것: 보드(발밑이 게임의 것이다), 날개와 펫(눕고 앉고 좁은 데를 지나는 게임에서 바닥과 가구를 뚫는다),
+ * 허리에 두른 것(몸 앞에서 하는 놀이의 물건과 두 손을 가린다).
  * 머리·모자·얼굴·귀·손에 든 것·옷과 별가루는 게임에서도 그대로다
  */
-const LEFT_HOME: readonly PartSlot[] = ["board", "back", "pet"];
+const LEFT_HOME: readonly PartSlot[] = ["board", "back", "pet", "waist"];
 
 /** 게임에 나오는 내 아바타. 발밑이 root 의 원점이고 +z 를 본다 */
 export class Actor {

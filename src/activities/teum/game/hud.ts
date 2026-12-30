@@ -258,9 +258,8 @@ export class Hud {
     let isMuted = muted;
     const draw = () => {
       b.innerHTML = isMuted ? SPEAKER_OFF : SPEAKER_ON;
-      const label = isMuted ? "소리 켜기" : "소리 끄기",
-        pressed = String(isMuted);
-      b.setAttribute("aria-label", label);
+      const pressed = String(!isMuted);
+      b.setAttribute("aria-label", "소리");
       b.setAttribute("aria-pressed", pressed);
     };
     draw();

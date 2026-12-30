@@ -40,6 +40,9 @@ interface PlaySessionDeps {
 /** 서버가 기록을 받지 않을 때의 코드(너무 빨리 깼다 등) */
 const REJECTED = "PLAY_RESULT_REJECTED";
 
+/** 서버가 잠깐 답하지 못했을 때 다시 보내기까지(ms). 같은 판을 두 번 알려도 서버는 처음 답을 그대로 준다 */
+const RETRY_MS = [1000, 3000] as const;
+
 /** 놀거리 하나의 판 묶음을 만든다 */
 export function createPlaySession({
   api,
@@ -64,7 +67,8 @@ export function createPlaySession({
       if (!play) return { ...base, status: "failed" };
       try {
         const playId = await play.playId;
-        const cleared = await api.clearPlay(playId, seconds, play.asMember, score, penalty);
+        const report = () => api.clearPlay(playId, seconds, play.asMember, score, penalty);
+        const cleared = await withRetry(report);
         if (!cleared.first || !cleared.reward) return { ...base, status: "repeat" };
         const { points, boxes } = cleared.reward;
         return { ...base, status: "rewarded", points, prizes: boxes, balance: cleared.balance };
@@ -74,4 +78,19 @@ export function createPlaySession({
       }
     },
   };
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 서버에 닿지 못했거나 서버가 넘어진 것만 다시 보낸다 — 서버가 안 된다고 답한 것은 그대로 던진다
+async function withRetry<T>(send: () => Promise<T>): Promise<T> {
+  for (const wait of RETRY_MS) {
+    try {
+      return await send();
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status < 500) throw err;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+  return send();
 }

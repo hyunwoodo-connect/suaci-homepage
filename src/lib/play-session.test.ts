@@ -61,8 +61,12 @@ describe("createPlaySession", () => {
     s.begin();
     api.clearPlay.mockRejectedValueOnce(new ApiClientError("PLAY_RESULT_REJECTED", "no", 400));
     const rejected = await s.clear(1);
-    api.clearPlay.mockRejectedValueOnce(new Error("offline"));
-    const failed = await s.clear(30);
+    vi.useFakeTimers();
+    api.clearPlay.mockRejectedValue(new Error("offline"));
+    const job = s.clear(30);
+    await vi.advanceTimersByTimeAsync(4000);
+    const failed = await job;
+    vi.useRealTimers();
     expect([rejected.status, failed.status]).toEqual(["rejected", "failed"]);
   });
 
@@ -76,5 +80,18 @@ describe("createPlaySession", () => {
 
   it("판을 열지 않고 깼다고 하면 → failed", async () => {
     expect((await session().clear(30)).status).toBe("failed");
+  });
+
+  it("서버가 잠깐 넘어졌으면 → 같은 판을 다시 보내 보상을 받는다", async () => {
+    vi.useFakeTimers();
+    api.clearPlay.mockRejectedValueOnce(new ApiClientError("SERVER_ERROR", "", 503));
+    const s = session(true);
+    s.begin();
+    const job = s.clear(30);
+    await vi.advanceTimersByTimeAsync(1000);
+    const outcome = await job;
+    vi.useRealTimers();
+    expect(outcome.status).toBe("rewarded");
+    expect(api.clearPlay).toHaveBeenCalledTimes(2);
   });
 });

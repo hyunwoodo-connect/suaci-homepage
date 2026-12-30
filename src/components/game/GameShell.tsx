@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
 import type { RunningGame } from "@/activities/game";
+import { GAME_LABELS } from "@/lib/game-labels";
 import { getGame } from "@/activities/games";
 import { REFRESH_PATH } from "@/constants/site";
 import { eventsApi } from "@/lib/api/events";
@@ -77,6 +78,8 @@ export default function GameShell({
   const [progress, setProgress] = useState(0);
   const [isFailed, setIsFailed] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
+  /** 끝 연출은 끝났는데 서버의 답이 아직이다 */
+  const [isSaving, setIsSaving] = useState(false);
   const [outcome, setOutcome] = useState<PlayOutcome | null>(null);
   const [record, setRecord] = useState<PlayRecord | undefined>(undefined);
   const [next, setNext] = useState<NextGame | null>(null);
@@ -131,8 +134,13 @@ export default function GameShell({
               .catch(() => {});
           },
           onFinished() {
-            void pendingRef.current?.then((result) => {
-              if (!cancelled) setOutcome(result);
+            const pending = pendingRef.current;
+            if (!pending) return;
+            setIsSaving(true);
+            void pending.then((result) => {
+              if (cancelled) return;
+              setIsSaving(false);
+              setOutcome(result);
             });
           },
           onLeave: () => router.push(REFRESH_PATH),
@@ -174,6 +182,14 @@ export default function GameShell({
           onStart={() => setHasStarted(true)}
         />
       )}
+      {isSaving ? (
+        <p
+          role="status"
+          className="absolute inset-0 m-0 flex animate-[game-pop_0.3s_0.6s_both] items-center justify-center bg-paper text-[20px] font-extrabold tracking-[-0.02em] text-ink"
+        >
+          {GAME_LABELS.loading}
+        </p>
+      ) : null}
       {outcome ? (
         <PrizeBoxes
           outcome={outcome}

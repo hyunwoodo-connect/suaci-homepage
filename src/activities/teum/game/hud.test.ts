@@ -10,19 +10,15 @@ describe("Hud 소리 끄기 단추", () => {
     hud.dispose();
   });
 
-  it("누르면 → 끄기·켜기를 알리고 읽는 이름이 바뀐다", () => {
+  it("누르면 → 끄기·켜기를 알리고 켜짐 표시가 바뀐다", () => {
     const parent = document.createElement("div");
     const hud = new Hud(parent);
     const got: boolean[] = [];
     hud.showMuteToggle(false, (muted) => got.push(muted));
     const button = parent.querySelector("button")!;
-    const before = button.getAttribute("aria-label");
+    const before = button.getAttribute("aria-pressed");
     button.click();
-    expect([before, button.getAttribute("aria-label"), got]).toEqual([
-      "소리 끄기",
-      "소리 켜기",
-      [true],
-    ]);
+    expect([before, button.getAttribute("aria-pressed"), got]).toEqual(["true", "false", [true]]);
     hud.dispose();
   });
 

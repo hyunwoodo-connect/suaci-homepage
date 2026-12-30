@@ -179,7 +179,7 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
         </div>
         <h2
           id={titleId}
-          className="relative m-0 animate-[game-pop_0.5s_cubic-bezier(.3,1.6,.5,1)_both] text-[64px] leading-none font-medium tracking-[-0.05em]"
+          className="relative m-0 animate-[game-pop_0.5s_cubic-bezier(.3,1.6,.5,1)_both] text-[64px] [@media(max-height:480px)]:text-[44px] leading-none font-medium tracking-[-0.05em]"
         >
           {GAME_LABELS.cleared}
         </h2>
@@ -464,7 +464,11 @@ function EndScene({
       </div>
       {/* 낮은 화면(눕힌 폰)에서도 다시 하기가 첫 화면에 있게 바닥에 붙인다 — 내용은 그 위에서 스크롤된다 */}
       <div className="sticky bottom-0 flex shrink-0 flex-col gap-[8px] bg-paper px-[16px] pt-[8px] pb-[28px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:pb-[10px]">
-        <button type="button" onClick={onAgain} className="play-btn mx-auto w-full max-w-[420px]">
+        <button
+          type="button"
+          onClick={onAgain}
+          className="play-btn mx-auto w-full max-w-[420px] [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1"
+        >
           {GAME_LABELS.again}
         </button>
         {next ? (
@@ -473,7 +477,7 @@ function EndScene({
             href={`${REFRESH_PATH}/${next.slug}`}
             data-tone="white"
             data-size="sm"
-            className="play-btn mx-auto w-full max-w-[420px] no-underline"
+            className="play-btn mx-auto w-full max-w-[420px] no-underline [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1"
           >
             <span className="truncate">
               {fillLabel(GAME_LABELS.nextGame, { title: next.title })}
@@ -483,7 +487,7 @@ function EndScene({
         <button
           type="button"
           onClick={onLeave}
-          className="mx-auto h-[48px] cursor-pointer border-0 bg-transparent px-[16px] text-[15px] text-ink underline underline-offset-[3px]"
+          className="mx-auto h-[48px] shrink-0 cursor-pointer border-0 bg-transparent px-[16px] text-[15px] text-ink underline underline-offset-[3px]"
         >
           {GAME_LABELS.leave}
         </button>
@@ -612,7 +616,8 @@ function PrizeTile({ prize }: PrizeTileProps) {
 // 나온 것의 이름: 덤 포인트는 "5포인트", 옷장 칸은 옷장에 보이는 이름 그대로(게임 화면은 한국어)
 function prizeName(prize: BoxPrize): string {
   if (prize.kind === "points") return fillLabel(GAME_LABELS.points, { points: prize.points });
-  return closetLabels("ko").options[prize.item] ?? prize.item;
+  const { options, isles } = closetLabels("ko");
+  return options[prize.item] ?? isles[prize.item] ?? prize.item;
 }
 
 // 이번 판에 받은 포인트: 늘 주는 것 + 박스에서 나온 덤

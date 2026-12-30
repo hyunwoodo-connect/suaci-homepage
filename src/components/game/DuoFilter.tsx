@@ -21,9 +21,9 @@ export default function DuoFilter() {
           <feFuncB type="gamma" exponent="2.4" />
         </feComponentTransfer>
         <feComponentTransfer>
-          <feFuncR type="table" tableValues="0.043 0.824" />
-          <feFuncG type="table" tableValues="0.361 0.941" />
-          <feFuncB type="table" tableValues="0.208 0.455" />
+          <feFuncR type="table" tableValues="0.031 0.792" />
+          <feFuncG type="table" tableValues="0.204 0.945" />
+          <feFuncB type="table" tableValues="0.118 0.369" />
         </feComponentTransfer>
       </filter>
     </svg>
