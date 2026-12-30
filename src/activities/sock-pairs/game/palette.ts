@@ -15,7 +15,9 @@ export const FLOOR = "#f0b98a",
 export const CHEST = "#7aa8ff",
   CHEST_FRONT = "#a9c6ff",
   KNOB = "#ffd23a",
-  CHEST_INSIDE = "#4f76c9";
+  CHEST_INSIDE = "#4f76c9",
+  /** 닫힌 서랍 사이의 틈 */
+  CHEST_GAP = "#2c447d";
 /** 뒤집힌 채 말린 양말: 안쪽 천·접힌 목·목의 줄무늬와 뒤꿈치와 발끝 */
 export const INSIDE_OUT = "#f7efe2",
   INSIDE_CUFF = "#e3d4bd",

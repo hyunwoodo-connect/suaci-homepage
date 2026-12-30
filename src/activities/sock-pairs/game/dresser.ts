@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { ease } from "@/lib/avatar/motion";
 
 import type { SockKind } from "./kinds";
-import { CHEST, CHEST_FRONT, CHEST_INSIDE, KNOB } from "./palette";
+import { CHEST, CHEST_FRONT, CHEST_GAP, CHEST_INSIDE, KNOB } from "./palette";
 import type { Socks } from "./socks";
 import { Solid, toyMaterial } from "./solid";
 
@@ -132,6 +132,8 @@ function buildBody(): Built {
     solid.ball(0.04, KNOB, { at: [-0.25, y, knobZ] });
     solid.ball(0.04, KNOB, { at: [0.25, y, knobZ] });
   }
+  // 두 서랍 사이의 검은 틈 — 끼인 양말이 여기서 나온다
+  solid.box([1.02, 0.06, 0.03], CHEST_GAP, { at: [0, 0.61, front] }, 0.005);
   for (const x of [-0.48, 0.48])
     for (const z of [-0.18, 0.18]) solid.ball(0.05, CHEST_FRONT, { at: [x, 0.03, z] });
   const glossy = toyMaterial(0.4);

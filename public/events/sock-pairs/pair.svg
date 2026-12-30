@@ -4,7 +4,7 @@
     <clipPath id="in"><use href="#sock"/></clipPath>
   </defs>
   <g transform="translate(2 9) rotate(-9 30 36)">
-    <use href="#sock" fill="#0B5C35"/>
+    <use href="#sock" fill="#08341E"/>
     <g clip-path="url(#in)" fill="#FFFFFF">
       <rect x="10" y="11" width="32" height="5"/>
       <rect x="10" y="21" width="32" height="5"/>
@@ -12,7 +12,7 @@
   </g>
   <g transform="translate(20 6) rotate(7 30 36)">
     <use href="#sock" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="7" stroke-linejoin="round"/>
-    <use href="#sock" fill="#0B5C35"/>
+    <use href="#sock" fill="#08341E"/>
     <g clip-path="url(#in)" fill="#FFFFFF">
       <rect x="10" y="11" width="32" height="5"/>
       <rect x="10" y="21" width="32" height="5"/>
