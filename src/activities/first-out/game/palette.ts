@@ -20,7 +20,7 @@ export const BOOTH = "#ff8f7a",
   SIGN_TEXT = "#ffffff";
 /** 내 차(브랜드의 라임)와 그 줄무늬 */
 export const MY_CAR = "#c6ee4e",
-  MY_STRIPE = "#0b5c35";
+  MY_STRIPE = "#08341e";
 /** 막은 차들 · 버스 */
 export const CAR_COLORS: readonly string[] = [
     "#ff7b6b",

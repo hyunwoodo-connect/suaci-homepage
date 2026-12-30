@@ -24,7 +24,7 @@ export function createLogoTextures(): LogoTextures {
   cb.width = 1024;
   cb.height = 512;
   const bg = cb.getContext("2d")!;
-  bg.fillStyle = "#d2f074";
+  bg.fillStyle = "#caf15e";
   bg.fillRect(0, 0, 1024, 512);
   const balloon = new THREE.CanvasTexture(cb);
   balloon.colorSpace = THREE.SRGBColorSpace;

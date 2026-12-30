@@ -243,7 +243,7 @@ export class Table {
     const isRinging = this.ring > 0,
       shiverPhase = this.time * 70,
       shiver = isRinging ? Math.sin(shiverPhase) * 0.012 : 0,
-      glow = isRinging ? "#d2f074" : "#46566a";
+      glow = isRinging ? "#caf15e" : "#46566a";
     this.screen.material.color.set(glow);
     this.screen.position.x = PHONE.x + shiver;
     this.waft();

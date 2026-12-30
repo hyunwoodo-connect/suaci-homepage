@@ -17,10 +17,10 @@ const SHOUT_MS = 720,
   FLOAT_MS = 800;
 /** 방울 그림 */
 const BUBBLE_ICON =
-  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="currentColor"/><path d="M7.2 10.2a5.2 5.2 0 013.6-3.7" fill="none" stroke="#D2F074" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="currentColor"/><path d="M7.2 10.2a5.2 5.2 0 013.6-3.7" fill="none" stroke="#CAF15E" stroke-width="2.2" stroke-linecap="round"/></svg>';
 /** 가리키는 손(손끝이 왼쪽 위 모서리 근처) */
 const HAND_ICON =
-  '<svg viewBox="0 0 48 58" width="46" height="56" aria-hidden="true"><path d="M17 5.5a5 5 0 0110 0V24l10.5 2.2c4.6 1 6.8 4.3 6 8.8l-1.9 11c-.9 5-4.2 8-9.2 8H21.5c-3.800 0-6.300-1.700-8.200-4.800L4.700 35.600c-2.200-3.600 1.500-7.300 5.200-5.200L17 34.500z" fill="#D2F074" stroke="#0B5C35" stroke-width="3.2" stroke-linejoin="round"/></svg>';
+  '<svg viewBox="0 0 48 58" width="46" height="56" aria-hidden="true"><path d="M17 5.5a5 5 0 0110 0V24l10.5 2.2c4.6 1 6.8 4.3 6 8.8l-1.9 11c-.9 5-4.2 8-9.2 8H21.5c-3.800 0-6.300-1.700-8.200-4.800L4.700 35.600c-2.200-3.600 1.500-7.300 5.200-5.200L17 34.500z" fill="#CAF15E" stroke="#08341E" stroke-width="3.2" stroke-linejoin="round"/></svg>';
 
 /** 화면 표시 */
 export class Hud {

@@ -42,9 +42,9 @@ describe("WaterBalloonHud 개수 알약", () => {
       fills.push(pill.style.background);
     }
     expect(fills).toEqual([
-      "linear-gradient(90deg, #d2f074 0%, rgba(255,255,255,.95) 0%)",
-      "linear-gradient(90deg, #d2f074 30%, rgba(255,255,255,.95) 30%)",
-      "linear-gradient(90deg, #d2f074 100%, rgba(255,255,255,.95) 100%)",
+      "linear-gradient(90deg, #caf15e 0%, rgba(255,255,255,.95) 0%)",
+      "linear-gradient(90deg, #caf15e 30%, rgba(255,255,255,.95) 30%)",
+      "linear-gradient(90deg, #caf15e 100%, rgba(255,255,255,.95) 100%)",
     ]);
   });
 
@@ -134,8 +134,8 @@ describe("WaterBalloonHud 핀", () => {
   it("준 핀만 보인다: 그 자리에, 그 진하기로", () => {
     const { parent, hud } = mount();
     hud.setPins([
-      { x: 100, y: 200, tint: "#a9ff39", alpha: 1 },
-      { x: 300, y: 500, tint: "#a9ff39", alpha: 0.4 },
+      { x: 100, y: 200, tint: "#caf15e", alpha: 1 },
+      { x: 300, y: 500, tint: "#caf15e", alpha: 0.4 },
     ]);
     const pins = shown(parent);
     expect(pins).toHaveLength(2);
@@ -148,10 +148,10 @@ describe("WaterBalloonHud 핀", () => {
   it("다음에 덜 주거나 진하기가 0 이면 → 남는 핀은 숨는다", () => {
     const { parent, hud } = mount();
     hud.setPins([
-      { x: 100, y: 200, tint: "#a9ff39", alpha: 1 },
-      { x: 300, y: 500, tint: "#a9ff39", alpha: 1 },
+      { x: 100, y: 200, tint: "#caf15e", alpha: 1 },
+      { x: 300, y: 500, tint: "#caf15e", alpha: 1 },
     ]);
-    hud.setPins([{ x: 100, y: 200, tint: "#a9ff39", alpha: 0 }]);
+    hud.setPins([{ x: 100, y: 200, tint: "#caf15e", alpha: 0 }]);
     expect(shown(parent)).toHaveLength(0);
   });
 });

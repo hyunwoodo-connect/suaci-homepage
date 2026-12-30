@@ -143,7 +143,7 @@ function createRibbon(s: Services, wMul: number, aMul: number, add: boolean): Ri
   const rpos = new Float32Array(posFloats),
     rcol = new Float32Array(colFloats),
     idx: number[] = [],
-    c0 = new THREE.Color(0xa9ff39),
+    c0 = new THREE.Color(0xcaf15e),
     c1 = new THREE.Color(0xffffff),
     c = new THREE.Color();
   const lastIndex = RN - 1;

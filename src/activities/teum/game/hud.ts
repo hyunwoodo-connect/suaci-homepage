@@ -33,7 +33,7 @@ const COACH_RING = 84;
 const STICK_DIM = 0.3;
 /** 3D 세계 위의 흰 단추에 주는 그림자 · 옷장(밝은 바탕)에서의 단추 색 */
 const ICON_SHADOW = "drop-shadow(0 1px 3px rgba(0,0,0,.4))",
-  STUDIO_INK = "#0b5c35";
+  STUDIO_INK = "#08341e";
 
 /** 안내 글자·끌기 동그라미 */
 export class Hud {

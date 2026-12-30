@@ -175,7 +175,7 @@ function buildLaundry(): THREE.BufferGeometry {
   solid.box([0.2, 0.22, 0.03], 0xffffff, { at: [1.4, -0.16, 0], turn: [0, 0, 0.5] }, 0.012);
   solid.box([0.2, 0.22, 0.03], 0xffffff, { at: [2.1, -0.16, 0], turn: [0, 0, -0.5] }, 0.012);
   const socks: readonly (readonly [number, number])[] = [
-    [2.75, 0xd2f074],
+    [2.75, 0xcaf15e],
     [3.05, 0xff9fb8],
   ];
   for (const [x, color] of socks) {

@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 
-// 받은 모델의 재질을 팝 톤으로 칠할 때 놀이와 아바타가 같이 쓰는 것: 안 쓰는 그림 비우기, 키컬러(라임 #A9FF39) 지키기
+// 받은 모델의 재질을 팝 톤으로 칠할 때 놀이와 아바타가 같이 쓰는 것: 안 쓰는 그림 비우기, 키컬러(라임 #CAF15E) 지키기
 
 /** 톤이 쓰지 않는 그림 */
 const UNUSED_MAPS = ["metalnessMap", "roughnessMap", "normalMap"] as const;

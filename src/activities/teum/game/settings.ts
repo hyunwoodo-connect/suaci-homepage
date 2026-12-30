@@ -46,7 +46,7 @@ export const FLIGHT = Object.freeze({
 });
 
 /** 키컬러 라임 */
-export const LIME = 0xa9ff39;
+export const LIME = 0xcaf15e;
 /** 톤을 칠하기 전 놀이기구 색 */
 export const GREY_TOY = 0xb9bdbc;
 /** 흰색(바꾸지 않는다) */

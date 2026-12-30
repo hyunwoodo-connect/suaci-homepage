@@ -62,9 +62,13 @@ describe("readLook", () => {
       bot: "#123456",
       hand: "scarf",
       hair: "",
-      shoe: "#a9ff39",
+      shoe: "#caf15e",
     });
-    expect(look).toEqual({ ...DEFAULT_LOOK, top: "rose", shoe: "#a9ff39" });
+    expect(look).toEqual({ ...DEFAULT_LOOK, top: "rose", shoe: "#caf15e" });
+  });
+
+  it("키컬러를 바꾸기 전의 라임으로 저장된 차림 → 지금 라임으로 읽는다", () => {
+    expect(readLook({ shoe: "#a9ff39" }).shoe).toBe("#caf15e");
   });
 
   it("객체가 아니면 → 처음 차림", () => {

@@ -86,8 +86,8 @@ export class Jets implements Thing {
       fog: false,
     });
     const auroraMat = new THREE.MeshStandardMaterial({
-      color: 0xa9ff39,
-      emissive: 0xa9ff39,
+      color: 0xcaf15e,
+      emissive: 0xcaf15e,
       emissiveIntensity: 0.5,
       transparent: true,
       opacity: 0.3,

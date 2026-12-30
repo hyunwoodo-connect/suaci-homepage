@@ -2,7 +2,7 @@ import type * as THREE from "three";
 
 import { KEY_HOLD_GLSL } from "@/lib/asset-kit/material";
 
-// 키컬러(라임 #A9FF39)를 화면에 제 색으로 내는 셰이더 조각 둘(톤 규칙 ④ — look.ts):
+// 키컬러(라임 #CAF15E)를 화면에 제 색으로 내는 셰이더 조각 둘(톤 규칙 ④ — look.ts):
 // 1) 키컬러 지키기(KEY_HOLD_GLSL — 아바타의 칠과 같이 쓰는 조각이라 lib/asset-kit/material 에 있다): 라임인 면은 조명에 밀려 누렇게 뜨지 않게 칠한다
 // 2) 끝 장면의 라임 물결(FLOOD_GLSL): 한 자리에서 퍼지는 원이 닿은 면부터 라임이 된다
 // 도형 재질은 keyify 로 둘을 한 번에 입고, 제 셰이더를 덧입히는 재질(꽃잎·땅·모델)은 조각을 골라 넣는다
@@ -19,7 +19,7 @@ export interface FloodUniform {
 export const FLOOD_OFF = 2,
   FLOOD_ALL = -2;
 
-/** 키컬러(셰이더가 셈하는 선형 색 공간의 #A9FF39) */
+/** 키컬러(셰이더가 셈하는 선형 색 공간의 #CAF15E) */
 export const KEY_GLSL = "vec3(0.397, 1.0, 0.041)";
 
 /**
