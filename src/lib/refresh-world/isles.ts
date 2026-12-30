@@ -47,7 +47,7 @@ export const ISLES: readonly Isle[] = [
     id: "moonlight",
     sky: [0xb7a2ff, 0x5a4ac0, 0x17144f],
     land: [0x9a83ea, 0x44347f],
-    cloud: 0x9c8be0,
+    cloud: 0x6a5bb8,
     isNight: true,
     things: [
       { key: "moonswing", x: 0.98, z: -0.75, size: 1.3, yaw: -110 },
@@ -68,7 +68,6 @@ export const ISLES: readonly Isle[] = [
       { key: "s_lollipop", x: 1, z: -0.85, size: 1.35, yaw: -110 },
       { key: "macaron", x: 1.02, z: 0.1, size: 0.3 },
       { key: "s_icecream", x: -0.5, z: -1.35, size: 0.95 },
-      { key: "s_donut", x: 0.1, z: -7, size: 0.7, yaw: -70, lift: 3.5 },
     ],
     far: [
       { key: "cake", x: -1.45, z: -5, y: 1.3, size: 1.6 },

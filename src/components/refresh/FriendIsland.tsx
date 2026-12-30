@@ -123,7 +123,7 @@ function FriendStage({ isle }: { isle: FriendIsle }) {
   }, [isle, locale]);
 
   return (
-    <div className="relative h-[max(520px,78svh)] bg-[var(--sky-low)]">
+    <div className="relative h-[max(330px,78svh)] bg-[var(--sky-low)]">
       <div className="absolute inset-0">
         <canvas
           ref={canvasRef}
