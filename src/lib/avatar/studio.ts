@@ -40,9 +40,8 @@ const TOP = 1.2,
   FLOOR = -0.95;
 /** 위쪽 단추 줄의 몫(px) */
 const HEAD_PX = 70;
-/** 옆의 장비 칸 한 줄이 차지하는 폭(px)과, 몸 가운데에서 펫의 바깥 끝까지(m) */
-const SLOTS_PX = 64,
-  PET_REACH = 0.88;
+/** 몸 가운데에서 펫의 바깥 끝까지(m) */
+const PET_REACH = 1.02;
 /** 물러서고 다가가는 빠르기(프레임마다 남은 거리의 몫) */
 const ZOOM_EASE = 0.14;
 
@@ -125,7 +124,7 @@ export class Studio {
       perPx = (TOP - FLOOR) / room,
       halfFov = THREE.MathUtils.degToRad(FOV) / 2,
       // 펫은 몸 옆에 떠 있다 — 좁은 화면에서는 장비 칸 뒤에 숨지 않을 만큼 물러선다
-      side = Math.max(60, innerWidth / 2 - SLOTS_PX),
+      side = Math.max(56, innerWidth / 2 - this.closet.slotsWidth),
       wide = this.wardrobe.look.pet === "" ? 0 : PET_REACH / side,
       want = Math.max(perPx, wide);
     this.zoom += (want - this.zoom) * (this.zoom === 0 ? 1 : ZOOM_EASE);

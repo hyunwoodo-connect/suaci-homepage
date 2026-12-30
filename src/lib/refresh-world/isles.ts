@@ -113,6 +113,6 @@ export function plainWith(next: Isle, share: number): Isle {
   if (!landmark) return PLAIN;
   const near = -9 + share * 4.4,
     side = landmark.x < 0 ? -1 : 1;
-  const far = [{ ...landmark, x: side * 1.55, z: near, y: 1.5 }];
+  const far = [{ ...landmark, x: side * 1.45, z: near, y: 0.75 }];
   return { ...PLAIN, far, farLand: next.land };
 }

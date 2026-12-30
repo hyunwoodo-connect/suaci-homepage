@@ -33,6 +33,9 @@ const LEFT_TABS: readonly LookTab[] = ["hat", "hair", "face", "top", "bot", "sho
 /** 장비 칸이 시작하는 높이(px)와, 이보다 낮으면 눕힌 폰으로 치는 화면 높이(px) */
 const SLOTS_TOP = 78,
   SHORT_PX = 480;
+/** 섬 카드의 가장 좁은 폭(px)과, 카드의 칸에 등급 이름을 적지 않는 화면 폭(px) */
+const CARD_PX = 270,
+  NARROW_PX = 360;
 /** 톡 누른 것으로 치는 움직임(px) */
 const TAP_SLOP = 8;
 /** 고를 때 터지는 조각의 수와 색(등급마다) */
@@ -205,6 +208,12 @@ export class Closet {
     return this.sheet.offsetHeight;
   }
 
+  /** 화면 가장자리에서 장비 칸의 안쪽 끝까지(px) — 펫이 그 뒤에 숨지 않게 카메라가 물러선다 */
+  get slotsWidth(): number {
+    const edge = this.columns[0].getBoundingClientRect();
+    return edge.right;
+  }
+
   /** 화면 크기에 맞춘다: 장비 칸은 판에 가리지 않게 줄을 나누고, 눕힌 폰에서는 판을 줄인다(뒤로 단추가 있어 OK 는 접는다) */
   fit() {
     const isShort = innerHeight < SHORT_PX;
@@ -293,7 +302,7 @@ export class Closet {
       ? isles.map((isle) => this.setCard(isle, look, locks))
       : values.map((value) => this.cell(this.tab, value, look, locks));
     this.grid.style.gridTemplateColumns = this.isSets
-      ? "repeat(auto-fill,minmax(min(300px,100%),1fr))"
+      ? `repeat(auto-fill,minmax(min(${CARD_PX}px,100%),1fr))`
       : "repeat(auto-fill,minmax(70px,1fr))";
     const scrolled = this.grid.scrollTop;
     this.grid.replaceChildren(...cells);
@@ -400,6 +409,9 @@ export class Closet {
     });
     for (const [tab, item] of piecesOf(isle)) {
       const piece = this.cell(tab, item, look, locks);
+      // 아주 좁은 화면의 작은 칸에서는 등급 이름이 자물쇠와 겹친다 — 바탕색이 등급을 말한다
+      if (innerWidth < NARROW_PX || innerHeight < SHORT_PX)
+        piece.querySelector("[data-rarity]")?.remove();
       row.append(piece);
     }
     card.append(row);
@@ -483,6 +495,7 @@ export class Closet {
     this.backdrop(b, value);
     const tag = document.createElement("span");
     tag.textContent = name;
+    tag.dataset.rarity = rarity;
     Object.assign(tag.style, {
       position: "absolute",
       left: "3px",
