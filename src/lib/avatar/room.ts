@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import type { LoadedAsset } from "@/lib/asset-kit/load";
+import type { AssetLoader } from "@/lib/asset-kit/load";
 import { createAssetLoader } from "@/lib/asset-kit/load";
 import type { Manifest } from "@/lib/asset-kit/manifest";
 
@@ -27,12 +28,33 @@ import { Wardrobe } from "./wardrobe";
 // 평소에는 틀 가운데에 선 아바타 둘레를 카메라가 천천히 돌며 비추고(초상 — 밀어서 돌려 볼 수도 있다), 옷장을 열면 놀이 안의 꾸미기 씬(studio)과 같은 화면이 된다 —
 // 같은 옷장·같은 기록이라 여기서 고른 차림이 어느 놀이에서든 그대로 나온다. 방은 장면·카메라·빛을 내주고 프레임을 돌리기만 한다
 
+/** 방에 차린 무대가 받는 것 */
+export interface SetParts {
+  scene: THREE.Scene;
+  canvas: HTMLCanvasElement;
+  /** 아바타를 담은 틀 — 무대가 돌린다(옷장을 열면 방이 앞을 보게 되돌린다) */
+  avatar: THREE.Group;
+  loader: AssetLoader;
+  /** 무대의 손짓을 받아도 되나(그리기 시작했고 옷장이 닫혀 있다) */
+  canPlay(): boolean;
+  /** 움직임 줄이기를 켰다 */
+  isStill: boolean;
+}
+
+/** 방에 차린 무대: 옷장이 닫혀 있는 동안 카메라와 둘레의 것을 맡는다 */
+export interface RoomSet {
+  step(dt: number, camera: THREE.PerspectiveCamera): void;
+  dispose(): void;
+}
+
 /** 방을 여는 값 */
 interface RoomOptions {
   /** 방을 여는 화면의 언어(옷장 글자) */
   locale: string;
   /** 아직 받지 못한 것(지금 — 놀이를 깨면 열리는 옷) */
   locks: () => Locks;
+  /** 아바타 둘레에 차릴 무대. 없으면 아바타만 서 있는 초상이다 */
+  set?: (parts: SetParts) => RoomSet;
 }
 
 /** 방을 여는 쪽(화면)에 알리는 것 */
@@ -143,6 +165,11 @@ export function openAvatarRoom(
     onToggle(isOpen) {
       isDressing = isOpen;
       table.face();
+      if (isOpen && set) {
+        tiltG.rotation.y = 0;
+        camera.fov = FOV;
+        camera.updateProjectionMatrix();
+      }
       on.onToggle(isOpen);
     },
     onPicked() {},
@@ -164,6 +191,8 @@ export function openAvatarRoom(
   // 초상의 카메라는 돌림판을 따라 아바타 둘레를 돈다(저절로, 그리고 밀어서)
   const table = new Turntable(isStill);
   let hasTurned = false;
+  const canPlay = () => isStarted && !isDressing && !stopped;
+  const set = options.set?.({ scene, canvas, avatar: tiltG, loader, canPlay, isStill }) ?? null;
   // 방 안의 아바타는 나아가지 않는다 — 제자리에서 둥실 떠 있는 몸짓만
   const frame: PoseInput = { dt: 0, tot: 0, vy: 0, air: 0, fx: 0, time: 0 };
   const step = (dt: number) => {
@@ -173,9 +202,12 @@ export function openAvatarRoom(
     studio.update(frame);
     if (!isDressing) {
       const hasBoard = wardrobe.look.board !== "";
-      table.step(dt);
-      shadow.position.y = hasBoard ? SHADOW_BOARD_Y : SHADOW_Y;
-      framePortrait(camera, table.angle, hasBoard);
+      shadow.position.y = hasBoard && !set ? SHADOW_BOARD_Y : SHADOW_Y;
+      if (set) set.step(dt, camera);
+      else {
+        table.step(dt);
+        framePortrait(camera, table.angle, hasBoard);
+      }
     }
     renderer.render(scene, camera);
   };
@@ -212,7 +244,7 @@ export function openAvatarRoom(
   });
   watcher.observe(canvas);
   const stopTurning = listenTurn(canvas, {
-    canTurn: () => isStarted && !isDressing,
+    canTurn: () => !set && canPlay(),
     onHold: () => table.hold(),
     onMove(dx) {
       table.move(dx);
@@ -270,6 +302,7 @@ export function openAvatarRoom(
       shadow.material.map?.dispose();
       shadow.material.dispose();
       studio.dispose();
+      set?.dispose();
       models.dispose();
       stage.dispose();
     },

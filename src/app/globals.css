@@ -801,3 +801,209 @@ video {
     transform: rotate(360deg);
   }
 }
+
+/* ---- refresh: 게임이 사는 다른 공간 ----
+   오너 2026-12-30: refresh 는 쇼핑 화면과 아예 다른 공간이어야 한다. 그래서 이 화면만 반반 틀을 풀고 화면 가득 하늘이 된다 —
+   위 줄(워드마크·메뉴)은 같은 것이 하늘 위에 떠 있고, 아래는 떠 있는 판들이다. 하늘은 위에서 아래로 옅어지고 바닥은 섬의 라임이다.
+   색은 넷: 하늘, 흰 판, 라임(누르는 것), 짙은 초록(테두리와 글자) */
+.store-shell[data-view="refresh"] {
+  --sky-top: #6cc9f2;
+  --sky-low: #dcf5ff;
+  display: block;
+  background: linear-gradient(var(--sky-low), #f3fbe0 72%, var(--paper));
+}
+.store-shell[data-view="refresh"] .store-nav {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 6;
+  border-bottom: 0;
+}
+.store-shell[data-view="refresh"] .store-mid {
+  position: absolute;
+  inset: 58px auto auto 0;
+  z-index: 4;
+  padding: 10px 20px 0;
+  pointer-events: none;
+}
+.store-shell[data-view="refresh"] .store-lead {
+  display: none;
+}
+.store-shell[data-view="refresh"] .store-title,
+.play-title {
+  font-weight: 800;
+  text-shadow:
+    3px 0 #fff,
+    -3px 0 #fff,
+    0 3px #fff,
+    0 -3px #fff,
+    2px 2px #fff,
+    -2px 2px #fff,
+    2px -2px #fff,
+    -2px -2px #fff,
+    0 6px #08341e2e;
+}
+.store-shell[data-view="refresh"] .store-legal,
+.store-shell[data-view="refresh"] .store-foot {
+  border-top: 0;
+}
+@media (min-width: 768px) {
+  .store-shell[data-view="refresh"] .store-nav {
+    top: 0;
+    right: 0;
+    padding: 16px 28px 0;
+  }
+  .store-shell[data-view="refresh"] .store-mid {
+    inset: 172px auto auto 0;
+    padding: 12px 28px 0;
+  }
+  .store-shell[data-view="refresh"] .store-right {
+    border-left: 0;
+  }
+  .store-shell[data-view="refresh"] .store-foot {
+    position: static;
+    padding: 0 28px 24px;
+  }
+}
+/* 누르는 것: 두툼한 젤리. 옆면이 보이고, 누르면 그 두께만큼 쑥 들어간다 */
+.play-btn {
+  --depth: 6px;
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 0 26px;
+  margin-bottom: var(--depth);
+  border: 3px solid var(--ink);
+  border-radius: 22px;
+  background: linear-gradient(#eaff9c, var(--paper) 42%, #a3dc2c);
+  box-shadow:
+    inset 0 3px 0 #ffffffb8,
+    inset 0 -4px 0 #6fa81433,
+    0 var(--depth) 0 var(--ink);
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  transition:
+    transform 0.09s ease-out,
+    box-shadow 0.09s ease-out;
+}
+.play-btn[data-tone="white"] {
+  background: linear-gradient(#fff, #fff 42%, #d8eef7);
+}
+.play-btn[data-tone="sun"] {
+  background: linear-gradient(#fff2a0, #ffd84a 42%, #ffb52e);
+}
+.play-btn[data-size="sm"] {
+  --depth: 4px;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 16px;
+  font-size: 15px;
+}
+.play-btn[data-shape="round"] {
+  width: 56px;
+  min-height: 56px;
+  padding: 0;
+  border-radius: 50%;
+}
+@media (hover: hover) {
+  .play-btn:not(:disabled):hover,
+  .group:hover .play-btn {
+    filter: brightness(1.05);
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 3px 0 #ffffffb8,
+      inset 0 -4px 0 #6fa81433,
+      0 calc(var(--depth) + 2px) 0 var(--ink);
+  }
+}
+.play-btn:not(:disabled):active,
+.group:active .play-btn {
+  transform: translateY(var(--depth));
+  box-shadow:
+    inset 0 3px 0 #ffffff80,
+    0 0 0 var(--ink);
+}
+.play-btn:disabled {
+  filter: grayscale(0.7);
+  opacity: 0.6;
+  cursor: default;
+}
+/* 떠 있는 판 */
+.play-panel {
+  border: 3px solid var(--ink);
+  border-radius: 30px;
+  background: #fff;
+  box-shadow: 0 8px 0 var(--ink);
+}
+/* 게임 카드: 판과 같은 결이고 누르면 들어간다 */
+.play-card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 6px 0 var(--ink);
+  transition:
+    transform 0.09s ease-out,
+    box-shadow 0.09s ease-out;
+}
+@media (hover: hover) {
+  .play-card:hover {
+    transform: translateY(-3px) rotate(-0.6deg);
+    box-shadow: 0 9px 0 var(--ink);
+  }
+}
+.play-card:active {
+  transform: translateY(6px);
+  box-shadow: 0 0 0 var(--ink);
+}
+/* 판 위에 붙는 딱지 */
+.play-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  background: #ffd84a;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+/* 동전 */
+.play-coin {
+  display: inline-flex;
+  width: 1.15em;
+  height: 1.15em;
+  align-items: center;
+  justify-content: center;
+  border: 0.09em solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6b8, #ffd23a 48%, #f5a81c);
+}
+.play-coin::after {
+  width: 0.5em;
+  height: 0.5em;
+  border: 0.09em solid #b96f00;
+  border-radius: 50%;
+  content: "";
+}
+/* 전설 뒤에 도는 무지갯빛 */
+.play-legend {
+  background: conic-gradient(#ffe98a, #ffb3da, #c7b8ff, #9fefdc, #ffe98a);
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-btn,
+  .play-card {
+    transition: none;
+  }
+}

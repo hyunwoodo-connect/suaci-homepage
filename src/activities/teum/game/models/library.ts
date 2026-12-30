@@ -293,7 +293,8 @@ export class ModelLibrary {
       // 어떤 에셋의 재질인지(그리기 호출을 셀 때 이름으로 본다)
       mat.name = k;
       const outfit = k === AVATAR_BODY ? this.lookU.outfit : null;
-      paintAvatar(mat, outfit, isPearl(k));
+      const isPearly = isPearl(k);
+      paintAvatar(mat, outfit, isPearly);
       return;
     }
     const sh = this.sharedOf(k);

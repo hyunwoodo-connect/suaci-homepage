@@ -1,3 +1,4 @@
+import { Group } from "three";
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_LOOK } from "./outfit";
@@ -19,6 +20,7 @@ function setup(
   const rig = {
     wear: (k: string) => calls.push(`+${k}`),
     strip: (slot: string) => calls.push(`-${slot}`),
+    hold: new Group(),
   } as unknown as RigHandle;
   const avatar = { whenRig: (cb: (r: RigHandle) => void) => cb(rig) } as RigOwner;
   const store = new MemoryAvatarStore({ ...emptyAvatarRecord(), ...saved });
@@ -35,7 +37,8 @@ function setup(
 describe("Wardrobe · 아바타 기록", () => {
   /** 몸이 바로 오는 아바타 */
   const avatar = {
-    whenRig: (cb: (r: RigHandle) => void) => cb({ wear() {}, strip() {} } as unknown as RigHandle),
+    whenRig: (cb: (r: RigHandle) => void) =>
+      cb({ wear() {}, strip() {}, hold: new Group() } as unknown as RigHandle),
   } as RigOwner;
   const options = { dressNewcomer: true, rand: () => 0, locks: () => new Map<string, string>() };
 
@@ -81,7 +84,16 @@ describe("Wardrobe", () => {
     const { wardrobe, profile, calls } = setup();
     await wardrobe.ready;
     expect(profile.record.look).toEqual(wardrobe.look);
-    expect(calls).toEqual(["+hair_bob", "-face", "-ear", "-hand", "-board"]);
+    expect(calls).toEqual([
+      "+hair_bob",
+      "-hat",
+      "-face",
+      "-ear",
+      "-back",
+      "-hand",
+      "-board",
+      "-pet",
+    ]);
   });
 
   it("저장된 차림 → 그대로 입는다(아무 차림으로 바꾸지 않는다)", async () => {

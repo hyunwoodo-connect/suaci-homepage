@@ -724,10 +724,14 @@
       "live": "live",
       "ended": "ended"
     },
+    "world": {
+      "previous": "previous game",
+      "next": "next game",
+      "play": "play this",
+      "tip": "drag the avatar or the games"
+    },
     "avatar": {
       "title": "my avatar",
-      "hint": "this is how you show up in games.",
-      "turnTip": "drag to turn",
       "dress": "dress up",
       "dressing": "dress up your avatar",
       "loading": "loading your avatar",

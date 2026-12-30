@@ -5,6 +5,7 @@ import type { MouseEvent } from "react";
 import Image from "next/image";
 
 import { closetLabels } from "@/lib/avatar/closet-labels";
+import { RARITY_BACKDROP, rarityOf } from "@/lib/avatar/rarity";
 import { LOGIN_PATH, REFRESH_PATH } from "@/constants/site";
 import type { PlayRecord, Rival, Standing, Target } from "@/lib/compete";
 import {
@@ -237,12 +238,17 @@ interface OpenSceneProps {
 function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenSceneProps) {
   const picture = usePrizePicture(prize);
   const name = prizeName(prize);
+  const rarity = prize.kind === "item" ? rarityOf(prize.item) : "basic";
   const opened = isPopped ? index + 1 : index;
   return (
     <div className="absolute inset-0 flex flex-col items-center bg-paper text-ink">
       <div className="relative mt-[14dvh] flex size-[min(88vw,400px,42dvh)] items-center justify-center">
         {isPopped ? (
           <>
+            {/* 전설은 뒤에서 무지갯빛이 돈다 */}
+            {rarity === "legend" ? (
+              <div className="play-legend absolute inset-[-14%] animate-[game-spin_6s_linear_infinite] rounded-full blur-[18px] motion-reduce:animate-none" />
+            ) : null}
             <div className="absolute inset-0 animate-[game-pop_0.45s_cubic-bezier(.3,1.6,.5,1)_both]">
               <Image
                 src={BURST_PICTURE}
@@ -253,7 +259,10 @@ function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenScene
                 className="game-duo size-full"
               />
             </div>
-            <div className="relative flex size-[52%] animate-[game-pop_0.5s_0.08s_cubic-bezier(.3,1.6,.5,1)_both] items-center justify-center rounded-full bg-paper">
+            <div
+              className="relative flex size-[52%] animate-[game-pop_0.5s_0.08s_cubic-bezier(.3,1.6,.5,1)_both] items-center justify-center rounded-full bg-paper"
+              style={{ background: rarity === "basic" ? undefined : RARITY_BACKDROP[rarity] }}
+            >
               {picture ? (
                 // eslint-disable-next-line @next/next/no-img-element -- 옷장 칸 그림은 아바타 에셋 CDN(버전마다 주소가 바뀐다)이라 next/image 최적화를 못 탄다
                 <img src={picture} alt="" className="size-[78%] rounded-[16px] object-contain" />
@@ -286,6 +295,13 @@ function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenScene
         aria-live="polite"
         className={`m-0 mt-[20px] min-h-[36px] text-[28px] font-medium tracking-[-0.03em] ${isPopped ? "animate-[game-pop_0.4s_0.15s_both]" : "invisible"}`}
       >
+        {isPopped && rarity !== "basic" ? (
+          <span
+            className={`mr-[10px] inline-block rounded-full border-2 border-ink px-[12px] py-[5px] align-middle text-[15px] leading-none font-extrabold ${rarity === "legend" ? "bg-ink text-paper" : "bg-white"}`}
+          >
+            {closetLabels("ko").rarity[rarity]}
+          </span>
+        ) : null}
         {isPopped ? name : GAME_LABELS.box}
       </h2>
       <div className="mt-auto flex w-full flex-col items-center gap-[20px] px-[16px] pb-[28px]">

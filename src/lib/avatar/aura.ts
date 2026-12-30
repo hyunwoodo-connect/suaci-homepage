@@ -38,8 +38,10 @@ export class Aura {
   readonly points: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
   constructor() {
-    const seeds = new Float32Array(COUNT * 4),
-      places = new Float32Array(COUNT * 3);
+    const seedSize = COUNT * 4,
+      placeSize = COUNT * 3;
+    const seeds = new Float32Array(seedSize),
+      places = new Float32Array(placeSize);
     // 황금비로 흩어 놓는다 — 난수를 쓰지 않아 언제 봐도 고르게 퍼진다
     for (let i = 0; i < COUNT; i++) {
       seeds[i * 4] = (i * 0.618) % 1;

@@ -7,7 +7,6 @@ import { useTranslations } from "next-intl";
 
 import PhaseTag from "@/components/events/PhaseTag";
 import { BOX_PICTURE } from "@/components/game/pictures";
-import { buttonClasses } from "@/components/ui/Button";
 import { REFRESH_PATH } from "@/constants/site";
 import { formatDateKST } from "@/lib/format";
 import { recordText, valueText } from "@/lib/game-labels";
@@ -28,14 +27,13 @@ interface GameLobbyProps {
   games: readonly LobbyGame[];
 }
 
-const CTA_CLASSES = buttonClasses("primary", "md");
 // 누르면 살짝 눌린다 — 손짓에 답하는 움직임이라 줄어든 움직임에서도 크기만 그대로 둔다
 const PRESS = "transition-transform duration-200 ease-out motion-reduce:transition-none";
 
 /**
  * refresh 의 게임 로비. 위에서부터: 오늘의 한 판(아직 안 깬 다음 게임 — 큰 칸, 첫 판 보상이 남았으면 선물 상자가 들썩인다) ·
- * 몇 개 깼는지(게임마다 점 하나) · 아직 안 깬 게임(그림 칸) · 깬 게임(도장과 내 기록이 붙은 작은 줄).
- * 그림은 게임 세계의 원래 색 그대로 건다 — 화면의 글자·단추·선은 두 색이고, 색은 내용물이 들인다.
+ * 몇 개 깼는지(차오르는 막대) · 아직 안 깬 게임(그림 칸) · 깬 게임(도장과 내 기록이 붙은 작은 줄).
+ * 그림은 게임 세계의 원래 색 그대로 건다. 판·카드·단추는 refresh 만의 모양이다(globals.css 의 play-*).
  * 깬 기록은 이 기기에만 있어 서버가 그릴 때는 모두 '아직'이고, 화면이 뜬 뒤에 도장이 찍힌다
  */
 export default function GameLobby({ games }: GameLobbyProps) {
@@ -57,9 +55,10 @@ export default function GameLobby({ games }: GameLobbyProps) {
   const done = rest.filter(({ event }) => event.phase === "live" && cleared.has(event.eventId));
   const playable = games.filter(({ event }) => event.phase === "live" && event.play);
   const doneCount = playable.filter(({ event }) => cleared.has(event.eventId)).length;
+  const percent = playable.length === 0 ? 0 : (doneCount / playable.length) * 100;
   const takenToday = new Set(me?.clearedToday ?? []);
   return (
-    <section className="border-b border-line">
+    <section className="flex flex-col gap-[24px] md:gap-[32px]">
       {today ? (
         <TodayGame
           game={today}
@@ -69,23 +68,24 @@ export default function GameLobby({ games }: GameLobbyProps) {
       ) : null}
       <div
         hidden={playable.length === 0}
-        className="flex flex-col gap-[12px] px-[20px] pt-[28px] pb-[20px] md:px-[32px] md:pt-[36px] [&[hidden]]:hidden"
+        className="flex flex-col gap-[14px] pt-[12px] [&[hidden]]:hidden"
       >
-        <h2 className="num m-0 text-[26px] leading-[1.1] font-medium tracking-[-0.03em] md:text-[32px]">
+        <h2 className="play-title num m-0 text-[28px] leading-[1.1] tracking-[-0.03em] md:text-[38px]">
           {t("progress", { total: playable.length, done: doneCount })}
         </h2>
-        {/* 게임마다 점 하나 — 깬 게임은 채운다. 숫자는 제목이 이미 말한다 */}
-        <ul aria-hidden="true" className="m-0 flex list-none flex-wrap gap-[6px] p-0">
-          {playable.map(({ event }) => (
-            <li
-              key={event.eventId}
-              className={`size-[12px] rounded-full border-[1.5px] border-ink transition-colors duration-500 ${cleared.has(event.eventId) ? "bg-ink" : ""}`}
-            />
-          ))}
-        </ul>
+        {/* 깬 만큼 차오르는 막대 — 숫자는 제목이 이미 말한다 */}
+        <span
+          aria-hidden="true"
+          className="block h-[30px] overflow-hidden rounded-full border-[3px] border-ink bg-white"
+        >
+          <span
+            className="block h-full rounded-full bg-[linear-gradient(#eaff9c,#caf15e_45%,#8fce1e)] transition-[width] duration-700 ease-out motion-reduce:transition-none"
+            style={{ width: `${percent}%` }}
+          />
+        </span>
       </div>
       {fresh.length > 0 ? (
-        <ul className="m-0 grid list-none grid-cols-2 p-0 lg:grid-cols-3">
+        <ul className="m-0 grid list-none grid-cols-2 gap-x-[12px] gap-y-[18px] p-0 md:grid-cols-4 md:gap-x-[18px] md:gap-y-[26px]">
           {fresh.map((game) => (
             <li key={game.event.eventId}>
               <GameTile game={game} />
@@ -95,10 +95,10 @@ export default function GameLobby({ games }: GameLobbyProps) {
       ) : null}
       {done.length > 0 ? (
         <>
-          <h3 className="m-0 px-[20px] pt-[28px] pb-[12px] text-[20px] leading-[1.1] font-medium tracking-[-0.03em] md:px-[32px]">
+          <h3 className="play-title m-0 pt-[12px] text-[24px] leading-[1.1] tracking-[-0.03em]">
             {t("done")}
           </h3>
-          <ul className="m-0 list-none p-0">
+          <ul className="m-0 grid list-none gap-[14px] p-0 md:grid-cols-2 md:gap-[18px]">
             {done.map((game) => (
               <li key={game.event.eventId}>
                 <DoneRow game={game} isTakenToday={takenToday.has(game.event.eventId)} />
@@ -129,9 +129,9 @@ function TodayGame({ game, hasCleared, isTakenToday }: TodayGameProps) {
   return (
     <Link
       href={`${REFRESH_PATH}/${event.slug}`}
-      className="group block border-b border-line md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
+      className="play-panel group block overflow-hidden md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-studio md:aspect-square">
+      <div className="relative aspect-[4/3] overflow-hidden bg-[#e8f8ff] max-md:border-b-[3px] max-md:border-ink md:aspect-square md:border-r-[3px] md:border-ink">
         {thumbnail ? (
           <Image
             src={thumbnail}
@@ -141,13 +141,13 @@ function TodayGame({ game, hasCleared, isTakenToday }: TodayGameProps) {
             className={`object-cover group-hover:scale-[1.03] group-active:scale-[0.97] ${PRESS}`}
           />
         ) : null}
-        <span className="absolute top-[12px] left-[12px] rounded-[2px] bg-ink px-[10px] py-[6px] text-[13px] leading-none text-paper">
+        <span className="play-tag absolute top-[14px] left-[14px] -rotate-[4deg]">
           {t("today.label")}
         </span>
       </div>
       <div className="flex flex-col justify-center gap-[16px] px-[20px] pt-[18px] pb-[24px] md:px-[28px] md:py-[28px]">
         <div className="flex flex-col gap-[6px]">
-          <h2 className="m-0 text-[34px] leading-[1.05] font-medium tracking-[-0.04em] break-keep md:text-[40px]">
+          <h2 className="m-0 text-[34px] leading-[1.05] font-extrabold tracking-[-0.04em] break-keep md:text-[44px]">
             {event.card.title}
           </h2>
           {event.card.summary ? (
@@ -166,9 +166,7 @@ function TodayGame({ game, hasCleared, isTakenToday }: TodayGameProps) {
             {record ? <span>{t("myBest", { value: record })}</span> : null}
           </p>
         </div>
-        <span className={`${CTA_CLASSES} w-full group-active:scale-[0.98] ${PRESS}`}>
-          {hasCleared ? t("today.again") : t("today.play")}
-        </span>
+        <span className="play-btn w-full">{hasCleared ? t("today.again") : t("today.play")}</span>
       </div>
     </Link>
   );
@@ -189,8 +187,8 @@ function GameTile({ game }: GameTileProps) {
   const when = periodLabel(event.startAt, event.endAt) ?? openLabel;
   // 게임 페이지는 [locale] 밖이라 언어 접두사가 붙으면 안 되므로 next/link를 쓴다(AGENTS.md 예외)
   return (
-    <Link href={`${REFRESH_PATH}/${event.slug}`} className="group flex h-full flex-col">
-      <div className="relative aspect-square w-full shrink-0 overflow-hidden bg-studio">
+    <Link href={`${REFRESH_PATH}/${event.slug}`} className="play-card group">
+      <div className="relative aspect-square w-full shrink-0 overflow-hidden border-b-[3px] border-ink bg-[#e8f8ff]">
         {thumbnail ? (
           <Image
             src={thumbnail}
@@ -201,13 +199,13 @@ function GameTile({ game }: GameTileProps) {
           />
         ) : null}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-[4px] px-[14px] pt-[10px] pb-[20px] md:px-[16px]">
+      <div className="flex min-w-0 flex-1 flex-col gap-[4px] px-[12px] pt-[10px] pb-[14px]">
         {phase === "live" ? null : (
           <span>
             <PhaseTag phase={phase} />
           </span>
         )}
-        <h3 className="m-0 text-[18px] leading-[1.2] font-medium tracking-[-0.03em] break-keep decoration-[2px] underline-offset-[4px] group-hover:underline group-focus-visible:underline">
+        <h3 className="m-0 text-[18px] leading-[1.2] font-extrabold tracking-[-0.03em] break-keep">
           {card.title}
         </h3>
         {card.summary ? (
@@ -235,9 +233,9 @@ function DoneRow({ game, isTakenToday }: DoneRowProps) {
   return (
     <Link
       href={`${REFRESH_PATH}/${event.slug}`}
-      className="group grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-[14px] border-t border-line px-[20px] py-[10px] transition-colors duration-200 hover:bg-ink/[0.06] active:bg-ink/[0.1] md:px-[32px]"
+      className="play-card group !grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-[12px] p-[10px] pr-[14px]"
     >
-      <span className="relative block size-[64px] overflow-hidden bg-studio">
+      <span className="relative block size-[64px] overflow-hidden rounded-[14px] border-[2.5px] border-ink bg-[#e8f8ff]">
         {thumbnail ? (
           <Image
             src={thumbnail}
@@ -249,7 +247,7 @@ function DoneRow({ game, isTakenToday }: DoneRowProps) {
         ) : null}
       </span>
       <span className="flex min-w-0 flex-col gap-[2px]">
-        <span className="truncate text-[17px] leading-[1.25] font-medium tracking-[-0.02em] decoration-[2px] underline-offset-[4px] group-hover:underline group-focus-visible:underline">
+        <span className="truncate text-[17px] leading-[1.25] font-extrabold tracking-[-0.02em]">
           {event.card.title}
         </span>
         {parts.length > 0 ? (
@@ -258,7 +256,7 @@ function DoneRow({ game, isTakenToday }: DoneRowProps) {
       </span>
       {/* 도장: 찍히는 움직임은 안쪽이, 비스듬한 각도는 바깥이 맡는다(같은 요소에 두면 움직임이 각도를 지운다) */}
       <span className="-rotate-[8deg]">
-        <span className="inline-flex animate-[game-pop_0.45s_cubic-bezier(.3,1.6,.5,1)_both] items-center rounded-full border-[1.5px] border-ink px-[10px] py-[5px] text-[12px] leading-none font-medium motion-reduce:animate-none">
+        <span className="inline-flex animate-[game-pop_0.45s_cubic-bezier(.3,1.6,.5,1)_both] play-tag">
           {t("cleared")}
         </span>
       </span>

@@ -221,13 +221,16 @@ function placeOnBack(
   G.add(m);
   if (d.isTwoFaced) {
     const reverse = new THREE.Group();
-    reverse.add(m.clone());
+    const twin = m.clone();
+    reverse.add(twin);
     reverse.rotation.y = Math.PI;
     G.add(reverse);
   }
   G.scale.setScalar(k);
   G.rotation.y = yaw;
-  G.position.set(-faceDir * behind, feet + sz.y * d.y, 0);
+  const x = -faceDir * behind,
+    y = feet + sz.y * d.y;
+  G.position.set(x, y, 0);
   G.position.add(ct);
   toBind(rig);
   const spine = B.Spine02 ?? B.Spine01 ?? B.Spine ?? B.Hips;
@@ -266,9 +269,11 @@ function floatAlong(m: THREE.Group, height: number) {
     isHooked = true;
     c.onBeforeRender = () => {
       const t = performance.now() / 1000,
-        lift = Math.sin(t * 1.9);
+        rise = t * 1.9,
+        nod = t * 1.3,
+        lift = Math.sin(rise);
       m.position.y = rest + lift * height * 0.07;
-      m.rotation.z = Math.sin(t * 1.3) * 0.06;
+      m.rotation.z = Math.sin(nod) * 0.06;
     };
   });
 }

@@ -16,9 +16,9 @@ export default function Rankings({ games }: RankingsProps) {
   const [picked, setPicked] = useState(games[0]?.slug);
   if (picked === undefined) return null;
   return (
-    <section className="flex flex-col gap-[16px] border-b border-line px-[20px] py-[24px] md:px-[32px] md:py-[28px]">
+    <section className="play-panel flex flex-col gap-[16px] px-[16px] py-[22px] md:px-[32px] md:py-[30px]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-[16px] gap-y-[4px]">
-        <h2 className="m-0 text-[22px] leading-[1.1] font-medium tracking-[-0.03em]">
+        <h2 className="m-0 text-[26px] leading-[1.1] font-extrabold tracking-[-0.03em]">
           {t("title")}
         </h2>
         <p className="m-0 text-[13px] text-grey">{t("resets")}</p>
@@ -27,7 +27,7 @@ export default function Rankings({ games }: RankingsProps) {
         aria-label={t("pick")}
         value={picked}
         onChange={(e) => setPicked(e.target.value)}
-        className="h-[48px] w-full cursor-pointer rounded-[2px] border border-edge bg-paper px-[12px] text-[16px] text-ink"
+        className="h-[52px] w-full cursor-pointer rounded-[16px] border-[3px] border-ink bg-[#e8f8ff] px-[12px] text-[16px] font-bold text-ink"
       >
         {games.map(({ slug, title }) => (
           <option key={slug} value={slug}>

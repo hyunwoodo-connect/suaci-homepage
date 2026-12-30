@@ -56,7 +56,7 @@ const SPIN_DAMP = 4.5,
 /** 처음 열 때 카메라가 선 각(얼굴 앞에서 조금 옆, 라디안) */
 const OPEN_ANGLE = 0.35;
 /** 카메라 거리: 세로 화면은 조금 더 멀리(옷장이 아래를 가린다) */
-const CAM_DIST_TALL = 3.7,
+const CAM_DIST_TALL = 4.5,
   CAM_DIST_WIDE = 3.5;
 
 const right = new THREE.Vector3(),

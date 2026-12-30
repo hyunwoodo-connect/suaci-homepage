@@ -14,7 +14,13 @@ import { PARTS } from "./parts";
 describe("optionsFor", () => {
   it("소품 탭 → '없음'과 그 칸의 부품만, 머리는 맨머리가 없다", () => {
     expect(optionsFor("hand")).toEqual(["", "bouquet", "bag"]);
-    expect(optionsFor("hair")).toEqual(["hair_bob", "scarf"]);
+    expect(optionsFor("hair")).toEqual([
+      "hair_bob",
+      "scarf",
+      "hair_buns",
+      "hair_twin",
+      "hair_holo",
+    ]);
   });
 
   it("치마 → 기본·무늬·단색, 신발 → 기본·색", () => {

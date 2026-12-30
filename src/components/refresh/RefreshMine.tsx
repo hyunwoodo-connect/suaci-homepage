@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
-import Button from "@/components/ui/Button";
-import ButtonLink from "@/components/ui/ButtonLink";
+import { Link } from "@/i18n/navigation";
 import InputField from "@/components/ui/InputField";
 import { REFRESH_PATH } from "@/constants/site";
 import { ApiClientError } from "@/lib/api/errors";
@@ -51,7 +50,7 @@ export default function RefreshMine() {
     <section
       aria-label={t("label")}
       aria-busy={status === "loading" || isMeLoading}
-      className="flex min-h-[92px] flex-col justify-center gap-[16px] border-b border-line px-[20px] py-[20px] md:px-[32px] md:py-[28px]"
+      className="play-panel flex min-h-[104px] flex-col justify-center gap-[16px] px-[20px] py-[20px] md:px-[32px] md:py-[26px]"
     >
       {status === "authenticated" && me ? <Member me={me} /> : null}
       {status === "authenticated" && !me && !isMeLoading ? (
@@ -59,10 +58,12 @@ export default function RefreshMine() {
       ) : null}
       {status === "anonymous" ? (
         <div className="flex items-center justify-between gap-[16px]">
-          <p className="m-0 max-w-[20em] text-[15px] leading-[1.4] break-keep">{t("guest")}</p>
-          <ButtonLink href={LOGIN_HREF} variant="secondary" size="sm" className="shrink-0">
+          <p className="m-0 max-w-[20em] text-[16px] leading-[1.4] font-semibold break-keep">
+            {t("guest")}
+          </p>
+          <Link href={LOGIN_HREF} data-size="sm" data-tone="sun" className="play-btn">
             {t("login")}
-          </ButtonLink>
+          </Link>
         </div>
       ) : null}
       {moved ? (
@@ -99,8 +100,9 @@ function Member({ me }: MemberProps) {
         {/* 오르는 동안의 숫자는 읽어 주지 않는다 — 읽어 주는 프로그램에는 다 오른 값만 */}
         <span
           aria-hidden="true"
-          className="num text-[clamp(56px,6vw,84px)] leading-[0.94] font-medium tracking-[-0.04em]"
+          className="num flex items-center gap-[12px] text-[clamp(56px,6vw,84px)] leading-[0.94] font-extrabold tracking-[-0.04em]"
         >
+          <span className="play-coin" />
           {balance}
         </span>
         <span className="sr-only">{me.points.balance.toLocaleString("en-US")}</span>
@@ -111,9 +113,16 @@ function Member({ me }: MemberProps) {
         <p className="m-0 flex flex-wrap items-center gap-x-[12px] text-[15px] leading-[1.4]">
           <span className="text-grey">{t("nameLabel")}</span>
           <span className="font-medium">{me.name}</span>
-          <Button ref={renameRef} variant="text" size="sm" onClick={() => setIsEditing(true)}>
+          <button
+            ref={renameRef}
+            type="button"
+            data-size="sm"
+            data-tone="white"
+            className="play-btn"
+            onClick={() => setIsEditing(true)}
+          >
             {t("rename")}
-          </Button>
+          </button>
         </p>
       )}
     </>
@@ -172,12 +181,19 @@ function NameForm({ me, onDone }: NameFormProps) {
         onChange={(e) => setValue(e.target.value)}
       />
       <div className="flex gap-[8px]">
-        <Button type="submit" size="sm" disabled={isSaving}>
+        <button type="submit" data-size="sm" className="play-btn" disabled={isSaving}>
           {t("save")}
-        </Button>
-        <Button type="button" variant="secondary" size="sm" disabled={isSaving} onClick={onDone}>
+        </button>
+        <button
+          type="button"
+          data-size="sm"
+          data-tone="white"
+          className="play-btn"
+          disabled={isSaving}
+          onClick={onDone}
+        >
           {t("cancel")}
-        </Button>
+        </button>
       </div>
     </form>
   );

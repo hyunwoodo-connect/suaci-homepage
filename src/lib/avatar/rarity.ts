@@ -69,7 +69,8 @@ export function rarityRank(item: string): number {
 export function showpieces(
   look: Readonly<AvatarLook> | Readonly<Record<string, string>>,
 ): string[] {
-  const worn = new Set(Object.values(look));
+  const items = Object.values(look),
+    worn = new Set(items);
   const fancy = [...worn].filter((item) => rarityRank(item) >= RARITIES.indexOf("epic"));
   return fancy.sort((a, b) => rarityRank(b) - rarityRank(a));
 }

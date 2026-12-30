@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { refreshApi } from "@/lib/api/refresh";
 import { useAuth } from "@/lib/auth/auth-context";
+import { closetLabels } from "@/lib/avatar/closet-labels";
+import { RARITY_BACKDROP, rarityOf, showpieces } from "@/lib/avatar/rarity";
+import { usePrizePicture } from "@/components/game/usePrizePicture";
 import { gapBetween } from "@/lib/compete";
 import type { MyRank, Ranking } from "@/types";
 
@@ -12,6 +15,8 @@ import { formatRankValue } from "./rank-format";
 
 /** 화면에 보이는 줄 수 — 가볍게 위쪽만 */
 const TOP = 5;
+/** 이름 옆에 거는 자랑할 옷의 수 */
+const SHOWN_PIECES = 3;
 
 interface RankingBoardProps {
   /** 놀거리 주소 */
@@ -81,12 +86,17 @@ export default function RankingBoard({ slug }: RankingBoardProps) {
                 {row.rank}
               </span>
               <span
-                className={`min-w-0 truncate ${row.rank === 1 ? "text-[19px] font-medium" : "text-[16px]"}`}
+                className={`flex min-w-0 items-center gap-[8px] ${row.rank === 1 ? "text-[19px] font-medium" : "text-[16px]"}`}
               >
-                {row.name}
+                <span className="min-w-0 truncate">{row.name}</span>
                 {row.rank === myRank ? (
-                  <span className="ml-[8px] text-[13px]">{t("me")}</span>
+                  <span className="shrink-0 text-[13px]">{t("me")}</span>
                 ) : null}
+                {showpieces(row.look ?? {})
+                  .slice(0, SHOWN_PIECES)
+                  .map((item) => (
+                    <Piece key={item} item={item} />
+                  ))}
               </span>
               <span className="num text-[16px] font-medium">
                 {formatRankValue(ranking.kind, row.value)}
@@ -97,11 +107,36 @@ export default function RankingBoard({ slug }: RankingBoardProps) {
       )}
       {/* 내 기록 한 줄은 뒤집은 띠로 — 기록이 없거나 손님이면 조용한 한 줄 */}
       <p
-        className={`num m-0 min-h-[20px] text-[14px] leading-[1.4] break-keep ${hasMine ? "bg-ink px-[12px] py-[12px] text-paper" : "text-grey"}`}
+        className={`num m-0 min-h-[20px] text-[14px] leading-[1.4] break-keep ${hasMine ? "rounded-[14px] bg-ink px-[14px] py-[12px] text-paper" : "text-grey"}`}
       >
         {isMember ? myLine(mine, ranking.kind, t) : t("guest")}
       </p>
     </>
+  );
+}
+
+/* ─── 하위 컴포넌트 ─────────────────────────── */
+
+/** 이름 옆의 자랑할 옷 하나: 등급 색 바탕에 옷 그림. 읽는 이름은 "전설 천사 날개" */
+function Piece({ item }: { item: string }) {
+  const locale = useLocale();
+  const labels = closetLabels(locale);
+  const picture = usePrizePicture({ kind: "item", item });
+  const rarity = rarityOf(item);
+  const name = `${labels.rarity[rarity]} ${labels.options[item] ?? item}`;
+  return (
+    <span
+      role="img"
+      aria-label={name}
+      title={name}
+      className="inline-flex size-[30px] shrink-0 items-center justify-center rounded-[9px] border-2 border-ink"
+      style={{ background: RARITY_BACKDROP[rarity] }}
+    >
+      {picture ? (
+        // eslint-disable-next-line @next/next/no-img-element -- 옷장 칸 그림은 아바타 에셋 CDN(버전마다 주소가 바뀐다)이라 next/image 최적화를 못 탄다
+        <img src={picture} alt="" className="size-[84%] object-contain" />
+      ) : null}
+    </span>
   );
 }
 

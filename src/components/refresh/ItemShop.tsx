@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { usePrizePicture } from "@/components/game/usePrizePicture";
-import Button from "@/components/ui/Button";
 import { refreshApi } from "@/lib/api/refresh";
 import { closetLabels } from "@/lib/avatar/closet-labels";
+import { RARITY_BACKDROP, rarityOf, rarityRank } from "@/lib/avatar/rarity";
 import { currentLocks, patchMe, reloadRefresh } from "@/lib/refresh-state";
 import type { LockedItem, MeRefresh } from "@/types";
 
@@ -25,13 +25,16 @@ export default function ItemShop() {
     if (bought) noticeRef.current?.focus();
   }, [bought]);
   const locks = currentLocks();
-  const items = locked.filter((row) => row.price !== undefined);
+  // 드문 옷이 먼저 보인다 — 갖고 싶은 것이 위에 있어야 포인트를 모은다
+  const items = locked
+    .filter((row) => row.price !== undefined)
+    .sort((a, b) => rarityRank(b.item) - rarityRank(a.item));
   const ownedCount = items.filter((row) => !locks.has(row.item)).length;
   if (items.length === 0) return null;
   return (
-    <section className="flex flex-col gap-[16px] px-[20px] py-[24px] md:px-[32px] md:py-[28px]">
+    <section className="play-panel flex flex-col gap-[18px] px-[16px] py-[22px] md:px-[32px] md:py-[30px]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-[16px] gap-y-[4px]">
-        <h2 className="m-0 text-[22px] leading-[1.1] font-medium tracking-[-0.03em]">
+        <h2 className="m-0 text-[26px] leading-[1.1] font-extrabold tracking-[-0.03em]">
           {t("title")}
         </h2>
         <p className="num m-0 text-[13px] text-grey">
@@ -47,7 +50,7 @@ export default function ItemShop() {
       >
         {bought ? t("bought", { item: bought }) : null}
       </p>
-      <ul className="m-0 grid list-none grid-cols-3 gap-x-[10px] gap-y-[20px] p-0 sm:grid-cols-4">
+      <ul className="m-0 grid list-none grid-cols-3 gap-x-[10px] gap-y-[20px] p-0 sm:grid-cols-4 md:grid-cols-5 md:gap-x-[16px]">
         {items.map((row) => (
           <li key={row.item}>
             <ShopItem row={row} me={me} isOwned={!locks.has(row.item)} onBought={setBought} />
@@ -76,7 +79,9 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
   const picture = usePrizePicture({ kind: "item", item: row.item });
   const [isBuying, setIsBuying] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
-  const name = closetLabels(locale).options[row.item] ?? row.item;
+  const labels = closetLabels(locale);
+  const name = labels.options[row.item] ?? row.item;
+  const rarity = rarityOf(row.item);
   const price = row.price ?? 0;
   const short = me ? price - me.points.balance : 0;
 
@@ -97,10 +102,20 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
 
   return (
     <figure className="m-0 flex flex-col gap-[10px]">
-      <span className="relative flex aspect-square w-full items-center justify-center bg-studio">
+      <span
+        className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-[18px] border-[3px] border-ink"
+        style={{ background: RARITY_BACKDROP[rarity] }}
+      >
+        {rarity === "basic" ? null : (
+          <span
+            className={`absolute bottom-[5px] left-[5px] z-[1] rounded-full px-[7px] py-[3px] text-[11px] leading-none font-extrabold ${rarity === "legend" ? "bg-ink text-paper" : "bg-white"}`}
+          >
+            {labels.rarity[rarity]}
+          </span>
+        )}
         {picture ? (
           // eslint-disable-next-line @next/next/no-img-element -- 옷장 칸 그림은 아바타 에셋 CDN(버전마다 주소가 바뀐다)이라 next/image 최적화를 못 탄다
-          <img src={picture} alt="" className="size-[72%] object-contain" />
+          <img src={picture} alt="" className="size-[80%] object-contain" />
         ) : null}
         {isOwned ? (
           <span className="absolute top-[6px] right-[6px] -rotate-[8deg] rounded-full border-[1.5px] border-ink bg-paper px-[8px] py-[4px] text-[11px] leading-none font-medium">
@@ -109,15 +124,24 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
         ) : null}
       </span>
       <figcaption className="flex flex-col gap-[2px]">
-        <span className="text-[15px] leading-[1.3] font-medium">{name}</span>
+        <span className="text-[15px] leading-[1.3] font-bold">{name}</span>
         {isOwned ? null : (
-          <span className="num text-[14px] text-grey">{t("price", { price })}</span>
+          <span className="num flex items-center gap-[5px] text-[14px] font-bold">
+            <span aria-hidden="true" className="play-coin" />
+            {t("price", { price })}
+          </span>
         )}
       </figcaption>
       {me && !isOwned && short <= 0 ? (
-        <Button variant="secondary" size="sm" disabled={isBuying} onClick={() => void buy()}>
+        <button
+          type="button"
+          data-size="sm"
+          className="play-btn w-full"
+          disabled={isBuying}
+          onClick={() => void buy()}
+        >
           {t("buy")}
-        </Button>
+        </button>
       ) : null}
       {me && !isOwned && short > 0 ? (
         <p className="num m-0 text-[13px] leading-[1.4] text-grey">{t("short", { more: short })}</p>

@@ -15,9 +15,7 @@ const INK = "#08341e",
   /** 옅은 채움(`--studio`) */
   CHIP = "#b7de58",
   /** 작은 보조 글자(`--grey`) */
-  GREY = "#234e27",
-  /** 장식 선(`--line`) */
-  LINE = "#7ca544";
+  GREY = "#234e27";
 
 /**
  * 옷장 판이 오르내리는 움직임. 닫힐 때는 다 내려간 뒤에 숨긴다 — 화면 밖에 내려가 있어도 판의 그림자가 화면 맨 아래에 비치기 때문이다
@@ -136,9 +134,11 @@ export class Closet {
       left: "0",
       right: "0",
       bottom: "0",
-      background: PAPER,
-      borderTop: `1px solid ${LINE}`,
-      padding: "10px 14px calc(16px + env(safe-area-inset-bottom))",
+      background: "#fff",
+      border: `3px solid ${INK}`,
+      borderBottom: "0",
+      borderRadius: "28px 28px 0 0",
+      padding: "14px 14px calc(16px + env(safe-area-inset-bottom))",
       transform: "translateY(105%)",
       transition: SHEET_CLOSING,
       visibility: "hidden",
@@ -172,17 +172,12 @@ export class Closet {
       this.tabs.set(t, b);
       tabRow.append(b);
     }
-    const done = pill(labels.done);
-    // 완성은 탭 줄에 끼우지 않는다(탭을 덮었다) — 맨 아래 엄지 자리에 넓게
-    Object.assign(done.style, {
-      background: INK,
-      color: PAPER,
-      fontWeight: "500",
-      fontSize: "15px",
-      width: "100%",
-      minHeight: "48px",
-      marginTop: "10px",
-    });
+    // 완성은 탭 줄에 끼우지 않는다(탭을 덮었다) — 맨 아래 엄지 자리에 넓게. 모양은 refresh 의 누르는 단추(globals.css)
+    const done = document.createElement("button");
+    done.type = "button";
+    done.className = "play-btn";
+    done.textContent = labels.done;
+    Object.assign(done.style, { width: "100%", marginTop: "12px", fontFamily: FONT });
     done.addEventListener("click", () => on.onDone());
     row.append(tabRow);
     this.grid = document.createElement("div");
@@ -256,9 +251,10 @@ export class Closet {
         Object.assign(b.style, {
           aspectRatio: "1",
           width: "100%",
-          borderRadius: "2px",
-          border: "3px solid #fff",
-          boxShadow: isOn ? `0 0 0 3px ${INK}` : `0 0 0 1px ${LINE}`,
+          borderRadius: "16px",
+          border: `${isOn ? 4 : 2}px solid ${INK}`,
+          boxShadow: isOn ? `0 0 0 3px ${PAPER}` : "none",
+          overflow: "hidden",
           background: "#fff center/cover",
           padding: "0",
           fontSize: "11px",
@@ -292,7 +288,8 @@ export class Closet {
     b.setAttribute("aria-disabled", "true");
     // 귀한 것은 덜 흐리게 — 갖고 싶어 보여야 한다
     const isFancy = rarityRank(value) >= 2;
-    Object.assign(b.style, { position: "relative", opacity: isFancy ? "0.85" : "0.5" });
+    const opacity = isFancy ? "0.85" : "0.5";
+    Object.assign(b.style, { position: "relative", opacity });
     const lock = document.createElement("span");
     lock.innerHTML = LOCK_ICON;
     Object.assign(lock.style, {
@@ -326,12 +323,13 @@ export class Closet {
     tag.textContent = name;
     Object.assign(tag.style, {
       position: "absolute",
-      left: "0",
-      top: "0",
-      padding: "2px 5px",
+      left: "3px",
+      top: "3px",
+      padding: "3px 6px",
+      borderRadius: "99px",
       fontSize: "10px",
-      lineHeight: "1.2",
-      fontWeight: "600",
+      lineHeight: "1",
+      fontWeight: "800",
       background: rarity === "legend" ? INK : "#fff",
       color: rarity === "legend" ? PAPER : INK,
     });
@@ -427,13 +425,13 @@ function roundButton(label: string, inner: string): HTMLButtonElement {
     width: "46px",
     height: "46px",
     borderRadius: "50%",
-    border: "0",
+    border: `2.5px solid ${INK}`,
     background: PAPER,
-    boxShadow: `0 0 0 1px ${LINE}`,
+    boxShadow: `0 4px 0 ${INK}`,
     padding: "0",
     color: INK,
     fontSize: "20px",
-    lineHeight: "46px",
+    lineHeight: "1",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -443,7 +441,7 @@ function roundButton(label: string, inner: string): HTMLButtonElement {
   return b;
 }
 
-// 탭·완성 단추(높이 44px)
+// 탭 단추(높이 44px)
 function pill(text: string): HTMLButtonElement {
   const b = document.createElement("button");
   b.type = "button";
@@ -452,9 +450,10 @@ function pill(text: string): HTMLButtonElement {
     flex: "0 0 auto",
     minHeight: "44px",
     minWidth: "44px",
-    fontSize: "13px",
-    border: "0",
-    borderRadius: "2px",
+    fontSize: "14px",
+    fontWeight: "700",
+    border: `2.5px solid ${INK}`,
+    borderRadius: "14px",
     padding: "0 14px",
     background: CHIP,
     color: INK,

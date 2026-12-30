@@ -15,7 +15,21 @@ const { room, openAvatarRoom, fetchManifest, refreshApi, token } = vi.hoisted(()
 });
 vi.mock("@/lib/api/refresh", () => ({ refreshApi }));
 vi.mock("@/lib/auth/token-store", () => ({ tokenStore: { getAccessToken: () => token.value } }));
+vi.mock("@/lib/refresh-world/world", () => ({
+  gameWorld: () => ({ set: vi.fn(), remote: { go: vi.fn(), show: vi.fn() } }),
+}));
 vi.mock("@/lib/avatar/room", () => ({ openAvatarRoom }));
+vi.mock("@/lib/auth/auth-context", () => ({
+  useAuth: () => ({ status: token.value ? "authenticated" : "anonymous", user: null }),
+}));
+vi.mock("next/navigation", async (original) => {
+  // 진짜처럼 늘 같은 라우터 — 매번 새것이면 무대를 다시 차린다
+  const router = { push: vi.fn() };
+  return {
+    ...(await original<typeof import("next/navigation")>()),
+    useRouter: () => router,
+  };
+});
 vi.mock("@/lib/avatar/bundle", () => ({ loadAvatarManifest: fetchManifest }));
 
 import { fakeToken } from "@/test/token";
@@ -135,7 +149,7 @@ describe("AvatarStage", () => {
 
   it("돌려 볼 수 있다는 안내 → 아바타가 서면 보이고, 한 번 돌리면 물러난다", async () => {
     await renderStage();
-    const tip = screen.getByText("밀어서 돌려 보세요");
+    const tip = screen.getByText("아바타나 게임을 밀어 보세요");
     const whileLoading = tip.className.includes("opacity-0");
     act(() => handlers().onReady());
     const whenReady = tip.className.includes("opacity-100");
