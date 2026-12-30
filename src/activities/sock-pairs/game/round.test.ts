@@ -226,7 +226,7 @@ describe("round — 꼼수", () => {
     expect(round.count).toBe(0);
   });
 
-  it("줄다리기에서 놓침 → 엉덩방아 동안 손이 묶이고, 찾던 짝은 그대로다", () => {
+  it("줄다리기에서 놓침 → 휘청이는 동안 손이 묶이고, 찾던 짝은 그대로다", () => {
     const { round, clock } = fresh();
     const hunt = round.hunt;
     expect(round.slip(clock.now)).toEqual([{ type: "slip" }]);

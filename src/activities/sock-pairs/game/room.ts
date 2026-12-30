@@ -79,6 +79,11 @@ export class Room {
     this.props.add(this.bed, this.basket);
   }
 
+  /** 창밖이 저문 정도(0 = 노을, 1 = 밤) */
+  darken(night: number) {
+    this.sky.material.color.lerpColors(SKY_DAY, SKY_NIGHT, night);
+  }
+
   /** 침대를 보인다(끝 장면) */
   showBed(isShown: boolean) {
     this.bed.visible = isShown;
@@ -227,6 +232,10 @@ function buildBlanket(): Built {
   const fuzzy = toyMaterial(0.92);
   return solid.mesh(fuzzy);
 }
+
+/** 창밖 그림에 곱하는 색: 노을 그대로 · 밤 */
+const SKY_DAY = new THREE.Color(0xffffff),
+  SKY_NIGHT = new THREE.Color(0x3d3a8c);
 
 // 창밖: 보랏빛에서 살구빛으로 지는 하늘과 낮은 해
 function buildSky(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {

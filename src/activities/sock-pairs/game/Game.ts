@@ -21,6 +21,7 @@ import {
   LATE_WORD,
   JUNK_WORDS,
   LOST_WORD,
+  NIGHT_WORD,
   OFF_WORD,
   OPENING_WORD,
   SLIP_WORDS,
@@ -46,7 +47,7 @@ import type { Tug } from "./tug";
 import { easedBeat, isSlack, startTug, stepTug, tensionAt, YANK_LINE } from "./tug";
 
 // 게임의 진행: 받기 → 한 짝을 들고 선다 → 같은 무늬의 발끝을 잡아 당기면 그 옆으로 뛰어가 두 손으로 줄다리기를 한다(처음 뽑을 때 시계 시작)
-// → 저쪽이 힘을 줄 때 당기면 놓쳐 엉덩방아, 풀릴 때 확 당기면 쑥 뽑힌다 → 말아서 서랍으로. 다른 무늬면 엉뚱한 것이 딸려 나온다
+// → 저쪽이 힘을 줄 때 당기면 놓쳐 휘청, 풀릴 때 확 당기면 쑥 뽑힌다 → 말아서 서랍으로. 다른 무늬면 엉뚱한 것이 딸려 나온다
 // → 고양이가 문 한 짝은 고양이째 끌어오고, 마지막 한 짝은 내 발(신발 위에 덧신었다)에서 깡충거리며 벗긴다 → 열두 켤레를 넣으면 서랍이 닫히고, 짝 맞는 양말을 두 발에 신고 러그에 벌렁 눕는다.
 // 판정은 round·tug, 그리기는 room·nooks·socks·rope·dresser·cat·hero·stage, 글자는 hud 가 한다. 여기서는 일이 일어난 순서대로 그들을 부른다
 
@@ -70,7 +71,10 @@ const CAT_GLARE = -1.35;
 const PAW_MS = 320;
 /** 마지막 한 짝을 못 찾고 있으면 이만큼 뒤에 머리를 긁는다(ms) */
 const LOST_AFTER_MS = 2200;
-/** 시작 시연(손이 발끝을 톡)의 한 바퀴(ms) */
+/** 해가 지는 켤레 수, 해 지고 한마디 할 때까지(ms) */
+const NIGHT_FROM = 6,
+  NIGHT_WORD_MS = 900;
+/** 시작 시연의 한 바퀴(ms)와 그 안의 박자(0..1): 살짝 당겨 팽팽해질 때 · 확 채는 때 · 손을 떼는 때 */
 const DEMO_MS = 2100,
   DEMO_DRAWN = 0.12,
   DEMO_YANK = 0.55,
@@ -164,8 +168,10 @@ export class Game {
   private kept: { hunt: Hunt; stage: number } | null = null;
   /** 그 짝에서 놓친 수 — 두 번 놓치면 느슨한 틈이 길어진다 */
   private fallen: { hunt: Hunt; count: number } | null = null;
-  /** 엉덩방아의 수(말을 돌려 가며), 처음 버티는 것을 봤나, 내 발의 한 짝을 잡아 봤나 */
+  /** 놓친 수(말을 돌려 가며), 처음 버티는 것을 봤나, 내 발의 한 짝을 잡아 봤나 */
   private slips = 0;
+  /** 해가 졌나 */
+  private isNight = false;
   /** 이 판에서 아깝게 늦은 수 — 쌓이면 느슨한 틈이 길어진다 */
   private nears = 0;
   private hasSeenHold = false;
@@ -220,6 +226,7 @@ export class Game {
     canvas.addEventListener("pointermove", this.onPull);
     canvas.addEventListener("pointerup", this.onDrop);
     canvas.addEventListener("pointercancel", this.onDrop);
+    canvas.addEventListener("lostpointercapture", this.onDrop);
     this.sizer = new ResizeObserver(() => this.resize());
     this.sizer.observe(canvas);
     this.resize();
@@ -280,6 +287,7 @@ export class Game {
     this.canvas.removeEventListener("pointermove", this.onPull);
     this.canvas.removeEventListener("pointerup", this.onDrop);
     this.canvas.removeEventListener("pointercancel", this.onDrop);
+    this.canvas.removeEventListener("lostpointercapture", this.onDrop);
     removeEventListener("pointerdown", this.onSkip);
     this.hideProbe();
     this.hud.dispose();
@@ -321,6 +329,8 @@ export class Game {
     this.kept = null;
     this.fallen = null;
     this.slips = 0;
+    this.isNight = false;
+    this.stage.setNight(false);
     this.nears = 0;
     this.hasSeenHold = false;
     this.hasSeenFoot = false;
@@ -361,6 +371,9 @@ export class Game {
   }
 
   // 잡는다: 손가락 밑의 발끝(이나 고양이가 문 한 짝, 내 발의 한 짝)을 쥔다 — 내가 그 옆으로 뛰어가 두 손으로 잡는다
+  /** 양말을 잡은 손가락 */
+  private finger = -1;
+
   private readonly onGrab = (event: PointerEvent) => {
     const now = performance.now(),
       { hero, round } = this,
@@ -379,6 +392,7 @@ export class Game {
       return;
     }
     this.canvas.setPointerCapture(event.pointerId);
+    this.finger = event.pointerId;
     // 놓았다 다시 잡아도 당겨 낸 만큼은 남는다(힘겨루기는 처음부터)
     const stage = this.kept?.hunt === hunt ? this.kept.stage : 0,
       tug = isReal ? { ...startTug(), stage } : null;
@@ -411,7 +425,8 @@ export class Game {
   // 끈다: 손가락이 잡은 자리에서 멀어진 만큼 당긴다(어느 쪽으로든)
   private readonly onPull = (event: PointerEvent) => {
     const { grab } = this;
-    if (!grab) return;
+    // 잡은 손가락만 당긴다 — 다른 손가락이나 손바닥이 닿아도 당김이 튀지 않는다
+    if (!grab || event.pointerId !== this.finger) return;
     const box = this.canvas.getBoundingClientRect(),
       dx = event.clientX - box.left - grab.x,
       dy = event.clientY - box.top - grab.y,
@@ -422,9 +437,9 @@ export class Game {
   };
 
   // 놓는다: 당겨 낸 만큼은 남고 양말은 도로 쏙 들어간다. 끌지 않고 톡 누르기만 했으면 발끝이 늘었다 돌아온다
-  private readonly onDrop = () => {
+  private readonly onDrop = (event: PointerEvent) => {
     const { grab } = this;
-    if (!grab) return;
+    if (!grab || event.pointerId !== this.finger) return;
     this.release();
     if (!grab.hasMoved && grab.place !== "foot") this.nooks.poke(grab.place);
   };
@@ -523,7 +538,7 @@ export class Game {
     this.sounds.play("mew", 1.5);
   }
 
-  // 놓쳤다: 뒤로 엉덩방아. 고양이는 물고 제자리로 돌아간다
+  // 놓쳤다: 뒤로 휘청인다. 고양이는 물고 제자리로 돌아간다
   private slip(now: number) {
     const events = this.round.slip(now);
     if (events.length === 0) return;
@@ -542,7 +557,7 @@ export class Game {
     if (this.isBitten) this.cat?.hopTo(CAT_SEAT, 0.3, CAT_GLARE);
   }
 
-  // 그 양말에서 놓쳤다(엉덩방아): 쌓이면 느슨한 틈이 길어진다
+  // 그 양말에서 놓쳤다: 쌓이면 느슨한 틈이 길어진다
   private countMiss(hunt: Hunt) {
     const before = this.fallen?.hunt === hunt ? this.fallen.count : 0;
     this.fallen = { hunt, count: before + 1 };
@@ -784,6 +799,16 @@ export class Game {
   private showCount() {
     const goal = this.isGoalOn ? GOAL : null;
     this.hud.setCount(this.round.count, goal);
+    // 절반을 찾으면 해가 진다 — 스탠드가 켜지고 방이 밤이 된다
+    const isNight = this.isGoalOn && this.round.count >= NIGHT_FROM;
+    if (isNight && !this.isNight) {
+      this.sounds.play("pat", 0.8);
+      this.hud.frame.after(NIGHT_WORD_MS, () => {
+        if (this.isNight) this.hud.say(NIGHT_WORD, 1.3);
+      });
+    }
+    this.isNight = isNight;
+    this.stage.setNight(isNight);
   }
 
   private clear(now: number) {
@@ -807,10 +832,10 @@ export class Game {
       // 최고 기록은 onClear 가 이번 기록을 적기 전에 읽어 둔다
       before = this.host.best();
     this.hud.frame.setClock(seconds);
-    this.host.onClear({ seconds });
+    const tally = tallyLine(round.slipCount, round.swipeCount);
+    this.host.onClear({ seconds, note: tally });
     const title = recordText(seconds),
-      extra = recordLine(seconds, before) ?? "",
-      tally = tallyLine(round.slipCount, round.swipeCount);
+      extra = recordLine(seconds, before) ?? "";
     this.result = { title, extra, tally };
     this.hud.frame.after(800, () => this.sounds.play("win"));
     this.hud.frame.after(REST_AT_MS, () => {
@@ -843,7 +868,7 @@ export class Game {
     this.isEndingShown = true;
     const { frame } = this.hud;
     frame.showEnding(ENDING_NOTE, result.title, 30, result.extra);
-    // 다음 판에 줄일 것: 엉덩방아와 고양이에게 뺏긴 켤레
+    // 다음 판에 줄일 것: 놓침와 고양이에게 뺏긴 켤레
     const tally = document.createElement("div");
     tally.textContent = result.tally;
     tally.style.marginTop = "12px";
@@ -893,6 +918,7 @@ export class Game {
     this.dresser.update(dt);
     const cut = this.cutAt(now);
     stage.update(dt, cut);
+    this.room.darken(stage.dusk);
     this.carry(now, hero);
     const head = stage.project(hero.crown);
     this.hud.update(dt, head);
@@ -917,7 +943,7 @@ export class Game {
     // 양말의 잡힌 끝은 두 주먹 사이에 놓인다(손을 양말에 맞추지 않는다)
     const via = isNook ? this.nooks.viaOf(grab.place as Nook) : null,
       [ground, farGround] = isNook ? this.nooks.shelfOf(grab.place as Nook) : [0, 0];
-    this.rope.block = isNook ? this.nooks.blockOf(grab.place as Nook) : null;
+    this.rope.isPinched = isNook && this.nooks.isSlit(grab.place as Nook);
     this.rope.stretch(end, hero.hands, grab.tension, grab.isLoose, time, via, ground, farGround);
   }
 

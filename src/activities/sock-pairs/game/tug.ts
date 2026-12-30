@@ -46,7 +46,7 @@ const SHORTEST_HOLD_MS = 600,
 
 /** 넣은 켤레의 수마다 버티는 횟수 — 처음 둘은 그냥 뽑히고, 뒤로 갈수록 질기다(가장 질긴 것이 셋) */
 const HOLD_COUNTS = [0, 0, 1, 2, 2, 2, 3, 2, 3, 3, 3, 3] as const;
-/** 같은 양말에서 이만큼 놓치면(엉덩방아) 느슨한 틈이 이만큼 길어진다 — 굼뜬 손도 끝내 뽑는다. 더는 안 늘어난다 */
+/** 같은 양말에서 이만큼 놓치면 느슨한 틈이 이만큼 길어진다 — 굼뜬 손도 끝내 뽑는다. 더는 안 늘어난다 */
 const EASE_AFTER_SLIPS = 4,
   EASED_SLACK = 1.5;
 /** 풀렸다가 다시 붙든 지 이 안에(ms) 당긴 것은 아깝게 늦은 것이다. 한 판에 이만큼 쌓여도 느슨한 틈이 같은 만큼 길어진다 — 보고 당기지만 손이 느린 사람도 끝내 뽑는다 */
@@ -66,7 +66,7 @@ export function makeBeat(count: number, rng: Rng): Beat {
   return { holds, slackMs };
 }
 
-/** 그 양말에서 slips 번 놓쳤거나(엉덩방아) 이 판에서 nears 번 아깝게 늦은 뒤의 박자: 네 번 놓치거나 세 번 아깝게 늦으면 느슨한 틈이 1.5배로 길어진다(둘이 겹쳐도 1.5배다. 버티는 시간은 그대로다) */
+/** 그 양말에서 slips 번 놓쳤거나 이 판에서 nears 번 아깝게 늦은 뒤의 박자: 네 번 놓치거나 세 번 아깝게 늦으면 느슨한 틈이 1.5배로 길어진다(둘이 겹쳐도 1.5배다. 버티는 시간은 그대로다) */
 export function easedBeat(beat: Beat, slips: number, nears = 0): Beat {
   if (slips < EASE_AFTER_SLIPS && nears < EASE_AFTER_NEARS) return beat;
   return { holds: beat.holds, slackMs: beat.slackMs * EASED_SLACK };

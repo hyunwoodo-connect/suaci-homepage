@@ -50,6 +50,14 @@ const TALL_ASPECT = 0.7,
 /** 그림자가 드는 네모의 반 크기(m) */
 const SHADOW_REACH = 4.6;
 
+/** 저녁과 밤의 빛: 해·하늘의 세기, 스탠드 불빛의 세기 */
+const EVENING = { sun: 1.35, sky: 1.05, lamp: 0 },
+  NIGHT = { sun: 0.55, sky: 0.62, lamp: 5 };
+const WALL_EVENING = new THREE.Color(WALL),
+  WALL_NIGHT = new THREE.Color("#8d7ba6");
+/** 스탠드 불빛이 있는 자리 */
+const LAMP_AT = [1.9, 1.5, -1.5] as const;
+
 /** 그리는 틀 */
 export class Stage {
   readonly scene = new THREE.Scene();
@@ -66,6 +74,12 @@ export class Stage {
   private readonly gaze = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
   private shake = 0;
+  private readonly sky = new THREE.HemisphereLight(0xfff1e0, 0xffb38a, EVENING.sky);
+  private readonly lamp = new THREE.PointLight(0xffd08a, 0, 6, 1.6);
+  private readonly wall = new THREE.Color(WALL);
+  /** 저문 정도(0 = 노을, 1 = 밤)와 가려는 쪽 */
+  private night = 0;
+  private nightGoal = 0;
   /** 지금 카메라가 있는 곳·보는 곳(가려는 컷으로 따라간다). 아직 한 번도 잡지 않았으면 바로 간다 */
   private readonly at = new THREE.Vector3();
   private readonly cutEye = new THREE.Vector3();
@@ -85,14 +99,14 @@ export class Stage {
     // 숨은 양말은 발끝만 그린다(나머지는 재질마다의 자르는 면으로 잘라 낸다)
     renderer.localClippingEnabled = true;
     this.renderer = renderer;
-    this.scene.background = new THREE.Color(WALL);
+    this.scene.background = this.wall;
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
     this.reflection = pmrem.fromScene(room, 0.04).texture;
     pmrem.dispose();
     this.scene.environment = this.reflection;
-    const sky = new THREE.HemisphereLight(0xfff1e0, 0xffb38a, 1.05);
-    const sun = this.sun;
+    const { sky, sun, lamp } = this;
+    lamp.position.set(...LAMP_AT);
     sun.position.set(-3.4, 8, 5);
     sun.target.position.set(0, 0, -0.4);
     sun.castShadow = true;
@@ -107,7 +121,7 @@ export class Stage {
       near: 1,
       far: 24,
     });
-    this.scene.add(sky, sun, sun.target);
+    this.scene.add(sky, sun, sun.target, lamp);
     this.resize();
     this.update(0, null);
   }
@@ -138,9 +152,31 @@ export class Stage {
     if (!REDUCED_MOTION) this.shake = Math.max(this.shake, power);
   }
 
+  /** 해가 지고 스탠드가 켜진다(false 면 바로 노을로 돌아간다) */
+  setNight(isNight: boolean) {
+    this.nightGoal = isNight ? 1 : 0;
+    if (!isNight) this.night = 0;
+  }
+
+  /** 지금 저문 정도(0..1) — 창밖도 같이 저문다 */
+  get dusk(): number {
+    return this.night;
+  }
+
+  private shade(dt: number) {
+    this.night += (this.nightGoal - this.night) * ease(2.2, dt);
+    const { night, sun, sky, lamp, wall } = this,
+      mix = THREE.MathUtils.lerp;
+    sun.intensity = mix(EVENING.sun, NIGHT.sun, night);
+    sky.intensity = mix(EVENING.sky, NIGHT.sky, night);
+    lamp.intensity = mix(EVENING.lamp, NIGHT.lamp, night);
+    wall.lerpColors(WALL_EVENING, WALL_NIGHT, night);
+  }
+
   /** 한 프레임. cut: 다가가 볼 곳(끝 장면) — null 이면 방 전체 */
   update(dt: number, cut: Cut | null) {
     this.time += dt;
+    this.shade(dt);
     this.shake *= 1 - ease(9, dt);
     // 침대는 다른 방이다 — 훑어 가지 않고 바로 넘어간다
     if (cut === "bed" && this.lastCut !== "bed") this.isPlaced = false;

@@ -133,7 +133,7 @@ export class Hud {
       wanted = at.x - width / 2,
       fitted = Math.min(room, wanted),
       x = Math.max(8, fitted),
-      above = at.y - 40,
+      above = at.y - 54,
       y = Math.max(64, above);
     this.word.style.transform = `translate(${x}px, ${y}px)`;
   }

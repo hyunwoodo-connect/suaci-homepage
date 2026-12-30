@@ -18,7 +18,7 @@ import { HOME } from "./room";
 
 // 거실 한가운데 서서 양말 한 짝을 쥐고 두리번거리는 내 아바타 — 이 게임의 손은 이 아이의 몸이다.
 // 발끝을 잡으면 그 옆으로 뛰어가 두 주먹으로 양말을 쥐고, 손가락이 끄는 만큼 뒤로 젖혀 당긴다. 저쪽이 힘을 주면 부들부들 떨고,
-// 놓치면 뒤로 엉덩방아를 찧는다. 내 발에 신긴 한 짝은 한 발을 들고 깡충거리며 당긴다.
+// 놓치면 뒤로 휘청인다. 내 발에 신긴 한 짝은 한 발을 들고 깡충거리며 당긴다.
 // 뽑으면 두 짝을 말아 뒤의 서랍으로 던지고, 다른 무늬면 팔을 뻗어 들고 갸웃한다. 다 찾으면 러그에 벌렁 누워 발끝을 까딱인다.
 // 앉히지는 않는다 — 이 몸은 앉으면 치마가 판이 된다.
 // 팔은 손이 갈 자리로 잡고(rig-arm) 어깨 위로는 들지 않는다 — 이 몸은 팔을 번쩍 들면 소매와 손이 깨진다. 양말은 주먹(rig-grip)에 건다
@@ -190,18 +190,16 @@ const LAID: Partial<Pose> = {
   split: 0.11,
   lie: 1,
 };
-/** 엉덩방아: 뒤로 주저앉아 두 다리가 들리고, 두 손은 몸 앞 아래에서 허우적댄다 */
+/** 놓쳤다: 뒤로 젖혀져 한 발을 들고 휘청이며, 두 팔을 옆으로 벌려 허우적댄다(앉지 않는다 — 이 몸은 앉으면 치마와 신발이 깨진다) */
 const FALL: Partial<Pose> = {
-  ...bothHands(0.3, -0.5, 0.8, 0.8),
-  squat: 1,
-  lean: -0.38,
-  nod: -0.3,
-  // 다리를 앞으로 들면 벌리는 쪽이 뒤집힌다 — 음수라야 두 다리가 밖으로 벌어진다(양수면 안으로 꼬여 신발끼리 박힌다)
-  leftThigh: 1.4,
-  rightThigh: 1.25,
-  leftKnee: -0.1,
-  rightKnee: -0.1,
-  split: -0.12,
+  ...bothHands(0.95, -0.3, 0.3, 0.9),
+  lean: -0.46,
+  nod: -0.22,
+  leftThigh: 0.75,
+  leftKnee: -0.55,
+  rightThigh: -0.12,
+  rightKnee: -0.12,
+  split: 0.1,
 };
 const POSES: Partial<Record<HeroAct, Partial<Pose>>> = {
   show: SHOW,
@@ -291,6 +289,8 @@ export class Hero {
   private nope = 0;
   /** 늦어서 고개를 떨구는 세기(0..1, 저절로 잦아든다) */
   private sigh = 0;
+  /** 놓쳐서 휘청이는 세기(0..1, 저절로 잦아든다) */
+  private reel = 0;
   /** 누웠을 때 가장 낮은 데(머리카락·등)가 러그에 얹히게 몸을 올리는 높이(m, 몸 기준) — 누울 때 그 차림으로 잰다 */
   private lieLift = 0;
   private readonly box = new THREE.Box3();
@@ -360,12 +360,12 @@ export class Hero {
     if (this.act === "tug" || this.act === "hop") this.play("idle", 0);
   }
 
-  /** 놓쳐서 뒤로 엉덩방아를 찧는다 */
+  /** 놓쳐서 뒤로 휘청인다 */
   fall(seconds: number) {
     this.pull = 0;
     this.tension = 0;
     this.play("fall", seconds);
-    this.bounce = -1;
+    this.reel = 1;
   }
 
   /** 찾은 짝을 쥐고 앞으로 내민다 */
@@ -450,6 +450,7 @@ export class Hero {
     this.bounce *= 1 - ease(7, dt);
     this.nope *= 1 - ease(5, dt);
     this.sigh *= 1 - ease(4, dt);
+    this.reel *= 1 - ease(2.6, dt);
     this.place();
     const { rig } = this.actor;
     if (!rig) return;
@@ -567,8 +568,14 @@ export class Hero {
       y = hop + trot + Math.max(0, this.bounce) * 0.12,
       z = at.z - Math.cos(this.yaw) * back;
     root.position.set(x, y, z);
-    const facing = this.yaw + this.turned;
-    root.rotation.set(0, facing, 0);
+    // 휘청: 뒤로 깡충 밀렸다가 좌우로 흔들리며 바로 선다
+    const facing = this.yaw + this.turned,
+      reelPhase = this.time * 9,
+      rock = Math.sin(reelPhase) * 0.1 * this.reel * still,
+      staggered = this.reel * (1 - this.reel) * 0.45;
+    root.position.x -= Math.sin(this.yaw) * staggered;
+    root.position.z -= Math.cos(this.yaw) * staggered;
+    root.rotation.set(0, facing, rock);
   }
 
   private apply(rig: Rig) {

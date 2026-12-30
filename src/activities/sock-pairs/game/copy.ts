@@ -12,8 +12,8 @@ export const HOLD_WORD = "버티네… 풀릴 때 확!";
 export const EARLY_WORD = "아직!";
 /** 헛당겼을 때: 풀렸다가 막 다시 붙든 참에 당겼다 */
 export const LATE_WORD = "늦었다!";
-/** 놓쳐서 엉덩방아를 찧었을 때(돌려 가며) */
-export const SLIP_WORDS = ["아야!", "아 놓쳤다", "엉덩이야…"] as const;
+/** 놓쳐서 휘청일 때(돌려 가며) */
+export const SLIP_WORDS = ["어어어!", "아 놓쳤다", "넘어질 뻔…"] as const;
 /** 다른 무늬를 꺼냈을 때(돌려 가며) — 같이 딸려 나온 것을 두고 한마디 */
 export const JUNK_WORDS = [
   "무늬가 다르잖아",
@@ -32,12 +32,14 @@ export const LOST_WORD = "어? 한 짝 어디 갔어";
 export const FOOT_WORD = "…내가 신고 있었네";
 /** 끝내 벗겼다 */
 export const OFF_WORD = "벗겨졌다!";
+/** 절반을 찾아 해가 졌을 때 */
+export const NIGHT_WORD = "벌써 해 졌네";
 /** 끝 화면의 한 줄 */
 export const ENDING_NOTE = "짝짝이 없음. 이제 눕자";
 
-/** 끝 화면의 기록 아래 한 줄: 엉덩방아의 수와 고양이가 꺼내 간 켤레 */
+/** 끝 화면의 기록 아래 한 줄: 놓친 수와 고양이가 꺼내 간 켤레 */
 export function tallyLine(slips: number, swipes: number): string {
-  const fallen = slips === 0 ? "엉덩방아 한 번도 없음" : `엉덩방아 ${slips}번`,
+  const fallen = slips === 0 ? "한 번도 안 놓침" : `놓침 ${slips}번`,
     taken = swipes === 0 ? "고양이한테 안 뺏김" : `고양이가 ${swipes}켤레 꺼냄`;
   return `${fallen} · ${taken}`;
 }

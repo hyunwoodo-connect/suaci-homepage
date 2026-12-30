@@ -26,19 +26,9 @@ const FLOOR = 0.08,
 const LIE_WITHIN = 0.12;
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** 양말이 넘어가는 네모난 가구(세계, m): 왼쪽·오른쪽 끝의 x, 뒤·앞 끝의 z, 윗면의 높이 */
-export interface Block {
-  left: number;
-  right: number;
-  back: number;
-  front: number;
-  top: number;
-}
-/** 가구 위에 얹힌 양말의 가운데 줄이 윗면에서 뜬 높이(m), 모서리 밖 이만큼까지는 윗면 높이로 나왔다가(EDGE) 이만큼에 걸쳐 내려온다(HANG) */
-const OVER = 0.045,
-  EDGE = 0.1,
-  HANG = 0.3;
-
+/** 좁은 틈에서 나오는 양말: 틈에서의 굵기의 비와, 제 굵기가 되는 데까지의 길이의 비 */
+const SLIT = 0.2,
+  SLIT_LONG = 0.4;
 /** 이번 프레임의 모습: 덮개 뒤를 지나는 고리의 수 · 가운데가 가늘어지는 정도 · 도톰한 정도 · 떨림과 튕김의 크기 · 지금(초) */
 interface Look {
   lead: number;
@@ -70,10 +60,8 @@ export class Rope {
   /** 굵기의 비(1 = 그대로)와 가운데가 휘어 나가는 쪽(세계, m) */
   private slim = 1;
   private readonly bow = new THREE.Vector3();
-  /** 양말이 넘어가는 가구. 없으면 null */
-  block: Block | null = null;
-  /** 고리마다 바닥 노릇을 하는 높이(m): 가구 위면 그 윗면 */
-  private readonly floors = Array.from({ length: RINGS + 1 }, () => 0);
+  /** 좁은 틈(닫힌 서랍 사이)에서 나오는가 — 틈에서는 가늘다 */
+  isPinched = false;
 
   constructor() {
     this.material.envMapIntensity = 0.35;
@@ -194,11 +182,6 @@ export class Rope {
       // 덮개 뒤: 물린 끝에서 가장자리까지 곧게
       const hidden = ring / lead;
       if (ring < lead) center.lerpVectors(hold, from, hidden);
-      const isOut = ring >= lead,
-        top = isOut ? this.topUnder(center) : 0,
-        resting = top + OVER;
-      this.floors[ring] = top;
-      if (top > 0) center.y = Math.max(center.y, resting);
     }
     // 늘어날수록, 팽팽할수록 가운데가 가늘다. 풀리면 양말 너비 그대로 도톰하다(든 양말보다 넓어지지 않는다)
     const stretched = length * 0.18,
@@ -219,22 +202,6 @@ export class Rope {
     this.material.color.setScalar(shade);
   }
 
-  // 그 자리 밑에 있는 가구의 윗면 높이(없으면 0). 모서리를 지나면 둥글게 내려온다
-  private topUnder(at: THREE.Vector3): number {
-    const { block } = this;
-    if (!block) return 0;
-    const outLeft = block.left - at.x,
-      outRight = at.x - block.right,
-      outBack = block.back - at.z,
-      outFront = at.z - block.front,
-      outX = Math.max(0, outLeft, outRight),
-      outZ = Math.max(0, outBack, outFront),
-      gap = Math.hypot(outX, outZ),
-      past = (gap - EDGE) / HANG,
-      fall = THREE.MathUtils.clamp(past, 0, 1);
-    return block.top * (1 - fall * fall);
-  }
-
   // 고리 하나를 두른다: 가운데 줄을 따라 납작하고 둥근 단면. 바닥에 닿은 데는 바닥에 눕히고, 두 끝은 둥글게 닫는다
   private wrap(ring: number, look: Look) {
     const { at, along, wide, thick, face, centers } = this,
@@ -250,10 +217,7 @@ export class Rope {
     at.copy(centers[ring]);
     along.subVectors(centers[after], centers[before]).normalize();
     // 바닥 가까이에서는 넓은 면이 위를 본다(모로 서서 바닥을 파고들지 않는다)
-    const base = this.floors[ring],
-      lain = base > 0 ? base + OVER : FLOOR,
-      height = (at.y - lain) / LIE_WITHIN,
-      skin = base > 0 ? base + 0.012 : SKIN,
+    const height = (at.y - FLOOR) / LIE_WITHIN,
       standing = THREE.MathUtils.clamp(height, 0, 1);
     face.copy(UP).lerp(FACE, standing);
     wide.crossVectors(face, along);
@@ -269,7 +233,10 @@ export class Rope {
       shut = 1 - open,
       roundness = 1 - shut * shut,
       closed = Math.sqrt(roundness),
-      half = HALF_WIDE * this.slim * (1 - narrow * swell) * closed,
+      outOfSlit = t / SLIT_LONG,
+      opened = Math.min(1, outOfSlit),
+      slit = this.isPinched ? SLIT + (1 - SLIT) * opened : 1,
+      half = HALF_WIDE * this.slim * (1 - narrow * swell) * closed * slit,
       deep = half * FLAT * puff + 0.012 * closed,
       shiverPhase = time * 52 + t * 9,
       shiver = Math.sin(shiverPhase) * 0.012 * look.shiver * swell,
@@ -282,7 +249,7 @@ export class Rope {
         y = Math.sin(angle) * deep,
         px = at.x + wide.x * x + thick.x * y,
         high = at.y + wide.y * x + thick.y * y,
-        py = Math.max(high, skin),
+        py = Math.max(high, SKIN),
         pz = at.z + wide.z * x + thick.z * y;
       this.spots.setXYZ(id, px, py, pz);
     }

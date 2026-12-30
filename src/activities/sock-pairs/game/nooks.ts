@@ -3,7 +3,6 @@ import * as THREE from "three";
 import { ease } from "@/lib/avatar/motion";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-import type { Block } from "./rope";
 import type { SockKind } from "./kinds";
 import {
   CHEST_INSIDE,
@@ -53,8 +52,8 @@ interface Spec {
   via?: readonly [number, number, number];
   /** 늘어난 양말이 가구 위·가구의 테두리를 넘어 나오면 그 높이(m): 물린 쪽 3분의 1 과 내 쪽 3분의 1 — 처져도 그 아래로는 안 내려간다. 없으면 바닥 */
   shelf?: readonly [number, number];
-  /** 늘어난 양말이 넘어가는 네모난 가구 — 그 위에서는 윗면에 얹히고 앞 모서리에서 꺾여 내려온다 */
-  block?: Block;
+  /** 좁은 틈에서 나오는가 — 늘어난 양말이 틈에서 가늘다 */
+  isSlit?: boolean;
 }
 
 const ON_FLOOR = [0, 0] as const;
@@ -101,29 +100,31 @@ const SPECS: Record<Nook, Spec> = {
     mouth: [-0.6, 0.012, 1.8],
     out: [1, 0, 0.08],
     face: FLOOR_FACE,
-    stand: [0.25, 1.5],
+    stand: [0.05, 1.42],
     size: 0.72,
     thin: 0.6,
     long: 1.3,
   },
-  // 서랍장 것은 서랍장 뒤 틈에 끼어 있다: 당길 때 물린 끝은 뒤판 아래 틈 속에 있고, 윗면의 뒤 가장자리를 넘어 윗면 위로 나온다
+  // 서랍장 것은 닫힌 위 서랍 둘의 틈에 끼어 있다: 물린 끝은 서랍 속에 있고, 틈에서 가늘게 나와 앞으로 늘어난다
   chest: {
-    mouth: [1.4, 0.94, -2.26],
-    out: [0, 1, 0],
-    face: [0, 0, 1],
-    // 빠져나온 서랍의 앞 끝보다 한 발 넘게 앞, 왼쪽 바깥에 선다 — 내디딘 발도, 엉덩방아로 들린 다리도 서랍과 화분에 닿지 않는다
+    mouth: [0.76, 0.61, -1.8],
+    out: [-0.12, -0.62, 0.78],
+    face: FACE,
+    // 빠져나온 서랍의 왼쪽 바깥에 선다 — 내디딘 발이 서랍과 화분에 닿지 않는다
     stand: [-0.2, -0.85],
-    grip: [1.4, 0.84, -2.385],
-    via: [1.4, 0.985, -2.34],
-    shelf: [0.94, 0.8],
-    block: { left: 0.63, right: 1.85, back: -2.36, front: -1.77, top: 0.95 },
+    size: 0.85,
+    thin: 0.6,
+    grip: [0.76, 0.61, -1.9],
+    via: [0.76, 0.61, -1.81],
+    shelf: [0.34, 0],
+    isSlit: true,
   },
   // 화분 것은 흙에 묻혀 테두리 밖으로 늘어져 있다: 당길 때 물린 끝은 테두리 안쪽(잎 밑)에 있고, 테두리를 넘어 나온다 — 화분의 옆면을 지나지 않는다
   plant: {
     mouth: [0.85, 0.44, -0.33],
     out: [-0.68, -0.6, 0.32],
     face: [-0.45, 0.8, 0.22],
-    // 엉덩방아로 들린 두 발이 화분에 닿지 않을 만큼 떨어져 선다
+    // 휘청이는 발이 화분에 닿지 않을 만큼 떨어져 선다
     stand: [-0.3, 0.3],
     size: 0.7,
     thin: 0.6,
@@ -138,7 +139,7 @@ const SPECS: Record<Nook, Spec> = {
     out: [-1, 0, 0.22],
     face: FLOOR_FACE,
     // 뒤로 젖힌 몸이 빨래 바구니에 닿지 않게 바구니보다 앞쪽에 선다
-    stand: [-0.95, 0.45],
+    stand: [-0.68, 0.5],
     size: 0.6,
     thin: 0.6,
     long: 1.5,
@@ -253,9 +254,9 @@ export class Nooks {
     return SPECS[nook].shelf ?? ON_FLOOR;
   }
 
-  /** 늘어난 양말이 넘어가는 네모난 가구. 없으면 null */
-  blockOf(nook: Nook): Block | null {
-    return SPECS[nook].block ?? null;
+  /** 좁은 틈에서 나오는 곳인가 */
+  isSlit(nook: Nook): boolean {
+    return SPECS[nook].isSlit ?? false;
   }
 
   /** 그곳을 누를 자리(세계)를 out 에 담는다 — 나와 있는 발끝의 가운데 */
