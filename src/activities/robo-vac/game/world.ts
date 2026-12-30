@@ -399,13 +399,13 @@ class World implements View {
     if (this.streak % STREAK_CHEER === 0) this.rider.cheer();
   }
 
-  // 한 글자는 부딪힌 쪽(벽 쪽 dir)에 뜬다 — 탄 사람을 덮지 않는다
+  // 한 글자는 탄 사람 옆, 방 안쪽에 뜬다 — 옆벽 쪽에 띄우면 폰 화면 밖으로 나간다
   private thud(word: WordKey, sound: SoundKey, run: Run, dir?: Dir) {
     this.streak = 0;
     const [dx, dz] = dir ? stride(dir) : [0, 0],
       // 화면 안쪽 벽에 박으면 글자가 올라선 사람 뒤에 묻힌다 — 옆으로 비켜 띄운다
       dodge = dz < 0 ? WORD_ASIDE : 0,
-      x = cellX(run.at) + dx * WORD_ASIDE + dodge,
+      x = cellX(run.at) - dx * WORD_ASIDE + dodge,
       z = cellZ(run.at) + dz * WORD_ASIDE;
     this.bits.say(word, x, z);
     this.stage.bump(SHAKES[word]);

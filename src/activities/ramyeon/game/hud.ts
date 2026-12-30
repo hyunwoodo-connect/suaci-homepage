@@ -96,7 +96,7 @@ export class Hud extends TallyHud {
       position: "absolute",
       left: isLow ? "auto" : "50%",
       marginLeft: isLow ? "0" : "-27px",
-      right: isLow ? "calc(env(safe-area-inset-right) + 250px)" : "auto",
+      right: isLow ? "calc(env(safe-area-inset-right) + 306px)" : "auto",
       bottom: isLow ? "22px" : "calc(env(safe-area-inset-bottom) + 93px)",
       display: "none",
       pointerEvents: "none",

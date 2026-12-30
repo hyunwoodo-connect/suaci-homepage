@@ -505,6 +505,12 @@ export class Game {
       return;
     }
     this.hero?.refuse();
+    // 처음 헛당겼을 때는 판정 대신 언제 당기는지를 알린다
+    if (!this.hasSeenHold) {
+      this.hasSeenHold = true;
+      this.hud.say(HOLD_WORD, 2);
+      return;
+    }
     this.hud.say(EARLY_WORD, 0.6);
   }
 

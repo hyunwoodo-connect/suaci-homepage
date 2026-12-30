@@ -51,7 +51,7 @@ export class Hud {
     this.frame = new GameFrame(parent, TIP, isMuted, on);
     const { pill, root, tip } = this.frame;
     // 밤하늘 위라 안내는 라임 판에 짙은 글씨로 뒤집는다
-    style(tip, { background: LIME, color: INK, maxWidth: "70vw", textAlign: "center" });
+    style(tip, { background: LIME, color: INK, maxWidth: "94vw", textAlign: "center" });
     this.count = document.createElement("span");
     style(this.count, { fontSize: "15px", fontWeight: "700", fontVariantNumeric: "tabular-nums" });
     this.count.setAttribute("role", "status");

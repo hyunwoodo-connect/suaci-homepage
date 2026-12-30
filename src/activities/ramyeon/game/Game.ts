@@ -265,12 +265,6 @@ export class Game implements RunningGame {
     this.hud.showGoal(!isSeated);
   }
 
-  // 그릇이 상에 놓이며 "크아"
-  private sigh(before: number) {
-    const mark = CUT + 0.17 + AAH.from;
-    if (before < mark && this.cheer >= mark && this.isSeated) this.hud.say("♨", 1000);
-  }
-
   // 누름: 첫 손가락만 센다(둘째 손가락이 닿아도 불은 그대로다)
   private readonly onDown = (e: PointerEvent) => {
     if (!isOnTop(this.canvas) || this.finger !== null) return;
@@ -561,7 +555,6 @@ export class Game implements RunningGame {
       next = before + dt;
     // 개발 빌드의 확인 도구가 끝 장면을 그 시각에 붙들어 둘 수 있다
     this.cheer = this.pin === null ? next : Math.min(next, this.pin);
-    this.sigh(before);
     if (before < CUT && this.cheer >= CUT)
       this.hud.cut(() => {
         if (this.round.phase !== "done") return;
