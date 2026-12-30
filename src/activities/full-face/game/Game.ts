@@ -65,7 +65,7 @@ const WIDE_STAGE = 0.8,
 const SLIP = 0.08;
 /** 틀렸을 때의 소리: 톡 소리를 이만큼 낮춘다 */
 const WRONG_PITCH = 0.5;
-/** 마감 직전의 이만큼(초)은 띠가 붉어지고 초마다 소리가 높아지며 조여 온다 — 재촉받은 때부터 바로 센다 */
+/** 마감 직전의 이만큼(초)은 띠가 붉어지고 초마다 소리가 높아지며 조여 온다 */
 const TIGHT_SECONDS = 20;
 /** 별이 붙고 이만큼(ms) 손이 쉬면 다음 칸이 튄다. 마지막 하나는 더 빨리 집어 준다 */
 const NEXT_AFTER_MS = 2000,
@@ -308,7 +308,11 @@ export class Game {
     vanity.setFirst(order.steps.map((step) => step.product));
     this.showAll();
     // 지난 판에서 당겨 둔 화면이 얼굴 전체로 물러난 뒤에 보여 준다
-    this.frame.after(DEMO_AFTER_MS, () => this.demo(order.steps[0].product));
+    const first = order.steps[0].product;
+    this.frame.after(DEMO_AFTER_MS, () => {
+      // 그 사이 손을 댔거나 다른 것을 집었으면 가르칠 것이 없다
+      if (this.strokes === 0 && makeup.product.id === first) this.demo(first);
+    });
   }
 
   // 주문받은 색을 화장(채점)과 화장대(색 칸 표시)에 알린다
@@ -509,7 +513,7 @@ export class Game {
       this.sounds.play("dab", pitch);
     }
     if (isComplete) this.vanity?.celebrate();
-    else if (stars) this.pointNext(applied);
+    else if (stars && !this.hasCleared) this.pointNext();
     this.guide(reading);
     this.helpOut(reading);
   }
@@ -520,24 +524,26 @@ export class Game {
     return open?.product ?? null;
   }
 
-  // 다 바르고 손이 쉬면 다음에 할 칸을 튀긴다. 하나만 남았으면 그 제품을 집어 준다
-  private pointNext(applied: readonly ProductId[]) {
-    const { round, strokes } = this,
-      next = this.nextOpen(applied);
-    if (!round || !next) return;
-    const isLast = round.done(applied).length === round.steps.length - 1,
+  // 다 바르고 손이 쉬면 다음에 할 칸을 튀긴다(손을 댈 때까지 되풀이). 하나만 남았으면 그 제품을 집어 준다
+  private pointNext() {
+    const { round, strokes } = this;
+    if (!round) return;
+    const applied = this.applied(),
+      isLast = round.done(applied).length === round.steps.length - 1,
       wait = isLast ? LAST_PICK_MS : NEXT_AFTER_MS,
       held = this.makeup?.product.id;
     this.frame.after(wait, () => {
       const { stage, ticket, makeup } = this;
-      // 그 사이 손을 댔거나, 다른 것을 집었거나, 판이 끝났으면 끼어들지 않는다
-      const isIdle =
-        this.round === round && this.strokes === strokes && makeup?.product.id === held;
+      // 그 사이 손을 댔거나, 다른 것을 집었거나, 되돌렸거나, 판이 끝났으면 끼어들지 않는다
+      const nowApplied = this.applied(),
+        isSame = this.round === round && this.strokes === strokes && makeup?.product.id === held,
+        isIdle = isSame && makeup?.tool === "apply" && nowApplied.length === applied.length;
       if (!stage || !ticket || !isIdle || stage.isPainting || stage.isLocked) return;
+      const next = this.nextOpen(nowApplied);
+      if (!next) return;
       ticket.pop(next);
       if (isLast) this.vanity?.choose(next);
-      // 손을 댈 때까지 되풀이해 튀긴다
-      else this.pointNext(applied);
+      else this.pointNext();
     });
   }
 
