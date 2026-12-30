@@ -13,8 +13,13 @@ import { useAuth } from "@/lib/auth/auth-context";
 /** 알림이 떠 있는 시간(ms) */
 const NOTE_MS = 2600;
 
+interface ShareIsleProps {
+  /** 단추가 화면 가운데에 있다 — 알림을 그 아래 가운데에 띄운다(오른쪽 끝에 맞추면 왼쪽이 잘린다) */
+  isCentered?: boolean;
+}
+
 /** 내 섬의 링크를 보낸다: 폰은 공유 창, 없으면 복사. 손님은 로그인부터(섬은 계정의 것이다) */
-export default function ShareIsle() {
+export default function ShareIsle({ isCentered = false }: ShareIsleProps) {
   const t = useTranslations("refresh.lucky");
   const locale = useLocale() as Locale;
   const router = useRouter();
@@ -77,6 +82,9 @@ export default function ShareIsle() {
     }
   }
 
+  const place = isCentered
+    ? "top-[calc(100%+12px)] left-1/2 z-10 -translate-x-1/2"
+    : "right-0 bottom-[calc(100%+64px)]";
   return (
     <span className="pointer-events-auto relative shrink-0">
       <button
@@ -91,7 +99,9 @@ export default function ShareIsle() {
       </button>
       <span role="status">
         {note ? (
-          <span className="play-tag absolute right-0 bottom-[calc(100%+64px)] w-max max-w-[min(340px,86vw)] text-center leading-[1.3] break-all select-all">
+          <span
+            className={`play-tag absolute w-max max-w-[min(340px,86vw)] text-center leading-[1.3] break-all select-all ${place}`}
+          >
             {note}
           </span>
         ) : null}

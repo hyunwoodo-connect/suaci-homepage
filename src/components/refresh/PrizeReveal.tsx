@@ -33,6 +33,8 @@ interface PrizeRevealProps {
   problem?: string | null;
   /** 다음 것을 뽑는 중 */
   isBusy?: boolean;
+  /** 친구 섬에서 판 보물 — 등급이 있어도 원래 포인트가 나온다(다 모아서 바뀐 것이 아니다) */
+  isTreasure?: boolean;
   onClose(): void;
 }
 
@@ -44,6 +46,7 @@ export default function PrizeReveal({
   againPrice,
   problem,
   isBusy,
+  isTreasure = false,
   onClose,
 }: PrizeRevealProps) {
   const t = useTranslations("refresh.lucky");
@@ -69,7 +72,7 @@ export default function PrizeReveal({
   const total = isle ? piecesOf(isle).length : 0;
   const got = isle ? ownedOf(isle, locks) : 0;
   // 그 등급의 옷을 다 가졌으면 포인트로 나온다
-  const isRefund = prize.kind === "points" && prize.tier !== "points";
+  const isRefund = !isTreasure && prize.kind === "points" && prize.tier !== "points";
   const isShown = isOpen && !isBusy;
   return (
     <div

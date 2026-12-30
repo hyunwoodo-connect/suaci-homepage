@@ -176,6 +176,7 @@ function Treasure({ code }: { code: string }) {
   const [mine, setMine] = useState<MyLucky | null>(null);
   const [result, setResult] = useState<DigResult | null>(null);
   const [isShown, setIsShown] = useState(false);
+  const boxRef = useRef<HTMLElement>(null);
   const [digging, setDigging] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
@@ -230,6 +231,12 @@ function Treasure({ code }: { code: string }) {
   const hint = isOwn ? t("mine") : digHint();
   const isShut = isGuest || isOwn || isSpent || result !== null;
 
+  function closePrize() {
+    setIsShown(false);
+    // 누른 자리는 다 판 자리라 초점을 받지 못한다
+    requestAnimationFrame(() => boxRef.current?.focus());
+  }
+
   function digHint(): string {
     if (isSpent) return result ? t("digDone") : t("noMore");
     if (result) return t("digLeft", { n: left ?? 0 });
@@ -237,7 +244,12 @@ function Treasure({ code }: { code: string }) {
   }
 
   return (
-    <section className="play-panel flex flex-col items-center gap-[16px] px-[16px] pt-[20px] pb-[22px] text-center">
+    <section
+      ref={boxRef}
+      tabIndex={-1}
+      aria-label={t("digTitle")}
+      className="play-panel flex flex-col items-center gap-[16px] px-[16px] pt-[20px] pb-[22px] text-center outline-none"
+    >
       <h2 className="play-title m-0 text-[32px] leading-none tracking-[-0.03em]">
         {t("digTitle")}
       </h2>
@@ -268,14 +280,14 @@ function Treasure({ code }: { code: string }) {
       <p role="status" className="m-0 text-[15px] leading-[1.4] font-semibold break-keep">
         {note ?? hint}
       </p>
-      {isOwn ? <ShareIsle /> : null}
+      {isOwn ? <ShareIsle isCentered /> : null}
       {isGuest ? (
         <Link href={loginHref} className="play-btn w-full">
           {t("login")}
         </Link>
       ) : null}
       {result && isShown ? (
-        <PrizeReveal label={t("digTitle")} prize={result.prize} onClose={() => setIsShown(false)} />
+        <PrizeReveal isTreasure label={t("digTitle")} prize={result.prize} onClose={closePrize} />
       ) : null}
     </section>
   );

@@ -837,6 +837,10 @@ video {
     0 0 4px #2a2158,
     0 0 10px #2a2158;
 }
+/* 지금 화면 표시는 제 바탕이 있다 — 두르면 번져 보인다 */
+.store-shell[data-view="refresh"] .store-nav [aria-current="page"] {
+  text-shadow: none;
+}
 .store-shell[data-view="refresh"][data-night] .play-hint {
   color: #f6f1ff;
 }
