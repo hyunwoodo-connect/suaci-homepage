@@ -94,7 +94,8 @@ export class Stage {
       far: 30,
     });
     this.scene.add(sky, sun, sun.target, back);
-    this.lens = new Lens(renderer.getPixelRatio());
+    const ratio = renderer.getPixelRatio();
+    this.lens = new Lens(ratio);
     this.resize();
   }
 
