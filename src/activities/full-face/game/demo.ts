@@ -7,6 +7,8 @@ import { INK, REDUCED_MOTION } from "@/lib/game-kit/theme";
 export interface Spot {
   x: number;
   y: number;
+  /** 여기서 새 획이 시작된다(앞 점과 잇지 않는다) */
+  isStart?: boolean;
 }
 
 /** 손 그림의 크기(px)와, 그림 안에서 손끝이 있는 자리 */
@@ -65,7 +67,7 @@ export function showDemo(parent: HTMLElement, path: readonly Spot[], trail?: Tra
   if (REDUCED_MOTION || path.length < 2) return remove;
   const frames = path.map((spot) => ({ transform: at(spot) }));
   // 양쪽을 다 보여 줄 때는 그만큼 길게 — 손이 두 배로 빨라지면 못 따라간다
-  const lifts = path.filter((spot, index) => index > 0 && gapOf(path[index - 1], spot) > JUMP),
+  const lifts = path.filter((spot, index) => index > 0 && isApart(path[index - 1], spot)),
     lapMs = STROKE_MS * (1 + Math.min(1, lifts.length) * 0.6);
   const move = hand.animate(frames, { duration: lapMs, iterations: Infinity, easing: "linear" });
   if (!trail) return remove;
@@ -120,12 +122,12 @@ function paint(ctx: CanvasRenderingContext2D, path: readonly Spot[], share: numb
   for (let i = 1; i <= whole; i += 1) {
     const from = path[i - 1],
       to = path[i];
-    if (gapOf(from, to) > JUMP) ctx.moveTo(to.x, to.y);
+    if (isApart(from, to)) ctx.moveTo(to.x, to.y);
     else ctx.lineTo(to.x, to.y);
   }
   const from = path[whole],
     to = path[whole + 1];
-  if (to && gapOf(from, to) <= JUMP) {
+  if (to && !isApart(from, to)) {
     const x = from.x + (to.x - from.x) * part,
       y = from.y + (to.y - from.y) * part;
     ctx.lineTo(x, y);
@@ -133,8 +135,9 @@ function paint(ctx: CanvasRenderingContext2D, path: readonly Spot[], share: numb
   ctx.stroke();
 }
 
-function gapOf(from: Spot, to: Spot): number {
+// 손을 떼고 건너뛰는 곳인가(가까이 붙은 두 획도 잇지 않는다 — 미간을 가로지르는 줄이 생긴다)
+function isApart(from: Spot, to: Spot): boolean {
   const dx = to.x - from.x,
     dy = to.y - from.y;
-  return Math.hypot(dx, dy);
+  return to.isStart === true || Math.hypot(dx, dy) > JUMP;
 }

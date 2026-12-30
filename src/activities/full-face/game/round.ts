@@ -10,8 +10,10 @@ import type { ProductId } from "./products";
 export const DEADLINE_SECONDS = 100;
 /** 시간을 이만큼(몫) 넘게 남기고 찍으면 덤 점수를 다 받는다 — 잘하는 손끼리도 빠르기로 갈리게 넉넉히 잡는다 */
 const FULL_BONUS_LEFT = 0.6;
-/** 하나만 남으면 손님이 재촉한다: 마감이 이만큼(초) 뒤로 당겨진다 */
-export const LAST_CALL_SECONDS = 20;
+/** 하나만 남으면 손님이 재촉한다: 마감이 이만큼(초) 뒤로 당겨진다. 빨리 온 손이 벌로 느끼지 않게, 하나를 두 번 고쳐 바를 만큼은 준다 */
+export const LAST_CALL_SECONDS = 40;
+/** 바르다 만 것(한쪽만 발랐다)은 칠한 만큼 점수를 주되 이 점수를 넘지 못한다 */
+const PARTIAL_TOP = 60;
 /** 이만큼(가지 수)은 발랐고 가지마다의 점수 평균이 이만큼은 돼야 사진을 찍는다 —
  * 가만히 두거나, 마구 누르거나, 네모로 덮어 놓고 마감만 기다린 손은 판을 깨지 못한다 */
 const SHOOT_ITEMS = 3,
@@ -65,7 +67,7 @@ export class Round {
   /** 하나만 남았으면 손님이 재촉한다(판에 한 번). 이번에 재촉했으면 true */
   callLast(applied: readonly ProductId[], now: number): boolean {
     const open = this.steps.length - this.done(applied).length;
-    if (this.calledAt !== null || open !== 1) return false;
+    if (this.shotAt !== null || this.calledAt !== null || open !== 1) return false;
     this.calledAt = now;
     return true;
   }
@@ -100,9 +102,17 @@ export class Round {
     return Math.round(points);
   }
 
-  /** 가지마다의 점수. 안 바른 것은 0점이다. scoreOf 는 제품 하나를 얼마나 잘 발랐나 */
+  /** 가지마다의 점수(끝 카드). 바르다 만 것도 칠한 만큼은 받는다. scoreOf 는 제품 하나를 얼마나 잘 발랐나(안 바른 것은 0) */
   marks(applied: readonly ProductId[], scoreOf: (id: ProductId) => number): number[] {
-    return this.steps.map((step) => (applied.includes(step.product) ? scoreOf(step.product) : 0));
+    return this.steps.map(({ product }) => {
+      const points = scoreOf(product);
+      return applied.includes(product) ? points : Math.min(PARTIAL_TOP, points);
+    });
+  }
+
+  /** 다 바른 것만 센 점수 — 사진을 찍을 만한지는 이것으로 본다(군데군데 찍어 둔 손이 판을 깨지 못하게) */
+  finished(applied: readonly ProductId[], scoreOf: (id: ProductId) => number): number[] {
+    return this.steps.map(({ product }) => (applied.includes(product) ? scoreOf(product) : 0));
   }
 
   /** 이 얼굴로 사진을 찍을 만한가: 몇 가지는 발랐고, 서툴러도 제자리에 바른 만큼의 점수는 돼야 한다 */

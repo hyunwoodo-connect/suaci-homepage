@@ -87,13 +87,28 @@ describe("Round", () => {
     expect(round.timeLeft(DEADLINE_MS * 0.95)).toBeCloseTo(0.05);
   });
 
+  it("사진을 찍은 뒤에 하나만 남으면 → 재촉하지 않는다", () => {
+    const round = new Round(ORDER);
+    round.start(0);
+    round.shoot(DEADLINE_MS);
+    expect(round.callLast(ALL.slice(0, 6), DEADLINE_MS + 1000)).toBe(false);
+  });
+
+  it("바르다 만 것 → 칠한 만큼 받되 60점까지, 찍을 만한지 볼 때는 0점이다", () => {
+    const round = new Round(ORDER),
+      six = ALL.slice(0, 6);
+    expect(round.marks(six, () => 88)).toEqual([88, 88, 88, 88, 88, 88, 60]);
+    expect(round.finished(six, () => 88)).toEqual([88, 88, 88, 88, 88, 88, 0]);
+  });
+
   it("마감에 찍히면 → 덤 점수가 없고, 안 바른 것은 0점이다", () => {
     const round = new Round(ORDER);
     round.start(0);
-    const half = ALL.slice(0, 3);
+    const half = ALL.slice(0, 3),
+      scoreOf = (id: ProductId) => (half.includes(id) ? 100 : 0);
     expect(round.timeBonus(ALL, DEADLINE_MS)).toBe(0);
-    expect(round.marks(half, () => 100)).toEqual([100, 100, 100, 0, 0, 0, 0]);
-    expect(round.score(half, () => 100, DEADLINE_MS)).toBe(39);
+    expect(round.marks(half, scoreOf)).toEqual([100, 100, 100, 0, 0, 0, 0]);
+    expect(round.score(half, scoreOf, DEADLINE_MS)).toBe(39);
   });
 });
 
