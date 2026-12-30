@@ -10,6 +10,7 @@ import {
   lookAssetKeys,
   printKey,
   randomLook,
+  settled,
 } from "./outfit";
 import type { OutfitUniforms } from "./outfit-shader";
 import type { PartSlot } from "./parts";
@@ -118,6 +119,8 @@ export class Wardrobe {
   /** 사는 섬만 옮긴다(빈 값은 처음 섬). 옷은 그대로 */
   moveTo(isle: string) {
     this.endTrial();
+    // 살던 섬이면 옮길 것이 없다(되돌리기에 빈 걸음을 남기지 않는다)
+    if (this.look.isle === isle) return;
     this.snap();
     this.look = { ...this.look, isle };
     this.keep();
@@ -128,7 +131,7 @@ export class Wardrobe {
     if (!this.options.locks().has(value)) return false;
     this.kept ??= { ...this.look };
     this.tried = value;
-    this.look = { ...this.kept, [tab]: value };
+    this.look = settled({ ...this.kept, [tab]: value }, tab);
     this.putOn();
     return true;
   }
@@ -164,10 +167,13 @@ export class Wardrobe {
     const wasTrying = this.endTrial();
     if (this.look[tab] === value) return wasTrying;
     this.snap();
-    this.look[tab] = value;
+    const before = this.look;
+    this.look = settled({ ...before, [tab]: value }, tab);
     this.keep();
-    if (isPartTab(tab)) this.wearSlot(tab);
-    else this.applyClothes();
+    if (isPartTab(tab)) {
+      const changed = PART_SLOTS.filter((slot) => this.look[slot] !== before[slot]);
+      for (const slot of changed) this.wearSlot(slot);
+    } else this.applyClothes();
     this.aura.points.visible = wearsLegend(this.look);
     return true;
   }

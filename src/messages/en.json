@@ -801,7 +801,7 @@
       "locked": "clear all three to unlock",
       "go": "{up}% one rank UP, otherwise DOWN",
       "stamp": "stamps {n} / {total}",
-      "full": "{total} stamps start you at EPIC",
+      "full": "every {total}th chest starts at EPIC",
       "login": "LOGIN",
       "guest": "log in to open chests and capsules",
       "odds": "odds",
@@ -821,7 +821,17 @@
       "spot": "dig spot {n}",
       "gone": "this island does not exist.",
       "records": "this week's records",
-      "retry": "RETRY"
+      "retry": "RETRY",
+      "goSafe": "{up}% one rank UP, safe if you miss",
+      "chestLate": "yesterday's chest",
+      "poor": "not enough points.",
+      "short": "{more}P short",
+      "allOwned": "you own every item of this rank",
+      "turn": {
+        "up": "UP!",
+        "down": "DOWN",
+        "same": "SAFE"
+      }
     }
   }
 }

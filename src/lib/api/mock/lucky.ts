@@ -25,7 +25,7 @@ export function createMockLucky(): LuckyApi {
     untilLegend: 50,
     stamps: 3,
     cleared: [],
-    chest: { state: "ready", kstDay: DAY, tier: "rare", goes: 0, canGo: true },
+    chest: { state: "ready", kstDay: DAY, tier: "rare", floor: "points", goes: 0, canGo: true },
     digsLeft: 3,
   };
   const draw = () => PRIZES[turn++ % PRIZES.length];
@@ -53,7 +53,7 @@ export function createMockLucky(): LuckyApi {
       return { prize: draw(), mine };
     },
     async goChest(kstDay, goes) {
-      const chest = { state: "ready", kstDay, tier: "epic", goes: goes + 1 } as const;
+      const chest = { state: "ready", kstDay, tier: "epic", floor: "points", goes: goes + 1 } as const;
       mine = { ...mine, chest: { ...chest, canGo: goes + 1 < 2 } };
       return mine;
     },

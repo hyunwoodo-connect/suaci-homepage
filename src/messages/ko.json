@@ -801,7 +801,7 @@
       "locked": "세 판을 깨면 열려요",
       "go": "{up}% 확률로 한 등급 UP, 아니면 DOWN",
       "stamp": "도장 {n} / {total}",
-      "full": "도장 {total}개면 EPIC 상자부터",
+      "full": "{total}번째 상자는 EPIC부터",
       "login": "LOGIN",
       "guest": "로그인하면 상자와 뽑기가 열려요",
       "odds": "확률",
@@ -821,7 +821,17 @@
       "spot": "{n}번 자리 파기",
       "gone": "없는 섬이에요.",
       "records": "이번 주 기록",
-      "retry": "RETRY"
+      "retry": "RETRY",
+      "goSafe": "{up}% 확률로 한 등급 UP, 져도 그대로",
+      "chestLate": "어제의 상자",
+      "poor": "포인트가 모자라요.",
+      "short": "{more}P 부족",
+      "allOwned": "이 등급의 옷은 다 모았어요",
+      "turn": {
+        "up": "UP!",
+        "down": "DOWN",
+        "same": "SAFE"
+      }
     }
   }
 }

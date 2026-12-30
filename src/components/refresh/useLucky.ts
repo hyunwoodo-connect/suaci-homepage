@@ -2,14 +2,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { ApiClientError } from "@/lib/api/errors";
+import { ApiClientError, isAuthRequired } from "@/lib/api/errors";
 import { refreshApi } from "@/lib/api/refresh";
 import { useAuth } from "@/lib/auth/auth-context";
 import { addOwned, patchBalance } from "@/lib/refresh-state";
 import type { LuckyPrize, MyLucky } from "@/types";
 
-/** 못 한 까닭: 잠깐 겹쳤다 · 받지 못했다 */
-type LuckyTrouble = "busy" | "failed";
+/** 못 한 까닭: 잠깐 겹쳤다 · 답을 받지 못했다 · 포인트나 뽑기권이 모자랐다 */
+type LuckyWhy = "busy" | "failed" | "poor";
+
+/** 무엇을 하다 막혔나 — 그 칸에만 알린다. load 는 내 것을 받아 오는 것 */
+type LuckyPlace = "chest" | "capsule" | "load";
+
+interface LuckyTrouble {
+  why: LuckyWhy;
+  at: LuckyPlace;
+}
 
 /** 답을 받지 못한 뽑기: 부른 키와 낸 것 */
 interface PendingPull {
@@ -29,7 +37,8 @@ export interface LuckyControl {
   /** 내 것을 다시 받는다 */
   reload(): void;
   pull(pay: "points" | "ticket"): Promise<LuckyPrize | null>;
-  go(): Promise<void>;
+  /** GO 를 부른 뒤의 내 것. 못 불렀으면 null */
+  go(): Promise<MyLucky | null>;
   open(): Promise<LuckyPrize | null>;
 }
 
@@ -39,7 +48,7 @@ export interface LuckyControl {
  * 게임을 깨고 돌아오거나 화면으로 돌아오면 다시 받는다
  */
 export function useLucky(): LuckyControl {
-  const { status } = useAuth();
+  const { status, recheckSession } = useAuth();
   const [mine, setMine] = useState<MyLucky | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [trouble, setTrouble] = useState<LuckyTrouble | null>(null);
@@ -59,10 +68,14 @@ export function useLucky(): LuckyControl {
       refreshApi
         .lucky()
         .then((next) => {
-          if (!cancelled) setMine(next);
+          if (cancelled) return;
+          setMine(next);
+          setTrouble((now) => (now?.at === "load" ? null : now));
         })
-        .catch(() => {
-          if (!cancelled) setTrouble("failed");
+        .catch((err) => {
+          if (cancelled) return;
+          if (isAuthRequired(err)) void recheckSession();
+          else setTrouble({ why: "failed", at: "load" });
         });
     };
     load();
@@ -71,10 +84,11 @@ export function useLucky(): LuckyControl {
       cancelled = true;
       stop();
     };
-  }, [isMember]);
+  }, [isMember, recheckSession]);
 
   // 하나씩만 부른다. 못 하면 까닭을 남기고 지금 것을 다시 받는다 — 거기에 결과가 있으면(rescue) 그것을 준다
   async function run<T>(
+    at: LuckyPlace,
     job: () => Promise<T>,
     rescue: (now: MyLucky) => T | null = () => null,
   ): Promise<T | null> {
@@ -86,8 +100,13 @@ export function useLucky(): LuckyControl {
     } catch (err) {
       const isRefused = err instanceof ApiClientError && err.status < 500;
       if (isRefused) setPending(null);
-      const why = isRefused ? "busy" : "failed";
-      setTrouble(why);
+      // 로그인이 풀렸다 — 손님 화면으로 넘어간다
+      if (isAuthRequired(err)) {
+        void recheckSession();
+        return null;
+      }
+      const why = whyOf(err);
+      setTrouble({ why, at });
       const now = await refreshApi.lucky().catch(() => null);
       if (!now) return null;
       adopt(now);
@@ -111,13 +130,13 @@ export function useLucky(): LuckyControl {
     trouble,
     hasPending: pending !== null,
     reload() {
-      void run(async () => {
+      void run("load", async () => {
         const now = await refreshApi.lucky();
         adopt(now);
       });
     },
     pull: (pay) =>
-      run(async () => {
+      run("capsule", async () => {
         const asked = pending ?? { key: newKey(), pay };
         setPending(asked);
         const drawn = await refreshApi.pull(asked.key, asked.pay);
@@ -126,17 +145,24 @@ export function useLucky(): LuckyControl {
         return take(drawn.prize);
       }),
     async go() {
-      if (!mine) return;
+      if (!mine) return null;
       const { kstDay, goes } = mine.chest;
-      await run(async () => {
-        const next = await refreshApi.goChest(kstDay, goes);
-        adopt(next);
-      });
+      return run(
+        "chest",
+        async () => {
+          const next = await refreshApi.goChest(kstDay, goes);
+          adopt(next);
+          return next;
+        },
+        // 답만 잃었고 GO 는 이미 불렸다 — 실패라고 하면 한 번 더 걸게 된다
+        (now) => (now.chest.kstDay === kstDay && now.chest.goes > goes ? now : null),
+      );
     },
     async open() {
       if (!mine) return null;
       const { kstDay } = mine.chest;
       return run(
+        "chest",
         async () => {
           const drawn = await refreshApi.openChest(kstDay);
           adopt(drawn.mine);
@@ -162,6 +188,12 @@ export function onReturn(job: () => void): () => void {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+function whyOf(err: unknown): LuckyWhy {
+  if (!(err instanceof ApiClientError) || err.status >= 500) return "failed";
+  const isPoor = err.code === "POINTS_INSUFFICIENT" || err.code === "LUCKY_NO_TICKET";
+  return isPoor ? "poor" : "busy";
+}
 
 function newKey(): string {
   const bytes = new Uint8Array(16);

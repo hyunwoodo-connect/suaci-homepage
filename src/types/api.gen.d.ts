@@ -641,6 +641,8 @@ export interface ChestView {
   /** 어느 날의 상자인가 — GO 와 열기에 그대로 돌려보낸다. */
   kstDay: string
   tier: LuckyTier
+  /** GO 에 져도 이 아래로는 내려가지 않는다. */
+  floor: LuckyTier
   goes: number
   canGo: boolean
   prize?: LuckyPrize
@@ -709,7 +711,7 @@ export interface DigInput {
   spot: number
 }
 
-/** 판 결과. `spots` 는 세 자리에 묻혀 있던 것 전부(고르기 전에 정해져 있었다). */
+/** 판 결과. `spots` 는 세 자리의 것 전부(어느 자리를 골라도 확률은 같다). */
 export interface DigView {
   spot: number
   spots: LuckyPrize[]
@@ -2180,9 +2182,11 @@ export interface PointLedgerEntry {
   /** 놀이·옮김의 출처. */
   eventId?: string
   playId?: string
-  /** 산 옷. */
+  /** 산 옷·뽑은 옷. */
   item?: string
-  /** 관리자 작업의 사유. */
+  /** 낸 값과 받은 값을 한 줄로 더한 변동(뽑기)에서 낸 값. `delta` = 받은 값 − 낸 값. */
+  cost?: number
+  /** 관리자 작업의 사유. 운 놀이면 그 기록(LUCKYLOG)의 id — 섬 주인이 받은 줄은 판 손님 쪽 기록이다. */
   reason?: string
   /** 관리자 작업 = `X-Admin-Actor`, 그 밖은 `system`. */
   actor: string

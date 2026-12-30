@@ -1,5 +1,5 @@
 import type { AvatarLook, Locks, LookTab } from "./outfit";
-import { optionsFor } from "./outfit";
+import { DEFAULT_LOOK, optionsFor } from "./outfit";
 import { PARTS } from "./parts";
 
 // 한 벌: 섬 하나에 사는 옷 다섯 칸. 쉬는 방법마다 섬이 하나씩 있고, 한 벌을 다 모으면 그 섬으로 이사한다.
@@ -75,7 +75,10 @@ export function dressAs(look: Readonly<AvatarLook>, isle: IsleId): AvatarLook {
   const pieces = SETS[isle],
     print = pieces.top ?? "";
   const bot = optionsFor("bot").includes(print) ? print : look.bot;
-  return { ...look, face: "", back: "", waist: "", board: "", bot, ...pieces, isle };
+  // 다른 섬의 한 벌에서 온 머리는 따라오지 않는다
+  const from = isleOf(look.hair),
+    hair = from !== null && from !== isle ? DEFAULT_LOOK.hair : look.hair;
+  return { ...look, hair, face: "", back: "", waist: "", board: "", bot, ...pieces, isle };
 }
 
 /** 지금 한 벌을 통째로 입고 있는 섬. 아니면 null */

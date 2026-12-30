@@ -4,7 +4,7 @@ import { Closet } from "./closet";
 import { closetLabels } from "./closet-labels";
 import { DEFAULT_LOOK } from "./outfit";
 
-const IDLE = { trying: null, canUndo: false };
+const IDLE = { trying: null, canUndo: false, home: "" };
 
 // 옷장 하나와, 눌린 것을 적는 칸
 function mount(locks: Map<string, string>) {
@@ -46,7 +46,7 @@ describe("Closet", () => {
     const { closet, named } = mount(new Map());
     closet.draw(DEFAULT_LOOK, IDLE);
     const before = named("되돌리기").style.visibility;
-    closet.draw(DEFAULT_LOOK, { trying: null, canUndo: true });
+    closet.draw(DEFAULT_LOOK, { trying: null, canUndo: true, home: "" });
     expect([before, named("되돌리기").style.visibility]).toEqual(["hidden", "visible"]);
   });
 
@@ -71,7 +71,7 @@ describe("Closet", () => {
 
   it("입어 보는 중 → 어디서 받는지 적고, 그만두면 지운다", () => {
     const { closet, tip } = mount(new Map([["board", "틈"]]));
-    closet.draw({ ...DEFAULT_LOOK, board: "board" }, { trying: "board", canUndo: true });
+    closet.draw({ ...DEFAULT_LOOK, board: "board" }, { trying: "board", canUndo: true, home: "" });
     const during = tip();
     closet.draw(DEFAULT_LOOK, IDLE);
     expect([during, tip()]).toEqual(["DROP · 틈", ""]);
@@ -92,5 +92,31 @@ describe("Closet", () => {
     closet.draw({ ...DEFAULT_LOOK, board: "board" }, IDLE);
     named("보드").click();
     expect(cell("board").getAttribute("aria-label")).toBe("스케이트보드");
+  });
+
+  it("보기를 바꾸는 단추를 누르면 → 초점이 새로 그린 같은 단추에 남는다", () => {
+    const { parent, closet, cell } = mount(new Map());
+    document.body.append(parent);
+    closet.draw(DEFAULT_LOOK, IDLE);
+    cell("view:slot").focus();
+    cell("view:slot").click();
+    const focused = document.activeElement as HTMLElement;
+    parent.remove();
+    expect(focused.dataset.value).toBe("view:slot");
+  });
+
+  it("소품의 모은 수 → '없음' 칸은 세지 않는다", () => {
+    const { closet, named, cell } = mount(new Map([["board", "틈"]]));
+    closet.draw(DEFAULT_LOOK, IDLE);
+    named("등").click();
+    const [owned, total] = cell("view:slot").textContent!.split(" ")[1].split("/");
+    expect([owned, total]).toEqual(["3", "3"]);
+  });
+
+  it("사는 섬의 한 벌을 벗었으면 → 다시 입는 단추가 켜져 있다", () => {
+    const { closet, cell } = mount(new Map());
+    closet.draw({ ...DEFAULT_LOOK, isle: "candy" }, { ...IDLE, home: "candy" });
+    const go = cell("isle:candy");
+    expect([go.textContent, go.getAttribute("aria-disabled")]).toEqual(["WEAR", null]);
   });
 });

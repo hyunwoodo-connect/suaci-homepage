@@ -79,7 +79,7 @@ export const PARTS: Readonly<Record<string, PartFit>> = {
   sun_hat: { slot: "hat", w: 1.75, sink: 0.4 },
   cupcake_hat: { slot: "hat", w: 1.05, sink: 0.24 },
   moon_cape: { slot: "back", w: 0.78, y: 0.36, thin: 0.4 },
-  moon_ring: { slot: "waist", w: 0.68, y: -0.05 },
+  moon_ring: { slot: "waist", w: 0.6, y: -0.05 },
   tutu: { slot: "waist", w: 0.74, y: 0 },
   duck_ring: { slot: "waist", w: 0.6, y: -0.03, turn: 90 },
   cloud_ring: { slot: "waist", w: 0.62, y: -0.05 },

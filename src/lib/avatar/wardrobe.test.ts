@@ -116,6 +116,18 @@ describe("Wardrobe", () => {
     expect(wardrobe.undo()).toBe(false);
   });
 
+  it("망토를 걸치면 → 뚫고 나오는 허리 고리를 벗고, 고리를 걸면 망토를 벗는다", async () => {
+    const { wardrobe } = setup({ look: { ...DEFAULT_LOOK, waist: "tutu" } });
+    await wardrobe.ready;
+    wardrobe.pick("back", "moon_cape");
+    const caped = [wardrobe.look.back, wardrobe.look.waist];
+    wardrobe.pick("waist", "tutu");
+    expect([caped, [wardrobe.look.back, wardrobe.look.waist]]).toEqual([
+      ["moon_cape", ""],
+      ["", "tutu"],
+    ]);
+  });
+
   it("되돌리면 → 바뀐 칸만 다시 끼운다", async () => {
     const { wardrobe, calls } = setup({ look: { ...DEFAULT_LOOK } });
     await wardrobe.ready;

@@ -151,13 +151,17 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
         </button>
       ) : null}
       {me && !isOwned && short > 0 ? (
-        // 얼마나 모았는지는 막대가 말한다
-        <span className="block h-[12px] overflow-hidden rounded-full border-2 border-ink bg-white">
-          <span className="block h-full bg-paper" style={{ width: `${saved}%` }} />
-          <span className="sr-only">{t("short", { more: short })}</span>
+        <span className="num flex flex-col gap-[4px] text-[12px] leading-[1.2] font-semibold text-grey">
+          {t("short", { more: short.toLocaleString("en-US") })}
+          <span
+            aria-hidden="true"
+            className="block h-[12px] overflow-hidden rounded-full border-2 border-ink bg-white"
+          >
+            <span className="block h-full bg-paper" style={{ width: `${saved}%` }} />
+          </span>
         </span>
       ) : null}
-      {hasFailed && !isOwned ? (
+      {hasFailed && !isOwned && short <= 0 ? (
         <p role="alert" className="m-0 text-[13px] leading-[1.4] text-alert">
           {t("failed")}
         </p>

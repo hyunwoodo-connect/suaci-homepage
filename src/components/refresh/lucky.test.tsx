@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -46,11 +46,25 @@ const mineWith = (patch: Partial<MyLucky> = {}): MyLucky => ({
   untilLegend: 40,
   stamps: 2,
   cleared: ["a"],
-  chest: { state: "locked", kstDay: "20261230", tier: "rare", goes: 0, canGo: false },
+  chest: {
+    state: "locked",
+    kstDay: "20261230",
+    tier: "rare",
+    floor: "points",
+    goes: 0,
+    canGo: false,
+  },
   digsLeft: 3,
   ...patch,
 });
-const READY = { state: "ready", kstDay: "20261230", tier: "rare", goes: 0, canGo: true } as const;
+const READY = {
+  state: "ready",
+  kstDay: "20261230",
+  tier: "rare",
+  floor: "points",
+  goes: 0,
+  canGo: true,
+} as const;
 
 async function mount() {
   await act(async () => {
@@ -89,7 +103,7 @@ describe("LuckyZone", () => {
   it("GO → 그날과 지금까지 부른 수를 보내고, 오른 등급이 보인다", async () => {
     refreshApi.lucky.mockResolvedValue(mineWith({ chest: READY }));
     refreshApi.goChest.mockResolvedValue(
-      mineWith({ chest: { ...READY, tier: "epic", goes: 2, canGo: false } }),
+      mineWith({ chest: { ...READY, tier: "epic", floor: "points", goes: 2, canGo: false } }),
     );
     await mount();
     await press(/^GO$/);
@@ -116,7 +130,7 @@ describe("LuckyZone", () => {
     await mount();
     await press(/DRAW/);
     refreshApi.pull.mockRejectedValue(new ApiClientError("LUCKY_BUSY", "", 409));
-    await press(/DRAW/);
+    await press(/RETRY/);
     await press(/DRAW/);
     const keys = refreshApi.pull.mock.calls.map(([key]) => key as string);
     expect([keys[0] === keys[1], keys[1] === keys[2]]).toEqual([true, false]);
@@ -128,7 +142,7 @@ describe("LuckyZone", () => {
     refreshApi.pull.mockRejectedValue(new ApiClientError("SERVER_ERROR", "", 500));
     await mount();
     await press(/DRAW/);
-    await press(/DRAW/);
+    await press(/RETRY/);
     const [first, second] = refreshApi.pull.mock.calls;
     expect(second).toEqual(first);
     expect(second[1]).toBe("ticket");
@@ -143,7 +157,45 @@ describe("LuckyZone", () => {
     refreshApi.openChest.mockRejectedValue(new ApiClientError("SERVER_ERROR", "", 500));
     await mount();
     await press(/STOP/);
-    expect(await screen.findByText("40P")).toBeInTheDocument();
+    const reveal = await screen.findByRole("dialog");
+    expect(await within(reveal).findByText("40P")).toBeInTheDocument();
+  });
+
+  it("GO 의 답만 잃으면 → 실패라고 하지 않고 다시 받은 등급을 보여 준다", async () => {
+    refreshApi.lucky.mockResolvedValueOnce(mineWith({ chest: READY }));
+    refreshApi.lucky.mockResolvedValue(mineWith({ chest: { ...READY, tier: "epic", goes: 1 } }));
+    refreshApi.goChest.mockRejectedValue(new ApiClientError("SERVER_ERROR", "", 500));
+    await mount();
+    await press(/^GO$/);
+    expect(screen.getByText("UP!")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("한 번 더 돌리다 실패하면 → 결과 창 안에 까닭이 뜬다", async () => {
+    const prize = { tier: "points", kind: "points", points: 20 } as const;
+    refreshApi.pull.mockResolvedValueOnce({ prize, mine: mineWith() });
+    refreshApi.pull.mockRejectedValue(new ApiClientError("POINTS_INSUFFICIENT", "", 409));
+    await mount();
+    await press(/DRAW/);
+    const reveal = await screen.findByRole("dialog");
+    const again = await within(reveal).findByRole("button", { name: /AGAIN/ });
+    fireEvent.click(again);
+    expect(await within(reveal).findByRole("alert")).toHaveTextContent("포인트가 모자라요.");
+  });
+
+  it("더 내려갈 곳이 없는 상자 → 져도 그대로라고 적는다", async () => {
+    const chest = { ...READY, tier: "epic", floor: "epic" } as const;
+    refreshApi.lucky.mockResolvedValue(mineWith({ chest }));
+    await mount();
+    expect(screen.getByText(/져도 그대로/)).toBeInTheDocument();
+  });
+
+  it("일곱째 상자를 연 날 → 도장이 다 찍혀 보인다", async () => {
+    const prize = { tier: "points", kind: "points", points: 40 } as const;
+    const chest = { ...READY, state: "open", canGo: false, prize } as const;
+    refreshApi.lucky.mockResolvedValue(mineWith({ chest, stamps: 0 }));
+    await mount();
+    expect(screen.getByRole("list", { name: "도장 7 / 7" })).toBeInTheDocument();
   });
 
   it("내 것을 받지 못하면 → RETRY 로 다시 받는다", async () => {

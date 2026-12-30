@@ -801,7 +801,7 @@
       "locked": "3ゲームクリアで開きます",
       "go": "{up}%で1ランクUP、はずれはDOWN",
       "stamp": "スタンプ {n} / {total}",
-      "full": "スタンプ{total}個でEPICから",
+      "full": "{total}個目の宝箱はEPICから",
       "login": "LOGIN",
       "guest": "ログインすると宝箱とガチャが開きます",
       "odds": "確率",
@@ -821,7 +821,17 @@
       "spot": "{n}番を掘る",
       "gone": "この島はありません。",
       "records": "今週の記録",
-      "retry": "RETRY"
+      "retry": "RETRY",
+      "goSafe": "{up}%で1ランクUP、はずれてもそのまま",
+      "chestLate": "昨日の宝箱",
+      "poor": "ポイントが足りません。",
+      "short": "あと{more}P",
+      "allOwned": "このランクの服はすべて集めました",
+      "turn": {
+        "up": "UP!",
+        "down": "DOWN",
+        "same": "SAFE"
+      }
     }
   }
 }

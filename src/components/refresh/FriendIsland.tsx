@@ -235,7 +235,7 @@ function Treasure({ code }: { code: string }) {
         </Link>
       ) : null}
       {result && isShown ? (
-        <PrizeReveal prize={result.prize} onClose={() => setIsShown(false)} />
+        <PrizeReveal label={t("digTitle")} prize={result.prize} onClose={() => setIsShown(false)} />
       ) : null}
     </section>
   );

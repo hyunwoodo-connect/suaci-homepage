@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { usePrizePicture } from "@/components/game/usePrizePicture";
@@ -23,15 +23,29 @@ const SHAKE_MS: Readonly<Record<LuckyPrize["tier"], number>> = {
 
 interface PrizeRevealProps {
   prize: LuckyPrize;
+  /** 창의 이름(읽어 주는 프로그램) */
+  label: string;
   /** 한 번 더 돌릴 수 있으면 그 단추(없으면 그리지 않는다) */
   onAgain?: () => void;
+  /** 한 번 더 돌리면 내는 것 */
+  againPrice?: ReactNode;
+  /** 한 번 더 돌리지 못한 까닭 */
+  problem?: string | null;
   /** 다음 것을 뽑는 중 */
   isBusy?: boolean;
   onClose(): void;
 }
 
 /** 나온 것 보여 주기: 캡슐이 흔들리다 갈라지며 크게 뜬다. 옷이면 어느 섬의 몇 번째 조각인지도 */
-export default function PrizeReveal({ prize, onAgain, isBusy, onClose }: PrizeRevealProps) {
+export default function PrizeReveal({
+  prize,
+  label,
+  onAgain,
+  againPrice,
+  problem,
+  isBusy,
+  onClose,
+}: PrizeRevealProps) {
   const t = useTranslations("refresh.lucky");
   const locale = useLocale();
   const [isOpen, setIsOpen] = useState(false);
@@ -45,23 +59,37 @@ export default function PrizeReveal({ prize, onAgain, isBusy, onClose }: PrizeRe
     const timer = setTimeout(() => setIsOpen(true), wait);
     return () => clearTimeout(timer);
   }, [prize]);
+  // 다음 것을 뽑는 동안 단추가 사라진다 — 초점이 창 밖으로 새지 않게 창이 받아 둔다
+  useEffect(() => {
+    if (isBusy) panelRef.current?.focus();
+  }, [isBusy, panelRef]);
   const labels = closetLabels(locale);
   const isle = item ? isleOf(item) : null;
   const locks = currentLocks();
   const total = isle ? piecesOf(isle).length : 0;
   const got = isle ? ownedOf(isle, locks) : 0;
+  // 그 등급의 옷을 다 가졌으면 포인트로 나온다
+  const isRefund = prize.kind === "points" && prize.tier !== "points";
+  const isShown = isOpen && !isBusy;
   return (
     <div
       ref={panelRef}
       role="dialog"
       aria-modal="true"
-      aria-label={t("machine")}
+      aria-label={label}
+      aria-busy={!isShown}
       tabIndex={-1}
+      onClick={(e) => {
+        // 빈 바탕: 흔들리는 동안에는 바로 열고, 열린 뒤에는 닫는다
+        if (e.target !== e.currentTarget || isBusy) return;
+        if (isOpen) close();
+        else setIsOpen(true);
+      }}
       className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-[22px] overflow-y-auto bg-[#08341ef2] px-[24px] py-[24px] outline-none [@media(max-height:480px)]:flex-row"
     >
-      {isOpen ? (
+      {isShown ? (
         <>
-          <div className="relative flex size-[min(64vw,40vh,280px)] shrink-0 items-center justify-center">
+          <div className="pointer-events-none relative flex size-[min(64vw,40vh,280px)] shrink-0 items-center justify-center">
             <span
               aria-hidden="true"
               className={`absolute inset-[-34%] rounded-full opacity-70 blur-[2px] motion-safe:animate-[game-spin_14s_linear_infinite] ${prize.tier === "legend" ? "play-legend" : ""}`}
@@ -76,7 +104,7 @@ export default function PrizeReveal({ prize, onAgain, isBusy, onClose }: PrizeRe
           </div>
           <div
             role="status"
-            className="flex w-full max-w-[340px] flex-col items-center gap-[12px] text-center text-white"
+            className="relative flex w-full max-w-[340px] flex-col items-center gap-[12px] text-center text-white"
           >
             <span className="play-tag text-ink" style={{ background: TIER_COLORS[prize.tier] }}>
               {TIER_NAMES[prize.tier]}
@@ -84,6 +112,14 @@ export default function PrizeReveal({ prize, onAgain, isBusy, onClose }: PrizeRe
             <p className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-[-0.03em] break-keep">
               {item ? (labels.options[item] ?? item) : <PrizeAmount prize={prize} />}
             </p>
+            {isRefund ? (
+              <p className="m-0 text-[15px] font-bold text-paper">{t("allOwned")}</p>
+            ) : null}
+            {problem ? (
+              <p role="alert" className="m-0 text-[15px] font-bold text-paper">
+                {problem}
+              </p>
+            ) : null}
             {isle ? (
               <p className="num m-0 text-[17px] font-bold text-paper">
                 {got === total
@@ -97,10 +133,10 @@ export default function PrizeReveal({ prize, onAgain, isBusy, onClose }: PrizeRe
                   type="button"
                   data-tone="sun"
                   className="play-btn min-w-0 flex-1"
-                  disabled={isBusy}
                   onClick={onAgain}
                 >
                   {t("again")}
+                  {againPrice}
                 </button>
               ) : null}
               <button type="button" className="play-btn min-w-0 flex-1" onClick={close}>
@@ -110,7 +146,8 @@ export default function PrizeReveal({ prize, onAgain, isBusy, onClose }: PrizeRe
           </div>
         </>
       ) : (
-        <Capsule tier={prize.tier} />
+        // 다음 것을 기다리는 동안에는 등급을 비추지 않는다
+        <Capsule tier={isBusy ? "points" : prize.tier} />
       )}
     </div>
   );
@@ -179,7 +216,7 @@ function Capsule({ tier }: { tier: LuckyPrize["tier"] }) {
   return (
     <span
       aria-hidden="true"
-      className="relative block size-[170px] overflow-hidden rounded-full border-[5px] border-ink bg-white shadow-[inset_0_-14px_0_#08341e1a] motion-safe:animate-[game-shake_0.32s_ease-in-out_infinite]"
+      className="pointer-events-none relative block size-[170px] overflow-hidden rounded-full border-[5px] border-ink bg-white shadow-[inset_0_-14px_0_#08341e1a] motion-safe:animate-[game-shake_0.32s_ease-in-out_infinite]"
     >
       <span
         className="absolute inset-x-0 top-0 h-1/2 border-b-[5px] border-ink"

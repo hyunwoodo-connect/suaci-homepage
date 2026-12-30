@@ -108,11 +108,20 @@ export function randomLook(rand: () => number, locks: Locks): AvatarLook {
       last = options.length - 1;
     look[tab] = options[Math.min(at, last)];
   }
-  return look;
+  return settled(look, "back");
 }
 
 /** 키컬러를 바꾸기 전(2026-12-30 전)에 저장된 라임 값 — 지금 라임으로 읽는다 */
 const OLD_LIME: Readonly<Record<string, string>> = { "#a9ff39": "#caf15e", "#d2f074": "#caf15e" };
+
+/** 몸을 감싸 내려오는 망토 — 허리의 고리가 뚫고 나온다 */
+const CAPE = "moon_cape";
+
+/** 같이 걸칠 수 없는 것을 벗긴 차림: 망토와 허리 고리 가운데 방금 고른 쪽(picked)을 남긴다 */
+export function settled(look: Readonly<AvatarLook>, picked: LookTab): AvatarLook {
+  if (look.back !== CAPE || look.waist === "") return { ...look };
+  return picked === "waist" ? { ...look, back: "" } : { ...look, waist: "" };
+}
 
 /** 저장해 둔 차림을 읽는다: 탭마다 표에 있는 값만 받고, 없거나 모르는 값은 기본으로 */
 export function readLook(raw: unknown): AvatarLook {
@@ -125,7 +134,7 @@ export function readLook(raw: unknown): AvatarLook {
     if (typeof v === "string" && optionsFor(tab).includes(v)) look[tab] = v;
   }
   if (typeof rec.isle === "string" && ISLES.includes(rec.isle)) look.isle = rec.isle;
-  return look;
+  return settled(look, "back");
 }
 
 /** 차림이 받아야 할 에셋 키(끼운 부품과 입은 무늬) */

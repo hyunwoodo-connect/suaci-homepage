@@ -43,8 +43,10 @@ export default function LuckyMachine({ board, lucky }: LuckyMachineProps) {
   const canPay = (mine?.balance ?? 0) >= board.cost;
   const canDraw = hasTicket || canPay || hasPending;
   const isLost = !mine && trouble !== null;
+  const short = mine && !canDraw ? board.cost - mine.balance : 0;
 
   async function draw() {
+    if (isBusy) return;
     const pay = hasTicket ? "ticket" : "points";
     const drawn = await lucky.pull(pay);
     if (!drawn) return;
@@ -52,6 +54,21 @@ export default function LuckyMachine({ board, lucky }: LuckyMachineProps) {
     setRound((n) => n + 1);
   }
 
+  const price = (
+    <span className="num flex items-center gap-[4px]">
+      {hasTicket ? (
+        <Ticket />
+      ) : (
+        <span aria-hidden="true" className="play-coin" style={{ fontSize: 22 }} />
+      )}
+      <span className="sr-only">{hasTicket ? t("ticket") : "P"}</span>
+      {hasTicket ? mine?.tickets : board.cost}
+    </span>
+  );
+  const isMyTrouble = trouble !== null && trouble.at !== "chest";
+  const message = isMyTrouble ? t(trouble.why) : null;
+  const shortNote = short > 0 ? t("short", { more: short }) : null;
+  const note = message ?? (isGuest ? t("guest") : shortNote);
   const pityLeft = mine?.untilLegend ?? board.pity;
   const filled = ((board.pity - pityLeft) / board.pity) * 100;
   return (
@@ -91,19 +108,14 @@ export default function LuckyMachine({ board, lucky }: LuckyMachineProps) {
             type="button"
             className="play-btn w-full"
             data-tone="sun"
-            disabled={!mine || isBusy || !canDraw}
+            disabled={!mine || !canDraw}
+            aria-disabled={isBusy}
+            aria-busy={isBusy}
             onClick={() => void draw()}
           >
-            {t("draw")}
-            <span className="num flex items-center gap-[4px]">
-              {hasTicket ? (
-                <Ticket />
-              ) : (
-                <span aria-hidden="true" className="play-coin" style={{ fontSize: 22 }} />
-              )}
-              <span className="sr-only">{hasTicket ? t("ticket") : "P"}</span>
-              {hasTicket ? mine?.tickets : board.cost}
-            </span>
+            {/* 답을 잃은 뽑기는 이미 냈다 — 값을 적지 않는다 */}
+            {hasPending ? t("retry") : t("draw")}
+            {hasPending ? null : price}
           </button>
         )}
       </div>
@@ -122,16 +134,19 @@ export default function LuckyMachine({ board, lucky }: LuckyMachineProps) {
           </div>
         ))}
       </dl>
-      {trouble || isGuest ? (
+      {note ? (
         <p role="status" className="col-span-2 m-0 text-center text-[14px] font-semibold">
-          {trouble ? t(trouble) : t("guest")}
+          {note}
         </p>
       ) : null}
       {prize ? (
         <PrizeReveal
           key={round}
           prize={prize}
+          label={t("machine")}
           onAgain={canDraw ? () => void draw() : undefined}
+          againPrice={hasPending ? undefined : price}
+          problem={message}
           isBusy={isBusy}
           onClose={() => setPrize(null)}
         />

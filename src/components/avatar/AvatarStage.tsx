@@ -104,7 +104,7 @@ export default function AvatarStage() {
     <section aria-labelledby={headingId}>
       <figure className="m-0">
         {/* 오른쪽 칸의 끝에서 끝까지(홈의 사진 컷처럼). 이 칸은 꾸미는 동안에도 자리를 지킨다 — 틀이 화면을 덮으러 나가도 아래가 밀려 올라오지 않는다 */}
-        <div className="relative h-[max(600px,calc(100svh-var(--store-bar)))] bg-[var(--sky-low)]">
+        <div className="relative h-[max(330px,calc(100svh-var(--store-bar)))] bg-[var(--sky-low)]">
           <div ref={frameRef} tabIndex={-1} {...frameProps}>
             <canvas
               ref={canvasRef}
@@ -125,7 +125,7 @@ export default function AvatarStage() {
           <p
             data-testid="swipe-tip"
             aria-hidden="true"
-            className={`pointer-events-none absolute top-[114px] left-[20px] m-0 max-w-[9em] text-[13px] leading-[1.35] font-semibold break-keep text-ink md:top-[252px] md:left-[28px] md:max-w-none md:text-[15px] transition-opacity duration-500 motion-reduce:transition-none ${isTipShown ? "opacity-100" : "opacity-0"}`}
+            className={`play-hint pointer-events-none absolute top-[114px] left-[20px] m-0 max-w-[9em] text-[13px] leading-[1.35] font-semibold break-keep text-ink md:top-[252px] md:left-[28px] md:max-w-none md:text-[15px] transition-opacity duration-500 motion-reduce:transition-none ${isTipShown ? "opacity-100" : "opacity-0"}`}
           >
             <PlayIcon name="swipe" size={40} />
           </p>
@@ -154,7 +154,7 @@ export default function AvatarStage() {
                 type="button"
                 className="play-btn pointer-events-auto min-w-0 flex-1"
                 disabled={status !== "ready"}
-                aria-label={t("dress")}
+                aria-label={`${t("customize")} — ${t("dress")}`}
                 onClick={() => roomRef.current?.dress()}
               >
                 <PlayIcon name="wear" size={28} />

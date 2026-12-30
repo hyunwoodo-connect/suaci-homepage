@@ -1,20 +1,25 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { BOX_PICTURE } from "@/components/game/pictures";
 import { REFRESH_PATH } from "@/constants/site";
+import { Link as LocaleLink } from "@/i18n/navigation";
+import { closetLabels } from "@/lib/avatar/closet-labels";
 import { readClear } from "@/lib/play-record";
-import type { LuckyBoard, LuckyPrize } from "@/types";
+import type { LuckyBoard, LuckyPrize, LuckyTier } from "@/types";
 
 import type { LobbyGame } from "./GameLobby";
 import PlayIcon from "./PlayIcon";
-import PrizeReveal from "./PrizeReveal";
+import PrizeReveal, { PrizeAmount } from "./PrizeReveal";
 import { TIER_COLORS, TIER_NAMES } from "./tiers";
 import type { LuckyControl } from "./useLucky";
+
+const LOGIN_HREF = { pathname: "/login", query: { next: REFRESH_PATH } } as const;
+const TIER_ORDER: readonly LuckyTier[] = ["points", "rare", "epic", "legend"];
 
 interface DailyQuestProps {
   board: LuckyBoard;
@@ -72,7 +77,7 @@ export default function DailyQuest({ board, lucky, games }: DailyQuestProps) {
           {t("start")}
         </Link>
       ) : null}
-      <Chest board={board} lucky={lucky} />
+      <Chest board={board} lucky={lucky} isQuestDone={hasQuest && !next} />
     </section>
   );
 }
@@ -123,10 +128,15 @@ function QuestTile({ slug, title, picture, isDone }: QuestTileProps) {
 interface ChestProps {
   board: LuckyBoard;
   lucky: LuckyControl;
+  /** 오늘의 세 판을 다 깼나 */
+  isQuestDone: boolean;
 }
 
+/** GO 의 결과 */
+type Turn = "up" | "down" | "same";
+
 /** 오늘의 상자: 등급색 받침 위에 놓이고, 준비되면 들썩인다. GO 는 확률을 적어 두고 부른다 */
-function Chest({ board, lucky }: ChestProps) {
+function Chest({ board, lucky, isQuestDone }: ChestProps) {
   const t = useTranslations("refresh.lucky");
   const [prize, setPrize] = useState<LuckyPrize | null>(null);
   const { mine, isGuest, isBusy, trouble } = lucky;
@@ -134,23 +144,60 @@ function Chest({ board, lucky }: ChestProps) {
   const isReady = chest?.state === "ready";
   const isOpen = chest?.state === "open";
   const tier = chest?.tier ?? "rare";
-  const stamps = mine?.stamps ?? 0;
+  // 마지막 도장을 찍으면 서버의 도장은 0 이 된다 — 그날은 다 찍힌 판을 보여 준다
+  const isFull = isOpen && mine?.stamps === 0;
+  const stamps = isFull ? board.stampsFull : (mine?.stamps ?? 0);
+  // 도장이 찬 날의 상자는 잠겨 있을 때부터 에픽이다
+  const isBig = chest?.state === "locked" && chest.tier === "epic";
+  const isLate = isReady && chest.kstDay < board.kstDay;
+  const canFall = chest !== undefined && chest.tier !== chest.floor;
+  const [turn, setTurn] = useState<Turn | null>(null);
+  const stopRef = useRef<HTMLButtonElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const canGo = isReady && chest.canGo;
+  // GO 단추가 사라지면 거기 있던 초점을 STOP 으로 옮긴다
+  useEffect(() => {
+    if (turn && !canGo && document.activeElement === document.body) stopRef.current?.focus();
+  }, [turn, canGo]);
 
   async function open() {
+    if (isBusy) return;
     const drawn = await lucky.open();
+    setTurn(null);
     setPrize(drawn);
   }
 
+  async function go() {
+    if (isBusy) return;
+    setTurn(null);
+    const next = await lucky.go();
+    if (!next) return;
+    const moved = TIER_ORDER.indexOf(next.chest.tier) - TIER_ORDER.indexOf(tier);
+    if (moved === 0) setTurn("same");
+    else setTurn(moved > 0 ? "up" : "down");
+  }
+
+  function closePrize() {
+    setPrize(null);
+    // 누른 단추는 상자와 함께 사라졌다
+    requestAnimationFrame(() => boxRef.current?.focus());
+  }
+
   const lockedNote = isGuest ? t("guest") : t("locked");
+  const goNote = canFall ? t("go", { up: board.goUp }) : t("goSafe", { up: board.goUp });
   const boxMotion = isReady ? "motion-safe:animate-[game-shake_0.5s_ease-in-out_1s_infinite]" : "";
   return (
-    <div className="flex flex-col gap-[14px] rounded-[24px] border-[3px] border-ink bg-[#fff8dc] px-[14px] py-[14px] md:px-[24px] md:py-[20px]">
+    <div
+      ref={boxRef}
+      tabIndex={-1}
+      className="flex flex-col gap-[14px] rounded-[24px] border-[3px] border-ink bg-[#fff8dc] px-[14px] py-[14px] outline-none md:px-[24px] md:py-[20px]"
+    >
       <div className="flex items-center gap-[14px]">
         <span
           // 등급이 바뀔 때마다 새로 튀어 오른다
           key={`${tier}-${chest?.goes ?? 0}`}
           className="flex size-[84px] shrink-0 items-center justify-center rounded-[22px] border-[3px] border-ink motion-safe:animate-[game-pop_0.45s_cubic-bezier(.3,1.6,.5,1)_both]"
-          style={{ background: isReady || isOpen ? TIER_COLORS[tier] : "#fff" }}
+          style={{ background: isReady || isOpen || isBig ? TIER_COLORS[tier] : "#fff" }}
         >
           <Image
             src={BOX_PICTURE}
@@ -161,14 +208,24 @@ function Chest({ board, lucky }: ChestProps) {
           />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-[4px]" role="status">
-          <span className="sr-only">{t("chest")}</span>
-          {isReady || isOpen ? (
-            <span className="text-[30px] leading-none font-black tracking-[-0.03em]">
+          <span className={isLate ? "text-[13px] font-extrabold" : "sr-only"}>
+            {isLate ? t("chestLate") : t("chest")}
+          </span>
+          {isReady || isOpen || isBig ? (
+            <span className="flex flex-wrap items-center gap-[8px] text-[30px] leading-none font-black tracking-[-0.03em]">
               {TIER_NAMES[tier]}
+              {turn && isReady ? (
+                <span className="play-tag text-[14px]">{t(`turn.${turn}`)}</span>
+              ) : null}
+            </span>
+          ) : null}
+          {isOpen && chest.prize ? (
+            <span className="num text-[16px] font-extrabold">
+              <PrizeName prize={chest.prize} />
             </span>
           ) : null}
           <span className="num text-[14px] leading-[1.35] font-semibold break-keep">
-            {isReady && chest.canGo ? t("go", { up: board.goUp }) : null}
+            {canGo ? goNote : null}
             {isReady || isOpen ? null : lockedNote}
           </span>
         </div>
@@ -176,30 +233,36 @@ function Chest({ board, lucky }: ChestProps) {
       </div>
       {isReady ? (
         <div className="flex gap-[12px]">
-          {chest.canGo ? (
+          {canGo ? (
             <button
               type="button"
               data-tone="sun"
               className="play-btn min-w-0 flex-1"
-              disabled={isBusy}
-              onClick={() => void lucky.go()}
+              aria-disabled={isBusy}
+              onClick={() => void go()}
             >
               {t("goButton")}
             </button>
           ) : null}
           <button
+            ref={stopRef}
             type="button"
             className="play-btn min-w-0 flex-1"
-            disabled={isBusy}
+            aria-disabled={isBusy}
             onClick={() => void open()}
           >
             {t("stop")}
           </button>
         </div>
       ) : null}
-      {trouble ? (
+      {isGuest && isQuestDone ? (
+        <LocaleLink href={LOGIN_HREF} data-tone="sun" className="play-btn w-full">
+          {t("login")}
+        </LocaleLink>
+      ) : null}
+      {trouble?.at === "chest" ? (
         <p role="alert" className="m-0 text-center text-[14px] font-semibold">
-          {t(trouble)}
+          {t(trouble.why)}
         </p>
       ) : null}
       <div className="flex flex-col gap-[7px]">
@@ -215,9 +278,16 @@ function Chest({ board, lucky }: ChestProps) {
           {t("full", { total: board.stampsFull })}
         </p>
       </div>
-      {prize ? <PrizeReveal prize={prize} onClose={() => setPrize(null)} /> : null}
+      {prize ? <PrizeReveal prize={prize} label={t("chest")} onClose={closePrize} /> : null}
     </div>
   );
+}
+
+/** 나온 것의 이름이나 양 */
+function PrizeName({ prize }: { prize: LuckyPrize }) {
+  const locale = useLocale();
+  if (prize.kind !== "item") return <PrizeAmount prize={prize} />;
+  return <>{closetLabels(locale).options[prize.item] ?? prize.item}</>;
 }
 
 interface StampProps {
@@ -232,7 +302,7 @@ function Stamp({ isOn, isLast }: StampProps) {
   return (
     <li
       aria-hidden="true"
-      className={`flex size-[36px] items-center justify-center rounded-full border-ink md:size-[48px] ${isOn ? "-rotate-[10deg] border-[3px]" : "border-[2.5px] border-dashed"}`}
+      className={`flex aspect-square w-[12.5%] max-w-[36px] items-center justify-center rounded-full border-ink md:max-w-[48px] ${isOn ? "-rotate-[10deg] border-[3px]" : "border-[2.5px] border-dashed"}`}
       style={{ background: isOn ? "var(--paper)" : vacant }}
     >
       {isOn ? <PlayIcon name="check" size={20} /> : null}

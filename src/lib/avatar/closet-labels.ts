@@ -23,6 +23,8 @@ export interface ClosetLabels {
   tryOn: string;
   moveIn: string;
   home: string;
+  /** 사는 섬의 한 벌을 다시 입기 */
+  wear: string;
   isles: Readonly<Record<string, string>>;
   /** 탭 이름 */
   tabs: Readonly<Record<LookTab, string>>;
@@ -37,16 +39,17 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
   ko: {
     back: "뒤로",
     undo: "되돌리기",
-    shuffle: "아무거나",
+    shuffle: "무작위로 입기",
     done: "OK",
     none: "없음",
-    original: "원래 옷",
+    original: "기본",
     lockedIn: "DROP · {from}",
     rarity: { basic: "", rare: "RARE", epic: "EPIC", legend: "LEGEND" },
     sets: "SET",
     tryOn: "TRY",
     moveIn: "MOVE IN",
     home: "HOME",
+    wear: "WEAR",
     isles: {
       "": "라임 섬",
       holiday: "휴가 섬",
@@ -139,7 +142,7 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
   en: {
     back: "back",
     undo: "undo",
-    shuffle: "surprise me",
+    shuffle: "random outfit",
     done: "OK",
     none: "none",
     original: "original",
@@ -149,6 +152,7 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
     tryOn: "TRY",
     moveIn: "MOVE IN",
     home: "HOME",
+    wear: "WEAR",
     isles: {
       "": "lime isle",
       holiday: "holiday isle",
@@ -241,16 +245,17 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
   ja: {
     back: "戻る",
     undo: "元に戻す",
-    shuffle: "おまかせ",
+    shuffle: "ランダムに着替え",
     done: "OK",
     none: "なし",
-    original: "もとの服",
+    original: "もとのまま",
     lockedIn: "DROP · {from}",
     rarity: { basic: "", rare: "RARE", epic: "EPIC", legend: "LEGEND" },
     sets: "SET",
     tryOn: "TRY",
     moveIn: "MOVE IN",
     home: "HOME",
+    wear: "WEAR",
     isles: {
       "": "ライムの島",
       holiday: "バカンスの島",

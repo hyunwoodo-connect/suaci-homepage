@@ -40,10 +40,17 @@ const TOP = 1.2,
   FLOOR = -0.95;
 /** 위쪽 단추 줄의 몫(px) */
 const HEAD_PX = 70;
+/** 옆의 장비 칸 한 줄이 차지하는 폭(px)과, 몸 가운데에서 펫의 바깥 끝까지(m) */
+const SLOTS_PX = 64,
+  PET_REACH = 0.88;
+/** 물러서고 다가가는 빠르기(프레임마다 남은 거리의 몫) */
+const ZOOM_EASE = 0.14;
 
 /** 꾸미기 씬 */
 export class Studio {
   private open = false;
+  /** 지금 1px 에 담는 길이(m). 0 이면 아직 맞추지 않았다 */
+  private zoom = 0;
   private readonly closet: Closet;
 
   /** urlOf: 에셋 키 → 받을 주소(옷장 칸 그림) */
@@ -83,6 +90,7 @@ export class Studio {
     if (on === this.open) return;
     this.open = on;
     if (on) {
+      this.zoom = 0;
       this.wardrobe.clearHistory();
       // 고르는 순간 바로 입게 옷장의 부품·무늬를 미리 받아 둔다
       for (const key of Object.keys(PARTS)) this.host.need(key);
@@ -100,8 +108,8 @@ export class Studio {
   /** 지금 차림으로 옷장을 다시 그린다(열려 있을 때만) */
   redraw() {
     if (!this.open) return;
-    const { look, trying, canUndo } = this.wardrobe;
-    this.closet.draw(look, { trying, canUndo });
+    const { look, own, trying, canUndo } = this.wardrobe;
+    this.closet.draw(look, { trying, canUndo, home: own.isle });
   }
 
   /** 열려 있으면 카메라를 옷장이 가리지 않는 자리에 맞춘다 */
@@ -116,10 +124,16 @@ export class Studio {
       room = Math.max(120, free),
       perPx = (TOP - FLOOR) / room,
       halfFov = THREE.MathUtils.degToRad(FOV) / 2,
-      distance = (perPx * height) / 2 / Math.tan(halfFov);
+      // 펫은 몸 옆에 떠 있다 — 좁은 화면에서는 장비 칸 뒤에 숨지 않을 만큼 물러선다
+      side = Math.max(60, innerWidth / 2 - SLOTS_PX),
+      wide = this.wardrobe.look.pet === "" ? 0 : PET_REACH / side,
+      want = Math.max(perPx, wide);
+    this.zoom += (want - this.zoom) * (this.zoom === 0 ? 1 : ZOOM_EASE);
+    const span = this.zoom,
+      distance = (span * height) / 2 / Math.tan(halfFov);
     // 그 자리의 가운데가 화면 가운데에서 비켜난 만큼 카메라를 내린다
     const offset = height / 2 - (HEAD_PX + room / 2),
-      y = (TOP + FLOOR) / 2 - offset * perPx;
+      y = (TOP + FLOOR) / 2 - offset * span;
     camera.fov = FOV;
     camera.updateProjectionMatrix();
     camera.up.set(0, 1, 0);
