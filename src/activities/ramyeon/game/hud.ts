@@ -36,7 +36,7 @@ export class Hud extends TallyHud {
       say({
         ko: "꾹 누르면 센 불, 떼면 약한 불",
         en: "Hold for high heat, let go for low",
-        ja: "押すと強火、離すと弱火",
+        ja: "長押しで強火、離すと弱火",
       }),
       BOWL_ICON,
       isMuted,
@@ -154,8 +154,8 @@ export class Hud extends TallyHud {
     this.isPressed = isPressed;
     this.hand.style.transform = isPressed ? "translateY(-5px) scale(.94)" : "translateY(3px)";
     this.word.textContent = isPressed
-      ? say({ ko: "꾹", en: "Hold", ja: "押す" })
-      : say({ ko: "떼기", en: "Let go", ja: "離す" });
+      ? say({ ko: "꾹", en: "Hold", ja: "長押し" })
+      : say({ ko: "떼요", en: "Let go", ja: "離す" });
     style(this.ring, {
       transform: isPressed ? "scale(1)" : "scale(1.5)",
       opacity: isPressed ? "1" : "0",

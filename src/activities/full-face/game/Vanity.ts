@@ -11,7 +11,7 @@ import { GOAL } from "./products";
 import type { Preset } from "./view";
 
 // 화면에 나가는 말
-const MIX_COLORS_TEXT = say({ ko: "색 섞기", en: "Mix colors", ja: "色をまぜる" }),
+const MIX_COLORS_TEXT = say({ ko: "색 섞기", en: "Mix colors", ja: "色を混ぜる" }),
   BLEND_TEXT = say({ ko: "펴기", en: "Blend", ja: "ぼかす" }),
   ERASE_TEXT = say({ ko: "지우기", en: "Erase", ja: "消す" }),
   LENSES_TEXT = say({ ko: "렌즈", en: "Lenses", ja: "カラコン" }),
@@ -261,19 +261,19 @@ export class Vanity {
     this.addPreset(
       right,
       "eyeNext",
-      say({ ko: "눈 가까이", en: "Zoom to eyes", ja: "目元をアップ" }),
+      say({ ko: "눈 확대", en: "Zoom to eyes", ja: "目元をアップ" }),
       eyeIcon,
     );
     this.addPreset(
       right,
       "lips",
-      say({ ko: "입술 가까이", en: "Zoom to lips", ja: "口元をアップ" }),
+      say({ ko: "입술 확대", en: "Zoom to lips", ja: "口元をアップ" }),
       lipsIcon,
     );
     const peek = this.addRound(
       right,
       say({
-        ko: "민낯 보기(누르고 있는 동안)",
+        ko: "누르는 동안 민낯 보기",
         en: "Hold to see bare face",
         ja: "押している間すっぴん",
       }),

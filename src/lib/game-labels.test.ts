@@ -19,7 +19,7 @@ describe("game-labels", () => {
 
   it("recordLine: 느렸으면 → 내 최고까지 얼마 남았는지, 같으면 → 똑같다고", () => {
     expect(recordLine(52, 49.4)).toBe("BEST 49.4초 (+2.6초)");
-    expect(recordLine(49.4, 49.4)).toBe("BEST 타이 기록");
+    expect(recordLine(49.4, 49.4)).toBe("BEST 타이기록");
   });
 
   it("selfLine: 처음이면 첫 기록, 점수는 올렸다고", () => {
@@ -38,7 +38,7 @@ describe("game-labels", () => {
     const mine = { kind: "seconds", value: 30, rank: 5, above, below, gap: 1.5 } as const;
     expect(standingLine({ ...mine, passed: below })).toBe("라임23 추월!");
     expect(standingLine(mine)).toBe("▲ 쉬는중 1.5초");
-    expect(standingLine({ ...mine, gap: 0 })).toBe("▲ 쉬는중 동점 · 먼저 깬 쪽이 위");
+    expect(standingLine({ ...mine, gap: 0 })).toBe("▲ 쉬는중 동점");
     expect(standingLine({ kind: "seconds", value: 20, rank: 1 })).toBe("NO.1!");
     expect(standingLine({ kind: "seconds", value: 300 })).toBe("#1,000+");
   });

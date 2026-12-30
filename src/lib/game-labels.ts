@@ -38,27 +38,27 @@ const GAME_LABELS = {
     ja: "ランダムボックス{total}個中{opened}個を開けました",
   },
   goal: {
-    ko: "목표 {goal} {count}, 보상 랜덤박스 {boxes}",
-    en: "Goal: {goal} {count}. Reward: {boxes} mystery boxes",
-    ja: "目標 {goal} {count}、報酬 ランダムボックス{boxes}",
+    ko: "목표 {goal} {count}, 보상 랜덤박스 {boxes}개",
+    en: "Goal: {goal}, {count}. Reward: {boxes} mystery boxes",
+    ja: "目標 {goal} {count}、報酬 ランダムボックス{boxes}個",
   },
   /** 목표 앞의 이름표 */
   mission: "MISSION",
   /** 포인트도 주는 게임의 목표(하루 첫 판) */
   goalPoints: {
-    ko: "목표 {goal} {count}, 하루 한 번 보상 {points}포인트와 랜덤박스 {boxes}",
-    en: "Goal: {goal} {count}. Daily reward: {points} points and {boxes} mystery boxes",
-    ja: "目標 {goal} {count}、1日1回の報酬 {points}ポイントとランダムボックス{boxes}",
+    ko: "목표 {goal} {count}, 하루 한 번 보상 {points}포인트와 랜덤박스 {boxes}개",
+    en: "Goal: {goal}, {count}. Daily reward: {points} points and {boxes} mystery boxes",
+    ja: "目標 {goal} {count}、1日1回の報酬 {points}ポイントとランダムボックス{boxes}個",
   },
   /** 포인트만 주는 게임의 목표 */
   goalPointsOnly: {
     ko: "목표 {goal} {count}, 하루 한 번 보상 {points}포인트",
-    en: "Goal: {goal} {count}. Daily reward: {points} points",
+    en: "Goal: {goal}, {count}. Daily reward: {points} points",
     ja: "目標 {goal} {count}、1日1回の報酬 {points}ポイント",
   },
   /** 박스가 없는 게임의 목표 */
-  goalOnly: { ko: "목표 {goal} {count}", en: "Goal: {goal} {count}", ja: "目標 {goal} {count}" },
-  won: { ko: "받은 것", en: "Rewards", ja: "獲得したもの" },
+  goalOnly: { ko: "목표 {goal} {count}", en: "Goal: {goal}, {count}", ja: "目標 {goal} {count}" },
+  won: { ko: "받은 보상", en: "Rewards", ja: "獲得したもの" },
   /** 박스에서 나온 덤 포인트·오늘 받은 포인트 */
   points: "{points}P",
   earned: "+{points}P",
@@ -78,7 +78,7 @@ const GAME_LABELS = {
   /** 못 깼을 때: 내 최고와의 차이(초는 더 걸렸고 점수는 모자랐다) */
   slower: "BEST {record} (+{gap})",
   lower: "BEST {record} (-{gap})",
-  tie: { ko: "BEST 타이 기록", en: "TIED BEST", ja: "BESTタイ記録" },
+  tie: { ko: "BEST 타이기록", en: "TIED BEST", ja: "BESTタイ記録" },
   first: "FIRST CLEAR!",
   /** 시작 화면: 이 기기의 내 최고와 넘을 기록 */
   myBest: "MY BEST {record}",
@@ -92,16 +92,16 @@ const GAME_LABELS = {
   passed: { ko: "{name} 추월!", en: "Passed {name}!", ja: "{name}を抜いた！" },
   toRival: "▲ {name} {gap}",
   sameAsRival: {
-    ko: "▲ {name} 동점 · 먼저 깬 쪽이 위",
-    en: "▲ {name} TIE · first to clear ranks higher",
-    ja: "▲ {name} 同点 · 先にクリアした方が上",
+    ko: "▲ {name} 동점",
+    en: "▲ {name} TIE",
+    ja: "▲ {name} 同点",
   },
   leading: "NO.1!",
   beyond: "#1,000+",
   /** 손님: 순위는 로그인해야 */
   guestRank: {
     ko: "로그인하면 랭킹에 등록돼요",
-    en: "Log in to join the ranking",
+    en: "Log in to get ranked",
     ja: "ログインするとランキングに登録されます",
   },
   guestBoth: {
@@ -111,15 +111,15 @@ const GAME_LABELS = {
   },
   /** 보상이 없는 판의 한 줄 */
   repeat: {
-    ko: "오늘 보상 획득 완료 · 내일 초기화",
-    en: "Today's reward claimed · resets tomorrow",
-    ja: "本日の報酬は獲得済み · 明日リセット",
+    ko: "오늘 보상은 받았어요",
+    en: "Today's reward claimed",
+    ja: "本日の報酬は受け取り済み",
   },
-  rejected: { ko: "기록 무효", en: "Record not counted", ja: "記録無効" },
+  rejected: { ko: "기록 무효", en: "Score not counted", ja: "記録無効" },
   unsaved: {
-    ko: "연결 끊김 · 기록 저장 실패",
-    en: "Connection lost · record not saved",
-    ja: "接続エラー · 記録を保存できませんでした",
+    ko: "연결이 끊겨 기록을 저장하지 못했어요",
+    en: "Connection lost. Score not saved.",
+    ja: "接続が切れて記録を保存できませんでした",
   },
   /** 손님이 받았을 때 */
   guest: {

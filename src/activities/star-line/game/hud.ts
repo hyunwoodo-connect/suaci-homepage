@@ -2,9 +2,7 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { say } from "@/lib/game-words";
 
-import { STAR_LINE_GOAL } from "../goal";
 import type { Point } from "./view";
 import { TIP } from "./words";
 

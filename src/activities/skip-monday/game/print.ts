@@ -157,18 +157,18 @@ export function printGrid() {
   return texture;
 }
 
+/** 영어 화면의 달 이름 */
+const MONTHS = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" ");
+
 /** 바닥에 커다랗게 찍힌 달 이름 */
 export function printMonth(month: number) {
+  const name = say(
+    { ko: "{month}월", en: "{short}", ja: "{month}月" },
+    { month, short: MONTHS[month - 1] },
+  );
   return print(512, 256, (pen) => {
     pen.fillStyle = SHEET_TYPE;
-    write(
-      pen,
-      say({ ko: "{month}월", en: "{month}", ja: "{month}月" }, { month }),
-      256,
-      138,
-      230,
-      -14,
-    );
+    write(pen, name, 256, 138, 230, -14);
   });
 }
 

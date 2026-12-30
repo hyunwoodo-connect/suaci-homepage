@@ -93,7 +93,7 @@ describe("PrizeBoxes", () => {
     waitPop();
     const second = !!screen.getByRole("heading", { name: "5P" });
     fireEvent.click(screen.getByRole("button", { name: "NEXT" }));
-    const won = screen.getByRole("list", { name: "받은 것" }).textContent;
+    const won = screen.getByRole("list", { name: "받은 보상" }).textContent;
     expect([
       second,
       !!screen.getByText("+15P"),
@@ -104,9 +104,9 @@ describe("PrizeBoxes", () => {
   });
 
   it.each([
-    ["repeat", "오늘 보상 획득 완료 · 내일 초기화"],
+    ["repeat", "오늘 보상은 받았어요"],
     ["rejected", "기록 무효"],
-    ["failed", "연결 끊김 · 기록 저장 실패"],
+    ["failed", "연결이 끊겨 기록을 저장하지 못했어요"],
   ] as const)("보상이 없는 판(%s) → 박스 없이 그 까닭 한 줄", (status, note) => {
     mount([], { status, points: 0 });
     expect([

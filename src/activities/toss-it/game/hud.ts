@@ -35,7 +35,7 @@ export class Hud {
       parent,
       say({
         ko: "밀어서 겨누고 놓아요",
-        en: "Swipe to aim, then let go",
+        en: "Drag to aim, let go to throw",
         ja: "スワイプで狙って離す",
       }),
       isMuted,

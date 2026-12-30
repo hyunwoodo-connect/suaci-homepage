@@ -6,7 +6,7 @@ import type { Need } from "./grade";
 
 // 화면에 나가는 말
 const LIGHTER_TEXT = say({ ko: "밝게", en: "Lighter", ja: "明るめ" }),
-  MY_SHADE_TEXT = say({ ko: "내 톤", en: "My shade", ja: "自分のトーン" }),
+  MY_SHADE_TEXT = say({ ko: "내 톤", en: "My shade", ja: "ぴったり" }),
   SOFTER_TEXT = say({ ko: "차분하게", en: "Softer", ja: "落ち着きめ" }),
   PEACH_CORRECTOR_TEXT = say({ ko: "피치 코렉터", en: "Peach corrector", ja: "ピーチコレクター" }),
   LIGHT_TEXT = say({ ko: "밝은 톤", en: "Light", ja: "明るいトーン" }),
@@ -192,7 +192,10 @@ export function productsFor(skin: Rgb): readonly Product[] {
         { name: say({ ko: "핑크", en: "Pink", ja: "ピンク" }), hex: "#E79AB0" },
         { name: say({ ko: "로즈", en: "Rose", ja: "ローズ" }), hex: "#B8667A" },
         { name: say({ ko: "브라운", en: "Brown", ja: "ブラウン" }), hex: "#8C5236" },
-        { name: say({ ko: "다크브라운", en: "Dark brown", ja: "ダークブラウン" }), hex: "#4E2A1C" },
+        {
+          name: say({ ko: "다크 브라운", en: "Dark brown", ja: "ダークブラウン" }),
+          hex: "#4E2A1C",
+        },
         { name: say({ ko: "버건디", en: "Burgundy", ja: "バーガンディ" }), hex: "#7A2E3F" },
         { name: say({ ko: "카키", en: "Khaki", ja: "カーキ" }), hex: "#6E6B3A" },
         { name: say({ ko: "네이비", en: "Navy", ja: "ネイビー" }), hex: "#2E3A6E" },
@@ -340,7 +343,7 @@ export function productsFor(skin: Rgb): readonly Product[] {
       pigments: [
         { name: say({ ko: "누드", en: "Nude", ja: "ヌード" }), hex: "#DDA08F" },
         { name: "MLBB", hex: "#BE7172" },
-        { name: say({ ko: "말린 장미", en: "Dried rose", ja: "ドライローズ" }), hex: "#B5656A" },
+        { name: say({ ko: "말린 장미", en: "Dusty rose", ja: "ドライローズ" }), hex: "#B5656A" },
         {
           name: say({ ko: "코랄 브릭", en: "Coral brick", ja: "コーラルブリック" }),
           hex: "#C4573F",

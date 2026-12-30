@@ -75,8 +75,8 @@ const NEXT_AFTER_MS = 2000,
 const hurrySays = (name: string) =>
   say(
     {
-      ko: "택시 왔어요! {name}만 더요!",
-      en: "My taxi is here! Just the {name}!",
+      ko: "택시 왔어요! {name}만 해 주세요!",
+      en: "My taxi's here! One left: {name}!",
       ja: "タクシーが来ました！あと{name}だけ！",
     },
     { name },

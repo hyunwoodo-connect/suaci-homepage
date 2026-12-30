@@ -51,7 +51,7 @@ export class Hud {
       say({
         ko: "누르면 걷고, 떼면 숨어요",
         en: "Hold to walk, let go to hide",
-        ja: "押すと歩く、離すと隠れる",
+        ja: "長押しで歩く、離すと隠れる",
       }),
       isMuted,
       on,

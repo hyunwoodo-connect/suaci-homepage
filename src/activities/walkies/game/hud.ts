@@ -30,7 +30,7 @@ export class Hud {
     this.frame = new GameFrame(
       parent,
       say({
-        ko: "밀어서 비키고, 뛰고, 숙여요",
+        ko: "밀어서 피하고, 뛰고, 숙여요",
         en: "Swipe to dodge, jump and duck",
         ja: "スワイプでよける・跳ぶ・かがむ",
       }),

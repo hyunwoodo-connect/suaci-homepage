@@ -69,9 +69,9 @@ export class Hud {
     this.frame = new GameFrame(
       parent,
       say({
-        ko: "끌어서 겨누고, 같은 과일 위에 놓기",
-        en: "Drag to aim, drop on the same fruit",
-        ja: "ドラッグで狙って、同じ果物の上に",
+        ko: "끌어서 겨누고, 같은 과일 위에 놓아요",
+        en: "Drag to aim, drop on a match",
+        ja: "ドラッグで狙って、同じ果物に落とす",
       }),
       isMuted,
       on,
@@ -221,7 +221,11 @@ export class Hud {
       dot.style.background = i < left ? INK : "transparent";
     });
     const label = say(
-      { ko: "상자 흔들기 {left}", en: "Shake the box {left}", ja: "箱をゆらす {left}" },
+      {
+        ko: "상자 흔들기, {left}번 남음",
+        en: "Shake the box ({left} left)",
+        ja: "箱をゆらす（残り{left}回）",
+      },
       { left },
     );
     this.button.setAttribute("aria-label", label);

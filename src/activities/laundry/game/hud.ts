@@ -21,9 +21,9 @@ const DEMO_REACH = 58;
 export type Demo = "left" | "right" | "up" | "down" | "hold";
 const DEMO_HINT = {
     hold: say({
-      ko: "꾹 누르면 걷고, 기울면 반대로",
+      ko: "꾹 누르고, 기우는 반대쪽으로 밀어요",
       en: "Hold to walk, lean against the tilt",
-      ja: "押すと歩く、傾いたら逆へ",
+      ja: "長押しで歩く、傾いたら反対へ",
     }),
     left: "←",
     right: "→",
@@ -79,7 +79,7 @@ export class Hud extends TallyHud {
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
     super(
       parent,
-      say({ ko: "꾹 누르면 걸어요", en: "Hold to walk", ja: "押すと歩く" }),
+      say({ ko: "꾹 누르면 걸어요", en: "Hold to walk", ja: "長押しで歩く" }),
       STACK_ICON,
       isMuted,
       on,

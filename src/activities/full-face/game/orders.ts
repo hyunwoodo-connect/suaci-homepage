@@ -73,7 +73,7 @@ export const ORDERS: readonly Order[] = [
     twist: {
       says: say({
         ko: "제가 발표하게 됐어요! 입술은 또렷하게요.",
-        en: "I'm presenting now! Make my lips stand out.",
+        en: "Now I have to present! Bold lips, please.",
         ja: "発表することになりました！リップははっきりめで。",
       }),
       out: "tint",
@@ -132,9 +132,9 @@ export const ORDERS: readonly Order[] = [
     skip: "",
     twist: {
       says: say({
-        ko: "제가 부케를 받는대요! 볼에 생기도요.",
+        ko: "제가 부케를 받는대요! 블러셔도 해 주세요.",
         en: "I'm catching the bouquet! Add some blush.",
-        ja: "ブーケを受け取ることに！チークもお願いします。",
+        ja: "ブーケをもらうことに！チークもお願いします。",
       }),
       out: "high",
       into: step("cheek", CORAL_CHEEK),
@@ -222,7 +222,7 @@ export const ORDERS: readonly Order[] = [
       says: say({
         ko: "화상 면접으로 바뀌었어요! 쉐딩 말고 블러셔요.",
         en: "It's a video call now! Blush instead of contour.",
-        ja: "オンライン面接に変わりました！シェーディングよりチークで。",
+        ja: "オンライン面接に変わりました！シェーディングはやめてチークで。",
       }),
       out: "contour",
       into: step("cheek", PEACH_CHEEK),

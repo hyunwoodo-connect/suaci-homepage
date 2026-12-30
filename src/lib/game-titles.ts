@@ -7,7 +7,7 @@ const GAME_TITLES: Readonly<Record<string, Readonly<Record<Exclude<Locale, "ko">
   "skip-monday": { en: "Skip Monday", ja: "月曜日スキップ" },
   "five-more": { en: "5 More Minutes", ja: "あと5分だけ" },
   walkies: { en: "Walkies?", ja: "さんぽ行く人？" },
-  "one-scoop": { en: "One More Scoop", ja: "もう1スクープ" },
+  "one-scoop": { en: "One More Scoop", ja: "もう一段！" },
   "till-lime": { en: "Until It's Lime", ja: "ライムになるまで" },
   "pop-pop": { en: "Pop Pop", ja: "プチプチ" },
   "do-not-disturb": { en: "Do Not Disturb", ja: "おやすみモード" },
@@ -22,9 +22,9 @@ const GAME_TITLES: Readonly<Record<string, Readonly<Record<Exclude<Locale, "ko">
   "robo-vac": { en: "The Robot's Got It", ja: "掃除はこの子が" },
   unbox: { en: "Package's Here", ja: "荷物が届いた" },
   "star-line": { en: "Stargazing?", ja: "星、見に行く？" },
-  laundry: { en: "Laundry Done", ja: "洗濯おわり" },
-  ramyeon: { en: "Water's Boiling", ja: "ラーメン、お湯わかしたよ" },
-  "sock-pairs": { en: "Where's the Other Sock?", ja: "くつ下、もう片方どこ？" },
+  laundry: { en: "Laundry's Done!", ja: "洗濯おわり" },
+  ramyeon: { en: "Water's Boiling", ja: "ラーメン作るよ" },
+  "sock-pairs": { en: "Where's My Sock?", ja: "片方のくつ下どこ？" },
 };
 
 /** 그 언어의 게임 이름. 옮긴 이름이 없으면 기록의 이름 그대로 */

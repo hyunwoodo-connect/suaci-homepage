@@ -15,7 +15,7 @@ import { claimSpots } from "./shared";
 const SPRAY_TO_JUMP_TEXT = say({
   ko: "칙 뿌리면 점프!",
   en: "Spray to jump!",
-  ja: "シュッとするとジャンプ！",
+  ja: "シュッと吹いてジャンプ！",
 });
 
 // 무지개 레일 — 닿으면 붙어 점점 빠르게 미끄러지고, 칙 하면 뛰어오른다. 레일은 구슬을 꿴 것 같은 마디(한 번에 그리는 묶음)

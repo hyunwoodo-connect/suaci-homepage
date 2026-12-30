@@ -152,7 +152,7 @@ describe("GameShell", () => {
     refreshApi.clearPlay.mockResolvedValue({ first: false });
     await mount();
     await playThrough(7);
-    expect(screen.getByRole("status").textContent).toBe("오늘 보상 획득 완료 · 내일 초기화");
+    expect(screen.getByRole("status").textContent).toBe("오늘 보상은 받았어요");
     fireEvent.click(screen.getByRole("button", { name: "RETRY" }));
     expect(fake.running.playAgain).toHaveBeenCalledTimes(1);
     act(() => fake.host?.onRound());
@@ -165,7 +165,7 @@ describe("GameShell", () => {
     await mount();
     await playThrough(7);
     // 두 번 더 보내 본 뒤에 알린다
-    await screen.findByText("연결 끊김 · 기록 저장 실패", undefined, { timeout: 6000 });
+    await screen.findByText("연결이 끊겨 기록을 저장하지 못했어요", undefined, { timeout: 6000 });
     expect(readOwnedItems().size).toBe(0);
   }, 10_000);
 

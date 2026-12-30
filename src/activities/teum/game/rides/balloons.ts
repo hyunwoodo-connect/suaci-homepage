@@ -12,9 +12,9 @@ import { claimSpots, isTouching, swapIn } from "./shared";
 
 // 화면에 나가는 말
 const SPRAY_TO_LET_GO_TEXT = say({
-  ko: "칙 뿌리면 놓아요",
+  ko: "칙 뿌리면 풍선을 놓아요",
   en: "Spray to let go",
-  ja: "シュッとすると離す",
+  ja: "シュッと吹くと手を離す",
 });
 
 // 풍선 — 잡으면 천천히 떠오른다. 끌면 방향을 잡을 수 있고, 칙 하면 놓는다.

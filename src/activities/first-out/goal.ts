@@ -6,6 +6,6 @@ import { DAYS } from "./game/rules";
 export const FIRST_OUT_GOAL: GameGoal = {
   // 게임 화면에서 오린 내 차(눈 달린 라임색 장난감 차)
   picture: "/events/first-out/car.webp",
-  name: { ko: "빼낸 내 차", en: "Car out", ja: "出せた車" },
+  name: { ko: "내 차 빼기", en: "Cars out", ja: "出せた車" },
   count: DAYS.length,
 };

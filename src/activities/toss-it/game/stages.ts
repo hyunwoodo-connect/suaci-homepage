@@ -47,7 +47,7 @@ export const REPORTS: readonly Words[] = [
   { ko: "보고서_진짜최종", en: "Report_FINAL_final", ja: "報告書_本当に最終" },
   { ko: "보고서_진짜최종2", en: "Report_FINAL_final2", ja: "報告書_本当に最終2" },
   { ko: "보고서_이게마지막", en: "Report_last_one", ja: "報告書_これで最後" },
-  { ko: "보고서_제발", en: "Report_please", ja: "報告書_お願い" },
+  { ko: "보고서_제발", en: "Report_please", ja: "報告書_頼む" },
 ];
 
 /** at 번째 자리. 목표를 넘으면(계속 놀기) 끝없이 지어낸다 — 같은 번호는 늘 같은 자리다 */

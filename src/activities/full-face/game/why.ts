@@ -17,14 +17,14 @@ const PAIRED: readonly ProductId[] = [
   "contour",
 ];
 const SIDES = [
-  say({ ko: "왼쪽 {name}", en: "Left {name}", ja: "左の{name}" }),
-  say({ ko: "오른쪽 {name}", en: "Right {name}", ja: "右の{name}" }),
+  say({ ko: "왼쪽 {name}", en: "{name} (left)", ja: "左の{name}" }),
+  say({ ko: "오른쪽 {name}", en: "{name} (right)", ja: "右の{name}" }),
 ] as const;
 
 /** 흠잡을 데 없을 때의 한마디 */
 export const NO_FLAW = "PERFECT!";
 /** 손도 못 댔을 때 */
-export const NOT_DONE = say({ ko: "못 발랐어요", en: "not applied", ja: "ぬれなかった" });
+export const NOT_DONE = say({ ko: "안 발랐어요", en: "not applied", ja: "塗り忘れ" });
 
 /** 그 제품에서 가장 아쉬웠던 것을 한마디로 */
 export function whyOf(id: ProductId, name: string, flaw: Flaw): string {
@@ -39,8 +39,8 @@ export function whyOf(id: ProductId, name: string, flaw: Flaw): string {
 
 const TONE = say({
     ko: "주문한 색이 아니에요",
-    en: "not the color they asked for",
-    ja: "頼まれた色と違う",
+    en: "wrong color",
+    ja: "注文の色と違う",
   }),
   SPILLED = say({ ko: "밖으로 번졌어요", en: "smudged outside", ja: "はみ出した" }),
-  THIN = say({ ko: "덜 발랐어요", en: "needs more", ja: "ぬり足りない" });
+  THIN = say({ ko: "덜 발랐어요", en: "needs more", ja: "塗り足りない" });

@@ -274,7 +274,7 @@ export class Whale implements Thing, Holder {
     if (this.isOffering && !this.offered) {
       this.offered = true;
       hud.say(
-        say({ ko: "고래 등 위로 올라가요", en: "Fly above its back", ja: "背中の上へ" }),
+        say({ ko: "고래 등 위로 날아가요", en: "Fly above its back", ja: "背中の上まで飛ぼう" }),
         4.5,
       );
     }

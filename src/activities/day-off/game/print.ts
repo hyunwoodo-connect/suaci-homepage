@@ -21,7 +21,7 @@ const FONT = "'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic
 export const CHAT_LINES: readonly string[] = [
   say({ ko: "잠깐 통화 돼요?", en: "Got a minute?", ja: "ちょっと電話いい？" }),
   say({ ko: "지금 가능해요?", en: "You there?", ja: "今いける？" }),
-  say({ ko: "이것만 봐 주세요", en: "Just one thing", ja: "これだけ見て" }),
+  say({ ko: "이것만 봐 주세요", en: "Quick look?", ja: "これだけ見て" }),
 ];
 
 /** 가로 width·세로 height 의 그림판에 draw 로 그려 텍스처로 */

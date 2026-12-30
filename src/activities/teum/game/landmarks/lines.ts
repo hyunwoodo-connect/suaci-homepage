@@ -6,7 +6,7 @@ import { say } from "@/lib/game-words";
 export const LANDMARK_HELLO: Readonly<Record<string, string>> = {
   "과자 언덕": say({
     ko: "밟으면 튀어 올라!",
-    en: "Step on it and bounce!",
+    en: "Hop on and bounce!",
     ja: "踏むとはねるよ！",
   }),
   "티파티 정원": say({ ko: "차 한 잔 하고 가!", en: "Stay for some tea!", ja: "お茶していって！" }),

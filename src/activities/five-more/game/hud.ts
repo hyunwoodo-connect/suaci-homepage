@@ -47,7 +47,7 @@ export class Hud {
     this.frame = new GameFrame(
       parent,
       say({
-        ko: "울리면 톡, 고양이는 말고",
+        ko: "울리는 것만 톡! 고양이는 빼고",
         en: "Tap what rings, not the cat",
         ja: "鳴ったらタップ、猫はダメ",
       }),

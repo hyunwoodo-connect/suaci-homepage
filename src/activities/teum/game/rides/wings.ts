@@ -14,7 +14,7 @@ import { claimSpots } from "./shared";
 const SPRAY_TO_FLAP_TEXT = say({
   ko: "칙 뿌리면 날갯짓",
   en: "Spray to flap",
-  ja: "シュッとすると羽ばたく",
+  ja: "シュッと吹いて羽ばたく",
 });
 
 // 날개 — 주우면 한동안 천천히 떨어지고, 칙 할 때마다 날갯짓해서 올라간다.

@@ -60,7 +60,7 @@ export class Hud {
       say({
         ko: "꾹 누르면 오르고, 떼면 내려가요",
         en: "Hold to climb, let go to drop",
-        ja: "押すと上がる、離すと下がる",
+        ja: "長押しで上がる、離すと下がる",
       }),
       isMuted,
       on,

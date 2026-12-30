@@ -27,7 +27,7 @@ const TIPS: Readonly<Record<Lesson, string>> = {
     en: "Pull the tape by its end",
     ja: "テープの端を引っぱる",
   }),
-  cat: say({ ko: "자는 고양이는 피해요", en: "Don't wake the cat", ja: "寝てる猫はそっと" }),
+  cat: say({ ko: "자는 고양이는 피해요", en: "Don't wake the cat", ja: "寝てる猫はよけて" }),
 };
 
 /** 지금 보여 줄 안내 */

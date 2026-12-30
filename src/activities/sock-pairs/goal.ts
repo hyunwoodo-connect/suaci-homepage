@@ -7,6 +7,6 @@ export const SOCK_PAIRS_GOAL: GameGoal = {
   // 직접 그린 양말 한 켤레
   picture: "/events/sock-pairs/pair.svg",
   // 틀이 뒤에 '12개'를 붙인다 — 낱개가 아니라 켤레로 읽히게
-  name: { ko: "양말 켤레", en: "Sock pairs", ja: "くつ下のペア" },
+  name: { ko: "짝 맞춘 양말", en: "Sock pairs", ja: "くつ下のペア" },
   count: GOAL,
 };

@@ -10,7 +10,7 @@ export const TIP = say({
 });
 /** 한 짝을 들고 처음 하는 말 */
 export const OPENING_WORD = say({
-  ko: "이거 한 짝 어디 갔지?",
+  ko: "한 짝 어디 갔지?",
   en: "Where's the other one?",
   ja: "もう片方どこ？",
 });
@@ -18,7 +18,7 @@ export const OPENING_WORD = say({
 export const FOUND_WORD = say({ ko: "찾았다!", en: "Found it!", ja: "あった！" });
 /** 처음 버틸 때 한 번 */
 export const HOLD_WORD = say({
-  ko: "풀릴 때 확!",
+  ko: "느슨해지면 확!",
   en: "Wait… then yank!",
   ja: "ゆるんだら一気に！",
 });
@@ -33,7 +33,7 @@ export const CHASE_WORD = say({ ko: "야, 내놔!", en: "Hey, give it back!", ja
 /** 고양이를 붙잡았을 때 */
 export const CAUGHT_WORD = say({ ko: "잡았다!", en: "Got you!", ja: "つかまえた！" });
 /** 마지막 한 짝이 어디에도 없을 때 */
-export const LOST_WORD = say({ ko: "한 짝이 없네?", en: "One is missing?", ja: "片方ない？" });
+export const LOST_WORD = say({ ko: "한 짝이 없네?", en: "One's missing?", ja: "片方ない？" });
 /** 내 발에 있었다(잡았을 때), 끝내 벗겼다 */
 export const FOOT_WORD = say({
     ko: "내가 신고 있었네!",

@@ -10,7 +10,7 @@ export function verdictOf(score: number, hasAvoided: boolean): string {
     return say({
       ko: "그건 빼 달라고 했는데요…",
       en: "I asked you to skip that…",
-      ja: "それはなしって言ったのに…",
+      ja: "なしでってお願いしたのに…",
     });
   if (score >= GOOD_SCORE)
     return say({ ko: "너무 마음에 들어요!", en: "I love it!", ja: "すごく気に入りました！" });
@@ -18,7 +18,7 @@ export function verdictOf(score: number, hasAvoided: boolean): string {
     return say({ ko: "좋아요, 고마워요!", en: "Nice, thank you!", ja: "いい感じ、ありがとう！" });
   return say({
     ko: "음… 다음엔 더 잘 부탁해요.",
-    en: "Hmm… maybe next time.",
-    ja: "うーん…次はもっとお願いします。",
+    en: "Hmm… better luck next time.",
+    ja: "うーん…次に期待してます。",
   });
 }

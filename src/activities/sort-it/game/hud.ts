@@ -49,7 +49,7 @@ export class Hud {
       say({
         ko: "같은 색 통으로 밀어요",
         en: "Swipe to the matching bin",
-        ja: "同じ色の箱へスワイプ",
+        ja: "同じ色のゴミ箱へスワイプ",
       }),
       isMuted,
       on,

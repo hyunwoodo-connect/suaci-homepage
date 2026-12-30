@@ -50,7 +50,7 @@ export class Hud {
       say({
         ko: "끌어서 받고, 고지서는 피해요",
         en: "Drag to catch, dodge the bills",
-        ja: "ドラッグで受けて、請求書はよける",
+        ja: "ドラッグで集めて、請求書はよける",
       }),
       isMuted,
       on,

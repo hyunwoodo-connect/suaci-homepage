@@ -25,19 +25,19 @@ export const DROP_WORD = say({
 export const SLIP_WORD = "MISS";
 /** 배우는 별자리에서 엉뚱한 별을 건드렸을 때 · 첫 별이 아닌 데를 눌렀을 때 */
 export const NUDGE_WORD = say({
-    ko: "반짝이는 별로!",
-    en: "To the twinkling star!",
-    ja: "またたく星へ！",
+    ko: "반짝이는 별부터!",
+    en: "Start here!",
+    ja: "またたく星から！",
   }),
   FIRST_WORD = TIP;
 /** 새것이 나오는 별자리(몇 번째인가)에 하는 말 */
 export const STAGE_WORDS: Readonly<Record<number, string>> = {
-  2: say({ ko: "고래 조심!", en: "Watch the whale!", ja: "クジラに注意！" }),
-  3: say({ ko: "비행기 조심!", en: "Watch the plane!", ja: "飛行機に注意！" }),
-  4: say({ ko: "풍선 조심!", en: "Watch the balloon!", ja: "風船に注意！" }),
+  2: say({ ko: "고래 조심!", en: "Look out, a whale!", ja: "クジラに注意！" }),
+  3: say({ ko: "비행기 조심!", en: "Look out, a plane!", ja: "飛行機に注意！" }),
+  4: say({ ko: "풍선 조심!", en: "Look out, a balloon!", ja: "風船に注意！" }),
   5: say({ ko: "별이 움직여요", en: "The stars are moving", ja: "星が動くよ" }),
-  6: say({ ko: "고양이 조심!", en: "Watch the cat!", ja: "猫に注意！" }),
-  7: say({ ko: "별똥별 조심!", en: "Watch the meteors!", ja: "流れ星に注意！" }),
+  6: say({ ko: "고양이 조심!", en: "Look out, a cat!", ja: "猫に注意！" }),
+  7: say({ ko: "별똥별 조심!", en: "Look out, meteors!", ja: "流れ星に注意！" }),
 };
 /** 고양이가 별을 쳤을 때 */
 export const SWAT_WORD = "!";

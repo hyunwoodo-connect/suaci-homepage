@@ -63,15 +63,15 @@ const DEMO_FILL = 2.5;
 const STREAK = 500;
 /** 단계가 바뀔 때의 한마디 */
 const LINES: Readonly<Record<Step, string>> = {
-  boil: say({ ko: "센 불로 물 끓이기", en: "Boil the water", ja: "強火でお湯をわかす" }),
+  boil: say({ ko: "센 불로 물을 끓여요", en: "Boil the water", ja: "強火でお湯をわかす" }),
   noodle: say({
-    ko: "면! 불 줄이기",
+    ko: "면! 불을 줄여요",
     en: "Noodles in! Lower the heat",
-    ja: "麺を入れた！火を弱く",
+    ja: "麺投入！火を弱めて",
   }),
   soup: say({
     ko: "스프! 넘치지 않게",
-    en: "Soup in! Don't let it spill",
+    en: "Seasoning in! Don't boil over",
     ja: "スープ！ふきこぼれ注意",
   }),
   egg: say({ ko: "달걀! 약한 불로", en: "Egg in! Keep it low", ja: "卵！弱火で" }),
@@ -80,7 +80,11 @@ const LINES: Readonly<Record<Step, string>> = {
 const TWIST_LINES: Readonly<Record<TwistKind, readonly [string, string]>> = {
   dumpling: [
     say({ ko: "만두 추가!", en: "Dumplings in!", ja: "ギョーザ追加！" }),
-    say({ ko: "식어요! 불 올리기", en: "Cooling down! Heat up", ja: "冷めてきた！火を強く" }),
+    say({
+      ko: "식어요! 불을 올려요",
+      en: "It's cooling! Turn it up",
+      ja: "冷めてきた！火を強めて",
+    }),
   ],
   phone: [
     say({ ko: "전화다!", en: "Phone!", ja: "電話だ！" }),

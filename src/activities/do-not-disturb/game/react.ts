@@ -36,8 +36,8 @@ export interface ReactParts {
 
 /** 반가운 것을 그었을 때의 한마디 */
 const WAILS: Readonly<Record<NiceKind, string>> = {
-  chicken: say({ ko: "내 치킨!", en: "My chicken!", ja: "私のチキン！" }),
-  parcel: say({ ko: "내 택배!", en: "My package!", ja: "私の荷物！" }),
+  chicken: say({ ko: "내 치킨!", en: "My chicken!", ja: "チキンが！" }),
+  parcel: say({ ko: "내 택배!", en: "My package!", ja: "荷物が！" }),
   heart: say({ ko: "앗, 그건!", en: "Not that one!", ja: "あっ、それは！" }),
 };
 /** 이어 끌 때 한 번에 오르는 음(반음)과 가장 높은 데 */

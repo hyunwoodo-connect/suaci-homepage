@@ -269,7 +269,7 @@ export class WaterBalloons implements Thing {
     this.hasGreeted = true;
     hud.sayFirst(
       say({
-        ko: "끌어서 날아다니며 물풍선 모으기",
+        ko: "끌어서 날며 물풍선을 모아요",
         en: "Drag to fly and grab the balloons",
         ja: "ドラッグで飛んで水風船を集める",
       }),

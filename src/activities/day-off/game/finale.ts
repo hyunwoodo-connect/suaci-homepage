@@ -13,7 +13,7 @@ import type { Pests } from "./pests";
 import type { Stage } from "./stage";
 
 // 끝 장면: 섬에 내려 비행기에서 내려서면, 뒤늦게 따라온 말풍선 하나가 묻는다 — say({ ko: "잠깐 통화 돼요?", en: "Got a minute?", ja: "ちょっと電話いい？" })
-// 대답은 say({ ko: "비행기 모드예요", en: "Airplane mode", ja: "機内モードです" }). 말풍선은 바다에 퐁당 빠지고 끝 화면이 뜬다. 깬 적 있는 사람은 눌러서 넘긴다
+// 대답은 say({ ko: "비행기 모드예요", en: "I'm in airplane mode", ja: "機内モードです" }). 말풍선은 바다에 퐁당 빠지고 끝 화면이 뜬다. 깬 적 있는 사람은 눌러서 넘긴다
 
 /** 내려선 뒤의 차례(초, 다 선 때부터): 내려서기 · 말풍선 도착 · 대답 · 퐁당 · 끝 화면 · 랜덤박스 */
 const HOP_AT = 0.15,
@@ -181,7 +181,7 @@ export class Finale {
         at = stage.project(headX, headY, 1.15);
       hud.talk(
         "reply",
-        say({ ko: "비행기 모드예요", en: "Airplane mode", ja: "機内モードです" }),
+        say({ ko: "비행기 모드예요", en: "I'm in airplane mode", ja: "機内モードです" }),
         at.x,
         at.y,
       );

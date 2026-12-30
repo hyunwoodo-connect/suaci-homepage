@@ -24,7 +24,7 @@ export interface Shape {
 export const SHAPES: readonly Shape[] = [
   {
     id: "sleep",
-    name: say({ ko: "늦잠자리", en: "Sleep-In", ja: "寝坊座" }),
+    name: say({ ko: "베개자리", en: "Pillow", ja: "まくら座" }),
     tier: 0,
     points: [at(0.15, 0.12), at(0.85, 0.12), at(0.15, 0.88), at(0.85, 0.88)],
     path: [0, 1, 2, 3],
@@ -60,7 +60,7 @@ export const SHAPES: readonly Shape[] = [
   },
   {
     id: "home",
-    name: say({ ko: "칼퇴자리", en: "Home Time", ja: "定時退社座" }),
+    name: say({ ko: "칼퇴자리", en: "Quitting Time", ja: "定時退社座" }),
     tier: 1,
     points: [
       at(0.08, 0.92),
@@ -74,7 +74,7 @@ export const SHAPES: readonly Shape[] = [
   },
   {
     id: "ramen",
-    name: say({ ko: "라면자리", en: "Ramen", ja: "ラーメン座" }),
+    name: say({ ko: "라면자리", en: "Ramyeon", ja: "ラーメン座" }),
     tier: 1,
     points: [
       at(0.88, 0.02),
@@ -88,7 +88,7 @@ export const SHAPES: readonly Shape[] = [
   },
   {
     id: "fish",
-    name: say({ ko: "붕어빵자리", en: "Fish Bun", ja: "たい焼き座" }),
+    name: say({ ko: "붕어빵자리", en: "Taiyaki", ja: "たい焼き座" }),
     tier: 1,
     points: [
       at(0.03, 0.5),
