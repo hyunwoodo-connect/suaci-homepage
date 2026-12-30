@@ -14,7 +14,6 @@ import { FACE } from "./face";
 import type { Reading, Target } from "./grade";
 import { isMessy, isSideFilled, starsOf } from "./grade";
 import { Makeup } from "./Makeup";
-import type { Order } from "./orders";
 import { pickOrder } from "./orders";
 import { Painter, lensSheet } from "./painter";
 import { loadImage } from "./paper";
@@ -142,7 +141,6 @@ export class Game {
   private round: Round | null = null;
   private lastOrder: string | null = null;
   // 끝 카드에서 예고한 다음 손님(새 판이 이 주문으로 시작한다)
-  private nextOrder: Order | null = null;
   // 제품마다 마지막으로 본 별(바르기 전이면 없다) — 별이 붙거나 오른 순간을 알아챈다
   private readonly stars = new Map<ProductId, number>();
   // 마감이 돼 손님이 일어섰다(사진이 찍히거나 새 판이 올 때까지 손을 못 댄다)
@@ -304,8 +302,7 @@ export class Game {
     this.waitingChip = null;
     this.isNews = false;
     const roll = Math.random(),
-      order = this.nextOrder ?? pickOrder(this.lastOrder, roll);
-    this.nextOrder = null;
+      order = pickOrder(this.lastOrder, roll);
     this.lastOrder = order.id;
     this.round = new Round(order);
     this.doneCount = 0;
@@ -868,10 +865,6 @@ export class Game {
       line = verdictOf(score, hasAvoided);
     // 선물은 판마다 한 번이다. 계속 놀다가 다시 찍은 사진에서는 화장대로 돌아간다
     const isFirst = !this.hasFinished;
-    // 다시 할 이유: 다음 손님을 미리 정해 한마디를 보여 준다(새 판이 그 손님으로 시작한다)
-    const roll = Math.random();
-    if (isFirst) this.nextOrder = pickOrder(this.lastOrder, roll);
-    const next = isFirst ? this.nextOrder?.says : undefined;
     this.card = openCard(this.parent, {
       before: stage.photo(true),
       after: stage.photo(false),
@@ -879,7 +872,6 @@ export class Game {
       steps,
       best: this.bestBefore,
       bonus,
-      next,
       line,
       action: isFirst ? "NEXT" : "KEEP PLAYING",
       canRetry: this.hasSeenGift,

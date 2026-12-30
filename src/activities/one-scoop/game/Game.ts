@@ -312,6 +312,7 @@ export class Game {
     if (event.type === "land") this.landed(event.isSnap, event.combo);
     if (event.type === "miss") {
       sounds.play("slip", pitch);
+      this.shout("MISS");
       this.pour([event.id, ...event.lost], event.side);
       this.hud.setCount(tower.layers.length, false);
       this.shake(0.4);
@@ -365,8 +366,8 @@ export class Game {
     sounds.play("snap", note);
     this.shake(0.16);
     buzz(BUZZ_SNAP);
-    // 딱을 이으면 다음 스쿱이 빨리 온다는 것을 말로도 알린다
-    if (combo >= QUICK_SHOUT) this.shout(`PERFECT ×${combo} · SPEED UP`);
+    // 딱을 이으면 다음 스쿱이 빨리 온다는 것을 처음 한 번만 말로 알린다
+    if (combo === QUICK_SHOUT) this.shout(`PERFECT ×${combo} · SPEED UP`);
     else if (combo >= 2) this.shout(`PERFECT ×${combo}`);
     else this.shout("PERFECT!");
   }

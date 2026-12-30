@@ -300,7 +300,10 @@ function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenScene
             {rarityName(rarity)}
           </span>
         ) : null}
-        {isPopped ? name : gameLabel("box")}
+        {/* 포인트는 별 안에 이미 크게 적혔다 — 여기서는 읽어 주기만 한다 */}
+        <span className={prize.kind === "points" ? "sr-only" : undefined}>
+          {isPopped ? name : gameLabel("box")}
+        </span>
       </h2>
       <div className="mt-auto flex w-full flex-col items-center gap-[20px] px-[16px] pb-[28px]">
         <BoxRow total={total} opened={opened} />

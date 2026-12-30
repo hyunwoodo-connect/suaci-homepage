@@ -18,8 +18,6 @@ export interface CardSpec {
   best?: number;
   /** 시간을 남겨 얹은 점수(없으면 0) */
   bonus: number;
-  /** 다음 손님의 한마디(다시 할 이유). 없으면 안 보인다 */
-  next?: string;
   /** 한 줄 평 */
   line: string;
   /** 단추의 글자 */
@@ -132,7 +130,24 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     wordBreak: "keep-all",
     textWrap: "balance",
   });
+  // 손님의 말이라 말풍선에 담는다(꼬리는 위의 사진을 가리킨다)
+  Object.assign(line.style, {
+    position: "relative",
+    padding: "10px 18px",
+    borderRadius: "20px",
+    background: "#fff",
+  });
   line.textContent = spec.line;
+  add(line, "span", {
+    position: "absolute",
+    left: "50%",
+    top: "-5px",
+    width: "12px",
+    height: "12px",
+    marginLeft: "-6px",
+    background: "#fff",
+    transform: "rotate(45deg)",
+  });
   // 가지마다의 점수: 어디서 깎였는지 보인다. 가장 낮은 칸은 뒤집어 짚는다
   const lowest = Math.min(...spec.steps.map((step) => step.score));
   const marks = add(side, "div", {
@@ -188,16 +203,6 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     wordBreak: "keep-all",
   });
   note.textContent = `${reason}${onTime}`;
-  if (spec.next) {
-    const teaser = add(side, "p", {
-      margin: "0",
-      fontSize: "13px",
-      fontWeight: "800",
-      textAlign: "center",
-      wordBreak: "keep-all",
-    });
-    teaser.textContent = `NEXT · “${spec.next}”`;
-  }
   // 엄지 자리에 단추 둘: 다시 하기와 선물(또는 계속 꾸미기)
   const buttons = add(side, "div", { display: "flex", justifyContent: "center", gap: "8px" });
   const pill = {

@@ -37,7 +37,6 @@ export class Hud {
   private saidTop = 0;
   private readonly banner: HTMLElement;
   private readonly chain: HTMLElement;
-  private readonly ask: HTMLElement;
   private readonly reply: HTMLElement;
   private chainShown = 0;
   private readonly bannerBar: HTMLElement;
@@ -132,7 +131,6 @@ export class Hud {
       fontVariantNumeric: "tabular-nums",
       whiteSpace: "nowrap",
     });
-    this.ask = addTalk(root, INK, LIME, 21);
     this.reply = addTalk(root, LIME, INK, 30);
     this.bannerBar = add(this.banner, "i", {
       position: "absolute",
@@ -251,18 +249,17 @@ export class Hud {
     this.wind.parentElement?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 300 });
   }
 
-  /** 끝 장면의 말: 묻는 말(who "ask")·대답("reply")을 (x, y)px 에 띄운다 — hush 할 때까지 떠 있다 */
-  talk(who: "ask" | "reply", text: string, x: number, y: number) {
-    const box = this[who];
+  /** 끝 장면의 대답을 (x, y)px 에 띄운다(묻는 말은 날아온 말풍선에 적혀 있다) — hush 할 때까지 떠 있다 */
+  talk(text: string, x: number, y: number) {
+    const box = this.reply;
     box.textContent = text;
     box.style.display = "block";
     const half = box.offsetWidth / 2 + 10,
       { clientWidth, clientHeight } = this.frame.root,
       isLow = clientHeight < LOW_SCREEN,
       // 낮은 화면에서는 대답을 머리 옆으로 뺀다 — 위에 두면 묻는 말을 덮는다
-      aside = isLow && who === "reply",
-      wantedX = aside ? x + half + 60 : x,
-      wantedY = aside ? y + 70 : y,
+      wantedX = isLow ? x + half + 60 : x,
+      wantedY = isLow ? y + 70 : y,
       rightMost = clientWidth - half,
       inRight = Math.min(rightMost, wantedX),
       left = Math.max(half, inRight),
@@ -278,20 +275,9 @@ export class Hud {
     box.animate(pop, { duration: 300, easing: "ease-out" });
   }
 
-  /** 묻는 말이 풀이 죽는다: 기울고 흐려진다 */
-  wilt() {
-    style(this.ask, {
-      opacity: "0.55",
-      transform: "translate(-50%, -88%) rotate(9deg) scale(.86)",
-    });
-  }
-
   /** 끝 장면의 말을 거둔다 */
   hush() {
-    for (const box of [this.ask, this.reply]) {
-      box.style.display = "none";
-      style(box, { opacity: "1", transform: "translate(-50%, -100%)" });
-    }
+    style(this.reply, { display: "none", opacity: "1", transform: "translate(-50%, -100%)" });
   }
 
   /** (x, y)px 에서 짧은 말이 튀어 올라 사라진다 */

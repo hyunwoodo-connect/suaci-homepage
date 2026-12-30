@@ -17,6 +17,8 @@ import type { Stage } from "./stage";
 // 판에서 일어난 일을 눈과 귀로 돌려준다. 껐을 때는 갈라짐·조각·고리·빛줄기·소리·잠깐 멈춤·화면 밀림이 같이 오고,
 // 한 획에 이어 끌수록 소리가 한 음씩 오르고 더 세게 터진다. 반가운 것을 그으면 전혀 다른 반응이 온다
 
+/** 깎인 수가 아바타의 말풍선 위로 비켜 뜨는 높이(px) */
+const OVER_BUBBLE = 58;
 /** 놓친 알림의 물결이 번지는 높이(m) */
 const MISS_Y = EXIT_Y + 0.12;
 /** 소리판의 열쇠 */
@@ -154,8 +156,10 @@ export class Reactions {
     this.wail = WAILS[item.kind as NiceKind] ?? WAILS.heart;
     this.shock = 1.15;
     if (lost > 0) {
-      const at = this.parts.toScreen(item.x, item.y);
-      hud.popChip(`-${lost}`, at);
+      // 아바타의 말풍선을 덮지 않게 그 위에서 뜬다
+      const at = this.parts.toScreen(item.x, item.y),
+        above = { x: at.x, y: at.y - OVER_BUBBLE };
+      hud.popChip(`-${lost}`, above);
     }
     if (REDUCED_MOTION) return;
     this.freeze = Math.max(this.freeze, 0.09);

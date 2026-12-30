@@ -25,8 +25,9 @@ const DEMO_HINT = {
       en: "Hold to walk, lean against the tilt",
       ja: "長押しで歩く、傾いたら反対へ",
     }),
-    left: "←",
-    right: "→",
+    // 옆으로 미는 것은 손 그림이 보여 준다
+    left: "",
+    right: "",
     up: say({ ko: "↑ 빨리", en: "↑ Faster", ja: "↑ はやく" }),
     down: say({ ko: "↓ 살살", en: "↓ Slower", ja: "↓ ゆっくり" }),
   } as const,
@@ -308,6 +309,7 @@ export class Hud extends TallyHud {
     // 위로 미는 그림에서는 글을 손가락 아래에 둔다(올라가는 손가락이 글을 덮지 않게)
     this.demo.style.flexDirection = kind === "up" ? "column-reverse" : "column";
     this.hint.textContent = DEMO_HINT[kind];
+    this.hint.style.display = DEMO_HINT[kind] ? "" : "none";
     const pushed = DEMO_MOVE[kind];
     this.finger.style.transform = REDUCED_MOTION ? pushed : "none";
     if (REDUCED_MOTION) return;

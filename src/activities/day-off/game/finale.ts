@@ -18,7 +18,6 @@ import type { Stage } from "./stage";
 /** 내려선 뒤의 차례(초, 다 선 때부터): 내려서기 · 말풍선 도착 · 대답 · 퐁당 · 끝 화면 · 랜덤박스 */
 const HOP_AT = 0.15,
   VISIT_AT = 0.7,
-  ASK_AT = 1.2,
   REPLY_AT = 2,
   DROP_AT = 3.9,
   ENDING_AT = 4.6,
@@ -67,7 +66,6 @@ export class Finale {
   /** 끝 화면이 뜬 때(초, 아직이면 -1) */
   private shownAt = -1;
   private isFinished = false;
-  private isAsked = false;
   private isReplied = false;
   private isDropped = false;
   /** 뒤늦게 따라온 말풍선 */
@@ -95,7 +93,6 @@ export class Finale {
     this.time = 0;
     this.shownAt = -1;
     this.isFinished = false;
-    this.isAsked = false;
     this.isReplied = false;
     this.isDropped = false;
     this.isDown = false;
@@ -162,30 +159,16 @@ export class Finale {
       arrived = smooth(flown);
     visitor.x = descent.x + 6.5 - arrived * 6.1;
     visitor.y = 5.4 - arrived * 2.2;
-    const above = visitor.y + 0.75,
-      askAt = stage.project(visitor.x, above);
-    if (since > ASK_AT && !this.isAsked) {
-      this.isAsked = true;
-      // 3D 글씨는 넓은 화면에서 작다 — 묻는 말도 화면 글씨로 같이 띄운다
-      hud.talk(
-        "ask",
-        say({ ko: "잠깐 통화 돼요?", en: "Got a minute?", ja: "ちょっと電話いい？" }),
-        askAt.x,
-        askAt.y,
-      );
-    }
     if (since > REPLY_AT && !this.isReplied) {
       this.isReplied = true;
       const headX = descent.x - 0.2,
         headY = LAND_Y + 1.55,
         at = stage.project(headX, headY, 1.15);
       hud.talk(
-        "reply",
         say({ ko: "비행기 모드예요", en: "I'm in airplane mode", ja: "機内モードです" }),
         at.x,
         at.y,
       );
-      hud.wilt();
       sounds.play("boing", 1.2);
     }
     // 대답을 들은 말풍선은 풀이 죽어 천천히 가라앉는다
