@@ -9,6 +9,7 @@ import StoreView from "@/components/store/StoreView";
 import TakeDetails from "@/components/store/TakeDetails";
 import TakeMid from "@/components/store/TakeMid";
 import Thumbs from "@/components/store/Thumbs";
+import { pageAddress } from "@/lib/page-address";
 
 export async function generateMetadata({
   params,
@@ -17,7 +18,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "store" });
-  return { title: `${t("take")} — ${t("productName")}` };
+  return {
+    title: `${t("take")} — ${t("productName")}`,
+    alternates: pageAddress(locale, "/take-01"),
+  };
 }
 
 /**

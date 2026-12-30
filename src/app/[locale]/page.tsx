@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { useTranslations } from "next-intl";
 
 import HomeMid from "@/components/store/HomeMid";
@@ -5,6 +6,16 @@ import Intro from "@/components/store/Intro";
 import Reel from "@/components/store/Reel";
 import { homePhotos } from "@/components/store/scenes";
 import StoreView from "@/components/store/StoreView";
+import { pageAddress } from "@/lib/page-address";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  return { alternates: pageAddress(locale, "/") };
+}
 
 /**
  * 홈 — 왼쪽에 'take 01'·가격·buy, 오른쪽에 사진이 아래에서 밀고 올라오며 돈다. 처음 열면 인트로가 한 번 덮는다.

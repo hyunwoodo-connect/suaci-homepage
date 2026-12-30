@@ -3,8 +3,7 @@ import { routing } from "@/i18n/routing";
 import { SITE } from "@/constants/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  // 스토어 화면 — refresh(/refresh)는 공개된 게임이 생기면 넣는다
-  const routes = ["", "/take-01", "/story"];
+  const routes = ["", "/take-01", "/story", "/refresh"];
 
   return routes.flatMap((route) =>
     routing.locales.map((locale) => ({

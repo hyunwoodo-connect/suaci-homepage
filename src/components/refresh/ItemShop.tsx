@@ -63,6 +63,9 @@ export default function ItemShop() {
 
 /* ─── 하위 컴포넌트 ─────────────────────────── */
 
+/** 이 안에 또 누른 것은 확인으로 치지 않는다(ms) */
+const DOUBLE_TAP_MS = 400;
+
 interface ShopItemProps {
   row: LockedItem;
   me: MeRefresh | null;
@@ -79,6 +82,9 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
   const picture = usePrizePicture({ kind: "item", item: row.item });
   const [isBuying, setIsBuying] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
+  /** 받기를 한 번 누른 때 — 포인트는 되돌릴 수 없어 한 번 더 눌러야 나간다 */
+  const [askedAt, setAskedAt] = useState<number | null>(null);
+  const isAsking = askedAt !== null;
   const labels = closetLabels(locale);
   const name = labels.options[row.item] ?? row.item;
   const rarity = rarityOf(row.item);
@@ -88,6 +94,12 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
   const shortText = short.toLocaleString("en-US");
   const ratio = me && price > 0 ? me.points.balance / price : 0;
   const saved = Math.min(1, ratio) * 100;
+
+  function press(now: number) {
+    if (askedAt === null) setAskedAt(now);
+    // 두 번 톡 친 손이 묻는 것을 못 보고 지나가지 않게
+    else if (now - askedAt > DOUBLE_TAP_MS) void buy();
+  }
 
   async function buy() {
     setIsBuying(true);
@@ -99,6 +111,7 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
     } catch {
       setHasFailed(true);
       setIsBuying(false);
+      setAskedAt(null);
       // 포인트가 모자라거나 이미 가진 옷일 수 있다 — 지금 값을 다시 받아 화면을 맞춘다
       void reloadRefresh();
     }
@@ -141,15 +154,32 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
         )}
       </figcaption>
       {me && !isOwned && short <= 0 ? (
-        <button
-          type="button"
-          data-size="sm"
-          className="play-btn w-full"
-          disabled={isBuying}
-          onClick={() => void buy()}
-        >
-          {t("buy")}
-        </button>
+        <span className="flex gap-[8px]">
+          <button
+            type="button"
+            data-size="sm"
+            data-tone={isAsking ? "sun" : undefined}
+            className="play-btn num min-w-0 flex-1"
+            aria-label={isAsking ? t("confirm", { item: name, price: priceText }) : undefined}
+            disabled={isBuying}
+            onClick={(e) => press(e.timeStamp)}
+          >
+            {isAsking ? `-${priceText}P OK` : t("buy")}
+          </button>
+          {isAsking ? (
+            <button
+              type="button"
+              data-size="sm"
+              data-tone="white"
+              className="play-btn shrink-0"
+              aria-label={t("cancel")}
+              disabled={isBuying}
+              onClick={() => setAskedAt(null)}
+            >
+              ✕
+            </button>
+          ) : null}
+        </span>
       ) : null}
       {me && !isOwned && short > 0 ? (
         <span className="num flex flex-col gap-[4px] text-[12px] leading-[1.2] font-semibold text-grey">

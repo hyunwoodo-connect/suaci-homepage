@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -129,7 +129,7 @@ describe("RefreshMine", () => {
     fireEvent.change(input, { target: { value: "라임" } });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "OK" })));
     expect([invalid, refreshApi.setNickname.mock.calls, !!screen.getByText("라임")]).toEqual([
-      "한글·영문·숫자 2~10자만 가능해요.",
+      "한글·일본어·영문·숫자 2~10자만 가능해요.",
       [["라임"]],
       true,
     ]);
@@ -218,6 +218,15 @@ describe("Rankings", () => {
   });
 });
 
+/** 받기 → 확인. 두 번 톡 친 것으로 치지 않을 만큼 뒤에 누른다 */
+async function buyFirst() {
+  fireEvent.click(screen.getByRole("button", { name: "GET" }));
+  const ok = screen.getByText(/OK$/);
+  const later = createEvent.click(ok);
+  Object.defineProperty(later, "timeStamp", { value: Date.now() + 1000 });
+  await act(async () => fireEvent(ok, later));
+}
+
 describe("ItemShop", () => {
   it("값이 붙은 잠긴 옷만. 손님에게는 값만 보이고 받기는 없다", async () => {
     await mount(<ItemShop />);
@@ -246,7 +255,7 @@ describe("ItemShop", () => {
       owned: ["glass_heart"],
     });
     await mount(<ItemShop />);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "GET" })));
+    await buyFirst();
     expect([
       refreshApi.buy.mock.calls,
       [...readOwnedItems()],
@@ -256,11 +265,21 @@ describe("ItemShop", () => {
     ]).toEqual([[["glass_heart"]], [], null, true, "NEW! 하트 선글라스"]);
   });
 
+  it("받기를 한 번만 누르거나 두 번 톡 치면 → 묻기만 하고 사지 않는다, ✕ 는 되돌린다", async () => {
+    logIn();
+    await mount(<ItemShop />);
+    fireEvent.click(screen.getByRole("button", { name: "GET" }));
+    fireEvent.click(screen.getByText(/OK$/));
+    expect(refreshApi.buy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    expect(screen.getByRole("button", { name: "GET" })).toBeTruthy();
+  });
+
   it("받지 못하면 → 그 옷 아래에 알리고 다시 누를 수 있다", async () => {
     logIn();
     refreshApi.buy.mockRejectedValue(new Error("offline"));
     await mount(<ItemShop />);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "GET" })));
+    await buyFirst();
     expect(screen.getByRole("alert").textContent).toBe("구매 실패. 다시 시도해 주세요.");
     expect(screen.getByRole("button", { name: "GET" })).toHaveProperty("disabled", false);
   });

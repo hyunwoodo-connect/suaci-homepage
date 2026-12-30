@@ -742,8 +742,8 @@
       "points": "내 포인트",
       "nameLabel": "PLAYER NAME",
       "rename": "바꾸기",
-      "nameHint": "한글·영문·숫자 2~10자",
-      "nameInvalid": "한글·영문·숫자 2~10자만 가능해요.",
+      "nameHint": "한글·일본어·영문·숫자 2~10자",
+      "nameInvalid": "한글·일본어·영문·숫자 2~10자만 가능해요.",
       "nameNotAllowed": "사용할 수 없는 이름이에요.",
       "nameFailed": "변경 실패. 다시 시도해 주세요.",
       "save": "OK",
@@ -777,7 +777,9 @@
       "bought": "NEW! {item}",
       "failed": "구매 실패. 다시 시도해 주세요.",
       "count": "{owned} / {total}",
-      "owned": "OWNED"
+      "owned": "OWNED",
+      "confirm": "{item} — {price}P 사용 확인",
+      "cancel": "취소"
     },
     "progress": "CLEAR {done} / {total}",
     "done": "CLEARED",

@@ -742,8 +742,8 @@
       "points": "my points",
       "nameLabel": "PLAYER NAME",
       "rename": "change",
-      "nameHint": "2–10 letters or numbers",
-      "nameInvalid": "2–10 letters or numbers only.",
+      "nameHint": "2–10 Korean, Japanese, English letters or numbers",
+      "nameInvalid": "2–10 Korean, Japanese, English letters or numbers only.",
       "nameNotAllowed": "that name can't be used.",
       "nameFailed": "change failed. try again.",
       "save": "OK",
@@ -777,7 +777,9 @@
       "bought": "NEW! {item}",
       "failed": "purchase failed. try again.",
       "count": "{owned} / {total}",
-      "owned": "OWNED"
+      "owned": "OWNED",
+      "confirm": "Confirm {item} for {price}P",
+      "cancel": "Cancel"
     },
     "progress": "CLEAR {done} / {total}",
     "done": "CLEARED",

@@ -13,6 +13,7 @@ import StoreView from "@/components/store/StoreView";
 import { eventsApi } from "@/lib/api";
 import { refreshApi } from "@/lib/api/refresh";
 import type { EventSummary, LuckyBoard } from "@/types";
+import { pageAddress } from "@/lib/page-address";
 
 export const revalidate = 60;
 
@@ -23,7 +24,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale });
-  return { title: `${t("refresh.title")} — suaci`, description: t("store.refresh.body") };
+  return {
+    title: `${t("refresh.title")} — suaci`,
+    description: t("store.refresh.body"),
+    alternates: pageAddress(locale, "/refresh"),
+  };
 }
 
 /**

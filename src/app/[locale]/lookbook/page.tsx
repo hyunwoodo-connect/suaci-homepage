@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 import LookbookGrid from "@/components/store/LookbookGrid";
 import { lookbookTakes } from "@/components/store/scenes";
 import StoreView from "@/components/store/StoreView";
+import { pageAddress } from "@/lib/page-address";
 
 export async function generateMetadata({
   params,
@@ -14,7 +15,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "store.lookbook" });
-  return { title: `${t("title")} — suaci`, description: t("body") };
+  return {
+    title: `${t("title")} — suaci`,
+    description: t("body"),
+    alternates: pageAddress(locale, "/lookbook"),
+  };
 }
 
 /**

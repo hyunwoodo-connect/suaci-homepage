@@ -742,8 +742,8 @@
       "points": "マイポイント",
       "nameLabel": "PLAYER NAME",
       "rename": "変更",
-      "nameHint": "ハングル・英数字2〜10文字",
-      "nameInvalid": "ハングル・英数字2〜10文字のみ使えます。",
+      "nameHint": "日本語・ハングル・英数字2〜10文字",
+      "nameInvalid": "日本語・ハングル・英数字2〜10文字のみ使えます。",
       "nameNotAllowed": "使えない名前です。",
       "nameFailed": "変更に失敗しました。もう一度お試しください。",
       "save": "OK",
@@ -777,7 +777,9 @@
       "bought": "NEW! {item}",
       "failed": "購入に失敗しました。もう一度お試しください。",
       "count": "{owned} / {total}",
-      "owned": "OWNED"
+      "owned": "OWNED",
+      "confirm": "{item} — {price}P 使用を確認",
+      "cancel": "キャンセル"
     },
     "progress": "CLEAR {done} / {total}",
     "done": "CLEARED",

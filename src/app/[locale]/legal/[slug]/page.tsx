@@ -8,6 +8,7 @@ import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { legalApi } from "@/lib/api";
 import { LEGAL_SLUGS, type LegalSlug } from "@/types";
+import { pageAddress } from "@/lib/page-address";
 
 interface LegalPageProps {
   params: Promise<{ locale: string; slug: string }>;
@@ -24,7 +25,10 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: LegalPageProps): Promise<Metadata> {
   const { locale, slug } = await params;
   const t = await getTranslations({ locale, namespace: "legal" });
-  return { title: `${t(slug as LegalSlug)} — suaci` };
+  return {
+    title: `${t(slug as LegalSlug)} — suaci`,
+    alternates: pageAddress(locale, `/legal/${slug}`),
+  };
 }
 
 /** 시행 중인 판 + (있으면) 시행 예고 + 개정 이력. 문서는 한국어로만 있어 다른 언어에서는 안내 한 줄을 붙인다. */

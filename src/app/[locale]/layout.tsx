@@ -28,7 +28,6 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "site" });
-  const canonicalPath = locale === routing.defaultLocale ? "" : `/${locale}`;
 
   return {
     title: t("title"),
@@ -46,12 +45,6 @@ export async function generateMetadata({
       card: "summary_large_image",
       title: t("title"),
       description: t("description"),
-    },
-    alternates: {
-      canonical: canonicalPath || "/",
-      languages: Object.fromEntries(
-        routing.locales.map((l) => [l, l === routing.defaultLocale ? "/" : `/${l}`]),
-      ),
     },
   };
 }
