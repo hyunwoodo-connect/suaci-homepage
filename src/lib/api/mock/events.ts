@@ -248,6 +248,21 @@ const MOCK_EVENTS: MockEvent[] = [
     },
   },
   {
+    eventId: "nolift01",
+    slug: "no-lift",
+    activityId: "no-lift",
+    card: {
+      title: "엘리베이터 고장",
+      summary: "엘리베이터가 고장 났어요. 60층까지 튀어 올라가요.",
+      order: 26,
+    },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "이불을 밟고 튀어 올라요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
     eventId: "laundry01",
     slug: "laundry",
     activityId: "laundry",

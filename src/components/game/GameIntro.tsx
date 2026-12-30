@@ -92,7 +92,7 @@ export default function GameIntro({
           height={80}
           className="game-duo h-[44px] w-auto"
         />
-        <span className="num">× {goal.count}</span>
+        <span className="num whitespace-nowrap">× {goal.count}</span>
         {boxes > 0 || points > 0 ? (
           <svg
             width="24"
@@ -121,7 +121,7 @@ export default function GameIntro({
               alt=""
               className="game-duo h-[44px] w-auto"
             />
-            <span className="num">× {boxes}</span>
+            <span className="num whitespace-nowrap">× {boxes}</span>
           </>
         ) : null}
       </p>

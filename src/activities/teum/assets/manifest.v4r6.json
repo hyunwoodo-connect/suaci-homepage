@@ -1,5 +1,5 @@
 {
-  "version": "v4r5",
+  "version": "v4r6",
   "assets": {
     "snd_bgm": {
       "file": "audio/bgm/bgm.mp3",
@@ -1726,6 +1726,11 @@
       "file": "avatar/thumbs/pet-sheep.webp",
       "category": "avatar/thumbs",
       "bytes": 4102
+    },
+    "print_window": {
+      "file": "avatar/prints/window.webp",
+      "category": "avatar/prints",
+      "bytes": 17776
     }
   }
 }

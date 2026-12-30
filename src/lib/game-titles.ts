@@ -22,6 +22,7 @@ const GAME_TITLES: Readonly<Record<string, Readonly<Record<Exclude<Locale, "ko">
   "robo-vac": { en: "The Robot's Got It", ja: "掃除はこの子が" },
   unbox: { en: "Package's Here", ja: "荷物が届いた" },
   "star-line": { en: "Stargazing?", ja: "星、見に行く？" },
+  "no-lift": { en: "Elevator's Out", ja: "エレベーター故障中" },
   laundry: { en: "Laundry's Done!", ja: "洗濯おわり" },
   ramyeon: { en: "Water's Boiling", ja: "ラーメン作るよ" },
   "sock-pairs": { en: "Where's My Sock?", ja: "片方のくつ下どこ？" },
