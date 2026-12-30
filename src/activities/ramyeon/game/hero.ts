@@ -57,6 +57,8 @@ const GRIP = { inward: 0.25, roll: -0.6 } as const;
 /** 든 그릇: 입 쪽 테두리가 입보다 이만큼 아래(음수면 위 — 윗입술을 덮는다) · 입보다 이만큼 앞에 온다. 그릇 가운데는 입에서 이만큼 앞보다 안으로 오지 않는다(얼굴을 뚫지 않는다).
  * 그릇의 높이와 테두리의 반지름(m) */
 const SIP = { under: -0.03, gap: 0.012, front: 0.13, tall: 0.077, wide: 0.11 } as const;
+/** 그릇을 드는 동안 손을 옆으로 더 벌리는 거리(m) — 엄지 끝이 그릇 벽을 뚫고 국물 위로 솟지 않는다 */
+const THUMB = 0.037;
 /** 마실 때 그릇을 기울이는 각(rad)과, 기울인 만큼 그릇 가운데가 앞으로 나와도 되는 거리(m) — 입 쪽 테두리가 제자리에 있다 */
 const SIP_TIP = { turn: 0.56, front: 0.02 } as const;
 /** 마시려고 몸과 고개를 그릇으로 내미는 각(얕게 — 깊으면 앞머리가 눈을 덮는다), 기울일수록 고개가 젖혀지는 각, "크아" 하며 몸과 고개를 젖히는 각(rad) */
@@ -275,7 +277,7 @@ export class Hero {
       big = 1 + (BOWL_HELD - 1) * hold,
       tall = SIP.tall * big,
       wide = SIP.wide * big,
-      cupX = CUP.x + SIP.wide * (big - 1),
+      cupX = CUP.x + (SIP.wide * (BOWL_HELD - 1) + THUMB) * hold,
       // 기울인 그릇을 따라 돈 자리(그릇 바닥의 가운데에서): 손목 · 입 쪽 테두리
       gripY = CUP.y * cos + CUP.back * sin,
       gripZ = CUP.y * sin - CUP.back * cos,

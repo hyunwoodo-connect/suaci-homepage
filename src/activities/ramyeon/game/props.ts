@@ -194,7 +194,8 @@ export class Table {
 
   /** 면이 그릇에서 입(mouth, 세계)으로 올라온다. left: 아직 안 빨려 든 몫(1 = 그릇까지 닿는다, 0 = 다 먹었다) */
   slurp(mouth: THREE.Vector3, left: number) {
-    this.strands.visible = left > 0.03;
+    // 거의 다 빨려 든 조각은 감춘다(짧은 토막이 턱 앞에 떠 보인다)
+    this.strands.visible = left > 0.3;
     if (!this.strands.visible) return;
     this.bowls[1].getWorldPosition(this.bowlAt);
     this.bowlAt.y += 0.07;

@@ -2,9 +2,10 @@ import * as THREE from "three";
 
 import type { GameHost, RunningGame } from "@/activities/game";
 import { recordLine, recordText } from "@/lib/game-labels";
+import type { Actor } from "@/lib/game-kit/actor";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
-import { isOnTop } from "@/lib/game-kit/input";
+import { isForButton, isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
@@ -88,6 +89,7 @@ export class Game implements RunningGame {
   private readonly sounds = new Sounds(SOUNDS);
   private readonly sizer: ResizeObserver;
   private hero: Hero | null = null;
+  private cast: Actor | null = null;
   private round: Round = newRound();
   private raf = 0;
   private last = 0;
@@ -129,6 +131,7 @@ export class Game implements RunningGame {
     window.addEventListener("pointercancel", this.onUp);
     window.addEventListener("keydown", this.onKey);
     window.addEventListener("keyup", this.onKey);
+    window.addEventListener("blur", this.onBlur);
     this.sizer = new ResizeObserver(() => this.stage.resize());
     this.sizer.observe(canvas);
     // 개발 빌드에서만: 자동으로 해 보는 도구가 판과 지금의 띠를 읽는다(상태를 억지로 만들 때는 판을 직접 고친다)
@@ -156,6 +159,7 @@ export class Game implements RunningGame {
         isStopped: () => this.stopped,
       });
       if (!actor) return;
+      this.cast = actor;
       this.hero = new Hero(actor);
       this.stage.scene.add(actor.root);
       this.restart();
@@ -194,11 +198,13 @@ export class Game implements RunningGame {
     window.removeEventListener("pointercancel", this.onUp);
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("keyup", this.onKey);
+    window.removeEventListener("blur", this.onBlur);
     this.hud.frame.dispose();
     this.sounds.dispose();
     this.pot.dispose();
     this.dial.dispose();
     this.table.dispose();
+    this.cast?.dispose();
     this.stage.dispose();
   }
 
@@ -263,9 +269,27 @@ export class Game implements RunningGame {
   };
 
   private readonly onKey = (e: KeyboardEvent) => {
-    if (e.code !== "Space" || e.repeat) return;
+    if (e.code !== "Space") return;
+    if (e.type === "keyup") {
+      this.tappedAt = performance.now();
+      if (this.finger === null) this.press(false);
+      return;
+    }
+    // 시작 화면이나 상자가 덮고 있거나 단추를 누르는 중이면 게임의 것이 아니다
+    if (!isOnTop(this.canvas) || isForButton(e)) return;
     e.preventDefault();
-    this.press(e.type === "keydown");
+    if (e.repeat) return;
+    const now = performance.now(),
+      gap = now - this.tappedAt;
+    this.tappedAt = now;
+    if (this.round.phase === "done") return this.hurry(gap);
+    this.press(true);
+  };
+
+  // 누른 채 창을 떠나면 뗀 소식이 오지 않는다 — 불이 센 채로 남지 않게 뗀 것으로 친다
+  private readonly onBlur = () => {
+    this.finger = null;
+    this.press(false);
   };
 
   private press(isDown: boolean) {
@@ -282,7 +306,8 @@ export class Game implements RunningGame {
 
   private readonly tick = (now: number) => {
     this.raf = requestAnimationFrame(this.tick);
-    const elapsed = (now - this.last) / 1000;
+    const since = (now - this.last) / 1000,
+      elapsed = Math.max(0, since);
     this.last = now;
     let left = Math.min(0.25, elapsed);
     while (left > 0) {
