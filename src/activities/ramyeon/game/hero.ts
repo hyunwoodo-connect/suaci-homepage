@@ -7,7 +7,7 @@ import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-import { BOWL_NEAR, SEAT_BACK, SUPPER_PULL } from "./props";
+import { BOWL_HELD, BOWL_NEAR, SEAT_BACK, SUPPER_PULL } from "./props";
 import { SUPPER } from "./stage";
 
 // 냄비 앞의 사람: 손에 쥔 것이 없다 — 몸으로 답한다.
@@ -54,16 +54,16 @@ const SIGH = 0.012;
 const CUP = { x: 0.135, y: 0.04, back: 0.035 } as const;
 /** 그릇을 감싼 손: 손끝이 앞에서 안쪽(그릇 쪽)으로 모이는 정도, 손바닥이 그릇을 보게 손목을 돌리는 각(rad) */
 const GRIP = { inward: 0.25, roll: -0.6 } as const;
-/** 든 그릇: 입 쪽 테두리가 입보다 이만큼 아래 · 입보다 이만큼 앞에 온다. 그릇 가운데는 입에서 이만큼 앞보다 안으로 오지 않는다(얼굴을 뚫지 않는다).
+/** 든 그릇: 입 쪽 테두리가 입보다 이만큼 아래(음수면 위 — 윗입술을 덮는다) · 입보다 이만큼 앞에 온다. 그릇 가운데는 입에서 이만큼 앞보다 안으로 오지 않는다(얼굴을 뚫지 않는다).
  * 그릇의 높이와 테두리의 반지름(m) */
-const SIP = { under: 0.02, gap: 0.015, front: 0.125, tall: 0.077, wide: 0.11 } as const;
+const SIP = { under: -0.03, gap: 0.012, front: 0.13, tall: 0.077, wide: 0.11 } as const;
 /** 마실 때 그릇을 기울이는 각(rad)과, 기울인 만큼 그릇 가운데가 앞으로 나와도 되는 거리(m) — 입 쪽 테두리가 제자리에 있다 */
 const SIP_TIP = { turn: 0.56, front: 0.02 } as const;
 /** 마시려고 몸과 고개를 그릇으로 내미는 각(얕게 — 깊으면 앞머리가 눈을 덮는다), 기울일수록 고개가 젖혀지는 각, "크아" 하며 몸과 고개를 젖히는 각(rad) */
 const SIP_BOW = { hips: 0.16, head: 0.06, back: 0.14 } as const,
   AAH = { hips: 0.04, head: 0.05 } as const;
-/** 그릇을 든 손목이 어깨 관절보다 이만큼 위까지만 오른다(m) — 손이 턱 높이에서 멈춘다 */
-const WRIST_TOP = 0.025;
+/** 그릇을 든 손목이 어깨 관절보다 이만큼 위까지만 오른다(m) — 손이 입 높이에서 멈춘다 */
+const WRIST_TOP = 0.05;
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 /** 움직임 줄이기가 켜져 있으면 0: 폴짝·동동·까딱·흔들거림을 멈춘다(누름/뗌 자세와 불은 그대로 바뀐다) */
 const LIVELY = REDUCED_MOTION ? 0 : 1;
@@ -263,7 +263,7 @@ export class Hero {
 
   // 먹는다: 두 손은 상 위에서 그릇 양옆을 감싸고 있다(얼굴만 그릇으로 오르내린다). 국물을 마실 때는 그대로 그릇을 턱 높이까지 들어
   // 입 쪽 테두리를 입에 대고 기울인다 — 손목은 어깨보다 낮게 둔다. 그릇은 늘 두 손목 사이에 있다(손을 떠나 혼자 움직이지 않는다)
-  private eat({ lift, tip }: HeroFrame) {
+  private eat({ hold, lift, tip }: HeroFrame) {
     const rig = this.actor.rig;
     if (!rig) return;
     const { lerp } = THREE.MathUtils,
@@ -271,11 +271,16 @@ export class Hero {
       turn = -tip * SIP_TIP.turn,
       sin = Math.sin(turn),
       cos = Math.cos(turn),
+      // 든 그릇은 커진다 — 손과 테두리의 자리도 그만큼 벌어진다
+      big = 1 + (BOWL_HELD - 1) * hold,
+      tall = SIP.tall * big,
+      wide = SIP.wide * big,
+      cupX = CUP.x + SIP.wide * (big - 1),
       // 기울인 그릇을 따라 돈 자리(그릇 바닥의 가운데에서): 손목 · 입 쪽 테두리
       gripY = CUP.y * cos + CUP.back * sin,
       gripZ = CUP.y * sin - CUP.back * cos,
-      rimY = SIP.tall * cos + SIP.wide * sin,
-      rimZ = SIP.tall * sin - SIP.wide * cos,
+      rimY = tall * cos + wide * sin,
+      rimZ = tall * sin - wide * cos,
       lowY = SUPPER.y + CUP.y,
       lowZ = bowlZ - CUP.back;
     shoulderAt(rig, "left", this.aim);
@@ -287,9 +292,9 @@ export class Hero {
       highZ = lipZ - rimZ + gripZ,
       y = lerp(lowY, highY, lift),
       z = lerp(lowZ, highZ, lift);
-    this.goal.set(CUP.x, y, z);
+    this.goal.set(cupX, y, z);
     reachHand(rig, "left", this.goal);
-    this.goal.set(-CUP.x, y, z);
+    this.goal.set(-cupX, y, z);
     reachHand(rig, "right", this.goal);
     this.cup("left", turn);
     this.cup("right", turn);

@@ -51,15 +51,15 @@ describe("Hud 나가기 단추", () => {
     hud.dispose();
   });
 
-  it("꾸미기 씬 동안 → 숨고(그 자리에 씬의 단추가 있다), 닫으면 → 돌아온다", () => {
+  it("꾸미기 씬 동안 → 그대로 보이고 씬 위로 올라온다(꾸미다가도 나갈 수 있다), 닫으면 → 돌아온다", () => {
     const parent = document.createElement("div");
     const hud = new Hud(parent);
     hud.showLeave(() => {});
     const button = parent.querySelector<HTMLButtonElement>('button[aria-label="나가기"]')!;
     hud.setStudio(true);
-    const hidden = button.style.display;
+    const during = [button.style.display, button.style.zIndex];
     hud.setStudio(false);
-    expect([hidden, button.style.display]).toEqual(["none", ""]);
+    expect([during, button.style.zIndex]).toEqual([["", "4"], ""]);
     hud.dispose();
   });
 

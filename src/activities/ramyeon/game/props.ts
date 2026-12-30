@@ -11,6 +11,8 @@ import { DIAL, PACK, PHONE, POT, SUPPER } from "./stage";
 const DOWN = new THREE.Vector3(0, -1, 0);
 /** 그릇의 크기(1 = 반지름 13cm) — 세 그릇이 좁은 화면에 나란히 들어온다 */
 const BOWL = 0.85;
+/** 들고 마시는 그릇은 이만큼 커진다 — 입과 턱을 가려야 마시는 것으로 읽힌다 */
+export const BOWL_HELD = 1.28;
 /** 저녁상: 먹을 때 상을 앞으로 당기는 거리, 상 가운데에서 앉는 자리까지(m) */
 export const SUPPER_PULL = 0.45;
 /** 상 가운데에서 앉는 자리까지(m) */
@@ -22,6 +24,8 @@ const BOWL_GAP = 0.27,
   BOWL_FAR = 0.14;
 /** 후루룩 올라오는 면 가닥의 수 */
 const STRANDS = 5;
+/** 면이 나오는 입술 사이: 입의 자리에서 위로 · 얼굴 쪽으로(m) */
+const LIPS = { up: 0.034, back: 0.012 } as const;
 /** 저녁상의 김: 작고 옅은 둥근 뭉치 몇 개가 그릇 바로 위에서 조금만 오르다 사라진다(얼굴과 가슴 앞을 지나지 않는다).
  * 뭉치의 수 · 반지름 · 오르는 높이 · 뭉치 사이(m) · 가장 짙을 때의 불투명도 */
 const PUFF = { count: 3, size: 0.017, rise: 0.07, apart: 0.055, most: 0.34 } as const;
@@ -82,6 +86,7 @@ export class Table {
   private carried = 0;
   private readonly bowlAt = new THREE.Vector3();
   private readonly way = new THREE.Vector3();
+  private readonly lips = new THREE.Vector3();
   private readonly screen: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private flying: THREE.Mesh | null = null;
   private flight = 1;
@@ -193,10 +198,14 @@ export class Table {
     if (!this.strands.visible) return;
     this.bowls[1].getWorldPosition(this.bowlAt);
     this.bowlAt.y += 0.07;
-    this.way.copy(this.bowlAt).sub(mouth);
+    // 입술 사이에서 시작한다(입보다 아래에서 시작하면 턱 앞에 떠 보인다)
+    this.lips.copy(mouth);
+    this.lips.y += LIPS.up;
+    this.lips.z -= LIPS.back;
+    this.way.copy(this.bowlAt).sub(this.lips);
     const long = this.way.length() * left;
     this.way.normalize();
-    this.strands.position.copy(mouth);
+    this.strands.position.copy(this.lips);
     this.strands.quaternion.setFromUnitVectors(DOWN, this.way);
     // 가닥들이 후루룩 떨린다
     const quiverPhase = this.time * 26,
@@ -224,6 +233,10 @@ export class Table {
       newest = this.bowls[this.shown - 1];
     this.bowls.forEach((bowl) => bowl.scale.setScalar(BOWL));
     if (newest) newest.scale.setScalar(popped);
+    if (this.carried > 0) {
+      const held = BOWL * (1 + (BOWL_HELD - 1) * this.carried);
+      this.bowls[1].scale.setScalar(held);
+    }
     const left = this.ring - dt;
     this.ring = Math.max(0, left);
     const isRinging = this.ring > 0,

@@ -53,7 +53,8 @@ const WHEEL_ZOOM = 0.0015;
 const FULL_TURN = Math.PI * 2,
   QUARTER_TURN = Math.PI / 2;
 /** 완성 사진의 너비(px) */
-const PHOTO_W = 900;
+// 카드에 걸리는 크기의 세 배쯤 — 더 크게 찍으면 줄여 보일 때 머리카락과 눈썹이 톱니처럼 깨진다
+const PHOTO_W = 600;
 
 interface Finger {
   x: number;
@@ -260,10 +261,12 @@ export class Stage {
       paper = sheet(PHOTO_W, height),
       view = presetViews(this.face, aspect).full,
       now = performance.now();
+    paper.ctx.imageSmoothingQuality = "high";
     this.painter.draw(paper.ctx, PHOTO_W, height, view, this.style, isBare, now);
     if (isBare) return paper.canvas;
     // 사진발: 민낯과 달라진 만큼을 더 또렷하게 찍는다(작은 사진에서도 화장이 보이게)
     const bare = sheet(PHOTO_W, height);
+    bare.ctx.imageSmoothingQuality = "high";
     this.painter.draw(bare.ctx, PHOTO_W, height, view, this.style, true, now);
     const made = paper.ctx.getImageData(0, 0, PHOTO_W, height),
       plain = bare.ctx.getImageData(0, 0, PHOTO_W, height),
@@ -284,18 +287,17 @@ export class Stage {
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 사진에서 눈썹과 눈 자리가 어디인가(픽셀마다 알파)
+  // 사진에서 눈 자리가 어디인가(픽셀마다 알파). 눈썹은 넣지 않는다 — 더 벌리면 검은 펜 선이 된다
   private eyeArea(view: View, height: number): Uint8ClampedArray {
     const mask = sheet(PHOTO_W, height),
       { zones } = this.art;
-    for (const zone of [zones.brow, zones.eye]) {
-      const scale = zone.width / LAYER_W,
-        x = view.x * scale,
-        y = view.y * scale,
-        w = view.w * scale,
-        h = view.h * scale;
-      mask.ctx.drawImage(zone, x, y, w, h, 0, 0, PHOTO_W, height);
-    }
+    const zone = zones.eye,
+      scale = zone.width / LAYER_W,
+      x = view.x * scale,
+      y = view.y * scale,
+      w = view.w * scale,
+      h = view.h * scale;
+    mask.ctx.drawImage(zone, x, y, w, h, 0, 0, PHOTO_W, height);
     const { data } = mask.ctx.getImageData(0, 0, PHOTO_W, height);
     mask.canvas.width = 0;
     return data;

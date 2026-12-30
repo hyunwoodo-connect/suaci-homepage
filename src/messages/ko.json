@@ -734,7 +734,6 @@
       "failed": "아바타를 불러오지 못했어요."
     },
     "from": "{date}부터",
-    "games": "게임",
     "gamesNote": "게임마다 하루 첫 판에 포인트와 랜덤박스를 받아요.",
     "rewardTaken": "오늘 받음",
     "myBest": "내 기록 {value}",
@@ -764,7 +763,8 @@
       "chaseSeconds": "{name}님까지 {gap}초",
       "chaseScore": "{name}님까지 {gap}점",
       "mineNone": "이번 주 내 기록은 아직 없어요.",
-      "guest": "로그인하고 깨면 랭킹에 올라요."
+      "guest": "로그인하고 깨면 랭킹에 올라요.",
+      "me": "나"
     },
     "shop": {
       "title": "포인트로 받는 옷",
@@ -772,7 +772,17 @@
       "buy": "받기",
       "short": "{more}포인트 더 모으면 받아요",
       "bought": "{item} 받았어요. 꾸미기에서 입어 보세요.",
-      "failed": "받지 못했어요. 잠시 뒤에 다시 해 주세요."
+      "failed": "받지 못했어요. 잠시 뒤에 다시 해 주세요.",
+      "count": "{total}벌 중 {owned}벌 모았어요",
+      "owned": "모았어요"
+    },
+    "progress": "{total}개 중 {done}개 깼어요",
+    "done": "깬 게임",
+    "today": {
+      "label": "오늘의 한 판",
+      "play": "한 판 하기",
+      "again": "한 판 더",
+      "taken": "오늘 보상은 받았어요. 기록은 또 깰 수 있어요."
     }
   }
 }

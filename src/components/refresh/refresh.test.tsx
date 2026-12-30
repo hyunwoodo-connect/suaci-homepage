@@ -95,7 +95,9 @@ describe("RefreshMine", () => {
   it("회원 → 가진 포인트와 랭킹에 보이는 이름", async () => {
     logIn();
     await mount(<RefreshMine />);
-    expect([!!screen.getByText("120"), !!screen.getByText("쉬는 사람 0412")]).toEqual([true, true]);
+    // 숫자는 보이는 것(오르는 중)과 읽어 주는 것(다 오른 값) 둘이다
+    const points = screen.getAllByText("120");
+    expect([points.length, !!screen.getByText("쉬는 사람 0412")]).toEqual([2, true]);
   });
 
   it("로그인한 직후 → 맡아 둔 것을 옮기고 알린다. 같은 탭에서 다시 묻지 않는다", async () => {
@@ -240,7 +242,7 @@ describe("ItemShop", () => {
     ]).toEqual([1, true]);
   });
 
-  it("받기 → 포인트가 줄고 옷이 계정에서 풀리며 목록에서 빠진다(이 기기에는 적지 않는다)", async () => {
+  it("받기 → 포인트가 줄고 옷이 계정에서 풀리며 받기 대신 도장이 찍힌다(이 기기에는 적지 않는다)", async () => {
     logIn();
     refreshApi.buy.mockResolvedValue({
       item: "glass_heart",
@@ -253,9 +255,16 @@ describe("ItemShop", () => {
     expect([
       refreshApi.buy.mock.calls,
       [...readOwnedItems()],
-      screen.getAllByRole("listitem").length,
+      screen.queryByRole("button", { name: "받기" }),
+      !!screen.getByText("2벌 중 1벌 모았어요"),
       screen.getByRole("status").textContent,
-    ]).toEqual([[["glass_heart"]], [], 1, "하트 선글라스 받았어요. 꾸미기에서 입어 보세요."]);
+    ]).toEqual([
+      [["glass_heart"]],
+      [],
+      null,
+      true,
+      "하트 선글라스 받았어요. 꾸미기에서 입어 보세요.",
+    ]);
   });
 
   it("받지 못하면 → 그 옷 아래에 알리고 다시 누를 수 있다", async () => {
