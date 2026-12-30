@@ -163,9 +163,10 @@ describe("GameShell", () => {
     refreshApi.startPlay.mockRejectedValue(new Error("offline"));
     await mount();
     await playThrough(7);
-    expect(screen.getByRole("status").textContent).toBe("연결 끊김 · 기록 저장 실패");
+    // 두 번 더 보내 본 뒤에 알린다
+    await screen.findByText("연결 끊김 · 기록 저장 실패", undefined, { timeout: 6000 });
     expect(readOwnedItems().size).toBe(0);
-  });
+  }, 10_000);
 
   it("로그인해 있으면 → 회원의 판으로 연다", async () => {
     token.value = "t";

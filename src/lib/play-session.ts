@@ -90,22 +90,23 @@ export function createPlaySession({
 async function withRetry<T>(send: () => Promise<T>): Promise<T> {
   for (const wait of RETRY_MS) {
     try {
-      return await within(send());
+      return await within(send);
     } catch (err) {
       if (err instanceof ApiClientError && err.status < 500) throw err;
       await new Promise((resolve) => setTimeout(resolve, wait));
     }
   }
-  return within(send());
+  return within(send);
 }
 
 // 답도 오류도 오지 않으면 끊긴 것으로 친다
-async function within<T>(job: Promise<T>): Promise<T> {
+async function within<T>(send: () => Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error("PLAY_NO_ANSWER")), GIVE_UP_MS);
   });
   try {
+    const job = send();
     return await Promise.race([job, late]);
   } finally {
     clearTimeout(timer);
