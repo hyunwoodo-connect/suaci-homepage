@@ -220,9 +220,12 @@ const STICKERS_PER_ROW = 4;
 function StickerBook({ done, doneCount, total, takenToday }: StickerBookProps) {
   const t = useTranslations("refresh");
   const percent = (doneCount / total) * 100;
-  const rows = Math.max(1, Math.ceil(done.length / STICKERS_PER_ROW));
+  const need = done.length / STICKERS_PER_ROW,
+    filled = Math.ceil(need),
+    rows = Math.max(1, filled);
   const left = total - doneCount;
-  const blanks = Math.min(left, rows * STICKERS_PER_ROW - done.length);
+  const vacant = rows * STICKERS_PER_ROW - done.length;
+  const blanks = Math.min(left, vacant);
   return (
     <div className="play-panel flex flex-col gap-[16px] px-[16px] pt-[18px] pb-[20px] md:px-[28px] md:py-[26px]">
       <h2 className="play-title num m-0 flex items-center gap-[10px] text-[26px] leading-[1.1] tracking-[-0.03em] md:text-[34px]">

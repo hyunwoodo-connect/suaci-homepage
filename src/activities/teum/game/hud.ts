@@ -6,7 +6,7 @@ import { REDUCED_MOTION } from "./core/motion";
 // 소리가 생기면(낼 소리가 있을 때만) 오른쪽 위에 작은 소리 끄기 단추가 붙는다.
 // 랜드마크의 말은 아래 안내 줄이 아니라 그 랜드마크 위의 말풍선에 뜬다(안내 줄은 놀이기구 안내만)
 
-/** 게임 위 글자의 글꼴(옷장도 같이 쓴다) */
+/** 게임 위 글자의 글꼴 */
 export const HUD_FONT =
   '-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
 
@@ -70,7 +70,7 @@ export class Hud {
       position: "fixed",
       left: "50%",
       transform: "translateX(-50%)",
-      // 왼쪽 아래 옷장 단추를 덮지 않게 양쪽을 비운다(긴 글은 두 줄로)
+      // 양쪽을 비운다(긴 글은 두 줄로)
       width: "max-content",
       maxWidth: "calc(100% - 164px)",
       boxSizing: "border-box",

@@ -22,7 +22,7 @@ export interface RigHandle {
   wear(key: string): void;
   /** 그 칸을 비운다 */
   strip(slot: PartSlot): void;
-  /** 몸과 끼운 부품을 담은 틀(꾸미기 씬이 이 틀만 보이게 한다) */
+  /** 몸과 끼운 부품을 담은 틀 */
   hold: THREE.Group;
 }
 

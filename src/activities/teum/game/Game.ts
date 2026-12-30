@@ -190,7 +190,7 @@ export class Game {
 
   /**
    * seed: 이번 판의 게임 난수 씨앗, map: 지을 지도(세계는 이 지도의 값만 보고 놓인다), festival: 고정할 축제 지역(개발 ?fest, 없으면 날짜로),
-   * locks: 아직 받지 못한 옷(지금 — 옷장이 그 칸을 잠근다)
+   * locks: 아직 받지 못한 옷(지금 — 처음 온 사람의 아무 차림에서 뺀다)
    */
   constructor(
     canvas: HTMLCanvasElement,
@@ -582,13 +582,10 @@ export class Game {
 
   // 장면의 모든 것을 한 번 그려 셰이더·도형·그림을 GPU 에 올린다: 멀리 있어 떼어 둔 것을 붙이고, 일이 있을 때만 나타나려고
   // 숨겨 둔 것(대포 방울·등대 불빛·회오리…)까지 보이게 해서, 화면 한 점에만 그린다(정점만 지나가면 올라간다. 화면에는 남지 않는다).
-  // 꾸미기 씬이 열려 있으면 카메라가 그 씬만 보므로 그동안은 세상까지 다 보게 한다
   private warmScene() {
     const { renderer, scene, camera } = this.stage;
-    const seen = camera.layers.mask,
-      whole = new THREE.Vector2();
+    const whole = new THREE.Vector2();
     renderer.getSize(whole);
-    camera.layers.enableAll();
     renderer.setScissor(0, 0, 1, 1);
     renderer.setScissorTest(true);
     const draw = () => renderer.render(scene, camera),
@@ -598,7 +595,6 @@ export class Game {
     } finally {
       renderer.setScissorTest(false);
       renderer.setScissor(0, 0, whole.x, whole.y);
-      camera.layers.mask = seen;
     }
   }
 

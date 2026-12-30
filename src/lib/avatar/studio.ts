@@ -108,9 +108,10 @@ export class Studio {
     // 단추 줄과 옷장 판 사이에 머리끝부터 발밑까지 담기는 거리
     const height = Math.max(1, innerHeight),
       foot = height - this.closet.sheetHeight,
-      room = Math.max(160, foot - HEAD_PX),
+      free = foot - HEAD_PX,
+      room = Math.max(160, free),
       perPx = (TOP - FLOOR) / room,
-      halfFov = THREE.MathUtils.degToRad(FOV / 2),
+      halfFov = THREE.MathUtils.degToRad(FOV) / 2,
       distance = (perPx * height) / 2 / Math.tan(halfFov);
     // 그 자리의 가운데가 화면 가운데에서 비켜난 만큼 카메라를 내린다
     const offset = height / 2 - (HEAD_PX + room / 2),
@@ -118,7 +119,8 @@ export class Studio {
     camera.fov = FOV;
     camera.updateProjectionMatrix();
     camera.up.set(0, 1, 0);
-    camera.position.set(0, y + 0.35, distance);
+    const eye = y + 0.35;
+    camera.position.set(0, eye, distance);
     camera.lookAt(0, y, 0);
   }
 

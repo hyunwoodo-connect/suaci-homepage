@@ -1,7 +1,7 @@
 import type { LookTab } from "./outfit";
 import type { Rarity } from "./rarity";
 
-// 옷장에 쓰는 글자. 꾸미기 씬은 React 밖에서, 놀이마다(언어 묶음이 없는 이벤트 화면에서도) 그려지므로 글자를 사이트의 문구 묶음(messages)이 아니라
+// 옷장에 쓰는 글자. 꾸미기 씬은 React 밖에서 그려지므로 글자를 사이트의 문구 묶음(messages)이 아니라
 // 여기에 언어별로 둔다 — 여는 쪽이 제 화면의 언어로 골라 넘긴다. 영문은 브랜드 규칙대로 모두 소문자
 
 /** 옷장 한 벌의 글자 */
@@ -267,7 +267,7 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
   },
 };
 
-/** 그 언어의 옷장 글자. 글자가 없는 언어면 한국어(놀이는 한국어로 연다) */
+/** 그 언어의 옷장 글자. 글자가 없는 언어면 한국어 */
 export function closetLabels(locale: string): ClosetLabels {
   return Object.hasOwn(LABELS, locale) ? LABELS[locale as ClosetLocale] : LABELS.ko;
 }

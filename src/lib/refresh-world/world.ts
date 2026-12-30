@@ -70,7 +70,8 @@ class World implements RoomSet {
     this.spin *= Math.exp(calm);
     if (this.rest < REST_SECONDS) return;
     const full = Math.PI * 2,
-      rounds = Math.round(avatar.rotation.y / full),
+      turns = avatar.rotation.y / full,
+      rounds = Math.round(turns),
       gap = rounds * full - avatar.rotation.y,
       ease = -RETURN_RATE * dt;
     avatar.rotation.y += gap * (1 - Math.exp(ease));

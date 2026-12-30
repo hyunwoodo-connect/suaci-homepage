@@ -74,7 +74,8 @@ export class Dancer {
 
   /** 그 칸의 옷을 갈아입었다 */
   react(tab: LookTab) {
-    this.start(reactionTo(tab), REACT_SECONDS);
+    const move = reactionTo(tab);
+    this.start(move, REACT_SECONDS);
     this.hop = 0;
   }
 
@@ -88,7 +89,8 @@ export class Dancer {
     this.blend = Math.min(1, blended);
     const hopped = this.hop + dt / HOP_SECONDS;
     this.hop = Math.min(1, hopped);
-    const wave = Math.sin(this.hop * Math.PI);
+    const arc = this.hop * Math.PI,
+      wave = Math.sin(arc);
     return { step: this.now(), lift: wave * HOP_HEIGHT };
   }
 
@@ -181,15 +183,21 @@ const foot = new THREE.Vector3(),
 export function danceFrame(rig: Rig, step: Step, ground: number, lift: number) {
   const { leftDir, faceDir, hold, tiltG } = rig;
   const bend = step.crouch;
-  poseBone(rig, "Hips", 0, step.hipSide * faceDir, step.hipTurn);
-  poseBone(rig, "Spine01", 0, step.chestSide * faceDir, step.chestTurn);
+  const hipSide = step.hipSide * faceDir,
+    chestSide = step.chestSide * faceDir,
+    headSide = step.headSide * faceDir;
+  poseBone(rig, "Hips", 0, hipSide, step.hipTurn);
+  poseBone(rig, "Spine01", 0, chestSide, step.chestTurn);
   poseBone(rig, "neck", 0, 0);
-  poseBone(rig, "Head", -step.nod, step.headSide * faceDir);
-  poseLeg(rig, "Left", bend, step.kickL, 0.05 * leftDir);
-  poseLeg(rig, "Right", bend, step.kickR, -0.05 * leftDir);
+  poseBone(rig, "Head", -step.nod, headSide);
+  const out = 0.05 * leftDir;
+  poseLeg(rig, "Left", bend, step.kickL, out);
+  poseLeg(rig, "Right", bend, step.kickR, -out);
   const { left, right } = step;
-  swingArm(rig, "left", left.sw, left.low * leftDir, 0, left.bend, 0);
-  swingArm(rig, "right", right.sw, -right.low * leftDir, 0, right.bend, 0);
+  const leftLow = left.low * leftDir,
+    rightLow = -right.low * leftDir;
+  swingArm(rig, "left", left.sw, leftLow, 0, left.bend, 0);
+  swingArm(rig, "right", right.sw, rightLow, 0, right.bend, 0);
   hold.position.set(step.x, 0, 0);
   hold.updateWorldMatrix(true, true);
   tiltG.getWorldPosition(root);

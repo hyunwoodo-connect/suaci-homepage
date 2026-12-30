@@ -107,7 +107,9 @@ export class Closet {
       "right:calc(76px + env(safe-area-inset-right))",
     );
     this.undo.addEventListener("click", () => on.onUndo());
-    this.stage.append(back, this.undo, dice, this.slotColumn("left"), this.slotColumn("right"));
+    const leftSlots = this.slotColumn("left"),
+      rightSlots = this.slotColumn("right");
+    this.stage.append(back, this.undo, dice, leftSlots, rightSlots);
     this.listenHands();
 
     // 옷장: 아래에서 올라오는 판
@@ -296,7 +298,8 @@ export class Closet {
       return b;
     }
     b.setAttribute("aria-label", `${label} — ${this.dropLine(from)}`);
-    b.append(lockBadge());
+    const badge = lockBadge();
+    b.append(badge);
     b.addEventListener("click", () => this.on.onTry(tab, value));
     return b;
   }
@@ -389,7 +392,10 @@ export class Closet {
       column.append(slot);
     }
     // 차례는 LEFT_TABS 대로(머리에서 발끝으로)
-    if (isLeft) for (const tab of LEFT_TABS) column.append(this.slots.get(tab)!);
+    if (isLeft) {
+      const ordered = LEFT_TABS.map((tab) => this.slots.get(tab)!);
+      column.append(...ordered);
+    }
     return column;
   }
 
