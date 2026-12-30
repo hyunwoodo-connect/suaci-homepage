@@ -227,7 +227,7 @@ export class Ticket {
 
   /** 남은 초를 적는다. 마감 직전(isTight)이면 띠가 붉어지고 숫자가 튄다 */
   setSeconds(seconds: number, isTight: boolean) {
-    const text = isTight ? `${seconds}초!` : `${seconds}초`;
+    const text = isTight ? `${seconds}초!` : `${seconds}초, 남기면 +10`;
     this.rushFill.style.background = isTight ? ALERT : INK;
     this.bonus.style.color = isTight ? ALERT : INK;
     if (this.bonus.textContent === text) return;

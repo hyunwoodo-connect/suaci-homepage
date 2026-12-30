@@ -298,7 +298,7 @@ export class Game {
     this.strokes = 0;
     const greeting = `${order.says} ${order.skip}`.trim();
     ticket.say(greeting, false);
-    ticket.setRush(null);
+    ticket.setRush(1);
     ticket.setSeconds(DEADLINE_SECONDS, false);
     makeup.pick(order.steps[0].product);
     this.frameFace();
@@ -536,6 +536,8 @@ export class Game {
       if (!stage || !ticket || !isIdle || stage.isPainting || stage.isLocked) return;
       ticket.pop(next);
       if (isLast) this.vanity?.choose(next);
+      // 손을 댈 때까지 되풀이해 튀긴다
+      else this.pointNext(applied);
     });
   }
 
@@ -678,6 +680,8 @@ export class Game {
     if (stage.preset !== "free") this.goTo(FOCUS[zone]);
     const id = makeup.product.id,
       held = makeup.reading(id);
+    // 한쪽 눈만 발라 둔 제품이면 덜 바른 쪽을 보여 준다
+    this.guide(held);
     this.isOff = held.isTouched && isMessy(held);
     this.spillBefore = held.stray;
     this.showGuide();
