@@ -70,11 +70,39 @@ describe("createPlaySession", () => {
     expect([rejected.status, failed.status]).toEqual(["rejected", "failed"]);
   });
 
-  it("판을 열지 못했으면 → failed, 깼다고 알리지 않는다", async () => {
+  it("판을 여는 데 한 번 실패하면 → 다시 열어 그 판으로 알린다", async () => {
+    vi.useFakeTimers();
+    api.startPlay.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce("play-2");
+    const s = session();
+    s.begin();
+    await vi.advanceTimersByTimeAsync(1000);
+    await s.clear(30);
+    vi.useRealTimers();
+    expect(api.clearPlay.mock.calls[0][0]).toBe("play-2");
+  });
+
+  it("서버가 답도 오류도 주지 않으면 → 기다리다 failed", async () => {
+    vi.useFakeTimers();
+    api.clearPlay.mockReturnValue(new Promise(() => {}));
+    const s = session();
+    s.begin();
+    const job = s.clear(30);
+    await vi.advanceTimersByTimeAsync(40000);
+    const outcome = await job;
+    vi.useRealTimers();
+    expect(outcome.status).toBe("failed");
+  });
+
+  it("판을 끝내 열지 못했으면 → failed, 깼다고 알리지 않는다", async () => {
+    vi.useFakeTimers();
     api.startPlay.mockRejectedValue(new Error("offline"));
     const s = session();
     s.begin();
-    expect((await s.clear(30)).status).toBe("failed");
+    const job = s.clear(30);
+    await vi.advanceTimersByTimeAsync(4000);
+    const outcome = await job;
+    vi.useRealTimers();
+    expect(outcome.status).toBe("failed");
     expect(api.clearPlay).not.toHaveBeenCalled();
   });
 

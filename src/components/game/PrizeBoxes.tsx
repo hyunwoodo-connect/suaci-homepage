@@ -179,7 +179,7 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
         </div>
         <h2
           id={titleId}
-          className="relative m-0 animate-[game-pop_0.5s_cubic-bezier(.3,1.6,.5,1)_both] text-[64px] [@media(max-height:480px)]:text-[44px] leading-none font-medium tracking-[-0.05em]"
+          className="relative m-0 animate-[game-pop_0.5s_cubic-bezier(.3,1.6,.5,1)_both] text-[64px] [@media(max-height:480px)]:text-[32px] leading-none font-medium tracking-[-0.05em]"
         >
           {GAME_LABELS.cleared}
         </h2>
