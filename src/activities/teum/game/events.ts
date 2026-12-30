@@ -69,8 +69,6 @@ export interface GameEventMap {
   landmarkTalked: { region: number };
   /** 한국 시간으로 날이 바뀌었다(festival: 새 축제 지역) */
   dayChanged: { day: number; festival: number };
-  /** 옷장에서 하나 골랐다(random: 아무거나 단추) */
-  outfitPicked: { random: boolean };
   /** 물풍선을 먹었다(count: 이번 판에 먹은 수, goal: 먹으면 성공인 수) */
   waterBalloonPopped: { count: number; goal: number };
   /** 판의 시계가 돌기 시작했다(처음 움직인 때) — 한 번 더 하면 또 알린다 */

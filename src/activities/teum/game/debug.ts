@@ -66,12 +66,6 @@ export function isDirectorOff(): boolean {
   return new URLSearchParams(location.search).has("nodir");
 }
 
-/** 시험용 주소 인자 ?quick: 처음 온 사람의 꾸미기 씬을 건너뛴다(세상부터 볼 때). 운영에선 늘 false */
-export function isStudioSkipped(): boolean {
-  if (process.env.NODE_ENV === "production") return false;
-  return new URLSearchParams(location.search).has("quick");
-}
-
 /** ?seed 가 있으면 그 씨앗(개발에서만). 없으면 null */
 export function devSeed(): number | null {
   if (process.env.NODE_ENV === "production") return null;

@@ -33,12 +33,11 @@ const PRESS = "transition-transform duration-200 ease-out motion-reduce:transiti
 
 /**
  * refresh 의 게임 로비. 위에서부터: 오늘의 한 판(아직 안 깬 다음 게임 — 큰 칸, 첫 판 보상이 남았으면 선물 상자가 들썩인다) ·
- * 몇 개 깼는지(차오르는 막대) · 아직 안 깬 게임(그림 칸) · 깬 게임(도장과 내 기록이 붙은 작은 줄).
+ * 스티커북(몇 개 깼는지 막대, 깬 게임의 스티커와 기록 — 다음 줄까지 남은 자리는 빈 칸) · 아직 안 깬 게임(그림 칸).
  * 그림은 게임 세계의 원래 색 그대로 건다. 판·카드·단추는 refresh 만의 모양이다(globals.css 의 play-*).
  * 깬 기록은 이 기기에만 있어 서버가 그릴 때는 모두 '아직'이고, 화면이 뜬 뒤에 도장이 찍힌다
  */
 export default function GameLobby({ games }: GameLobbyProps) {
-  const t = useTranslations("refresh");
   const { me } = useRefresh();
   const clearedKey = useSyncExternalStore(
     subscribe,
@@ -52,11 +51,10 @@ export default function GameLobby({ games }: GameLobbyProps) {
   const today = games.find((game) => game.event === todayEvent);
   const rest = games.filter((game) => game !== today);
   const fresh = rest.filter(({ event }) => event.phase !== "live" || !cleared.has(event.eventId));
-  // 깬 줄에는 지금 열린 게임만 — 닫힌 게임이 섞이면 위의 '몇 개 중 몇 개'와 줄 수가 어긋난다
+  // 스티커에는 지금 열린 게임만 — 닫힌 게임이 섞이면 위의 '몇 개 중 몇 개'와 스티커 수가 어긋난다
   const done = rest.filter(({ event }) => event.phase === "live" && cleared.has(event.eventId));
   const playable = games.filter(({ event }) => event.phase === "live" && event.play);
   const doneCount = playable.filter(({ event }) => cleared.has(event.eventId)).length;
-  const percent = playable.length === 0 ? 0 : (doneCount / playable.length) * 100;
   const takenToday = new Set(me?.clearedToday ?? []);
   return (
     <section className="flex flex-col gap-[24px] md:gap-[32px]">
@@ -67,25 +65,14 @@ export default function GameLobby({ games }: GameLobbyProps) {
           isTakenToday={takenToday.has(today.event.eventId)}
         />
       ) : null}
-      <div
-        hidden={playable.length === 0}
-        className="flex flex-col gap-[14px] pt-[12px] [&[hidden]]:hidden"
-      >
-        <h2 className="play-title num m-0 flex items-center gap-[10px] text-[28px] leading-[1.1] tracking-[-0.03em] md:text-[38px]">
-          <PlayIcon name="trophy" size={34} />
-          {t("progress", { total: playable.length, done: doneCount })}
-        </h2>
-        {/* 깬 만큼 차오르는 막대 — 숫자는 제목이 이미 말한다 */}
-        <span
-          aria-hidden="true"
-          className="block h-[30px] overflow-hidden rounded-full border-[3px] border-ink bg-white"
-        >
-          <span
-            className="block h-full rounded-full bg-[linear-gradient(#eaff9c,#caf15e_45%,#8fce1e)] transition-[width] duration-700 ease-out motion-reduce:transition-none"
-            style={{ width: `${percent}%` }}
-          />
-        </span>
-      </div>
+      {playable.length > 0 ? (
+        <StickerBook
+          done={done}
+          doneCount={doneCount}
+          total={playable.length}
+          takenToday={me ? takenToday : null}
+        />
+      ) : null}
       {fresh.length > 0 ? (
         <ul className="m-0 grid list-none grid-cols-2 gap-x-[12px] gap-y-[18px] p-0 md:grid-cols-4 md:gap-x-[18px] md:gap-y-[26px]">
           {fresh.map((game) => (
@@ -94,19 +81,6 @@ export default function GameLobby({ games }: GameLobbyProps) {
             </li>
           ))}
         </ul>
-      ) : null}
-      {done.length > 0 ? (
-        <>
-          {/* 도장이 이미 말한다 — 제목은 읽어 주는 프로그램에만 */}
-          <h3 className="sr-only">{t("done")}</h3>
-          <ul className="m-0 grid list-none gap-[14px] p-0 md:grid-cols-2 md:gap-[18px]">
-            {done.map((game) => (
-              <li key={game.event.eventId}>
-                <DoneRow game={game} isTakenToday={takenToday.has(game.event.eventId)} />
-              </li>
-            ))}
-          </ul>
-        </>
       ) : null}
     </section>
   );
@@ -230,49 +204,111 @@ function GameTile({ game }: GameTileProps) {
   );
 }
 
-interface DoneRowProps {
-  game: LobbyGame;
-  isTakenToday: boolean;
+interface StickerBookProps {
+  /** 깬 게임(오늘의 한 판으로 올라간 것은 빼고) */
+  done: readonly LobbyGame[];
+  doneCount: number;
+  total: number;
+  /** 오늘 보상을 받은 게임. 손님은 알 수 없어 null */
+  takenToday: ReadonlySet<string> | null;
 }
 
-/** 깬 게임 한 줄: 작은 그림 · 이름 · 내 기록(오늘 보상을 받았으면 그 말) · 도장. 다시 하러 들어간다 */
-function DoneRow({ game, isTakenToday }: DoneRowProps) {
+/** 한 줄의 스티커 수(폰) — 빈 자리는 이 줄을 채울 만큼만 그린다 */
+const STICKERS_PER_ROW = 4;
+
+/** 스티커북: 깬 게임이 스티커로 모인다. 누르면 다시 하러 들어간다 */
+function StickerBook({ done, doneCount, total, takenToday }: StickerBookProps) {
+  const t = useTranslations("refresh");
+  const percent = (doneCount / total) * 100;
+  const rows = Math.max(1, Math.ceil(done.length / STICKERS_PER_ROW));
+  const left = total - doneCount;
+  const blanks = Math.min(left, rows * STICKERS_PER_ROW - done.length);
+  return (
+    <div className="play-panel flex flex-col gap-[16px] px-[16px] pt-[18px] pb-[20px] md:px-[28px] md:py-[26px]">
+      <h2 className="play-title num m-0 flex items-center gap-[10px] text-[26px] leading-[1.1] tracking-[-0.03em] md:text-[34px]">
+        <PlayIcon name="trophy" size={32} />
+        {t("progress", { total, done: doneCount })}
+      </h2>
+      {/* 깬 만큼 차오르는 막대 — 숫자는 제목이 이미 말한다 */}
+      <span
+        aria-hidden="true"
+        className="block h-[24px] overflow-hidden rounded-full border-[3px] border-ink bg-white"
+      >
+        <span
+          className="block h-full rounded-full bg-[linear-gradient(#eaff9c,#caf15e_45%,#8fce1e)] transition-[width] duration-700 ease-out motion-reduce:transition-none"
+          style={{ width: `${percent}%` }}
+        />
+      </span>
+      <ul
+        aria-label={t("done")}
+        className="m-0 grid list-none grid-cols-4 gap-x-[8px] gap-y-[14px] p-0 md:grid-cols-8 md:gap-x-[14px]"
+      >
+        {done.map((game, index) => (
+          <li key={game.event.eventId} className="min-w-0">
+            <Sticker
+              game={game}
+              isTilted={index % 2 === 1}
+              hasReward={takenToday !== null && !takenToday.has(game.event.eventId)}
+            />
+          </li>
+        ))}
+        {Array.from({ length: blanks }, (_, index) => (
+          <li key={index} aria-hidden="true">
+            <span className="flex aspect-square items-center justify-center rounded-full border-[3px] border-dashed border-ink/30 text-[24px] font-extrabold text-ink/30">
+              ?
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+interface StickerProps {
+  game: LobbyGame;
+  isTilted: boolean;
+  /** 오늘 첫 판 보상이 남았다 — 동전이 붙는다 */
+  hasReward: boolean;
+}
+
+/** 스티커 하나: 둥근 그림, 이름, 내 기록 */
+function Sticker({ game, isTilted, hasReward }: StickerProps) {
   const t = useTranslations("refresh");
   const { event, thumbnail } = game;
   const record = recordOf(event);
-  const bestText = record === null ? null : t("myBest", { value: record });
-  const rewardText = isTakenToday ? t("rewardTaken") : null;
-  const parts = [bestText, rewardText].filter((part) => part !== null);
   return (
     <Link
       href={`${REFRESH_PATH}/${event.slug}`}
-      className="play-card group !grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-[12px] p-[10px] pr-[14px]"
+      className="group flex flex-col items-center gap-[5px] text-center text-ink no-underline"
     >
-      <span className="relative block size-[64px] overflow-hidden rounded-[14px] border-[2.5px] border-ink bg-[#e8f8ff]">
-        {thumbnail ? (
-          <Image
-            src={thumbnail}
-            alt=""
-            fill
-            sizes="64px"
-            className={`object-cover group-active:scale-[0.94] ${PRESS}`}
-          />
+      <span className={`relative block w-full ${isTilted ? "rotate-[5deg]" : "-rotate-[5deg]"}`}>
+        <span className="relative block aspect-square animate-[game-pop_0.45s_cubic-bezier(.3,1.6,.5,1)_both] overflow-hidden rounded-full border-[3px] border-ink bg-[#e8f8ff] outline-[4px] -outline-offset-[7px] outline-white">
+          {thumbnail ? (
+            <Image
+              src={thumbnail}
+              alt=""
+              fill
+              sizes="(min-width: 768px) 110px, 22vw"
+              className={`object-cover group-hover:scale-[1.08] group-active:scale-[0.92] ${PRESS}`}
+            />
+          ) : null}
+        </span>
+        {hasReward ? (
+          <span className="absolute -right-[2px] -bottom-[2px]">
+            <span aria-hidden="true" className="play-coin" style={{ fontSize: 24 }} />
+            <span className="sr-only">{t("gamesNote")}</span>
+          </span>
         ) : null}
       </span>
-      <span className="flex min-w-0 flex-col gap-[2px]">
-        <span className="truncate text-[17px] leading-[1.25] font-extrabold tracking-[-0.02em]">
-          {event.card.title}
-        </span>
-        {parts.length > 0 ? (
-          <span className="num text-[13px] leading-[1.4] text-grey">{parts.join(" · ")}</span>
-        ) : null}
+      <span className="w-full truncate text-[12px] leading-[1.2] font-extrabold tracking-[-0.03em]">
+        {event.card.title}
       </span>
-      {/* 도장: 찍히는 움직임은 안쪽이, 비스듬한 각도는 바깥이 맡는다(같은 요소에 두면 움직임이 각도를 지운다) */}
-      <span className="-rotate-[8deg]">
-        <span className="inline-flex animate-[game-pop_0.45s_cubic-bezier(.3,1.6,.5,1)_both] play-tag">
-          {t("cleared")}
+      {record ? (
+        <span className="num text-[12px] leading-none font-semibold text-grey">
+          <span className="sr-only">BEST </span>
+          {record}
         </span>
-      </span>
+      ) : null}
     </Link>
   );
 }

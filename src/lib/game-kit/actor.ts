@@ -53,6 +53,7 @@ export class Actor {
         hold: rig.hold,
         // 몸짓은 게임의 것을 쓴다 — 옷장은 끼우고 빼기만 부른다
         pose: () => {},
+        dance: () => {},
         wear: (key) => {
           const part = PARTS[key];
           if (part && !LEFT_HOME.includes(part.slot)) wearPart(rig, this.models, key);

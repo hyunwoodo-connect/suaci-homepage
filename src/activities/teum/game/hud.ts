@@ -31,9 +31,8 @@ const COACH_LOOP = 1.7,
 const COACH_RING = 84;
 /** 놀이기구에 붙잡혀 끌기가 먹지 않는 동안의 끌기 동그라미 진하기 */
 const STICK_DIM = 0.3;
-/** 3D 세계 위의 흰 단추에 주는 그림자 · 옷장(밝은 바탕)에서의 단추 색 */
-const ICON_SHADOW = "drop-shadow(0 1px 3px rgba(0,0,0,.4))",
-  STUDIO_INK = "#08341e";
+/** 3D 세계 위의 흰 단추에 주는 그림자 */
+const ICON_SHADOW = "drop-shadow(0 1px 3px rgba(0,0,0,.4))";
 
 /** 안내 글자·끌기 동그라미 */
 export class Hud {
@@ -61,7 +60,6 @@ export class Hud {
   /** 나가기 단추 */
   private leave: HTMLButtonElement | null = null;
   private readonly parent: HTMLElement;
-  private inStudio = false;
 
   /** 캔버스 위(같은 부모)에 안내 글자와 끌기 동그라미를 만든다 */
   constructor(parent: HTMLElement) {
@@ -322,36 +320,6 @@ export class Hud {
     this.talk.style.opacity = "0";
   }
 
-  /**
-   * 꾸미기 씬 동안은 안내 줄·말풍선·나가기 단추·끌기 시연을 숨기고(씬을 닫으면 돌아온다 — 그 자리에는 씬의 되돌리기 단추가 있다),
-   * 소리 단추는 무대 위 오른쪽 위 단추(아무거나) 왼쪽으로 옮긴다 — 배경 음악이 도는 동안 끌 수 있어야 한다
-   */
-  setStudio(on: boolean) {
-    this.inStudio = on;
-    const display = on ? "none" : "";
-    for (const el of [this.hint, this.talk]) el.style.display = display;
-    if (!this.isCoached) this.coach.style.display = display;
-    // 꾸미는 동안에도 나갈 수 있다 — 옷장 무대(화면을 덮는다) 위로 올린다
-    // 옷장 바탕은 밝다 — 흰 단추는 안 보이니 그동안은 짙은 초록으로
-    const tint = { color: on ? STUDIO_INK : "#fff", filter: on ? "none" : ICON_SHADOW };
-    const above = on ? "4" : "";
-    if (this.leave) Object.assign(this.leave.style, tint, { zIndex: above });
-    const mute = this.mute;
-    if (!mute) return;
-    Object.assign(mute.style, tint, {
-      top: on ? "calc(15px + env(safe-area-inset-top))" : "calc(8px + env(safe-area-inset-top))",
-      right: on
-        ? "calc(122px + env(safe-area-inset-right))"
-        : "calc(8px + env(safe-area-inset-right))",
-      zIndex: on ? "4" : "",
-    });
-  }
-
-  /** 꾸미기 씬이 열려 있나 — 게임 위에 따로 얹은 화면(물풍선 놀이)이 같이 숨는다 */
-  get isInStudio(): boolean {
-    return this.inStudio;
-  }
-
   /** 지금 말풍선의 글(시험 창구가 읽는다) */
   get talkLine(): string {
     return this.talkText.textContent ?? "";
@@ -359,7 +327,7 @@ export class Hud {
 
   /** 안내가 시간이 다 되면 사라지고, 끌기 시연의 손가락이 민다 */
   update(f: Frame) {
-    if (!this.isCoached && !this.inStudio && !REDUCED_MOTION) {
+    if (!this.isCoached && !REDUCED_MOTION) {
       this.coachClock = (this.coachClock + f.dt) % COACH_LOOP;
       this.drawCoach();
     }

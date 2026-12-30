@@ -379,23 +379,9 @@ describe("끝 장면의 라임 물결", () => {
 });
 
 describe("물풍선 화면 숨기기·치우기", () => {
-  it("꾸미기 씬이 열리면 → 놀이 화면이 숨고, 닫히면 돌아온다", () => {
+  it("세상이 보이고 조금 뒤 → 놀이를 알리는 한 줄", () => {
     const w = playing();
-    const root = w.parent.lastElementChild as HTMLElement;
-    w.hud.setStudio(true);
-    w.frame();
-    const hidden = root.style.display;
-    w.hud.setStudio(false);
-    w.frame();
-    expect([hidden, root.style.display]).toEqual(["none", ""]);
-  });
-
-  it("세상이 보이고 조금 뒤 → 놀이를 알리는 한 줄(꾸미기 씬 동안은 미룬다)", () => {
-    const w = playing();
-    w.hud.setStudio(true);
-    for (let i = 0; i < 120; i++) w.frame();
     const during = w.hud.hint.textContent;
-    w.hud.setStudio(false);
     for (let i = 0; i < 60; i++) w.frame();
     expect([during, w.hud.hint.textContent]).toEqual([
       "정처 없이 떠다녀요",

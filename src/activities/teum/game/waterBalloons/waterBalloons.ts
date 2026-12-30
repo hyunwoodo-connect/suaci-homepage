@@ -228,8 +228,7 @@ export class WaterBalloons implements Thing {
 
   /** 둥실거리고, 닿으면 터지고, 목표 수를 채우면 남은 것까지 터뜨리고 축하한다 */
   update(f: Frame) {
-    const { player, hud } = this.s;
-    this.hud.setHidden(hud.isInStudio);
+    const { player } = this.s;
     this.hud.update(f);
     this.splash.update(f);
     this.finale.spread(f);
@@ -261,10 +260,10 @@ export class WaterBalloons implements Thing {
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 놀이를 알리는 한 줄을 한 번 띄운다. 꾸미기 씬 동안은 안내 줄이 숨어 있어 세지 않는다 — 처음 온 사람은 씬을 닫은 뒤에 본다
+  // 놀이를 알리는 한 줄을 한 번 띄운다.
   private greet() {
     const hud = this.s.hud;
-    if (this.hasGreeted || hud.isInStudio) return;
+    if (this.hasGreeted) return;
     this.hasGreeted = true;
     hud.sayFirst(`끌어서 날아가 물풍선 ${this.round.goal}개를 먹어요`, GREET_SECONDS, GREET_FIRST);
   }

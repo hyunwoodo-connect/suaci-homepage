@@ -5,7 +5,7 @@ import { LAUNDRY_GOAL } from "./goal";
 /** 빨래 끝 — 갠 빨래 탑을 안고, 기우는 반대로 밀어 세우며 옷장까지 다섯 번 나른다 */
 export const LAUNDRY: GameModule = {
   id: "laundry",
-  thumbnail: "/events/laundry/thumb.webp",
+  thumbnail: "/events/laundry/cover.webp",
   goal: LAUNDRY_GOAL,
   async load() {
     // 게임 코드는 여기서 따로 받는다 — 목록 화면의 묶음에 섞이지 않는다

@@ -49,7 +49,7 @@ describe("Wardrobe · 아바타 기록", () => {
     const wardrobe = new Wardrobe(blankOutfit(), avatar, profile, options);
     await wardrobe.ready;
     const kept = await store.load();
-    expect([wardrobe.look, wardrobe.hasDressed, kept]).toEqual([old.look, true, old]);
+    expect([wardrobe.look, profile.record.dressed, kept]).toEqual([old.look, true, old]);
   });
 
   it("꾸민 적: 처음에는 false, markDressed 뒤로는 true 이고 기록에 남는다", async () => {
@@ -57,11 +57,11 @@ describe("Wardrobe · 아바타 기록", () => {
     const profile = new AvatarProfile(store);
     const wardrobe = new Wardrobe(blankOutfit(), avatar, profile, options);
     await wardrobe.ready;
-    const before = wardrobe.hasDressed;
+    const before = profile.record.dressed;
     wardrobe.markDressed();
     await profile.commit();
     const kept = await store.load();
-    expect([before, wardrobe.hasDressed, kept.dressed]).toEqual([false, true, true]);
+    expect([before, profile.record.dressed, kept.dressed]).toEqual([false, true, true]);
   });
 
   it("refit: 계정에서 내려온 차림으로 갈아입고, 그 뒤에 고른 것은 그 차림 위에 남는다", async () => {
@@ -154,5 +154,39 @@ describe("Wardrobe", () => {
     const { wardrobe } = setup({ look }, true, locks);
     await wardrobe.ready;
     expect(wardrobe.look.board).toBe("board");
+  });
+});
+
+describe("Wardrobe · 입어 보기", () => {
+  const locks = new Map([["angel_wings", "빨래 끝"]]);
+  const saved = { look: { ...DEFAULT_LOOK }, dressed: true };
+
+  it("잠긴 옷을 입어 보면 → 몸에는 걸치지만 기록에는 남지 않고, 그만두면 벗는다", async () => {
+    const { wardrobe, profile, calls } = setup(saved, true, locks);
+    await wardrobe.ready;
+    const tried = wardrobe.tryOn("back", "angel_wings");
+    const during = [wardrobe.look.back, profile.record.look?.back];
+    wardrobe.endTrial();
+    expect([tried, during, wardrobe.look.back, calls.slice(-2)]).toEqual([
+      true,
+      ["angel_wings", ""],
+      "",
+      ["+angel_wings", "-back"],
+    ]);
+  });
+
+  it("입어 보다가 가진 옷을 고르면 → 입어 보던 것은 벗고 고른 것만 기록된다", async () => {
+    const { wardrobe, profile } = setup(saved, true, locks);
+    await wardrobe.ready;
+    wardrobe.tryOn("back", "angel_wings");
+    wardrobe.pick("top", "daisy");
+    const look = profile.record.look;
+    expect([look?.top, look?.back, wardrobe.look.back]).toEqual(["daisy", "", ""]);
+  });
+
+  it("잠기지 않은 옷 → 입어 보기가 아니다", async () => {
+    const { wardrobe } = setup(saved, true, locks);
+    await wardrobe.ready;
+    expect(wardrobe.tryOn("top", "daisy")).toBe(false);
   });
 });

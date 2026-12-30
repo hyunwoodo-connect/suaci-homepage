@@ -54,6 +54,8 @@ export class Wardrobe {
   /** 기록을 읽고 차림이 정해졌다 */
   readonly ready: Promise<void>;
   private readonly history: string[] = [];
+  /** 잠긴 옷을 입어 보는 동안의 진짜 차림(기록에 있는 것). 입어 보는 중이 아니면 null */
+  private kept: AvatarLook | null = null;
   private rig: RigHandle | null = null;
   /** 칸마다 지금 끼운 부품 키(같은 것을 다시 끼우지 않게) */
   private readonly wearing: Partial<Record<PartSlot, string>> = {};
@@ -90,9 +92,39 @@ export class Wardrobe {
     return lookAssetKeys(this.look);
   }
 
+  /** 아직 받지 못한 것을 입어만 본다(기록에 남지 않는다 — endTrial 이나 다음에 고를 때 벗는다). 잠긴 것이 아니면 false */
+  tryOn(tab: LookTab, value: string): boolean {
+    if (!this.options.locks().has(value)) return false;
+    this.kept ??= { ...this.look };
+    this.look = { ...this.kept, [tab]: value };
+    this.putOn();
+    return true;
+  }
+
+  /** 입어 보던 것을 벗고 진짜 차림으로 돌아간다. 입어 보던 중이 아니면 false */
+  endTrial(): boolean {
+    if (!this.kept) return false;
+    this.look = this.kept;
+    this.kept = null;
+    this.putOn();
+    return true;
+  }
+
+  /** 잠긴 옷을 입어 보는 중인가 */
+  get isTrying(): boolean {
+    return this.kept !== null;
+  }
+
+  /** 되돌릴 것이 있나(입어 보던 것을 벗는 것도 되돌리기다) */
+  get canUndo(): boolean {
+    return this.isTrying || this.history.length > 0;
+  }
+
   /** 한 탭의 것을 고른다(되돌리기에 남고 기록에 둔다). 이미 입은 것이거나 아직 받지 못한 것이면 false */
   pick(tab: LookTab, value: string): boolean {
-    if (this.look[tab] === value || this.options.locks().has(value)) return false;
+    if (this.options.locks().has(value)) return false;
+    const wasTrying = this.endTrial();
+    if (this.look[tab] === value) return wasTrying;
     this.snap();
     this.look[tab] = value;
     this.keep();
@@ -104,6 +136,7 @@ export class Wardrobe {
 
   /** 아무 차림이나 */
   shuffle() {
+    this.endTrial();
     this.snap();
     const locks = this.options.locks();
     this.look = randomLook(this.options.rand, locks);
@@ -113,6 +146,7 @@ export class Wardrobe {
 
   /** 바로 앞 차림으로. 되돌릴 것이 없으면 false */
   undo(): boolean {
+    if (this.endTrial()) return true;
     const last = this.history.pop();
     if (last === undefined) return false;
     this.look = JSON.parse(last) as AvatarLook;
@@ -124,6 +158,7 @@ export class Wardrobe {
   /** 밖에서 바뀐 기록(계정에서 뒤늦게 내려온 차림)으로 갈아입는다. 그대로면 아무 일도 없다 */
   async refit() {
     await this.ready;
+    this.endTrial();
     await this.profile.reload();
     const worn = JSON.stringify(this.look),
       saved = JSON.stringify(this.profile.record.look);
@@ -136,11 +171,6 @@ export class Wardrobe {
   /** 되돌리기를 비운다(꾸미기 씬을 열 때마다 새로) */
   clearHistory() {
     this.history.length = 0;
-  }
-
-  /** 꾸미기 씬을 한 번 지났나(기록을 읽은 뒤에 본다) */
-  get hasDressed(): boolean {
-    return this.profile.record.dressed;
   }
 
   /** 꾸미기 씬을 지났다고 기록한다 */

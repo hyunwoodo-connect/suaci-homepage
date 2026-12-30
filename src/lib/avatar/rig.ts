@@ -1,3 +1,5 @@
+import type { Step } from "./dance";
+import { danceFrame } from "./dance";
 import type * as THREE from "three";
 
 import type { PartSlot } from "./parts";
@@ -14,6 +16,8 @@ import { stripSlot, wearPart } from "./rig-wear";
 /** 뼈대 있는 몸이 오면 넘기는 것 */
 export interface RigHandle {
   pose: PoseFn;
+  /** 땅(틀 기준 높이)을 딛고 그 자세로 선다. pose 대신 부른다 */
+  dance(step: Step, ground: number, lift: number): void;
   /** 부품을 끼운다(같은 칸의 것은 빠진다). 모델을 아직 안 받았으면 받아서 끼운다 — 그사이 같은 칸에 다른 것을 고르면 늦게 온 것은 버린다 */
   wear(key: string): void;
   /** 그 칸을 비운다 */
@@ -33,6 +37,7 @@ export function setupRig(models: ModelSource, slots: RigSlots, onReady: (rig: Ri
     const pose: PoseFn = (i) => poseFrame(rig, i);
     const wear = (key: string) => wearPart(rig, models, key);
     const strip = (slot: PartSlot) => stripSlot(rig, slot);
-    onReady({ pose, wear, strip, hold: rig.hold });
+    const dance = (step: Step, ground: number, lift: number) => danceFrame(rig, step, ground, lift);
+    onReady({ pose, dance, wear, strip, hold: rig.hold });
   });
 }

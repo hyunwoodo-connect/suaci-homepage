@@ -16,20 +16,12 @@ const { room, openAvatarRoom, fetchManifest, refreshApi, token } = vi.hoisted(()
 vi.mock("@/lib/api/refresh", () => ({ refreshApi }));
 vi.mock("@/lib/auth/token-store", () => ({ tokenStore: { getAccessToken: () => token.value } }));
 vi.mock("@/lib/refresh-world/world", () => ({
-  gameWorld: () => ({ set: vi.fn(), remote: { go: vi.fn(), show: vi.fn() } }),
+  myIsland: vi.fn(),
 }));
 vi.mock("@/lib/avatar/room", () => ({ openAvatarRoom }));
 vi.mock("@/lib/auth/auth-context", () => ({
   useAuth: () => ({ status: token.value ? "authenticated" : "anonymous", user: null }),
 }));
-vi.mock("next/navigation", async (original) => {
-  // 진짜처럼 늘 같은 라우터 — 매번 새것이면 무대를 다시 차린다
-  const router = { push: vi.fn() };
-  return {
-    ...(await original<typeof import("next/navigation")>()),
-    useRouter: () => router,
-  };
-});
 vi.mock("@/lib/avatar/bundle", () => ({ loadAvatarManifest: fetchManifest }));
 
 import { fakeToken } from "@/test/token";

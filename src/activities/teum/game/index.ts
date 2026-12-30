@@ -102,15 +102,12 @@ export function start(
       unexpose = exposeGame(game, first);
       const waiting = game.s.models.waiting;
       const rest = Object.keys(assets.assets).filter((k) => !first.includes(k) && waiting.has(k));
-      // 꾸미기 씬 없이 바로 세상으로 들어가는 사람은 나머지도 불러오는 화면 뒤에서 다 받는다 — 놀기 시작한 뒤에 도착하면 세우고
-      // GPU 에 올리는 일이 프레임마다 끼어들어 처음 몇 초가 끊긴다(전에 온 사람이라 대개 브라우저에 받아 둔 것이 있다).
-      // 처음 온 사람은 첫 화면만 받고 꾸미기 씬을 열고, 꾸미는 동안 뒤에서 받는다
-      const upfront = game.startsInWorld ? [...first, ...rest] : first,
-        later = game.startsInWorld ? [] : rest;
-      return loader.loadMany(upfront, deliver, reportFirstScreen).then(() => later);
+      // 나머지도 불러오는 화면 뒤에서 다 받는다 — 놀기 시작한 뒤에 도착하면 세우고 GPU 에 올리는 일이 프레임마다 끼어들어 처음 몇 초가 끊긴다
+      const all = [...first, ...rest];
+      return loader.loadMany(all, deliver, reportFirstScreen).then(() => true);
     })
-    .then((later) => {
-      if (stopped || !later) return;
+    .then((isLoaded) => {
+      if (stopped || !isLoaded) return;
       // 불러오는 화면이 걷히기 전에: 첫 화면을 미리 그려 두면 첫 프레임과, 처음 보는 것이 들어오는 프레임이 끊기지 않는다.
       // 데우기는 없어도 놀 수 있는 일이라, 실패해도 시작은 한다(불러오는 화면에 갇히지 않게)
       try {
@@ -121,7 +118,6 @@ export function start(
       onProgress?.(1);
       last = performance.now();
       raf = requestAnimationFrame(tick);
-      return loader.loadMany(later, deliver).then(() => game.restArrived());
     })
     .catch((err) => {
       console.error("teum", err);

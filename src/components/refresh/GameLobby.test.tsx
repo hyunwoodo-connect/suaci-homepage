@@ -70,16 +70,16 @@ describe("GameLobby", () => {
     ]).toEqual(["/refresh/a", true, null, true]);
   });
 
-  it("깬 게임 → DAILY QUEST에서 빠지고 도장과 내 기록이 붙은 줄로 내려간다", async () => {
+  it("깬 게임 → DAILY QUEST에서 빠지고 내 기록이 붙은 스티커가 된다", async () => {
     recordClear({ eventId: "a01", activityId: "a", at: 1, seconds: 47.2 });
     await mount();
     const doneRow = screen.getByText("게임 a").closest("a") as HTMLElement;
     expect([
       todayLink()?.getAttribute("href"),
       !!screen.getByRole("heading", { name: "CLEAR 1 / 3" }),
-      !!within(doneRow).getByText("CLEAR!"),
-      !!within(doneRow).getByText("BEST 0:47.2"),
-    ]).toEqual(["/refresh/b", true, true, true]);
+      doneRow.closest("ul")?.getAttribute("aria-label"),
+      doneRow.textContent?.includes("BEST 0:47.2"),
+    ]).toEqual(["/refresh/b", true, "CLEARED", true]);
   });
 
   it("다 깼으면 → 깬 지 가장 오래된 게임을 한 판 더 권한다", async () => {
@@ -93,11 +93,16 @@ describe("GameLobby", () => {
     ]).toEqual(["/refresh/b", true]);
   });
 
-  it("회원이 오늘 보상을 받은 게임 → 그 줄에 받았다고 적는다", async () => {
+  it("회원의 깬 게임 → 오늘 보상이 남은 스티커에만 동전이 붙는다", async () => {
     auth.status = "authenticated";
     token.value = "t";
     recordClear({ eventId: "a01", activityId: "a", at: 1, seconds: 47.2 });
+    recordClear({ eventId: "b01", activityId: "b", at: 1, seconds: 30 });
     await mount();
-    expect(!!screen.getByText("BEST 0:47.2 · CLAIMED")).toBe(true);
+    const hasCoin = (title: string) =>
+      !!within(screen.getByText(title).closest("a") as HTMLElement).queryByText(
+        ko.refresh.gamesNote,
+      );
+    expect([hasCoin("게임 a"), hasCoin("게임 b")]).toEqual([false, true]);
   });
 });

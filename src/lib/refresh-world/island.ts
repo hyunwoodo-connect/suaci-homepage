@@ -1,33 +1,12 @@
 import * as THREE from "three";
 
-import type { AssetLoader } from "@/lib/asset-kit/load";
-
-// 내 아바타가 사는 떠 있는 섬: 라임 땅, 뒤의 나무와 그네, 멀리 떠가는 것들과 구름, 하늘.
+// 내 아바타가 사는 떠 있는 섬: 라임 땅과 구름과 하늘. 섬 위에는 아바타만 있다(오너 12/30).
 // 하늘의 아래쪽은 페이지 아래 칸의 첫 색(--sky-low)이라 무대가 페이지에 이어져 보인다
 
 /** 땅의 반지름과 두께, 땅의 높이(아바타의 발밑) */
 const LAND = 1.28,
   DEPTH = 0.75,
   GROUND = -0.8;
-
-/** 섬과 하늘에 놓는 것: 에셋 키, 키(m), 자리, 돌림, 떠다니는 폭(0이면 땅에 서 있다) */
-interface Prop {
-  key: string;
-  size: number;
-  at: readonly [number, number, number];
-  turn: number;
-  drift: number;
-}
-
-const PROPS: readonly Prop[] = [
-  { key: "tree_pink", size: 1.7, at: [-0.82, GROUND, -0.62], turn: 0.4, drift: 0 },
-  { key: "moonswing", size: 1.05, at: [0.85, GROUND, -0.55], turn: -1.9, drift: 0 },
-  { key: "flower_blue", size: 0.42, at: [0.98, GROUND, 0.3], turn: -1.2, drift: 0 },
-  { key: "flower_pink", size: 0.5, at: [-1.02, GROUND, 0.22], turn: -1.6, drift: 0 },
-  { key: "hotairballoon", size: 1.5, at: [-3.4, 2.5, -5.2], turn: 0, drift: 0.22 },
-  { key: "whale", size: 1.5, at: [3.3, 2.9, -5.6], turn: -2.2, drift: 0.3 },
-  { key: "star", size: 0.6, at: [1.2, 3.1, -4.4], turn: -1.6, drift: 0.16 },
-];
 
 /** 구름: 자리와 크기 */
 const CLOUDS: readonly (readonly [number, number, number, number])[] = [
@@ -55,13 +34,11 @@ export class Island {
   private readonly floating: { node: THREE.Object3D; y: number; drift: number; phase: number }[] =
     [];
   private readonly trash: { dispose(): void }[] = [];
-  private isGone = false;
 
-  constructor(loader: AssetLoader) {
+  constructor() {
     this.addSky();
     this.addLand();
     this.addClouds();
-    for (const prop of PROPS) void this.addProp(loader, prop);
   }
 
   update(time: number) {
@@ -72,7 +49,6 @@ export class Island {
   }
 
   dispose() {
-    this.isGone = true;
     for (const item of this.trash) item.dispose();
     this.group.removeFromParent();
   }
@@ -158,36 +134,5 @@ export class Island {
       this.floating.push({ node: cloud, y, drift: 0.1, phase });
       this.group.add(cloud);
     });
-  }
-
-  private async addProp(loader: AssetLoader, prop: Prop) {
-    try {
-      const asset = await loader.fetch(prop.key);
-      if (asset.kind !== "model" || this.isGone) return;
-      const node = asset.scene,
-        box = new THREE.Box3().setFromObject(node),
-        size = new THREE.Vector3();
-      box.getSize(size);
-      node.traverse((c) => {
-        if (!(c instanceof THREE.Mesh)) return;
-        const material = c.material as THREE.MeshStandardMaterial;
-        material.metalness = 0;
-        material.roughness = 0.4;
-        this.trash.push(c.geometry, material);
-        if (material.map) this.trash.push(material.map);
-      });
-      const scale = prop.size / Math.max(size.x, size.y, size.z),
-        lift = prop.drift === 0 ? -box.min.y * scale : 0;
-      const [x, floor, z] = prop.at,
-        y = floor + lift,
-        phase = x + z;
-      node.scale.setScalar(scale);
-      node.position.set(x, y, z);
-      node.rotation.y = prop.turn;
-      if (prop.drift > 0) this.floating.push({ node, y, drift: prop.drift, phase });
-      this.group.add(node);
-    } catch {
-      // 소품은 없어도 섬은 선다
-    }
   }
 }

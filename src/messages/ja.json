@@ -718,23 +718,19 @@
   "refresh": {
     "title": "refresh",
     "empty": "COMING SOON",
-    "cleared": "CLEAR!",
     "phase": {
       "upcoming": "COMING SOON",
       "live": "LIVE",
       "ended": "END"
-    },
-    "world": {
-      "previous": "前のゲーム",
-      "next": "次のゲーム",
-      "play": "GAME START"
     },
     "avatar": {
       "title": "マイアバター",
       "dress": "着せ替え",
       "dressing": "アバターの着せ替え",
       "loading": "アバターを読み込み中",
-      "failed": "アバターを読み込めませんでした。"
+      "failed": "アバターを読み込めませんでした。",
+      "island": "MY ISLAND",
+      "customize": "CUSTOMIZE"
     },
     "from": "{date} OPEN",
     "gamesNote": "1日最初のクリア報酬: ポイントとランダムボックス",

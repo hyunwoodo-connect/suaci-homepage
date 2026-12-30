@@ -718,23 +718,19 @@
   "refresh": {
     "title": "refresh",
     "empty": "COMING SOON",
-    "cleared": "CLEAR!",
     "phase": {
       "upcoming": "COMING SOON",
       "live": "LIVE",
       "ended": "END"
-    },
-    "world": {
-      "previous": "previous game",
-      "next": "next game",
-      "play": "GAME START"
     },
     "avatar": {
       "title": "my avatar",
       "dress": "dress up",
       "dressing": "dress up your avatar",
       "loading": "loading your avatar",
-      "failed": "couldn't load your avatar."
+      "failed": "couldn't load your avatar.",
+      "island": "MY ISLAND",
+      "customize": "CUSTOMIZE"
     },
     "from": "{date} OPEN",
     "gamesNote": "first clear of the day: points and random boxes",

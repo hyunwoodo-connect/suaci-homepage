@@ -2,12 +2,12 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import type { LoadedAsset } from "@/lib/asset-kit/load";
-import type { AssetLoader } from "@/lib/asset-kit/load";
 import { createAssetLoader } from "@/lib/asset-kit/load";
 import type { Manifest } from "@/lib/asset-kit/manifest";
 
 import { AVATAR_BUNDLE, avatarAssetUrl } from "./bundle";
 import { closetLabels } from "./closet-labels";
+import { Dancer } from "./dance";
 import { legacyAvatar } from "./legacy-record";
 import { AvatarModels } from "./models";
 import { blankOutfit } from "./outfit-shader";
@@ -20,13 +20,11 @@ import type { Locks } from "./outfit";
 import type { PoseInput } from "./rig-pose";
 import type { StudioHost } from "./studio";
 import { Studio } from "./studio";
-import { listenTurn } from "./turn-drag";
-import { Turntable } from "./turntable";
 import { Wardrobe } from "./wardrobe";
 
-// 아바타의 방: 놀이 밖(이벤트 페이지)에서 내 아바타를 세워 보여 주고, 그 자리에서 꾸민다.
-// 평소에는 틀 가운데에 선 아바타 둘레를 카메라가 천천히 돌며 비추고(초상 — 밀어서 돌려 볼 수도 있다), 옷장을 열면 놀이 안의 꾸미기 씬(studio)과 같은 화면이 된다 —
-// 같은 옷장·같은 기록이라 여기서 고른 차림이 어느 놀이에서든 그대로 나온다. 방은 장면·카메라·빛을 내주고 프레임을 돌리기만 한다
+// 아바타의 방: refresh 의 내 섬에 내 아바타를 세우고 그 자리에서 꾸민다.
+// 평소에는 무대(RoomSet)가 카메라와 손짓을 맡고, 옷장을 열면 꾸미기 씬(studio)이 카메라를 잡는다. 차림은 놀이와 같은 기록이라 어느 놀이에서든 그대로 나온다.
+// 방은 장면·카메라·빛을 내주고 프레임을 돌리기만 한다
 
 /** 방에 차린 무대가 받는 것 */
 export interface SetParts {
@@ -34,7 +32,10 @@ export interface SetParts {
   canvas: HTMLCanvasElement;
   /** 아바타를 담은 틀 — 무대가 돌린다(옷장을 열면 방이 앞을 보게 되돌린다) */
   avatar: THREE.Group;
-  loader: AssetLoader;
+  /** 아바타를 톡 눌렀다 — 폴짝 뛰며 다음 춤을 춘다 */
+  poke(): void;
+  /** 손으로 밀었다 */
+  onTurn(): void;
   /** 무대의 손짓을 받아도 되나(그리기 시작했고 옷장이 닫혀 있다) */
   canPlay(): boolean;
   /** 움직임 줄이기를 켰다 */
@@ -43,7 +44,8 @@ export interface SetParts {
 
 /** 방에 차린 무대: 옷장이 닫혀 있는 동안 카메라와 둘레의 것을 맡는다 */
 export interface RoomSet {
-  step(dt: number, camera: THREE.PerspectiveCamera): void;
+  /** isDressing: 옷장이 열려 있다 — 카메라는 옷장이 잡고, 무대는 제 것만 움직인다 */
+  step(dt: number, camera: THREE.PerspectiveCamera, isDressing: boolean): void;
   dispose(): void;
 }
 
@@ -53,8 +55,8 @@ interface RoomOptions {
   locale: string;
   /** 아직 받지 못한 것(지금 — 놀이를 깨면 열리는 옷) */
   locks: () => Locks;
-  /** 아바타 둘레에 차릴 무대. 없으면 아바타만 서 있는 초상이다 */
-  set?: (parts: SetParts) => RoomSet;
+  /** 아바타 둘레에 차릴 무대 */
+  set: (parts: SetParts) => RoomSet;
 }
 
 /** 방을 여는 쪽(화면)에 알리는 것 */
@@ -81,30 +83,18 @@ export interface OpenRoom {
   stop(): void;
 }
 
-/** 화각. 꾸미기 씬의 카메라 거리가 이 화각에 맞춰져 있다 */
-const FOV = 58;
-/** 옷장을 닫았을 때의 배경(사이트의 바탕 라임 — 아바타가 화면 위에 바로 선다). 열려 있는 동안은 꾸미기 씬이 윗옷에 맞춘 색으로 칠한다 */
-const BACKDROP = 0xcaf15e;
 /** 하늘빛·땅빛과 그 세기, 해의 세기 — 놀이(틈)의 꾸미기 씬과 같은 밝기 */
 const SKY_LIGHT = 0xffffff,
   GROUND_LIGHT = 0xd2d5d4,
   SKY_POWER = 2.0,
   SUN_POWER = 1.3;
-/**
- * 초상(옷장이 닫혀 있을 때)에 담는 자리(m, 몸 가운데가 0): 머리 위 장식 끝에서 신발 밑(보드를 타면 보드 바퀴 밑)까지,
- * 벌린 팔과 손에 든 것까지의 너비. 둥실 뜨는 폭과 가장자리 여백을 얹은 값이고, 발밑에는 바닥 그림자와 안내 한 줄이 놓일 만큼 더 둔다
- */
-const PORTRAIT_TOP = 1.15,
-  PORTRAIT_FLOOR = -1.3,
-  PORTRAIT_BOARD_FLOOR = -1.72,
-  PORTRAIT_WIDTH = 1.8;
-/** 초상의 카메라가 처음 선 각(얼굴 앞에서 조금 옆, 라디안) */
-const PORTRAIT_ANGLE = 0.3;
-/** 발밑 그림자: 반지름(m)·짙기, 발밑(보드를 타면 보드 밑)에서 조금 아래 */
+/** 땅의 높이(아바타를 담은 틀 기준)와, 보드를 탔을 때 떠 있는 높이(m) */
+const GROUND = -0.8,
+  BOARD_LIFT = 0.36;
+/** 발밑 그림자: 반지름(m)·짙기, 땅에서 조금 위(같은 높이면 두 면이 겹쳐 깨져 보인다) */
 const SHADOW_RADIUS = 0.72,
   SHADOW_INK = 0.2,
-  SHADOW_Y = -0.8,
-  SHADOW_BOARD_Y = -1.02;
+  SHADOW_Y = -0.785;
 
 /**
  * 방을 연다: 기록을 읽어 차림을 정하고, 몸과 그 차림의 부품·무늬를 받은 뒤 그리기 시작한다.
@@ -138,6 +128,9 @@ export function openAvatarRoom(
     for (const cb of rigWaiting.splice(0)) cb(arrived);
   });
   let isDressing = false;
+  // 움직임 줄이기를 켠 사람에게는 춤과 저절로 돌기를 멈춰 둔다
+  const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const dancer = new Dancer(isStill);
   const store = new LocalAvatarStore();
   const profile = new AvatarProfile(store, legacyAvatar);
   // 처음 온 사람은 아무 차림이나 입고 서 있다 — 꾸미지 않고 놀이에 들어가도 그 차림으로 나온다
@@ -149,36 +142,25 @@ export function openAvatarRoom(
   wardrobe.useLoader(loader);
   const urlOf = (key: string) => avatarAssetUrl(manifest, key);
   const host: StudioHost = {
-    scene,
     camera,
-    avatar,
-    stand: {
-      P: new THREE.Vector3(),
-      p: new THREE.Vector3(0, 1, 0),
-      h: new THREE.Vector3(0, 0, 1),
-    },
-    // 옷장은 화면의 '꾸미기' 단추로 연다
-    hasWearButton: false,
+    avatar: tiltG,
     labels: closetLabels(options.locale),
     locks: options.locks,
     need: (key) => models.need(key),
     onToggle(isOpen) {
       isDressing = isOpen;
-      table.face();
-      if (isOpen && set) {
-        tiltG.rotation.y = 0;
-        camera.fov = FOV;
-        camera.updateProjectionMatrix();
-      }
+      dancer.isLively = !isOpen;
+      tiltG.rotation.y = 0;
       on.onToggle(isOpen);
     },
-    onPicked() {},
+    onPicked: (tab) => dancer.react(tab),
+    onDance: () => dancer.next(),
   };
   const parent = canvas.parentElement ?? document.body;
   const studio = new Studio(host, wardrobe, parent, urlOf);
 
-  // 발밑 그림자: 떠 있는 아바타를 스튜디오 바닥에 앉힌다(꾸미기 씬은 제 바닥 원판을 쓴다 — 그 층에는 올리지 않는다)
   const shadow = createShadow();
+  shadow.position.y = SHADOW_Y;
   scene.add(shadow);
 
   let stopped = false,
@@ -186,29 +168,24 @@ export function openAvatarRoom(
     isVisible = true,
     raf = 0,
     last = 0;
-  // 움직임 줄이기를 켠 사람에게는 둥실 뜨는 몸짓과 저절로 돌기를 멈춰 둔다
-  const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // 초상의 카메라는 돌림판을 따라 아바타 둘레를 돈다(저절로, 그리고 밀어서)
-  const table = new Turntable(isStill);
-  let hasTurned = false;
+  const poke = () => dancer.next();
   const canPlay = () => isStarted && !isDressing && !stopped;
-  const set = options.set?.({ scene, canvas, avatar: tiltG, loader, canPlay, isStill }) ?? null;
-  // 방 안의 아바타는 나아가지 않는다 — 제자리에서 둥실 떠 있는 몸짓만
+  const onTurn = () => on.onTurn();
+  const set = options.set({ scene, canvas, avatar: tiltG, poke, onTurn, canPlay, isStill });
+  // 보드를 탄 아바타의 몸짓: 제자리에서 둥실 떠 있는다
   const frame: PoseInput = { dt: 0, tot: 0, vy: 0, air: 0, fx: 0, time: 0 };
   const step = (dt: number) => {
     frame.dt = dt;
     if (!isStill) frame.time += dt;
-    rig?.pose(frame);
-    studio.update(frame);
-    if (!isDressing) {
-      const hasBoard = wardrobe.look.board !== "";
-      shadow.position.y = hasBoard && !set ? SHADOW_BOARD_Y : SHADOW_Y;
-      if (set) set.step(dt, camera);
-      else {
-        table.step(dt);
-        framePortrait(camera, table.angle, hasBoard);
-      }
-    }
+    const hasBoard = wardrobe.look.board !== "";
+    const { step: pose, lift } = dancer.step(dt);
+    // 보드를 탄 사람은 떠서 타고, 나머지는 땅을 딛고 춤춘다
+    if (hasBoard) {
+      rig?.pose(frame);
+      if (rig) rig.hold.position.y += BOARD_LIFT + lift;
+    } else rig?.dance(pose, GROUND, lift);
+    studio.update();
+    set.step(dt, camera, isDressing);
     renderer.render(scene, camera);
   };
   const tick = (now: number) => {
@@ -243,17 +220,6 @@ export function openAvatarRoom(
     wake();
   });
   watcher.observe(canvas);
-  const stopTurning = listenTurn(canvas, {
-    canTurn: () => !set && canPlay(),
-    onHold: () => table.hold(),
-    onMove(dx) {
-      table.move(dx);
-      if (hasTurned) return;
-      hasTurned = true;
-      on.onTurn();
-    },
-    onRelease: (speed) => table.release(speed),
-  });
   const deliver = (key: string, asset: LoadedAsset) => {
     if (asset.kind === "model") models.deliver(key, asset.scene);
   };
@@ -296,13 +262,12 @@ export function openAvatarRoom(
       cancelAnimationFrame(raf);
       sizer.disconnect();
       watcher.disconnect();
-      stopTurning();
       shadow.removeFromParent();
       shadow.geometry.dispose();
       shadow.material.map?.dispose();
       shadow.material.dispose();
       studio.dispose();
-      set?.dispose();
+      set.dispose();
       models.dispose();
       stage.dispose();
     },
@@ -310,25 +275,6 @@ export function openAvatarRoom(
 }
 
 /* ─── 내부 ─────────────────────────── */
-
-// 초상: 아바타를 틀 가운데에 담는 자리에 카메라를 둔다 — 틀의 모양(세로·가로)에 맞는 거리에서, 얼굴 앞에서 turned 만큼 돌아간 자리
-function framePortrait(camera: THREE.PerspectiveCamera, turned: number, hasBoard: boolean) {
-  const floor = hasBoard ? PORTRAIT_BOARD_FLOOR : PORTRAIT_FLOOR,
-    height = PORTRAIT_TOP - floor,
-    center = (PORTRAIT_TOP + floor) / 2;
-  const halfFov = THREE.MathUtils.degToRad(FOV) / 2,
-    reach = Math.tan(halfFov),
-    tallFit = height / 2 / reach,
-    wideFit = PORTRAIT_WIDTH / 2 / (reach * camera.aspect),
-    distance = Math.max(tallFit, wideFit);
-  const angle = PORTRAIT_ANGLE + turned;
-  // 처음과 옷장을 닫은 직후에는 꾸미기 씬과 같은 쪽(얼굴 앞에서 아바타의 오른쪽)에 비켜 선다 — 옷장을 닫을 때 카메라가 반대편으로 건너뛰지 않게
-  const side = -Math.sin(angle) * distance,
-    front = Math.cos(angle) * distance;
-  camera.position.set(side, center, front);
-  camera.up.set(0, 1, 0);
-  camera.lookAt(0, center, 0);
-}
 
 // 발밑 그림자: 가운데가 짙고 가장자리로 사라지는 둥근 그림자(바닥에 눕힌 원판)
 function createShadow(): THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial> {
@@ -354,7 +300,7 @@ function createShadow(): THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMateria
   return shadow;
 }
 
-// 그리는 틀: 렌더러·장면·카메라·빛·반사. 놀이의 꾸미기 씬과 같은 밝기와 광택으로 보이게 맞춘다
+// 그리는 틀: 렌더러·장면·카메라·빛·반사.
 function createStage(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   // 고해상도 화면도 배율 2 까지만 그린다(배율을 올리면 그릴 픽셀 수가 제곱으로 는다)
@@ -362,8 +308,7 @@ function createStage(canvas: HTMLCanvasElement) {
   const pixelRatio = Math.min(deviceRatio, 2);
   renderer.setPixelRatio(pixelRatio);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(BACKDROP);
-  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
   const sky = new THREE.HemisphereLight(SKY_LIGHT, GROUND_LIGHT, SKY_POWER);
   // 해는 얼굴 앞 위쪽에서 — 어느 쪽으로 돌려 봐도 얼굴과 옷의 앞이 밝다
   const sun = new THREE.DirectionalLight(SKY_LIGHT, SUN_POWER);

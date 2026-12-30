@@ -157,14 +157,6 @@ describe("WaterBalloonHud 핀", () => {
 });
 
 describe("WaterBalloonHud 숨기기·치우기", () => {
-  it("꾸미기 씬(setHidden) → 통째로 숨고, 닫으면 돌아온다", () => {
-    const { hud, root } = mount();
-    hud.setHidden(true);
-    const hidden = root.style.display;
-    hud.setHidden(false);
-    expect([hidden, root.style.display]).toEqual(["none", ""]);
-  });
-
   it("알약·화살표 → 손가락을 받지 않는다(끌기를 막지 않는다)", () => {
     const { root } = mount();
     expect(root.style.pointerEvents).toBe("none");

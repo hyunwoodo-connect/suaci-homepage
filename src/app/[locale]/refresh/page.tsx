@@ -50,21 +50,10 @@ export default async function RefreshPage({ params }: { params: Promise<{ locale
     thumbnail: getActivity(event.activityId)?.thumbnail,
   }));
 
-  const hung = games
-    .filter(({ event }) => event.phase === "live")
-    .map(({ event, thumbnail }) => ({
-      id: event.eventId,
-      slug: event.slug,
-      title: event.card.title,
-      summary: event.card.summary,
-      thumbnail,
-      canClear: event.play !== undefined,
-    }));
-
   return (
     <StoreView mid={<RefreshMid />}>
       {/* 아바타는 열린 게임이 없어도 늘 서 있다(오너 12/22) — refresh 는 내 아바타가 사는 곳이다 */}
-      <AvatarStage games={hung} />
+      <AvatarStage />
       <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-[36px] px-[16px] pt-[28px] pb-[64px] md:gap-[52px] md:px-[28px] md:pt-[44px]">
         <RefreshMine />
         {events.length === 0 ? (

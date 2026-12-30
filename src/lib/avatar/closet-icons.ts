@@ -24,11 +24,14 @@ export const TAB_ICONS: Readonly<Record<LookTab, string>> = {
 /** 비운 칸 */
 export const NONE_ICON = icon("M12 3.500a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM6 6l12 12");
 
-/** 옆으로 밀면 돈다 */
-export const SWIPE_ICON = icon("M7 8l-4 4 4 4M17 8l4 4-4 4M3 12h18");
+/** 뒤로 */
+export const BACK_ICON = icon("M15 5l-7 7 7 7");
+
+/** 아직 받지 못한 칸 */
+export const LOCK_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor"/></svg>`;
 
 /** 되돌리기 */
-export const UNDO_ICON = icon("M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10H9");
+export const UNDO_ICON = icon("M4 5v5h5M4.500 10a8 8 0 1 1 .5 6");
 
 /** 아무거나(주사위) */
 export const DICE_ICON = icon("M5 5h14v14H5V5ZM9 9h.010M15 9h.010M12 12h.010M9 15h.010M15 15h.01");

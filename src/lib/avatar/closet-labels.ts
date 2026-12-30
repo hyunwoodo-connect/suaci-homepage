@@ -6,14 +6,11 @@ import type { Rarity } from "./rarity";
 
 /** 옷장 한 벌의 글자 */
 export interface ClosetLabels {
-  /** 닫혀 있을 때 화면 구석의 옷장 단추(읽는 이름) */
-  wear: string;
-  /** 되돌리기·아무거나 단추(읽는 이름), 완성 단추 */
+  /** 뒤로·되돌리기·아무거나 단추(읽는 이름), 완성 단추 */
+  back: string;
   undo: string;
   shuffle: string;
   done: string;
-  /** 무대 위 안내: 밀면 돌아간다 */
-  turnTip: string;
   /** 아무것도 끼우지 않는 칸 · 원래 옷으로 두는 칸(읽는 이름) */
   none: string;
   original: string;
@@ -32,11 +29,10 @@ type ClosetLocale = "ko" | "en" | "ja";
 
 const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
   ko: {
-    wear: "옷장",
+    back: "뒤로",
     undo: "되돌리기",
     shuffle: "아무거나",
     done: "OK",
-    turnTip: "밀어서 돌려 봐",
     none: "없음",
     original: "원래 옷",
     lockedIn: "DROP · {from}",
@@ -112,11 +108,10 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
     },
   },
   en: {
-    wear: "closet",
+    back: "back",
     undo: "undo",
     shuffle: "surprise me",
     done: "OK",
-    turnTip: "drag to turn",
     none: "none",
     original: "original",
     lockedIn: "DROP · {from}",
@@ -192,11 +187,10 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
     },
   },
   ja: {
-    wear: "クローゼット",
+    back: "戻る",
     undo: "元に戻す",
     shuffle: "おまかせ",
     done: "OK",
-    turnTip: "スワイプで回せます",
     none: "なし",
     original: "もとの服",
     lockedIn: "DROP · {from}",

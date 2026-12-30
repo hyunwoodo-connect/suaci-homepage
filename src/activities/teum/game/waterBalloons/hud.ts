@@ -236,12 +236,6 @@ export class WaterBalloonHud {
     this.root.remove();
   }
 
-  /** 꾸미기 씬 동안은 통째로 숨긴다(닫으면 돌아온다) */
-  setHidden(hidden: boolean) {
-    const display = hidden ? "none" : "";
-    if (this.root.style.display !== display) this.root.style.display = display;
-  }
-
   /** 커진 알약을 제 크기로 돌려놓는다(핀이 까딱이는 박자도 여기서 센다) */
   update(f: Frame) {
     this.time += f.dt;

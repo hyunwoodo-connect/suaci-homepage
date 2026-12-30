@@ -50,6 +50,8 @@ export interface Rig {
   /** 틀에 넣기 전(모델 기준) 몸 상자의 크기·가운데 */
   sz: THREE.Vector3;
   ct: THREE.Vector3;
+  /** 발목 뼈에서 발바닥까지의 높이(틀에 넣은 뒤의 m) — 땅을 딛는 자세가 쓴다 */
+  sole: number;
   /** 머리 상자와 그 크기·가운데 */
   hb: THREE.Box3;
   hs: THREE.Vector3;
@@ -85,10 +87,13 @@ export function measureRig(av: THREE.Group, slots: RigSlots): Rig {
     ct = new THREE.Vector3();
   box.getSize(sz);
   box.getCenter(ct);
+  const ankle = new THREE.Vector3();
+  B.LeftFoot?.getWorldPosition(ankle);
   const hold = new THREE.Group();
   av.position.sub(ct);
   hold.add(av);
-  const holdScale = 1.5 / sz.y;
+  const holdScale = 1.5 / sz.y,
+    sole = B.LeftFoot ? (ankle.y - box.min.y) * holdScale : 0;
   hold.scale.setScalar(holdScale);
   hold.rotation.y = faceDir > 0 ? -Math.PI / 2 : Math.PI / 2; // 얼굴이 앞(+z)을 보게
   for (const standIn of slots.standIns) standIn.visible = false;
@@ -112,6 +117,7 @@ export function measureRig(av: THREE.Group, slots: RigSlots): Rig {
     leftDir,
     sz,
     ct,
+    sole,
     hb,
     hs,
     hc,

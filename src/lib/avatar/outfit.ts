@@ -62,32 +62,6 @@ export const DEFAULT_LOOK: Readonly<AvatarLook> = {
   pet: "",
 };
 
-/** 꾸미기 씬 배경색: 윗옷 무늬마다 하나(기본 옷은 하늘색) */
-export const STUDIO_BG: Readonly<Record<string, string>> = {
-  "": "#8fd3ff",
-  daisy: "#ffd84a",
-  ditsy: "#ffb37a",
-  stripe: "#ff9cc6",
-  patch: "#c9b8ff",
-  rose: "#bfe8c9",
-  gingham: "#ffe27a",
-  calendar: "#ffd9c7",
-  moon: "#ffe9a3",
-  ice_cream: "#ffc6d9",
-  lime_slice: "#caf15e",
-  sticky: "#a5dcf5",
-  coin: "#ffd9e4",
-  paper_ball: "#ffe27a",
-  bubble: "#d9ccff",
-  chat: "#ffc9bd",
-  recycle: "#bfe8e2",
-  campfire: "#ffcf9a",
-  paper_plane: "#ffd84a",
-  yarn: "#bfe8c9",
-  aurora: "#e3d4ff",
-  galaxy: "#b9b4f2",
-};
-
 /** 무늬 이름 → 에셋 키 */
 export function printKey(name: string): string {
   return `print_${name}`;

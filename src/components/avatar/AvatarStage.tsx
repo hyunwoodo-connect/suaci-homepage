@@ -1,59 +1,32 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { getImageProps } from "next/image";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { useEffect, useId, useRef, useState } from "react";
+
 import { useLocale, useTranslations } from "next-intl";
 
 import PlayIcon from "@/components/refresh/PlayIcon";
 import { useRefresh } from "@/components/refresh/useRefresh";
-import { REFRESH_PATH } from "@/constants/site";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { useCloseOnBack } from "@/hooks/useCloseOnBack";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { loadAvatarManifest } from "@/lib/avatar/bundle";
 import type { OpenRoom } from "@/lib/avatar/room";
 import { pushLook } from "@/lib/avatar-sync";
-import { readClear } from "@/lib/play-record";
 import { currentLocks, loadRefreshSoon, subscribeRefresh } from "@/lib/refresh-state";
-import type { WorldRemote } from "@/lib/refresh-world/world";
-
-/** 섬 둘레에 거는 게임 하나 */
-export interface StageGame {
-  id: string;
-  slug: string;
-  title: string;
-  summary?: string;
-  thumbnail?: string;
-  /** 깨는 게임인가(깨는 것이 없는 놀거리도 있다) */
-  canClear?: boolean;
-}
-
-interface AvatarStageProps {
-  /** 지금 열린 게임들(없으면 섬에 아바타만 선다) */
-  games?: readonly StageGame[];
-}
-
-const NO_GAMES: readonly StageGame[] = [];
-/** 타일 그림의 크기(px) — next/image 가 내는 크기 가운데 하나 */
-const TILE_PX = 384;
 
 /** 아바타 칸의 상태: 받는 중 · 서 있음 · 받지 못함 */
 type StageStatus = "loading" | "ready" | "failed";
 
 /**
- * refresh 의 3D 로비: 떠 있는 섬에 내 아바타가 서고 게임들이 둘레를 돈다(lib/refresh-world). 앞에 온 게임의 이름과 시작이 아래에 뜬다.
- * 무대에 지금 차림의 아바타가 서 있고(밀어서 돌려 본다), 무대 위에 얹은 '꾸미기'를 누르면 같은 칸이 화면 가득 커져 옷장이 열린다.
+ * 내 섬: 떠 있는 섬에 지금 차림의 내 아바타만 산다(lib/refresh-world). 춤추고, 톡 누르면 뛰고, 밀면 돈다. 게임은 아래 로비에 있다(오너 12/30).
+ * CUSTOMIZE 를 누르면 같은 칸이 화면 가득 커져 옷장이 열린다.
  * 완성을 누르면(또는 Esc·폰 뒤로가기) 제자리로 돌아온다 — 고른 차림은 이 기기의 아바타 기록에 남아 어느 놀이에서든 그대로 나오고, 로그인했으면 계정에도 올려 둔다(랭킹 판은 아직 차림을 그리지 않는다).
  * 아직 받지 못한 옷은 옷장에서 잠겨 있다(잠긴 옷은 서버가 정한다 — lib/refresh-state).
  * 3D 코드(three)는 이 칸이 뜬 뒤에 따로 받는다(목록은 먼저 보인다). 옷장 안의 글자는 꾸미기 씬이 이 화면의 언어로 그린다(lib/avatar/closet-labels)
  */
-export default function AvatarStage({ games = NO_GAMES }: AvatarStageProps) {
+export default function AvatarStage() {
   const t = useTranslations("refresh.avatar");
-  const tw = useTranslations("refresh.world");
   const tm = useTranslations("refresh.mine");
-  const router = useRouter();
   const { me } = useRefresh();
   const locale = useLocale();
   const headingId = useId();
@@ -63,11 +36,6 @@ export default function AvatarStage({ games = NO_GAMES }: AvatarStageProps) {
   const [status, setStatus] = useState<StageStatus>("loading");
   const [isDressing, setIsDressing] = useState(false);
   const [hasTurned, setHasTurned] = useState(false);
-  const [front, setFront] = useState(0);
-  const remoteRef = useRef<WorldRemote | null>(null);
-  // 화면이 새로 그려져도 같은 게임들이면 무대를 다시 차리지 않는다
-  const gamesKey = JSON.stringify(games);
-  const hung = useMemo(() => JSON.parse(gamesKey) as StageGame[], [gamesKey]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -81,24 +49,9 @@ export default function AvatarStage({ games = NO_GAMES }: AvatarStageProps) {
     Promise.all([manifestJob, roomJob, worldJob, refreshJob])
       .then(([manifest, room, world]) => {
         if (cancelled) return;
-        const tiles = hung.map((game) => ({
-          picture: tilePicture(game.thumbnail),
-          isDone: readClear(game.id) !== null,
-        }));
-        const { set, remote } = world.gameWorld(tiles, {
-          onFront: setFront,
-          onOpen: (index) => router.push(`${REFRESH_PATH}/${hung[index].slug}`),
-          onTurn: () => setHasTurned(true),
-        });
-        remoteRef.current = remote;
-        const options = { locale, locks: currentLocks, set };
+        const options = { locale, locks: currentLocks, set: world.myIsland };
         roomRef.current = room.openAvatarRoom(canvas, manifest, options, {
-          onReady() {
-            setStatus("ready");
-            // 아직 안 깬 첫 게임이 돌아와 앞에 선다
-            const next = hung.findIndex((one) => one.canClear && readClear(one.id) === null);
-            if (next > 0) remote.show(next);
-          },
+          onReady: () => setStatus("ready"),
           onToggle(isOpen) {
             setIsDressing(isOpen);
             if (!isOpen) void pushLook();
@@ -118,7 +71,7 @@ export default function AvatarStage({ games = NO_GAMES }: AvatarStageProps) {
       roomRef.current?.stop();
       roomRef.current = null;
     };
-  }, [locale, hung, router]);
+  }, [locale]);
 
   useBodyScrollLock(isDressing);
   useFocusTrap(frameRef, isDressing);
@@ -142,7 +95,6 @@ export default function AvatarStage({ games = NO_GAMES }: AvatarStageProps) {
       }
     : { className: "absolute inset-0 outline-none" };
   const isTipShown = status === "ready" && !hasTurned;
-  const game = hung[front] ?? hung[0];
   return (
     <section aria-labelledby={headingId}>
       <figure className="m-0">
@@ -187,89 +139,24 @@ export default function AvatarStage({ games = NO_GAMES }: AvatarStageProps) {
               {t("failed")}
             </p>
           ) : null}
-          {/* 앞에 온 게임의 이름과 단추는 무대 위에 얹는다 — 고리와 아바타를 미는 손을 막지 않게 단추만 누를 수 있다 */}
+          {/* 아바타를 미는 손을 막지 않게 단추만 누를 수 있다 */}
           <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-[12px] px-[16px] pb-[18px] md:pb-[28px]">
-            <h2 id={headingId} className="sr-only">
-              {t("title")}
+            <h2 id={headingId} className="play-title m-0 text-[30px] leading-none md:text-[40px]">
+              {t("island")}
             </h2>
-            {game ? (
-              <div className="flex w-full max-w-[460px] items-center justify-between gap-[8px]">
-                <StepButton label={tw("previous")} onPress={() => remoteRef.current?.go(-1)}>
-                  ‹
-                </StepButton>
-                <div aria-live="polite" className="flex min-w-0 flex-col items-center text-center">
-                  <p className="m-0 play-title text-[28px] leading-[1.1] tracking-[-0.04em] break-keep md:text-[38px]">
-                    {game.title}
-                  </p>
-                  {game.summary ? (
-                    <p className="m-0 mt-[6px] text-[15px] leading-[1.35] font-semibold break-keep">
-                      {game.summary}
-                    </p>
-                  ) : null}
-                </div>
-                <StepButton label={tw("next")} onPress={() => remoteRef.current?.go(1)}>
-                  ›
-                </StepButton>
-              </div>
-            ) : null}
-            <div className="pointer-events-auto flex w-full max-w-[460px] gap-[10px]">
-              {game ? (
-                <Link href={`${REFRESH_PATH}/${game.slug}`} className="play-btn min-w-0 flex-1">
-                  {tw("play")}
-                </Link>
-              ) : null}
-              <button
-                type="button"
-                data-tone="white"
-                className={`play-btn ${game ? "" : "flex-1"}`}
-                disabled={status !== "ready"}
-                aria-label={t("dress")}
-                onClick={() => roomRef.current?.dress()}
-              >
-                <PlayIcon name="wear" size={30} />
-              </button>
-            </div>
+            <button
+              type="button"
+              className="play-btn pointer-events-auto w-full max-w-[340px]"
+              disabled={status !== "ready"}
+              aria-label={t("dress")}
+              onClick={() => roomRef.current?.dress()}
+            >
+              <PlayIcon name="wear" size={28} />
+              {t("customize")}
+            </button>
           </figcaption>
         </div>
       </figure>
     </section>
   );
-}
-
-/* ─── 하위 컴포넌트 ─────────────────────────── */
-
-interface StepButtonProps {
-  label: string;
-  onPress(): void;
-  children: string;
-}
-
-/** 고리를 한 칸 돌리는 둥근 단추 */
-function StepButton({ label, onPress, children }: StepButtonProps) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onPress}
-      data-tone="white"
-      data-shape="round"
-      className="play-btn pointer-events-auto"
-    >
-      {children}
-    </button>
-  );
-}
-
-/* ─── 내부 ─────────────────────────── */
-
-// 타일에 붙일 그림 주소: 목록 그림을 타일 크기로 줄인 것(원본은 타일 스물몇 장에 무겁다)
-function tilePicture(thumbnail: string | undefined): string | null {
-  if (!thumbnail) return null;
-  const { props } = getImageProps({
-    src: thumbnail,
-    alt: "",
-    width: TILE_PX / 2,
-    height: TILE_PX / 2,
-  });
-  return props.src;
 }

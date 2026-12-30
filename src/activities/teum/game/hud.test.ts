@@ -51,18 +51,6 @@ describe("Hud 나가기 단추", () => {
     hud.dispose();
   });
 
-  it("꾸미기 씬 동안 → 그대로 보이고 씬 위로 올라온다(꾸미다가도 나갈 수 있다), 닫으면 → 돌아온다", () => {
-    const parent = document.createElement("div");
-    const hud = new Hud(parent);
-    hud.showLeave(() => {});
-    const button = parent.querySelector<HTMLButtonElement>('button[aria-label="나가기"]')!;
-    hud.setStudio(true);
-    const during = [button.style.display, button.style.zIndex];
-    hud.setStudio(false);
-    expect([during, button.style.zIndex]).toEqual([["", "4"], ""]);
-    hud.dispose();
-  });
-
   it("두 번 달아도 → 단추는 하나, dispose 하면 지운다", () => {
     const parent = document.createElement("div");
     const hud = new Hud(parent);
@@ -71,38 +59,6 @@ describe("Hud 나가기 단추", () => {
     const count = parent.querySelectorAll("button").length;
     hud.dispose();
     expect([count, parent.querySelectorAll("button").length]).toEqual([1, 0]);
-  });
-});
-
-describe("Hud 꾸미기 씬", () => {
-  it("열면 → 안내 줄·말풍선은 숨고 소리 단추는 남아 무대 위로, 닫으면 → 제자리", () => {
-    const parent = document.createElement("div");
-    const hud = new Hud(parent);
-    hud.showMuteToggle(false, () => {});
-    const mute = parent.querySelector("button")!;
-    const before = mute.style.right;
-    hud.setStudio(true);
-    const open = [
-      hud.hint.style.display,
-      hud.talk.style.display,
-      mute.style.display,
-      mute.style.zIndex,
-    ];
-    hud.setStudio(false);
-    expect(open).toEqual(["none", "none", "", "4"]);
-    expect([hud.hint.style.display, mute.style.right, mute.style.zIndex]).toEqual(["", before, ""]);
-    hud.dispose();
-  });
-
-  it("열려 있는 동안 → isInStudio 가 true(따로 얹은 놀이 화면이 이것을 보고 같이 숨는다)", () => {
-    const parent = document.createElement("div");
-    const hud = new Hud(parent);
-    const before = hud.isInStudio;
-    hud.setStudio(true);
-    const open = hud.isInStudio;
-    hud.setStudio(false);
-    expect([before, open, hud.isInStudio]).toEqual([false, true, false]);
-    hud.dispose();
   });
 });
 
@@ -124,19 +80,7 @@ describe("Hud 끌기 시연", () => {
     const parent = document.createElement("div");
     const hud = new Hud(parent);
     hud.endCoach();
-    hud.setStudio(true);
-    hud.setStudio(false);
     expect(coachShown(hud)).toBe(false);
-    hud.dispose();
-  });
-
-  it("꾸미기 씬 동안 → 숨고, 닫으면 → 돌아온다(아직 끌어 보지 않았다)", () => {
-    const parent = document.createElement("div");
-    const hud = new Hud(parent);
-    hud.setStudio(true);
-    const during = coachShown(hud);
-    hud.setStudio(false);
-    expect([during, coachShown(hud)]).toEqual([false, true]);
     hud.dispose();
   });
 

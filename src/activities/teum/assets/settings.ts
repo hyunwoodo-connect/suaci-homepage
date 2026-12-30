@@ -309,10 +309,6 @@ export const SOUND_EFFECTS: SoundTable = {
   },
   landmarkTalked: { key: "snd_quad", volume: 0.5, rate: 0.55, gap: 0.3 },
   regionEntered: { key: "snd_legend", volume: 0.35, rate: 1.2, gap: 3 },
-  outfitPicked: ({ random }) =>
-    random
-      ? { key: "snd_pick", volume: 0.5, rate: 1.2 }
-      : { key: "snd_pick", volume: 0.4, rate: 1.4 },
   // 방울 길: 터뜨릴 때마다 한 음씩 오르고, 마지막 방울은 튕겨 오르는 소리
   trailBubblePopped: ({ step, last }) =>
     last

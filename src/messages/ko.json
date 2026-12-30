@@ -718,23 +718,19 @@
   "refresh": {
     "title": "refresh",
     "empty": "COMING SOON",
-    "cleared": "CLEAR!",
     "phase": {
       "upcoming": "COMING SOON",
       "live": "LIVE",
       "ended": "END"
-    },
-    "world": {
-      "previous": "앞 게임",
-      "next": "다음 게임",
-      "play": "GAME START"
     },
     "avatar": {
       "title": "내 아바타",
       "dress": "꾸미기",
       "dressing": "아바타 꾸미기",
       "loading": "아바타를 불러오는 중",
-      "failed": "아바타를 불러오지 못했어요."
+      "failed": "아바타를 불러오지 못했어요.",
+      "island": "MY ISLAND",
+      "customize": "CUSTOMIZE"
     },
     "from": "{date} OPEN",
     "gamesNote": "하루 첫 클리어 보상: 포인트와 랜덤박스",

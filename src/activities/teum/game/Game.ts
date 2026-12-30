@@ -3,13 +3,10 @@ import * as THREE from "three";
 import type { AssetLoader } from "@/lib/asset-kit/load";
 import type { Manifest } from "@/lib/asset-kit/manifest";
 import { assetUrl } from "@/lib/asset-kit/manifest";
-import { closetLabels } from "@/lib/avatar/closet-labels";
 import { legacyAvatar } from "@/lib/avatar/legacy-record";
 import type { Locks } from "@/lib/avatar/outfit";
 import { AvatarProfile } from "@/lib/avatar/profile";
 import { LocalAvatarStore } from "@/lib/avatar/record";
-import type { StudioHost } from "@/lib/avatar/studio";
-import { Studio } from "@/lib/avatar/studio";
 import { Wardrobe } from "@/lib/avatar/wardrobe";
 
 import { TEUM_BUNDLE } from "../assets/config";
@@ -24,7 +21,6 @@ import { PixelBudget } from "./core/pixelBudget";
 import { Random } from "./core/random";
 import type { Tap, Tappable } from "./core/tap";
 import { Creatures } from "./creatures/creatures";
-import { isStudioSkipped } from "./debug";
 import { GameEvents } from "./events";
 import { Fx } from "./fx/fx";
 import { Petals } from "./fx/petals";
@@ -172,8 +168,6 @@ export class Game {
   readonly profile: AvatarProfile;
   /** 지금 차림(옷은 몸 셰이더, 소품은 뼈) — 아바타 기록에 둔다 */
   readonly wardrobe: Wardrobe;
-  /** 꾸미기 씬: 세상을 가리고 아바타만 세워 옷장에서 고른다 */
-  readonly studio: Studio;
   readonly signature: Signature;
   readonly bubbleTrail: BubbleTrail;
   readonly director: Director;
@@ -186,10 +180,6 @@ export class Game {
   private readonly frameOrder: Step[];
   /** 느린 기기에서 화면 배율을 낮추는 조절(시작 배율은 그리는 틀이 정한 값) */
   private readonly pixels: PixelBudget;
-  /** 뒤에서 받는 나머지 에셋이 아직 오는 중인가(시작하는 쪽이 restArrived 로 끝을 알린다) */
-  private isRestComing = true;
-  /** 나머지 에셋이 다 온 뒤 꾸미기 씬 뒤에서 데우기를 아직 하지 않았나(한 번만 한다) */
-  private owesWarm = false;
   private readonly tapOrder: Tappable[];
   private readonly ray = new THREE.Raycaster();
   /** 그리기 직전의 시야(여럿을 한 번에 그리는 묶음이 시야 밖의 것을 뺀다) */
@@ -355,38 +345,13 @@ export class Game {
     // 아바타 기록은 놀이마다 같이 쓴다. 공용 기록이 비어 있으면 틈 기록 안에 남은 차림을 한 번 옮겨 온다
     const avatarStore = new LocalAvatarStore();
     this.profile = new AvatarProfile(avatarStore, legacyAvatar);
-    // ---- 꾸미기: 처음 온 사람은 아무 차림이나 입고 세상보다 꾸미기 씬을 먼저 본다(개발 ?quick 이면 건너뛴다) ----
-    const skipStudio = isStudioSkipped(),
-      lookRng = rng.fork("look");
+    // 처음 온 사람은 아무 차림이나 입고 날아다닌다 — 꾸미기는 refresh 의 내 섬에서 한다
+    const lookRng = rng.fork("look");
     this.wardrobe = new Wardrobe(mats.lookU.outfit, this.avatar, this.profile, {
-      dressNewcomer: !skipStudio,
+      dressNewcomer: true,
       rand: () => lookRng.next(),
       locks,
     });
-    const urlOf = (k: string) => {
-      const entry = manifest.assets[k];
-      return entry ? assetUrl(TEUM_BUNDLE, entry.file) : null;
-    };
-    // 꾸미기 씬은 어느 놀이에서 열든 같은 화면이다(lib/avatar) — 틈은 제 장면·카메라·아바타 자리를 내준다
-    const input = this.input;
-    const studioHost: StudioHost = {
-      scene: s.scene,
-      camera: s.camera.camera,
-      avatar: this.avatar,
-      stand: s.player,
-      hasWearButton: true,
-      // 틈은 한국어로 여는 놀이다
-      labels: closetLabels("ko"),
-      locks,
-      need: (key) => s.models.need(key),
-      onToggle(isOpen) {
-        s.hud.setStudio(isOpen);
-        input.hold(isOpen);
-      },
-      onPicked: (isRandom) => s.events.emit("outfitPicked", { random: isRandom }),
-    };
-    this.studio = new Studio(studioHost, this.wardrobe, hudParent, urlOf);
-    this.studio.greetNewcomer(skipStudio);
     this.landmarks = new Landmarks(s, this.sculptures.landmarks, this.progress);
     this.signature = new Signature(s, lawn, this.sites, this.rockets);
     this.bubbleTrail = new BubbleTrail(s);
@@ -477,7 +442,6 @@ export class Game {
       places.lighthouse,
       hud,
       camera,
-      this.studio,
       this.landmarks,
       places.spots,
       ripples,
@@ -514,19 +478,7 @@ export class Game {
     this.frame.time += dt;
     this.fitPixels(elapsed);
     this.runFrame();
-    this.warmBehindStudio();
     this.draw();
-  }
-
-  /** 꾸미기 씬 없이 바로 세상으로 들어가나(이미 꾸미고 온 사람 · 개발 ?quick). 기록을 읽은 뒤(wardrobe.ready)에 묻는다 */
-  get startsInWorld(): boolean {
-    return isStudioSkipped() || this.wardrobe.hasDressed;
-  }
-
-  /** 뒤에서 받던 나머지 에셋 받기가 끝났다(받지 못한 것이 있어도 끝난 것이다 — 그것을 기다리며 멈춰 있지 않는다) */
-  restArrived() {
-    this.isRestComing = false;
-    this.owesWarm = true;
   }
 
   /**
@@ -661,18 +613,9 @@ export class Game {
     this.pads.flush(sight);
   }
 
-  // 에셋이 아직 자리를 잡는 중인가: 뒤에서 받는 것이 남았거나, 도착한 그림을 아직 다 올리지 못했다
+  // 에셋이 아직 자리를 잡는 중인가: 도착한 그림을 아직 다 올리지 못했다
   private get isSettling(): boolean {
-    return this.isRestComing || this.s.models.hasCold;
-  }
-
-  // 처음 온 사람이 꾸미는 동안 나머지 에셋이 뒤에서 다 도착했으면(그림도 다 올렸으면), 세상으로 나가기 전에 한 번 더 데운다.
-  // 꾸미기 씬은 가만히 있는 화면이라 이때 한 프레임 늦어도 보이지 않는다. 세상에 나온 뒤라면 하지 않는다(그 한 프레임이 끊긴다).
-  // 한 번만 한다 — 나중에 옷장을 열어 부품이 하나씩 도착할 때마다 다시 하지 않는다
-  private warmBehindStudio() {
-    if (!this.owesWarm || this.s.models.hasCold) return;
-    this.owesWarm = false;
-    if (this.s.hud.isInStudio) this.warmScene();
+    return this.s.models.hasCold;
   }
 
   // 프레임이 계속 느린 기기에서는 화면 배율을 낮춘다(core/pixelBudget.ts). elapsed: 지난 프레임부터 흐른 실제 시간(초).
