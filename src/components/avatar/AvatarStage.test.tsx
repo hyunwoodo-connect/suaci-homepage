@@ -53,7 +53,7 @@ function handlers(): Handlers {
   return openAvatarRoom.mock.calls[0][3] as Handlers;
 }
 
-const dressButton = () => screen.getByRole("button", { name: "꾸미기" });
+const dressButton = () => screen.getByRole("button", { name: /꾸미기/ });
 
 beforeEach(() => {
   vi.clearAllMocks();

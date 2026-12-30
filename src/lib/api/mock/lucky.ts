@@ -27,6 +27,7 @@ export function createMockLucky(): LuckyApi {
     cleared: [],
     chest: { state: "ready", kstDay: DAY, tier: "rare", floor: "points", goes: 0, canGo: true },
     digsLeft: 3,
+    dug: [],
   };
   const draw = () => PRIZES[turn++ % PRIZES.length];
   return {
@@ -53,7 +54,13 @@ export function createMockLucky(): LuckyApi {
       return { prize: draw(), mine };
     },
     async goChest(kstDay, goes) {
-      const chest = { state: "ready", kstDay, tier: "epic", floor: "points", goes: goes + 1 } as const;
+      const chest = {
+        state: "ready",
+        kstDay,
+        tier: "epic",
+        floor: "points",
+        goes: goes + 1,
+      } as const;
       mine = { ...mine, chest: { ...chest, canGo: goes + 1 < 2 } };
       return mine;
     },
@@ -65,13 +72,13 @@ export function createMockLucky(): LuckyApi {
     },
     myIsland: async () => "0000000000",
     island: async (code) => ({ code, name: "라임한조각", records: [] }),
-    async dig(_code, spot) {
+    async dig(code, spot) {
       const spots: LuckyPrize[] = [
         { tier: "points", kind: "points", points: 10 },
         { tier: "epic", kind: "ticket", tickets: 1 },
         { tier: "rare", kind: "points", points: 30 },
       ];
-      mine = { ...mine, digsLeft: mine.digsLeft - 1 };
+      mine = { ...mine, digsLeft: mine.digsLeft - 1, dug: [...mine.dug, code] };
       return { spot, spots, prize: spots[spot], mine };
     },
   };

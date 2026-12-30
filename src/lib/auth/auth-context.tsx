@@ -11,7 +11,8 @@ import {
 } from "react";
 import type { TokenResponse, User } from "@/types";
 import { api } from "@/lib/api";
-import { tokenStore } from "./token-store";
+import { memberIdOf } from "./member-id";
+import { TOKEN_KEY, tokenStore } from "./token-store";
 
 /** 로그인 상태. 저장된 토큰을 확인하는 동안은 `loading` 이라 로그인 화면으로 보내지 않는다 */
 type AuthStatus = "loading" | "authenticated" | "anonymous";
@@ -88,6 +89,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, [endSession]);
+
+  // 다른 탭에서 로그아웃했거나 다른 사람으로 로그인했다 — 이 탭도 따라간다
+  const userId = user?.userId;
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== TOKEN_KEY && e.key !== null) return;
+      const token = tokenStore.getAccessToken();
+      if (!token) {
+        setUser(null);
+        setStatus("anonymous");
+        return;
+      }
+      // 같은 사람의 토큰이 새것으로 바뀐 것은 지나간다
+      if (memberIdOf(token) !== userId) void recheckSession();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [recheckSession, userId]);
 
   const adoptTokens = useCallback(async (tokens: TokenResponse) => {
     tokenStore.save(tokens);

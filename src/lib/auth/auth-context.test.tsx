@@ -163,3 +163,19 @@ describe("withdraw", () => {
     tokenStore.clear();
   });
 });
+
+describe("다른 탭", () => {
+  it("다른 탭에서 로그아웃하면 → 이 탭도 손님이 되고, 풀렸다는 안내는 없다", async () => {
+    const { result } = await renderSignedIn();
+    tokenStore.clear();
+    act(() => {
+      const event = new StorageEvent("storage", { key: "suaci.auth.tokens" });
+      window.dispatchEvent(event);
+    });
+    expect([result.current.status, result.current.user, result.current.sessionEnded]).toEqual([
+      "anonymous",
+      null,
+      false,
+    ]);
+  });
+});

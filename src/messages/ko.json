@@ -764,7 +764,9 @@
       "chaseScore": "▲ {name} {gap}",
       "mineNone": "MY BEST –",
       "guest": "로그인하면 랭킹에 등록돼요",
-      "me": "YOU"
+      "me": "YOU",
+      "failed": "랭킹을 불러오지 못했어요.",
+      "retry": "RETRY"
     },
     "shop": {
       "title": "SHOP",
@@ -831,7 +833,8 @@
         "up": "UP!",
         "down": "DOWN",
         "same": "SAFE"
-      }
+      },
+      "invite": "친구의 섬에 놀러 와서 보물을 파 보세요."
     }
   }
 }

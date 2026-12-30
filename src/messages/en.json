@@ -764,7 +764,9 @@
       "chaseScore": "▲ {name} {gap}",
       "mineNone": "MY BEST –",
       "guest": "log in to enter the ranking",
-      "me": "YOU"
+      "me": "YOU",
+      "failed": "couldn't load the ranking.",
+      "retry": "RETRY"
     },
     "shop": {
       "title": "SHOP",
@@ -831,7 +833,8 @@
         "up": "UP!",
         "down": "DOWN",
         "same": "SAFE"
-      }
+      },
+      "invite": "visit a friend's island and dig for treasure."
     }
   }
 }

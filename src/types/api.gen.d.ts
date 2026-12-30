@@ -660,6 +660,10 @@ export interface MyLuckyView {
   chest: ChestView
   /** 오늘 더 팔 수 있는 섬 수. */
   digsLeft: number
+  /** 오늘 판 섬의 코드들 — 다시 갔을 때 이미 판 섬인지 안다. */
+  dug: string[]
+  /** 내 섬의 코드(아직 만들지 않았으면 없다). */
+  island?: string
 }
 
 /** 무엇이 나왔나와 그 뒤의 내 것. */

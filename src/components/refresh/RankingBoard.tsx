@@ -27,12 +27,14 @@ interface RankingBoardProps {
 
 /**
  * 한 놀거리의 이번 주 랭킹 줄(제목과 게임 고르기는 Rankings 가 그린다): 위에서 다섯 줄과 내 기록 한 줄(다섯 줄 안에 내가 있으면 그 줄을, 내 기록 줄은 늘 뒤집은 색으로 도드라지게). 월요일마다 새로 시작한다.
- * 랭킹에는 로그인한 사람만 오른다 — 손님에게는 그 한 줄을 대신 보인다. 받지 못하면 아무것도 그리지 않는다
+ * 랭킹에는 로그인한 사람만 오른다 — 손님에게는 그 한 줄을 대신 보인다. 받지 못하면 다시 받는 단추를 보인다
  */
 export default function RankingBoard({ slug }: RankingBoardProps) {
   const t = useTranslations("refresh.ranking");
   const { status } = useAuth();
   const [ranking, setRanking] = useState<Ranking | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
+  const [round, setRound] = useState(0);
   // undefined = 아직 묻는 중(그동안 "기록 없음"이라고 말하지 않는다)
   const [mine, setMine] = useState<MyRank | null | undefined>(undefined);
 
@@ -43,11 +45,13 @@ export default function RankingBoard({ slug }: RankingBoardProps) {
       .then((got) => {
         if (!cancelled) setRanking(got);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setHasFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, round]);
 
   useEffect(() => {
     if (status !== "authenticated") return;
@@ -65,6 +69,20 @@ export default function RankingBoard({ slug }: RankingBoardProps) {
     };
   }, [slug, status]);
 
+  if (hasFailed && !ranking) {
+    const retry = () => {
+      setHasFailed(false);
+      setRound((n) => n + 1);
+    };
+    return (
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-[12px]">
+        <span className="text-[15px] font-semibold">{t("failed")}</span>
+        <button type="button" data-size="sm" data-tone="white" className="play-btn" onClick={retry}>
+          {t("retry")}
+        </button>
+      </div>
+    );
+  }
   if (!ranking || ranking.kind === "none") return null;
   const rows = ranking.rows.slice(0, TOP);
   const isMember = status === "authenticated";
@@ -89,9 +107,9 @@ export default function RankingBoard({ slug }: RankingBoardProps) {
                 {row.rank}
               </span>
               <span
-                className={`flex min-w-0 items-center gap-[8px] ${row.rank === 1 ? "text-[19px] font-medium" : "text-[16px]"}`}
+                className={`flex min-w-0 flex-wrap items-center gap-x-[8px] gap-y-[4px] ${row.rank === 1 ? "text-[19px] font-medium" : "text-[16px]"}`}
               >
-                <span className="min-w-0 truncate">{row.name}</span>
+                <span className="max-w-full min-w-0 truncate">{row.name}</span>
                 {row.rank === myRank ? (
                   <span className="shrink-0 text-[13px]">{t("me")}</span>
                 ) : null}

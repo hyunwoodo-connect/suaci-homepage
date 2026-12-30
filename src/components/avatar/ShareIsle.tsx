@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
 import PlayIcon from "@/components/refresh/PlayIcon";
@@ -20,6 +20,7 @@ export default function ShareIsle() {
   const router = useRouter();
   const { status } = useAuth();
   const [note, setNote] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [code, setCode] = useState<string | null>(null);
   const isMember = status === "authenticated";
 
@@ -38,10 +39,12 @@ export default function ShareIsle() {
     };
   }, [isMember]);
 
-  function tell(key: "copied" | "failed") {
-    const text = t(key);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function tell(text: string, isKept = false) {
+    clearTimeout(timer.current);
     setNote(text);
-    setTimeout(() => setNote(null), NOTE_MS);
+    if (!isKept) timer.current = setTimeout(() => setNote(null), NOTE_MS);
   }
 
   async function share() {
@@ -49,21 +52,28 @@ export default function ShareIsle() {
       router.push({ pathname: "/login", query: { next: REFRESH_PATH } });
       return;
     }
+    const mine = code ?? (await refreshApi.myIsland().catch(() => null));
+    if (!mine) {
+      const failed = t("failed");
+      tell(failed);
+      return;
+    }
+    const path = getPathname({ href: `${ISLAND_PATH}/${mine}`, locale });
+    const url = `${location.origin}${path}`;
     try {
-      const mine = code ?? (await refreshApi.myIsland());
-      const path = getPathname({ href: `${ISLAND_PATH}/${mine}`, locale });
-      const url = `${location.origin}${path}`;
       const isPhone = matchMedia("(pointer: coarse)").matches;
       if (isPhone && "share" in navigator) {
         await navigator.share({ url });
         return;
       }
       await navigator.clipboard.writeText(url);
-      tell("copied");
+      const copied = t("copied");
+      tell(copied);
     } catch (err) {
       // 공유 창을 그냥 닫은 것은 실패가 아니다
       if (err instanceof DOMException && err.name === "AbortError") return;
-      tell("failed");
+      // 브라우저가 공유와 복사를 막았다 — 손으로 복사할 수 있게 주소를 남겨 둔다
+      tell(url, true);
     }
   }
 
@@ -81,7 +91,7 @@ export default function ShareIsle() {
       </button>
       <span role="status">
         {note ? (
-          <span className="play-tag absolute right-0 bottom-[calc(100%+10px)] whitespace-nowrap">
+          <span className="play-tag absolute right-0 bottom-[calc(100%+64px)] w-max max-w-[min(340px,86vw)] text-center leading-[1.3] break-all select-all">
             {note}
           </span>
         ) : null}

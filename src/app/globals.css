@@ -826,6 +826,17 @@ video {
   --ink-soft: #ece6ff;
   color: var(--ink);
 }
+/* 구름과 별이 글자 뒤를 지나가도 읽히게 하늘빛을 두른다 */
+.store-shell[data-view="refresh"] .store-nav {
+  text-shadow:
+    0 0 4px #e8f8ff,
+    0 0 10px #e8f8ff;
+}
+.store-shell[data-view="refresh"][data-night] .store-nav {
+  text-shadow:
+    0 0 4px #2a2158,
+    0 0 10px #2a2158;
+}
 .store-shell[data-view="refresh"][data-night] .play-hint {
   color: #f6f1ff;
 }

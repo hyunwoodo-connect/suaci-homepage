@@ -764,7 +764,9 @@
       "chaseScore": "▲ {name} {gap}",
       "mineNone": "MY BEST –",
       "guest": "ログインでランキングに登録",
-      "me": "YOU"
+      "me": "YOU",
+      "failed": "ランキングを読み込めませんでした。",
+      "retry": "RETRY"
     },
     "shop": {
       "title": "SHOP",
@@ -831,7 +833,8 @@
         "up": "UP!",
         "down": "DOWN",
         "same": "SAFE"
-      }
+      },
+      "invite": "友だちの島に遊びに来て、宝物を掘ってみてください。"
     }
   }
 }

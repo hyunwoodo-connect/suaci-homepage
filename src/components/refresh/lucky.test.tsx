@@ -55,6 +55,7 @@ const mineWith = (patch: Partial<MyLucky> = {}): MyLucky => ({
     canGo: false,
   },
   digsLeft: 3,
+  dug: [],
   ...patch,
 });
 const READY = {

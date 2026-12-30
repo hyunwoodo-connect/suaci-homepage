@@ -1,6 +1,7 @@
 import type { TokenResponse } from "@/types";
 
-const KEY = "suaci.auth.tokens";
+/** 토큰을 두는 자리 — 다른 탭에서 바뀌면 이 이름으로 알림이 온다 */
+export const TOKEN_KEY = "suaci.auth.tokens";
 const hasWindow = (): boolean => typeof window !== "undefined";
 
 /** 로그인 토큰 보관(localStorage). 서버 렌더에서는 비어 있는 것처럼 동작한다 */
@@ -8,12 +9,12 @@ export const tokenStore = {
   save(t: TokenResponse): void {
     if (hasWindow()) {
       const serialized = JSON.stringify(t);
-      localStorage.setItem(KEY, serialized);
+      localStorage.setItem(TOKEN_KEY, serialized);
     }
   },
   read(): TokenResponse | null {
     if (!hasWindow()) return null;
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(TOKEN_KEY);
     if (!raw) return null;
     try {
       return JSON.parse(raw) as TokenResponse;
@@ -33,6 +34,6 @@ export const tokenStore = {
     return this.read()?.refreshToken ?? null;
   },
   clear(): void {
-    if (hasWindow()) localStorage.removeItem(KEY);
+    if (hasWindow()) localStorage.removeItem(TOKEN_KEY);
   },
 };
