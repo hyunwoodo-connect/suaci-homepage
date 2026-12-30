@@ -16,6 +16,11 @@ import { DAY_OFF } from "./day-off";
 import { UNTANGLE } from "./untangle";
 import { FULL_FACE } from "./full-face";
 import { FIRST_OUT } from "./first-out";
+import { ROBO_VAC } from "./robo-vac";
+import { STAR_LINE } from "./star-line";
+import { UNBOX } from "./unbox";
+import { LAUNDRY } from "./laundry";
+import { RAMYEON } from "./ramyeon";
 import { SOCK_PAIRS } from "./sock-pairs";
 
 // 게임 틀에 끼운 게임 모두. 새 게임은 여기 한 줄 — 놀이 목록(index.ts)과 게임 틀(GameShell)이 둘 다 이 표를 읽는다.
@@ -39,6 +44,11 @@ const GAMES: Record<string, GameModule> = {
   [UNTANGLE.id]: UNTANGLE,
   [FULL_FACE.id]: FULL_FACE,
   [FIRST_OUT.id]: FIRST_OUT,
+  [ROBO_VAC.id]: ROBO_VAC,
+  [STAR_LINE.id]: STAR_LINE,
+  [UNBOX.id]: UNBOX,
+  [LAUNDRY.id]: LAUNDRY,
+  [RAMYEON.id]: RAMYEON,
   [SOCK_PAIRS.id]: SOCK_PAIRS,
 };
 

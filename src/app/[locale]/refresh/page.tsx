@@ -3,8 +3,8 @@ import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
 import AvatarStage from "@/components/avatar/AvatarStage";
-import EventCard from "@/components/events/EventCard";
-import DuoFilter from "@/components/game/DuoFilter";
+import { getActivity } from "@/activities";
+import GameLobby from "@/components/refresh/GameLobby";
 import ItemShop from "@/components/refresh/ItemShop";
 import Rankings from "@/components/refresh/Rankings";
 import RefreshMine from "@/components/refresh/RefreshMine";
@@ -25,7 +25,7 @@ export async function generateMetadata({
 }
 
 /**
- * refresh — 잠깐 쉬러 오는 곳. 왼쪽에 제목, 오른쪽에 위에서부터 내 아바타(여기서 꾸민다) · 내 포인트와 이름 · 게임들의 작은 칸 · 이번 주 랭킹(게임을 골라 본다) · 포인트로 받는 옷.
+ * refresh — 잠깐 쉬러 오는 곳. 왼쪽에 제목, 오른쪽은 게임 로비다: 위에서부터 내 아바타(여기서 꾸민다) · 내 포인트와 이름 · 오늘의 한 판과 게임들(깬 게임에는 도장) · 이번 주 랭킹(게임을 골라 본다) · 포인트로 받는 옷.
  * 게임을 불러오지 못하면 빈 상태로 보여 준다(아바타와 내 것은 그대로 선다).
  */
 export default async function RefreshPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -44,9 +44,14 @@ export default async function RefreshPage({ params }: { params: Promise<{ locale
     .filter((e) => e.phase === "live" && e.play && e.play.rank !== "none")
     .map(({ slug, card }) => ({ slug, title: card.title }));
 
+  // 목록 그림은 게임 모듈이 가진다 — 놀이 목록을 브라우저 묶음에 싣지 않게 여기서 주소만 뽑아 넘긴다
+  const games = events.map((event) => ({
+    event,
+    thumbnail: getActivity(event.activityId)?.thumbnail,
+  }));
+
   return (
     <StoreView mid={<RefreshMid />}>
-      <DuoFilter />
       {/* 아바타는 열린 게임이 없어도 늘 서 있다(오너 12/22) — refresh 는 내 아바타가 사는 곳이다 */}
       <AvatarStage />
       <RefreshMine />
@@ -55,21 +60,7 @@ export default async function RefreshPage({ params }: { params: Promise<{ locale
           {t("empty")}
         </p>
       ) : (
-        <section className="border-b border-line">
-          <div className="flex flex-col gap-[4px] px-[20px] py-[24px] md:px-[32px] md:py-[28px]">
-            <h2 className="m-0 text-[22px] leading-[1.1] font-medium tracking-[-0.03em]">
-              {t("games")}
-            </h2>
-            <p className="m-0 text-[14px] leading-[1.4] text-grey">{t("gamesNote")}</p>
-          </div>
-          <ul className="m-0 grid list-none grid-cols-2 p-0 lg:grid-cols-3">
-            {events.map((event) => (
-              <li key={event.eventId}>
-                <EventCard event={event} />
-              </li>
-            ))}
-          </ul>
-        </section>
+        <GameLobby games={games} />
       )}
       <Rankings games={ranked} />
       <ItemShop />

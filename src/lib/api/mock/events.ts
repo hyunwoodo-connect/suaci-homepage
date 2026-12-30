@@ -215,6 +215,61 @@ const MOCK_EVENTS: MockEvent[] = [
     },
   },
   {
+    eventId: "robovac01",
+    slug: "robo-vac",
+    activityId: "robo-vac",
+    card: { title: "청소는 얘가 해요", summary: "나는 누워서 손가락만 까딱.", order: 21 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "쓱 밀면 그쪽으로 가요. 가구는 피해서요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "star01",
+    slug: "star-line",
+    activityId: "star-line",
+    card: { title: "별 보러 갈래", summary: "잠 안 오는 밤, 옥상에서 별 잇기.", order: 22 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "손 떼지 말고 한 번에 이어요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "unbox01",
+    slug: "unbox",
+    activityId: "unbox",
+    card: { title: "택배 왔다", summary: "문 앞에 쌓인 상자, 테이프 쭉 긋기.", order: 23 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "테이프를 따라 그어 상자를 뜯어요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "laundry01",
+    slug: "laundry",
+    activityId: "laundry",
+    card: { title: "빨래 끝", summary: "갠 빨래 탑, 무너지기 전에 옷장까지.", order: 24 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "기우는 반대로 밀어 줘요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "ramyeon01",
+    slug: "ramyeon",
+    activityId: "ramyeon",
+    card: { title: "라면 물 올렸어", summary: "넘치기 전에 불 줄이기. 세 그릇만.", order: 22 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "누르면 센 불, 떼면 약한 불.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
     eventId: "socks01",
     slug: "sock-pairs",
     activityId: "sock-pairs",

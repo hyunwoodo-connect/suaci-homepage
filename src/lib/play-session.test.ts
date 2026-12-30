@@ -18,12 +18,19 @@ beforeEach(() => {
 });
 
 describe("createPlaySession", () => {
+  it("벌로 붙은 시간이 있는 판 → 서버에 그 시간을 같이 알린다", async () => {
+    const s = session(true);
+    s.begin();
+    await s.clear(45, undefined, 15);
+    expect(api.clearPlay).toHaveBeenCalledWith("play-1", 45, true, undefined, 15);
+  });
+
   it("하루 첫 판 → 포인트·박스·잔액을 돌려준다(연 판의 id 로 알린다)", async () => {
     const s = session(true);
     s.begin();
     const outcome = await s.clear(31.2);
     expect(api.startPlay).toHaveBeenCalledWith({ slug: "teum", previewToken: "pv" }, true);
-    expect(api.clearPlay).toHaveBeenCalledWith("play-1", 31.2, true, undefined);
+    expect(api.clearPlay).toHaveBeenCalledWith("play-1", 31.2, true, undefined, undefined);
     expect(outcome).toEqual({
       status: "rewarded",
       points: 10,

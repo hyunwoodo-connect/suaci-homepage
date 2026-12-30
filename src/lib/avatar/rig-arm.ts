@@ -24,9 +24,11 @@ const MOST = 0.985;
 /** 손이 어깨에 이보다 가까이 오지 않는다(팔 길이에 대한 몫) — 완전히 접힌 팔은 소매가 뭉친다 */
 const LEAST = 0.35;
 /** 팔이 몸 가운데 너머 반대쪽으로 넘어가는 한도(방향의 옆 성분) */
-const CROSS = 0.5,
-  OFF_SQUARED = 1 - CROSS * CROSS,
-  OFF_CROSS = Math.sqrt(OFF_SQUARED);
+const CROSS = 0.5;
+/** 앞으로 뻗지 않은(매달린) 팔의 손은 이만큼은 몸 바깥에 있다(방향의 옆 성분) — 안 그러면 팔이 몸통과 치마 속으로 들어간다 */
+const HANG = 0.56;
+/** 이만큼(방향의 앞 성분) 앞으로 뻗어야 손이 몸 가운데 너머까지 간다 */
+const AHEAD = 0.6;
 const AX = new THREE.Vector3(1, 0, 0),
   AY = new THREE.Vector3(0, 1, 0),
   AZ = new THREE.Vector3(0, 0, 1);
@@ -160,7 +162,7 @@ export function pointArm(
 /**
  * 그 팔을 poseBone 과 같은 값으로 잡는다 — 위팔(sw = 앞뒤, lo = 내리기·들기, tw = 위에서 본 돌리기)과
  * 아래팔(foreSw·foreLo·foreTw)에 주던 값 그대로다. 팔꿈치와 손이 놓이는 자리는 그 값이 뜻하던 그대로이고,
- * 뼈는 그 자리로 가장 짧게 돌아서 손바닥이 뒤집히지 않는다. 손이 몸 가운데를 넘어 반대쪽으로 꼬이지도 않는다
+ * 뼈는 그 자리로 가장 짧게 돌아서 손바닥이 뒤집히지 않는다. 손과 팔꿈치는 몸통 속으로 들어가지 않는다(keepOutside)
  */
 export function swingArm(
   rig: Rig,
@@ -200,23 +202,13 @@ export function swingArm(
   upperWay.applyQuaternion(swing);
   foreWay.applyQuaternion(boneTurn);
   spot.copy(upperWay).add(foreWay);
-  // 손이 몸 가운데 너머로는 CROSS 까지만(두 손이 가운데에서 만날 만큼)
   const long = spot.length(),
     outward = side === "left" ? rig.leftDir : -rig.leftDir;
   if (long > 1e-6) spot.divideScalar(long);
-  const across = spot.z * outward;
-  if (across < -CROSS) {
-    // 옆 성분만 한도로 줄이고 나머지(앞뒤·위아래)를 그만큼 키운다. 나머지가 없으면 아래로 내린다
-    const rest = Math.hypot(spot.x, spot.y),
-      isFlat = rest < 1e-3;
-    if (isFlat) spot.set(0, -1, 0);
-    const size = isFlat ? 1 : rest,
-      kept = OFF_CROSS / size,
-      x = spot.x * kept,
-      y = spot.y * kept,
-      z = -CROSS * outward;
-    spot.set(x, y, z);
-  }
+  keepOutside(spot, outward, rig.faceDir);
+  // 팔꿈치도 몸 안쪽으로 접지 않는다
+  upperWay.normalize();
+  keepOutside(upperWay, outward, rig.faceDir);
   spot.multiplyScalar(long).applyQuaternion(toWorld).add(shoulder);
   upperWay.applyQuaternion(toWorld);
   solve(rig, side, spot, upperWay, true);
@@ -231,6 +223,31 @@ export function shoulderAt(rig: Rig, side: ArmSide, out: THREE.Vector3) {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 방향(몸 모델 축: x 앞뒤·y 위·z 옆)이 몸을 뚫지 않게 한다: 앞으로 뻗은 만큼만 몸 가운데를 넘어가고(CROSS 까지),
+// 매달리거나 뒤로 간 팔은 몸 바깥(HANG)에 남는다. 옆 성분만 고치고 나머지(앞뒤·위아래)를 그만큼 줄이거나 키운다
+function keepOutside(way: THREE.Vector3, outward: number, faceDir: number) {
+  const forward = way.x * faceDir,
+    reached = forward / AHEAD,
+    ahead = THREE.MathUtils.clamp(reached, 0, 1),
+    // 어깨 위로 든 팔은 막지 않는다 — 수평 둘레에서 서서히 푼다(한 번에 풀면 팔이 튄다)
+    lifted = THREE.MathUtils.smoothstep(way.y, -0.1, 0.3),
+    freed = Math.max(ahead, lifted),
+    least = THREE.MathUtils.lerp(HANG, -CROSS, freed),
+    across = way.z * outward;
+  if (across >= least) return;
+  const rest = Math.hypot(way.x, way.y),
+    isFlat = rest < 1e-3;
+  // 앞뒤·위아래가 없으면(옆으로만 누운 팔) 아래로 내린다
+  if (isFlat) way.set(0, -1, 0);
+  const size = isFlat ? 1 : rest,
+    keptSquared = 1 - least * least,
+    kept = Math.sqrt(keptSquared) / size,
+    x = way.x * kept,
+    y = way.y * kept,
+    z = least * outward;
+  way.set(x, y, z);
+}
 
 // 팔꿈치가 향하는 쪽(몸 기준)을 pole 에 담는다: 준 것이 없으면 아래·그 팔의 바깥·조금 뒤
 function elbowWay(side: ArmSide, given?: THREE.Vector3) {

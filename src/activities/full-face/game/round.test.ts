@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ORDERS } from "./orders";
 import type { ProductId } from "./products";
-import { DEADLINE_SECONDS, Round } from "./round";
+import { DEADLINE_SECONDS, LAST_CALL_SECONDS, Round } from "./round";
 
 const ORDER = ORDERS[0],
   ALL = ORDER.steps.map((step) => step.product),
@@ -52,17 +52,63 @@ describe("Round", () => {
   it("넉넉히 남기고 찍으면 → 덤 점수를 다 받는다", () => {
     const round = new Round(ORDER);
     round.start(0);
-    expect(round.score(ALL, () => 100, DEADLINE_MS / 2)).toBe(100);
-    expect(round.timeBonus(DEADLINE_MS / 2)).toBe(10);
+    expect(round.score(ALL, () => 100, DEADLINE_MS * 0.4)).toBe(100);
+    expect(round.timeBonus(ALL, DEADLINE_MS * 0.4)).toBe(10);
+  });
+
+  it("더 오래 걸린 손은 → 덤을 덜 받는다", () => {
+    const round = new Round(ORDER);
+    round.start(0);
+    expect(round.timeBonus(ALL, DEADLINE_MS * 0.7)).toBe(5);
+  });
+
+  it("하나만 남으면 → 한 번 재촉하고 마감이 당겨지지만 덤은 그대로다", () => {
+    const round = new Round(ORDER),
+      calledAt = DEADLINE_MS * 0.4;
+    round.start(0);
+    expect(round.callLast(ALL.slice(0, 5), calledAt)).toBe(false);
+    expect(round.callLast(ALL.slice(0, 6), calledAt)).toBe(true);
+    expect(round.callLast(ALL.slice(0, 6), calledAt)).toBe(false);
+    expect(round.timeLeft(calledAt)).toBeCloseTo(LAST_CALL_SECONDS / DEADLINE_SECONDS);
+    expect(round.timeLeft(calledAt + LAST_CALL_SECONDS * 1000)).toBe(0);
+    expect(round.timeBonus(ALL, calledAt)).toBe(10);
+  });
+
+  it("하나를 못 바르고 찍히면 → 시간이 남았어도 덤이 없다", () => {
+    const round = new Round(ORDER);
+    round.start(0);
+    expect(round.timeBonus(ALL.slice(0, 6), DEADLINE_MS * 0.4)).toBe(0);
+  });
+
+  it("마감이 얼마 안 남았을 때 재촉하면 → 시간이 늘지 않는다", () => {
+    const round = new Round(ORDER);
+    round.start(0);
+    round.callLast(ALL.slice(0, 6), DEADLINE_MS * 0.95);
+    expect(round.timeLeft(DEADLINE_MS * 0.95)).toBeCloseTo(0.05);
+  });
+
+  it("사진을 찍은 뒤에 하나만 남으면 → 재촉하지 않는다", () => {
+    const round = new Round(ORDER);
+    round.start(0);
+    round.shoot(DEADLINE_MS);
+    expect(round.callLast(ALL.slice(0, 6), DEADLINE_MS + 1000)).toBe(false);
+  });
+
+  it("바르다 만 것 → 칠한 만큼 받되 60점까지, 찍을 만한지 볼 때는 0점이다", () => {
+    const round = new Round(ORDER),
+      six = ALL.slice(0, 6);
+    expect(round.marks(six, () => 88)).toEqual([88, 88, 88, 88, 88, 88, 60]);
+    expect(round.finished(six, () => 88)).toEqual([88, 88, 88, 88, 88, 88, 0]);
   });
 
   it("마감에 찍히면 → 덤 점수가 없고, 안 바른 것은 0점이다", () => {
     const round = new Round(ORDER);
     round.start(0);
-    const half = ALL.slice(0, 3);
-    expect(round.timeBonus(DEADLINE_MS)).toBe(0);
-    expect(round.marks(half, () => 100)).toEqual([100, 100, 100, 0, 0, 0, 0]);
-    expect(round.score(half, () => 100, DEADLINE_MS)).toBe(39);
+    const half = ALL.slice(0, 3),
+      scoreOf = (id: ProductId) => (half.includes(id) ? 100 : 0);
+    expect(round.timeBonus(ALL, DEADLINE_MS)).toBe(0);
+    expect(round.marks(half, scoreOf)).toEqual([100, 100, 100, 0, 0, 0, 0]);
+    expect(round.score(half, scoreOf, DEADLINE_MS)).toBe(39);
   });
 });
 

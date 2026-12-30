@@ -30,7 +30,6 @@ const RING = 20,
 const CENTER = CHIP / 2,
   TOP = CENTER - RING,
   BOTTOM = CENTER + RING;
-const BONUS_TEXT = "남기면 +10점";
 /** 칸 아래 딱지: 별, 또는 다시 바르라는 말 */
 const STAR = "★",
   REDO_TEXT = "다시";
@@ -119,7 +118,7 @@ export class Ticket {
       borderRadius: "999px",
       background: "rgba(255,255,255,.92)",
     });
-    this.bonus.textContent = BONUS_TEXT;
+    this.bonus.textContent = "";
     this.rushFill = add(track, "div", {
       width: "100%",
       height: "100%",
@@ -226,10 +225,9 @@ export class Ticket {
     chip.el.animate(frames, { duration: 700, iterations: 2, easing: "ease-in-out" });
   }
 
-  /** 마감 직전의 몇 초: 띠가 붉어지고 남은 초를 센다. null 이면 평소대로 */
-  setTight(seconds: number | null) {
-    const isTight = seconds !== null,
-      text = isTight ? `${seconds}초!` : BONUS_TEXT;
+  /** 남은 초를 적는다. 마감 직전(isTight)이면 띠가 붉어지고 숫자가 튄다 */
+  setSeconds(seconds: number, isTight: boolean) {
+    const text = isTight ? `${seconds}초!` : `${seconds}초, 남기면 +10`;
     this.rushFill.style.background = isTight ? ALERT : INK;
     this.bonus.style.color = isTight ? ALERT : INK;
     if (this.bonus.textContent === text) return;
