@@ -1,29 +1,32 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-import { lowerRatio, Pace } from "./pace";
+import { Sharpness } from "./pace";
 
 /** 화면 배율의 위 끝 — 배율을 올리면 그릴 픽셀 수가 제곱으로 는다 */
 const TOP_RATIO = 2;
 
 /**
- * 게임의 캔버스에 그리는 것(부드러운 그림자). 폰이 따라오지 못하면 스스로 화면 배율을 낮춘다 —
- * 조금 흐려지는 것이 끊기는 것보다 낫다. 한 번 낮춘 배율은 그 판 동안 올리지 않는다(오르내리면 더 눈에 띈다)
+ * 게임의 캔버스에 그리는 것(부드러운 그림자). 폰이 따라오지 못하면 스스로 화면 배율을 낮춘다(pace.ts)
  */
 export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }),
     ratio = Math.min(window.devicePixelRatio || 1, TOP_RATIO),
-    pace = new Pace(),
+    sharp = new Sharpness(ratio),
     draw = renderer.render.bind(renderer);
+  // 한 장을 여러 번에 나눠 그리는 게임이 있다 — 한 장은 한 번만 센다
+  let isCounted = false;
   renderer.setPixelRatio(ratio);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.render = (scene, camera) => {
-    const now = performance.now();
-    if (renderer.getRenderTarget() === null && pace.isSlow(now)) {
-      const current = renderer.getPixelRatio(),
-        next = lowerRatio(current);
-      if (next < current) renderer.setPixelRatio(next);
+    if (!isCounted && renderer.getRenderTarget() === null) {
+      isCounted = true;
+      queueMicrotask(() => {
+        isCounted = false;
+      });
+      const now = performance.now();
+      if (sharp.tick(now)) renderer.setPixelRatio(sharp.ratio);
     }
     draw(scene, camera);
   };

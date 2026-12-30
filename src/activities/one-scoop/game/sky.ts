@@ -93,6 +93,10 @@ export class Sky {
     this.donut.rotation.set(1.05, 0.25, 0.3);
     this.sweets = clayMesh(macaronPlanets, this.toy);
     this.stars = createStars();
+    // 점의 크기는 기기 픽셀이다 — 화면 배율이 바뀌어도 같은 크기로 보이게
+    this.stars.onBeforeRender = (renderer) => {
+      this.stars.material.uniforms.uScale.value = renderer.getPixelRatio() / 2;
+    };
     this.root.add(this.backdrop, this.plane, this.balloon, this.moon, this.donut, this.stars);
     this.root.add(this.sweets, ...this.clouds);
     for (const c of [this.plane, this.propeller, this.balloon, this.donut, this.sweets])
@@ -389,7 +393,7 @@ function createStars() {
     depthWrite: false,
     uniforms: {
       uTime: { value: 0 },
-      uScale: { value: Math.min(2, window.devicePixelRatio || 1) / 2 },
+      uScale: { value: 1 },
     },
     vertexShader: `attribute vec2 aLook; uniform float uTime, uScale; varying float vGlow;
     void main() {
