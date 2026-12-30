@@ -9,14 +9,14 @@ import { thumbKey } from "./parts";
 /** 옷장 글자의 글꼴(놀이 화면 글자와 같은 시스템 글꼴) */
 const FONT = '-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
 // 사이트의 두 색(globals.css `:root` 의 `--ink`·`--paper`)과 그 둘을 섞은 단계. 이 판은 React 밖에서 그려 CSS 변수가 닿지 않는 놀이 화면에도 뜨므로 값으로 적는다
-const INK = "#0b5c35",
-  PAPER = "#d2f074",
+const INK = "#08341e",
+  PAPER = "#caf15e",
   /** 옅은 채움(`--studio`) */
-  CHIP = "#bee16e",
+  CHIP = "#b7de58",
   /** 작은 보조 글자(`--grey`) */
-  GREY = "#27713e",
+  GREY = "#234e27",
   /** 장식 선(`--line`) */
-  LINE = "#82b55b";
+  LINE = "#7ca544";
 
 /**
  * 옷장 판이 오르내리는 움직임. 닫힐 때는 다 내려간 뒤에 숨긴다 — 화면 밖에 내려가 있어도 판의 그림자가 화면 맨 아래에 비치기 때문이다
@@ -333,7 +333,7 @@ export class Closet {
       return;
     }
     if (value) b.style.background = value;
-    else if (tab === "top") b.style.background = "linear-gradient(135deg,#ff2f8e 50%,#a9ff39 50%)";
+    else if (tab === "top") b.style.background = "linear-gradient(135deg,#ff2f8e 50%,#caf15e 50%)";
   }
 
   // 칸의 읽는 이름: 고른 것의 이름, 비운 칸은 '없음'(소품)·'원래 옷'(옷)

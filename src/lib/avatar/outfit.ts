@@ -29,10 +29,10 @@ export const PRINTS = [
 ] as const;
 
 /** 치마 단색(무늬 대신) */
-const SKIRT_COLORS = ["#2b2e2d", "#ff5a1f", "#ffd400", "#1e8fff", "#a9ff39", "#ff8fbd"] as const;
+const SKIRT_COLORS = ["#2b2e2d", "#ff5a1f", "#ffd400", "#1e8fff", "#caf15e", "#ff8fbd"] as const;
 
 /** 신발 색 */
-const SHOE_COLORS = ["#2b2e2d", "#ff3d2e", "#ffd400", "#a9ff39", "#8a5cff", "#b5651d"] as const;
+const SHOE_COLORS = ["#2b2e2d", "#ff3d2e", "#ffd400", "#caf15e", "#8a5cff", "#b5651d"] as const;
 
 /** 옷장 탭: 옷 셋과 소품 칸 다섯 */
 export const LOOK_TABS = ["top", "bot", "shoe", ...PART_SLOTS] as const;
@@ -67,7 +67,7 @@ export const STUDIO_BG: Readonly<Record<string, string>> = {
   calendar: "#ffd9c7",
   moon: "#ffe9a3",
   ice_cream: "#ffc6d9",
-  lime_slice: "#d2f074",
+  lime_slice: "#caf15e",
   sticky: "#a5dcf5",
   coin: "#ffd9e4",
   paper_ball: "#ffe27a",
@@ -120,13 +120,17 @@ export function randomLook(rand: () => number, locks: Locks): AvatarLook {
   return look;
 }
 
+/** 키컬러를 바꾸기 전(2026-12-30 전)에 저장된 라임 값 — 지금 라임으로 읽는다 */
+const OLD_LIME: Readonly<Record<string, string>> = { "#a9ff39": "#caf15e", "#d2f074": "#caf15e" };
+
 /** 저장해 둔 차림을 읽는다: 탭마다 표에 있는 값만 받고, 없거나 모르는 값은 기본으로 */
 export function readLook(raw: unknown): AvatarLook {
   const look = { ...DEFAULT_LOOK };
   if (typeof raw !== "object" || raw === null) return look;
   const rec = raw as Record<string, unknown>;
   for (const tab of LOOK_TABS) {
-    const v = rec[tab];
+    const saved = rec[tab],
+      v = typeof saved === "string" ? (OLD_LIME[saved] ?? saved) : saved;
     if (typeof v === "string" && optionsFor(tab).includes(v)) look[tab] = v;
   }
   return look;

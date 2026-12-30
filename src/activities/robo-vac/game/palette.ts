@@ -47,6 +47,6 @@ export const CAT = "#f4a340",
   CAT_BELLY = "#fff3dc",
   CAT_EAR = "#ff9fb0";
 /** 민 쪽 화살표(밝은 바닥 위에서 또렷한 짙은 초록)와 반짝임 */
-export const ARROW = "#0b5c35",
+export const ARROW = "#08341e",
   ARROW_DROPPED = "#9aa0b5",
   SPARK = "#fffbe0";

@@ -18,7 +18,7 @@ export const SNAG = "#ff4d3d",
   SPARK = "#ffe36b",
   PIN = "#8d96b8";
 /** 옮길 자리를 알리는 고리 */
-export const HINT = "#d2f074";
+export const HINT = "#caf15e";
 
 /** 줄의 종류마다: 줄의 색 · 굵기(m) · 구슬의 색들 */
 export const LOOKS: Readonly<

@@ -12,7 +12,7 @@ export const PAPERS: Burst = { kind: "flake", count: 16, colors: [C.WHITE, C.PAP
 /** 흘린 도장(수는 흘린 만큼) */
 export const DROPPED: Burst = { kind: "flake", count: 3, colors: [C.INK_BLUE, C.WHITE], size: 0.4, spread: 3, rise: 3.4, seconds: 1.2, weight: 1 }; // prettier-ignore
 /** 튕겨 냈다 */
-export const BOUNCE: Burst = { kind: "flake", count: 9, colors: ["#d2f074", C.WHITE], size: 0.2, spread: 5, rise: 1, seconds: 0.5, weight: 0.3 }; // prettier-ignore
+export const BOUNCE: Burst = { kind: "flake", count: 9, colors: ["#caf15e", C.WHITE], size: 0.2, spread: 5, rise: 1, seconds: 0.5, weight: 0.3 }; // prettier-ignore
 /** 꼬리에 남는 김 */
 export const VAPOR: Burst = { kind: "puff", count: 1, colors: [C.WHITE], size: 0.13, spread: 0.25, rise: 0, seconds: 0.7, weight: 0 }; // prettier-ignore
 /** 바람이 가득할 때 꼬리의 반짝이 */
@@ -24,7 +24,7 @@ export const SCRAPE: Burst = { kind: "puff", count: 4, colors: [C.WHITE, "#eef4f
 /** 바람이 가득 찼다 */
 export const GUST: Burst = { kind: "puff", count: 12, colors: [C.WHITE], size: 0.2, spread: 4.5, rise: 0, seconds: 0.6, weight: 0 }; // prettier-ignore
 /** 다 모았다: 비행기표 꽃가루 */
-export const CONFETTI: Burst = { kind: "flake", count: 80, colors: [C.GOLD, C.WHITE, "#ff8fa3", "#7fd8ff", "#d2f074", C.INK_BLUE], size: 0.26, spread: 9, rise: 5, seconds: 2.2, weight: 0.5 }; // prettier-ignore
+export const CONFETTI: Burst = { kind: "flake", count: 80, colors: [C.GOLD, C.WHITE, "#ff8fa3", "#7fd8ff", "#caf15e", C.INK_BLUE], size: 0.26, spread: 9, rise: 5, seconds: 2.2, weight: 0.5 }; // prettier-ignore
 /** 모래에 내려앉았다 */
 export const SANDY: Burst = { kind: "puff", count: 10, colors: [C.SAND, "#fff1cf"], size: 0.24, spread: 2.6, rise: 1.8, seconds: 0.7, weight: 0.6 }; // prettier-ignore
 /** 바다에 퐁당 */

@@ -97,7 +97,7 @@ export function createLawnMesh(s: Services, lawn: Lawn, tex: THREE.Texture): THR
   ge.setIndex(idx);
   const mat = new THREE.MeshBasicMaterial({
     map: tex,
-    color: 0xa9ff39,
+    color: 0xcaf15e,
     transparent: true,
     opacity: 0.88,
     depthWrite: false,

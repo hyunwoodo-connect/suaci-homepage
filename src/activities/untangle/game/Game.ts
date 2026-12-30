@@ -44,7 +44,7 @@ const LOW_BACK = -4;
 const SPIN_RADIUS = 74,
   SPIN_LEARNED = 1.5;
 /** 다 감았을 때 터지는 색 */
-const PARTY: readonly string[] = ["#ff5f6d", "#ffd23f", "#59c3ff", "#d2f074", "#ff8fd0"];
+const PARTY: readonly string[] = ["#ff5f6d", "#ffd23f", "#59c3ff", "#caf15e", "#ff8fd0"];
 
 /** 무엇을 하는 중: 첫 손길 기다리기 · 놀기 · 깨고 나서 */
 type Phase = "ready" | "play" | "ending";

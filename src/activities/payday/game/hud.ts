@@ -16,12 +16,12 @@ const SAY_ROOM = 4;
 const TICK_OFF = "0.2";
 /** 동전 그림 */
 const COIN_ICON =
-  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M12 6.2l1.7 3.6 3.9.5-2.9 2.7.8 3.9-3.5-2-3.5 2 .8-3.9-2.9-2.7 3.9-.5z" fill="#d2f074"/></svg>';
+  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M12 6.2l1.7 3.6 3.9.5-2.9 2.7.8 3.9-3.5-2-3.5 2 .8-3.9-2.9-2.7 3.9-.5z" fill="#caf15e"/></svg>';
 /** 좌우로 미는 손 그림 */
 const HAND_ICON =
-  '<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><path d="M27 34V14a5 5 0 0110 0v14l11 2.4a7 7 0 015.4 8L51 52a8 8 0 01-8 6H32a9 9 0 01-7-3.4L14 41a4.2 4.2 0 016.4-5.4z" fill="#d2f074" stroke="#0b5c35" stroke-width="3.4" stroke-linejoin="round"/></svg>';
+  '<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><path d="M27 34V14a5 5 0 0110 0v14l11 2.4a7 7 0 015.4 8L51 52a8 8 0 01-8 6H32a9 9 0 01-7-3.4L14 41a4.2 4.2 0 016.4-5.4z" fill="#caf15e" stroke="#08341e" stroke-width="3.4" stroke-linejoin="round"/></svg>';
 const ARROWS_ICON =
-  '<svg viewBox="0 0 120 24" width="132" height="26" fill="none" stroke="#d2f074" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 12h92M24 3l-10 9 10 9M96 3l10 9-10 9"/></svg>';
+  '<svg viewBox="0 0 120 24" width="132" height="26" fill="none" stroke="#caf15e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 12h92M24 3l-10 9 10 9M96 3l10 9-10 9"/></svg>';
 
 /** 말의 빛깔: 좋은 일(라임 바탕)·나쁜 일(짙은 바탕) */
 export type Tone = "good" | "bad";

@@ -41,7 +41,7 @@ export class RestFlags {
     const triPos = new THREE.Float32BufferAttribute([0, 0, 0, 0, -1.1, 0, 2.3, -0.55, 0], 3);
     tri.setAttribute("position", triPos);
     tri.computeVertexNormals();
-    const fMat = new THREE.MeshBasicMaterial({ color: 0xa9ff39, side: THREE.DoubleSide }),
+    const fMat = new THREE.MeshBasicMaterial({ color: 0xcaf15e, side: THREE.DoubleSide }),
       pGeo = new THREE.CylinderGeometry(0.06, 0.06, 7, 6);
     this.geos.push(tri, pGeo);
     this.mat = fMat;

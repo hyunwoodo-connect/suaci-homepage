@@ -35,7 +35,7 @@ export class Mists {
     this.geo = mistGeo;
     for (let i = 0; i < 4; i++) {
       const mistMat = new THREE.MeshBasicMaterial({
-        color: 0xa9ff39,
+        color: 0xcaf15e,
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -106,7 +106,7 @@ export class Stamps {
     for (let i = 0; i < 6; i++) {
       const stampMat = new THREE.MeshBasicMaterial({
         map: wordmark,
-        color: 0xa9ff39,
+        color: 0xcaf15e,
         transparent: true,
         opacity: 0,
         depthWrite: false,

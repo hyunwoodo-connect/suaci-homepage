@@ -47,4 +47,4 @@ export const BUSINESS = {
  * 사이트의 두 색(바탕·글씨)과 에러 글자색 — CSS 변수(`globals.css` :root 의 --paper·--ink·--alert)를 읽을 수 없는 곳에서 쓰는 같은 값:
  * 브라우저 테마색, 앱 매니페스트, 루트 404, 잠금 화면. 색을 바꿀 땐 `globals.css` 와 여기를 같이 고친다.
  */
-export const BRAND_COLORS = { paper: "#d2f074", ink: "#0b5c35", alert: "#a51d12" } as const;
+export const BRAND_COLORS = { paper: "#caf15e", ink: "#08341e", alert: "#a51d12" } as const;

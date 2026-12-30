@@ -35,9 +35,9 @@ export function start(canvas: HTMLCanvasElement, host: GameHost): RunningGame {
   };
   const draw = () => {
     if (!ctx) return;
-    ctx.fillStyle = "#d2f074";
+    ctx.fillStyle = "#caf15e";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#0b5c35";
+    ctx.fillStyle = "#08341e";
     ctx.beginPath();
     ctx.arc(dot.x, dot.y, DOT, 0, Math.PI * 2);
     ctx.fill();

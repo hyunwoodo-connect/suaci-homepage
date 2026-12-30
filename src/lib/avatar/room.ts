@@ -62,7 +62,7 @@ export interface OpenRoom {
 /** 화각. 꾸미기 씬의 카메라 거리가 이 화각에 맞춰져 있다 */
 const FOV = 58;
 /** 옷장을 닫았을 때의 배경(사이트의 바탕 라임 — 아바타가 화면 위에 바로 선다). 열려 있는 동안은 꾸미기 씬이 윗옷에 맞춘 색으로 칠한다 */
-const BACKDROP = 0xd2f074;
+const BACKDROP = 0xcaf15e;
 /** 하늘빛·땅빛과 그 세기, 해의 세기 — 놀이(틈)의 꾸미기 씬과 같은 밝기 */
 const SKY_LIGHT = 0xffffff,
   GROUND_LIGHT = 0xd2d5d4,
