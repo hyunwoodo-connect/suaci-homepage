@@ -78,7 +78,7 @@ export class BabyLimes implements Thing {
   update(f: Frame) {
     const BL = this.BL;
     if (!BL) return;
-    const { player, fx, hud } = this.s,
+    const { player, fx } = this.s,
       p = player.p,
       P = player.P,
       held = player.held,
