@@ -97,7 +97,6 @@ export class Hero {
     this.dip += this.dipSpeed * dt;
     const { rig } = this.actor;
     if (!rig) return;
-    this.actor.hideBoard();
     const sway = swing(this.time, 9),
       hop = Math.abs(sway) * 0.05 * this.cheer;
     this.tilt.position.y = BODY_CENTER - SIT_DROP + Math.max(-0.02, this.dip) * 0.6 + hop;

@@ -5,7 +5,7 @@ import type { Manifest } from "@/lib/asset-kit/manifest";
 
 import type { OutfitUniforms } from "./outfit-shader";
 import { paintAvatar } from "./paint";
-import { AVATAR_BODY, isAvatarModel } from "./parts";
+import { AVATAR_BODY, isAvatarModel, isPearl } from "./parts";
 import type { ModelSource } from "./rig-wear";
 
 // 아바타의 몸과 부품 모델을 받아 칠해서 내주는 곳 — 놀이 밖(꾸미기 방)에서 쓴다.
@@ -61,9 +61,11 @@ export class AvatarModels implements ModelSource {
   /** 받은 모델을 넘긴다: 아바타의 칠을 입히고 기다리던 곳에 알린다. 같은 키가 두 길로 와도 한 번만, 치운 뒤에 온 것은 버린다 */
   deliver(key: string, root: THREE.Group) {
     if (this.disposed || this.arrived.has(key)) return;
-    const outfit = key === AVATAR_BODY ? this.outfit : null;
+    const outfit = key === AVATAR_BODY ? this.outfit : null,
+      isPearly = isPearl(key);
     root.traverse((c) => {
-      if (c instanceof THREE.Mesh) paintAvatar(c.material as THREE.MeshStandardMaterial, outfit);
+      if (!(c instanceof THREE.Mesh)) return;
+      paintAvatar(c.material as THREE.MeshStandardMaterial, outfit, isPearly);
     });
     root.updateMatrixWorld(true);
     this.arrived.set(key, root);

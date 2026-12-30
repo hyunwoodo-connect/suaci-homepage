@@ -227,7 +227,6 @@ export class Hero {
     this.place();
     const { rig } = this.actor;
     if (!rig) return;
-    this.actor.hideBoard();
     const { hand } = rig.worn;
     if (hand) hand.visible = false;
     this.calibrate(rig);

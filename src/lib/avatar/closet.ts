@@ -2,6 +2,7 @@ import type { ClosetLabels } from "./closet-labels";
 import type { AvatarLook, Locks, LookTab } from "./outfit";
 import { isPartTab, isPrint, LOOK_TABS, optionsFor, printKey } from "./outfit";
 import { thumbKey } from "./parts";
+import { RARITY_BACKDROP, rarityOf, rarityRank } from "./rarity";
 
 // 꾸미기 씬의 화면: 세상에서 여는 옷장 단추, 무대(밀어서 돌리기·되돌리기·아무거나), 아래 옷장(탭·칸·완성).
 // 무엇을 할지는 꾸미기 씬(Studio)이 정한다 — 여기는 그리고, 눌린 것을 알리기만 한다. 누르는 칸은 44px 이상
@@ -248,7 +249,7 @@ export class Closet {
           ? focused.dataset.value
           : undefined;
     this.grid.replaceChildren(
-      ...optionsFor(tab).map((value) => {
+      ...byRarity(tab).map((value) => {
         const b = document.createElement("button");
         b.type = "button";
         const isOn = look[tab] === value;
@@ -266,6 +267,7 @@ export class Closet {
           cursor: "pointer",
         });
         this.paint(b, tab, value);
+        this.gradeCell(b, value);
         const label = this.optionLabel(tab, value),
           pressed = String(isOn);
         b.setAttribute("aria-label", label);
@@ -274,7 +276,7 @@ export class Closet {
         // 아직 받지 못한 것(이미 입고 있는 것은 빼고): 고를 수 없고, 누르면 어디서 받는지 알려 준다
         const from = isOn ? undefined : locks.get(value);
         if (from === undefined) b.addEventListener("click", () => this.on.onPick(tab, value));
-        else this.lockCell(b, label, from);
+        else this.lockCell(b, label, from, value);
         return b;
       }),
     );
@@ -284,11 +286,13 @@ export class Closet {
   }
 
   // 아직 받지 못한 칸: 흐리게, 구석에 자물쇠. 누르면 무대 위 안내 자리에 받는 곳을 적는다
-  private lockCell(b: HTMLButtonElement, label: string, from: string) {
+  private lockCell(b: HTMLButtonElement, label: string, from: string, value: string) {
     const hint = this.labels.lockedIn.replace("{from}", from);
     b.setAttribute("aria-label", `${label} — ${hint}`);
     b.setAttribute("aria-disabled", "true");
-    Object.assign(b.style, { position: "relative", opacity: "0.5" });
+    // 귀한 것은 덜 흐리게 — 갖고 싶어 보여야 한다
+    const isFancy = rarityRank(value) >= 2;
+    Object.assign(b.style, { position: "relative", opacity: isFancy ? "0.85" : "0.5" });
     const lock = document.createElement("span");
     lock.innerHTML = LOCK_ICON;
     Object.assign(lock.style, {
@@ -306,6 +310,32 @@ export class Closet {
     });
     b.append(lock);
     b.addEventListener("click", () => this.say(hint));
+  }
+
+  // 등급이 있는 칸: 바탕을 등급의 색으로 깔고 왼쪽 위에 등급 이름을 붙인다(무늬 칸은 그림이 바탕이라 이름만)
+  private gradeCell(b: HTMLButtonElement, value: string) {
+    const rarity = rarityOf(value),
+      name = this.labels.rarity[rarity];
+    if (!name) return;
+    b.style.position = "relative";
+    if (!isPrint(value)) {
+      const picture = b.style.backgroundImage;
+      b.style.background = `${picture} center/78% no-repeat, ${RARITY_BACKDROP[rarity]}`;
+    }
+    const tag = document.createElement("span");
+    tag.textContent = name;
+    Object.assign(tag.style, {
+      position: "absolute",
+      left: "0",
+      top: "0",
+      padding: "2px 5px",
+      fontSize: "10px",
+      lineHeight: "1.2",
+      fontWeight: "600",
+      background: rarity === "legend" ? INK : "#fff",
+      color: rarity === "legend" ? PAPER : INK,
+    });
+    b.append(tag);
   }
 
   // 무대 위 안내 자리에 한 줄 적는다(밀면 돌아간다는 안내와 같은 자리)
@@ -368,6 +398,11 @@ export class Closet {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 탭의 칸을 흔한 것부터 귀한 것 차례로(같은 등급은 표의 차례 그대로)
+function byRarity(tab: LookTab): string[] {
+  return optionsFor(tab).sort((a, b) => rarityRank(a) - rarityRank(b));
+}
 
 // 닫혀 있을 때 화면 왼쪽 아래 구석에 떠 있는 옷장 단추
 function wearButton(label: string, on: ClosetHandlers): HTMLButtonElement {

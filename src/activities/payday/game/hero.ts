@@ -118,7 +118,6 @@ export class Hero {
     this.piggy.update(dt, this.lean, flip, shake);
     const { rig } = this.actor;
     if (!rig) return;
-    this.actor.hideBoard();
     this.pose(rig, { flip, shake, laugh });
   }
 

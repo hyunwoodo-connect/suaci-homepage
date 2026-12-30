@@ -124,7 +124,7 @@ const one = async (k) => {
   };
   if (!before.skinned && c.tris && before.tris > c.tris * 1.15) {
     await step(["weld"], "w");
-    const ratio = String(Math.max(0.02, c.tris / before.tris));
+    const ratio = String(Math.max(0.002, c.tris / before.tris));
     await step(["simplify", "--ratio", ratio, "--error", "0.01"], "s");
   }
   await step(["resize", "--width", String(c.tex), "--height", String(c.tex)], "r");

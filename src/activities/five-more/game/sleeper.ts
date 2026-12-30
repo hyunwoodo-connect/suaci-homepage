@@ -146,7 +146,6 @@ export class Sleeper {
     this.settle();
     const { rig } = this.actor;
     if (!rig) return;
-    this.actor.hideBoard();
     this.wearMask(rig);
     this.pose(rig);
     this.lie.updateMatrixWorld(true);

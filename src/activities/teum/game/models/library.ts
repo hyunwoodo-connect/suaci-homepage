@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import type { Manifest } from "@/lib/asset-kit/manifest";
 import { paintAvatar } from "@/lib/avatar/paint";
-import { AVATAR_BODY, isAvatarModel } from "@/lib/avatar/parts";
+import { AVATAR_BODY, isAvatarModel, isPearl } from "@/lib/avatar/parts";
 
 import { MODEL_BAKE } from "../../assets/settings";
 import type { LookUniforms } from "../look";
@@ -293,7 +293,7 @@ export class ModelLibrary {
       // 어떤 에셋의 재질인지(그리기 호출을 셀 때 이름으로 본다)
       mat.name = k;
       const outfit = k === AVATAR_BODY ? this.lookU.outfit : null;
-      paintAvatar(mat, outfit);
+      paintAvatar(mat, outfit, isPearl(k));
       return;
     }
     const sh = this.sharedOf(k);

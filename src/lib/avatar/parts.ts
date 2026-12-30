@@ -8,8 +8,8 @@ export const AVATAR_BODY = "SUACI_AV";
 /** 곁에 떠 다니는 고양이 에셋 */
 export const AVATAR_COMPANION = "cat_lime";
 
-/** 부품을 끼우는 칸: 머리, 얼굴, 귀(좌우 한 쌍), 손에 든 것, 발밑 */
-export const PART_SLOTS = ["hair", "face", "ear", "hand", "board"] as const;
+/** 부품을 끼우는 칸: 머리, 머리 위에 얹는 것, 얼굴, 귀(좌우 한 쌍), 등(날개), 손에 든 것, 발밑, 곁에 떠다니는 펫 */
+export const PART_SLOTS = ["hair", "hat", "face", "ear", "back", "hand", "board", "pet"] as const;
 
 /** 부품 칸 */
 export type PartSlot = (typeof PART_SLOTS)[number];
@@ -17,17 +17,23 @@ export type PartSlot = (typeof PART_SLOTS)[number];
 /**
  * 부품 하나가 어디에 어떻게 붙나:
  * hair — 머리 너비 대비 폭(w), 머리 꼭대기에서 얹는 높이(top, 머리 높이 비율), 앞으로 나온 정도(f, 머리 깊이 비율)
+ * hat — 폭(w, 머리 너비 비율), 머리 꼭대기에서 아래로 눌러 쓰는 깊이(sink, 머리 높이 비율)
  * face — 폭(w), 머리 가운데 기준 높이(y), 얼굴 앞으로 나오는 정도(f)
  * ear  — 머리 높이 대비 길이(h), 머리 가운데 기준 높이(y)
  * hand — 드는 손뼈, 가장 긴 변의 길이(size, 몸 기준), 늘어뜨려 드는지(hang — 가방)
  * board — 판의 길이(len, 몸 기준)
+ * back — 날개 폭(w, 몸 키 기준)과 등에서 붙는 높이(y, 몸 키 비율), 앞면만 고운 모델은 앞뒤로 겹쳐 양쪽에서 보이게(isTwoFaced)
+ * pet — 가장 긴 변의 길이(size, 몸 키 기준)
  */
 export type PartFit =
   | { slot: "hair"; w: number; top: number; f?: number }
+  | { slot: "hat"; w: number; sink: number }
   | { slot: "face"; w: number; y: number; f: number }
   | { slot: "ear"; h: number; y: number }
   | { slot: "hand"; bone: "RightHand" | "LeftHand"; size: number; hang?: boolean }
-  | { slot: "board"; len: number };
+  | { slot: "board"; len: number }
+  | { slot: "back"; w: number; y: number; isTwoFaced?: boolean }
+  | { slot: "pet"; size: number };
 
 /** 끼울 수 있는 부품(키 = 에셋 키) */
 export const PARTS: Readonly<Record<string, PartFit>> = {
@@ -39,11 +45,32 @@ export const PARTS: Readonly<Record<string, PartFit>> = {
   bouquet: { slot: "hand", bone: "RightHand", size: 0.27 },
   bag: { slot: "hand", bone: "LeftHand", size: 0.27, hang: true },
   board: { slot: "board", len: 0.82 },
+  hair_buns: { slot: "hair", w: 1.4, top: 0.2 },
+  hair_twin: { slot: "hair", w: 1.85, top: 0.24 },
+  hair_holo: { slot: "hair", w: 1.3, top: 0.05 },
+  nose_glasses: { slot: "face", w: 0.84, y: -0.36, f: 0.18 },
+  bunny_mask: { slot: "face", w: 1, y: 0.12, f: 0.24 },
+  ribbon: { slot: "hat", w: 0.78, sink: 0.26 },
+  crown: { slot: "hat", w: 0.6, sink: 0.06 },
+  winged_crown: { slot: "hat", w: 1.25, sink: 0.08 },
+  butterfly: { slot: "back", w: 0.95, y: 0.52 },
+  angel_wings: { slot: "back", w: 1.25, y: 0.53, isTwoFaced: true },
+  ray_board: { slot: "board", len: 0.9 },
+  unicorn: { slot: "pet", size: 0.34 },
+  moon_jelly: { slot: "pet", size: 0.32 },
+  star_whale: { slot: "pet", size: 0.42 },
+  gumiho: { slot: "pet", size: 0.38 },
+  baby_dragon: { slot: "pet", size: 0.4 },
 };
 
 /** 아바타의 모델인가(몸이거나 끼우는 부품) — 이 모델들은 어느 놀이에서든 아바타의 칠(paint)로 칠한다 */
 export function isAvatarModel(key: string): boolean {
   return key === AVATAR_BODY || Object.hasOwn(PARTS, key);
+}
+
+/** 무지갯빛이 흐르는 부품인가(진주빛 바탕이라 그대로 두면 하얗게 날아간다) */
+export function isPearl(key: string): boolean {
+  return key === "angel_wings";
 }
 
 /** 옷장 칸에 보이는 부품 그림의 에셋 키 */

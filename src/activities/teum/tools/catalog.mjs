@@ -26,14 +26,21 @@ export const CATALOG = {
   ...group("avatar/ear", 3500, 512, "earring"),
   ...group("avatar/hand", 6000, 512, "bouquet bag"),
   ...group("avatar/board", 5500, 512, "board"),
+  // 등급이 있는 꾸미기 부품(v4r4 부터): 머리·모자·얼굴·손·날개·보드·펫
+  ...group("avatar/hair", 7000, 512, "hair_buns hair_twin hair_holo"),
+  ...group("avatar/hat", 4500, 512, "ribbon crown winged_crown"),
+  ...group("avatar/face", 4500, 512, "nose_glasses bunny_mask"),
+  ...group("avatar/back", 6000, 512, "butterfly angel_wings"),
+  ...group("avatar/board", 5000, 512, "ray_board"),
+  ...group("avatar/pet", 6000, 512, "unicorn moon_jelly star_whale gumiho baby_dragon"),
   // 옷 무늬(512px, 시제품 v82 assets17.js)와 옷장 칸 그림(부품마다 하나) — raw/<이름>.webp
   ...images(
     "avatar/prints",
-    "print_daisy print_ditsy print_stripe print_patch print_rose print_gingham print_calendar print_moon print_ice_cream print_lime_slice print_sticky print_coin print_paper_ball print_bubble print_chat print_recycle print_campfire print_paper_plane print_yarn",
+    "print_daisy print_ditsy print_stripe print_patch print_rose print_gingham print_calendar print_moon print_ice_cream print_lime_slice print_sticky print_coin print_paper_ball print_bubble print_chat print_recycle print_campfire print_paper_plane print_yarn print_aurora print_galaxy",
   ),
   ...images(
     "avatar/thumbs",
-    "thumb_hair_bob thumb_scarf thumb_glass_heart thumb_sunglass thumb_earring thumb_bouquet thumb_bag thumb_board",
+    "thumb_hair_bob thumb_scarf thumb_glass_heart thumb_sunglass thumb_earring thumb_bouquet thumb_bag thumb_board thumb_hair_buns thumb_hair_twin thumb_hair_holo thumb_ribbon thumb_crown thumb_winged_crown thumb_nose_glasses thumb_bunny_mask thumb_butterfly thumb_angel_wings thumb_ray_board thumb_unicorn thumb_moon_jelly thumb_star_whale thumb_gumiho thumb_baby_dragon",
   ),
   ...group("avatar/companion", 3500, 512, "cat_lime"),
   ...group(

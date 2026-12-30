@@ -1,5 +1,6 @@
 import type { PartSlot } from "./parts";
 import { PART_SLOTS, PARTS } from "./parts";
+import { rarityRank } from "./rarity";
 
 // 아바타의 차림(룩): 옷장 탭마다 무엇을 골랐는지. 옷(윗옷·치마·신발)은 몸 셰이더가 색·무늬로 덮고, 소품은 뼈에 끼운다.
 // 고를 수 있는 것은 이 표가 정한다 — 저장해 둔 값도 이 표에 없으면 기본으로 읽는다
@@ -26,6 +27,9 @@ export const PRINTS = [
   "campfire",
   "paper_plane",
   "yarn",
+  // 전설·에픽 옷감 — 빛이 흐른다(outfit-shader 의 uTopFx·uBotFx)
+  "aurora",
+  "galaxy",
 ] as const;
 
 /** 치마 단색(무늬 대신) */
@@ -34,7 +38,7 @@ const SKIRT_COLORS = ["#2b2e2d", "#ff5a1f", "#ffd400", "#1e8fff", "#caf15e", "#f
 /** 신발 색 */
 const SHOE_COLORS = ["#2b2e2d", "#ff3d2e", "#ffd400", "#caf15e", "#8a5cff", "#b5651d"] as const;
 
-/** 옷장 탭: 옷 셋과 소품 칸 다섯 */
+/** 옷장 탭: 옷 셋과 소품 칸들 */
 export const LOOK_TABS = ["top", "bot", "shoe", ...PART_SLOTS] as const;
 
 /** 옷장 탭 하나 */
@@ -49,10 +53,13 @@ export const DEFAULT_LOOK: Readonly<AvatarLook> = {
   bot: "",
   shoe: "",
   hair: "hair_bob",
+  hat: "",
   face: "glass_heart",
   ear: "",
+  back: "",
   hand: "",
   board: "",
+  pet: "",
 };
 
 /** 꾸미기 씬 배경색: 윗옷 무늬마다 하나(기본 옷은 하늘색) */
@@ -77,6 +84,8 @@ export const STUDIO_BG: Readonly<Record<string, string>> = {
   campfire: "#ffcf9a",
   paper_plane: "#ffd84a",
   yarn: "#bfe8c9",
+  aurora: "#e3d4ff",
+  galaxy: "#b9b4f2",
 };
 
 /** 무늬 이름 → 에셋 키 */
@@ -104,13 +113,13 @@ export function isPartTab(tab: LookTab): tab is PartSlot {
  */
 export type Locks = ReadonlyMap<string, string>;
 
-/** 아무거나 고른 차림(rand: 0 이상 1 미만). 아직 받지 못한 것(locks)은 고르지 않는다 */
+/** 아무거나 고른 차림(rand: 0 이상 1 미만). 아직 받지 못한 것(locks)과 에픽·전설은 고르지 않는다 — 귀한 것은 직접 골라 입는다 */
 export function randomLook(rand: () => number, locks: Locks): AvatarLook {
   const look = { ...DEFAULT_LOOK };
   for (const tab of LOOK_TABS) {
     // 난수는 탭마다 한 번 — 고를 것이 줄어도 다른 탭의 결과는 그대로다
     const r = rand(),
-      options = optionsFor(tab).filter((value) => !locks.has(value));
+      options = optionsFor(tab).filter((value) => !locks.has(value) && !isFancy(value));
     if (options.length === 0) continue;
     const spread = r * options.length,
       at = Math.floor(spread),
@@ -150,4 +159,16 @@ export function lookAssetKeys(look: Readonly<AvatarLook>): string[] {
 /** 무늬 이름인가 */
 export function isPrint(v: string): boolean {
   return (PRINTS as readonly string[]).includes(v);
+}
+
+/** 빛이 흐르는 옷감인가 */
+export function isShimmer(v: string): boolean {
+  return v === "aurora" || v === "galaxy";
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 에픽·전설인가(잠긴 목록을 받지 못한 기기에서도 처음 온 사람에게 거저 입히지 않는다)
+function isFancy(value: string): boolean {
+  return rarityRank(value) >= 2;
 }

@@ -113,7 +113,6 @@ export class Hero {
     this.placeCushion();
     const { rig } = this.actor;
     if (!rig) return;
-    this.actor.hideBoard();
     const { hand } = rig.worn;
     if (hand) hand.visible = false;
     const pace = Math.abs(speed);

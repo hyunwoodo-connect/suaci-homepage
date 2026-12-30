@@ -139,7 +139,6 @@ export class Hero {
 
     const { rig } = this.actor;
     if (!rig) return;
-    this.actor.hideBoard();
     this.pose(rig, act);
   }
 

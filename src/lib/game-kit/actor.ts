@@ -6,7 +6,8 @@ import { legacyAvatar } from "@/lib/avatar/legacy-record";
 import { AvatarModels } from "@/lib/avatar/models";
 import type { Locks } from "@/lib/avatar/outfit";
 import { blankOutfit } from "@/lib/avatar/outfit-shader";
-import { AVATAR_BODY } from "@/lib/avatar/parts";
+import type { PartSlot } from "@/lib/avatar/parts";
+import { AVATAR_BODY, PARTS } from "@/lib/avatar/parts";
 import { AvatarProfile } from "@/lib/avatar/profile";
 import { LocalAvatarStore } from "@/lib/avatar/record";
 import type { RigHandle } from "@/lib/avatar/rig";
@@ -19,6 +20,12 @@ import { Wardrobe } from "@/lib/avatar/wardrobe";
 
 /** 발에서 몸 가운데까지(m) — 아바타의 키는 1.5 로 맞춰져 온다 */
 export const BODY_CENTER = 0.75;
+
+/**
+ * 게임에는 두고 가는 것: 보드(발밑이 게임의 것이다), 날개와 펫(눕고 앉고 좁은 데를 지나는 게임에서 바닥과 가구를 뚫는다).
+ * 머리·모자·얼굴·귀·손에 든 것·옷과 별가루는 게임에서도 그대로다
+ */
+const LEFT_HOME: readonly PartSlot[] = ["board", "back", "pet"];
 
 /** 게임에 나오는 내 아바타. 발밑이 root 의 원점이고 +z 를 본다 */
 export class Actor {
@@ -46,7 +53,10 @@ export class Actor {
         hold: rig.hold,
         // 몸짓은 게임의 것을 쓴다 — 옷장은 끼우고 빼기만 부른다
         pose: () => {},
-        wear: (key) => wearPart(rig, this.models, key),
+        wear: (key) => {
+          const part = PARTS[key];
+          if (part && !LEFT_HOME.includes(part.slot)) wearPart(rig, this.models, key);
+        },
         strip: (slot) => stripSlot(rig, slot),
       };
       for (const cb of waiting) cb(handle);
@@ -65,22 +75,16 @@ export class Actor {
     this.root.add(this.tilt);
   }
 
-  /** 첫 화면에 받을 것: 몸과 지금 차림(보드는 빼고 선다) */
+  /** 첫 화면에 받을 것: 몸과 지금 차림(게임에 데려가지 않는 칸은 빼고 선다) */
   assetKeys(): string[] {
-    const { board } = this.wardrobe.look;
-    const worn = this.wardrobe.assetKeys().filter((key) => key !== board);
+    const left = LEFT_HOME.map((slot) => this.wardrobe.look[slot]);
+    const worn = this.wardrobe.assetKeys().filter((key) => !left.includes(key));
     return [AVATAR_BODY, ...worn];
   }
 
   /** 받은 모델을 넘긴다 */
   deliver(key: string, scene: THREE.Group) {
     this.models.deliver(key, scene);
-  }
-
-  /** 보드를 고른 사람도 게임에서는 내려놓는다 — 늦게 끼워질 수 있어 프레임마다 부른다 */
-  hideBoard() {
-    const board = this.rig?.worn.board;
-    if (board) board.visible = false;
   }
 
   /** 치운다 */

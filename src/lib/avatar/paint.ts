@@ -8,7 +8,9 @@ import {
   BODY_RAW,
   BODY_VERTEX,
   BODY_VERTEX_HEAD,
+  FX_CLOCK,
   OUTFIT_GLSL,
+  SHIMMER_GLSL,
 } from "./outfit-shader";
 
 // 아바타의 칠: 몸과 부품 모델의 재질을 어느 놀이에서든 같은 톤으로 칠한다 — 채도를 올린 매끈한 팝 톤이고, 라임은 조명에도 제 색 그대로다.
@@ -29,9 +31,13 @@ const TONE_GLSL = `
 
 /**
  * 아바타 모델의 재질을 칠한다(제자리에서 고친다). outfit 을 주면 몸이다 — 그 옷 값으로 옷 자리를 덮는다.
- * 부품(머리·안경·가방…)은 outfit 없이 톤만 입는다
+ * 부품(머리·안경·가방…)은 outfit 없이 톤만 입는다. isPearly 면 무지갯빛이 흐른다(전설 날개)
  */
-export function paintAvatar(mat: THREE.MeshStandardMaterial, outfit: OutfitUniforms | null) {
+export function paintAvatar(
+  mat: THREE.MeshStandardMaterial,
+  outfit: OutfitUniforms | null,
+  isPearly = false,
+) {
   mat.metalness = 0;
   dropUnusedMaps(mat);
   mat.roughness = ROUGHNESS;
@@ -47,12 +53,20 @@ export function paintAvatar(mat: THREE.MeshStandardMaterial, outfit: OutfitUnifo
       // 몸은 톤을 칠하기 전의 텍스처 색(rawC)으로 옷 자리를 가린다
       paint = BODY_RAW + TONE_GLSL + OUTFIT_GLSL;
     }
+    if (isPearly) {
+      sh.uniforms.uFxT = FX_CLOCK;
+      sh.vertexShader =
+        BODY_VERTEX_HEAD + sh.vertexShader.replace("#include <begin_vertex>", BODY_VERTEX);
+      head = `${TONE_HEAD}varying vec3 vOp;\n${SHIMMER_GLSL}\n`;
+      paint = `#include <map_fragment>${TONE_GLSL}\n diffuseColor.rgb = shimmer(diffuseColor.rgb, vOp * 1.3);`;
+    }
     sh.fragmentShader =
       head +
       sh.fragmentShader
         .replace("#include <map_fragment>", paint)
         .replace("#include <opaque_fragment>", `${KEY_HOLD_GLSL}\n#include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => (outfit ? "avatar-body1" : "avatar-part1");
+  const kind = outfit ? "avatar-body2" : isPearly ? "avatar-pearl1" : "avatar-part1";
+  mat.customProgramCacheKey = () => kind;
   mat.needsUpdate = true;
 }

@@ -132,7 +132,6 @@ export class Hero {
     }
     const { rig } = this.actor;
     if (!rig) return;
-    this.actor.hideBoard();
     // 손에 든 것(가방 등)은 내려놓는다 — 두 손은 폰의 것이다
     const bag = rig.worn.hand;
     if (bag) bag.visible = false;

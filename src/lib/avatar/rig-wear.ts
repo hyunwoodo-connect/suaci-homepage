@@ -21,6 +21,10 @@ export interface ModelSource {
 
 /** 늘어뜨리는 것의 끈 꼭대기가 손 가운데보다 이만큼 위에 온다(몸 기준) */
 const HANG_GRIP = 0.02;
+/** 날개가 몸 가운데에서 뒤로 떨어진 만큼(몸 키 비율) */
+const BACK_GAP = 0.1;
+/** 펫이 떠 있는 자리: 몸 가운데에서 앞·위·옆으로(몸 키 비율) */
+const PET_AT = { front: 0.06, up: 0.2, side: 0.52 };
 /** 쥔 자리 살의 이만큼이 한 뼈에 묶였으면 그 뼈에 끼운다(살과 함께 돌아서 정확하다). 아니면 살(점)을 매 프레임 따라간다 */
 const RIGID_SHARE = 0.85;
 
@@ -73,8 +77,11 @@ function place(rig: Rig, d: PartFit, root: THREE.Group): THREE.Group | null {
   const G = new THREE.Group();
   const piece: Piece = { m, bs, yaw, G };
   if (d.slot === "hair" || d.slot === "face") return placeOnHead(rig, d, piece);
+  if (d.slot === "hat") return placeHat(rig, d, piece);
   if (d.slot === "ear") return placeEars(rig, d, piece);
   if (d.slot === "hand") return placeInHand(rig, d, piece);
+  if (d.slot === "back") return placeOnBack(rig, d, piece);
+  if (d.slot === "pet") return placePet(rig, d, piece);
   return placeBoard(rig, d, piece);
 }
 
@@ -99,6 +106,24 @@ function placeOnHead(
       partY = hc.y + d.y * hs.y;
     G.position.set(partX, partY, hc.z);
   }
+  toBind(rig);
+  attachTo(rig.av, B.Head, G);
+  return G;
+}
+
+// 머리 위: 머리(와 머리카락) 꼭대기에 얹어 조금 눌러 쓰고 머리뼈에 끼운다
+function placeHat(
+  rig: Rig,
+  d: Extract<PartFit, { slot: "hat" }>,
+  { m, bs, yaw, G }: Piece,
+): THREE.Group {
+  const { hs, hc, hb, B } = rig;
+  const k = (hs.z * d.w) / bs.z,
+    hatY = hb.max.y + (bs.y * k) / 2 - d.sink * hs.y;
+  G.add(m);
+  G.scale.setScalar(k);
+  G.rotation.y = yaw;
+  G.position.set(hc.x, hatY, hc.z);
   toBind(rig);
   attachTo(rig.av, B.Head, G);
   return G;
@@ -181,6 +206,71 @@ function placeBoard(
   toBind(rig);
   attachTo(rig.av, rig.B.Hips, G);
   return G;
+}
+
+// 등: 어깨뼈 사이에 날개의 가운데를 두고 가슴뼈에 끼운다 — 몸을 숙이면 날개도 같이 숙는다
+function placeOnBack(
+  rig: Rig,
+  d: Extract<PartFit, { slot: "back" }>,
+  { m, bs, yaw, G }: Piece,
+): THREE.Group {
+  const { sz, ct, faceDir, B } = rig;
+  const k = (sz.y * d.w) / bs.z,
+    behind = sz.y * BACK_GAP + (bs.x * k) / 2,
+    feet = -sz.y / 2;
+  G.add(m);
+  if (d.isTwoFaced) {
+    const reverse = new THREE.Group();
+    reverse.add(m.clone());
+    reverse.rotation.y = Math.PI;
+    G.add(reverse);
+  }
+  G.scale.setScalar(k);
+  G.rotation.y = yaw;
+  G.position.set(-faceDir * behind, feet + sz.y * d.y, 0);
+  G.position.add(ct);
+  toBind(rig);
+  const spine = B.Spine02 ?? B.Spine01 ?? B.Spine ?? B.Hips;
+  attachTo(rig.av, spine, G);
+  return G;
+}
+
+// 펫: 뼈에 끼우지 않고 몸 곁(왼쪽 어깨 위)에 띄운다 — 몸짓에 흔들리지 않고 제 박자로 둥실거린다
+function placePet(
+  rig: Rig,
+  d: Extract<PartFit, { slot: "pet" }>,
+  { m, bs, yaw, G }: Piece,
+): THREE.Group {
+  const { sz, ct, leftDir, faceDir } = rig;
+  const k = (sz.y * d.size) / Math.max(bs.x, bs.y, bs.z);
+  G.add(m);
+  G.scale.setScalar(k);
+  G.rotation.y = yaw;
+  const home = ct.clone();
+  home.x += faceDir * sz.y * PET_AT.front;
+  home.y += sz.y * PET_AT.up;
+  home.z += leftDir * sz.y * PET_AT.side;
+  G.position.copy(home);
+  rig.av.add(G);
+  floatAlong(m, bs.y);
+  return G;
+}
+
+// 펫의 둥실거림: 그려지기 직전에 제 높이와 고개를 조금 바꾼다(어느 놀이의 몸짓도 펫을 모른다)
+function floatAlong(m: THREE.Group, height: number) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const rest = m.position.y;
+  let isHooked = false;
+  m.traverse((c) => {
+    if (isHooked || !(c instanceof THREE.Mesh)) return;
+    isHooked = true;
+    c.onBeforeRender = () => {
+      const t = performance.now() / 1000,
+        lift = Math.sin(t * 1.9);
+      m.position.y = rest + lift * height * 0.07;
+      m.rotation.z = Math.sin(t * 1.3) * 0.06;
+    };
+  });
 }
 
 // 끼우는 순간만 처음 자세로 되돌린다(다음 프레임에 몸짓이 자세를 다시 잡는다)

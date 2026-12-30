@@ -75,7 +75,6 @@ export class Hero {
     this.placeCone(lean);
     const { rig } = this.actor;
     if (!rig) return;
-    this.actor.hideBoard();
     const hop = wave(this.time, 8);
     const jump = Math.abs(hop) * 0.1 * this.cheer;
     this.tilt.position.y = BODY_CENTER - this.dip * 0.5 + jump;

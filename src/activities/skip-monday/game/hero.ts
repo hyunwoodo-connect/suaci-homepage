@@ -73,7 +73,6 @@ export class Hero {
     this.lie += (Number(act === "lie") - this.lie) * soft;
     const { rig } = this.actor;
     if (!rig) return;
-    this.actor.hideBoard();
     const turning = ease(16, dt);
     this.root.rotation.y = turnToward(this.root.rotation.y, heading, turning);
     this.lean(act, flight, turns);

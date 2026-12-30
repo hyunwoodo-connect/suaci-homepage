@@ -265,7 +265,6 @@ export class Hero {
       this.setKnife();
       return;
     }
-    this.actor.hideBoard();
     // 손에 든 것(가방 등)은 내려놓는다 — 오른손은 칼의 것이다
     const bag = rig.worn.hand;
     if (bag) bag.visible = false;

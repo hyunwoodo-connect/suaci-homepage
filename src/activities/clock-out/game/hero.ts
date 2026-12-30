@@ -77,7 +77,6 @@ export class Hero {
     this.placeBox(isWatched && isHiding, isNagging && isHiding);
     const { rig } = this.actor;
     if (!rig) return;
-    this.actor.hideBoard();
     const crouch = 1 - CROUCH * this.cover;
     this.tilt.scale.set(1, crouch, 1);
     const strideWave = Math.sin(this.stride);

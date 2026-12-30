@@ -1,11 +1,21 @@
 import * as THREE from "three";
 
 import type { AvatarLook, Locks, LookTab } from "./outfit";
-import { DEFAULT_LOOK, isPartTab, isPrint, lookAssetKeys, printKey, randomLook } from "./outfit";
+import { Aura } from "./aura";
+import {
+  DEFAULT_LOOK,
+  isPartTab,
+  isPrint,
+  isShimmer,
+  lookAssetKeys,
+  printKey,
+  randomLook,
+} from "./outfit";
 import type { OutfitUniforms } from "./outfit-shader";
 import type { PartSlot } from "./parts";
 import { PART_SLOTS } from "./parts";
 import type { AvatarProfile } from "./profile";
+import { wearsLegend } from "./rarity";
 import type { RigHandle } from "./rig";
 
 // 옷장: 지금 차림을 몸에 입히고(옷은 몸 셰이더 값, 소품은 뼈에 끼우기) 아바타 기록에 둔다(놀이마다 같이 쓰는 공용 기록 — lib/avatar).
@@ -47,6 +57,8 @@ export class Wardrobe {
   private rig: RigHandle | null = null;
   /** 칸마다 지금 끼운 부품 키(같은 것을 다시 끼우지 않게) */
   private readonly wearing: Partial<Record<PartSlot, string>> = {};
+  /** 전설을 걸친 사람 둘레의 별가루 */
+  private readonly aura = new Aura();
   private loader: PrintSource | null = null;
   /** 무늬 그림 받기(이름마다 한 번 — 실패하면 빼서 다음에 다시) */
   private readonly prints = new Map<string, Promise<THREE.Texture>>();
@@ -61,6 +73,7 @@ export class Wardrobe {
     void this.ready.then(() =>
       avatar.whenRig((rig) => {
         this.rig = rig;
+        rig.hold.add(this.aura.points);
         this.putOn();
       }),
     );
@@ -85,6 +98,7 @@ export class Wardrobe {
     this.keep();
     if (isPartTab(tab)) this.wearSlot(tab);
     else this.applyClothes();
+    this.aura.points.visible = wearsLegend(this.look);
     return true;
   }
 
@@ -154,6 +168,7 @@ export class Wardrobe {
   }
 
   private putOn() {
+    this.aura.points.visible = wearsLegend(this.look);
     this.applyClothes();
     for (const slot of PART_SLOTS) this.wearSlot(slot);
   }
@@ -172,6 +187,8 @@ export class Wardrobe {
   private applyClothes() {
     const { top, bot, shoe } = this.look,
       u = this.outfit;
+    u.uTopFx.value = isShimmer(top) ? 1 : 0;
+    u.uBotFx.value = isShimmer(bot) ? 1 : 0;
     u.uPrTon.value = 0;
     if (isPrint(top))
       this.withPrint(top, (texture) => {

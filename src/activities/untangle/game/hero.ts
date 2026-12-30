@@ -79,7 +79,6 @@ export class Hero {
     this.lookY += (lookY - this.lookY) * ease(9, dt);
     const { rig, tilt } = this.actor;
     if (!rig) return;
-    this.actor.hideBoard();
     const { cheer, startled, aghast } = this.weight;
     // 번쩍 들 때는 폴짝폴짝, 놀라면 바르르
     const bounce = swing(this.time, 9),

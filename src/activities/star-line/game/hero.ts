@@ -788,7 +788,6 @@ export class Hero {
 
   // 두 손은 별의 것이다 — 들고 있던 것과 보드는 내려놓고, 지팡이 드는 손만 주먹을 쥔다(늦게 끼워질 수 있어 프레임마다)
   private emptyHands(rig: Rig, act: HeroAct) {
-    this.actor.hideBoard();
     const { hand } = rig.worn;
     if (hand) hand.visible = false;
     const grip = act === "sleep" ? 0 : 1;

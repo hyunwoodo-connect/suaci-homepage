@@ -104,7 +104,6 @@ export class Hero {
     this.groove += (groove - this.groove) * ease(3, dt);
     const { rig } = this.actor;
     if (!rig) return;
-    this.actor.hideBoard();
     const { hand } = rig.worn;
     // 두 손은 재활용의 것이다
     if (hand) hand.visible = false;

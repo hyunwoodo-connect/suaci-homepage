@@ -242,7 +242,6 @@ export class Rider {
     this.tuck(dt);
     const { rig } = this.actor;
     if (!rig) return;
-    this.actor.hideBoard();
     const { hand } = rig.worn;
     if (hand) hand.visible = false;
     this.bend(dt);

@@ -1,4 +1,5 @@
 import type { LookTab } from "./outfit";
+import type { Rarity } from "./rarity";
 
 // 옷장에 쓰는 글자. 꾸미기 씬은 React 밖에서, 놀이마다(언어 묶음이 없는 이벤트 화면에서도) 그려지므로 글자를 사이트의 문구 묶음(messages)이 아니라
 // 여기에 언어별로 둔다 — 여는 쪽이 제 화면의 언어로 골라 넘긴다. 영문은 브랜드 규칙대로 모두 소문자
@@ -18,6 +19,8 @@ export interface ClosetLabels {
   original: string;
   /** 아직 받지 못한 칸을 눌렀을 때의 안내({from} 자리에 그것을 받는 놀이의 이름) */
   lockedIn: string;
+  /** 등급 이름(기본은 적지 않는다 — 빈 글자) */
+  rarity: Readonly<Record<Rarity, string>>;
   /** 탭 이름 */
   tabs: Readonly<Record<LookTab, string>>;
   /** 칸의 읽는 이름(그림만 보이는 칸이라 화면 읽기 프로그램에 알린다): 무늬·색·부품 키 → 이름 */
@@ -37,15 +40,19 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
     none: "없음",
     original: "원래 옷",
     lockedIn: "'{from}'에서 받아요",
+    rarity: { basic: "", rare: "레어", epic: "에픽", legend: "전설" },
     tabs: {
       top: "윗옷",
       bot: "치마",
       shoe: "신발",
       hair: "머리",
+      hat: "모자",
       face: "얼굴",
       ear: "귀",
       hand: "손",
+      back: "등",
       board: "보드",
+      pet: "펫",
     },
     options: {
       daisy: "데이지",
@@ -84,6 +91,24 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
       bouquet: "꽃다발",
       bag: "가방",
       board: "스케이트보드",
+      aurora: "오로라",
+      galaxy: "은하수",
+      hair_buns: "만두 머리",
+      hair_twin: "양 갈래",
+      hair_holo: "홀로그램 긴 머리",
+      nose_glasses: "콧수염 안경",
+      ribbon: "리본",
+      crown: "왕관",
+      winged_crown: "날개 왕관",
+      bunny_mask: "토끼 가면",
+      butterfly: "나비 날개",
+      angel_wings: "천사 날개",
+      ray_board: "가오리 보드",
+      unicorn: "유니콘",
+      moon_jelly: "해파리",
+      star_whale: "은하수 고래",
+      gumiho: "구미호",
+      baby_dragon: "꼬마 용",
     },
   },
   en: {
@@ -95,15 +120,19 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
     none: "none",
     original: "original",
     lockedIn: "win it in '{from}'",
+    rarity: { basic: "", rare: "rare", epic: "epic", legend: "legendary" },
     tabs: {
       top: "top",
       bot: "skirt",
       shoe: "shoes",
       hair: "hair",
+      hat: "hat",
       face: "face",
       ear: "ears",
       hand: "hand",
+      back: "back",
       board: "board",
+      pet: "pet",
     },
     options: {
       daisy: "daisy",
@@ -142,6 +171,24 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
       bouquet: "bouquet",
       bag: "bag",
       board: "skateboard",
+      aurora: "aurora",
+      galaxy: "galaxy",
+      hair_buns: "space buns",
+      hair_twin: "twin tails",
+      hair_holo: "hologram long hair",
+      nose_glasses: "moustache glasses",
+      ribbon: "ribbon",
+      crown: "crown",
+      winged_crown: "winged crown",
+      bunny_mask: "bunny mask",
+      butterfly: "butterfly wings",
+      angel_wings: "angel wings",
+      ray_board: "manta ray board",
+      unicorn: "unicorn",
+      moon_jelly: "moon jelly",
+      star_whale: "galaxy whale",
+      gumiho: "nine-tailed fox",
+      baby_dragon: "baby dragon",
     },
   },
   ja: {
@@ -153,15 +200,19 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
     none: "なし",
     original: "もとの服",
     lockedIn: "「{from}」でもらえます",
+    rarity: { basic: "", rare: "レア", epic: "エピック", legend: "レジェンド" },
     tabs: {
       top: "トップス",
       bot: "スカート",
       shoe: "シューズ",
       hair: "ヘア",
+      hat: "ぼうし",
       face: "フェイス",
       ear: "耳",
       hand: "手",
+      back: "背中",
       board: "ボード",
+      pet: "ペット",
     },
     options: {
       daisy: "デイジー",
@@ -200,6 +251,24 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
       bouquet: "ブーケ",
       bag: "バッグ",
       board: "スケートボード",
+      aurora: "オーロラ",
+      galaxy: "銀河",
+      hair_buns: "おだんごヘア",
+      hair_twin: "ツインテール",
+      hair_holo: "ホログラムロング",
+      nose_glasses: "ひげメガネ",
+      ribbon: "リボン",
+      crown: "王冠",
+      winged_crown: "羽の王冠",
+      bunny_mask: "うさぎのお面",
+      butterfly: "蝶の羽",
+      angel_wings: "天使の羽",
+      ray_board: "エイのボード",
+      unicorn: "ユニコーン",
+      moon_jelly: "クラゲ",
+      star_whale: "銀河クジラ",
+      gumiho: "九尾のきつね",
+      baby_dragon: "ちびドラゴン",
     },
   },
 };
