@@ -175,10 +175,7 @@ export class Hud {
 
   /** 그린 별자리의 수. goal 이 null 이면(계속 놀 때) 수만 보인다 */
   setDone(done: number, goal: number | null) {
-    this.done =
-      goal === null
-        ? `${say(STAR_LINE_GOAL.name)} ${done}`
-        : `${say(STAR_LINE_GOAL.name)} ${done}/${goal}`;
+    this.done = goal === null ? `★ ${done}` : `★ ${done}/${goal}`;
     this.write();
   }
 

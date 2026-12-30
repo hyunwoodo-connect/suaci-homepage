@@ -378,7 +378,7 @@ export class Bits {
         size = 1.05 * pop;
       word.sprite.visible = share < 1;
       word.sprite.position.y += dt * 1.2;
-      word.sprite.scale.setScalar(size);
+      word.sprite.scale.set(size * 2, size, 1);
       word.sprite.material.opacity = Math.min(1, fading);
     }
   }
@@ -391,7 +391,7 @@ export class Bits {
         swing = Math.min(1, share) * Math.PI,
         size = Math.sin(swing) * 1.1;
       spark.sprite.visible = share < 1;
-      spark.sprite.scale.setScalar(size);
+      spark.sprite.scale.set(size * 2, size, 1);
     }
     if (this.shineAge === null) return;
     const before = this.shineAge / SHINE_SECONDS;

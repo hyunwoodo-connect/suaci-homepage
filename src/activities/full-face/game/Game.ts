@@ -446,6 +446,7 @@ export class Game {
       const reading = makeup.reading(step.product);
       return {
         step,
+        name: makeup.products.find((each) => each.id === step.product)?.name ?? "",
         sides: reading.sides,
         isDone: applied.includes(step.product),
         stars: this.starsFor(step.product) ?? 0,

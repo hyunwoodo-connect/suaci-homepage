@@ -239,5 +239,5 @@ function paintReport(pen: CanvasRenderingContext2D) {
   pen.font = "800 30px sans-serif";
   pen.textAlign = "center";
   pen.textBaseline = "middle";
-  pen.fillText(REDO_TEXT, 0, 2);
+  pen.fillText(REDO_TEXT, 0, 2, 70);
 }

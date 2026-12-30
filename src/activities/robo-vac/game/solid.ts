@@ -102,17 +102,20 @@ export function drawTexture(
   return map;
 }
 
-/** 글자 한 마디를 그린 텍스처(둥근 굵은 글씨에 짙은 테) */
+/** 글자판(256)에 테까지 다 들어가는 글자 폭 */
+const WORD_WIDTH = 226;
+
+/** 글자 한 마디를 그린 가로로 긴(2:1) 텍스처(둥근 굵은 글씨에 짙은 테) */
 export function wordTexture(text: string, fill: string, edge: string): THREE.CanvasTexture {
-  return drawTexture(128, 128, (pen) => {
+  return drawTexture(256, 128, (pen) => {
     pen.font = "900 84px system-ui, sans-serif";
     pen.textAlign = "center";
     pen.textBaseline = "middle";
     pen.lineJoin = "round";
     pen.lineWidth = 14;
     pen.strokeStyle = edge;
-    pen.strokeText(text, 64, 68);
+    pen.strokeText(text, 128, 68, WORD_WIDTH);
     pen.fillStyle = fill;
-    pen.fillText(text, 64, 68);
+    pen.fillText(text, 128, 68, WORD_WIDTH);
   });
 }

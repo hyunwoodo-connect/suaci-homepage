@@ -104,6 +104,10 @@ function createPage(day: string, date: string, ink: string) {
     pen.textAlign = "center";
     pen.textBaseline = "alphabetic";
     pen.font = "800 270px sans-serif";
+    // 글자가 길면(SAT) 종이 폭에 맞춰 줄인다
+    const full = pen.measureText(day).width,
+      size = Math.min(270, (270 * 330) / full);
+    pen.font = `800 ${size}px sans-serif`;
     pen.fillText(day, 192, 340);
     pen.font = "700 62px sans-serif";
     pen.fillText(date, 192, 444);

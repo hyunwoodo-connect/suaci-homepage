@@ -180,7 +180,7 @@ function letterWidth(title: string): number {
 function titleSize(title: string): string {
   const perLetter = 100 / letterWidth(title),
     share = Math.min(TITLE_MAX_VW, perLetter);
-  return `clamp(40px, min(${share}vw, 26dvh), 220px)`;
+  return `clamp(26px, min(${share}vw, 26dvh), 220px)`;
 }
 
 // 목표 한 줄: 무엇을 받는지(포인트·박스)에 따라 고른다

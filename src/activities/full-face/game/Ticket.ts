@@ -11,6 +11,8 @@ import type { ProductId } from "./products";
 /** 칸 하나에 보일 것 */
 export interface ChipState {
   step: Step;
+  /** 읽어 주는 제품 이름 */
+  name: string;
   /** 왼쪽·오른쪽 밑그림을 채운 정도(0~1). 체크가 뜬 뒤에도 같은 값이 이어서 찬다 — 가득이면 조각을 다 채운 것 */
   sides: readonly [number, number];
   /** 발랐나 */
@@ -290,7 +292,7 @@ export class Ticket {
       });
       el.type = "button";
       el.setAttribute("role", "checkbox");
-      el.setAttribute("aria-label", product);
+      el.setAttribute("aria-label", state.name);
       const arc = (sweep: 0 | 1) =>
         `<path d="M${CENTER} ${TOP} A${RING} ${RING} 0 0 ${sweep} ${CENTER} ${BOTTOM}" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 99"/>`;
       const dot = tone

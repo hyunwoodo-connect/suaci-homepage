@@ -52,7 +52,7 @@ export function leaveForm(): THREE.CanvasTexture {
     ctx.fillStyle = C.INK_BLUE;
     ctx.font = `800 44px ${FONT}`;
     ctx.textBaseline = "middle";
-    ctx.fillText(DAY_OFF_TEXT, 150, 60);
+    ctx.fillText(DAY_OFF_TEXT, 150, 60, 330);
     ctx.fillRect(150, 92, 330, 5);
     ctx.globalAlpha = 0.35;
     for (let row = 0; row < 5; row += 1) {
@@ -144,7 +144,7 @@ export function docsFace(): THREE.CanvasTexture {
     ctx.font = `900 58px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(URGENT_TEXT, 196, 246);
+    ctx.fillText(URGENT_TEXT, 196, 246, 84);
   });
 }
 
@@ -159,13 +159,13 @@ export function inviteFace(): THREE.CanvasTexture {
     ctx.font = `800 44px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(MEETING_TEXT, 128, 42);
+    ctx.fillText(MEETING_TEXT, 128, 42, 236);
     ctx.fillStyle = "#2b3350";
     ctx.font = `900 76px ${FONT}`;
-    ctx.fillText(NOW_TEXT, 128, 146);
+    ctx.fillText(NOW_TEXT, 128, 146, 236);
     ctx.fillStyle = "#9aa6c8";
     ctx.font = `700 30px ${FONT}`;
-    ctx.fillText(T30_MIN_TEXT, 128, 214);
+    ctx.fillText(T30_MIN_TEXT, 128, 214, 236);
   });
 }
 
