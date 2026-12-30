@@ -924,6 +924,14 @@ video {
     min-height: 46px;
   }
 }
+/* 아주 좁은 폰: 단추에 값이 같이 적혀도 넘치지 않게 */
+@media (max-width: 359px) {
+  .play-btn:not([data-shape="round"]) {
+    gap: 6px;
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+}
 .play-btn[data-shape="round"] {
   width: 56px;
   min-height: 56px;

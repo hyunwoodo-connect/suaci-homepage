@@ -127,7 +127,7 @@ export default function PrizeReveal({
                   : t("setCount", { isle: labels.isles[isle], n: got, total })}
               </p>
             ) : null}
-            <div className="mt-[6px] flex w-full gap-[12px]">
+            <div className="mt-[6px] flex w-full gap-[12px] max-[359px]:flex-col">
               {onAgain ? (
                 <button
                   type="button"

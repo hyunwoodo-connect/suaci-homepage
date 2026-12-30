@@ -97,7 +97,8 @@ function Member({ me }: MemberProps) {
   const balance = shown.toLocaleString("en-US");
   // 자릿수가 늘면 글자를 줄여 칸을 넘지 않게(다 오른 값의 길이로 정해 오르는 동안 크기가 흔들리지 않는다)
   const digits = me.points.balance.toLocaleString("en-US").length;
-  const fontSize = digits > 5 ? `min(${120 / digits}vw, 84px)` : undefined;
+  const widest = 78 / (0.62 * digits + 1.4);
+  const fontSize = `min(${widest}vw, clamp(56px, 6vw, 84px))`;
   return (
     <>
       <p className="m-0 flex flex-col gap-[6px]">
@@ -105,7 +106,7 @@ function Member({ me }: MemberProps) {
         {/* 오르는 동안의 숫자는 읽어 주지 않는다 — 읽어 주는 프로그램에는 다 오른 값만 */}
         <span
           aria-hidden="true"
-          className="num flex items-center gap-[12px] text-[clamp(44px,14vw,56px)] leading-[0.94] font-extrabold tracking-[-0.04em] md:text-[clamp(56px,6vw,84px)]"
+          className="num flex items-center gap-[12px] leading-[0.94] font-extrabold tracking-[-0.04em]"
           style={{ fontSize }}
         >
           <span className="play-coin shrink-0" />
