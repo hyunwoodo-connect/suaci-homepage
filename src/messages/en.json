@@ -730,7 +730,8 @@
       "loading": "loading your avatar",
       "failed": "couldn't load your avatar.",
       "island": "MY ISLAND",
-      "customize": "CUSTOMIZE"
+      "customize": "CUSTOMIZE",
+      "retry": "RETRY"
     },
     "from": "{date} OPEN",
     "gamesNote": "first clear of the day: points and random boxes",
@@ -801,7 +802,7 @@
       "done": "cleared",
       "chest": "today's chest",
       "locked": "clear all three to unlock",
-      "go": "{up}% one rank UP, otherwise DOWN",
+      "go": "{up}% chance: one rank UP. miss: one rank DOWN",
       "stamp": "stamps {n} / {total}",
       "full": "every {total}th chest starts at EPIC",
       "login": "LOGIN",
@@ -824,7 +825,7 @@
       "gone": "this island does not exist.",
       "records": "this week's records",
       "retry": "RETRY",
-      "goSafe": "{up}% one rank UP, safe if you miss",
+      "goSafe": "{up}% chance: one rank UP. miss: nothing lost",
       "chestLate": "yesterday's chest",
       "poor": "not enough points.",
       "short": "{more}P short",

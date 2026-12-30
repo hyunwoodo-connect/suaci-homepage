@@ -41,7 +41,7 @@ export class Hints {
       top: "0",
       margin: "0 0 0 -23px",
       display: "none",
-      filter: "drop-shadow(0 3px 0 rgba(11,92,53,.35))",
+      filter: "drop-shadow(0 3px 0 rgba(8,52,30,.35))",
     });
     this.finger.innerHTML = FINGER;
     this.cross = add(root, "div", {

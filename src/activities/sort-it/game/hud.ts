@@ -75,7 +75,7 @@ export class Hud {
       left: "0",
       top: "0",
       opacity: "0",
-      filter: "drop-shadow(0 3px 0 rgba(11,92,53,.25))",
+      filter: "drop-shadow(0 3px 0 rgba(8,52,30,.25))",
     });
     this.hand.innerHTML = HAND;
   }

@@ -74,7 +74,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     width: isWide ? "min(30vw, 54vh, 300px)" : "min(68vw, 27vh, 320px)",
     padding: "10px 10px 46px",
     background: "#fff",
-    boxShadow: "0 14px 36px rgba(11,92,53,.28)",
+    boxShadow: "0 14px 36px rgba(8,52,30,.28)",
     transform: "rotate(-2deg)",
     touchAction: "none",
     cursor: "pointer",

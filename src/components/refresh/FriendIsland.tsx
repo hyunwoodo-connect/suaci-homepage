@@ -69,9 +69,9 @@ export default function FriendIsland({ code }: FriendIslandProps) {
               className="size-[90px] animate-pulse rounded-full bg-white/70 motion-reduce:animate-none"
             />
           ) : (
-            <p role="alert" className="play-panel m-0 px-[24px] py-[20px] text-[17px] font-bold">
+            <h1 role="alert" className="play-panel m-0 px-[24px] py-[20px] text-[17px] font-bold">
               {trouble}
-            </p>
+            </h1>
           )}
         </div>
       )}

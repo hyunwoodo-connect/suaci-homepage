@@ -29,7 +29,6 @@ type StageStatus = "loading" | "ready" | "failed";
  */
 export default function AvatarStage() {
   const t = useTranslations("refresh.avatar");
-  const tm = useTranslations("refresh.mine");
   const { me } = useRefresh();
   const locale = useLocale();
   const headingId = useId();
@@ -116,9 +115,12 @@ export default function AvatarStage() {
           </div>
           {/* 돌려 볼 수 있다는 안내는 제목 아래에 — 한 번 돌리면 물러난다(읽어 주는 프로그램에는 알리지 않는다 — 끌어서만 돌릴 수 있다) */}
           {me ? (
-            <p className="num pointer-events-none absolute top-[70px] right-[16px] m-0 flex items-center gap-[8px] rounded-full border-[3px] border-ink bg-white px-[14px] py-[7px] text-[20px] leading-none font-extrabold md:top-[136px] md:right-[28px] md:text-[26px]">
-              <span aria-hidden="true" className="play-coin" />
-              <span className="sr-only">{tm("points")}</span>
+            // 읽어 주는 프로그램에는 아래의 내 포인트 칸이 한 번만 알린다
+            <p
+              aria-hidden="true"
+              className="num pointer-events-none absolute top-[70px] right-[16px] m-0 flex items-center gap-[8px] rounded-full border-[3px] border-ink bg-white px-[14px] py-[7px] text-[20px] leading-none font-extrabold md:top-[136px] md:right-[28px] md:text-[26px]"
+            >
+              <span className="play-coin" />
               {me.points.balance.toLocaleString("en-US")}
             </p>
           ) : null}
@@ -137,12 +139,21 @@ export default function AvatarStage() {
             />
           ) : null}
           {status === "failed" ? (
-            <p
+            <div
               role="alert"
-              className="absolute inset-0 m-0 flex items-center justify-center bg-studio px-[24px] text-center text-[14px] text-ink-soft"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-[14px] px-[24px] text-center text-[16px] font-semibold"
             >
               {t("failed")}
-            </p>
+              <button
+                type="button"
+                data-size="sm"
+                data-tone="white"
+                className="play-btn"
+                onClick={() => location.reload()}
+              >
+                {t("retry")}
+              </button>
+            </div>
           ) : null}
           {/* 아바타를 미는 손을 막지 않게 단추만 누를 수 있다 */}
           <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-[12px] px-[16px] pb-[18px] md:pb-[28px]">

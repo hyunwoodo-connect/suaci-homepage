@@ -730,7 +730,8 @@
       "loading": "아바타를 불러오는 중",
       "failed": "아바타를 불러오지 못했어요.",
       "island": "MY ISLAND",
-      "customize": "CUSTOMIZE"
+      "customize": "CUSTOMIZE",
+      "retry": "RETRY"
     },
     "from": "{date} OPEN",
     "gamesNote": "하루 첫 클리어 보상: 포인트와 랜덤박스",
@@ -812,7 +813,7 @@
       "complete": "SET COMPLETE!",
       "share": "내 섬 공유",
       "copied": "LINK COPIED",
-      "digHint": "한 곳을 골라 파 보세요. 하루 {n}섬",
+      "digHint": "한 곳을 골라 파 보세요. 하루에 섬 {n}곳",
       "digLeft": "오늘 남은 삽 {n}",
       "digDone": "내일 또 팔 수 있어요",
       "ticket": "뽑기권",

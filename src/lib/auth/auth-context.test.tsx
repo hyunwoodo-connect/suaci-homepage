@@ -1,6 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { ApiClientError } from "@/lib/api/errors";
+
 import { tokenStore } from "./token-store";
 
 const { getMe, login, logout, withdrawAccount } = vi.hoisted(() => ({
@@ -47,7 +49,7 @@ describe("adoptTokens", () => {
 describe("sessionEnded", () => {
   it("저장된 토큰이 안 맞으면(만료) → anonymous + sessionEnded, 토큰은 지운다", async () => {
     tokenStore.save({ idToken: "i", accessToken: "old", refreshToken: "r", expiresIn: 60 });
-    getMe.mockRejectedValueOnce(new Error("AUTH_REQUIRED"));
+    getMe.mockRejectedValueOnce(new ApiClientError("AUTH_REQUIRED", "", 401));
     const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
     await waitFor(() => expect(result.current.status).toBe("anonymous"));
     expect(result.current.sessionEnded).toBe(true);
@@ -62,7 +64,7 @@ describe("sessionEnded", () => {
 
   it("다시 로그인하면 → sessionEnded 가 풀린다", async () => {
     tokenStore.save({ idToken: "i", accessToken: "old", refreshToken: "r", expiresIn: 60 });
-    getMe.mockRejectedValueOnce(new Error("AUTH_REQUIRED"));
+    getMe.mockRejectedValueOnce(new ApiClientError("AUTH_REQUIRED", "", 401));
     const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
     await waitFor(() => expect(result.current.sessionEnded).toBe(true));
     getMe.mockResolvedValue({ userId: "u1" });
@@ -113,7 +115,7 @@ describe("recheckSession", () => {
 
   it("토큰이 있어도 내 정보를 못 받으면 → 세션 끝, 토큰도 지운다", async () => {
     const { result } = await renderSignedIn();
-    getMe.mockRejectedValueOnce(new Error("AUTH_REQUIRED"));
+    getMe.mockRejectedValueOnce(new ApiClientError("AUTH_REQUIRED", "", 401));
     await act(() => result.current.recheckSession());
     expect(result.current.status).toBe("anonymous");
     expect(result.current.sessionEnded).toBe(true);
@@ -177,5 +179,26 @@ describe("다른 탭", () => {
       null,
       false,
     ]);
+  });
+});
+
+describe("서버가 잠깐 답하지 못할 때", () => {
+  it("내 정보를 못 받으면 → 토큰은 그대로 두고, 조금 뒤 다시 물어 로그인으로 돌아온다", async () => {
+    vi.useFakeTimers();
+    tokenStore.save(TOKENS);
+    getMe.mockRejectedValueOnce(new ApiClientError("SERVER_ERROR", "", 503));
+    getMe.mockResolvedValue({ userId: "u1" });
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const during = [
+      result.current.status,
+      tokenStore.getAccessToken(),
+      result.current.sessionEnded,
+    ];
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    vi.useRealTimers();
+    expect(during).toEqual(["anonymous", "a", false]);
+    expect(result.current.status).toBe("authenticated");
+    tokenStore.clear();
   });
 });

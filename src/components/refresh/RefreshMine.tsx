@@ -59,11 +59,11 @@ export default function RefreshMine() {
       ) : null}
       {status === "anonymous" ? (
         <div className="flex items-center justify-between gap-[16px]">
-          <p className="m-0 flex flex-col gap-[4px]">
+          <p className="m-0 flex min-w-0 flex-col gap-[4px]">
             <span className="text-[24px] leading-none font-extrabold">{t("guestName")}</span>
             <span className="text-[14px] leading-[1.4] break-keep text-grey">{t("guest")}</span>
           </p>
-          <Link href={LOGIN_HREF} data-size="sm" data-tone="sun" className="play-btn">
+          <Link href={LOGIN_HREF} data-size="sm" data-tone="sun" className="play-btn shrink-0">
             {t("login")}
           </Link>
         </div>
@@ -173,6 +173,9 @@ function NameForm({ me, onDone }: NameFormProps) {
   return (
     <form
       className="flex max-w-[420px] flex-col gap-[12px]"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !isSaving) onDone();
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         void save();

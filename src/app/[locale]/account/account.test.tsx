@@ -95,7 +95,9 @@ describe("내 계정", () => {
 
   it("배송지 요약을 받다가 로그인이 풀리면 → '로그인이 풀렸어요' + 로그인 버튼", async () => {
     tokenStore.save({ idToken: "i", accessToken: "a", refreshToken: "r", expiresIn: 60 });
-    getMe.mockResolvedValueOnce(USER).mockRejectedValueOnce(new Error("AUTH_REQUIRED"));
+    getMe
+      .mockResolvedValueOnce(USER)
+      .mockRejectedValueOnce(new ApiClientError("AUTH_REQUIRED", "", 401));
     listAddresses.mockRejectedValueOnce(new ApiClientError("AUTH_REQUIRED", "Unauthorized", 401));
     await renderPage();
     await waitFor(() =>
@@ -114,7 +116,7 @@ describe("내 계정", () => {
 
   it("저장된 로그인이 풀렸으면 → '로그인이 풀렸어요' + 로그인 버튼", async () => {
     tokenStore.save({ idToken: "i", accessToken: "old", refreshToken: "r", expiresIn: 60 });
-    getMe.mockRejectedValue(new Error("AUTH_REQUIRED"));
+    getMe.mockRejectedValue(new ApiClientError("AUTH_REQUIRED", "", 401));
     await renderPage();
     await waitFor(() =>
       expect(screen.getByText("로그인이 풀렸어요. 다시 들어와 주세요.")).toBeTruthy(),
@@ -243,7 +245,7 @@ describe("회원 탈퇴", () => {
   it("보내다 로그인이 풀리면(401) → 시트를 닫고 '로그인이 풀렸어요'", async () => {
     withdrawAccount.mockRejectedValueOnce(new ApiClientError("AUTH_REQUIRED", "Unauthorized", 401));
     const sheet = await openSheet();
-    getMe.mockRejectedValue(new Error("AUTH_REQUIRED"));
+    getMe.mockRejectedValue(new ApiClientError("AUTH_REQUIRED", "", 401));
     await confirmAndSubmit(sheet);
     await waitFor(() =>
       expect(screen.getByText("로그인이 풀렸어요. 다시 들어와 주세요.")).toBeTruthy(),

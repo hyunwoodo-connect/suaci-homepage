@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { TokenResponse, User } from "@/types";
 import { api } from "@/lib/api";
+import { isAuthRequired } from "@/lib/api/errors";
 import { memberIdOf } from "./member-id";
 import { TOKEN_KEY, tokenStore } from "./token-store";
 
@@ -36,6 +37,9 @@ interface AuthContextValue {
   recheckSession(): Promise<void>;
 }
 
+/** 서버가 답하지 못했을 때 내 정보를 다시 묻기까지(ms) — 차례로, 다 쓰면 그만둔다 */
+const RETRY_MS = [3000, 10000, 30000] as const;
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 /** `[locale]` 화면 전체에 로그인 상태를 나눠 준다. 붙을 때 저장된 토큰으로 세션을 되살린다 */
@@ -60,13 +64,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const me = await api.getMe();
       setUser(me);
       setStatus("authenticated");
-    } catch {
-      endSession();
+    } catch (err) {
+      // 서버가 잠깐 답하지 못한 것으로 로그인을 풀지 않는다
+      if (isAuthRequired(err)) endSession();
     }
   }, [endSession]);
 
   useEffect(() => {
-    let active = true;
+    let active = true,
+      tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const restore = async () => {
       if (!tokenStore.getAccessToken()) {
         if (active) setStatus("anonymous");
@@ -78,7 +85,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(me);
           setStatus("authenticated");
         }
-      } catch {
+      } catch (err) {
+        if (!isAuthRequired(err)) {
+          // 서버가 답하지 못했다 — 토큰은 두고 손님처럼 보이다가, 조금 뒤에 다시 묻는다
+          if (!active) return;
+          setStatus("anonymous");
+          const wait = RETRY_MS[tries];
+          tries += 1;
+          if (wait !== undefined) timer = setTimeout(() => void restore(), wait);
+          return;
+        }
         // 저장된 토큰이 있었는데 안 맞는다 = 지난 로그인이 풀렸다
         if (active) endSession();
         else tokenStore.clear();
@@ -87,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void restore();
     return () => {
       active = false;
+      clearTimeout(timer);
     };
   }, [endSession]);
 

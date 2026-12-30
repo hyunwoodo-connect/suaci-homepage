@@ -116,7 +116,8 @@ describe("AvatarStage", () => {
   it("몸을 받지 못하면 → 못 불러왔다고 알리고 꾸미기는 누를 수 없다", async () => {
     await renderStage();
     act(() => handlers().onFail());
-    expect(screen.getByRole("alert").textContent).toBe("아바타를 불러오지 못했어요.");
+    expect(screen.getByRole("alert").textContent).toContain("아바타를 불러오지 못했어요.");
+    expect(screen.getByRole("button", { name: "RETRY" })).toBeTruthy();
     expect(dressButton()).toHaveProperty("disabled", true);
   });
 

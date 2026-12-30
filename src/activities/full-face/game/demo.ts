@@ -97,7 +97,7 @@ export function showDemo(parent: HTMLElement, path: readonly Spot[], trail?: Tra
 const TAIL_WIDE = 5;
 /** 꼬리선의 색과 테 */
 const TAIL_COLOR = "#ffffff",
-  TAIL_EDGE = "rgba(11, 92, 53, 0.7)";
+  TAIL_EDGE = "rgba(8, 52, 30, 0.7)";
 
 /* ─── 내부 ─────────────────────────── */
 

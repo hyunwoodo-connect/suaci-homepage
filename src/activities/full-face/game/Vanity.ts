@@ -142,7 +142,7 @@ export class Vanity {
       display: "flex",
       alignItems: "stretch",
       background: SHELF,
-      borderTop: "1px solid rgba(11,92,53,.12)",
+      borderTop: "1px solid rgba(8,52,30,.12)",
     });
     const row = add(shelf, "div", {
       flex: "1",
@@ -163,7 +163,7 @@ export class Vanity {
       display: "grid",
       placeItems: "center",
       width: "84px",
-      borderLeft: "1px solid rgba(11,92,53,.12)",
+      borderLeft: "1px solid rgba(8,52,30,.12)",
     });
     this.shutter = add(side, "button", {
       position: "relative",

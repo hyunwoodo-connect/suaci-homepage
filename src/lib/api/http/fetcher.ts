@@ -86,6 +86,7 @@ export function createFetcher(baseUrl: string) {
     throw toApiError(res.status, text);
   }
 
+  /** 새 토큰. 받을 수 없는 로그인이면 null, 서버가 잠깐 답하지 못한 것이면 그 오류를 던진다(로그인은 그대로 둔다) */
   async function refreshTokens(): Promise<TokenResponse | null> {
     const refreshToken = tokenStore.getRefreshToken();
     if (!refreshToken) return null;
@@ -98,8 +99,9 @@ export function createFetcher(baseUrl: string) {
       const tokens = body.data;
       tokenStore.save(tokens);
       return tokens;
-    } catch {
-      return null;
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status < 500 && err.status !== 429) return null;
+      throw err;
     }
   }
 

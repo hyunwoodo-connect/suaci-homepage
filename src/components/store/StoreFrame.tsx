@@ -7,17 +7,14 @@ import { ISLAND_PATH, REFRESH_PATH } from "@/constants/site";
 import type { StoreViewName } from "@/constants/store";
 
 import { StoreFrameContext } from "./store-frame";
+import StoreFoot from "./StoreFoot";
+import StoreNav from "./StoreNav";
+import Ticker from "./Ticker";
 
 /** 화면이 나가는 데 걸리는 시간(CSS `.store[data-swap]` 과 같다) — 끝나면 주소를 옮긴다 */
 const LEAVE_MS = 420;
 
 interface StoreFrameProps {
-  /** 맨 위 흐르는 띠 */
-  ticker: React.ReactNode;
-  /** 왼쪽 위 — 워드마크·언어·계정·메뉴 */
-  nav: React.ReactNode;
-  /** 왼쪽 아래 링크 줄 */
-  foot: React.ReactNode;
   /** 화면이 꽂는 두 조각(`StoreView` — 왼쪽 가운데 글과 오른쪽 칸) */
   children: React.ReactNode;
 }
@@ -28,7 +25,7 @@ interface StoreFrameProps {
  * 틀은 모든 화면에서 똑같다 — 바뀌는 것은 화면이 꽂는 두 조각뿐이다. 화면을 옮길 때 오른쪽 칸은 아래로 내려가고
  * 가운데 글은 제자리에서 사라진 뒤(`data-swap`), 새 화면의 두 조각이 아래에서 올라온다(`data-moved`).
  */
-export default function StoreFrame({ ticker, nav, foot, children }: StoreFrameProps) {
+export default function StoreFrame({ children }: StoreFrameProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [shownPath, setShownPath] = useState(pathname);
@@ -90,11 +87,12 @@ export default function StoreFrame({ ticker, nav, foot, children }: StoreFramePr
         data-swap={isLeaving}
         className="store flex min-h-dvh flex-col font-sans antialiased"
       >
-        {ticker}
+        {/* 틀의 조각은 여기서 바로 그린다 — 서버에서 넘겨받으면 조각의 코드가 늦게 올 때 첫 그리기가 어긋나 화면을 통째로 다시 그린다 */}
+        <Ticker />
         <div ref={shell} data-view={view} className="store-shell group/shell">
-          {nav}
+          <StoreNav />
           {children}
-          {foot}
+          <StoreFoot />
         </div>
       </div>
     </StoreFrameContext.Provider>
