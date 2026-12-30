@@ -466,7 +466,8 @@ export class Game {
       this.sounds.play("ready", 0.7);
       this.holdForNews(twist.into.product);
     }
-    if (round.callLast(applied, performance.now())) {
+    const now = performance.now();
+    if (round.callLast(applied, now)) {
       ticket.say(HURRY_SAYS, true);
       this.sounds.play("ready", 0.7);
     }
