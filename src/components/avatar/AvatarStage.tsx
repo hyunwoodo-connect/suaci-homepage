@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 
+import PlayIcon from "@/components/refresh/PlayIcon";
 import { useRefresh } from "@/components/refresh/useRefresh";
 import { REFRESH_PATH } from "@/constants/site";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
@@ -165,10 +166,11 @@ export default function AvatarStage({ games = NO_GAMES }: AvatarStageProps) {
             </p>
           ) : null}
           <p
+            data-testid="swipe-tip"
             aria-hidden="true"
             className={`pointer-events-none absolute top-[114px] left-[20px] m-0 max-w-[9em] text-[13px] leading-[1.35] font-semibold break-keep text-ink md:top-[252px] md:left-[28px] md:max-w-none md:text-[15px] transition-opacity duration-500 motion-reduce:transition-none ${isTipShown ? "opacity-100" : "opacity-0"}`}
           >
-            {tw("tip")}
+            <PlayIcon name="swipe" size={40} />
           </p>
           {status === "loading" ? (
             <span
@@ -221,9 +223,10 @@ export default function AvatarStage({ games = NO_GAMES }: AvatarStageProps) {
                 data-tone="white"
                 className={`play-btn ${game ? "" : "flex-1"}`}
                 disabled={status !== "ready"}
+                aria-label={t("dress")}
                 onClick={() => roomRef.current?.dress()}
               >
-                {t("dress")}
+                <PlayIcon name="wear" size={30} />
               </button>
             </div>
           </figcaption>

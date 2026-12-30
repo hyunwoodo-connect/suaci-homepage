@@ -50,19 +50,19 @@ describe("PrizeBoxes", () => {
     const box = screen.getByRole("button", { name: "랜덤박스 1 열기" });
     fireEvent.pointerDown(box);
     fireEvent.click(box);
-    const early = screen.queryByRole("button", { name: "다음" });
+    const early = screen.queryByRole("button", { name: "NEXT" });
     act(() => {
       vi.advanceTimersByTime(SETTLE_MS);
     });
     fireEvent.pointerDown(box);
     fireEvent.click(box);
-    expect([early, !!screen.getByRole("button", { name: "다음" })]).toEqual([null, true]);
+    expect([early, !!screen.getByRole("button", { name: "NEXT" })]).toEqual([null, true]);
   });
 
   it("처음 → clear! 와 박스 수만큼의 박스", () => {
     mount([ITEM, BONUS]);
     expect([
-      !!screen.getByText("clear!"),
+      !!screen.getByText("CLEAR!"),
       screen.getAllByRole("button", { name: /랜덤박스 \d 열기/ }).length,
     ]).toEqual([true, 2]);
   });
@@ -79,7 +79,7 @@ describe("PrizeBoxes", () => {
     mount([BONUS]);
     fireEvent.click(screen.getByRole("button", { name: "랜덤박스 1 열기" }));
     waitPop();
-    expect([!!screen.getByText("+5"), !!screen.getByRole("heading", { name: "5포인트" })]).toEqual([
+    expect([!!screen.getByText("+5"), !!screen.getByRole("heading", { name: "5P" })]).toEqual([
       true,
       true,
     ]);
@@ -89,24 +89,24 @@ describe("PrizeBoxes", () => {
     mount([ITEM, BONUS], { balance: 135 });
     fireEvent.click(screen.getByRole("button", { name: "랜덤박스 1 열기" }));
     waitPop();
-    fireEvent.click(screen.getByRole("button", { name: "다음" }));
+    fireEvent.click(screen.getByRole("button", { name: "NEXT" }));
     waitPop();
-    const second = !!screen.getByRole("heading", { name: "5포인트" });
-    fireEvent.click(screen.getByRole("button", { name: "다음" }));
+    const second = !!screen.getByRole("heading", { name: "5P" });
+    fireEvent.click(screen.getByRole("button", { name: "NEXT" }));
     const won = screen.getByRole("list", { name: "받은 것" }).textContent;
     expect([
       second,
-      !!screen.getByText("+15포인트"),
-      !!screen.getByText("지금 135포인트"),
+      !!screen.getByText("+15P"),
+      !!screen.getByText("TOTAL 135P"),
       won,
-      !!screen.getByRole("button", { name: "다시 하기" }),
+      !!screen.getByRole("button", { name: "RETRY" }),
     ]).toEqual([true, true, true, "스케이트보드", true]);
   });
 
   it.each([
-    ["repeat", "오늘 보상은 이미 받았어요. 내일 또 받아요."],
-    ["rejected", "이번 기록은 받지 못했어요."],
-    ["failed", "연결이 끊겨 기록을 남기지 못했어요."],
+    ["repeat", "오늘 보상 획득 완료 · 내일 초기화"],
+    ["rejected", "기록 무효"],
+    ["failed", "연결 끊김 · 기록 저장 실패"],
   ] as const)("보상이 없는 판(%s) → 박스 없이 그 까닭 한 줄", (status, note) => {
     mount([], { status, points: 0 });
     expect([
@@ -117,19 +117,19 @@ describe("PrizeBoxes", () => {
 
   it("손님이 받으면 → 로그인하면 계정에 쌓인다고 알리고 로그인으로 가는 길, 회원에게는 없다", () => {
     mount([], { isMember: false });
-    const link = screen.getByRole("link", { name: "로그인" });
+    const link = screen.getByRole("link", { name: "LOGIN" });
     expect(link.getAttribute("href")).toBe("/login?next=/refresh");
   });
 
   it("회원이 받으면 → 로그인 안내가 없다", () => {
     mount([]);
-    expect(screen.queryByRole("link", { name: "로그인" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "LOGIN" })).toBeNull();
   });
 
   it("다 연 뒤 다시 하기 · 나가기 · 닫기 → 누른 것을 알린다", () => {
     const on = mount([]);
-    fireEvent.click(screen.getByRole("button", { name: "다시 하기" }));
-    fireEvent.click(screen.getByRole("button", { name: "나가기" }));
+    fireEvent.click(screen.getByRole("button", { name: "RETRY" }));
+    fireEvent.click(screen.getByRole("button", { name: "EXIT" }));
     fireEvent.click(screen.getByRole("button", { name: "닫기" }));
     expect([on.onAgain, on.onLeave, on.onClose].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
   });
@@ -142,73 +142,73 @@ describe("PrizeBoxes", () => {
   it("처음 깬 판 → 걸린 시간을 크게, 첫 기록이라고", () => {
     mount([], {}, { kind: "seconds", value: 49.4 });
     expect(screen.getByText("49.4초")).toBeTruthy();
-    expect(screen.getByText("첫 기록이에요")).toBeTruthy();
-    expect(screen.queryByText(/내 최고/)).toBeNull();
+    expect(screen.getByText("FIRST CLEAR!")).toBeTruthy();
+    expect(screen.queryByText(/BEST/)).toBeNull();
   });
 
-  it("전보다 빨리 깼다 → 내 최고 기록! 도장과 얼마나 줄였는지", () => {
+  it("전보다 빨리 깼다 → NEW RECORD! 도장과 얼마나 줄였는지", () => {
     mount([], {}, { kind: "seconds", value: 72.3, before: 80 });
     expect(screen.getByText("1분 12.3초")).toBeTruthy();
-    expect(screen.getByText("내 최고 기록!")).toBeTruthy();
-    expect(screen.getByText("7.7초 줄였어요")).toBeTruthy();
+    expect(screen.getByText("NEW RECORD!")).toBeTruthy();
+    expect(screen.getByText("-7.7초")).toBeTruthy();
   });
 
   it("전보다 느리다 → 내 최고까지 얼마 남았는지(도장은 없다)", () => {
     mount([], {}, { kind: "seconds", value: 61, before: 49.4 });
     expect(screen.getByText("1분 1.0초")).toBeTruthy();
-    expect(screen.getByText("내 최고 49.4초까지 11.6초")).toBeTruthy();
-    expect(screen.queryByText("내 최고 기록!")).toBeNull();
+    expect(screen.getByText("BEST 49.4초 (+11.6초)")).toBeTruthy();
+    expect(screen.queryByText("NEW RECORD!")).toBeNull();
   });
 
   it("점수로 겨루는 판 → 초 대신 점수로 견준다", () => {
     mount([], {}, { kind: "score", value: 1350, before: 1200 });
     expect(screen.getByText("1,350점")).toBeTruthy();
-    expect(screen.getByText("150점 올렸어요")).toBeTruthy();
+    expect(screen.getByText("+150점")).toBeTruthy();
   });
 
   const above = { rank: 4, name: "쉬는중", value: 28.5 };
   const below = { rank: 6, name: "라임23", value: 31 };
   const fifth: Standing = { kind: "seconds", value: 30, rank: 5, above, below, gap: 1.5 };
 
-  it("이번 주 순위 → 바로 위 · 나 · 바로 아래 세 줄과 위 사람까지의 차이", () => {
+  it("WEEKLY RANKING → 바로 위 · 나 · 바로 아래 세 줄과 위 사람까지의 차이", () => {
     mount([], {}, { kind: "seconds", value: 30, before: 32 }, { standing: fifth });
-    const ladder = within(screen.getByRole("region", { name: "이번 주 순위" }));
+    const ladder = within(screen.getByRole("region", { name: "WEEKLY RANKING" }));
     const rows = ladder.getAllByRole("listitem").map((row) => row.textContent);
-    expect(rows).toEqual(["4위쉬는중28.5초", "5위나30.0초", "6위라임2331.0초"]);
-    expect(ladder.getByText("쉬는중님까지 1.5초")).toBeTruthy();
+    expect(rows).toEqual(["#4쉬는중28.5초", "#5YOU30.0초", "#6라임2331.0초"]);
+    expect(ladder.getByText("▲ 쉬는중 1.5초")).toBeTruthy();
   });
 
   it("이번 판으로 넘은 사람이 있으면 → 그 사람을 넘었다고", () => {
     const standing = { ...fifth, passed: below };
     mount([], {}, { kind: "seconds", value: 30, before: 32 }, { standing });
-    expect(screen.getByText("라임23님을 넘었어요")).toBeTruthy();
+    expect(screen.getByText("라임23 추월!")).toBeTruthy();
   });
 
   it("1,000위 밖 → 줄 없이 그 말만", () => {
     mount([], {}, undefined, { standing: { kind: "seconds", value: 300 } });
-    const ladder = within(screen.getByRole("region", { name: "이번 주 순위" }));
+    const ladder = within(screen.getByRole("region", { name: "WEEKLY RANKING" }));
     expect(ladder.queryAllByRole("listitem")).toEqual([]);
-    expect(ladder.getByText("아직 1,000위 밖이에요")).toBeTruthy();
+    expect(ladder.getByText("#1,000+")).toBeTruthy();
   });
 
   const top: Target = { is: "top", kind: "seconds", rival: { rank: 1, name: "일등", value: 20 } };
 
   it("손님 → 이번 주 1위를 보이고, 순위는 로그인하면 오른다고(순위 줄은 없다)", () => {
     mount([], { isMember: false, status: "repeat", points: 0 }, undefined, { target: top });
-    expect(screen.getByText("이번 주 1위 · 일등 20.0초")).toBeTruthy();
-    expect(screen.getByText("로그인하면 순위에 올라요.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "로그인" })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "이번 주 순위" })).toBeNull();
+    expect(screen.getByText("NO.1 · 일등 20.0초")).toBeTruthy();
+    expect(screen.getByText("로그인하면 랭킹에 등록돼요")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "LOGIN" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "WEEKLY RANKING" })).toBeNull();
   });
 
   it("손님이 보상도 받았으면 → 로그인 안내는 한 번만", () => {
     mount([], { isMember: false }, undefined, { target: top });
-    expect(screen.getByText("로그인하면 받은 것이 계정에 쌓이고 순위에도 올라요.")).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "로그인" })).toHaveLength(1);
+    expect(screen.getByText("로그인하면 보상과 랭킹이 저장돼요")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "LOGIN" })).toHaveLength(1);
   });
 
   it("손님인데 보상도 랭킹도 없으면 → 로그인 안내가 없다", () => {
     mount([], { isMember: false, status: "repeat", points: 0 });
-    expect(screen.queryByRole("link", { name: "로그인" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "LOGIN" })).toBeNull();
   });
 });

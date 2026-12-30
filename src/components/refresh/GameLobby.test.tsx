@@ -43,7 +43,7 @@ async function mount() {
     );
   });
 }
-const todayLink = () => screen.getByText("오늘의 한 판").closest("a");
+const todayLink = () => screen.getByText("DAILY QUEST").closest("a");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -60,25 +60,25 @@ beforeEach(() => {
 });
 
 describe("GameLobby", () => {
-  it("깬 게임이 없으면 → 첫 게임이 오늘의 한 판, 나머지는 그림 칸. 언어 접두사 없는 주소로 간다", async () => {
+  it("깬 게임이 없으면 → 첫 게임이 DAILY QUEST, 나머지는 그림 칸. 언어 접두사 없는 주소로 간다", async () => {
     await mount();
     expect([
       todayLink()?.getAttribute("href"),
-      !!screen.getByRole("heading", { name: "3개 중 0개 깼어요" }),
-      screen.queryByRole("heading", { name: "깬 게임" }),
-      !!within(todayLink() as HTMLElement).getByText("한 판 하기"),
+      !!screen.getByRole("heading", { name: "CLEAR 0 / 3" }),
+      screen.queryByRole("heading", { name: "CLEARED" }),
+      !!within(todayLink() as HTMLElement).getByText("GAME START"),
     ]).toEqual(["/refresh/a", true, null, true]);
   });
 
-  it("깬 게임 → 오늘의 한 판에서 빠지고 도장과 내 기록이 붙은 줄로 내려간다", async () => {
+  it("깬 게임 → DAILY QUEST에서 빠지고 도장과 내 기록이 붙은 줄로 내려간다", async () => {
     recordClear({ eventId: "a01", activityId: "a", at: 1, seconds: 47.2 });
     await mount();
     const doneRow = screen.getByText("게임 a").closest("a") as HTMLElement;
     expect([
       todayLink()?.getAttribute("href"),
-      !!screen.getByRole("heading", { name: "3개 중 1개 깼어요" }),
-      !!within(doneRow).getByText("깼어요"),
-      !!within(doneRow).getByText("내 기록 47.2초"),
+      !!screen.getByRole("heading", { name: "CLEAR 1 / 3" }),
+      !!within(doneRow).getByText("CLEAR!"),
+      !!within(doneRow).getByText("BEST 0:47.2"),
     ]).toEqual(["/refresh/b", true, true, true]);
   });
 
@@ -89,7 +89,7 @@ describe("GameLobby", () => {
     await mount();
     expect([
       todayLink()?.getAttribute("href"),
-      !!within(todayLink() as HTMLElement).getByText("한 판 더"),
+      !!within(todayLink() as HTMLElement).getByText("RETRY"),
     ]).toEqual(["/refresh/b", true]);
   });
 
@@ -98,6 +98,6 @@ describe("GameLobby", () => {
     token.value = "t";
     recordClear({ eventId: "a01", activityId: "a", at: 1, seconds: 47.2 });
     await mount();
-    expect(!!screen.getByText("내 기록 47.2초 · 오늘 받음")).toBe(true);
+    expect(!!screen.getByText("BEST 0:47.2 · CLAIMED")).toBe(true);
   });
 });

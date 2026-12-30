@@ -717,18 +717,17 @@
   },
   "refresh": {
     "title": "refresh",
-    "empty": "いま遊べるゲームはありません。もうすぐ開きます。",
-    "cleared": "クリア済み",
+    "empty": "COMING SOON",
+    "cleared": "CLEAR!",
     "phase": {
-      "upcoming": "近日公開",
-      "live": "開催中",
-      "ended": "終了"
+      "upcoming": "COMING SOON",
+      "live": "LIVE",
+      "ended": "END"
     },
     "world": {
       "previous": "前のゲーム",
       "next": "次のゲーム",
-      "play": "このゲームで遊ぶ",
-      "tip": "アバターやゲームを動かしてみて"
+      "play": "GAME START"
     },
     "avatar": {
       "title": "マイアバター",
@@ -737,56 +736,56 @@
       "loading": "アバターを読み込み中",
       "failed": "アバターを読み込めませんでした。"
     },
-    "from": "{date}から",
-    "gamesNote": "ゲームごとに1日最初のクリアで、ポイントとランダムボックスがもらえます。",
-    "rewardTaken": "今日は受け取り済み",
-    "myBest": "マイ記録 {value}",
+    "from": "{date} OPEN",
+    "gamesNote": "1日最初のクリア報酬: ポイントとランダムボックス",
+    "rewardTaken": "CLAIMED",
+    "myBest": "BEST {value}",
     "mine": {
       "label": "マイポイントと名前",
       "points": "マイポイント",
-      "nameLabel": "ランキングに表示される名前",
+      "nameLabel": "PLAYER NAME",
       "rename": "変更",
-      "nameHint": "ハングル・英数字2〜10文字。空にすると基本の名前に戻ります。",
-      "nameInvalid": "ハングル・英数字2〜10文字で決めてください。",
-      "nameNotAllowed": "使えない名前です。別の名前にしてください。",
-      "nameFailed": "名前を変更できませんでした。しばらくしてからもう一度お試しください。",
-      "save": "保存",
-      "cancel": "キャンセル",
-      "guest": "ログインするとポイントが貯まり、ランキングに名前が載ります。",
-      "login": "ログイン",
-      "failed": "ポイントを読み込めませんでした。ページを更新してください。",
-      "moved": "この端末に預けていた{points}ポイントと服{items}着をアカウントに移しました。"
+      "nameHint": "ハングル・英数字2〜10文字",
+      "nameInvalid": "ハングル・英数字2〜10文字のみ使えます。",
+      "nameNotAllowed": "使えない名前です。",
+      "nameFailed": "変更に失敗しました。もう一度お試しください。",
+      "save": "OK",
+      "cancel": "CANCEL",
+      "guest": "ログインでポイントとランキングを保存",
+      "login": "LOGIN",
+      "failed": "読み込みに失敗しました。更新してください。",
+      "moved": "{points}Pとアイテム{items}個をアカウントに保存しました。",
+      "guestName": "GUEST"
     },
     "ranking": {
-      "title": "今週のランキング",
+      "title": "WEEKLY RANKING",
       "pick": "ゲームを選ぶ",
-      "resets": "毎週月曜日にリセットされます",
-      "empty": "まだ記録がありません。最初の記録を残してみてください。",
-      "mine": "マイ記録 {value} · {rank}位",
-      "mineBeyond": "マイ記録 {value} · 1,000位圏外",
-      "chaseSeconds": "{name}さんまであと{gap}秒",
-      "chaseScore": "{name}さんまであと{gap}点",
-      "mineNone": "今週のマイ記録はまだありません。",
-      "guest": "ログインしてクリアするとランキングに載ります。",
-      "me": "自分"
+      "resets": "毎週月曜リセット",
+      "empty": "NO RECORD",
+      "mine": "MY BEST {value} · #{rank}",
+      "mineBeyond": "MY BEST {value} · #1,000+",
+      "chaseSeconds": "▲ {name} {gap}s",
+      "chaseScore": "▲ {name} {gap}",
+      "mineNone": "MY BEST –",
+      "guest": "ログインでランキングに登録",
+      "me": "YOU"
     },
     "shop": {
-      "title": "ポイントでもらえる服",
-      "price": "{price}ポイント",
-      "buy": "もらう",
-      "short": "あと{more}ポイントでもらえます",
-      "bought": "{item}をもらいました。着せ替えで着てみてください。",
-      "failed": "もらえませんでした。しばらくしてからもう一度お試しください。",
-      "count": "{total}着中 {owned}着ゲット",
-      "owned": "ゲット済み"
+      "title": "SHOP",
+      "price": "{price}P",
+      "buy": "GET",
+      "short": "あと{more}P",
+      "bought": "NEW! {item}",
+      "failed": "購入に失敗しました。もう一度お試しください。",
+      "count": "{owned} / {total}",
+      "owned": "OWNED"
     },
-    "progress": "{total}個中 {done}個クリア",
-    "done": "クリアしたゲーム",
+    "progress": "CLEAR {done} / {total}",
+    "done": "CLEARED",
     "today": {
-      "label": "今日の一回",
-      "play": "一回やる",
-      "again": "もう一回",
-      "taken": "今日のごほうびは受け取り済み。記録はまだ更新できます。"
+      "label": "DAILY QUEST",
+      "play": "GAME START",
+      "again": "RETRY"
     }
   }
 }

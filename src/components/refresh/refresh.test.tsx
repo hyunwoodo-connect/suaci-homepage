@@ -87,12 +87,12 @@ beforeEach(() => {
 describe("RefreshMine", () => {
   it("손님 → 로그인하면 무엇이 달라지는지와 로그인으로 가는 길(refresh 로 돌아온다)", async () => {
     await mount(<RefreshMine />);
-    const link = screen.getByRole("link", { name: "로그인" });
+    const link = screen.getByRole("link", { name: "LOGIN" });
     expect(link.getAttribute("href")).toBe("/login?next=/refresh");
     expect(refreshApi.claim).not.toHaveBeenCalled();
   });
 
-  it("회원 → 가진 포인트와 랭킹에 보이는 이름", async () => {
+  it("회원 → 가진 포인트와 PLAYER NAME", async () => {
     logIn();
     await mount(<RefreshMine />);
     // 숫자는 보이는 것(오르는 중)과 읽어 주는 것(다 오른 값) 둘이다
@@ -104,9 +104,7 @@ describe("RefreshMine", () => {
     logIn();
     refreshApi.claim.mockResolvedValue({ plays: 2, points: 25, items: ["board"], balance: 145 });
     await mount(<RefreshMine />);
-    expect(screen.getByRole("status").textContent).toBe(
-      "이 기기에 맡아 둔 25포인트와 옷 1벌을 계정으로 옮겼어요.",
-    );
+    expect(screen.getByRole("status").textContent).toBe("25P와 아이템 1개를 계정에 저장했어요.");
     await mount(<RefreshMine />);
     expect(refreshApi.claim).toHaveBeenCalledTimes(1);
   });
@@ -124,14 +122,14 @@ describe("RefreshMine", () => {
     refreshApi.setNickname.mockResolvedValue({ nickname: "라임", name: "라임" });
     await mount(<RefreshMine />);
     fireEvent.click(screen.getByRole("button", { name: "바꾸기" }));
-    const input = screen.getByLabelText("랭킹에 보이는 이름");
+    const input = screen.getByLabelText("PLAYER NAME");
     fireEvent.change(input, { target: { value: "라 임!" } });
-    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
     const invalid = screen.getByRole("alert").textContent;
     fireEvent.change(input, { target: { value: "라임" } });
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "저장" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "OK" })));
     expect([invalid, refreshApi.setNickname.mock.calls, !!screen.getByText("라임")]).toEqual([
-      "한글·영문·숫자 2~10자로 정해 주세요.",
+      "한글·영문·숫자 2~10자만 가능해요.",
       [["라임"]],
       true,
     ]);
@@ -142,18 +140,18 @@ describe("RefreshMine", () => {
     refreshApi.setNickname.mockRejectedValue(new ApiClientError("NICKNAME_NOT_ALLOWED", "no", 400));
     await mount(<RefreshMine />);
     fireEvent.click(screen.getByRole("button", { name: "바꾸기" }));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "저장" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "OK" })));
     expect([
       refreshApi.setNickname.mock.calls[0][0],
       screen.getByRole("alert").textContent,
-    ]).toEqual([null, "쓸 수 없는 이름이에요. 다른 이름으로 정해 주세요."]);
+    ]).toEqual([null, "사용할 수 없는 이름이에요."]);
   });
 
   it("회원인데 내 것을 받지 못하면 → 불러오지 못했다고 알린다", async () => {
     logIn();
     refreshApi.me.mockRejectedValue(new Error("offline"));
     await mount(<RefreshMine />);
-    expect(screen.getByText("포인트를 불러오지 못했어요. 새로고침해 주세요.")).toBeTruthy();
+    expect(screen.getByText("로딩 실패. 새로고침해 주세요.")).toBeTruthy();
   });
 });
 
@@ -174,23 +172,23 @@ describe("Rankings", () => {
     refreshApi.ranking.mockResolvedValue(ranking);
     await mount(<Rankings games={GAMES} />);
     expect([
-      !!screen.getByRole("heading", { name: "이번 주 랭킹" }),
+      !!screen.getByRole("heading", { name: "WEEKLY RANKING" }),
       screen.getAllByRole("listitem").length,
       !!screen.getByText("1:01.0"),
-      !!screen.getByText("로그인하고 깨면 랭킹에 올라요."),
+      !!screen.getByText("로그인하면 랭킹에 등록돼요"),
     ]).toEqual([true, 5, true, true]);
     expect(refreshApi.myRank).not.toHaveBeenCalled();
   });
 
   it.each([
-    [{ value: 83.4, rank: 12 }, "내 기록 1:23.4 · 12위"],
-    [{ value: 83.4, isBeyond: true }, "내 기록 1:23.4 · 1,000위 밖"],
+    [{ value: 83.4, rank: 12 }, "MY BEST 1:23.4 · #12"],
+    [{ value: 83.4, isBeyond: true }, "MY BEST 1:23.4 · #1,000+"],
     [
       { value: 83.4, rank: 5, above: { rank: 4, name: "쉬는중", value: 81.9 } },
-      "내 기록 1:23.4 · 5위 · 쉬는중님까지 1.5초",
+      "MY BEST 1:23.4 · #5 · ▲ 쉬는중 1.5s",
     ],
-    [{}, "이번 주 내 기록은 아직 없어요."],
-    [{ value: 83.4, isHidden: true }, "이번 주 내 기록은 아직 없어요."],
+    [{}, "MY BEST –"],
+    [{ value: 83.4, isHidden: true }, "MY BEST –"],
   ])("회원의 내 기록 %o → %s", async (mine, line) => {
     logIn();
     refreshApi.ranking.mockResolvedValue({ ...ranking, rows: [] });
@@ -201,10 +199,7 @@ describe("Rankings", () => {
       ...mine,
     });
     await mount(<Rankings games={GAMES} />);
-    expect([
-      !!screen.getByText(line),
-      !!screen.getByText("아직 기록이 없어요. 첫 기록을 남겨 보세요."),
-    ]).toEqual([true, true]);
+    expect([!!screen.getByText(line), !!screen.getByText("NO RECORD")]).toEqual([true, true]);
   });
 
   it("랭킹을 받지 못하거나 랭킹이 없는 놀거리 → 줄 없이 고르는 칸만 남는다", async () => {
@@ -228,8 +223,8 @@ describe("ItemShop", () => {
     await mount(<ItemShop />);
     expect([
       screen.getAllByRole("listitem").length,
-      !!screen.getByText("150포인트"),
-      screen.queryByRole("button", { name: "받기" }),
+      !!screen.getByText("150P"),
+      screen.queryByRole("button", { name: "GET" }),
     ]).toEqual([2, true, null]);
   });
 
@@ -237,8 +232,8 @@ describe("ItemShop", () => {
     logIn();
     await mount(<ItemShop />);
     expect([
-      screen.getAllByRole("button", { name: "받기" }).length,
-      !!screen.getByText("30포인트 더 모으면 받아요"),
+      screen.getAllByRole("button", { name: "GET" }).length,
+      !!screen.getByText("30P 부족"),
     ]).toEqual([1, true]);
   });
 
@@ -251,29 +246,23 @@ describe("ItemShop", () => {
       owned: ["glass_heart"],
     });
     await mount(<ItemShop />);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "받기" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "GET" })));
     expect([
       refreshApi.buy.mock.calls,
       [...readOwnedItems()],
-      screen.queryByRole("button", { name: "받기" }),
-      !!screen.getByText("2벌 중 1벌 모았어요"),
+      screen.queryByRole("button", { name: "GET" }),
+      !!screen.getByText("1 / 2"),
       screen.getByRole("status").textContent,
-    ]).toEqual([
-      [["glass_heart"]],
-      [],
-      null,
-      true,
-      "하트 선글라스 받았어요. 꾸미기에서 입어 보세요.",
-    ]);
+    ]).toEqual([[["glass_heart"]], [], null, true, "NEW! 하트 선글라스"]);
   });
 
   it("받지 못하면 → 그 옷 아래에 알리고 다시 누를 수 있다", async () => {
     logIn();
     refreshApi.buy.mockRejectedValue(new Error("offline"));
     await mount(<ItemShop />);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "받기" })));
-    expect(screen.getByRole("alert").textContent).toBe("받지 못했어요. 잠시 뒤에 다시 해 주세요.");
-    expect(screen.getByRole("button", { name: "받기" })).toHaveProperty("disabled", false);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "GET" })));
+    expect(screen.getByRole("alert").textContent).toBe("구매 실패. 다시 시도해 주세요.");
+    expect(screen.getByRole("button", { name: "GET" })).toHaveProperty("disabled", false);
   });
 
   it("살 옷이 없으면 → 줄 없이 고르는 칸만 남는다", async () => {

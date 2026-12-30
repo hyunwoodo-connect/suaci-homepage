@@ -425,7 +425,7 @@ export class Game {
     buzz(BUZZ_CLEAR);
     // 내 최고를 깼으면 탑이 다 보이는 동안 먼저 알린다(끝 화면의 한 줄은 그 뒤)
     if (this.record !== undefined && this.feast.seconds < this.record)
-      this.shout("내 최고 기록!", RECORD_SHOUT);
+      this.shout("NEW RECORD!", RECORD_SHOUT);
     this.hud.frame.setClock(this.feast.seconds);
     this.host.onClear({ seconds: this.feast.seconds });
     this.sounds.play("win");

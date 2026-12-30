@@ -65,5 +65,6 @@ describe("한 판의 길이", () => {
       const run = playMash(seed, 120);
       expect(run.isCleared).toBe(false);
     }
-  });
+    // 2분짜리 판을 세 번 흘려 5초 가까이 걸린다 — 다른 테스트와 같이 돌 때 기본 한도를 넘지 않게
+  }, 20_000);
 });

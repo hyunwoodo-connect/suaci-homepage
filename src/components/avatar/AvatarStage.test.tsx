@@ -149,7 +149,7 @@ describe("AvatarStage", () => {
 
   it("돌려 볼 수 있다는 안내 → 아바타가 서면 보이고, 한 번 돌리면 물러난다", async () => {
     await renderStage();
-    const tip = screen.getByText("아바타나 게임을 밀어 보세요");
+    const tip = screen.getByTestId("swipe-tip");
     const whileLoading = tip.className.includes("opacity-0");
     act(() => handlers().onReady());
     const whenReady = tip.className.includes("opacity-100");

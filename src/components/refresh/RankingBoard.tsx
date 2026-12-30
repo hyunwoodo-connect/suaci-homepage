@@ -15,6 +15,8 @@ import { formatRankValue } from "./rank-format";
 
 /** 화면에 보이는 줄 수 — 가볍게 위쪽만 */
 const TOP = 5;
+/** 등수의 메달 색: 금·은·동 */
+const MEDALS: Readonly<Record<number, string>> = { 1: "#ffd23f", 2: "#d5dde6", 3: "#e9a36b" };
 /** 이름 옆에 거는 자랑할 옷의 수 */
 const SHOWN_PIECES = 3;
 
@@ -77,11 +79,12 @@ export default function RankingBoard({ slug }: RankingBoardProps) {
           {rows.map((row) => (
             <li
               key={row.rank}
-              className={`grid grid-cols-[36px_1fr_auto] items-baseline gap-[10px] border-t border-line px-[12px] py-[12px] first:border-t-0 ${row.rank === myRank ? "bg-ink text-paper" : ""}`}
+              className={`grid grid-cols-[36px_1fr_auto] items-center gap-[10px] border-t border-line px-[12px] py-[12px] first:border-t-0 ${row.rank === myRank ? "bg-ink text-paper" : ""}`}
             >
-              {/* 1등의 숫자만 크게 — 위아래가 한눈에 갈린다 */}
+              {/* 1·2·3등은 금·은·동 메달 */}
               <span
-                className={`num leading-none font-medium tracking-[-0.03em] ${row.rank === 1 ? "text-[28px]" : "text-[16px]"} ${row.rank === myRank ? "" : "text-grey"}`}
+                className="num flex size-[32px] items-center justify-center rounded-full border-2 border-ink text-[16px] leading-none font-extrabold text-ink"
+                style={{ background: MEDALS[row.rank] ?? "#fff" }}
               >
                 {row.rank}
               </span>

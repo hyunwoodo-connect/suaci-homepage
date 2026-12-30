@@ -4,25 +4,27 @@
 import { judgeSelf } from "@/lib/compete";
 import type { PlayRecord, RecordKind, Standing, Target } from "@/lib/compete";
 
-/** 게임 틀의 글자 */
+/** 게임 틀의 글자. 게임에서 두루 쓰는 말로 적는다(GAME START·RETRY·NEW RECORD!) — 설명하는 문장은 그림이 대신한다 */
 export const GAME_LABELS = {
-  start: "시작",
-  loading: "불러오는 중",
-  failed: "불러오지 못했어요",
-  cleared: "clear!",
+  start: "GAME START",
+  loading: "LOADING",
+  failed: "로딩 실패. 새로고침해 주세요.",
+  cleared: "CLEAR!",
   /** 박스를 누르라는 손짓 옆 글자 */
-  tap: "tap",
-  next: "다음",
-  again: "다시 하기",
-  leave: "나가기",
+  tap: "TAP!",
+  next: "NEXT",
+  again: "RETRY",
+  leave: "EXIT",
   /** 한 판 뒤에 권하는 다른 게임 */
-  nextGame: "다음 게임 · {title}",
+  nextGame: "NEXT GAME · {title}",
   close: "닫기",
   /** 읽는 이름(그림만 보이는 칸) */
   box: "랜덤박스",
   openBox: "랜덤박스 {n} 열기",
   boxes: "랜덤박스 {total}개 가운데 {opened}개 열었어요",
   goal: "{goal} {count}개를 모으면 랜덤박스 {boxes}개를 받아요.",
+  /** 목표 앞의 이름표 */
+  mission: "MISSION",
   /** 포인트도 주는 게임의 목표(하루 첫 판) */
   goalPoints: "{goal} {count}개를 모으면 하루 한 번 {points}포인트와 랜덤박스 {boxes}개를 받아요.",
   /** 포인트만 주는 게임의 목표 */
@@ -31,45 +33,46 @@ export const GAME_LABELS = {
   goalOnly: "{goal} {count}개를 모으면 끝나요.",
   won: "받은 것",
   /** 박스에서 나온 덤 포인트·오늘 받은 포인트 */
-  points: "{points}포인트",
-  earned: "+{points}포인트",
-  balance: "지금 {balance}포인트",
+  points: "{points}P",
+  earned: "+{points}P",
+  balance: "TOTAL {balance}P",
   /** 이번 판의 기록(걸린 시간이나 점수)과, 이 기기의 내 최고와 견준 말 */
   seconds: "{seconds}초",
   minutes: "{minutes}분 {seconds}초",
   score: "{score}점",
-  newBest: "내 최고 기록!",
+  newBest: "NEW RECORD!",
   /** 최고를 깼을 때 얼마나: 초는 줄였고 점수는 올렸다 */
-  cut: "{gap} 줄였어요",
-  raised: "{gap} 올렸어요",
-  /** 못 깼을 때: 내 최고까지 얼마 남았나 */
-  toBest: "내 최고 {record}까지 {gap}",
-  tie: "내 최고랑 똑같아요",
-  first: "첫 기록이에요",
+  cut: "-{gap}",
+  raised: "+{gap}",
+  /** 못 깼을 때: 내 최고와의 차이(초는 더 걸렸고 점수는 모자랐다) */
+  slower: "BEST {record} (+{gap})",
+  lower: "BEST {record} (-{gap})",
+  tie: "BEST 타이 기록",
+  first: "FIRST CLEAR!",
   /** 시작 화면: 이 기기의 내 최고와 넘을 기록 */
-  myBest: "내 최고 {record}",
-  chase: "넘을 기록 · {name} {record}",
-  defend: "이번 주 1위예요. 지켜 봐요",
-  top: "이번 주 1위 · {name} {record}",
+  myBest: "MY BEST {record}",
+  chase: "TARGET · {name} {record}",
+  defend: "NO.1 방어전",
+  top: "NO.1 · {name} {record}",
   /** 끝 화면의 이번 주 순위 */
-  week: "이번 주 순위",
-  rank: "{rank}위",
-  me: "나",
-  passed: "{name}님을 넘었어요",
-  toRival: "{name}님까지 {gap}",
-  sameAsRival: "{name}님이랑 똑같아요. 먼저 깬 쪽이 위예요",
-  leading: "지금 1위예요",
-  beyond: "아직 1,000위 밖이에요",
+  week: "WEEKLY RANKING",
+  rank: "#{rank}",
+  me: "YOU",
+  passed: "{name} 추월!",
+  toRival: "▲ {name} {gap}",
+  sameAsRival: "▲ {name} 동점 · 먼저 깬 쪽이 위",
+  leading: "NO.1!",
+  beyond: "#1,000+",
   /** 손님: 순위는 로그인해야 */
-  guestRank: "로그인하면 순위에 올라요.",
-  guestBoth: "로그인하면 받은 것이 계정에 쌓이고 순위에도 올라요.",
+  guestRank: "로그인하면 랭킹에 등록돼요",
+  guestBoth: "로그인하면 보상과 랭킹이 저장돼요",
   /** 보상이 없는 판의 한 줄 */
-  repeat: "오늘 보상은 이미 받았어요. 내일 또 받아요.",
-  rejected: "이번 기록은 받지 못했어요.",
-  unsaved: "연결이 끊겨 기록을 남기지 못했어요.",
+  repeat: "오늘 보상 획득 완료 · 내일 초기화",
+  rejected: "기록 무효",
+  unsaved: "연결 끊김 · 기록 저장 실패",
   /** 손님이 받았을 때 */
-  guest: "로그인하면 받은 것이 계정에 쌓여요.",
-  login: "로그인",
+  guest: "로그인하면 보상이 저장돼요",
+  login: "LOGIN",
 } as const;
 
 /** 걸린 시간을 읽는 글로: 49.4초 · 1분 12.3초(소수 한 자리) */
@@ -93,8 +96,8 @@ export function valueText(kind: RecordKind, value: number): string {
 }
 
 /**
- * 이번 기록을 내 최고와 견준 말. 처음 깼으면 "첫 기록이에요", 깼으면 머리말 "내 최고 기록!"과 얼마나("2.2초 줄였어요"),
- * 못 깼으면 "내 최고 49.4초까지 2.6초". 틀의 끝 화면이 머리말을 도장으로 따로 찍는다
+ * 이번 기록을 내 최고와 견준 말. 처음 깼으면 "FIRST CLEAR!", 깼으면 머리말 "NEW RECORD!"와 얼마나("-2.2초"),
+ * 못 깼으면 "BEST 49.4초 (+2.6초)". 틀의 끝 화면이 머리말을 도장으로 따로 찍는다
  */
 export function selfLine(record: PlayRecord): { stamp?: string; text: string } {
   const verdict = judgeSelf(record);
@@ -106,12 +109,13 @@ export function selfLine(record: PlayRecord): { stamp?: string; text: string } {
     return { stamp: GAME_LABELS.newBest, text: fillLabel(how, { gap }) };
   }
   const best = valueText(record.kind, verdict.best);
-  return { text: fillLabel(GAME_LABELS.toBest, { record: best, gap }) };
+  const behind = record.kind === "seconds" ? GAME_LABELS.slower : GAME_LABELS.lower;
+  return { text: fillLabel(behind, { record: best, gap }) };
 }
 
 /**
- * 이번 기록(초)을 내 최고와 견준 한 줄 — 게임 안의 끝 화면이 쓴다: 처음 깼으면 없다(null), 더 빨랐으면 "내 최고 기록! 2.2초 줄였어요",
- * 아니면 "내 최고 49.4초까지 2.6초". 틀의 끝 화면(selfLine)과 같은 판정·같은 말이다
+ * 이번 기록(초)을 내 최고와 견준 한 줄 — 게임 안의 끝 화면이 쓴다: 처음 깼으면 없다(null), 더 빨랐으면 "NEW RECORD! -2.2초",
+ * 아니면 "BEST 49.4초 (+2.6초)". 틀의 끝 화면(selfLine)과 같은 판정·같은 말이다
  */
 export function recordLine(seconds: number, before: number | undefined): string | null {
   if (before === undefined) return null;

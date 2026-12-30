@@ -309,7 +309,7 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
 function recordNote(score: number, best: number | undefined): string {
   if (best === undefined) return "";
   const gap = score - best;
-  if (gap > 0) return `내 최고 ${best}점, 이번 +${gap}`;
-  if (gap === 0) return `내 최고 ${best}점과 같아요`;
-  return `내 최고 ${best}점까지 ${-gap}점`;
+  if (gap > 0) return `BEST ${best}점 (+${gap}점)`;
+  if (gap === 0) return "BEST 타이 기록";
+  return `BEST ${best}점 (${gap}점)`;
 }

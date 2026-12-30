@@ -96,7 +96,7 @@ async function mount(eventId = "teum01") {
 /** 시작을 누르고, 깼다 → 연출 끝까지 */
 async function playThrough(seconds: number) {
   act(() => fake.host?.onProgress(1));
-  fireEvent.click(screen.getByRole("button", { name: "시작" }));
+  fireEvent.click(screen.getByRole("button", { name: "GAME START" }));
   act(() => fake.host?.onRound());
   act(() => fake.host?.onClear({ seconds }));
   await act(async () => fake.host?.onFinished());
@@ -107,14 +107,14 @@ describe("GameShell", () => {
     await mount();
     expect(screen.getByRole("progressbar")).toBeTruthy();
     act(() => fake.host?.onProgress(1));
-    fireEvent.click(screen.getByRole("button", { name: "시작" }));
+    fireEvent.click(screen.getByRole("button", { name: "GAME START" }));
     expect(screen.queryByRole("heading", { name: "틈" })).toBeNull();
   });
 
   it("게임의 시계가 돌 때 → 서버에 판을 연다(시작 단추가 아니다 — 손님이면 손님으로, 미리보기 토큰과 함께)", async () => {
     await mount();
     act(() => fake.host?.onProgress(1));
-    fireEvent.click(screen.getByRole("button", { name: "시작" }));
+    fireEvent.click(screen.getByRole("button", { name: "GAME START" }));
     expect(refreshApi.startPlay).not.toHaveBeenCalled();
     act(() => fake.host?.onRound());
     expect(refreshApi.startPlay).toHaveBeenCalledWith(
@@ -151,10 +151,8 @@ describe("GameShell", () => {
     refreshApi.clearPlay.mockResolvedValue({ first: false });
     await mount();
     await playThrough(7);
-    expect(screen.getByRole("status").textContent).toBe(
-      "오늘 보상은 이미 받았어요. 내일 또 받아요.",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "다시 하기" }));
+    expect(screen.getByRole("status").textContent).toBe("오늘 보상 획득 완료 · 내일 초기화");
+    fireEvent.click(screen.getByRole("button", { name: "RETRY" }));
     expect(fake.running.playAgain).toHaveBeenCalledTimes(1);
     act(() => fake.host?.onRound());
     expect(refreshApi.startPlay).toHaveBeenCalledTimes(2);
@@ -165,7 +163,7 @@ describe("GameShell", () => {
     refreshApi.startPlay.mockRejectedValue(new Error("offline"));
     await mount();
     await playThrough(7);
-    expect(screen.getByRole("status").textContent).toBe("연결이 끊겨 기록을 남기지 못했어요.");
+    expect(screen.getByRole("status").textContent).toBe("연결 끊김 · 기록 저장 실패");
     expect(readOwnedItems().size).toBe(0);
   });
 
@@ -189,13 +187,13 @@ describe("GameShell", () => {
     const first = { rank: 1, name: "일등", value: 20, achievedAt: 1 };
     refreshApi.ranking.mockResolvedValue({ ...WEEK, rows: [first] });
     await mount();
-    expect(screen.getByText("내 최고 42.0초")).toBeTruthy();
-    expect(screen.getByText("이번 주 1위 · 일등 20.0초")).toBeTruthy();
+    expect(screen.getByText("MY BEST 42.0초")).toBeTruthy();
+    expect(screen.getByText("NO.1 · 일등 20.0초")).toBeTruthy();
     expect(refreshApi.ranking).toHaveBeenCalledWith({ slug: "teum", previewToken: "pv" });
     expect(refreshApi.myRank).not.toHaveBeenCalled();
   });
 
-  it("회원이 깨서 등수가 올랐다 → 끝 화면에 이번 주 순위와 넘은 사람", async () => {
+  it("회원이 깨서 등수가 올랐다 → 끝 화면에 WEEKLY RANKING와 넘은 사람", async () => {
     token.value = "t";
     const above = { rank: 4, name: "쉬는중", value: 28.5 };
     const below = { rank: 6, name: "라임23", value: 31 };
@@ -204,12 +202,12 @@ describe("GameShell", () => {
       .mockResolvedValueOnce({ ...WEEK, value: 30, rank: 5, above, below });
     refreshApi.clearPlay.mockResolvedValue({ first: false });
     await mount();
-    expect(screen.getByText("넘을 기록 · 라임23 31.0초")).toBeTruthy();
+    expect(screen.getByText("TARGET · 라임23 31.0초")).toBeTruthy();
     await playThrough(30);
     await act(async () => {});
     const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
-    expect(rows).toEqual(["4위쉬는중28.5초", "5위나30.0초", "6위라임2331.0초"]);
-    expect(screen.getByText("라임23님을 넘었어요")).toBeTruthy();
+    expect(rows).toEqual(["#4쉬는중28.5초", "#5YOU30.0초", "#6라임2331.0초"]);
+    expect(screen.getByText("라임23 추월!")).toBeTruthy();
   });
 
   it("서버가 기록을 받지 않은 판 → 내 순위를 다시 묻지 않는다", async () => {
@@ -219,14 +217,14 @@ describe("GameShell", () => {
     await playThrough(30);
     await act(async () => {});
     expect(refreshApi.myRank).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("region", { name: "이번 주 순위" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "WEEKLY RANKING" })).toBeNull();
   });
 
   it("점수를 알리는 게임 → 서버에 점수를 싣고, 이 기기의 최고 점수와 견준다", async () => {
     refreshApi.clearPlay.mockResolvedValue({ first: false });
     await mount();
     act(() => fake.host?.onProgress(1));
-    fireEvent.click(screen.getByRole("button", { name: "시작" }));
+    fireEvent.click(screen.getByRole("button", { name: "GAME START" }));
     act(() => fake.host?.onRound());
     act(() => fake.host?.onClear({ seconds: 60, score: 70 }));
     const firstBest = fake.host?.bestScore();
@@ -236,7 +234,7 @@ describe("GameShell", () => {
     expect(refreshApi.clearPlay).toHaveBeenLastCalledWith("play-1", 55, false, 85, undefined);
     expect([firstBest, fake.host?.bestScore()]).toEqual([70, 85]);
     expect(screen.getByText("85점")).toBeTruthy();
-    expect(screen.getByText("15점 올렸어요")).toBeTruthy();
+    expect(screen.getByText("+15점")).toBeTruthy();
   });
 
   it("게임이 나가겠다고 하면 → refresh 로", async () => {
@@ -248,13 +246,13 @@ describe("GameShell", () => {
   it("게임 코드를 받지 못하면 → 불러오지 못했다고 알린다", async () => {
     fake.game = { ...fake.game!, load: () => Promise.reject(new Error("offline")) };
     await mount();
-    expect(screen.getByRole("alert").textContent).toBe("불러오지 못했어요");
+    expect(screen.getByRole("alert").textContent).toBe("로딩 실패. 새로고침해 주세요.");
   });
 
   it("게임이 받다가 실패했다고 하면 → 불러오지 못했다고 알린다", async () => {
     await mount();
     act(() => fake.host?.onFail());
-    expect(screen.getByRole("alert").textContent).toBe("불러오지 못했어요");
+    expect(screen.getByRole("alert").textContent).toBe("로딩 실패. 새로고침해 주세요.");
   });
 
   it("화면을 떠나면 → 게임을 멈춘다", async () => {

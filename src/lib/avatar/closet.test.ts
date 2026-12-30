@@ -22,7 +22,7 @@ function mount(locks: Map<string, string>) {
     { hasWearButton: false, labels: closetLabels("ko"), locks: () => locks },
   );
   const tab = (name: string) =>
-    [...parent.querySelectorAll("button")].find((b) => b.textContent === name)!;
+    [...parent.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === name)!;
   const cell = (value: string) =>
     [...parent.querySelectorAll<HTMLButtonElement>("button")].find(
       (b) => b.dataset.value === value,
@@ -40,9 +40,9 @@ describe("Closet 아직 받지 못한 칸", () => {
     board.click();
     expect([board.getAttribute("aria-disabled"), board.getAttribute("aria-label")]).toEqual([
       "true",
-      "스케이트보드 — '틈'에서 받아요",
+      "스케이트보드 — DROP · 틈",
     ]);
-    expect([picked, tip()]).toEqual([[], "'틈'에서 받아요"]);
+    expect([picked, tip()]).toEqual([[], "DROP · 틈"]);
     closet.dispose();
   });
 
@@ -66,13 +66,13 @@ describe("Closet 아직 받지 못한 칸", () => {
   });
 
   it("옷장을 다시 열면 → 안내 자리는 밀어서 돌리라는 말로 돌아온다", () => {
-    const { closet, tab, cell, tip } = mount(new Map([["board", "틈"]]));
+    const { parent, closet, tab, cell } = mount(new Map([["board", "틈"]]));
     closet.show(true, { ...DEFAULT_LOOK });
     tab("보드").click();
     cell("board").click();
     closet.show(false, { ...DEFAULT_LOOK });
     closet.show(true, { ...DEFAULT_LOOK });
-    expect(tip()).toBe("밀어서 돌려 봐");
+    expect(!!parent.querySelector('[aria-label="밀어서 돌려 봐"]')).toBe(true);
     closet.dispose();
   });
 });

@@ -1,3 +1,4 @@
+import { DICE_ICON, NONE_ICON, SWIPE_ICON, TAB_ICONS, UNDO_ICON } from "./closet-icons";
 import type { ClosetLabels } from "./closet-labels";
 import type { AvatarLook, Locks, LookTab } from "./outfit";
 import { isPartTab, isPrint, LOOK_TABS, optionsFor, printKey } from "./outfit";
@@ -91,7 +92,7 @@ export class Closet {
       display: "none",
       touchAction: "none",
     });
-    const undo = roundButton(labels.undo, "↶");
+    const undo = roundButton(labels.undo, UNDO_ICON);
     // 왼쪽 위는 여는 쪽의 나가기 자리다 — 되돌리기(↶)가 거기 있으면 뒤로 가기로 읽힌다
     Object.assign(undo.style, {
       position: "absolute",
@@ -99,7 +100,7 @@ export class Closet {
       right: "calc(68px + env(safe-area-inset-right))",
     });
     undo.addEventListener("click", () => on.onUndo());
-    const shuffle = roundButton(labels.shuffle, "⚄");
+    const shuffle = roundButton(labels.shuffle, DICE_ICON);
     Object.assign(shuffle.style, {
       position: "absolute",
       top: "calc(14px + env(safe-area-inset-top))",
@@ -107,7 +108,6 @@ export class Closet {
     });
     shuffle.addEventListener("click", () => on.onShuffle());
     this.tip = document.createElement("div");
-    this.tip.textContent = labels.turnTip;
     // 잠긴 칸을 누르면 어디서 받는지를 이 자리에 적는다 — 화면 읽기 프로그램에도 알린다
     this.tip.setAttribute("aria-live", "polite");
     Object.assign(this.tip.style, {
@@ -162,7 +162,7 @@ export class Closet {
       webkitMaskImage: TAB_FADE,
     });
     for (const t of LOOK_TABS) {
-      const b = pill(labels.tabs[t]);
+      const b = pill(labels.tabs[t], TAB_ICONS[t]);
       b.addEventListener("click", () => {
         this.tab = t;
         this.redraw();
@@ -204,7 +204,7 @@ export class Closet {
     this.sheet.style.visibility = on ? "visible" : "hidden";
     this.sheet.inert = !on;
     if (!on) return;
-    this.say(this.labels.turnTip);
+    this.showTurnTip();
     this.draw(look);
   }
 
@@ -338,6 +338,12 @@ export class Closet {
     b.append(tag);
   }
 
+  // 밀면 돌아간다는 그림(읽는 이름을 붙인다)
+  private showTurnTip() {
+    this.tip.innerHTML = `<span role="img" aria-label="${this.labels.turnTip}">${SWIPE_ICON}</span>`;
+    this.tip.style.opacity = "1";
+  }
+
   // 무대 위 안내 자리에 한 줄 적는다(밀면 돌아간다는 안내와 같은 자리)
   private say(text: string) {
     this.tip.textContent = text;
@@ -352,7 +358,9 @@ export class Closet {
       if (url) b.style.backgroundImage = `url("${url}")`;
       else {
         b.style.background = CHIP;
-        b.textContent = this.optionLabel(tab, value);
+        b.style.color = INK;
+        if (value) b.textContent = this.optionLabel(tab, value);
+        else b.innerHTML = NONE_ICON;
       }
       return;
     }
@@ -443,11 +451,12 @@ function roundButton(label: string, inner: string): HTMLButtonElement {
   return b;
 }
 
-// 탭 단추(높이 44px)
-function pill(text: string): HTMLButtonElement {
+// 탭 단추(높이 44px): 그림만 보이고 이름은 읽어 주는 프로그램에
+function pill(label: string, inner: string): HTMLButtonElement {
   const b = document.createElement("button");
   b.type = "button";
-  b.textContent = text;
+  b.setAttribute("aria-label", label);
+  b.innerHTML = inner;
   Object.assign(b.style, {
     flex: "0 0 auto",
     minHeight: "44px",
@@ -456,7 +465,10 @@ function pill(text: string): HTMLButtonElement {
     fontWeight: "700",
     border: `2.5px solid ${INK}`,
     borderRadius: "14px",
-    padding: "0 14px",
+    padding: "0 10px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
     background: CHIP,
     color: INK,
     fontFamily: FONT,

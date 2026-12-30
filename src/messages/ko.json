@@ -717,18 +717,17 @@
   },
   "refresh": {
     "title": "refresh",
-    "empty": "지금은 열린 게임이 없어요. 곧 열려요.",
-    "cleared": "깼어요",
+    "empty": "COMING SOON",
+    "cleared": "CLEAR!",
     "phase": {
-      "upcoming": "오픈 예정",
-      "live": "진행 중",
-      "ended": "종료"
+      "upcoming": "COMING SOON",
+      "live": "LIVE",
+      "ended": "END"
     },
     "world": {
       "previous": "앞 게임",
       "next": "다음 게임",
-      "play": "이 게임 하기",
-      "tip": "아바타나 게임을 밀어 보세요"
+      "play": "GAME START"
     },
     "avatar": {
       "title": "내 아바타",
@@ -737,56 +736,56 @@
       "loading": "아바타를 불러오는 중",
       "failed": "아바타를 불러오지 못했어요."
     },
-    "from": "{date}부터",
-    "gamesNote": "게임마다 하루 첫 판에 포인트와 랜덤박스를 받아요.",
-    "rewardTaken": "오늘 받음",
-    "myBest": "내 기록 {value}",
+    "from": "{date} OPEN",
+    "gamesNote": "하루 첫 클리어 보상: 포인트와 랜덤박스",
+    "rewardTaken": "CLAIMED",
+    "myBest": "BEST {value}",
     "mine": {
       "label": "내 포인트와 이름",
       "points": "내 포인트",
-      "nameLabel": "랭킹에 보이는 이름",
+      "nameLabel": "PLAYER NAME",
       "rename": "바꾸기",
-      "nameHint": "한글·영문·숫자 2~10자. 비우면 기본 이름으로 돌아가요.",
-      "nameInvalid": "한글·영문·숫자 2~10자로 정해 주세요.",
-      "nameNotAllowed": "쓸 수 없는 이름이에요. 다른 이름으로 정해 주세요.",
-      "nameFailed": "이름을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.",
-      "save": "저장",
-      "cancel": "취소",
-      "guest": "로그인하면 포인트가 쌓이고 랭킹에 이름이 올라요.",
-      "login": "로그인",
-      "failed": "포인트를 불러오지 못했어요. 새로고침해 주세요.",
-      "moved": "이 기기에 맡아 둔 {points}포인트와 옷 {items}벌을 계정으로 옮겼어요."
+      "nameHint": "한글·영문·숫자 2~10자",
+      "nameInvalid": "한글·영문·숫자 2~10자만 가능해요.",
+      "nameNotAllowed": "사용할 수 없는 이름이에요.",
+      "nameFailed": "변경 실패. 다시 시도해 주세요.",
+      "save": "OK",
+      "cancel": "CANCEL",
+      "guest": "로그인하면 포인트와 랭킹이 저장돼요",
+      "login": "LOGIN",
+      "failed": "로딩 실패. 새로고침해 주세요.",
+      "moved": "{points}P와 아이템 {items}개를 계정에 저장했어요.",
+      "guestName": "GUEST"
     },
     "ranking": {
-      "title": "이번 주 랭킹",
+      "title": "WEEKLY RANKING",
       "pick": "게임 고르기",
-      "resets": "월요일마다 새로 시작해요",
-      "empty": "아직 기록이 없어요. 첫 기록을 남겨 보세요.",
-      "mine": "내 기록 {value} · {rank}위",
-      "mineBeyond": "내 기록 {value} · 1,000위 밖",
-      "chaseSeconds": "{name}님까지 {gap}초",
-      "chaseScore": "{name}님까지 {gap}점",
-      "mineNone": "이번 주 내 기록은 아직 없어요.",
-      "guest": "로그인하고 깨면 랭킹에 올라요.",
-      "me": "나"
+      "resets": "매주 월요일 초기화",
+      "empty": "NO RECORD",
+      "mine": "MY BEST {value} · #{rank}",
+      "mineBeyond": "MY BEST {value} · #1,000+",
+      "chaseSeconds": "▲ {name} {gap}s",
+      "chaseScore": "▲ {name} {gap}",
+      "mineNone": "MY BEST –",
+      "guest": "로그인하면 랭킹에 등록돼요",
+      "me": "YOU"
     },
     "shop": {
-      "title": "포인트로 받는 옷",
-      "price": "{price}포인트",
-      "buy": "받기",
-      "short": "{more}포인트 더 모으면 받아요",
-      "bought": "{item} 받았어요. 꾸미기에서 입어 보세요.",
-      "failed": "받지 못했어요. 잠시 뒤에 다시 해 주세요.",
-      "count": "{total}벌 중 {owned}벌 모았어요",
-      "owned": "모았어요"
+      "title": "SHOP",
+      "price": "{price}P",
+      "buy": "GET",
+      "short": "{more}P 부족",
+      "bought": "NEW! {item}",
+      "failed": "구매 실패. 다시 시도해 주세요.",
+      "count": "{owned} / {total}",
+      "owned": "OWNED"
     },
-    "progress": "{total}개 중 {done}개 깼어요",
-    "done": "깬 게임",
+    "progress": "CLEAR {done} / {total}",
+    "done": "CLEARED",
     "today": {
-      "label": "오늘의 한 판",
-      "play": "한 판 하기",
-      "again": "한 판 더",
-      "taken": "오늘 보상은 받았어요. 기록은 또 깰 수 있어요."
+      "label": "DAILY QUEST",
+      "play": "GAME START",
+      "again": "RETRY"
     }
   }
 }

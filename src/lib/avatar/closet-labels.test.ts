@@ -16,19 +16,19 @@ describe("closetLabels", () => {
   });
 
   it("언어마다 글자가 다르다(같은 묶음을 돌려쓰지 않는다)", () => {
-    const done = LOCALES.map((locale) => closetLabels(locale).done);
-    expect(new Set(done).size).toBe(3);
+    const wear = LOCALES.map((locale) => closetLabels(locale).wear);
+    expect(new Set(wear).size).toBe(3);
   });
 
-  it("영문은 모두 소문자(브랜드 규칙)", () => {
+  it("영문 이름은 모두 소문자(브랜드 규칙 — 단추와 등급의 게임 용어는 빼고)", () => {
     const en = closetLabels("en");
-    const words = [en.wear, en.undo, en.shuffle, en.done, en.turnTip, en.none, en.original];
+    const words = [en.wear, en.undo, en.shuffle, en.turnTip, en.none, en.original];
     const all = [...words, ...Object.values(en.tabs), ...Object.values(en.options)];
     for (const word of all) expect(word).toBe(word.toLowerCase());
   });
 
   it("글자가 없는 언어·객체에 원래 있는 이름 → 한국어", () => {
-    expect(closetLabels("fr").done).toBe("완성");
-    expect(closetLabels("toString").done).toBe("완성");
+    expect(closetLabels("fr").wear).toBe("옷장");
+    expect(closetLabels("toString").wear).toBe("옷장");
   });
 });

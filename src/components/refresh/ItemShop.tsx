@@ -83,7 +83,10 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
   const name = labels.options[row.item] ?? row.item;
   const rarity = rarityOf(row.item);
   const price = row.price ?? 0;
+  const priceText = price.toLocaleString("en-US");
   const short = me ? price - me.points.balance : 0;
+  const ratio = me && price > 0 ? me.points.balance / price : 0;
+  const saved = Math.min(1, ratio) * 100;
 
   async function buy() {
     setIsBuying(true);
@@ -132,7 +135,7 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
         {isOwned ? null : (
           <span className="num flex items-center gap-[5px] text-[14px] font-bold">
             <span aria-hidden="true" className="play-coin" />
-            {t("price", { price })}
+            {t("price", { price: priceText })}
           </span>
         )}
       </figcaption>
@@ -148,7 +151,11 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
         </button>
       ) : null}
       {me && !isOwned && short > 0 ? (
-        <p className="num m-0 text-[13px] leading-[1.4] text-grey">{t("short", { more: short })}</p>
+        // 얼마나 모았는지는 막대가 말한다
+        <span className="block h-[12px] overflow-hidden rounded-full border-2 border-ink bg-white">
+          <span className="block h-full bg-paper" style={{ width: `${saved}%` }} />
+          <span className="sr-only">{t("short", { more: short })}</span>
+        </span>
       ) : null}
       {hasFailed && !isOwned ? (
         <p role="alert" className="m-0 text-[13px] leading-[1.4] text-alert">

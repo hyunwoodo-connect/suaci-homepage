@@ -65,8 +65,14 @@ export default function GameIntro({
       >
         {title}
       </h1>
-      <p className="m-0 mt-[24px] max-w-[22em] [@media(max-height:480px)]:mt-[14px] [@media(max-height:480px)]:max-w-none text-[19px] leading-[1.35] tracking-[-0.02em]">
-        {goalName}
+      {/* 보이는 것은 이름표와 그림, 문장은 읽어 주는 프로그램에만 */}
+      <p className="sr-only">{goalName}</p>
+      <p
+        aria-hidden="true"
+        className="num m-0 mt-[24px] flex items-center gap-[10px] text-[20px] font-extrabold tracking-[-0.02em] [@media(max-height:480px)]:mt-[14px]"
+      >
+        <span className="play-tag">{GAME_LABELS.mission}</span>
+        {goal.name} {goal.count}
       </p>
       <p
         aria-hidden="true"
@@ -80,19 +86,27 @@ export default function GameIntro({
           className="game-duo h-[44px] w-auto"
         />
         <span className="num">× {goal.count}</span>
+        {boxes > 0 || points > 0 ? (
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 28 28"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            className="mx-[4px]"
+          >
+            <path d="M3 14h21M16 6l8 8-8 8" />
+          </svg>
+        ) : null}
+        {points > 0 ? (
+          <>
+            <span className="play-coin" style={{ fontSize: 30 }} />
+            <span className="num">{points}</span>
+          </>
+        ) : null}
         {boxes > 0 ? (
           <>
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 28 28"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              className="mx-[4px]"
-            >
-              <path d="M3 14h21M16 6l8 8-8 8" />
-            </svg>
             <Image
               src={BOX_PICTURE}
               width={435}

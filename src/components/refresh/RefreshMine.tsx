@@ -13,6 +13,7 @@ import { claimHeldOnce } from "@/lib/refresh-claim";
 import { patchMe, reloadRefresh } from "@/lib/refresh-state";
 import type { ClaimedPlays, MeRefresh } from "@/types";
 
+import PlayIcon from "./PlayIcon";
 import { useRefresh } from "./useRefresh";
 
 /** 서버의 이름 규칙(한글·영문·숫자 2~10자)과 같다 — 보내기 전에 같은 까닭을 먼저 알린다 */
@@ -58,8 +59,9 @@ export default function RefreshMine() {
       ) : null}
       {status === "anonymous" ? (
         <div className="flex items-center justify-between gap-[16px]">
-          <p className="m-0 max-w-[20em] text-[16px] leading-[1.4] font-semibold break-keep">
-            {t("guest")}
+          <p className="m-0 flex flex-col gap-[4px]">
+            <span className="text-[24px] leading-none font-extrabold">{t("guestName")}</span>
+            <span className="text-[14px] leading-[1.4] break-keep text-grey">{t("guest")}</span>
           </p>
           <Link href={LOGIN_HREF} data-size="sm" data-tone="sun" className="play-btn">
             {t("login")}
@@ -96,7 +98,7 @@ function Member({ me }: MemberProps) {
   return (
     <>
       <p className="m-0 flex flex-col gap-[6px]">
-        <span className="text-[14px] text-grey">{t("points")}</span>
+        <span className="sr-only">{t("points")}</span>
         {/* 오르는 동안의 숫자는 읽어 주지 않는다 — 읽어 주는 프로그램에는 다 오른 값만 */}
         <span
           aria-hidden="true"
@@ -111,17 +113,18 @@ function Member({ me }: MemberProps) {
         <NameForm me={me} onDone={closeForm} />
       ) : (
         <p className="m-0 flex flex-wrap items-center gap-x-[12px] text-[15px] leading-[1.4]">
-          <span className="text-grey">{t("nameLabel")}</span>
-          <span className="font-medium">{me.name}</span>
+          <span className="sr-only">{t("nameLabel")}</span>
+          <span className="text-[20px] font-extrabold">{me.name}</span>
           <button
             ref={renameRef}
             type="button"
+            aria-label={t("rename")}
             data-size="sm"
             data-tone="white"
             className="play-btn"
             onClick={() => setIsEditing(true)}
           >
-            {t("rename")}
+            <PlayIcon name="edit" size={18} />
           </button>
         </p>
       )}

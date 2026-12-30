@@ -717,18 +717,17 @@
   },
   "refresh": {
     "title": "refresh",
-    "empty": "no games open right now. soon.",
-    "cleared": "cleared",
+    "empty": "COMING SOON",
+    "cleared": "CLEAR!",
     "phase": {
-      "upcoming": "coming soon",
-      "live": "live",
-      "ended": "ended"
+      "upcoming": "COMING SOON",
+      "live": "LIVE",
+      "ended": "END"
     },
     "world": {
       "previous": "previous game",
       "next": "next game",
-      "play": "play this",
-      "tip": "drag the avatar or the games"
+      "play": "GAME START"
     },
     "avatar": {
       "title": "my avatar",
@@ -737,56 +736,56 @@
       "loading": "loading your avatar",
       "failed": "couldn't load your avatar."
     },
-    "from": "from {date}",
-    "gamesNote": "your first clear of each game every day earns points and random boxes.",
-    "rewardTaken": "got it today",
-    "myBest": "my best {value}",
+    "from": "{date} OPEN",
+    "gamesNote": "first clear of the day: points and random boxes",
+    "rewardTaken": "CLAIMED",
+    "myBest": "BEST {value}",
     "mine": {
       "label": "my points and name",
       "points": "my points",
-      "nameLabel": "name on the ranking",
+      "nameLabel": "PLAYER NAME",
       "rename": "change",
-      "nameHint": "2–10 letters or numbers. leave it empty to go back to the default name.",
-      "nameInvalid": "use 2–10 letters or numbers.",
-      "nameNotAllowed": "that name can't be used. try another one.",
-      "nameFailed": "couldn't change the name. try again in a moment.",
-      "save": "save",
-      "cancel": "cancel",
-      "guest": "log in to keep your points and put your name on the ranking.",
-      "login": "log in",
-      "failed": "couldn't load your points. refresh the page.",
-      "moved": "moved {points} points and {items} items from this device to your account."
+      "nameHint": "2–10 letters or numbers",
+      "nameInvalid": "2–10 letters or numbers only.",
+      "nameNotAllowed": "that name can't be used.",
+      "nameFailed": "change failed. try again.",
+      "save": "OK",
+      "cancel": "CANCEL",
+      "guest": "log in to save your points and rank",
+      "login": "LOGIN",
+      "failed": "loading failed. refresh the page.",
+      "moved": "saved {points}P and {items} items to your account.",
+      "guestName": "GUEST"
     },
     "ranking": {
-      "title": "this week’s ranking",
+      "title": "WEEKLY RANKING",
       "pick": "choose a game",
-      "resets": "starts over every monday",
-      "empty": "no records yet. be the first.",
-      "mine": "my record {value} · no. {rank}",
-      "mineBeyond": "my record {value} · outside the top 1,000",
-      "chaseSeconds": "{gap}s behind {name}",
-      "chaseScore": "{gap} pts behind {name}",
-      "mineNone": "no record from you this week yet.",
-      "guest": "log in and clear the game to get on the ranking.",
-      "me": "me"
+      "resets": "resets every monday",
+      "empty": "NO RECORD",
+      "mine": "MY BEST {value} · #{rank}",
+      "mineBeyond": "MY BEST {value} · #1,000+",
+      "chaseSeconds": "▲ {name} {gap}s",
+      "chaseScore": "▲ {name} {gap}",
+      "mineNone": "MY BEST –",
+      "guest": "log in to enter the ranking",
+      "me": "YOU"
     },
     "shop": {
-      "title": "clothes for points",
-      "price": "{price} points",
-      "buy": "get",
-      "short": "{more} more points to go",
-      "bought": "you got {item}. try it on in dress up.",
-      "failed": "couldn't get it. try again in a moment.",
-      "count": "{owned} of {total} collected",
-      "owned": "collected"
+      "title": "SHOP",
+      "price": "{price}P",
+      "buy": "GET",
+      "short": "{more}P short",
+      "bought": "NEW! {item}",
+      "failed": "purchase failed. try again.",
+      "count": "{owned} / {total}",
+      "owned": "OWNED"
     },
-    "progress": "{done} of {total} cleared",
-    "done": "cleared",
+    "progress": "CLEAR {done} / {total}",
+    "done": "CLEARED",
     "today": {
-      "label": "today's round",
-      "play": "play a round",
-      "again": "one more round",
-      "taken": "today's reward is yours already. the record is still beatable."
+      "label": "DAILY QUEST",
+      "play": "GAME START",
+      "again": "RETRY"
     }
   }
 }

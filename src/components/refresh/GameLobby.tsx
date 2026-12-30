@@ -9,11 +9,12 @@ import PhaseTag from "@/components/events/PhaseTag";
 import { BOX_PICTURE } from "@/components/game/pictures";
 import { REFRESH_PATH } from "@/constants/site";
 import { formatDateKST } from "@/lib/format";
-import { recordText, valueText } from "@/lib/game-labels";
 import { pickTodayGame } from "@/lib/next-game";
 import { readClear } from "@/lib/play-record";
 import type { EventSummary } from "@/types";
 
+import PlayIcon from "./PlayIcon";
+import { formatRankValue } from "./rank-format";
 import { useRefresh } from "./useRefresh";
 
 /** 로비의 게임 하나: 놀거리 기록과 그 게임의 목록 그림(없을 수 있다) */
@@ -70,7 +71,8 @@ export default function GameLobby({ games }: GameLobbyProps) {
         hidden={playable.length === 0}
         className="flex flex-col gap-[14px] pt-[12px] [&[hidden]]:hidden"
       >
-        <h2 className="play-title num m-0 text-[28px] leading-[1.1] tracking-[-0.03em] md:text-[38px]">
+        <h2 className="play-title num m-0 flex items-center gap-[10px] text-[28px] leading-[1.1] tracking-[-0.03em] md:text-[38px]">
+          <PlayIcon name="trophy" size={34} />
           {t("progress", { total: playable.length, done: doneCount })}
         </h2>
         {/* 깬 만큼 차오르는 막대 — 숫자는 제목이 이미 말한다 */}
@@ -95,9 +97,8 @@ export default function GameLobby({ games }: GameLobbyProps) {
       ) : null}
       {done.length > 0 ? (
         <>
-          <h3 className="play-title m-0 pt-[12px] text-[24px] leading-[1.1] tracking-[-0.03em]">
-            {t("done")}
-          </h3>
+          {/* 도장이 이미 말한다 — 제목은 읽어 주는 프로그램에만 */}
+          <h3 className="sr-only">{t("done")}</h3>
           <ul className="m-0 grid list-none gap-[14px] p-0 md:grid-cols-2 md:gap-[18px]">
             {done.map((game) => (
               <li key={game.event.eventId}>
@@ -161,10 +162,25 @@ function TodayGame({ game, hasCleared, isTakenToday }: TodayGameProps) {
               <Image src={BOX_PICTURE} width={104} height={104} alt="" className="size-full" />
             </span>
           )}
-          <p className="num m-0 flex flex-col text-[14px] leading-[1.4] text-grey">
-            <span>{isTakenToday ? t("today.taken") : t("gamesNote")}</span>
-            {record ? <span>{t("myBest", { value: record })}</span> : null}
-          </p>
+          {isTakenToday ? (
+            <span className="play-tag gap-[6px]">
+              <PlayIcon name="check" size={16} />
+              {t("rewardTaken")}
+            </span>
+          ) : (
+            <>
+              <span aria-hidden="true" className="text-[22px] font-extrabold">
+                +
+              </span>
+              <span aria-hidden="true" className="play-coin" style={{ fontSize: 40 }} />
+              <span className="sr-only">{t("gamesNote")}</span>
+            </>
+          )}
+          {record ? (
+            <span className="num ml-auto text-[16px] font-extrabold">
+              {t("myBest", { value: record })}
+            </span>
+          ) : null}
         </div>
         <span className="play-btn w-full">{hasCleared ? t("today.again") : t("today.play")}</span>
       </div>
@@ -176,7 +192,7 @@ interface GameTileProps {
   game: LobbyGame;
 }
 
-/** 아직 안 깬 게임 한 칸: 원래 색의 그림 아래에 이름과 한 줄. 열려 있지 않은 게임에는 상태와 날짜가 붙는다 */
+/** 아직 안 깬 게임 한 칸: 원래 색의 그림 아래에 이름. 열려 있지 않은 게임에는 상태와 날짜가 붙는다 */
 function GameTile({ game }: GameTileProps) {
   const t = useTranslations("refresh");
   const { event, thumbnail } = game;
@@ -208,9 +224,6 @@ function GameTile({ game }: GameTileProps) {
         <h3 className="m-0 text-[18px] leading-[1.2] font-extrabold tracking-[-0.03em] break-keep">
           {card.title}
         </h3>
-        {card.summary ? (
-          <p className="m-0 text-[13px] leading-[1.4] break-keep text-grey">{card.summary}</p>
-        ) : null}
         {when ? <p className="num m-0 text-[12px] tracking-[-0.02em] text-grey">{when}</p> : null}
       </div>
     </Link>
@@ -277,9 +290,9 @@ function recordOf(event: EventSummary): string | null {
   const clear = readClear(event.eventId);
   if (!clear) return null;
   if (event.play?.rank === "score" && clear.bestScore !== undefined) {
-    return valueText("score", clear.bestScore);
+    return formatRankValue("score", clear.bestScore);
   }
-  return clear.bestSeconds === undefined ? null : recordText(clear.bestSeconds);
+  return clear.bestSeconds === undefined ? null : formatRankValue("seconds", clear.bestSeconds);
 }
 
 /** 기간이 있는 놀거리의 "시작 – 끝". 끝이 없으면(늘 열려 있는 게임) null */
