@@ -2,7 +2,7 @@
 export const SITE = {
   name: "suaci",
   wordmark: "suaci",
-  url: process.env.NEXT_PUBLIC_SITE_URL || "https://suaci.com",
+  url: process.env.NEXT_PUBLIC_SITE_URL || "https://takesuaci.com",
   title: "suaci — take suaci",
   description:
     "take 01 facial relief serum mist. for when you need a short break — a serum mist that adds moisture to your skin, with the fresh scent of lime and basil.",

@@ -40,7 +40,7 @@ declare global {
   }
 }
 
-const DAUM_SCRIPT = "https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js";
+const DAUM_SCRIPT = "https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js";
 
 /**
  * 배송지 입력 — Daum 우편번호 레이어를 페이지 안에 임베드(결정 11: 팝업 금지).
