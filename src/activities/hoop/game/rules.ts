@@ -13,9 +13,18 @@ const PULL = 1.5,
 /** 첫 판은 신나서 확 돌려도 후프가 따라온다 */
 const EASY_PULL = 3.2;
 /** 흥: 다 오르는 데 걸리는 시간(초) · 헛돌거나 흘러내릴 때 식는 시간(초) · 다 올랐을 때 더 빨라지는 만큼(바퀴/초) */
-const WARM = 13,
+const WARM = 21,
   COOL = 2.2,
-  BOOST = 1.35;
+  BOOST = 1.7;
+/** 헛돌아도 후프가 조금은 따라온다(바퀴/초²) — 세게만 돌리는 손도 갇히지 않는다 */
+const SLIP_PULL = 0.5;
+/** 바뀐 쪽을 이 안에 따라잡으면(초) 흥이 이만큼 껑충 오른다 */
+const CATCH = 0.4,
+  LEAP = 0.09;
+/** 바뀐 뒤 거꾸로 돌리고 있어도 봐주는 시간(초) */
+const NOTICE = 0.6;
+/** 손이 이만큼 멈추면(초) 저절로 도는 바퀴는 세지 않는다 */
+const IDLE = 0.35;
 /** 떨어졌을 때 잃는 바퀴 · 다시 드는 시간(초) */
 const LOST = 5;
 export const PICK_UP = 0.9;
@@ -26,17 +35,20 @@ export const STAGES = [
   { from: 12, low: 0.65, top: 1.55, hoops: 1, flipEvery: 12 },
   { from: 40, low: 0.8, top: 1.6, hoops: 2, flipEvery: 11 },
   { from: 70, low: 0.9, top: 1.65, hoops: 3, flipEvery: 8 },
-  // 마지막 열 바퀴: 방향은 그대로, 흥이 끝까지 오른다
-  { from: 90, low: 1, top: 2.1, hoops: 3, flipEvery: 0 },
+  // 마지막 열 바퀴: 가장 빠르고, 고양이가 한 번 더 친다
+  { from: 90, low: 1, top: 2, hoops: 3, flipEvery: 7 },
 ] as const;
 /** 방향이 바뀐다고 알리고 바뀔 때까지(초) · 바뀐 뒤 떨어지지 않게 봐주는 시간(초) */
 export const WARN = 1.1;
-const GRACE = 1.5;
+const GRACE = 2,
+  FLIP_GRACE = 1.2;
 
 export type Happening =
   | { type: "turn"; count: number }
   | { type: "warn"; way: 1 | -1 }
   | { type: "flip"; way: 1 | -1 }
+  /** 바뀐 쪽을 바로 따라잡았다 */
+  | { type: "caught" }
   | { type: "drop" }
   | { type: "up" }
   | { type: "stage"; stage: number }
@@ -69,6 +81,8 @@ export class Spin {
   private down = 0;
   private isStarted = false;
   private isAgainst = false;
+  private sinceFlip = Infinity;
+  private idle = 0;
 
   /** random: 0 이상 1 미만 — 방향이 바뀌는 때를 판마다 다르게 한다 */
   constructor(private readonly random: () => number) {}
@@ -102,6 +116,7 @@ export class Spin {
     }
     this.grace = Math.max(0, this.grace - dt);
     this.drive(dt, hand * this.way);
+    this.answer(dt, hand * this.way, out);
     this.sink(dt, out);
     if (this.down > 0) return out;
     this.count(dt, out);
@@ -111,14 +126,29 @@ export class Spin {
 
   /* ─── 내부 ─────────────────────────── */
 
+  // 손이 멈췄는지, 바뀐 쪽을 얼마나 빨리 따라잡았는지 본다
+  private answer(dt: number, hand: number, out: Happening[]) {
+    this.idle = hand > 0.25 ? 0 : this.idle + dt;
+    const before = this.sinceFlip;
+    this.sinceFlip += dt;
+    if (before > CATCH || hand < 0.5) return;
+    this.sinceFlip = Infinity;
+    this.groove = Math.min(1, this.groove + LEAP);
+    out.push({ type: "caught" });
+  }
+
   // 손이 후프보다 조금 앞서면 당겨지고, 뒤처지거나 반대로 돌면 느려진다
   private drive(dt: number, hand: number) {
     const ahead = hand - this.speed,
-      isEasy = this.stage === 0;
+      // 첫 판, 그리고 방향이 바뀌거나 다시 든 직후에는 확 돌려도 따라온다
+      isEasy = this.stage === 0 || this.grace > 0;
     this.isSlipping = !isEasy && ahead > SLIP;
     if (hand > 0.25) this.isStarted = true;
-    if (this.isSlipping) this.speed -= DRAG * dt;
-    else if (ahead > 0) {
+    if (this.isSlipping) {
+      const most = this.plan.top * 0.85,
+        gain = SLIP_PULL * dt;
+      this.speed += this.speed < most ? gain : -gain;
+    } else if (ahead > 0) {
       const pull = isEasy ? EASY_PULL : PULL;
       this.speed += Math.min(pull * dt, ahead);
     } else {
@@ -126,7 +156,7 @@ export class Spin {
         slowed = Math.min(-ahead, DRAG * against * dt * 1.6);
       this.speed -= slowed;
     }
-    this.isAgainst = hand < -0.2 && this.grace <= 0;
+    this.isAgainst = hand < -0.2 && this.grace < FLIP_GRACE - NOTICE;
     this.warm(dt, ahead);
     const top = this.plan.top + this.groove * BOOST;
     this.speed = Math.min(top, Math.max(0, this.speed));
@@ -168,8 +198,8 @@ export class Spin {
     const before = Math.floor(this.turns),
       moved = this.speed * dt;
     this.angle += moved * ROUND * this.way;
-    // 흘러내리는 후프는 세지 않는다
-    if (this.height < 0.55) return;
+    // 흘러내리는 후프도, 손을 놓아 저절로 도는 후프도 세지 않는다
+    if (this.height < 0.55 || this.idle > IDLE) return;
     this.turns += moved;
     this.combo += moved;
     this.bestCombo = Math.max(this.bestCombo, this.combo);
@@ -202,7 +232,8 @@ export class Spin {
       this.warned = 0;
       this.way = other;
       this.speed = Math.max(low, this.speed * 0.6);
-      this.grace = 0.75;
+      this.grace = FLIP_GRACE;
+      this.sinceFlip = 0;
       const spread = 0.65 + this.random() * 0.7;
       this.flipLeft = flipEvery * spread;
       out.push({ type: "flip", way: this.way });
@@ -214,6 +245,10 @@ export class Spin {
   }
 }
 
+/** 원인지 볼 때 돌아보는 시간(초) · 가장 작은 원의 지름(px) */
+const TRACE = 0.9,
+  SMALLEST = 26;
+
 /**
  * 손가락이 그리는 원을 읽는다: 어디에 얼마나 크게 그리든, 가는 쪽이 도는 빠르기를 잰다.
  * 갔다 왔다 하는 직선은 원이 아니다
@@ -224,6 +259,10 @@ export class Stirrer {
   private heading: number | null = null;
   private turned = 0;
   private sharp = 0;
+  private clock = 0;
+  private trace: { x: number; y: number; at: number }[] = [];
+  /** 돌고는 있는데 원이 아니다(납작하거나 너무 작다) */
+  isFlat = false;
   /** 손이 도는 빠르기(바퀴/초, 화면에서 시계 방향이 +) */
   rate = 0;
 
@@ -231,6 +270,7 @@ export class Stirrer {
     this.x = x;
     this.y = y;
     this.heading = null;
+    this.trace = [];
   }
 
   move(x: number, y: number) {
@@ -239,6 +279,7 @@ export class Stirrer {
     if (Math.hypot(dx, dy) < 7) return;
     this.x = x;
     this.y = y;
+    this.trace.push({ x, y, at: this.clock });
     const heading = Math.atan2(dy, dx);
     if (this.heading !== null) {
       const raw = heading - this.heading,
@@ -251,13 +292,33 @@ export class Stirrer {
     this.heading = heading;
   }
 
+  // 요즘 지나온 자리가 원처럼 둥근지 본다: 비비는 손과 제자리에서 떠는 손을 거른다
+  private look() {
+    const since = this.clock - TRACE;
+    this.trace = this.trace.filter((spot) => spot.at >= since);
+    const { trace } = this;
+    if (trace.length < 4) {
+      this.isFlat = false;
+      return;
+    }
+    const xs = trace.map((spot) => spot.x),
+      ys = trace.map((spot) => spot.y),
+      wide = Math.max(...xs) - Math.min(...xs),
+      tall = Math.max(...ys) - Math.min(...ys),
+      thin = Math.min(wide, tall),
+      isWhole = this.clock - trace[0].at > TRACE * 0.6;
+    this.isFlat = isWhole && (thin < SMALLEST || thin < Math.max(wide, tall) * 0.25);
+  }
+
   up() {
     this.heading = null;
   }
 
   /** dt 초 동안 돈 만큼을 빠르기로 바꾼다(부드럽게) */
   settle(dt: number): number {
-    const now = this.sharp > 0 ? 0 : this.turned / ROUND / Math.max(dt, 0.001),
+    this.clock += dt;
+    this.look();
+    const now = this.sharp > 0 || this.isFlat ? 0 : this.turned / ROUND / Math.max(dt, 0.001),
       fade = -9 * dt,
       share = 1 - Math.exp(fade);
     this.rate += (now - this.rate) * share;

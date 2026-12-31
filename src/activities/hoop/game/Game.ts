@@ -156,6 +156,7 @@ export class Game extends Play<SoundKey> {
     this.dial.turn(angle);
     this.dial.point(spin.way, spin.isWarned, time);
     this.dial.warm(spin.groove, spin.isSlipping, time);
+    this.dial.lead(hand * spin.way - spin.speed, spin.way, this.isStarted && rested < 0);
     this.feelHot(spin.groove);
     this.hero?.update({
       dt,
@@ -264,6 +265,9 @@ export class Game extends Play<SoundKey> {
       sounds.play("meow");
       this.over("REVERSE!", 1.95, true);
       buzz([10, 30, 10]);
+    } else if (event.type === "caught") {
+      sounds.play("combo", 1.45);
+      this.call("NICE!", 0.75, 1.5, 0);
     } else if (event.type === "flip") {
       park?.tap();
       sounds.play("snap", 1.1);
@@ -273,6 +277,7 @@ export class Game extends Play<SoundKey> {
       sounds.play("drop");
       this.shake(0.7);
       this.over("MISS", 1.8, true);
+      this.hinted = 2.4;
     } else if (event.type === "up") sounds.play("snap", 0.9);
     else if (event.type === "stage") {
       const words = ["", "SPEED UP!", "+1 HOOP!", "+1 HOOP!", "LAST 10!"];
@@ -288,6 +293,17 @@ export class Game extends Play<SoundKey> {
     this.hinted = Math.max(0, this.hinted - dt);
     const { spin } = this;
     if (this.hinted > 0 || spin.isDown) return;
+    // 원이 아니면 빠르기를 탓하지 않고, 손 그림이 도는 것을 다시 보여 준다
+    if (this.isStarted && this.stirrer.isFlat) {
+      this.hinted = 1.6;
+      this.guide.style.display = "block";
+      this.frame.showTip(true);
+      this.frame.after(1600, () => {
+        this.guide.style.display = "none";
+        this.frame.showTip(false);
+      });
+      return;
+    }
     const isSinking = spin.height < 0.75;
     if (!isSinking && !spin.isSlipping) return;
     this.hinted = 1.5;

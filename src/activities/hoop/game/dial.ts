@@ -15,6 +15,10 @@ export class Dial {
   private readonly arm: HTMLElement;
   /** 흥이 오른 만큼 차는 고리 */
   private readonly heat: SVGCircleElement | null;
+  private readonly mine: HTMLElement;
+  private readonly dot: HTMLElement;
+  private angle = 0;
+  private ahead = 0;
   private shown: 1 | -1 = 1;
 
   constructor(parent: HTMLElement, hand: HTMLElement) {
@@ -49,13 +53,25 @@ export class Dial {
       marginLeft: "0",
     });
     this.arm.append(hand);
+    // 내 손: 별보다 조금 앞서면 라임, 너무 앞서면 붉다
+    this.mine = add(this.root, "div", { position: "absolute", inset: "0", display: "none" });
+    this.dot = add(this.mine, "div", {
+      position: "absolute",
+      left: "calc(88.75% - 9px)",
+      top: "calc(50% - 9px)",
+      width: "18px",
+      height: "18px",
+      borderRadius: "50%",
+      border: `3px solid ${INK}`,
+      boxSizing: "border-box",
+    });
   }
 
   /** 눕힌 화면에서는 오른쪽 아래에 둔다 */
   fit(isWide: boolean) {
     style(this.root, {
       left: isWide ? "auto" : "50%",
-      right: isWide ? "8%" : "auto",
+      right: isWide ? "3%" : "auto",
       marginLeft: isWide ? "0" : "calc(min(168px, 40dvh) / -2)",
       bottom: "calc(min(104px, 13dvh) + env(safe-area-inset-bottom))",
     });
@@ -63,6 +79,7 @@ export class Dial {
 
   /** 별의 각(rad, 시계 방향) */
   turn(angle: number) {
+    this.angle = angle;
     this.arm.style.transform = `rotate(${angle}rad)`;
     const child = this.arm.lastElementChild;
     if (child instanceof HTMLElement) child.style.transform = `rotate(${-angle}rad)`;
@@ -87,6 +104,17 @@ export class Dial {
     const phase = time * 60,
       shake = isSlipping && !REDUCED_MOTION ? Math.sin(phase) * 5 : 0;
     this.root.style.transform = `translateX(${shake}px)`;
+  }
+
+  /** 손이 후프보다 앞선 빠르기(바퀴/초)를 별에서 떨어진 자리로 보여 준다 */
+  lead(ahead: number, way: 1 | -1, isShown: boolean) {
+    this.mine.style.display = isShown ? "block" : "none";
+    const wanted = Math.max(-1.1, Math.min(2, ahead)) * 0.62;
+    this.ahead += (wanted - this.ahead) * 0.2;
+    const at = this.angle + this.ahead * way,
+      isFar = ahead > 1.35;
+    this.mine.style.transform = `rotate(${at}rad)`;
+    this.dot.style.background = isFar ? "#ff5d5d" : ahead > 0 ? LIME : "#ffffff";
   }
 
   show(isShown: boolean) {

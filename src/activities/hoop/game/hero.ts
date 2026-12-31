@@ -79,8 +79,8 @@ export class Hero {
       low = -0.58 + slump * 1.03;
     // 팔: 처음엔 옆으로 균형, 흥이 오르면 번갈아 출렁인다
     const wavePhase = angle + Math.PI / 2,
-      wave = Math.sin(wavePhase) * (0.1 + frame.groove * 0.34),
-      swing = front * (0.12 + frame.groove * 0.3),
+      wave = Math.sin(wavePhase) * (0.24 + frame.groove * 0.34),
+      swing = front * (0.24 + frame.groove * 0.34),
       fold = 0.15 + frame.groove * 0.35;
     step.left = { sw: swing, low: low + flap + Math.max(0, wave), bend: fold };
     step.right = { sw: -swing, low: low - flap + Math.max(0, -wave), bend: fold };

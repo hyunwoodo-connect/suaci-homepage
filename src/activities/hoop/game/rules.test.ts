@@ -74,6 +74,29 @@ describe("Spin", () => {
     }
   });
 
+  it("방향은 보지만 세게만 돌리는 손 → 갇히지 않고 2분 안에 깬다", () => {
+    for (const rate of [2.5, 3.2, 4]) {
+      let way = 1,
+        seen = 0;
+      const seconds = play((spin) => {
+        seen = spin.way === way ? 0 : seen + DT;
+        if (seen > 0.4) way = spin.way;
+        return way * rate;
+      });
+      expect(seconds).toBeLessThan(120);
+    }
+  });
+
+  it("마지막 판에서 94바퀴에 손을 놓으면 → 저절로 도는 바퀴로 깨지지 않는다", () => {
+    const spin = new Spin(seeded(1));
+    spin.turns = 94;
+    spin.stage = 4;
+    spin.speed = 3.4;
+    spin.advance(DT, 3.4);
+    for (let t = 0; t < 30; t += DT) spin.advance(DT, 0);
+    expect(spin.isClear).toBe(false);
+  });
+
   it("다른 판 → 방향이 바뀌는 때가 다르다", () => {
     const flips = (seed: number) => {
       const spin = new Spin(seeded(seed)),
@@ -113,6 +136,14 @@ describe("Stirrer", () => {
       ] as const;
     expect(draw(circle(1))).toBeCloseTo(1.5, 0);
     expect(draw(circle(-1))).toBeCloseTo(-1.5, 0);
+  });
+
+  it("납작한 타원과 아주 작은 원 → 돌지 않은 것으로 읽는다", () => {
+    const oval = (wide: number, tall: number) => (t: number) =>
+      [100 + wide * Math.cos(t * 9), 100 + tall * Math.sin(t * 9)] as const;
+    expect(Math.abs(draw(oval(70, 8)))).toBeLessThan(0.3);
+    expect(Math.abs(draw(oval(5, 5)))).toBeLessThan(0.3);
+    expect(draw(oval(60, 35))).toBeGreaterThan(1);
   });
 
   it("좌우로 비비는 손 → 돌지 않은 것으로 읽는다", () => {

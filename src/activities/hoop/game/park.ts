@@ -122,7 +122,7 @@ export class Park {
     this.prowl(dt, time, spin.isWarned, rested);
     for (const [i, hoop] of this.hoops.entries()) {
       const star = this.stars[i];
-      hoop.visible = i < spin.count;
+      hoop.visible = i < spin.count && rested < 2;
       star.visible = i === 0 && rested < 0;
       if (!hoop.visible) continue;
       if (rested >= 0) {
@@ -201,8 +201,8 @@ export class Park {
       .box([2.1, 0.05, 1], "#b98cf0", { at: [0, 0.02, -0.95] }, 0.02)
       .box([2.1, 0.055, 0.12], "#caf15e", { at: [0, 0.02, -0.6] }, 0.02)
       // 머리를 받치는 수건
-      .tube(0.085, 0.085, 0.42, "#ffffff", { at: [0.52, 0.11, -0.97], turn: [Math.PI / 2, 0, 0] })
-      .tube(0.088, 0.088, 0.07, "#ffb3c7", { at: [0.52, 0.11, -0.85], turn: [Math.PI / 2, 0, 0] })
+      .tube(0.085, 0.085, 0.42, "#ffffff", { at: [-1.38, 0.1, -0.42], turn: [Math.PI / 2, 0, 0] })
+      .tube(0.088, 0.088, 0.07, "#ffb3c7", { at: [-1.38, 0.1, -0.3], turn: [Math.PI / 2, 0, 0] })
       // 물병과 수건
       .tube(0.07, 0.08, 0.26, "#8fe0ff", { at: [-1.25, 0.13, 0.1] })
       .tube(0.045, 0.045, 0.06, "#ffffff", { at: [-1.25, 0.29, 0.1] })
