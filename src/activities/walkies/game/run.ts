@@ -53,7 +53,7 @@ export interface Run {
 }
 
 /** 처음 빠르기와 초마다 붙는 빠르기, 가장 빠를 때(m/초) */
-const START_SPEED = 8.6,
+const START_SPEED = 8.8,
   SPEED_GAIN = 0.05,
   TOP_SPEED = 10.8;
 /** 안 넘어지고 이어 주운 공 하나에 붙는 빠르기와 그 끝(m/초) — 잘하는 사람의 기록이 여기서 벌어진다 */
@@ -86,7 +86,7 @@ const QUEUE_SECONDS = 0.22;
 const GRACE_SECONDS = 1.1,
   WET_SECONDS = 0.7;
 /** 이만큼 넘어진 뒤부터 한 번에 이만큼씩(초), 이 횟수까지 더 봐준다 */
-const MERCY_AFTER = 3,
+const MERCY_AFTER = 5,
   MERCY_SECONDS = 0.55,
   MERCY_HITS = 7;
 /** 부딪히면 떨어뜨리는 공 */

@@ -1,5 +1,7 @@
-// 달력의 길: 날짜 칸이 어디에 얼마나 크게 놓였나. 처음 네 주는 순위가 같은 조건이도록 늘 같은 모양이고, 그 뒤(계속 놀기)는 주마다 새로 뽑는다.
+// 달력의 길: 날짜 칸이 어디에 얼마나 크게 놓였나. 처음 네 주는 정해 둔 심술을 판마다 섞고, 그 뒤(계속 놀기)는 주마다 새로 뽑는다.
 // 바닥은 xz 평면이고 길은 화면 오른쪽 위(-z)와 왼쪽 위(-x)를 번갈아 간다. 단위는 m
+
+import { shuffled } from "@/lib/game-kit/random";
 
 /** 나아가는 쪽: 화면 오른쪽 위(-z) · 왼쪽 위(-x) */
 export type Way = "right" | "left";
@@ -58,27 +60,27 @@ const WEEKS: readonly (readonly Plan[])[] = [
     ["weekend", 3.5, WEEKEND_HALF],
   ],
   [
-    ["monday", 3.1, 0.6],
-    ["plain", 2.2, 0.62],
-    ["meeting", 2.7, 0.64],
-    ["plain", 2.1, 0.54],
-    ["meeting", 2.9, 0.62],
+    ["monday", 3.1, 0.56],
+    ["plain", 2.2, 0.56],
+    ["meeting", 2.7, 0.58],
+    ["plain", 2.1, 0.5],
+    ["meeting", 2.9, 0.56],
     ["weekend", 3.6, WEEKEND_HALF],
   ],
   [
-    ["monday", 3.1, 0.56],
-    ["plain", 2.4, 0.56],
-    ["overtime", 2.9, 0.66],
-    ["plain", 2, 0.48],
-    ["overtime", 3, 0.64],
+    ["monday", 3.1, 0.5],
+    ["plain", 2.4, 0.5],
+    ["overtime", 2.9, 0.6],
+    ["plain", 2, 0.44],
+    ["overtime", 3, 0.58],
     ["weekend", 3.7, WEEKEND_HALF],
   ],
   [
-    ["monday", 3.1, 0.54],
-    ["plain", 2.6, 0.52],
-    ["holiday", 2.2, 0.52],
-    ["meeting", 3, 0.58],
-    ["overtime", 2.4, 0.62],
+    ["monday", 3.1, 0.48],
+    ["plain", 2.6, 0.47],
+    ["holiday", 2.2, 0.48],
+    ["meeting", 3, 0.52],
+    ["overtime", 2.4, 0.56],
     ["weekend", 3.8, WEEKEND_HALF],
   ],
 ];
@@ -86,9 +88,10 @@ const WEEKS: readonly (readonly Plan[])[] = [
 /** 정해 둔 주의 수 */
 export const PLANNED_WEEKS = WEEKS.length;
 
-/** 길의 끝(last, 없으면 처음)에 한 주를 잇는다 */
-export function buildWeek(week: number, last: Day | null): Day[] {
-  const plans = WEEKS[week] ?? drawWeek(week);
+/** 길의 끝(last, 없으면 처음)에 한 주를 잇는다. seed: 판의 씨앗 — 판마다 요일의 차례와 사이가 다르다(0 이면 설계 그대로) */
+export function buildWeek(week: number, last: Day | null, seed = 0): Day[] {
+  const known = WEEKS[week],
+    plans = known ? mixWeek(known, week, seed) : drawWeek(week, seed);
   const days: Day[] = [];
   let before = last;
   plans.forEach(([kind, gap, half], weekday) => {
@@ -130,6 +133,9 @@ export function halfOf(day: Day, time: number): number {
 
 /* ─── 내부 ─────────────────────────── */
 
+/** 판마다 더 벌어지는 사이의 끝(m) */
+const MORE_GAP = 0.35;
+
 const RIGHT: Spot = { x: 0, z: -1 },
   LEFT: Spot = { x: -1, z: 0 };
 
@@ -144,9 +150,23 @@ function wayInto(week: number, weekday: number): Way {
   return turns % 2 === 1 ? "right" : "left";
 }
 
+// 정해 둔 주를 판마다 섞는다: 수·목·금의 차례가 바뀌고 사이가 조금씩 다르다. 월요일·화요일·주말은 제자리다(첫 주는 손을 익히는 주라 그대로)
+function mixWeek(plans: readonly Plan[], week: number, seed: number): readonly Plan[] {
+  if (seed === 0 || week === 0) return plans;
+  const from = seed + week * 101,
+    rand = randomFrom(from),
+    [monday, tuesday, ...rest] = plans,
+    weekend = rest[rest.length - 1],
+    inner = rest.slice(0, -1),
+    middle = shuffled(inner, rand);
+  const moved = middle.map(([kind, gap, half]): Plan => [kind, gap + rand() * MORE_GAP, half]);
+  return [monday, tuesday, ...moved, weekend];
+}
+
 // 계속 놀기의 주: 칸은 조금씩 작아지고(바닥이 있다) 심술은 아무 데나 온다. 같은 주는 늘 같은 모양이다
-function drawWeek(week: number): Plan[] {
-  const rand = randomFrom(week);
+function drawWeek(week: number, seed: number): Plan[] {
+  const from = week + seed,
+    rand = randomFrom(from);
   const later = week - PLANNED_WEEKS,
     harder = later * 0.015,
     shrink = Math.min(0.08, harder);

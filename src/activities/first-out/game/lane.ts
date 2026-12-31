@@ -4,6 +4,7 @@ import { ease } from "@/lib/avatar/motion";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { Shift } from "./deal";
+import { spareSlots } from "./deal";
 import * as C from "./palette";
 import { fit } from "./props";
 import { MAKES, STOP_AT } from "./rules";
@@ -20,7 +21,9 @@ const AISLE = 3.8,
   SLOT_DEEP = 4.6,
   SLOT_PITCH = 2.7,
   LANE_LONG = 52,
-  LANE_BEHIND = 9;
+  LANE_BEHIND = 9,
+  /** 건너편 칸이 시작하는 자리(m) */
+  SLOTS_FROM = -7;
 /** 옆 칸의 가운데(x) — 주차한 차가 비켜 들어가는 곳 */
 export const SLOT_X = AISLE / 2 + SLOT_DEEP / 2;
 /** 오르막 날 주차 길의 기울기(라디안) — 길만 기운다(담과 건물은 그대로 선다) */
@@ -143,7 +146,10 @@ export class Lane {
     if (hasStops) this.stops = buildStops(shift);
     if (this.stops) this.day.add(this.stops);
     if (this.rain.visible) this.addPuddles(gate, random);
-    this.parkOthers(shift, models, random);
+    const bays = jobs.map((job) => job.bay),
+      spare = spareSlots(bays, SLOTS_FROM, gate, SLOT_PITCH);
+    this.addSlotLines([...bays, ...spare]);
+    this.parkOthers(spare, models, random);
     const { material } = this.sign;
     material.map?.dispose();
     material.map = drawTexture(512, 128, (pen) => drawSign(pen, mark));
@@ -159,6 +165,12 @@ export class Lane {
     const z = MATE_ASIDE - job.bay;
     this.mate.position.set(MATE_X, 0, z);
     this.cone.visible = false;
+  }
+
+  /** 거듭 쿵 한 칸을 넓힌다: 처음 길이 long 에 more(m)를 더한 만큼 */
+  widen(jobAt: number, long: number, more: number) {
+    const bay = this.bays[jobAt];
+    if (bay) bay.scale.x = (long + more) / long;
   }
 
   /** 양이 폴짝 뛴다(주차했다, 쿵 했다) */
@@ -273,24 +285,33 @@ export class Lane {
     this.root.add(skirt);
   }
 
-  // 건너편 칸에 주차된 차들: 빈 칸 옆의 칸은 비워 둔다(주차한 차가 굴러 들어갈 자리)
-  private parkOthers(shift: Shift, models: CarModels, random: () => number) {
-    let index = 0;
-    for (let s = -4; s < shift.gate - 1.5; s += SLOT_PITCH)
-      for (const side of [-1]) {
-        index += 1;
-        const isKept = shift.jobs.some((job) => isBeside(job.bay, s)),
-          isEmpty = isKept || random() < 0.22;
-        if (isEmpty) continue;
-        const kind = random() < 0.5 ? "mini" : "sedan",
-          color = colorOf(kind, index),
-          wagon = new Wagon(kind, models, color),
-          x = side * (SLOT_X + 0.15);
-        wagon.root.position.set(x, 0, -s);
-        wagon.root.rotation.y = (side * Math.PI) / 2;
-        this.parked.push(wagon);
-        this.day.add(wagon.root);
+  // 건너편 칸을 가르는 흰 줄: 칸마다 양옆에 하나씩
+  private addSlotLines(slots: readonly number[]) {
+    const solid = new Solid();
+    for (const slot of slots)
+      for (const side of [-1, 1]) {
+        const z = side * (SLOT_PITCH / 2) - slot;
+        solid.box([SLOT_DEEP, 0.02, 0.1], C.LINE, { at: [-SLOT_X, 0.03, z] }, 0.008);
       }
+    const material = toyMaterial(),
+      lines = solid.mesh(material);
+    this.extras.push(lines);
+    this.day.add(lines);
+  }
+
+  // 건너편의 남는 칸에 주차된 차들 — 몇 칸은 비어 있다
+  private parkOthers(spare: readonly number[], models: CarModels, random: () => number) {
+    for (const [index, slot] of spare.entries()) {
+      if (random() < 0.3) continue;
+      const kind = random() < 0.5 ? "mini" : "sedan",
+        color = colorOf(kind, index),
+        wagon = new Wagon(kind, models, color),
+        x = -SLOT_X - 0.15;
+      wagon.root.position.set(x, 0, -slot);
+      wagon.root.rotation.y = -QUARTER;
+      this.parked.push(wagon);
+      this.day.add(wagon.root);
+    }
   }
 
   private addPuddles(gate: number, random: () => number) {
@@ -328,12 +349,6 @@ export class Lane {
 
 /* ─── 내부 ─────────────────────────── */
 
-// 그 옆 칸(s)이 빈 칸(bay) 곁인가
-function isBeside(bay: number, s: number): boolean {
-  const off = bay - s;
-  return Math.abs(off) < SLOT_PITCH + 0.2;
-}
-
 function buildGround(): Flat {
   const geometry = new THREE.PlaneGeometry(260, 260),
     material = new THREE.MeshStandardMaterial({ color: C.GROUND, roughness: 0.9 }),
@@ -344,7 +359,7 @@ function buildGround(): Flat {
   return ground;
 }
 
-// 통로와 옆 칸, 칸을 가르는 흰 줄, 건너편의 담·가로등·나무·건물(한 덩이). 카메라가 서는 이쪽은 바닥뿐이다
+// 통로와 옆 칸의 바닥, 건너편의 담·가로등·나무·건물(한 덩이). 카메라가 서는 이쪽은 바닥뿐이다
 function buildShell(): Lump {
   const solid = new Solid(),
     whole = LANE_LONG + LANE_BEHIND,
@@ -356,13 +371,6 @@ function buildShell(): Lump {
   // 카메라가 서는 이쪽은 넓은 빈 마당이다(세운 폰의 아래쪽을 채운다)
   const yardX = wide / 2 + YARD / 2;
   solid.box([YARD, 0.05, whole], C.FLOOR, { at: [yardX, -0.025, middle] }, 0.02);
-  for (let s = -LANE_BEHIND + 1; s < LANE_LONG; s += SLOT_PITCH) {
-    const z = -s - SLOT_PITCH / 2;
-    for (const side of [-1, 1]) {
-      const x = side * SLOT_X;
-      solid.box([SLOT_DEEP, 0.02, 0.1], C.LINE, { at: [x, 0.022, z] }, 0.008);
-    }
-  }
   for (const side of [-1]) {
     const x = side * wallX,
       blockX = side * (wallX + 6.5);
@@ -537,7 +545,7 @@ function drawBay(pen: CanvasRenderingContext2D) {
   pen.fillText("P", 160, 138);
 }
 
-// 바퀴 턱: 월요일은 높은 턱(세게 밀어도 걸린다), 화요일 첫 칸은 낮아진 턱(살살 닿아야 걸린다)
+// 바퀴 턱: 월요일 첫 칸은 높은 턱(세게 밀어도 걸린다), 낮은 턱의 날 첫 칸은 낮아진 턱(살살 닿아야 걸린다)
 function buildStops(shift: Shift): Lump {
   const solid = new Solid();
   for (const job of shift.jobs) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { dealWeek } from "./deal";
-import { DAYS, MAKES, OVER } from "./rules";
+import { dealWeek, spareSlots } from "./deal";
+import { FIRST_TWIST, MAKES, OVER, TWISTS } from "./rules";
 
 function seeded(seed: number): () => number {
   let state = seed >>> 0;
@@ -16,9 +16,10 @@ describe("dealWeek", () => {
     for (let seed = 1; seed <= 20; seed += 1) {
       const week = dealWeek(seeded(seed));
       for (const [at, shift] of week.entries()) {
-        const kinds = shift.jobs.map((job) => job.kind);
-        expect(kinds).toHaveLength(DAYS[at].count);
-        for (const kind of DAYS[at].must) expect(kinds).toContain(kind);
+        const kinds = shift.jobs.map((job) => job.kind),
+          twist = at === 0 ? FIRST_TWIST : TWISTS.find((it) => it.says === shift.says);
+        expect(kinds).toHaveLength(twist?.count ?? 0);
+        for (const kind of twist?.must ?? []) expect(kinds).toContain(kind);
       }
     }
   });
@@ -42,20 +43,39 @@ describe("dealWeek", () => {
     for (const sum of sums) expect(sum).toBeCloseTo(sums[0], 5);
   });
 
-  it("월요일은 높은 턱, 화요일 첫 차만 낮은 턱, 금요일은 뒤의 두 대가 굴러온다", () => {
-    const week = dealWeek(seeded(7));
-    expect(week[0].jobs.map((job) => job.stop)).toEqual(["tall", "tall"]);
-    expect(week[1].jobs.map((job) => job.stop)).toEqual(["low", "none", "none"]);
-    expect(week[4].jobs.map((job) => job.isRunaway)).toEqual([false, true, true]);
+  it("월요일 첫 차만 높은 턱이고, 나머지 네 가지 일은 화~금에 한 번씩 온다", () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const week = dealWeek(seeded(seed)),
+        rest = week.slice(1);
+      expect(week[0].jobs.map((job) => job.stop)).toEqual(["tall", "none"]);
+      expect(rest.filter((shift) => shift.jobs[0].stop === "low")).toHaveLength(1);
+      expect(rest.filter((shift) => shift.ground.slope > 0)).toHaveLength(1);
+      expect(rest.filter((shift) => shift.ground.grip < 5)).toHaveLength(1);
+      const rolling = rest.filter((shift) => shift.jobs.some((job) => job.isRunaway));
+      expect(rolling).toHaveLength(1);
+      expect(rolling[0].jobs.map((job) => job.isRunaway)).toEqual([false, true, true]);
+    }
   });
 
-  it("판마다 차와 빈 칸의 자리가 다르고, 오르막과 빗길은 수·목 사이에서 자리를 바꾼다", () => {
+  it("옆 칸들은 겹치지 않고, 치운 차는 늘 제 칸의 한가운데로 들어간다", () => {
+    for (let seed = 1; seed <= 20; seed += 1)
+      for (const { jobs, gate } of dealWeek(seeded(seed))) {
+        const bays = jobs.map((job) => job.bay),
+          spare = spareSlots(bays, -7, gate, 2.7),
+          slots = [...bays, ...spare].sort((a, b) => a - b);
+        expect(spare.length).toBeGreaterThan(2);
+        for (const [at, slot] of slots.slice(1).entries())
+          expect(slot - slots[at]).toBeGreaterThanOrEqual(2.7 - 1e-6);
+      }
+  });
+
+  it("판마다 차와 빈 칸의 자리가 다르고, 오르막은 화~금 어디에나 온다", () => {
     const hills = new Set<number>();
     for (let seed = 1; seed <= 20; seed += 1) {
       const week = dealWeek(seeded(seed * 100003));
       hills.add(week.findIndex((shift) => shift.ground.slope > 0));
     }
-    expect([...hills].sort()).toEqual([2, 3]);
+    expect([...hills].sort()).toEqual([1, 2, 3, 4]);
     expect(dealWeek(seeded(1))[1].jobs[0].bay).not.toBe(dealWeek(seeded(2))[1].jobs[0].bay);
   });
 });

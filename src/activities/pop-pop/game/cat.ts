@@ -21,11 +21,11 @@ export interface Cat extends Spot {
 }
 
 /** 누운 고양이가 덮는(건드리면 혼나는) 반지름(칸) — 보이는 몸보다 작다 */
-export const CAT_REACH = 0.85;
+export const CAT_REACH = 1;
 /** 한자리에 누워 있는 시간·털이 서 있는 시간·눕자마자 봐주는 시간(초) */
-const NAP = 3.6,
+const NAP = 2.9,
   POOF = 0.7,
-  GRACE = 0.7;
+  GRACE = 0.6;
 /** 걷는 빠르기(칸/초)와 발을 디디는 사이(초) */
 const SPEED = 3.2,
   PAW_EVERY = 0.2;

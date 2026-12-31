@@ -13,10 +13,15 @@ import {
   CHOCK_MISS_MS,
   CHOCK_SHOW_MS,
   CHOCK_SPEED,
+  DAYS,
+  EASE_AFTER,
+  EASE_MOST,
+  EASE_STEP,
   FINALE_MS,
   FLOP_MAX_MS,
   FLOP_MORE_MS,
   FLOP_MS,
+  GATE_DAY,
   GATE_MS,
   HAND_SMOOTH_MS,
   JOG,
@@ -89,6 +94,8 @@ export class Round {
   private callFrom = 0;
   private callUntil = 0;
   private streak = 0;
+  /** 지금 차로 쿵 한 수 */
+  private stuck = 0;
   private pending = 0;
   private warnUntil = 0;
   private gateFrom = 0;
@@ -142,10 +149,28 @@ export class Round {
     return this.rear - this.heroAt <= ARM;
   }
 
+  /** 거듭 쿵 한 칸이 넓어진 만큼(m) */
+  get ease(): number {
+    const over = this.stuck - EASE_AFTER + 1,
+      wider = Math.max(0, over) * EASE_STEP;
+    return Math.min(EASE_MOST, wider);
+  }
+
+  /** 지금 칸의 너그러움(m) */
+  get half(): number {
+    return this.job.half + this.ease;
+  }
+
+  /** "여기까지" 표시의 진하기 — 거듭 쿵 하면 없던 날에도 돌아온다 */
+  get hint(): number {
+    const own = DAYS[this.dayAt].hint;
+    return this.ease > 0 ? Math.max(0.8, own) : own;
+  }
+
   /** 차의 가운데가 빈 칸 안에 있나 */
   get isOverBay(): boolean {
     const off = this.car.s - this.job.bay;
-    return Math.abs(off) <= this.job.half;
+    return Math.abs(off) <= this.half;
   }
 
   /** 넘친 차가 뒤차에 닿는 자리 */
@@ -268,6 +293,7 @@ export class Round {
     this.car.v = 0;
     this.mode = "rest";
     this.hasHopped = false;
+    this.stuck = 0;
     // 하루의 첫 차에는 처음부터 손이 닿아 있다
     if (this.jobAt === 0) this.heroAt = this.rear - STAND_OFF;
   }
@@ -429,6 +455,7 @@ export class Round {
     this.bumps += 1;
     this.bumpsByDay[this.dayAt] += 1;
     this.streak += 1;
+    this.stuck += 1;
     const longer = FLOP_MS + (this.bumps - 1) * FLOP_MORE_MS;
     this.tiedUntil = now + Math.min(FLOP_MAX_MS, longer);
     const isCalled = this.streak >= BUMPS_TO_CALL;
@@ -469,7 +496,7 @@ export class Round {
       this.place();
       this.phase = "play";
       this.events.push({ type: "next", car: this.jobAt });
-      const isLast = this.jobAt === jobs.length - 1 && this.dayAt === this.week.length - 1;
+      const isLast = this.jobAt === jobs.length - 1 && this.dayAt >= GATE_DAY;
       if (isLast) {
         this.gateFrom = now;
         this.gateUntil = now + GATE_MS;

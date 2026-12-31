@@ -13,7 +13,7 @@ import { CLOCK_OUT_GOAL } from "../goal";
 import type { ModelKey } from "./assets";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { farewell } from "./farewell";
-import { FLOORS, floorOf } from "./floors";
+import { FLOORS, drawFloors, floorOf } from "./floors";
 import { isSeeing } from "./gaze";
 import { Hero } from "./hero";
 import { cueOf } from "./hint";
@@ -77,7 +77,9 @@ export class Game {
   private hero: Hero | null = null;
   private office: Office | null = null;
   private watchers: WatcherView[] = [];
-  private round: Round = startRound(FLOORS[0]);
+  /** 이번 판의 다섯 층 */
+  private floors = drawFloors(Math.random);
+  private round: Round = startRound(this.floors[0]);
   private phase: Phase = "ready";
   /** 이 상태로 지난 시간(초) */
   private phaseTime = 0;
@@ -263,7 +265,7 @@ export class Game {
     this.ownHides = 0;
     this.host.onRound();
     // 기다리는 동안 돌던 박자를 처음으로 — 기록은 늘 같은 박자에서 잰다
-    this.round = startRound(FLOORS[0]);
+    this.round = startRound(this.floors[0]);
     this.go("play");
   }
 
@@ -343,7 +345,7 @@ export class Game {
         return;
       }
       this.sounds.play("doors");
-      const { label } = floorOf(next);
+      const { label } = floorOf(next, this.floors);
       this.hud.rideLift(
         label,
         () => this.enter(next),
@@ -397,7 +399,9 @@ export class Game {
   private enter(at: number) {
     this.leaveFloor();
     this.floorAt = at;
-    const floor = floorOf(at);
+    // 5층부터 다시 시작하면 새 판이다 — 배우는 5층은 늘 같으니 도중에 바뀌어도 어긋나지 않는다
+    if (at === 0) this.floors = drawFloors(Math.random);
+    const floor = floorOf(at, this.floors);
     // 아슬아슬은 층이 바뀌어도 이어진다(새 판은 처음부터)
     const chain = at === 0 ? 0 : this.round.chain;
     this.round = startRound(floor, chain);

@@ -9,7 +9,7 @@ import { GOAL, anyKind, binsAt, buildQueue } from "./queue";
 // 이어서 맞힐수록 다음 것이 빨리 온다 — 기록을 줄이는 길은 그것뿐이다
 
 /** 다음 물건이 손에 오기까지(초): 처음과, 한창 이어 맞힐 때. 틀리면 처음 빠르기로 돌아간다 */
-export const GAP_SLOW = 0.88,
+export const GAP_SLOW = 0.84,
   GAP_FAST = 0.585;
 /** 이만큼 이어 맞히면 가장 빨리 온다 — 판의 뒤쪽에서야 닿는다 */
 export const COMBO_FULL = 20;

@@ -3,7 +3,7 @@ import type { Rng } from "@/lib/game-kit/random";
 // 줄다리기의 판정(순수 함수). 양말의 저쪽 끝을 무언가가 붙들고 있다 — 힘을 줬다(팽팽) 풀었다(느슨)를 되풀이한다.
 // 저쪽이 힘을 주는 동안 손가락을 멀리 끌고 있거나 확 당기면 툭 놓치고(한 번 당긴 만큼을 잃는다),
 // 손가락을 발끝 쪽으로 늦춰 기다리다가 느슨해진 틈에 끝까지 확 당기면 한 번 딸려 나온다. 버티는 수만큼 당기면 뽑힌다.
-// 힘을 주는 길이는 버틸 때마다 크게 다르다(0.6~2.6초) — 박자를 외워서는 못 맞추고, 풀리기 직전에 서서히 풀리는 것을 눈으로 읽어야 한다
+// 힘을 주는 길이는 버틸 때마다 크게 다르다(0.6~2.6초) — 박자를 외워서는 못 맞추고, 풀리는 순간을 보고 당겨야 한다
 
 /** 한 양말의 박자: 버틸 때마다 힘을 주는 시간들(ms)과 풀려 있는 시간(ms). 버팀이 없으면 그냥 뽑힌다 */
 export interface Beat {
@@ -33,16 +33,17 @@ export type TugStep = "none" | "yank" | "out" | "slip" | "late";
 /** 끄는 정도(손가락이 끈 거리 ÷ 다 끄는 거리)의 두 선: 이보다 늦추면 무리가 없고, 여기까지 당기면 뽑힌다 */
 export const EASE_LINE = 0.45,
   YANK_LINE = 1;
-/** 저쪽이 붙드는 데 걸리는 시간 · 풀리기 전 서서히 풀리는 시간 · 끝까지 당긴 채 버티면 놓치기까지 · 늦추면 무리가 가시는 시간(ms) */
+/** 저쪽이 붙드는 데 걸리는 시간 · 끝까지 당긴 채 버티면 놓치기까지 · 늦추면 무리가 가시는 시간(ms) */
 export const CATCH_MS = 450,
-  FADE_MS = 280,
   SNAP_MS = 300,
   CALM_MS = 600;
 /** 헛당긴 뒤 당김을 안 받는 시간(ms) */
 export const DEAF_MS = 350;
 /** 버티는 시간의 범위(ms): 느슨한 틈보다 훨씬 넓게 흩어져, 어떤 고정 박자로도 다 맞출 수 없다 */
 const SHORTEST_HOLD_MS = 600,
-  HOLD_SPREAD_MS = 2000;
+  HOLD_SPREAD_MS = 2000,
+  LESSON_TURN = 2,
+  LESSON_HOLD_MS = 1500;
 
 /** 넣은 켤레의 수마다 버티는 횟수 — 처음 둘은 그냥 뽑히고, 뒤로 갈수록 질기다(가장 질긴 것이 셋) */
 const HOLD_COUNTS = [0, 0, 1, 2, 2, 2, 3, 2, 3, 3, 3, 3] as const;
@@ -57,12 +58,14 @@ const NEAR_MS = 200,
 export function makeBeat(count: number, rng: Rng): Beat {
   const last = HOLD_COUNTS.length - 1,
     turn = Math.min(count, last),
-    slackMs = 720 - turn * 8,
+    slackMs = 820 - turn * 18,
     draw = () => {
       const hold = SHORTEST_HOLD_MS + rng() * HOLD_SPREAD_MS;
       return Math.round(hold);
     },
-    holds = Array.from({ length: HOLD_COUNTS[turn] }, draw);
+    // 처음 버티는 양말은 늘 같은 길이로 버틴다 — HOLD 와 PULL! 을 한 번씩 천천히 본다
+    isLesson = turn === LESSON_TURN,
+    holds = Array.from({ length: HOLD_COUNTS[turn] }, () => (isLesson ? LESSON_HOLD_MS : draw()));
   return { holds, slackMs };
 }
 
@@ -77,15 +80,14 @@ export function startTug(): Tug {
   return { stage: 0, sinceMs: 0, strain: 0, pull: 0, deafMs: 0, nears: 0 };
 }
 
-/** 저쪽이 지금 주는 힘(0 = 느슨, 1 = 팽팽). 붙들 때 차오르고, 풀리기 직전에 서서히 풀린다 */
+/** 저쪽이 지금 주는 힘(0 = 느슨, 1 = 팽팽). 붙드는 순간 이미 반은 팽팽하고 곧 다 차오른다. 풀리는 것은 한순간이다 — 보이는 그대로 당기면 된다 */
 export function tensionAt(beat: Beat, tug: Tug): number {
   const hold = beat.holds[tug.stage];
   if (hold === undefined) return 0;
   const phase = tug.sinceMs % (hold + beat.slackMs);
   if (phase >= hold) return 0;
-  const rise = phase / CATCH_MS,
-    fall = (hold - phase) / FADE_MS;
-  return Math.min(1, rise, fall);
+  const rise = 0.5 + (phase / CATCH_MS) * 0.5;
+  return Math.min(1, rise);
 }
 
 /** 지금 느슨한가(확 당길 때) */
@@ -119,7 +121,7 @@ export function stepTug(beat: Beat, tug: Tug, pull: number, dtMs: number): TugSt
   }
   const reach = (pull - EASE_LINE) / (YANK_LINE - EASE_LINE),
     over = Math.max(0, reach),
-    // 막 붙드는 동안은 아직 힘이 약하다 — 당긴 손을 늦출 틈. 풀리기 직전의 서서히는 눈에만 보이고 힘은 그대로다
+    // 막 붙드는 동안은 아직 힘이 약하다 — 당긴 손을 늦출 틈
     hold = beat.holds[tug.stage] ?? 0,
     phase = tug.sinceMs % (hold + beat.slackMs),
     grip = phase / CATCH_MS,

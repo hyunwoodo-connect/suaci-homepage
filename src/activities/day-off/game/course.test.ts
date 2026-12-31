@@ -7,23 +7,27 @@ import { DAY_OFF_GOAL } from "../goal";
 /** 한 판에 넉넉한 길이(m) */
 const LONG = 900;
 
-function laid(until = LONG) {
-  const course = createCourse();
+const SEEDS = [1, 2, 3, 40, 500, 6000, 70000];
+
+function laid(until = LONG, seed = 1) {
+  const course = createCourse(seed);
   extendCourse(course, until);
   return course;
 }
 
 describe("길", () => {
-  it("판마다 똑같다 — 기록을 견줄 수 있다", () => {
-    const one = laid(),
-      other = laid();
-    expect(one.stamps).toEqual(other.stamps);
-    expect(one.pests).toEqual(other.pests);
+  it("같은 씨앗 → 같은 길, 다른 씨앗 → 다른 길(할 때마다 새 길이다)", () => {
+    const one = laid(LONG, 7),
+      same = laid(LONG, 7),
+      other = laid(LONG, 8);
+    expect(one.stamps).toEqual(same.stamps);
+    expect(one.pests).toEqual(same.pests);
+    expect(one.stamps).not.toEqual(other.stamps);
   });
 
   it("조금씩 놓아도 한 번에 놓아도 같다", () => {
     const whole = laid(),
-      pieces = createCourse();
+      pieces = createCourse(1);
     for (let until = 40; until <= LONG; until += 35) extendCourse(pieces, until);
     extendCourse(pieces, LONG);
     const shared = Math.min(whole.stamps.length, pieces.stamps.length);
@@ -53,15 +57,17 @@ describe("길", () => {
   });
 
   it("회사의 것은 모두 길에서 비켜 있다 — 길만 따라가면 부딪히지 않는다", () => {
-    const course = laid();
-    expect(course.pests.length).toBeGreaterThan(30);
-    for (const pest of course.pests)
-      expect(clearanceOf(course, pest.x, pest.y)).toBeGreaterThan(BUMP + 0.5);
+    for (const seed of SEEDS) {
+      const course = laid(LONG, seed);
+      expect(course.pests.length).toBeGreaterThan(25);
+      for (const pest of course.pests)
+        expect(clearanceOf(course, pest.x, pest.y)).toBeGreaterThan(BUMP + 0.4);
+    }
   });
 
   it("첫머리에는 회사의 것이 없다", () => {
     const first = laid().pests[0];
-    expect(first.x).toBeGreaterThan(35);
+    expect(first.x).toBeGreaterThan(20);
   });
 
   it("세 가지가 다 나온다", () => {
@@ -70,16 +76,18 @@ describe("길", () => {
   });
 
   it("30초 안에는 깰 수 없다: 길 밖의 금빛까지 하나도 빠짐없이 모으며 가장 빠르게 날아도", () => {
-    let sum = 0,
-      reachedAt = Infinity;
-    for (const stamp of laid().stamps) {
-      sum += stamp.isGold ? GOLD_WORTH : 1;
-      if (sum >= DAY_OFF_GOAL.count) {
-        reachedAt = stamp.x;
-        break;
+    for (let seed = 1; seed <= 200; seed += 1) {
+      let sum = 0,
+        reachedAt = Infinity;
+      for (const stamp of laid(LONG, seed).stamps) {
+        sum += stamp.isGold ? GOLD_WORTH : 1;
+        if (sum >= DAY_OFF_GOAL.count) {
+          reachedAt = stamp.x;
+          break;
+        }
       }
+      expect(reachedAt / TOP_SPEED).toBeGreaterThanOrEqual(30);
     }
-    expect(reachedAt / TOP_SPEED).toBeGreaterThanOrEqual(31);
   });
 
   it("지나간 것을 버려도 앞의 것은 그대로다", () => {

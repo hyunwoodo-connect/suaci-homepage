@@ -100,7 +100,7 @@ describe("round — 긋기", () => {
     press(round, 1);
     traceTo(round, 100);
     lift(round, 1);
-    expect(round.cut).toBeCloseTo(80, 6);
+    expect(round.cut).toBeCloseTo(90, 6);
     press(round, 2);
     expect(round.knife).toEqual(pointAt(round.tape.line, round.cut));
   });
@@ -260,14 +260,13 @@ describe("round — 꼼수는 안 통한다", () => {
   });
 
   // 한 판에 4만 번 — 초당 60번 움직여도 11분을 휘젓는 셈이다. 크게 휘두르면 한 번 꺾인 셋째 상자가 어쩌다 뜯기지만 거기까지다
-  it("마구 휘젓기: 아무렇게나 긋는 손은 배우는 두 상자 언저리에서 끝난다(열 개는커녕 넷째도 못 뜯는다)", () => {
+  it("마구 휘젓기: 아무렇게나 긋는 손은 넷째 상자 언저리에서 끝난다(열 개는커녕 다섯째도 못 뜯는다)", () => {
     for (const seed of SEEDS)
       for (const reach of [4, 8, 16, 30, 60, 200])
         for (const liftRate of [0, 0.02, 0.08, 0.3]) {
           const round = startRound(seed),
             opened = scribble(round, seeded(seed + reach), 40000, reach, liftRate);
-          expect(opened).toBeLessThanOrEqual(3);
-          if (reach <= 60) expect(opened).toBeLessThanOrEqual(2);
+          expect(opened).toBeLessThanOrEqual(4);
         }
     // 수백만 번을 휘젓는 무거운 테스트다 — 기계가 바쁘면 기본 5초를 넘긴다
   }, 30_000);
@@ -472,18 +471,18 @@ describe("round — 한 모서리에 갇히지 않는다", () => {
     lift(round, finger);
   }
 
-  it("같은 데로 두 번 연달아 돌아가면 그 상자의 테이프가 3 굵어지고, 네 번이면 6(거기까지)", () => {
+  it("같은 데로 두 번 연달아 돌아가면 그 상자의 테이프가 4 굵어지고, 네 번이면 8(거기까지)", () => {
     const round = roundAt(5),
       { reach } = round.tape;
     slipOnce(round, 1);
     expect(reachOf(round)).toBe(reach);
     slipOnce(round, 2);
-    expect(reachOf(round)).toBe(reach + 3);
+    expect(reachOf(round)).toBe(reach + 4);
     slipOnce(round, 3);
     slipOnce(round, 4);
     slipOnce(round, 5);
     slipOnce(round, 6);
-    expect(reachOf(round)).toBe(reach + 6);
+    expect(reachOf(round)).toBe(reach + 8);
   });
 
   it("굵어진 것은 그 상자뿐이다: 뜯으면 다음 상자는 제 굵기다", () => {

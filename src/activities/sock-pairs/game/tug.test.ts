@@ -52,14 +52,13 @@ describe("tug", () => {
     for (const pull of [0, EASE_LINE]) expect(run(BEAT, startTug(), 8000, () => pull)).toEqual([]);
   });
 
-  it("힘 → 붙들 때 차오르고, 풀리기 직전에 서서히 풀리고, 느슨할 때는 0 이다", () => {
+  it("힘 → 붙드는 순간 반은 팽팽하고 곧 다 차오르며, 느슨할 때만 0 이다", () => {
     const at = (sinceMs: number) =>
       tensionAt(BEAT, { stage: 0, sinceMs, strain: 0, pull: 0, deafMs: 0, nears: 0 });
-    expect(at(0)).toBe(0);
+    expect(at(0)).toBe(0.5);
     expect(at(200)).toBeLessThan(1);
     expect(at(500)).toBe(1);
-    expect(at(700)).toBeLessThan(1);
-    expect(at(700)).toBeGreaterThan(0);
+    expect(at(700)).toBe(1);
     expect(at(900)).toBe(0);
   });
 

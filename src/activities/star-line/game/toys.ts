@@ -107,6 +107,86 @@ const BUILDERS: Readonly<Record<ShapeId, (solid: Solid) => void>> = {
     for (const [x, y] of foam) solid.ball(0.15, TOY.foam, { at: [x, y, 0.02] });
     face(solid, -0.08, -0.12, 0.3, 0.12);
   },
+  // 달: 초승달
+  moon(solid) {
+    const sweep = Math.PI * 1.15,
+      turn = HALF - 0.24,
+      arc = new THREE.TorusGeometry(0.32, 0.15, 14, 28, sweep);
+    solid.add(arc, TOY.gold, { at: [0.12, 0, 0], turn: [0, 0, turn] });
+    face(solid, -0.2, 0.04, 0.14, 0.07);
+  },
+  // 알림: 말풍선이 뜬 폰
+  phone(solid) {
+    solid.box([0.54, 0.96, 0.14], TOY.lilac, {}, 0.07);
+    solid.box([0.44, 0.78, 0.04], TOY.cream, { at: [0, 0, 0.07] }, 0.03);
+    solid.ball(0.13, TOY.jewel, { at: [0.27, 0.46, 0.08] });
+    face(solid, 0, 0.04, 0.1, 0.11);
+  },
+  // 최애: 하트
+  heart(solid) {
+    for (const side of [-1, 1]) {
+      const x = side * 0.19,
+        turn = side * 0.72;
+      solid.box([0.42, 0.74, 0.32], TOY.jewel, { at: [x, 0.02, 0], turn: [0, 0, turn] }, 0.16);
+    }
+    face(solid, 0, 0.06, 0.17, 0.13);
+  },
+  // 아아: 빨대 꽂은 잔
+  coffee(solid) {
+    solid.tube(0.34, 0.25, 0.7, TOY.fried, { at: [0, -0.1, 0] });
+    solid.tube(0.37, 0.37, 0.08, TOY.cream, { at: [0, 0.27, 0] });
+    solid.tube(0.03, 0.03, 0.5, TOY.jewel, { at: [0.1, 0.44, 0], turn: [0, 0, -0.2] });
+    face(solid, 0, -0.08, 0.31, 0.13);
+  },
+  // 우산
+  umbrella(solid) {
+    const around = Math.PI * 2,
+      dome = new THREE.SphereGeometry(0.5, 20, 10, 0, around, 0, HALF);
+    solid.add(dome, TOY.roof, { at: [0, 0.02, 0], size: [1, 0.9, 1] });
+    solid.tube(0.5, 0.5, 0.04, TOY.cream, { at: [0, 0.02, 0] });
+    solid.tube(0.03, 0.03, 0.5, TOY.stick, { at: [0, -0.22, 0] });
+    solid.ring(0.08, 0.03, TOY.stick, { at: [-0.08, -0.46, 0] });
+    face(solid, 0, 0.2, 0.46, 0.13);
+  },
+  // 고양이
+  cat(solid) {
+    solid.ball(0.42, TOY.cream, { size: [1.1, 0.92, 0.8] });
+    for (const side of [-1, 1]) {
+      const x = side * 0.28,
+        lean = -side * 0.35,
+        ear = new THREE.ConeGeometry(0.15, 0.28, 12);
+      solid.add(ear, TOY.fried, { at: [x, 0.38, 0], turn: [0, 0, lean] });
+    }
+    face(solid, 0, 0.04, 0.32, 0.15);
+  },
+  // 막차: 버스
+  bus(solid) {
+    solid.box([0.96, 0.5, 0.42], TOY.beer, { at: [0, 0.04, 0] }, 0.1);
+    solid.box([0.84, 0.16, 0.44], TOY.glass, { at: [0, 0.16, 0] }, 0.04);
+    for (const x of [-0.28, 0.28])
+      solid.tube(0.11, 0.11, 0.46, TOY.door, { at: [x, -0.22, 0], turn: [HALF, 0, 0] });
+    face(solid, 0, -0.03, 0.22, 0.17);
+  },
+  // 생일: 초를 꽂은 두 단 케이크
+  cake(solid) {
+    solid.tube(0.46, 0.46, 0.3, TOY.cream, { at: [0, -0.26, 0] });
+    solid.tube(0.3, 0.3, 0.26, BLUSH, { at: [0, 0.02, 0] });
+    solid.tube(0.03, 0.03, 0.2, TOY.lilac, { at: [0, 0.24, 0] });
+    solid.ball(0.055, TOY.gold, { at: [0, 0.39, 0], size: [1, 1.4, 1] });
+    face(solid, 0, -0.24, 0.45, 0.14);
+  },
+  // 칭찬: 통통한 별
+  star(solid) {
+    solid.ball(0.28, TOY.gold, { size: [1, 1, 0.7] });
+    for (let i = 0; i < 5; i += 1) {
+      const turn = (-i / 5) * Math.PI * 2,
+        x = -Math.sin(turn) * 0.3,
+        y = Math.cos(turn) * 0.3,
+        point = new THREE.ConeGeometry(0.17, 0.36, 12);
+      solid.add(point, TOY.gold, { at: [x, y, 0], turn: [0, 0, turn], size: [1, 1, 0.7] });
+    }
+    face(solid, 0, 0, 0.2, 0.1);
+  },
 };
 
 // 얼굴: 까만 눈 둘과 볼. (x, y) 가 두 눈의 가운데, z 는 얼굴이 놓이는 앞면, gap 은 눈 사이의 반

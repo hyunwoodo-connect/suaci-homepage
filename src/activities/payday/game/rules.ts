@@ -18,13 +18,13 @@ export interface KindRule {
 
 /** 종류마다의 성질 */
 export const KINDS: Readonly<Record<Kind, KindRule>> = {
-  coin: { value: 1, isBad: false, reach: 0.52, pace: 1, sway: 0 },
-  gold: { value: 5, isBad: false, reach: 0.62, pace: 1.12, sway: 0 },
-  note: { value: 3, isBad: false, reach: 0.58, pace: 0.62, sway: 0.42 },
-  magnet: { value: 0, isBad: false, reach: 0.56, pace: 0.8, sway: 0 },
-  bill: { value: 0, isBad: true, reach: 0.3, pace: 1, sway: 0 },
-  sub: { value: 0, isBad: true, reach: 0.3, pace: 1.08, sway: 0 },
-  gift: { value: 0, isBad: true, reach: 0.32, pace: 0.66, sway: 0.34 },
+  coin: { value: 1, isBad: false, reach: 0.42, pace: 1, sway: 0 },
+  gold: { value: 5, isBad: false, reach: 0.5, pace: 1.12, sway: 0 },
+  note: { value: 3, isBad: false, reach: 0.47, pace: 0.62, sway: 0.42 },
+  magnet: { value: 0, isBad: false, reach: 0.48, pace: 0.8, sway: 0 },
+  bill: { value: 0, isBad: true, reach: 0.38, pace: 1, sway: 0 },
+  sub: { value: 0, isBad: true, reach: 0.38, pace: 1.08, sway: 0 },
+  gift: { value: 0, isBad: true, reach: 0.4, pace: 0.66, sway: 0.34 },
 };
 
 /** 받는 사람이 갈 수 있는 가로 끝(±m)과, 받을 것·피할 것이 떨어지는 가로 끝(±m) */
@@ -35,13 +35,13 @@ export const HERO_LIMIT = 1.75,
 export const SPAWN_Y = 8,
   CATCH_Y = 2.06;
 /** 입구를 지난 뒤에도 이만큼(m)까지는 밑으로 미끄러져 들어가 받는다 */
-export const LATE_CATCH = 0.34;
+export const LATE_CATCH = 0.26;
 /** 떨어지는 빠르기(m/초): 처음과, 가장 어려울 때 */
-export const FALL_SLOW = 3,
-  FALL_FAST = 4.5;
+export const FALL_SLOW = 3.4,
+  FALL_FAST = 5.8;
 /** 난이도가 오르기 시작하는 때와 다 오르는 때(초) */
-export const RAMP_FROM = 6,
-  RAMP_TO = 52;
+export const RAMP_FROM = 4,
+  RAMP_TO = 34;
 /** 보너스 타임: 첫 시작·길이·되풀이 간격(초) */
 export const BONUS_FIRST = 26,
   BONUS_SECONDS = 4.2,

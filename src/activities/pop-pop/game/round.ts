@@ -1,8 +1,8 @@
 import type { Cat } from "./cat";
 import { callCat, isOnCat, startle, stepCat } from "./cat";
 import { drain } from "./maths";
-import type { Bubble, Sheet, Spot } from "./sheets";
-import { apart, bubbleAt, laySheet } from "./sheets";
+import type { Bubble, Sheet, Spot, SheetOrder } from "./sheets";
+import { PLAIN_ORDER, apart, bubbleAt, laySheet } from "./sheets";
 
 // 한 판의 판정(그림 없음): 손가락이 지나간 방울은 바로 눌리고, 눌린 차례대로 POP_GAP 마다 하나씩 터진다.
 // 그래서 아무리 빨리 문질러도 뽁 소리는 줄줄이 이어질 뿐 한꺼번에 나지 않는다 — 삼백 개에 드는 시간의 바닥이 여기서 나온다.
@@ -57,6 +57,8 @@ export type RoundEvent =
 
 /** 한 판 */
 export interface Round extends Sheet {
+  /** 이번 판에 깔리는 판의 차례 */
+  order: SheetOrder;
   /** 터뜨릴 수(계속 놀 때는 null) */
   goal: number | null;
   count: number;
@@ -98,10 +100,11 @@ export interface Round extends Sheet {
   seed: number;
 }
 
-/** 새 판을 편다. goal: 터뜨릴 수, seed: 고양이의 변덕 */
-export function startRound(goal: number | null, seed: number): Round {
+/** 새 판을 편다. goal: 터뜨릴 수, seed: 고양이의 변덕, order: 이번 판에 깔리는 판의 차례 */
+export function startRound(goal: number | null, seed: number, order = PLAIN_ORDER): Round {
   const round: Round = {
-    ...laySheet(0),
+    ...laySheet(0, order),
+    order,
     goal,
     count: 0,
     sheet: 0,
@@ -450,7 +453,7 @@ function stepTurn(round: Round, dt: number, events: RoundEvent[]) {
   round.turnFor -= dt;
   if (before > TURN_SWAP && round.turnFor <= TURN_SWAP) {
     round.sheet += 1;
-    const sheet: Sheet = laySheet(round.sheet);
+    const sheet: Sheet = laySheet(round.sheet, round.order);
     Object.assign(round, sheet);
     round.left = sheet.bubbles.length;
     round.queue = [];

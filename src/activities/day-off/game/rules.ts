@@ -10,17 +10,17 @@ export const CLIMB = 0.8;
 /** 기울기가 바뀌는 데 드는 거리(m). 시간이 아니라 거리로 재서, 빨라져도 같은 손놀림이 같은 물결을 그린다 */
 export const TURN = 1.15;
 /** 바람이 없을 때와 가득할 때의 빠르기(m/초) */
-export const BASE_SPEED = 6.7,
-  TOP_SPEED = 10;
+export const BASE_SPEED = 7,
+  TOP_SPEED = 9.6;
 /** 도장이 손에 닿는 거리(m) — 그림보다 넉넉하다 */
-export const PICK = 1.05;
+export const PICK = 0.8;
 /** 바람이 하나도 없을 때 닿는 거리(m) — 바람이 찰수록 PICK 으로 줄어든다 */
-export const CALM_PICK = 1.45;
+export const CALM_PICK = 1.05;
 /** 판의 첫머리에는 더 멀리서도 닿는다(m) — 처음 잡는 손이 빈손으로 지나가지 않게. EASY_UNTIL(m)까지 줄어든다 */
-export const EASY_PICK = 1.7,
+export const EASY_PICK = 1.45,
   EASY_UNTIL = 42;
 /** 회사에서 날아온 것에 부딪히는 거리(m, 가운데끼리) — 그림이 살짝 겹쳐도 봐준다 */
-export const BUMP = 0.82;
+export const BUMP = 0.95;
 /** 도장이 놓이는 간격(m) */
 export const STEP = 2.5;
 /** 금빛 도장 하나의 값 */

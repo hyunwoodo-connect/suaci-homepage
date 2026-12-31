@@ -36,7 +36,7 @@ describe("마구 문지르기", () => {
       );
       expect(run.round.mode).toBe("done");
       expect(run.seconds).toBeGreaterThan(30);
-      expect(run.seconds).toBeLessThan(150);
+      expect(run.seconds).toBeLessThan(170);
     }
   });
 });

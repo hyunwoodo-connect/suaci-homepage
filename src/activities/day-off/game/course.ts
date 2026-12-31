@@ -3,7 +3,7 @@ import { seeded } from "@/lib/game-kit/random";
 import { CEIL, FLOOR, STEP, clamp01, lerp } from "./rules";
 
 // 하늘길: 매듭(knot)을 부드럽게 이은 물결 하나와, 그 위에 줄지어 놓인 도장, 길 밖에 뜬 회사의 것들.
-// 판마다 똑같이 놓인다(씨앗 고정) — 기록은 운이 아니라 손이 가른다. 길을 따라가면 아무것에도 부딪히지 않는다
+// 씨앗이 다르면 길도 다르다 — 판마다 새 길이다. 처음 몇 가락의 차례와 뒤로 갈수록 어려워지는 정도는 같아서 기록은 손이 가른다. 길을 따라가면 아무것에도 부딪히지 않는다
 
 /** 회사에서 날아온 것: 메신저 말풍선 · 서류 뭉치 · 회의 초대 */
 export type PestKind = "chat" | "docs" | "invite";
@@ -55,20 +55,19 @@ export const FIRST_STAMP = 1.5;
 /** 길 밖에 홀로 뜬 것과 길 사이(m) */
 const SOLO_CLEAR = 1.7;
 /** 이 가락부터 회사의 것들이 뜬다 — 첫머리는 도장뿐이다 */
-const PESTS_FROM = 2;
+const PESTS_FROM = 1;
 /** 길 밖의 금빛 도장이 길에서 떨어진 거리와, 그 너머의 것까지의 거리(m) */
 const DETOUR_OUT = 2.15,
   DETOUR_GUARD = 1.3;
 /** 좁은 길의 평평한 길이(m) */
 const GATE_FLAT = 8;
-const SEED = 20261226;
 const KINDS: readonly PestKind[] = ["chat", "invite", "docs"];
 
 /** 가락의 생김새 */
 type Phrase = "rise" | "wave" | "swoop" | "ripple" | "gate" | "glide";
 
 /** 새 하늘길(첫 가락까지 놓여 있다) */
-export function createCourse(): Course {
+export function createCourse(seed: number): Course {
   const course: Course = {
     knots: [
       { x: -12, y: MID },
@@ -79,7 +78,7 @@ export function createCourse(): Course {
     laid: 0,
     cell: 0,
     nextId: 1,
-    rand: seeded(SEED),
+    rand: seeded(seed),
   };
   extendCourse(course, 60);
   return course;

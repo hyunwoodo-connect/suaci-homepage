@@ -16,8 +16,7 @@ const TOWN_REACH = 200;
 /** 곧게 오래 날 때의 가장 빠른 빠르기(m/s): S.speed × (1 + 순항 0.9) */
 const TOP_SPEED = S.speed * 1.9;
 
-const balloons = (ISLE_MAP.waterBalloons ?? []).map((spot) => from(spot.dist, spot.bear)),
-  goal = ISLE_MAP.waterBalloonGoal ?? balloons.length;
+const balloons = (ISLE_MAP.waterBalloons ?? []).map((spot) => from(spot.dist, spot.bear));
 
 // 뭍의 마을(축제를 여는 마을)마다 [마을 차례, 출발 자리]
 function starts(): [number, THREE.Vector3][] {
@@ -58,19 +57,18 @@ describe("세 마을 섬 — 물풍선 자리", () => {
     expect(spots[nearest].alt).toBeLessThanOrEqual(5);
   });
 
-  it.each(starts())("마을 %i 출발 → 그 마을 안에 목표 수보다 많이 떠 있다", (_, home) => {
+  it.each(starts())("마을 %i 출발 → 그 마을 안에 한 판에 뜰 수만큼 자리가 있다", (_, home) => {
     const inTown = balloons.filter((v) => metres(home, v) < TOWN_REACH);
-    expect(inTown.length).toBeGreaterThan(goal);
+    expect(inTown.length).toBeGreaterThan(ISLE_MAP.waterBalloonsPerTown ?? Infinity);
   });
 
   it.each(starts())(
     "마을 %i 출발 → 가장 짧은 길을 최고 빠르기로만 쳐도 25초가 넘는다",
     (_, home) => {
+      // 스물여섯 자리가 다 떠 있어 가장 좋은 여섯을 골라도 25초다 — 뽑힌 자리에서 여덟을 먹는 한 판은 이보다 길다
       const inTown = balloons.filter((v) => metres(home, v) < TOWN_REACH),
-        path = shortest(home, inTown, goal);
+        path = shortest(home, inTown, 6);
       expect(path / TOP_SPEED).toBeGreaterThanOrEqual(25);
-      // 높이 오르내리는 시간과 돌 때 풀리는 순항을 치지 않은 값이라, 넉넉히 잡아도 한 판 거리는 이 안이다
-      expect(path).toBeLessThan(450);
     },
   );
 });

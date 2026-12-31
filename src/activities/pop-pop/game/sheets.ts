@@ -1,6 +1,9 @@
 // 뽁뽁이 판의 생김새. 칸은 가로 COLS × 세로 ROWS, 자리는 칸 단위(u: 가로, v: 세로 — 0 이 아바타 쪽)
 // 판마다 변주가 하나씩 는다: 큰 방울(꾹 눌러야 터진다) → 테이프(끝을 잡고 뜯어야 그 밑이 터진다) → 고양이(건드리면 안 된다)
 
+import { shuffled } from "@/lib/game-kit/random";
+import type { Rng } from "@/lib/game-kit/random";
+
 /** 두 자리 사이의 거리(칸) */
 export function apart(a: Spot, b: Spot): number {
   const du = a.u - b.u,
@@ -91,12 +94,12 @@ const PLANS: readonly SheetPlan[] = [
     tapes: [],
     cat: null,
   },
-  { map: ROUNDED, tapes: [row(2, true), row(5, false)], cat: null },
+  { map: ROUNDED, tapes: [row(2, true), row(5, false)], cat: { u: 4.5, v: 6 } },
   { map: RING, tapes: [], cat: { u: 3, v: 4 } },
   {
     map: ["oooooo", "oooooo", "oBbooo", "obbooo", "ooooBb", "oooobb", "oooooo", "oooooo"],
     tapes: [row(1, false), row(6, true)],
-    cat: null,
+    cat: { u: 1.5, v: 4.5 },
   },
   {
     map: ["ooooBb", "oooobb", "oooooo", "Bboooo", "bboooo", "oooooo", "ooBboo", "oobboo"],
@@ -116,11 +119,34 @@ const PLANS: readonly SheetPlan[] = [
 /** 깨는 데 쓰는 판의 수 */
 export const SHEET_COUNT = PLANS.length;
 
+/** 이번 판에서 판을 까는 차례와, 판마다 좌우를 뒤집나 */
+export interface SheetOrder {
+  picks: readonly number[];
+  flips: readonly boolean[];
+}
+
+/** 설계 그대로의 차례 */
+export const PLAIN_ORDER: SheetOrder = {
+  picks: PLANS.map((_, i) => i),
+  flips: PLANS.map(() => false),
+};
+
+/** 이번 판의 차례: 첫 판(맨 방울)과 숨 돌리는 하트·마지막 판은 제자리, 그 사이는 섞이고 판마다 좌우가 뒤집히기도 한다 */
+export function drawOrder(rng: Rng): SheetOrder {
+  const [first, ...rest] = PLAIN_ORDER.picks,
+    inner = rest.slice(0, -2),
+    middle = shuffled(inner, rng);
+  const picks = [first, ...middle, ...rest.slice(-2)];
+  return { picks, flips: picks.map(() => rng() < 0.5) };
+}
+
 /** n 번째(0부터) 판을 깐다. 준비한 판을 다 쓰면 변주가 있는 판들을 되풀이한다(계속 놀기) */
-export function laySheet(n: number): Sheet {
+export function laySheet(n: number, order: SheetOrder = PLAIN_ORDER): Sheet {
   const extra = n - PLANS.length,
     looped = 1 + (extra % (PLANS.length - 1));
-  const plan = PLANS[n < PLANS.length ? n : looped];
+  const at = n < PLANS.length ? n : looped,
+    known = PLANS[order.picks[at]],
+    plan = order.flips[at] ? mirrored(known) : known;
   const bubbles: Bubble[] = [];
   const cells = new Array<number>(COLS * ROWS).fill(-1);
   plan.map.forEach((line, r) => {
@@ -156,6 +182,15 @@ export function bubblesIn(n: number): number {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 좌우를 뒤집은 판. 큰 방울의 왼쪽 위(B)는 뒤집으면 오른쪽 위가 되므로 다시 왼쪽으로 옮긴다
+function mirrored(plan: SheetPlan): SheetPlan {
+  const map = plan.map.map((line) => [...line].reverse().join("").replaceAll("bB", "Bb")),
+    turn = ({ u, v }: Spot) => ({ u: COLS - 1 - u, v }),
+    tapes = plan.tapes.map(([tab, end]) => [turn(tab), turn(end)] as const),
+    cat = plan.cat && { u: COLS - plan.cat.u, v: plan.cat.v };
+  return { map, tapes, cat };
+}
 
 /** 잡는 끝이 첫 칸의 가운데에서 바깥으로 나간 만큼(칸) */
 const TAB_OUT = 0.1;

@@ -52,9 +52,9 @@ describe("pace", { timeout: 120000 }, () => {
     },
   );
 
-  it("아주 빠른 손이 다 보고 긋는다 → 틈을 기다리느라 못 긋는 시간은 한 판에 5초가 안 된다", () => {
+  it("아주 빠른 손이 다 보고 긋는다 → 틈을 기다리느라 못 긋는 시간은 한 판에 7초가 안 된다", () => {
     const waited = SEEDS.map((seed) => playRound(QUICK, seed).waitedMs / 1000);
-    expect(median(waited)).toBeLessThan(5);
+    expect(median(waited)).toBeLessThan(7);
   });
 
   it("잘하는 손(틈을 읽는다) → 거의 안 끊기고 34~50초에 깬다", () => {

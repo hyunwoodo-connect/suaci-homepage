@@ -44,10 +44,10 @@ describe("unbox pace — 한 판의 길이(폰 390×844)", () => {
     expect(expert * 1.4).toBeLessThan(clumsy);
   });
 
-  it("잘하는 손은 45~55초에 깬다", () => {
+  it("잘하는 손은 38~52초에 깬다", () => {
     for (const seconds of secondsOf(EXPERT)) {
-      expect(seconds).toBeGreaterThan(45);
-      expect(seconds).toBeLessThan(55);
+      expect(seconds).toBeGreaterThan(38);
+      expect(seconds).toBeLessThan(52);
     }
   });
 

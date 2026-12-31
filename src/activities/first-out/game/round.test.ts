@@ -4,7 +4,7 @@ import { dealWeek } from "./deal";
 import type { Advice, Eye } from "./hands";
 import { advise } from "./hands";
 import { Round } from "./round";
-import { BUMPS_TO_CALL, CAR_COUNT, DAYS, FLOP_MS, GATE_MS } from "./rules";
+import { BUMPS_TO_CALL, CAR_COUNT, FLOP_MS, GATE_MS } from "./rules";
 
 /** 씨앗으로 만드는 난수(판을 되풀이해 볼 수 있다) */
 function seeded(seed: number): () => number {
@@ -124,6 +124,14 @@ function upTo(dayAt: number, jobAt = 0, seed = 5) {
   return { round, now };
 }
 
+/** 그 씨앗의 판에서 그 일이 있는 날 */
+function dayWith(what: "low" | "runaway", seed = 5): number {
+  const week = dealWeek(seeded(seed));
+  return week.findIndex(({ jobs }) =>
+    what === "low" ? jobs[0].stop === "low" : jobs.some((job) => job.isRunaway),
+  );
+}
+
 /** 그 빠르기로 ms 동안 끌고 뗀 뒤 차가 설 때까지 기다린다 */
 function pushFor(round: Round, from: number, speed: number, ms: number): number {
   let now = from;
@@ -176,19 +184,19 @@ describe("round", () => {
     }
   });
 
-  it("서툰 손(힘껏 밀다 늦게 놓는다) → 100초 안에 깨지만 잘하는 손보다 20초 넘게 늦고, 평균은 65~85초", () => {
+  it("서툰 손(힘껏 밀다 늦게 놓는다) → 2분 안에 깨지만 잘하는 손보다 20초 넘게 늦고, 평균은 65~90초", () => {
     let total = 0;
     for (const seed of SEEDS) {
       const clumsy = play(seed, (random) => skilled(random, CLUMSY), 150_000),
         expert = play(seed, (random) => skilled(random, EXPERT), 150_000);
       expect(clumsy.round.isCleared).toBe(true);
-      expect(clumsy.seconds).toBeLessThan(100);
+      expect(clumsy.seconds).toBeLessThan(120);
       expect(clumsy.seconds).toBeGreaterThan(expert.seconds + 20);
       total += clumsy.seconds;
     }
     const mean = total / SEEDS.length;
     expect(mean).toBeGreaterThan(65);
-    expect(mean).toBeLessThan(85);
+    expect(mean).toBeLessThan(90);
   });
 
   it("화면의 표시만 보고 놓는 손 → 2분 안에 깨지만, 표시가 옅어지는 날부터 잘하는 손보다 늦다", () => {
@@ -262,14 +270,16 @@ describe("round", () => {
     expect(round.parked).toBe(1);
   });
 
-  it("화요일 첫 차의 낮은 턱 → 살살 닿으면 걸려 서고, 세게 밀면 타고 넘어 쿵", () => {
-    const soft = upTo(1),
-      hard = upTo(1);
+  it("낮은 턱 → 살살 닿으면 걸려 서고, 세게 밀면 타고 넘어 쿵", () => {
+    const low = dayWith("low"),
+      soft = upTo(low),
+      hard = upTo(low),
+      before = soft.round.parked;
     let now = soft.now;
-    for (let tries = 0; tries < 12 && soft.round.parked === 2; tries += 1)
+    for (let tries = 0; tries < 12 && soft.round.parked === before; tries += 1)
       now = pushFor(soft.round, now + 100, 2.5, 500);
     expect(soft.round.bumps).toBe(0);
-    expect(soft.round.parked).toBe(3);
+    expect(soft.round.parked).toBe(before + 1);
     ram(hard.round, hard.now);
     expect(hard.round.bumps).toBe(1);
   });
@@ -334,9 +344,10 @@ describe("round", () => {
     expect(round.parked).toBe(before + 1);
   });
 
-  it("금요일 → 굴러오는 차를 그냥 두면 받혀 휘청, 닿을 때 밀고 있으면 선다", () => {
-    const idle = upTo(4, 1),
-      ready = upTo(4, 1);
+  it("굴러오는 차를 그냥 두면 받혀 휘청, 닿을 때 밀고 있으면 선다", () => {
+    const day = dayWith("runaway"),
+      idle = upTo(day, 1),
+      ready = upTo(day, 1);
     wait(idle.round, idle.now, 5000);
     expect(idle.round.bumps).toBe(1);
     let now = ready.now;
@@ -350,7 +361,8 @@ describe("round", () => {
   });
 
   it("받혀서 뒤로 밀린 차 → 살짝 당겨도 제자리로 건너뛰지 않는다", () => {
-    const { round, now } = upTo(4, 1);
+    const day = dayWith("runaway"),
+      { round, now } = upTo(day, 1);
     let at = wait(round, now, 5000);
     expect(round.bumps).toBe(1);
     const stood = round.car.s;
@@ -383,7 +395,7 @@ describe("round", () => {
   it("날마다 치울 차의 수는 정해져 있다", () => {
     const week = dealWeek(seeded(9)),
       counts = week.map((shift) => shift.jobs.length);
-    expect(counts).toEqual(DAYS.map((day) => day.count));
+    expect(counts).toEqual([2, 3, 3, 3, 3]);
     expect(counts.reduce((sum, count) => sum + count, 0)).toBe(CAR_COUNT);
   });
 });

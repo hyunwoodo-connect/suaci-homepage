@@ -7,7 +7,24 @@ import type { Point } from "./view";
 
 /** 모양의 이름표(하늘에 뜨는 장난감과 짝이다) */
 export type ShapeId =
-  "sleep" | "pillow" | "chicken" | "home" | "ramen" | "fish" | "parcel" | "crown" | "beer";
+  | "sleep"
+  | "pillow"
+  | "moon"
+  | "phone"
+  | "chicken"
+  | "home"
+  | "ramen"
+  | "fish"
+  | "heart"
+  | "coffee"
+  | "umbrella"
+  | "cat"
+  | "parcel"
+  | "crown"
+  | "beer"
+  | "bus"
+  | "cake"
+  | "star";
 
 /** 별자리 하나 */
 export interface Shape {
@@ -145,6 +162,115 @@ export const SHAPES: readonly Shape[] = [
       at(0.98, 0.76),
     ],
     path: [0, 1, 2, 3, 4, 5, 6, 7, 0, 5],
+  },
+  {
+    id: "moon",
+    name: say({ ko: "달자리", en: "Moon", ja: "月座" }),
+    tier: 0,
+    points: [at(0.62, 0.05), at(0.18, 0.3), at(0.18, 0.7), at(0.62, 0.95), at(0.5, 0.5)],
+    path: [0, 1, 2, 3, 4, 0],
+  },
+  {
+    id: "phone",
+    name: say({ ko: "알림자리", en: "Notification", ja: "通知座" }),
+    tier: 0,
+    points: [at(0.2, 0.08), at(0.8, 0.08), at(0.8, 0.92), at(0.2, 0.92)],
+    path: [0, 1, 2, 3, 0],
+  },
+  {
+    id: "heart",
+    name: say({ ko: "최애자리", en: "Bias", ja: "推し座" }),
+    tier: 1,
+    points: [
+      at(0.5, 0.95),
+      at(0.04, 0.42),
+      at(0.24, 0.08),
+      at(0.5, 0.34),
+      at(0.76, 0.08),
+      at(0.96, 0.42),
+    ],
+    path: [0, 1, 2, 3, 4, 5, 0],
+  },
+  {
+    id: "coffee",
+    name: say({ ko: "아아자리", en: "Iced Americano", ja: "アイスコーヒー座" }),
+    tier: 1,
+    points: [
+      at(0.05, 0.15),
+      at(0.66, 0.15),
+      at(0.58, 0.92),
+      at(0.14, 0.92),
+      at(0.97, 0.33),
+      at(0.93, 0.7),
+    ],
+    path: [1, 0, 3, 2, 1, 4, 5, 2],
+  },
+  {
+    id: "umbrella",
+    name: say({ ko: "우산자리", en: "Umbrella", ja: "かさ座" }),
+    tier: 1,
+    points: [
+      at(0.04, 0.5),
+      at(0.5, 0.06),
+      at(0.96, 0.5),
+      at(0.5, 0.5),
+      at(0.5, 0.95),
+      at(0.18, 0.86),
+    ],
+    path: [3, 0, 1, 2, 3, 4, 5],
+  },
+  {
+    id: "cat",
+    name: say({ ko: "고양이자리", en: "Cat", ja: "ねこ座" }),
+    tier: 1,
+    points: [
+      at(0.06, 0.04),
+      at(0.08, 0.68),
+      at(0.5, 0.96),
+      at(0.92, 0.68),
+      at(0.94, 0.04),
+      at(0.67, 0.32),
+      at(0.33, 0.32),
+    ],
+    path: [0, 1, 2, 3, 4, 5, 6, 0],
+  },
+  {
+    id: "bus",
+    name: say({ ko: "막차자리", en: "Last Bus", ja: "終バス座" }),
+    tier: 2,
+    points: [
+      at(0.04, 0.14),
+      at(0.7, 0.14),
+      at(0.97, 0.5),
+      at(0.97, 0.88),
+      at(0.04, 0.88),
+      at(0.04, 0.5),
+    ],
+    path: [5, 0, 1, 2, 3, 4, 5, 2],
+  },
+  {
+    id: "cake",
+    name: say({ ko: "생일자리", en: "Birthday", ja: "誕生日座" }),
+    tier: 2,
+    points: [
+      at(0.02, 0.95),
+      at(0.02, 0.62),
+      at(0.33, 0.62),
+      at(0.33, 0.3),
+      at(0.5, 0.02),
+      at(0.67, 0.3),
+      at(0.67, 0.62),
+      at(0.98, 0.62),
+      at(0.98, 0.95),
+    ],
+    path: [0, 1, 2, 3, 4, 5, 6, 7, 8, 0],
+  },
+  {
+    id: "star",
+    name: say({ ko: "칭찬자리", en: "Gold Star", ja: "ごほうび座" }),
+    tier: 2,
+    points: [at(0.5, 0.03), at(0.97, 0.4), at(0.79, 0.95), at(0.21, 0.95), at(0.03, 0.4)],
+    path: [0, 2, 4, 1, 3, 0],
   },
 ];
 

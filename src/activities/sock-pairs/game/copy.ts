@@ -18,10 +18,13 @@ export const OPENING_WORD = say({
 export const FOUND_WORD = say({ ko: "찾았다!", en: "Found it!", ja: "あった！" });
 /** 처음 버틸 때 한 번 */
 export const HOLD_WORD = say({
-  ko: "느슨해지면 확!",
-  en: "Wait… then yank!",
-  ja: "ゆるんだら一気に！",
+  ko: "PULL!에 확 당기자",
+  en: "Yank on PULL!",
+  ja: "PULL!で一気に！",
 });
+/** 저쪽이 힘을 주고 있다(당기면 놓친다) · 풀렸다(지금 당긴다) */
+export const WAIT_SIGN = "HOLD",
+  PULL_SIGN = "PULL!";
 /** 헛당겼을 때: 아직 안 풀렸는데 당겼다 · 풀렸다가 막 다시 붙든 참에 당겼다 */
 export const EARLY_WORD = "TOO EARLY",
   LATE_WORD = "TOO LATE";

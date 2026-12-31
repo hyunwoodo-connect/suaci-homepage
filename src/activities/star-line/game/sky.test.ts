@@ -10,7 +10,7 @@ import { PHONE_ARENA, gap, gapToLine } from "./view";
 const WIDE_ARENA = { w: 1.8, h: 1 };
 
 describe("sky", () => {
-  it("lineUp: 여덟 별자리, 겹치지 않고 배우는 둘이 앞에 온다", () => {
+  it("lineUp: 여덟 별자리, 겹치지 않고 쉬운 둘이 앞에 온다", () => {
     for (let seed = 1; seed <= 20; seed += 1) {
       const shapes = lineUp(seeded(seed)),
         ids = new Set(shapes.map((shape) => shape.id));
@@ -129,11 +129,10 @@ describe("sky", () => {
     expect(after?.y).toBeCloseTo(before?.y ?? 0, 5);
   });
 
-  it("stageAt: 배우는 둘은 벌도 지나가는 것도 없고, 여덟을 넘으면 뒤쪽 셋을 돈다", () => {
+  it("stageAt: 배우는 첫 별자리는 벌도 지나가는 것도 없고, 여덟을 넘으면 뒤쪽 셋을 돈다", () => {
     expect(stageAt(0).isFree).toBe(true);
-    expect(stageAt(1).isFree).toBe(true);
-    expect(stageAt(0).passers.length + stageAt(1).passers.length).toBe(0);
-    expect(stageAt(2).isFree).toBe(false);
+    expect(stageAt(0).passers).toHaveLength(0);
+    expect(stageAt(1).isFree).toBe(false);
     expect(stageAt(8)).toBe(STAGES[5]);
     expect(stageAt(11)).toBe(STAGES[5]);
   });

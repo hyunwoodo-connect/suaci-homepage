@@ -68,7 +68,7 @@ export class Game {
   private readonly finale: Finale;
   private readonly juice: Juice;
   private hero: Hero | null = null;
-  private flight: Flight = startFlight(DAY_OFF_GOAL.count);
+  private flight: Flight = newFlight();
   private borders = startJourney();
   private phase: Phase = "ready";
   private phaseTime = 0;
@@ -201,7 +201,7 @@ export class Game {
 
   // 새 길을 깔고 출발선에 뜬다
   private setOut() {
-    this.flight = startFlight(DAY_OFF_GOAL.count);
+    this.flight = newFlight();
     this.borders = startJourney();
     this.shift = 0;
     this.x = 0;
@@ -385,4 +385,11 @@ export class Game {
     this.hud.setWind(flight.wind);
     this.hud.setShield(flight.shield, SHIELD_SECONDS);
   }
+}
+
+// 판마다 새 하늘길
+function newFlight(): Flight {
+  const roll = Math.random() * 1e9,
+    seed = Math.floor(roll);
+  return startFlight(DAY_OFF_GOAL.count, seed);
 }

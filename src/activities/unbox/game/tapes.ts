@@ -63,14 +63,14 @@ interface Pattern {
   catFrom?: number;
 }
 
-const WIDE = 24,
-  THIN = 17,
-  TIGHT = 16;
+const WIDE = 26,
+  THIN = 22,
+  TIGHT = 20;
 
 const PATTERNS: readonly Pattern[] = [
   // 배우는 둘: 한 번에 쭉
   { shapes: [{ corners: "0,120 240,120" }], reach: 30, isGuided: true },
-  { shapes: [{ corners: "0,40 240,200" }], reach: 26, isGuided: true },
+  { shapes: [{ corners: "0,40 240,200" }], reach: 27, isGuided: true },
   // 꺾인다: ㄱ — 고양이가 앉아 있다
   {
     shapes: [{ corners: "0,60 180,60 180,240" }, { corners: "0,120 240,120 240,240" }],
@@ -93,7 +93,7 @@ const PATTERNS: readonly Pattern[] = [
       { corners: "0,20 240,20 240,220 120,220", gentles: [{ from: 240, to: 440 }] },
       { corners: "0,20 200,20 200,220 40,220", gentles: [{ from: 200, to: 400 }] },
     ],
-    reach: 22,
+    reach: 23,
     isGuided: false,
   },
   // 얇은 테이프. 지그재그: 살살 — 쭉 — 살살

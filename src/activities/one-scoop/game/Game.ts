@@ -15,6 +15,7 @@ import { Hud } from "./hud";
 import type { Shot } from "./stage";
 import { Stage } from "./stage";
 import type { Tower, TowerEvent } from "./tower";
+import { drawPlan } from "./swing";
 import {
   SCOOP_RADIUS,
   dangerOf,
@@ -64,7 +65,7 @@ const HERO_HIDDEN = 0.95;
 /** 한 스쿱 더 */
 export class Game {
   readonly stage: Stage;
-  tower: Tower = startTower(ONE_SCOOP_GOAL.count);
+  tower: Tower = newTower();
   private readonly world: World;
   private readonly sounds = new Sounds(SOUNDS);
   private readonly hud: Hud;
@@ -223,7 +224,7 @@ export class Game {
   };
 
   private restart() {
-    this.tower = startTower(ONE_SCOOP_GOAL.count);
+    this.tower = newTower();
     this.startedAt = null;
     this.feast = { seconds: 0, spilled: 0, best: 0 };
     this.wonFor = null;
@@ -451,4 +452,12 @@ export class Game {
 // 같은 소리가 되풀이되지 않게 높이를 조금씩 흔든다
 function randomPitch(): number {
   return 0.93 + Math.random() * 0.17;
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 새 판: 스쿠퍼의 움직임이 판마다 다르다
+function newTower(): Tower {
+  const plan = drawPlan(Math.random);
+  return startTower(ONE_SCOOP_GOAL.count, plan);
 }

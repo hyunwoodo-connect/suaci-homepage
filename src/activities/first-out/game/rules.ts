@@ -30,12 +30,20 @@ export interface Ground {
 export type Stop = "tall" | "low" | "none";
 
 /**
- * 하루: 화면에 적는 이름 · 한 글자 · 그날 나올 수 있는 차들(pool 에서 count 대를 뽑는다, must 는 꼭 낀다) ·
- * 바닥 · 차례마다의 바퀴 턱 · 사이드가 풀려 굴러오는 차의 수 · 건네는 한 줄 · "여기까지" 표시의 진하기(0 이면 없다) ·
+ * 하루의 자리: 화면에 적는 이름 · "여기까지" 표시의 진하기(0 이면 없다) ·
  * 빈 칸의 너그러움(칸의 가운데에서 이만큼 안에 차의 가운데가 서면 주차다 — 날이 갈수록 좁아진다)
  */
 export interface Day {
   mark: string;
+  hint: number;
+  bay: number;
+}
+
+/**
+ * 그날의 일: 나올 수 있는 차들(pool 에서 count 대를 뽑는다, must 는 꼭 낀다) · 바닥 · 차례마다의 바퀴 턱 ·
+ * 사이드가 풀려 굴러오는 차의 수 · 건네는 한 줄
+ */
+export interface Twist {
   pool: readonly Kind[];
   must: readonly Kind[];
   count: number;
@@ -43,46 +51,37 @@ export interface Day {
   stops: readonly Stop[];
   runaways: number;
   says: string;
-  hint: number;
-  bay: number;
 }
 
 const FLAT: Ground = { grip: 6, slope: 0 },
   HILL: Ground = { grip: 6, slope: 2 },
   WET: Ground = { grip: 3.4, slope: 0 };
 
-/**
- * 월요일부터 금요일까지의 퇴근길 — 날마다 새 일이 하나씩 는다.
- * 월요일은 배우는 날이라 빈 칸 끝에 높은 바퀴 턱이 있다(세게 밀어도 걸려 선다 — 실패가 없다).
- * 화요일의 첫 차에는 낮아진 턱이 남아 "살살"을 한 번 보여 준다
- */
+/** 월요일부터 금요일까지 — 칸이 좁아지고, "여기까지" 표시가 옅어지다 사라진다 */
 export const DAYS: readonly Day[] = [
-  { mark: say({ ko: "월", en: "M", ja: "月" }), pool: ["mini"], must: [], count: 2, ground: FLAT, stops: ["tall", "tall"], runaways: 0, says: say({ ko: "끌어서 P에 세워요", en: "Drag it into the P spot", ja: "ドラッグしてPに停める" }), hint: 1, bay: 0.8 }, // prettier-ignore
-  { mark: say({ ko: "화", en: "T", ja: "火" }), pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: FLAT, stops: ["low"], runaways: 0, says: say({ ko: "턱이 낮아요. 칸 앞에서 살살 놓아요", en: "Low curb! Let go gently", ja: "車止めが低い。手前でそっと離す" }), hint: 1, bay: 0.7 }, // prettier-ignore
-  { mark: say({ ko: "수", en: "W", ja: "水" }), pool: ["mini", "sedan"], must: [], count: 3, ground: HILL, stops: [], runaways: 0, says: say({ ko: "오르막! 칸에 세우고 톡 눌러 고정해요", en: "Uphill! Park, then tap to block it", ja: "上り坂！枠に置いて、タップで固定" }), hint: 0.8, bay: 0.72 }, // prettier-ignore
-  { mark: say({ ko: "목", en: "T", ja: "木" }), pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: WET, stops: [], runaways: 0, says: say({ ko: "빗길! 놓으면 더 미끄러져요", en: "Wet road! Cars slide farther", ja: "雨だ！離すともっと滑る" }), hint: 0.8, bay: 0.72 }, // prettier-ignore
-  { mark: say({ ko: "금", en: "F", ja: "金" }), pool: ["sedan", "mini"], must: [], count: 3, ground: FLAT, stops: [], runaways: 2, says: say({ ko: "굴러오는 차는 반대로 밀어요", en: "Push back rolling cars", ja: "転がってくる車は押し返す" }), hint: 0, bay: 0.7 }, // prettier-ignore
+  { mark: say({ ko: "월", en: "M", ja: "月" }), hint: 1, bay: 0.65 },
+  { mark: say({ ko: "화", en: "T", ja: "火" }), hint: 0.8, bay: 0.56 },
+  { mark: say({ ko: "수", en: "W", ja: "水" }), hint: 0.4, bay: 0.52 },
+  { mark: say({ ko: "목", en: "T", ja: "木" }), hint: 0, bay: 0.48 },
+  { mark: say({ ko: "금", en: "F", ja: "金" }), hint: 0, bay: 0.46 },
 ];
 
-/** 바닥이 건네는 한 줄: 오르막과 빗길은 수·목 사이에서 자리를 바꾸니, 그날의 바닥을 보고 고른다 */
-export function saysOf(day: Day, ground: Ground): string {
-  if (ground.slope > 0)
-    return say({
-      ko: "오르막! 칸에 세우고 톡 눌러 고정해요",
-      en: "Uphill! Park, then tap to block it",
-      ja: "上り坂！枠に置いて、タップで固定",
-    });
-  if (ground.grip < FLAT.grip)
-    return say({
-      ko: "빗길! 놓으면 더 미끄러져요",
-      en: "Wet road! Cars slide farther",
-      ja: "雨だ！離すともっと滑る",
-    });
-  return day.says;
-}
+/** 월요일의 일은 늘 같다 — 배우는 날이라 칸 끝에 높은 바퀴 턱이 있다(세게 밀어도 걸려 선다) */
+export const FIRST_TWIST: Twist = { pool: ["mini"], must: [], count: 2, ground: FLAT, stops: ["tall", "none"], runaways: 0, says: say({ ko: "끌어서 P에 세워요", en: "Drag it into the P spot", ja: "ドラッグしてPに停める" }) }; // prettier-ignore
+
+/**
+ * 화요일부터의 네 가지 일 — 어느 요일에 올지 판마다 섞는다.
+ * 낮은 턱은 살살 닿아야 걸린다 · 오르막은 놓으면 도로 굴러 내려온다 · 빗길은 더 미끄러진다 · 사이드 풀린 차가 굴러온다
+ */
+export const TWISTS: readonly Twist[] = [
+  { pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: FLAT, stops: ["low"], runaways: 0, says: say({ ko: "턱이 낮아요. 칸 앞에서 살살 놓아요", en: "Low curb! Let go gently", ja: "車止めが低い。手前でそっと離す" }) }, // prettier-ignore
+  { pool: ["mini", "sedan"], must: [], count: 3, ground: HILL, stops: [], runaways: 0, says: say({ ko: "오르막! 칸에 세우고 톡 눌러 고정해요", en: "Uphill! Park, then tap to block it", ja: "上り坂！枠に置いて、タップで固定" }) }, // prettier-ignore
+  { pool: ["sedan", "mini"], must: ["bus"], count: 3, ground: WET, stops: [], runaways: 0, says: say({ ko: "빗길! 놓으면 더 미끄러져요", en: "Wet road! Cars slide farther", ja: "雨だ！離すともっと滑る" }) }, // prettier-ignore
+  { pool: ["sedan", "mini"], must: [], count: 3, ground: FLAT, stops: [], runaways: 2, says: say({ ko: "굴러오는 차는 반대로 밀어요", en: "Push back rolling cars", ja: "転がってくる車は押し返す" }) }, // prettier-ignore
+];
 
 /** 닷새 동안 치울 차의 수 */
-export const CAR_COUNT = DAYS.reduce((sum, day) => sum + day.count, 0);
+export const CAR_COUNT = TWISTS.reduce((sum, twist) => sum + twist.count, FIRST_TWIST.count);
 
 /** 가벼움: 손가락의 빠르기에 (1 / 무게^이만큼)을 곱한 만큼만 차가 따라온다 */
 export const LIGHT_POWER = 0.8;
@@ -112,8 +111,13 @@ export const CHOCK_SPEED = 2.2,
 export const RUNAWAY_SPEED = 3.6,
   RUNAWAY_WARN_MS = 700,
   CATCH_SPEED = 1.5;
-/** 금요일 마지막 차: 차단기가 이 시간에 걸쳐 내려온다 — 다 내려오면 경비실 전화를 받고 다시 열린다 */
-export const GATE_MS = 9000;
+/** 그날의 마지막 차(GATE_DAY 부터): 차단기가 이 시간에 걸쳐 내려온다 — 다 내려오면 경비실 전화를 받고 다시 열린다 */
+export const GATE_MS = 9000,
+  GATE_DAY = 2;
+/** 같은 차로 이만큼 쿵 하면 그 칸이 한 번에 이만큼씩, 이만큼까지 넓어지고 "여기까지" 표시가 돌아온다 */
+export const EASE_AFTER = 2,
+  EASE_STEP = 0.1,
+  EASE_MOST = 0.3;
 
 /** 아바타: 차 꽁무니에서 이만큼 뒤에 선다 · 이만큼 안이면 손이 닿는다 · 굴러오는 차를 받는 팔 길이 · 따라가는 빠르기 · 이보다 느린 차는 붙어서 따라간다 */
 export const STAND_OFF = 0.55,

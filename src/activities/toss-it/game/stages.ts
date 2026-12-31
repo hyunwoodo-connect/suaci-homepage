@@ -1,5 +1,7 @@
 import { say } from "@/lib/game-words";
 import type { Words } from "@/lib/game-words";
+import { shuffled } from "@/lib/game-kit/random";
+import type { Rng } from "@/lib/game-kit/random";
 
 // 판의 차례(판정): 골 하나마다 휴지통의 자리가 바뀌고, 두 골마다 새 보고서가 반려되어 바람이 바뀌고 변주가 하나씩 는다.
 // 바람은 한 보고서 동안 그대로다 — 첫 장으로 읽은 바람을 다음 장에 써먹을 수 있게
@@ -26,15 +28,15 @@ const still = { sway: 0, period: 1, hasCat: false } as const;
 export const SPOTS: readonly Spot[] = [
   { stage: 0, x: 0, z: -3.5, wind: 0, ...still },
   { stage: 0, x: -0.4, z: -4.1, wind: 0, ...still },
-  { stage: 1, x: 0.4, z: -4.0, wind: 0.5, ...still },
-  { stage: 1, x: -0.3, z: -4.6, wind: 0.5, ...still },
-  { stage: 2, x: -0.5, z: -4.7, wind: -0.85, ...still },
-  { stage: 2, x: 0.4, z: -5.3, wind: -0.85, ...still },
+  { stage: 1, x: 0.4, z: -4.0, wind: 0.7, ...still },
+  { stage: 1, x: -0.3, z: -4.6, wind: 0.7, ...still },
+  { stage: 2, x: -0.5, z: -4.7, wind: -1.1, ...still },
+  { stage: 2, x: 0.4, z: -5.3, wind: -1.1, ...still },
   { stage: 3, x: 0, z: -4.3, wind: 0, sway: 0.42, period: 6, hasCat: false },
   { stage: 3, x: 0, z: -4.9, wind: 0, sway: 0.48, period: 5.8, hasCat: false },
   // 가장 어려운 것은 여기: 고양이의 박자와 바람을 같이 읽는다
-  { stage: 4, x: 0.4, z: -4.6, wind: -0.65, sway: 0, period: 1, hasCat: true },
-  { stage: 4, x: -0.4, z: -5.3, wind: -0.65, sway: 0, period: 1, hasCat: true },
+  { stage: 4, x: 0.4, z: -4.6, wind: -0.85, sway: 0, period: 1, hasCat: true },
+  { stage: 4, x: -0.4, z: -5.3, wind: -0.85, sway: 0, period: 1, hasCat: true },
   // 마지막 보고서는 배운 것의 복습이고, 맨 끝 장은 가깝고 가만히 선 통이다 — 통쾌하게 끝나게
   { stage: 5, x: 0, z: -4.5, wind: 0.4, sway: 0.4, period: 6, hasCat: false },
   { stage: 5, x: 0.15, z: -3.7, wind: 0.4, ...still },
@@ -50,9 +52,27 @@ export const REPORTS: readonly Words[] = [
   { ko: "보고서_제발", en: "Report_please", ja: "報告書_頼む" },
 ];
 
+/**
+ * 이번 판의 자리들: 가운데 네 보고서(바람 둘·로봇청소기·고양이)의 차례가 섞이고, 보고서마다 좌우가 뒤집히고, 거리도 조금씩 다르다.
+ * 배우는 첫 보고서와 통쾌하게 끝나는 마지막 보고서는 제 차례에 온다
+ */
+export function drawSpots(rng: Rng): Spot[] {
+  const middle = shuffled([1, 2, 3, 4], rng),
+    order = [0, ...middle, 5];
+  return order.flatMap((from, stage) => {
+    const flip = rng() < 0.5 ? -1 : 1;
+    return SPOTS.filter((spot) => spot.stage === from).map((spot) => {
+      const farther = rng() * MORE_DEPTH,
+        aside = (rng() - 0.5) * MORE_SIDE;
+      const x = spot.sway > 0 ? 0 : spot.x * flip + aside;
+      return { ...spot, stage, x, z: spot.z - farther, wind: spot.wind * flip };
+    });
+  });
+}
+
 /** at 번째 자리. 목표를 넘으면(계속 놀기) 끝없이 지어낸다 — 같은 번호는 늘 같은 자리다 */
-export function spotAt(at: number): Spot {
-  const known = SPOTS[at];
+export function spotAt(at: number, spots: readonly Spot[] = SPOTS): Spot {
+  const known = spots[at];
   if (known) return known;
   const extra = at - SPOTS.length,
     pairs = extra / 2,
@@ -85,6 +105,10 @@ export function reportName(stage: number): string {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+/** 판마다 더 멀어지는 거리와 좌우로 흔들리는 폭(m) */
+const MORE_DEPTH = 0.45,
+  MORE_SIDE = 0.3;
 
 // 번호에서 나오는 0..1 의 값(늘 같다)
 function noise(at: number, salt: number): number {

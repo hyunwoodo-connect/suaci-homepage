@@ -70,7 +70,7 @@ export class Wagon {
   private time = 0;
   private isHidden = false;
   /** 옆 칸으로 비켜 들어가는 중이면 그 진행(0..1)과 떠난 자리·갈 자리(x) */
-  private scoot: { t: number; from: number; to: number } | null = null;
+  private scoot: { t: number; from: number; to: number; fromZ: number; toZ: number } | null = null;
 
   constructor(
     readonly kind: Kind,
@@ -165,8 +165,9 @@ export class Wagon {
   }
 
   /** 옆 칸(x)으로 굴러 들어간다 */
-  scootTo(x: number) {
-    this.scoot = { t: 0, from: this.root.position.x, to: x };
+  scootTo(x: number, s: number) {
+    const { position } = this.root;
+    this.scoot = { t: 0, from: position.x, to: x, fromZ: position.z, toZ: -s };
   }
 
   /** 한 프레임 */
@@ -193,6 +194,7 @@ export class Wagon {
         rolled = Math.max(0, rolling),
         eased = rolled * rolled * (3 - 2 * rolled);
       this.root.position.x = scoot.from + (scoot.to - scoot.from) * eased;
+      this.root.position.z = scoot.fromZ + (scoot.toZ - scoot.fromZ) * eased;
       this.root.rotation.y = (-Math.sign(scoot.to) * turned * Math.PI) / 2;
       this.shake = Math.max(this.shake, 0.25);
       if (scoot.t === 1) {

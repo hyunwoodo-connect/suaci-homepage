@@ -23,7 +23,7 @@ const HERO_SPEED = 12,
 const DAZE_SECONDS = 0.45,
   SHIELD_SECONDS = 0.55;
 /** 한 번 맞으면 튀어 나가는 동전 수 */
-const SPILL_COUNT = 8;
+const SPILL_COUNT = 12;
 /** 처음 이만큼(초) 안에 맞으면 이만큼만 잃는다 */
 const EARLY_SECONDS = 10,
   EARLY_SPILL = 3;
@@ -395,7 +395,7 @@ function takeCatch(round: Round, item: Item) {
 }
 
 function takeHit(round: Round, item: Item): boolean {
-  // 막 시작한 사람은 조금만 잃는다 — 열 개 모아 여덟 개를 잃으면 다시 할 마음이 안 난다
+  // 막 시작한 사람은 조금만 잃는다 — 열 개 모아 열 개를 잃으면 다시 할 마음이 안 난다
   const most = round.time < EARLY_SECONDS ? EARLY_SPILL : SPILL_COUNT,
     lost = Math.min(most, round.count);
   round.count -= lost;

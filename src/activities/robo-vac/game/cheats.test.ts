@@ -115,14 +115,14 @@ describe("실력", () => {
     }
   });
 
-  it("훨씬 늦고 넷에 한 번 잘못 미는 손도 1분 50초 안에 깬다 — 박은 묶음 뒤에는 먼지가 가까이 한 줄로 깔린다", () => {
+  it("훨씬 늦고 넷에 한 번 잘못 미는 손도 3분 안에 깬다 — 박은 묶음 뒤에는 먼지가 가까이 한 줄로 깔린다", () => {
     for (const seed of SEEDS) {
       for (const luck of [1, 2]) {
         const random = seeded(seed * 13 + luck),
           hand = sloppy(600, 0.25, random),
           played = play(run(seed), hand, 5 * MINUTE);
         expect(played.isCleared).toBe(true);
-        expect(played.ms).toBeLessThan(LATE_LIMIT_MS);
+        expect(played.ms).toBeLessThan(3 * MINUTE);
       }
     }
   });

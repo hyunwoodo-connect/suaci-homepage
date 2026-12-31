@@ -152,13 +152,13 @@ describe("날기", () => {
     expect(miss && "broke" in miss ? miss.broke : 0).toBeGreaterThanOrEqual(chain);
   });
 
-  it("보통 손도 한 판에 두어 번은 바람을 탄다", () => {
+  it("보통 손도 한 판에 한 번은 바람을 탄다", () => {
     const gusts = Array.from({ length: 12 }, (_, i) => {
-      const flight = startFlight(GOAL),
+      const flight = startFlight(GOAL, i + 1),
         events = flyWatched(flight, i * 7919 + 3);
       return events.filter((event) => event.type === "gust").length;
     }).sort((a, b) => a - b);
-    expect(gusts[6]).toBeGreaterThanOrEqual(2);
+    expect(gusts[6]).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -170,7 +170,7 @@ describe("부딪히기", () => {
       hit = events.find((event) => event.type === "hit");
     expect(hit).toBeDefined();
     expect(flight.hits).toBe(1);
-    expect(flight.dropped).toBe(3);
+    expect(flight.dropped).toBe(6);
     expect(flight.daze).toBeGreaterThan(0);
     expect(flight.chain).toBe(0);
     expect(flight.isCleared).toBe(false);
@@ -186,7 +186,7 @@ describe("부딪히기", () => {
     flight.count = 1;
     crash(flight);
     expect(flight.count).toBeGreaterThanOrEqual(0);
-    expect(flight.dropped).toBeLessThanOrEqual(1 + flight.count + 3);
+    expect(flight.dropped).toBeLessThanOrEqual(1 + flight.count + 6);
   });
 
   it("거듭 부딪히면 자동응답이 켜져 한동안 튕겨 낸다", () => {
@@ -228,8 +228,8 @@ describe("깨기", () => {
   it("길을 따라가는 손은 300번을 조금씩 달리 날아도 한 번도 부딪히지 않는다", () => {
     const rand = seeded(11);
     for (let run = 0; run < 300; run += 1) {
-      const flight = startFlight(GOAL),
-        // 판마다 다른 박자로 조금 늦거나 이르게 누른다
+      const flight = startFlight(GOAL, run + 1),
+        // 판마다 다른 길을, 다른 박자로 조금 늦거나 이르게 누른다
         lag = (rand() - 0.5) * 0.24,
         wobble = rand() * 6.28;
       fly(flight, 11, (it) => shouldHold(it, lag + Math.sin(it.x * 0.7 + wobble) * 0.12));
@@ -307,8 +307,8 @@ describe("걸리는 시간(사람 모형)", () => {
     expect(good.median).toBeLessThanOrEqual(fair.median * 0.75);
   });
 
-  it("서툰 사람도 110초 안에 깬다", () => {
-    expect(times(POOR, 24).p90).toBeLessThan(110);
-    expect(times(LOST, 24).p90).toBeLessThanOrEqual(110);
+  it("서툰 사람은 2분 20초, 많이 서툰 사람도 3분 반 안에 깬다", () => {
+    expect(times(POOR, 24).p90).toBeLessThan(140);
+    expect(times(LOST, 24).p90).toBeLessThan(210);
   });
 });

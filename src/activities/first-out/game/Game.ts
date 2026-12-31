@@ -20,7 +20,7 @@ import { openProbe } from "./probe";
 import { scrapModel } from "./props";
 import type { RoundEvent } from "./round";
 import { Round } from "./round";
-import { besideOf, BODY_SCALE, DAYS, FINALE_MS, LEAVE_MS, saysOf } from "./rules";
+import { besideOf, BODY_SCALE, DAYS, FINALE_MS, LEAVE_MS, MAKES } from "./rules";
 import { Stage } from "./stage";
 import type { CarModels } from "./wagons";
 import { buildMine, colorOf, Wagon } from "./wagons";
@@ -271,8 +271,7 @@ export class Game {
       total = this.isGoalOn ? shift.jobs.length : 0;
     this.hud.setDay(shownDay);
     this.hud.setCars(total, 0);
-    const says = saysOf(day, shift.ground);
-    this.hud.tell(says);
+    this.hud.tell(shift.says);
     this.tellUntil = performance.now() + TELL_MS;
     this.lastInputAt = performance.now();
   }
@@ -462,8 +461,9 @@ export class Game {
   private onParked(car: number) {
     const { round } = this,
       pitch = 1 + round.jobAt * CHAIN_STEP + round.dayAt * CHAIN_STEP;
+    const { bay } = round.shift.jobs[car];
     this.wagons[car]?.press(1);
-    this.wagons[car]?.scootTo(SCOOT_X);
+    this.wagons[car]?.scootTo(SCOOT_X, bay);
     const total = this.isGoalOn ? round.shift.jobs.length : 0,
       done = car + 1;
     this.hud.setCars(total, done);
@@ -496,6 +496,10 @@ export class Game {
     this.wagons[round.jobAt]?.press(1);
     this.hero?.punch("reel", tied);
     this.lane.cheer(0.7);
+    const { kind, half } = round.job;
+    const long = MAKES[kind].long + half * 2,
+      eased = round.ease * 2;
+    this.lane.widen(round.jobAt, long, eased);
     this.sounds.play("thunk", 0.6);
     this.sounds.play("flop");
     if (isAhead) this.sounds.play("uhoh", 1.25);
@@ -535,8 +539,7 @@ export class Game {
       const seconds = round.elapsed(now) / 1000;
       this.hud.frame.setClock(seconds);
     }
-    const hint = DAYS[round.dayAt].hint,
-      flag = round.flag;
+    const { hint, flag } = round;
     // 처음 보는 사람에게: 밀 차와 세울 칸을 바닥의 점선과 깃발로 잇는다
     if (flag === null && this.isShowingDrag) lane.setFlag(round.car.s, round.job.bay, 1);
     else if (flag === null) lane.setFlag(null);

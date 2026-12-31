@@ -9,10 +9,11 @@ import { V78_MAP } from "./v78";
 const LAND: MapLand = { dist: 225.8, bear: 225, reach: 90 };
 
 /**
- * 먹으면 성공인 수: 뜬 것 가운데 어느 것이든 여섯 개 — 출발한 마을 하나에서 채워진다(한 판 60~90초).
- * 다 찾아 먹는 것은 힘들다. 높은 로켓 길 같은 어려운 자리는 건너뛰어도 된다
+ * 먹으면 성공인 수: 뜬 것 가운데 어느 것이든 여덟 개. 한 판에는 마을마다 다섯만 뜨니(PER_TOWN) 한 마을로는 모자라
+ * 다른 마을로 건너가야 한다. 어느 자리에 뜨는지는 판마다 다르다
  */
-const WATER_BALLOON_GOAL = 6;
+const WATER_BALLOON_GOAL = 8,
+  PER_TOWN = 5;
 
 /** 그냥 떠다니다 지나가며 먹는 낮은 물풍선의 높이(m) — 머리 바로 위. 땅에서도, 내려오는 길에도 닿는다 */
 const LOW = 4;
@@ -34,8 +35,7 @@ const THERMAL_WIDE = 5.5;
  * 물풍선: 숨기지 않는다. 두 가지 자리에 둔다.
  * ① 놀이기구가 데려다주는 자리 — 놀이기구를 타면 그 궤적이 풍선을 지난다(자리와 높이는 하나씩 타 보고 잰 궤적 위).
  * ② 낮은 자리(LOW) — 마을마다 출발 자리 바로 앞에 하나(앞으로 끌기만 해도 첫 물풍선이 터진다),
- *    그리고 놀이기구 사이 빈 풀밭에 넷~다섯. 낮은 것끼리 55m 넘게 떨어뜨려 한 마을을 한 바퀴 돌면 여섯이 된다
- *    (가장 짧은 길을 최고 빠르기로만 쳐도 25초가 넘는다 — isle.test 가 지킨다. 자리를 다 아는 봇이 39~46초). 놀이기구·큰 조형물 자리와는 12m 넘게 띄웠다.
+ *    그리고 놀이기구 사이 빈 풀밭에 넷~다섯. 낮은 것끼리 55m 넘게 떨어뜨렸다. 놀이기구·큰 조형물 자리와는 12m 넘게 띄웠다.
  * 마을 사이 길목의 것은 다른 마을로 건너가는 사람의 몫이다
  */
 const WATER_BALLOONS: readonly WaterBalloonSpot[] = [
@@ -95,5 +95,6 @@ export const ISLE_MAP: GameMap = {
   name: "isle",
   waterBalloons: WATER_BALLOONS,
   waterBalloonGoal: WATER_BALLOON_GOAL,
+  waterBalloonsPerTown: PER_TOWN,
   startAway: START_AWAY,
 };

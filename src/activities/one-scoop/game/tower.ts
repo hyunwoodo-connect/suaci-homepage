@@ -1,4 +1,4 @@
-import type { Swing } from "./swing";
+import type { Swing, SwingPlan } from "./swing";
 import { swingAt, swingX } from "./swing";
 
 // 쌓기의 판정: 스쿠퍼에서 떨어진 스쿱이 탑 꼭대기의 어디에 얹히나, 탑은 얼마나 휘었고 언제 쏟아지나.
@@ -88,6 +88,8 @@ export type TowerMode = "play" | "teeter" | "spill" | "done";
 export interface Tower {
   /** 목표의 수(끝없이 놀 때는 null) */
   goal: number | null;
+  /** 이번 판의 스쿠퍼 움직임(없으면 설계 그대로) */
+  plan: SwingPlan | undefined;
   layers: Layer[];
   drop: Drop | null;
   mode: TowerMode;
@@ -127,9 +129,10 @@ export type TowerEvent =
   | { type: "clear" };
 
 /** 빈 콘에서 시작한다 */
-export function startTower(goal: number | null): Tower {
+export function startTower(goal: number | null, plan?: SwingPlan): Tower {
   return {
     goal,
+    plan,
     layers: [],
     drop: null,
     mode: "play",
@@ -139,7 +142,7 @@ export function startTower(goal: number | null): Tower {
     combo: 0,
     spilled: 0,
     nextId: 1,
-    swing: swingAt(0, goal ?? 0),
+    swing: swingAt(0, goal ?? 0, plan),
     side: -1,
     refill: 0,
     aloft: 0,
@@ -360,7 +363,7 @@ function refillOf(combo: number): number {
 
 function nextScoop(tower: Tower, refill: number) {
   const count = tower.layers.length;
-  tower.swing = swingAt(count, tower.goal ?? 0);
+  tower.swing = swingAt(count, tower.goal ?? 0, tower.plan);
   tower.side = -tower.side;
   tower.aloft = 0;
   tower.refill = refill;

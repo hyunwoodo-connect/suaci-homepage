@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { seeded } from "@/lib/game-kit/random";
+
 import { CLOCK_OUT_GOAL } from "../goal";
-import { FLOORS, REST_GAP, basement } from "./floors";
+import { FLOORS, REST_GAP, basement, drawFloors } from "./floors";
 import type { Floor } from "./floors";
 import { reachOf } from "./gaze";
 import { startRound, stepRound } from "./round";
 
 const BASEMENTS = Array.from({ length: 24 }, (_, i) => basement(i + 1));
+const DRAWN = Array.from({ length: 30 }, (_, i) => drawFloors(seeded(i + 1))).flat();
 const DT = 1 / 60;
 
 /** 앞을 내다보고 걷는 사람: 지금 걸어도 되면 걷고, 눈이 곧 닿으면 숨는다. 걸린 시간(초), 못 깨면 null */
@@ -32,8 +35,15 @@ describe("floors", () => {
     expect(FLOORS).toHaveLength(CLOCK_OUT_GOAL.count);
   });
 
+  it("판마다 → 눈의 차례와 박자가 다르고, 배우는 5층은 같다", () => {
+    const one = drawFloors(seeded(1)),
+      other = drawFloors(seeded(2));
+    expect(one[0]).toEqual(other[0]);
+    expect(one.slice(1)).not.toEqual(other.slice(1));
+  });
+
   it("눈들이 닿는 토막 → 서로 틈을 두고 떨어져 있고, 입구와 엘리베이터에는 닿지 않는다", () => {
-    for (const floor of [...FLOORS, ...BASEMENTS]) {
+    for (const floor of [...FLOORS, ...BASEMENTS, ...DRAWN]) {
       let edge = 0;
       for (const w of floor.watchers) {
         const reach = reachOf(w);
@@ -45,7 +55,7 @@ describe("floors", () => {
   });
 
   it("앞을 보고 걷는 사람 → 모든 층을 들키지 않고 40초 안에 지난다", () => {
-    for (const floor of [...FLOORS, ...BASEMENTS]) {
+    for (const floor of [...FLOORS, ...BASEMENTS, ...DRAWN]) {
       const seconds = finishTime(floor);
       expect(seconds, floor.label).not.toBeNull();
       expect(seconds, floor.label).toBeLessThan(40);

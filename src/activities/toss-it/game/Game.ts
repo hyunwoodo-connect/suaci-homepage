@@ -41,7 +41,7 @@ import {
 } from "./round";
 import { Sparks } from "./sparks";
 import { Stage } from "./stage";
-import { reportName } from "./stages";
+import { reportName, drawSpots } from "./stages";
 
 // 게임의 진행: 받기 → 첫 손길(시계 시작) → 구기고 겨누고 던지기 → 열두 장을 넣으면 끝 화면.
 // 판정은 round, 그리기는 room·bin·fan·cat·paper·hero·stage, 글자는 hud 가 한다. 여기서는 일이 일어난 순서대로 그들을 부른다
@@ -71,7 +71,8 @@ export class Game {
   private hero: Hero | null = null;
   private cat: Cat | null = null;
   private catModel: THREE.Group | null = null;
-  private round: Round = startRound(TOSS_IT_GOAL.count);
+  private readonly firstSpots = drawSpots(Math.random);
+  private round: Round = startRound(TOSS_IT_GOAL.count, 0, this.firstSpots);
   private isGoalOn = true;
   private startedAt: number | null = null;
   /** 이번 프레임에 들어온 던지기 */
@@ -210,7 +211,8 @@ export class Game {
 
   private reset(goal: number | null, first: number) {
     this.hud.clear();
-    this.round = startRound(goal, first);
+    const spots = drawSpots(Math.random);
+    this.round = startRound(goal, first, spots);
     this.startedAt = null;
     this.pending = null;
     this.feel.rest();

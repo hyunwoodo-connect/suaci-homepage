@@ -27,8 +27,8 @@ export const WIND_TURNS = 6,
 /** 손이 앞서 돌려 둔 만큼만 더 감긴다(바퀴) — 손을 멈추면 곧 멈춘다 */
 export const WIND_SLACK = 0.4;
 /** 고양이가 발을 내밀기 시작하는 때와 줄을 치는 때(그 줄을 받은 뒤, 초) — 그 사이에 발을 누르면 쫓겨난다 */
-export const CAT_TELL_AT = 6,
-  CAT_SWAT_AT = 8.5;
+export const CAT_TELL_AT = 5,
+  CAT_SWAT_AT = 7.2;
 /** 고양이가 한 번에 치는 구슬 수 */
 export const CAT_SWATS = 2;
 /** 고양이 발이 나오는 자리(판의 오른쪽 위 — 엄지가 덜 가리는 곳)와, 눌러 쫓을 때 닿는 거리 */
@@ -36,9 +36,9 @@ export const CAT_X = 0.34,
   CAT_Y = -0.5,
   CAT_REACH = 0.22;
 /** 나아지지 않은 채 이만큼 지나면 옮길 구슬이 반짝인다: 처음 · 한 번 본 줄에서 · 헤매는 손에게 · 알려 준 대로 놓은 뒤 */
-export const HINT_FIRST = 5.5,
-  HINT_NEXT = 4,
-  HINT_LOST = 1.5,
+export const HINT_FIRST = 8,
+  HINT_NEXT = 7,
+  HINT_LOST = 3,
   HINT_AGAIN = 1.5;
 /** 구슬이 반짝인 뒤에도 그대로면 놓을 자리(고리)까지 보인다: 처음 · 알려 준 대로 놓은 뒤 · 헤매는 손에게 */
 export const SPOT_FIRST = 2.5,

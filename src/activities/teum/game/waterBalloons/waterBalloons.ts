@@ -54,12 +54,12 @@ const BALLOON_RADIUS = 2.2;
  * 몸이 물풍선 가운데에서 이 거리(m) 안을 지나면 먹는다 — 빠르게, 어느 쪽에서든, 하늘 높이에서도 오므로 넉넉하게.
  * 땅 위 거리가 아니라 세 방향 거리다
  */
-const EAT_REACH = 5;
+const EAT_REACH = 3.8;
 /**
  * 놀이기구 위에 뜬 물풍선(땅 위 RIDE_FROM m 보다 높은 것)은 이 거리(m) 안이면 먹는다 — 방석에 튕기고 기류에 떠오르는 몸은
  * 끌기를 쥔 채라 방향마다 몇 m 씩 흘러간다. 자리는 5m 로도 닿게 잡았고(maps/isle.ts), 이 값은 흔들리는 손을 위한 여유다
  */
-const RIDE_REACH = 7,
+const RIDE_REACH = 6,
   RIDE_FROM = 6;
 /** 다시 놓일 물풍선은 내가 이만큼(m) 벗어난 뒤에 나온다 — '한 번 더'를 누른 자리에서 나오자마자 먹히지 않게 */
 const REAPPEAR_CLEAR = EAT_REACH + 3;
@@ -71,6 +71,10 @@ const BOB = 0.4,
   WOBBLE_RATE = 2.6,
   TILT = 0.07,
   TILT_RATE = 0.9;
+/** 낮은 물풍선은 제자리에 있지 않고 둥글게 떠돈다: 반지름(m)·빠르기(라디안/초) · 이 높이(m)와 RIDE_FROM 사이의 것만 — 출발 자리 앞의 첫 물풍선은 제자리다 */
+const ROAM = 4.5,
+  ROAM_RATE = 0.8,
+  ROAM_FROM = 3;
 /** 터질 때: 이 시간(초) 동안 이만큼 더 부풀었다 사라진다 · 튀는 물방울 수와 빠르기(m/s) */
 const POP_SECONDS = 0.2,
   POP_SWELL = 0.5,
@@ -107,7 +111,9 @@ const size = new THREE.Vector3(),
   stand = new THREE.Quaternion(),
   tilt = new THREE.Quaternion(),
   matrix = new THREE.Matrix4(),
-  view = new THREE.Vector3();
+  view = new THREE.Vector3(),
+  east = new THREE.Vector3(),
+  north = new THREE.Vector3();
 const TILT_AXIS = new THREE.Vector3(1, 0, 0);
 const TINT = new THREE.Color(BALLOON_TINT),
   TINT_CSS = `#${TINT.getHexString()}`;
@@ -145,6 +151,33 @@ export function firstBalloonFrom(
   return best;
 }
 
+/**
+ * 이번 판에 뜨지 않을 물풍선: 출발 자리 앞의 것(ROAM_FROM 아래)이 저마다 마을 하나를 이루고, 나머지는 가장 가까운 마을에 든다.
+ * 마을마다 perTown 개(앞의 것까지)만 남긴다
+ */
+export function drawAbsent(
+  list: readonly Pick<WaterBalloon, "v" | "alt">[],
+  perTown: number,
+  random: () => number,
+): boolean[] {
+  const gates = list.filter((b) => b.alt < ROAM_FROM),
+    absent = list.map(() => false);
+  for (const gate of gates) {
+    const mine = list.flatMap((b, i) => {
+      if (b.alt < ROAM_FROM) return [];
+      const away = b.v.angleTo(gate.v),
+        isNearest = gates.every((other) => b.v.angleTo(other.v) >= away);
+      return isNearest ? [{ i, roll: random() }] : [];
+    });
+    mine.sort((a, b) => a.roll - b.roll);
+    // 앞의 것이 이미 한 자리를 쓴다
+    const kept = perTown - 1,
+      spare = mine.slice(kept);
+    for (const { i } of spare) absent[i] = true;
+  }
+  return absent;
+}
+
 /** 물풍선 놀이 */
 export class WaterBalloons implements Thing {
   readonly list: WaterBalloon[];
@@ -162,6 +195,8 @@ export class WaterBalloons implements Thing {
   private readonly columns: number[];
   /** 지금 먹을 수 없는 것(먹었거나 아직 나오지 않았다) */
   private readonly away: boolean[];
+  /** 이번 판에는 뜨지 않는 것 */
+  private absent: readonly boolean[];
   /** 지난 프레임의 몸 자리와 그때까지 순간 이동한 횟수(순간 이동한 길은 지나온 길로 치지 않는다) */
   private readonly before = new THREE.Vector3();
   private jumps = -1;
@@ -203,6 +238,7 @@ export class WaterBalloons implements Thing {
     this.reaches = this.list.map((b) => (b.alt > RIDE_FROM ? RIDE_REACH : EAT_REACH));
     this.columns = spots.map((spot) => spot.column ?? 0);
     this.away = this.list.map(() => false);
+    this.absent = this.draw();
     const bodyGeo = createBalloonGeometry(),
       bodyMat = createBalloonMaterial(wordmark);
     this.bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, total);
@@ -223,6 +259,7 @@ export class WaterBalloons implements Thing {
   /** 한 번 더: 물풍선이 모두 돌아오고 수와 시계가 0 으로, 섬은 제 색으로. 나는 그 자리에 그대로 있다 */
   playAgain() {
     this.round.restart();
+    this.absent = this.draw();
     this.finale.reset();
     this.list.forEach((b, i) => {
       b.age = -i * RETURN_STAGGER;
@@ -273,6 +310,13 @@ export class WaterBalloons implements Thing {
 
   /* ─── 내부 ─────────────────────────── */
 
+  // 이번 판에 뜨지 않을 것을 고른다: 마을마다 정해진 수만 남긴다(지도가 정하지 않으면 모두 뜬다)
+  private draw(): boolean[] {
+    const perTown = this.s.map.waterBalloonsPerTown;
+    if (perTown === undefined) return this.list.map(() => false);
+    return drawAbsent(this.list, perTown, Math.random);
+  }
+
   // 놀이를 알리는 한 줄을 한 번 띄운다.
   private greet() {
     const hud = this.s.hud;
@@ -308,7 +352,7 @@ export class WaterBalloons implements Thing {
       P = this.s.player.P;
     let bodyN = 0;
     this.list.forEach((b, i) => {
-      const isEaten = eaten[i] || !isOpen;
+      const isEaten = eaten[i] || !isOpen || this.absent[i];
       if (!isEaten) {
         // 나올 차례가 됐어도 내가 그 자리에 있으면 벗어날 때까지 기다린다
         const next = b.age + dt,
@@ -321,6 +365,7 @@ export class WaterBalloons implements Thing {
       const bobPhase = time * BOB_RATE + b.phase,
         radius = S.R + b.ground + b.alt + BOB * Math.sin(bobPhase);
       b.centre.copy(b.v).multiplyScalar(radius);
+      if (b.alt > ROAM_FROM && b.alt <= RIDE_FROM) roam(b, time);
       stand.setFromUnitVectors(UP, b.v);
       const k = bodyScale(b, isEaten);
       if (k <= 0) return;
@@ -400,7 +445,7 @@ export class WaterBalloons implements Thing {
     const eaten = this.round.eaten,
       P = this.s.player.P;
     this.list.forEach((b, i) => {
-      if (eaten[i]) return;
+      if (eaten[i] || this.absent[i]) return;
       b.pop = POP_SECONDS;
       this.away[i] = true;
       // 물방울은 보이는 거리의 것만 — 먼 것까지 튀기면 물방울 칸이 모자라 방금 먹은 것의 물방울이 지워진다
@@ -460,6 +505,16 @@ export class WaterBalloons implements Thing {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 낮은 물풍선이 제자리 둘레를 돈다
+function roam(b: WaterBalloon, time: number) {
+  const angle = time * ROAM_RATE + b.phase,
+    ahead = Math.cos(angle) * ROAM,
+    aside = Math.sin(angle) * ROAM;
+  east.crossVectors(UP, b.v).normalize();
+  north.crossVectors(b.v, east);
+  b.centre.addScaledVector(east, aside).addScaledVector(north, ahead);
+}
 
 // 몸 크기(0 없음 … 1 제 크기): 먹히면 잠깐 더 부풀었다 사라지고, 다시 놓이면 조금 넘쳤다가 제 크기로 자란다
 function bodyScale(b: WaterBalloon, isEaten: boolean): number {

@@ -3,7 +3,7 @@ import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-import { DAYS } from "./rules";
+import { DAYS, FIRST_TWIST } from "./rules";
 
 /** 손 그림이 보여 줄 손짓: 오른쪽으로 끌기 · 왼쪽으로 당기기 · 톡 누르기 */
 export type Demo = "drag" | "pull" | "tap" | null;
@@ -35,7 +35,7 @@ export class Hud {
   private reach: number | null = null;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
-    this.frame = new GameFrame(parent, DAYS[0].says, isMuted, on);
+    this.frame = new GameFrame(parent, FIRST_TWIST.says, isMuted, on);
     // 좁은 폰에서는 요일을 조금 작게 — 위쪽 두 단추 밑으로 들어가지 않는다
     const isNarrow = parent.clientWidth < NARROW,
       chipSize = isNarrow ? "20px" : "24px",

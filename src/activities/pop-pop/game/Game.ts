@@ -24,7 +24,7 @@ import { Room } from "./room";
 import type { Round, RoundEvent } from "./round";
 import { HOLD, keepGoing, lift, startRound, step, touch, TURN } from "./round";
 import type { Spot } from "./sheets";
-import { bubbleAt, COLS, ROWS, SHEET_COUNT } from "./sheets";
+import { bubbleAt, COLS, drawOrder, ROWS, SHEET_COUNT } from "./sheets";
 import { SheetView } from "./sheetView";
 import { Stage } from "./stage";
 import { popPitch } from "./tune";
@@ -50,7 +50,8 @@ const CHEER_EVERY = 15;
 /** 뽁뽁이 */
 export class Game {
   readonly stage: Stage;
-  round: Round = startRound(POP_POP_GOAL.count, 1);
+  private readonly firstOrder = drawOrder(Math.random);
+  round: Round = startRound(POP_POP_GOAL.count, 1, this.firstOrder);
   private readonly room = new Room();
   private readonly sheet = new SheetView();
   private readonly cat = new CatView();
@@ -190,7 +191,8 @@ export class Game {
   private restart() {
     const roll = Math.random() * 1e9,
       seed = Math.trunc(roll);
-    this.round = startRound(POP_POP_GOAL.count, seed);
+    const order = drawOrder(Math.random);
+    this.round = startRound(POP_POP_GOAL.count, seed, order);
     this.startedAt = null;
     this.recap = { seconds: 0, scolds: 0, flows: 0 };
     this.wonFor = null;

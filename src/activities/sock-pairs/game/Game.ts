@@ -912,6 +912,7 @@ export class Game {
   // 당기는 중의 모습: 내 몸은 끄는 만큼 젖혀지고, 양말은 저쪽 끝에서 내 두 손까지 늘어나고, 붙든 곳은 떤다
   private pull(now: number, hero: Hero) {
     const { grab } = this;
+    this.signal();
     if (!grab) return;
     const end = this.endOf(grab.place);
     hero.strain(grab.pull, grab.tension, end);
@@ -926,6 +927,19 @@ export class Game {
       [ground, farGround] = isNook ? this.nooks.shelfOf(grab.place as Nook) : [0, 0];
     this.rope.isPinched = isNook && this.nooks.isSlit(grab.place as Nook);
     this.rope.stretch(end, hero.hands, grab.tension, grab.isLoose, time, via, ground, farGround);
+  }
+
+  // 당기는 동안 붙든 자리 위에 지금 할 일을 띄운다: HOLD 면 늦추고 PULL! 이면 확 당긴다
+  private signal() {
+    const { grab } = this,
+      { hunt } = this.round;
+    if (!grab?.tug || !hunt) {
+      this.hud.showSign(null, false);
+      return;
+    }
+    const at = this.pointOf(grab.place),
+      isPull = hunt.beat.holds.length === 0 || grab.isLoose;
+    this.hud.showSign(at, isPull, grab.tug.strain);
   }
 
   // 들고 있는 것들을 제자리에: 내 왼손의 한 짝, 오른손의 꺼낸 것, 내 발의 한 짝, 고양이가 문 한 짝

@@ -7,8 +7,8 @@ export const HALF_WIDTH = 1.8,
 export const PADDLE_Y = 2.16,
   PADDLE_DEPTH = 0.2;
 /** 쿠션의 폭: 보통 때와 넓어졌을 때, 넓어져 있는 시간 */
-export const PADDLE_WIDTH = 0.96,
-  WIDE_WIDTH = 1.56,
+export const PADDLE_WIDTH = 0.84,
+  WIDE_WIDTH = 1.4,
   WIDE_SECONDS = 9;
 /** 쿠션 끝에 맞았을 때 튀는 각도(위쪽에서 벌어진 정도, 라디안) */
 export const EDGE_ANGLE = 1.02;
@@ -16,8 +16,8 @@ export const EDGE_ANGLE = 1.02;
 export const BALL_RADIUS = 0.13,
   LOST_Y = 0.14;
 /** 공의 빠르기: 처음과 가장 빠를 때, 그리고 거기에 이르기까지 안 놓치고 받아야 하는 수 */
-export const SPEED_FROM = 4.4,
-  SPEED_TO = 6.6,
+export const SPEED_FROM = 4.9,
+  SPEED_TO = 7.2,
   RALLY_FULL = 18;
 /** 공은 이보다 눕지 않는다(빠르기에 대한 위아래 몫) — 옆벽 사이만 오가는 일이 없게 */
 export const MIN_RISE = 0.36;
@@ -50,12 +50,12 @@ export const HOLD_UNTIL = 31,
 /** 공을 놓치면 뗀 것 가운데 이만큼이 다시 붙는다 */
 export const REDO = 3;
 /** 처음 이만큼은 쿠션이 넓다 — 첫 공은 놓치기 어렵다 */
-export const EASY_SECONDS = 9;
+export const EASY_SECONDS = 7;
 /** 판이 길어지면 봐준다: 이때부터 다시 붙는 장수가 하나씩 줄고, 마지막 때부터는 쿠션이 내내 넓다 */
-export const MERCY_AT: readonly number[] = [45, 60],
-  MERCY_WIDE_AT = 68;
+export const MERCY_AT: readonly number[] = [55, 75],
+  MERCY_WIDE_AT = 82;
 /** 그래도 안 끝나면 이때부터 포스트잇이 제풀에 한 장씩 떨어진다 — 서툰 사람도 한 판이 길어지지 않게 */
-export const TIRED_AT = 75,
+export const TIRED_AT = 90,
   TIRED_EVERY = 0.55;
 /** 쿠션을 이만큼(초) 안 움직였으면 놀고 있지 않은 것이다 — 손을 놓고 있으면 제풀에 떨어지지 않는다 */
 export const IDLE_AFTER = 4;

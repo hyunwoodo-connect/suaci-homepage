@@ -67,7 +67,7 @@ export class Game {
   private readonly hud: Hud;
   private hero: Hero | null = null;
   private show: Show | null = null;
-  private round: Round = startRound(SKIP_MONDAY_GOAL.count);
+  private round: Round = newRound();
   private phase: Phase = "ready";
   private isGoalOn = true;
   private startedAt: number | null = null;
@@ -170,7 +170,7 @@ export class Game {
     this.hud.setWeekends(0);
     this.hud.frame.setClock(0);
     this.hud.frame.showTip(true);
-    this.round = startRound(SKIP_MONDAY_GOAL.count);
+    this.round = newRound();
     this.show?.lay(this.round);
   }
 
@@ -459,3 +459,10 @@ export class Game {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 새 판: 판마다 다른 달력
+function newRound(): Round {
+  const roll = Math.random() * 0x7fffffff,
+    seed = 1 + Math.floor(roll);
+  return startRound(SKIP_MONDAY_GOAL.count, seed);
+}

@@ -295,7 +295,7 @@ describe("to-do round: 놓쳤을 때", () => {
   it("판이 길어지면 → 다시 붙는 장수가 준다(봐준다)", () => {
     const round = startRound(1);
     round.torn = 10;
-    round.time = 62;
+    round.time = 77;
     wallOf(round, [{ col: 0, row: 6 }]);
     shoot(round, 1.5, 1, 0, -5);
     movePaddle(round, -1.4);

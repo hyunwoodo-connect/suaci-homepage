@@ -8,7 +8,7 @@ export const WAVE_SIZE = 10;
 export const WAVES = GOAL / WAVE_SIZE;
 
 /** 묶음마다 청소기의 빠르기(칸/초) — 뒤로 갈수록 빨라지고, 마지막 묶음은 터보다 */
-export const SPEEDS: readonly number[] = [2.6, 2.7, 2.9, 3.1, 3.9];
+export const SPEEDS: readonly number[] = [2.7, 2.9, 3.1, 3.4, 4.1];
 /** 양말이 새로 떨어지는 묶음(0부터 센다)과 그때 떨어지는 수 */
 export const SOCKS_AT: Readonly<Record<number, number>> = { 1: 1, 2: 2 };
 /** 이 묶음(0부터 센다)이 떨어질 때 공이 굴러 들어온다 — 서 있던 것만 피하던 판이 움직이는 것을 피하는 판으로 바뀐다 */

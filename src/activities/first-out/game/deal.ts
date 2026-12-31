@@ -1,7 +1,7 @@
 import type { Ground, Kind, Stop } from "./rules";
-import { CAR_GAP, DAYS, FIRST_REAR, MAKES, OVER } from "./rules";
+import { CAR_GAP, DAYS, FIRST_REAR, FIRST_TWIST, MAKES, OVER, TWISTS } from "./rules";
 
-// 닷새 치 판을 짠다: 날마다 치울 차의 종류·차례와 빈 칸까지의 거리, 비 오는 날이 판마다 다르다.
+// 닷새 치 판을 짠다: 날마다 치울 차의 종류·차례와 빈 칸까지의 거리, 어느 요일에 무슨 일이 있는지가 판마다 다르다.
 // 하루에 미는 거리의 합은 판마다 같다(기록이 운이 아니라 손으로 갈린다)
 
 /** 치울 차 한 대: 종류 · 처음 선 자리(차의 가운데, m) · 빈 칸의 가운데와 너그러움(가운데에서 이만큼 안에 서면 주차) · 바퀴 턱 · 사이드가 풀려 굴러오나 */
@@ -14,10 +14,11 @@ export interface Job {
   isRunaway: boolean;
 }
 
-/** 하루 치: 차들과 그날의 바닥, 차단기의 자리(마지막 빈 칸의 끝) */
+/** 하루 치: 차들과 그날의 바닥, 건네는 한 줄, 차단기의 자리(마지막 빈 칸의 끝) */
 export interface Shift {
   jobs: Job[];
   ground: Ground;
+  says: string;
   gate: number;
 }
 
@@ -26,12 +27,10 @@ const SLOPE_NEAR = 0.8;
 
 /** 닷새 치 판 */
 export function dealWeek(random: () => number): Shift[] {
-  // 수요일과 목요일의 바닥(오르막·빗길)은 판마다 자리를 바꾼다
-  const isSwapped = random() < 0.5;
+  const twists = [FIRST_TWIST, ...shuffle(TWISTS, random)];
   return DAYS.map((day, dayAt) => {
-    const twin = dayAt === 2 ? 3 : 2,
-      ground = isSwapped && (dayAt === 2 || dayAt === 3) ? DAYS[twin].ground : day.ground,
-      kinds = pick(day.pool, day.must, day.count, random),
+    const { pool, must, count, ground, stops, runaways, says } = twists[dayAt],
+      kinds = pick(pool, must, count, random),
       shrink = ground.slope > 0 ? SLOPE_NEAR : 1,
       gaps = spread(kinds, random).map((gap) => gap * shrink),
       jobs: Job[] = [];
@@ -40,14 +39,42 @@ export function dealWeek(random: () => number): Shift[] {
       const make = MAKES[kind],
         from = rear + make.long / 2,
         bay = from + gaps[at],
-        stop = day.stops[at] ?? "none",
+        stop = stops[at] ?? "none",
         // 굴러오는 차는 뒤쪽 차례에만 둔다(첫 차는 손에 닿아 있다)
-        isRunaway = at >= kinds.length - day.runaways;
+        isRunaway = at >= kinds.length - runaways;
       jobs.push({ kind, from, bay, half: day.bay, stop, isRunaway });
       rear = bay + day.bay + OVER + make.long / 2 + CAR_GAP;
     }
-    return { jobs, ground, gate: rear - CAR_GAP };
+    return { jobs, ground, says, gate: rear - CAR_GAP };
   });
+}
+
+/**
+ * 길 건너편의 주차 칸(너비 pitch): 치운 차가 굴러 들어갈 칸(bays)을 먼저 잡고, 그 사이의 남는 길이에 다른 칸을 채운다.
+ * 그래서 어느 차도 흰 줄을 밟지 않는다. 돌려주는 것은 다른 칸들의 가운데다
+ */
+export function spareSlots(
+  bays: readonly number[],
+  from: number,
+  until: number,
+  pitch: number,
+): number[] {
+  const half = pitch / 2,
+    spare: number[] = [];
+  let start = from;
+  for (const bay of [...bays, until + half]) {
+    const room = bay - half - start,
+      pitches = room / pitch + 1e-6,
+      fits = Math.floor(pitches),
+      count = Math.max(0, fits),
+      first = bay - half - count * pitch + half;
+    for (let k = 0; k < count; k += 1) {
+      const slot = first + k * pitch;
+      spare.push(slot);
+    }
+    start = bay + half;
+  }
+  return spare;
 }
 
 /* ─── 내부 ─────────────────────────── */

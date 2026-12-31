@@ -3,7 +3,7 @@ import { flightSeconds, idealThrow, launch } from "./flick";
 import type { Ball, FlightEvent, Target } from "./flight";
 import { FLIGHT_STEP, RIM_RADIUS, rimHeight, stepBall } from "./flight";
 import type { Spot } from "./stages";
-import { spotAt } from "./stages";
+import { SPOTS, spotAt } from "./stages";
 
 // 한 판의 판정: 종이를 구긴다(fetch) → 겨눈다(aim) → 난다(fly) → 들어가면 잠깐 기뻐하고(score) 통이 옮겨 가고,
 // 두 골마다 새 보고서가 반려되어 온다(shift). 빗나가면 벌은 시간뿐 — 바로 다음 종이를 구긴다.
@@ -73,6 +73,8 @@ export interface Round {
   /** 넣어야 할 골의 수. null 이면 끝없이(계속 놀기) */
   goal: number | null;
   made: number;
+  /** 이번 판의 자리들 */
+  spots: readonly Spot[];
   /** 지금 자리의 번호와 그 자리 */
   at: number;
   spot: Spot;
@@ -102,9 +104,9 @@ export interface Round {
   carry: number;
 }
 
-/** 새 판. first: 처음 놓일 자리의 번호(계속 놀기는 목표 뒤부터) */
-export function startRound(goal: number | null, first = 0): Round {
-  const spot = spotAt(first),
+/** 새 판. first: 처음 놓일 자리의 번호(계속 놀기는 목표 뒤부터), spots: 이번 판의 자리들 */
+export function startRound(goal: number | null, first = 0, spots: readonly Spot[] = SPOTS): Round {
+  const spot = spotAt(first, spots),
     target = restingAt(spot);
   const round: Round = {
     phase: "ready",
@@ -112,6 +114,7 @@ export function startRound(goal: number | null, first = 0): Round {
     goal,
     made: 0,
     at: first,
+    spots,
     spot,
     spotTime: SLIDE_SECONDS,
     catTime: 0,
@@ -288,7 +291,7 @@ function miss(round: Round, ball: Ball, events: RoundEvent[]) {
 // 통이 다음 자리로 간다. 보고서가 바뀌면 변주가 들어올 틈을 준다
 function moveOn(round: Round, events: RoundEvent[]) {
   const after = round.at + 1,
-    next = spotAt(after),
+    next = spotAt(after, round.spots),
     isNewReport = next.stage !== round.spot.stage;
   round.from = { ...round.target };
   round.at += 1;

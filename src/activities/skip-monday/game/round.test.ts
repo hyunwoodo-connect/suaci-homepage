@@ -214,19 +214,21 @@ describe("30초 하한", () => {
   ];
   for (const { name, offs } of tricks)
     it(`${name} → 그래도 31초가 넘는다`, () => {
-      const round = startRound();
-      for (let i = 0; round.mode !== "done"; i += 1) {
-        const onWeekend = round.days[round.at].weekday === WEEKEND;
-        const next = round.days[round.at + (onWeekend ? 2 : 1)];
-        const isWeekendNext = next.weekday === WEEKEND;
-        // 당겨 주는 몫까지 다 쓴 앞 끝(야근 칸은 가장 작을 때로 친다)
-        const half = next.half * (next.kind === "overtime" ? 0.76 : 1);
-        const edge = -0.8 * (half + 0.15);
-        const off = isWeekendNext || offs[i % 3] === -1 ? edge : offs[i % 3];
-        leap(round, off, onWeekend);
-        expect(i).toBeLessThan(60);
+      for (let seed = 0; seed < 12; seed += 1) {
+        const round = startRound(undefined, seed);
+        for (let i = 0; round.mode !== "done"; i += 1) {
+          const onWeekend = round.days[round.at].weekday === WEEKEND;
+          const next = round.days[round.at + (onWeekend ? 2 : 1)];
+          const isWeekendNext = next.weekday === WEEKEND;
+          // 당겨 주는 몫까지 다 쓴 앞 끝(야근 칸은 가장 작을 때로 친다)
+          const half = next.half * (next.kind === "overtime" ? 0.76 : 1);
+          const edge = -0.8 * (half + 0.15);
+          const off = isWeekendNext || offs[i % 3] === -1 ? edge : offs[i % 3];
+          leap(round, off, onWeekend);
+          expect(i).toBeLessThan(60);
+        }
+        expect(round.time).toBeGreaterThan(31);
       }
-      expect(round.time).toBeGreaterThan(31);
     });
 
   it("실수 없는 손이 칸마다 0.3초만 고른다 → 그래도 45초가 넘는다", () => {

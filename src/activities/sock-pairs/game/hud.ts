@@ -3,7 +3,7 @@ import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-import { TIP } from "./copy";
+import { PULL_SIGN, TIP, WAIT_SIGN } from "./copy";
 
 // 화면에 얹는 글자와 표시(두 색만): 넣은 켤레의 수(양말 그림 옆), 내 머리 위의 한마디, 고양이 머리 위의 '헛짚음 몇 번째', 처음에 끌어 보라는 손
 
@@ -37,6 +37,10 @@ export class Hud {
   private readonly finger: HTMLElement;
   /** 지금 찾는 무늬(작게) — 두 손이 양말을 당기느라 든 한 짝이 안 보일 때도 여기 있다 */
   private readonly wanted: HTMLCanvasElement;
+  /** 당기는 동안 늘 떠 있는 신호: HOLD(안에 무리가 차오른다) · PULL! */
+  private readonly sign: HTMLElement;
+  private readonly signWord: HTMLElement;
+  private readonly strain: HTMLElement;
   private wordLeft = 0;
 
   constructor(parent: HTMLElement, isMuted: boolean, on: FrameHandlers) {
@@ -84,6 +88,31 @@ export class Hud {
       transition: "opacity .18s",
       willChange: "transform",
     });
+    this.sign = add(root, "div", {
+      position: "absolute",
+      left: "0",
+      top: "0",
+      display: "none",
+      minWidth: "104px",
+      padding: "8px 16px",
+      boxSizing: "border-box",
+      borderRadius: "999px",
+      border: `3px solid ${INK}`,
+      overflow: "hidden",
+      textAlign: "center",
+      fontSize: "20px",
+      fontWeight: "900",
+      whiteSpace: "nowrap",
+      willChange: "transform",
+    });
+    this.strain = add(this.sign, "div", {
+      position: "absolute",
+      inset: "0",
+      background: LIME,
+      opacity: "0.45",
+      transformOrigin: "left",
+    });
+    this.signWord = add(this.sign, "span", { position: "relative" });
     this.marks = add(root, "div", {
       position: "absolute",
       left: "0",
@@ -151,6 +180,28 @@ export class Hud {
     this.marks.style.transform = `translate(${x}px, ${y}px)`;
   }
 
+  /** 당기는 신호를 at 위에 띄운다(null 이면 감춘다). strain: 버티는데 끌어서 쌓인 무리(0..1, 1 이면 놓친다) */
+  showSign(at: Point | null, isPull: boolean, strain = 0) {
+    this.sign.style.display = at ? "block" : "none";
+    if (!at) return;
+    this.signWord.textContent = isPull ? PULL_SIGN : WAIT_SIGN;
+    this.sign.style.background = isPull ? LIME : INK;
+    this.sign.style.color = isPull ? INK : LIME;
+    const filled = isPull ? 0 : strain;
+    this.strain.style.transform = `scaleX(${filled})`;
+    const beat = performance.now() / 70,
+      pulse = REDUCED_MOTION ? 0 : Math.sin(beat) * 0.07,
+      size = isPull ? 1.2 + pulse : 1,
+      width = this.sign.offsetWidth,
+      room = this.frame.root.clientWidth - width - 16,
+      wanted = at.x - width / 2,
+      fitted = Math.min(room, wanted),
+      x = Math.max(16, fitted),
+      above = at.y - 74,
+      y = Math.max(112, above);
+    this.sign.style.transform = `translate(${x}px, ${y}px) scale(${size})`;
+  }
+
   /** 눌러 보라는 손을 그 자리에 둔다(null 이면 감춘다). press: 누르는 정도(0..1) */
   showFinger(at: Point | null, press = 0) {
     this.finger.style.display = at ? "block" : "none";
@@ -175,6 +226,7 @@ export class Hud {
     this.word.style.opacity = "0";
     this.showMarks(null, 0, 0, false);
     this.showFinger(null);
+    this.showSign(null, false);
   }
 
   dispose() {

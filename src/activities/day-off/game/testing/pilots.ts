@@ -37,8 +37,8 @@ export function shouldHold(flight: Flight, error = 0): boolean {
 }
 
 /** 빈틈없는 손으로 깰 때까지(또는 limit 초까지) 난다 */
-export function flyPerfect(goal: number | null, limit: number): Flight {
-  const flight = startFlight(goal);
+export function flyPerfect(goal: number | null, limit: number, course = 1): Flight {
+  const flight = startFlight(goal, course);
   while (flight.time < limit && !flight.isCleared) {
     flight.isHolding = shouldHold(flight);
     stepFlight(flight, DT);
@@ -63,7 +63,7 @@ export function flyGreedy(goal: number | null, limit: number): Flight {
 
 /** 사람 모형으로 깰 때까지(또는 limit 초까지) 난다 */
 export function flyHuman(skill: Skill, seed: number, goal: number, limit = 300): Flight {
-  const flight = startFlight(goal),
+  const flight = startFlight(goal, seed),
     rand = seeded(seed);
   let decideIn = 0,
     lapse = 0,

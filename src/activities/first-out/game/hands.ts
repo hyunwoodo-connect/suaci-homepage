@@ -1,6 +1,6 @@
 import { lightOf, reachOf, speedFor } from "./push";
 import type { Round } from "./round";
-import { CATCH_ARM, CHOCK_SPEED, DAYS, PULL_MOST, PUSH_MOST, RUNAWAY_SPEED } from "./rules";
+import { CATCH_ARM, CHOCK_SPEED, PULL_MOST, PUSH_MOST, RUNAWAY_SPEED } from "./rules";
 
 // 대신 하는 손의 머리 — 판을 읽고 "지금 무엇을 할까"를 정한다(테스트의 손 모형과 개발용 읽기 창이 같이 쓴다).
 // 손은 이 답에 저마다의 서툶(늦음·들쭉날쭉한 세기)을 얹는다
@@ -42,7 +42,7 @@ export function advise(round: Round, now: number, eye: Eye = "know", zeal = 1): 
     return round.rear - round.heroAt <= lead ? { do: "drag", speed: full } : LIFT;
   }
   const off = car.s - job.bay,
-    isOver = off > job.half - 0.15;
+    isOver = off > round.half - 0.08;
   if (ground.slope > 0 && mode === "roll") {
     const isSlow = Math.abs(car.v) <= CHOCK_SPEED * 0.8;
     if (isSlow && round.isOverBay) return { do: "tap" };
@@ -74,9 +74,9 @@ export function advise(round: Round, now: number, eye: Eye = "know", zeal = 1): 
 // 화면만 보는 손: 표시가 칸의 앞쪽 끝을 넘으면 놓는다. 표시가 없으면 천천히 밀다가 칸 앞에서 놓는다
 function watch(round: Round, full: number, left: number): Advice {
   const { flag, job, make, ground } = round,
-    hasHint = DAYS[round.dayAt].hint > 0;
+    hasHint = round.hint > 0;
   if (hasHint) {
-    const isThere = flag !== null && flag >= job.bay - job.half * 0.5;
+    const isThere = flag !== null && flag >= job.bay - round.half * 0.5;
     // 칸이 가까우면 살살 민다(코앞에서 힘껏 밀어 넘치지 않는다)
     const toMiddle = left + AIM_FLING,
       exact = speedFor(toMiddle, ground),

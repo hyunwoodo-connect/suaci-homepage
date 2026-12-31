@@ -26,7 +26,7 @@ const EAGER = 0.8;
 export const BOWLS = 3;
 const LAST = BOWLS - 1;
 /** 그릇마다: 띠의 폭(1 = 그대로), 불이 일렁이는 폭 */
-const NARROW = [1, 0.8, 0.64] as const,
+const NARROW = [0.9, 0.72, 0.58] as const,
   FLICKER = [0, 0.035, 0.06] as const;
 /** 열이 오르고 내리는 빠르기(1/초): 누르면 1.05 로, 떼면 0 으로 다가간다 */
 const HEAT_UP = 1.15,

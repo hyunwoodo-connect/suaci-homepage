@@ -65,7 +65,7 @@ const MISS_COST = 0.14;
 const SCRAPE_COST = 0.5,
   SCRAPE_DRAG = 0.86;
 /** 부딪히면 흘리는 도장의 수 */
-const DROP = 3;
+const DROP = 6;
 /** 부딪힌 뒤 비틀대는 시간·그 빠르기의 비율·다시 부딪히지 않는 시간(초) */
 const DAZE_SECONDS = 0.9,
   DAZE_DRAG = 0.6,
@@ -81,9 +81,9 @@ const LAY_AHEAD = 70,
   KEEP_BEHIND = 30;
 
 /** 새 판: 출발선에 떠 있다 */
-export function startFlight(goal: number | null): Flight {
+export function startFlight(goal: number | null, seed = 1): Flight {
   return {
-    course: createCourse(),
+    course: createCourse(seed),
     goal,
     x: 0,
     y: MID,

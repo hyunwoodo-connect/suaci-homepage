@@ -89,18 +89,18 @@ describe("round", () => {
     expect(round.count).toBe(27);
   });
 
-  it("고지서를 맞으면 동전 여덟 개가 튀어 나가고, 그 동전은 다시 떨어진다", () => {
+  it("고지서를 맞으면 동전 열두 개가 튀어 나가고, 그 동전은 다시 떨어진다", () => {
     const round = roundWith("bill", 0, 30);
     late(round);
     const seen = run(round, 0.3);
     const hit = seen.find((event) => event.type === "hit");
-    expect(hit).toMatchObject({ kind: "bill", lost: 8 });
-    expect(round.count).toBe(22);
+    expect(hit).toMatchObject({ kind: "bill", lost: 12 });
+    expect(round.count).toBe(18);
     expect(round.hits).toBe(1);
-    expect(round.items.filter((item) => item.isSpill)).toHaveLength(8);
+    expect(round.items.filter((item) => item.isSpill)).toHaveLength(12);
   });
 
-  it("가진 것이 여덟 개보다 적으면 가진 만큼만 잃는다", () => {
+  it("가진 것이 열두 개보다 적으면 가진 만큼만 잃는다", () => {
     const round = roundWith("bill", 0, 3);
     const seen = run(round, 0.3);
     expect(seen.find((event) => event.type === "hit")).toMatchObject({ lost: 3 });
@@ -111,7 +111,7 @@ describe("round", () => {
     const round = roundWith("bill", 0, 30);
     late(round);
     for (let t = 0; t < 4; t += FRAME) stepRound(round, perfect(round), FRAME);
-    expect(round.count).toBeGreaterThan(25);
+    expect(round.count).toBeGreaterThan(21);
   });
 
   it("빈 저금통으로 맞으면 잃는 것이 없다(0 아래로 내려가지 않는다)", () => {
@@ -347,9 +347,9 @@ describe("한 판의 길이", { timeout: 60_000 }, () => {
     expect(Math.min(...times)).toBeGreaterThan(90);
   });
 
-  it("아주 서툰 손도 2분 안에는 깬다", () => {
+  it("아주 서툰 손도 2분 반 안에는 깬다", () => {
     const times = timesOf((seed) => human(seed, 0));
-    expect(Math.max(...times)).toBeLessThan(120);
+    expect(Math.max(...times)).toBeLessThan(150);
     expect(Math.min(...times)).toBeGreaterThan(40);
   });
 });

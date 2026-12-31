@@ -24,37 +24,37 @@ export interface Stage {
   hasCat: boolean;
 }
 
-/** 여덟 별자리의 굴곡: 배우는 둘 → 느린 고래 → 비행기 → 고래와 풍선 → 흐르는 별 사이로 비행기와 구름 → 고래와 고양이의 장난 → 별똥별 두 줄 */
+/** 여덟 별자리의 굴곡: 배우는 하나 → 느린 고래 → 느린 고래 → 비행기 → 고래와 풍선 → 흐르는 별 사이로 비행기와 구름 → 고래와 고양이의 장난 → 별똥별 두 줄 */
 export const STAGES: readonly Stage[] = [
   { isFree: true, passers: [], beat: 0, drift: 0, hasCat: false },
-  { isFree: true, passers: [], beat: 0, drift: 0, hasCat: false },
   { isFree: false, passers: ["whale"], beat: 4500, drift: 0, hasCat: false },
-  { isFree: false, passers: ["plane"], beat: 4200, drift: 0, hasCat: false },
+  { isFree: false, passers: ["balloon"], beat: 3900, drift: 0, hasCat: false },
+  { isFree: false, passers: ["plane"], beat: 3600, drift: 0.015, hasCat: false },
   {
     isFree: false,
     passers: ["whale", "balloon"],
-    beat: 4600,
+    beat: 3900,
     drift: 0,
     hasCat: false,
   },
   {
     isFree: false,
     passers: ["plane", "cloud"],
-    beat: 4400,
+    beat: 3700,
     drift: 0.02,
     hasCat: false,
   },
   {
     isFree: false,
     passers: ["whale"],
-    beat: 4200,
+    beat: 3500,
     drift: 0,
     hasCat: true,
   },
   {
     isFree: false,
     passers: ["meteor", "meteor"],
-    beat: 4000,
+    beat: 3300,
     drift: 0,
     hasCat: false,
   },

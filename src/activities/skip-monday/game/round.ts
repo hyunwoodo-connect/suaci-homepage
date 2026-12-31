@@ -37,6 +37,8 @@ export type RoundEvent =
 
 /** 한 판의 지금 */
 export interface Round {
+  /** 판의 씨앗 */
+  seed: number;
   readonly days: Day[];
   /** 서 있는(뛰는 중이면 떠나온) 칸의 차례 */
   at: number;
@@ -61,10 +63,11 @@ export interface Round {
   goal: number;
 }
 
-/** 첫 월요일에 선다 */
-export function startRound(goal: number = PLANNED_WEEKS): Round {
+/** 첫 월요일에 선다. seed: 판의 씨앗(0 이면 설계 그대로) */
+export function startRound(goal: number = PLANNED_WEEKS, seed = 0): Round {
   const round: Round = {
-    days: buildWeek(0, null),
+    seed,
+    days: buildWeek(0, null, seed),
     at: 0,
     pos: { x: 0, z: 0 },
     mode: "stand",
@@ -158,7 +161,7 @@ function layAhead(round: Round) {
   while (days.length - round.at <= DAYS_AHEAD) {
     const last = days[days.length - 1];
     const nextWeek = last.week + 1,
-      next = buildWeek(nextWeek, last);
+      next = buildWeek(nextWeek, last, round.seed);
     days.push(...next);
   }
 }
