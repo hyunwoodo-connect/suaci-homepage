@@ -30,6 +30,7 @@ const GAME_TITLES: Readonly<Record<string, Readonly<Record<Exclude<Locale, "ko">
   karaoke: { en: "Friday Karaoke", ja: "金曜カラオケ" },
   "sock-pairs": { en: "Where's My Sock?", ja: "片方のくつ下どこ？" },
   "cart-run": { en: "Cart Run", ja: "カートでひとまわり" },
+  snowball: { en: "Snow Day", ja: "雪が降ったから" },
 };
 
 /** 그 언어의 게임 이름. 옮긴 이름이 없으면 기록의 이름 그대로 */

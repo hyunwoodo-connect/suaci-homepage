@@ -343,6 +343,17 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "snowball01",
+    slug: "snowball",
+    activityId: "snowball",
+    card: { title: "눈 온 김에", summary: "눈덩이를 굴려 눈사람 셋을 세워요.", order: 33 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "끌면 그쪽으로 굴러요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {
