@@ -1,18 +1,25 @@
 import { TRAINS } from "../goal";
 
-// 저 내려요: 위에서 본 열차 한 칸. 동그란 승객들 사이를 몸으로 밀고 나가, 열린 문으로 내린다.
+// 저 내려요: 위에서 본 열차 한 칸. 동그란 승객들 사이를 몸으로 비집고 나가, 문이 닫히기 전에 내린다.
+// 부딪히지 않고 빠져나갈수록 빨라지고(slip), 정면으로 밀면 느려진다. 자는 큰 사람에게 박으면 튕겨 나온다.
 // x 는 좌우, z 는 앞뒤(문은 z 가 작은 쪽 벽, 가끔은 반대쪽 벽). 그림은 모른다
 
 /** 칸의 크기(m, 가운데에서 벽까지) · 문이 열린 폭의 절반 */
-export const ROOM = { x: 1.75, z: 4 } as const;
+export const ROOM = { x: 1.75, z: 3.5 } as const;
 export const DOOR_HALF = 0.52;
 /** 나의 크기(m)와 빠르기(m/s) */
 export const ME = 0.27;
-const RUN = 2.5,
-  GRIP = 9;
+const RUN = 1.5,
+  GRIP = 10;
+/** 막힘없이 갈 때 빨라지는 만큼(배) · 다 오르는 데 걸리는 시간(초) */
+const DASH = 1.2,
+  WARM = 0.9;
+/** 정면으로 부딪힌 정도가 이만큼이면 박은 것이다 · 튕겨서 비틀거리는 시간(초) */
+const HEAD_ON = 0.42;
+export const DAZE = 0.75;
 /** 문이 닫히는 데 걸리는 시간 · 다시 열릴 때까지(초) */
 export const CLOSING = 1.3;
-const SHUT = 1.4;
+const SHUT = 2.2;
 /** 문 자리 셋 */
 const SPOTS = [-1.05, 0, 1.05] as const;
 
@@ -36,6 +43,10 @@ export interface Rider {
   homeZ: number;
   /** 방금 밀린 정도(0~1) */
   shoved: number;
+  /** 자는 사람이 박힌 횟수 — 두 번이면 깨서 비켜 준다 */
+  bonks: number;
+  /** 먼저 내렸다 */
+  isOut: boolean;
 }
 
 /** 열차 하나: 승객 수, 흔들림의 세기, 문이 열려 있는 시간, 문이 도중에 반대쪽으로 바뀌나 */
@@ -46,20 +57,29 @@ interface TrainPlan {
   sway: number;
   open: number;
   isSwapped: boolean;
+  /** 모두가 함께 내린다 */
+  isRush: boolean;
 }
 const PLANS: readonly TrainPlan[] = [
-  { plain: 8, pack: 0, sleeper: 0, sway: 0, open: 14, isSwapped: false },
-  { plain: 14, pack: 4, sleeper: 2, sway: 0, open: 12, isSwapped: false },
-  { plain: 16, pack: 5, sleeper: 3, sway: 3.4, open: 12, isSwapped: false },
-  { plain: 16, pack: 5, sleeper: 3, sway: 0, open: 11, isSwapped: true },
-  { plain: 18, pack: 6, sleeper: 4, sway: 0, open: 12, isSwapped: false },
-  { plain: 18, pack: 7, sleeper: 4, sway: 3.4, open: 11, isSwapped: true },
-  { plain: 20, pack: 7, sleeper: 4, sway: 3.8, open: 11, isSwapped: false },
+  { plain: 7, pack: 0, sleeper: 0, sway: 0, open: 12, isSwapped: false, isRush: false },
+  { plain: 11, pack: 3, sleeper: 2, sway: 0, open: 5, isSwapped: false, isRush: false },
+  { plain: 13, pack: 5, sleeper: 3, sway: 3.4, open: 5, isSwapped: false, isRush: false },
+  { plain: 13, pack: 4, sleeper: 3, sway: 0, open: 5, isSwapped: true, isRush: false },
+  { plain: 15, pack: 5, sleeper: 4, sway: 0, open: 4.5, isSwapped: false, isRush: false },
+  { plain: 15, pack: 5, sleeper: 4, sway: 3.4, open: 4.5, isSwapped: true, isRush: false },
+  { plain: 18, pack: 5, sleeper: 2, sway: 0, open: 6, isSwapped: false, isRush: true },
 ];
+/** 우르르 내리는 빠르기(m/s) · 시작하는 때(초) */
+const RUSH = 1.15,
+  RUSH_AT = 0.7;
 
 export type Door = "open" | "closing" | "shut";
 export type Happening =
   | { type: "bump"; rider: number; force: number }
+  /** 큰 사람에게 정면으로 박았다 */
+  | { type: "bonk"; rider: number }
+  /** 막힘없이 가서 가장 빨라졌다 */
+  | { type: "dash" }
   | { type: "closing" }
   | { type: "miss" }
   | { type: "opened" }
@@ -81,11 +101,17 @@ export class Commute {
   side: -1 | 1 = -1;
   /** 문의 상태가 바뀔 때까지(초) */
   left = 0;
+  /** 이번에 문이 열려 있는 전체 시간(초) */
+  wait = 1;
   time = 0;
   /** 열차가 지금 미는 힘(m/s²) */
   sway = 0;
   /** 내가 눌린 정도(0~1) */
   squeeze = 0;
+  /** 막힘없이 빠져나간 정도(0~1) — 빨라진다 */
+  slip = 0;
+  /** 박아서 비틀거리는 시간(초) */
+  daze = 0;
   misses = 0;
   combo = 0;
   bestCombo = 0;
@@ -93,6 +119,7 @@ export class Commute {
   private missedHere = false;
   private swapAt = Infinity;
   private touched = new Set<number>();
+  private hasDashed = false;
 
   constructor(private readonly rand: () => number) {
     this.board();
@@ -119,11 +146,19 @@ export class Commute {
     for (let i = 0; i < 4; i += 1) this.separate();
     for (const i of this.touched)
       if (!before.has(i)) {
-        const force = Math.hypot(this.vx, this.vz) / RUN;
-        out.push({ type: "bump", rider: i, force });
+        this.meet(i, out);
       }
+    if (this.slip >= 1 && !this.hasDashed) {
+      this.hasDashed = true;
+      out.push({ type: "dash" });
+    }
     if (this.isThrough()) this.getOff(out);
     return out;
+  }
+
+  /** 모두가 문으로 쏟아지는 중 */
+  get isRushing(): boolean {
+    return this.plan.isRush && this.time > RUSH_AT && this.door !== "shut";
   }
 
   /** 문 앞까지 남은 거리(m) */
@@ -141,7 +176,8 @@ export class Commute {
     this.doorX = this.pickDoor(this.doorX);
     this.door = "open";
     this.left = plan.open;
-    this.swapAt = plan.isSwapped ? 2.4 : Infinity;
+    this.wait = plan.open;
+    this.swapAt = plan.isSwapped ? 1.5 : Infinity;
     this.missedHere = false;
     this.time = 0;
     this.x = -this.doorX * 0.7;
@@ -149,6 +185,9 @@ export class Commute {
     this.vx = 0;
     this.vz = 0;
     this.squeeze = 0;
+    this.slip = 0;
+    this.daze = 0;
+    this.hasDashed = false;
     this.riders = [];
     this.touched.clear();
     const kinds: RiderKind[] = [];
@@ -185,6 +224,8 @@ export class Commute {
       homeX: x,
       homeZ: z,
       shoved: 0,
+      bonks: 0,
+      isOut: false,
     });
   }
 
@@ -203,6 +244,7 @@ export class Commute {
       this.doorX = isLeft ? SPOTS[2] : SPOTS[0];
       this.door = "open";
       this.left = this.plan.open;
+      this.wait = this.left;
       out.push({ type: "swap" });
       return;
     }
@@ -221,26 +263,63 @@ export class Commute {
       out.push({ type: "miss" });
     } else {
       this.door = "open";
-      this.left = this.plan.open * 0.6;
+      this.left = Math.max(4.5, this.plan.open * 0.6);
+      this.wait = this.left;
       out.push({ type: "opened" });
     }
   }
 
   private walk(dt: number, pullX: number, pullZ: number) {
-    const fade = -GRIP * dt,
+    this.daze = Math.max(0, this.daze - dt);
+    const fade = -(this.daze > 0 ? 3 : GRIP) * dt,
       rate = 1 - Math.exp(fade),
-      // 눌리면 느려진다
-      pace = RUN * (1 - this.squeeze * 0.6);
-    this.vx += (pullX * pace - this.vx) * rate + this.sway * dt * 0.8;
-    this.vz += (pullZ * pace - this.vz) * rate;
+      isStunned = this.daze > 0,
+      pull = isStunned ? 0 : Math.hypot(pullX, pullZ),
+      // 눌리면 느려지고, 막힘없이 가면 빨라진다
+      pace = RUN * (1 + this.slip * DASH) * (1 - this.squeeze * (this.isRushing ? 0.45 : 0.88));
+    const isFree = pull > 0.6 && this.squeeze < 0.12;
+    if (isFree) this.slip += dt / WARM;
+    else this.slip -= dt / (WARM * 1.5);
+    this.slip = Math.min(1, Math.max(0, this.slip));
+    if (this.slip < 0.5) this.hasDashed = false;
+    const goX = isStunned ? 0 : pullX * pace,
+      goZ = isStunned ? 0 : pullZ * pace;
+    this.vx += (goX - this.vx) * rate + this.sway * dt * 0.8;
+    this.vz += (goZ - this.vz) * rate;
     this.x += this.vx * dt;
     this.z += this.vz * dt;
+  }
+
+  // 막 닿은 사람: 스치면 괜찮고, 정면이면 느려진다. 자는 큰 사람에게 박으면 튕긴다
+  private meet(i: number, out: Happening[]) {
+    const rider = this.riders[i],
+      dx = rider.x - this.x,
+      dz = rider.z - this.z,
+      gap = Math.max(0.001, Math.hypot(dx, dz)),
+      force = Math.max(0, (this.vx * dx + this.vz * dz) / gap / RUN);
+    out.push({ type: "bump", rider: i, force });
+    this.slip = Math.max(0, this.slip - force * 1.1);
+    const isAsleep = rider.kind === "sleeper" && rider.bonks < 2;
+    if (!isAsleep || force < HEAD_ON || this.daze > 0) return;
+    rider.bonks += 1;
+    if (rider.bonks === 2) rider.weight = 1.4;
+    this.daze = DAZE;
+    this.slip = 0;
+    this.vx = (-dx / gap) * 2.6;
+    this.vz = (-dz / gap) * 2.6;
+    out.push({ type: "bonk", rider: i });
   }
 
   private crowd(dt: number) {
     const fade = -5 * dt,
       calm = Math.exp(fade);
+    const { isRushing } = this;
     for (const rider of this.riders) {
+      if (rider.isOut) {
+        rider.z += this.side * RUSH * 1.3 * dt;
+        continue;
+      }
+      if (isRushing && rider.kind !== "sleeper") this.flow(rider, dt);
       // 밀려난 사람은 천천히 제자리로 돌아온다
       const back = rider.kind === "sleeper" ? 1.2 : 3;
       rider.vx += ((rider.homeX - rider.x) * back + this.sway * 1.3) * dt;
@@ -253,16 +332,39 @@ export class Commute {
     }
   }
 
+  private isByDoor(rider: Rider): boolean {
+    const wall = this.side * ROOM.z;
+    return Math.hypot(rider.x - this.doorX, rider.z - wall) < 1.25;
+  }
+
+  // 우르르: 서 있을 자리가 문 쪽으로 흘러간다. 문을 나선 사람은 승강장으로 걸어간다
+  private flow(rider: Rider, dt: number) {
+    const wall = this.side * ROOM.z,
+      dx = this.doorX - rider.homeX,
+      dz = wall + this.side * 0.3 - rider.homeZ,
+      gap = Math.max(0.001, Math.hypot(dx, dz)),
+      step = Math.min(gap, RUSH * dt);
+    rider.homeX += (dx / gap) * step;
+    rider.homeZ += (dz / gap) * step;
+    const isAtDoor = Math.abs(rider.x - this.doorX) < DOOR_HALF,
+      isNear = Math.abs(rider.z - wall) < rider.r + 0.2;
+    if (isAtDoor && isNear) rider.isOut = true;
+  }
+
   // 겹친 몸을 서로 밀어낸다: 가벼운 쪽이 더 밀린다
   private separate() {
-    const { riders } = this;
+    const { riders, isRushing } = this;
     for (const [i, a] of riders.entries()) {
+      if (a.isOut) continue;
       for (let j = i + 1; j < riders.length; j += 1) {
-        const b = riders[j],
-          dx = b.x - a.x,
+        const b = riders[j];
+        if (b.isOut) continue;
+        const dx = b.x - a.x,
           dz = b.z - a.z,
           gap = Math.max(0.001, Math.hypot(dx, dz)),
-          over = a.r + b.r - gap;
+          // 우르르 내릴 때 문 앞에서는 서로 몸을 접는다(끼지 않게)
+          slim = isRushing && this.isByDoor(a) && this.isByDoor(b) ? 0.55 : 1,
+          over = (a.r + b.r) * slim - gap;
         if (over <= 0) continue;
         const share = b.weight / (a.weight + b.weight),
           nx = dx / gap,

@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import type { Actor } from "@/lib/game-kit/actor";
-import { add } from "@/lib/game-kit/dom";
+import { add, style } from "@/lib/game-kit/dom";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Play } from "@/lib/game-kit/play";
 import { drawTexture } from "@/lib/game-kit/solid";
@@ -24,9 +24,10 @@ const TICK = 1 / 120;
 /** 손가락이 이만큼(px) 가면 가장 빨리 걷는다 */
 const REACH = 46;
 /** 내려서 다음 열차에 서기까지: 뛰어내리기 · 화면이 덮이는 때 · 끝(초) */
-const HOP_OFF = 0.55,
-  COVERED = 0.8,
-  ABOARD = 1.15;
+const HOP_OFF = 0.5,
+  COVERED = 0.58,
+  ABOARD = 0.85,
+  WIPE_AT = 0.26;
 const CONFETTI = ["#caf15e", "#ff8fb8", "#ffd23f", "#7fe0ff"];
 const KEYS: Record<string, readonly [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -80,8 +81,8 @@ export class Game extends Play<SoundKey> {
       models: MODELS,
       sounds: SOUNDS,
       tip,
-      showAt: 5.2,
-      skipAt: 1.4,
+      showAt: 3.9,
+      skipAt: 1.2,
     });
     if (process.env.NODE_ENV !== "production")
       Object.assign(window, {
@@ -100,6 +101,12 @@ export class Game extends Play<SoundKey> {
     const far = 7.1,
       wide = Math.atan(2.25 / far / aspect) * 2 * THREE.MathUtils.RAD2DEG;
     this.camera.fov = Math.min(56, Math.max(33, wide));
+    const isWide = aspect > 1;
+    // 눕힌 폰에서는 안내가 주인공을 덮지 않게 옆으로 비킨다
+    style(this.frame.tip, {
+      left: isWide ? "20%" : "50%",
+      bottom: isWide ? "40%" : "calc(min(44px, 5dvh) + env(safe-area-inset-bottom))",
+    });
   }
 
   protected reset() {
@@ -183,7 +190,8 @@ export class Game extends Play<SoundKey> {
         for (const event of events) this.react(event);
       }
     }
-    if (this.off < 0) this.hero?.update(dt, { ...this.mine(), lift: 0 }, ride.squeeze, ride.sway);
+    if (this.off < 0)
+      this.hero?.update(dt, { ...this.mine(), lift: 0 }, ride.squeeze, ride.sway, ride.daze);
     this.riders.update(ride.riders, ride, ride.sway, dt, time);
     this.car?.update(ride, ride, time, this.off < 0);
     this.watch(dt, ride.z);
@@ -224,6 +232,22 @@ export class Game extends Play<SoundKey> {
       const rider = ride.riders[event.rider];
       if (event.force > 0.5)
         this.bits.burst([(rider.x + ride.x) / 2, 0.7, (rider.z + ride.z) / 2], 3, ["#ffffff"], 1.3);
+    } else if (event.type === "bonk") {
+      const rider = ride.riders[event.rider],
+        isAwake = rider.bonks >= 2;
+      sounds.play("miss", 1.4);
+      this.shake(0.7);
+      buzz(24);
+      this.call(isAwake ? "!" : "z z z", rider.x, 1.45, rider.z, isAwake);
+      this.bits.burst(
+        [(rider.x + ride.x) / 2, 0.8, (rider.z + ride.z) / 2],
+        9,
+        ["#ffd23f", "#ffffff"],
+        2.4,
+      );
+    } else if (event.type === "dash") {
+      sounds.play("whoosh", 1.5);
+      this.call("DASH!", ride.x + (ride.x > 0 ? -0.95 : 0.95), 0.9, ride.z);
     } else if (event.type === "closing") {
       sounds.play("closing");
       this.over("HURRY!", true);
@@ -263,12 +287,10 @@ export class Game extends Play<SoundKey> {
     const { ride } = this;
     if (this.off < COVERED) {
       const along = Math.min(1, this.off / HOP_OFF),
-        arc = along * Math.PI,
-        lift = Math.sin(arc) * 0.42,
-        z = this.from.y + ride.side * along * 1.05;
-      this.hero?.update(dt, { x: this.from.x, z, vx: 0, vz: ride.side, lift }, 0, 0);
+        z = this.from.y + ride.side * along * 1.35;
+      this.hero?.update(dt, { x: this.from.x, z, vx: 0, vz: ride.side * 2.4, lift: 0 }, 0, 0);
     }
-    if (before < 0.42 && this.off >= 0.42) this.wipe();
+    if (before < WIPE_AT && this.off >= WIPE_AT) this.wipe();
     if (before < COVERED && this.off >= COVERED) {
       ride.next();
       this.enter();
@@ -287,7 +309,7 @@ export class Game extends Play<SoundKey> {
           { transform: "none", opacity: 1, offset: 0.5 },
           { transform: "none", opacity: 0 },
         ],
-        { duration: 760 },
+        { duration: 640 },
       );
       return;
     }
@@ -298,7 +320,7 @@ export class Game extends Play<SoundKey> {
         { transform: "translateX(0)", offset: 0.55 },
         { transform: "translateX(101%)" },
       ],
-      { duration: 780, easing: "ease-in-out" },
+      { duration: 660, easing: "ease-in-out" },
     );
   }
 
@@ -317,13 +339,11 @@ export class Game extends Play<SoundKey> {
   private homecoming(dt: number, time: number) {
     const { ride, rested, from, car } = this,
       before = rested - dt;
-    if (before < 0.42 && rested >= 0.42) this.wipe();
+    if (before < WIPE_AT && rested >= WIPE_AT) this.wipe();
     if (rested < COVERED) {
       const along = Math.min(1, rested / HOP_OFF),
-        arc = along * Math.PI,
-        lift = Math.sin(arc) * 0.42,
-        z = from.y + ride.side * along * 1.05;
-      this.hero?.update(dt, { x: from.x, z, vx: 0, vz: ride.side, lift }, 0, 0);
+        z = from.y + ride.side * along * 1.35;
+      this.hero?.update(dt, { x: from.x, z, vx: 0, vz: ride.side * 2.4, lift: 0 }, 0, 0);
       this.riders.update(ride.riders, { x: 9, z: 9 }, 0, dt, time);
       car?.update(ride, ride, time, false);
       this.watch(dt, ride.z);
@@ -335,36 +355,45 @@ export class Game extends Play<SoundKey> {
       this.scene.background = this.dusk;
     }
     const since = rested - COVERED,
-      walked = Math.min(1, since / 1.1),
-      x = THREE.MathUtils.lerp(-1.5, -0.12, walked);
+      walked = Math.min(1, since / 0.85),
+      x = THREE.MathUtils.lerp(-1.4, -0.22, walked),
+      still = since - 0.85;
     if (walked < 1) this.hero?.update(dt, { x, z: HOME_Z, vx: 1.6, vz: 0.3, lift: 0 }, 0, 0);
-    else {
-      const hopPhase = ((since - 1.1) * 2) % 1,
-        lift = since < 2.6 ? Math.sin(hopPhase * Math.PI) * 0.26 : 0;
-      this.hero?.cheer(dt, x, HOME_Z, since * 1.8, lift);
-    }
-    if (car) {
-      const hop = REDUCED_MOTION ? 0 : Math.abs(Math.sin(since * 7)) * 0.13;
-      car.cat.position.set(0.62, hop, HOME_Z + 0.12);
-      car.cat.rotation.y = -0.45;
-    }
-    this.camera.position.set(0, 1.25 + (1 - walked) * 0.35, HOME_Z + 4.1);
-    this.camera.lookAt(0, this.camera.aspect > 1 ? 0.72 : 0.86, HOME_Z);
+    else this.hero?.rest(dt, x, HOME_Z, still);
+    if (car) this.greet(car.cat, since, time);
+    const near = Math.min(1, Math.max(0, still / 1.2));
+    this.camera.position.set(0, 1.5 - near * 0.35, HOME_Z + 4.2 - near * 1.15);
+    this.camera.lookAt(0, this.camera.aspect > 1 ? 0.6 : 0.72, HOME_Z);
     this.sun.position.set(-3, 5, HOME_Z + 5);
     this.sun.target.position.set(0, 0.5, HOME_Z);
+  }
+
+  // 고양이: 달려와 손 밑에 머리를 비빈다
+  private greet(cat: THREE.Object3D, since: number, time: number) {
+    const ran = THREE.MathUtils.smoothstep(since, 0.35, 1.15),
+      runPhase = since * 22,
+      hop = ran < 1 ? Math.abs(Math.sin(runPhase)) * 0.07 : 0,
+      rubPhase = time * 7,
+      rub = ran === 1 && !REDUCED_MOTION ? Math.sin(rubPhase) : 0;
+    cat.position.set(1.5 - ran * 1.24 + rub * 0.02, hop, HOME_Z + 0.42 - ran * 0.1);
+    cat.rotation.set(0, -1.35 + ran * 0.25 + rub * 0.1, rub * 0.06, "YXZ");
   }
 
   // 카메라는 뒤 위에서 따라간다
   private watch(dt: number, z: number) {
     const isWide = this.camera.aspect > 1,
-      reach = ROOM.z - (isWide ? 2.2 : 2.6),
-      ahead = isWide ? -1.5 : -0.85,
-      wanted = Math.min(reach, Math.max(-reach, z + ahead)),
+      reach = ROOM.z - (isWide ? 2.7 : 2.6),
+      ahead = isWide ? -1.6 : -1.1,
+      // 반대쪽 문이 열리면 그 문이 화면에 들어오게 내려다본다
+      isBack = this.ride.side === 1 && this.rested < 0,
+      end = reach + (isBack ? 1.9 : 0),
+      lead = isBack ? 1.5 : ahead,
+      wanted = Math.min(end, Math.max(-reach, z + lead)),
       fade = -6 * dt,
       rate = 1 - Math.exp(fade);
     this.look += (wanted - this.look) * rate;
-    this.camera.position.set(0, isWide ? 6.9 : 5.7, this.look + (isWide ? 5.6 : 4.2));
-    this.camera.lookAt(0, 0.2, this.look);
+    this.camera.position.set(0, isWide ? 9.4 : 6.1, this.look + (isWide ? 6.2 : 4.3));
+    this.camera.lookAt(0, 0.2, this.look - (isWide ? 0.7 : 0.55));
     this.sun.position.set(3.2, 8, this.look + 3.5);
     this.sun.target.position.set(0, 0, this.look);
   }

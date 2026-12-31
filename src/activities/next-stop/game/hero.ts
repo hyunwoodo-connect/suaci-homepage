@@ -39,13 +39,16 @@ export class Hero {
     spot: { x: number; z: number; vx: number; vz: number; lift: number },
     squeeze: number,
     sway: number,
+    daze = 0,
   ) {
     const { root, rig } = this.actor,
       speed = Math.hypot(spot.vx, spot.vz),
       fade = -11 * dt,
       rate = 1 - Math.exp(fade);
     if (speed > 0.25) {
-      const wanted = Math.atan2(spot.vx, spot.vz),
+      // 튕길 때는 뒤로 밀려도 앞을 본다
+      const back = daze > 0 ? Math.PI : 0,
+        wanted = Math.atan2(spot.vx, spot.vz) + back,
         raw = wanted - this.face,
         turn = Math.atan2(Math.sin(raw), Math.cos(raw));
       this.face += turn * rate;
@@ -61,7 +64,13 @@ export class Hero {
       tall = SIZE * (1 + thin * 0.15),
       step = Math.sin(this.stride) * this.pace;
     root.position.set(spot.x, spot.lift + Math.abs(step) * 0.045, spot.z);
-    root.rotation.set(0, this.face, -sway * 0.03);
+    // 눌리면 어깨부터 비집고, 튕기면 뒤로 젖혀 휘청인다
+    const edge = Math.max(0, thin) * 0.75,
+      reelPhase = daze * 26,
+      reel = daze > 0 ? Math.sin(reelPhase) * 0.22 : 0;
+    root.rotation.set(0, this.face + edge, 0);
+    root.rotateX(daze > 0 ? -0.34 : this.pace * 0.1);
+    root.rotateZ(-sway * 0.03 + reel);
     root.scale.set(across, tall, across);
     if (!rig) return;
     rig.hold.position.set(0, 0, 0);
@@ -77,7 +86,7 @@ export class Hero {
     poseBone(rig, "LeftFoot", 0, 0);
     poseBone(rig, "RightFoot", 0, 0);
     root.updateMatrixWorld(true);
-    const open = Math.min(1, spot.lift * 4 + Math.max(0, -thin) * 2);
+    const open = Math.min(1, spot.lift * 4 + Math.max(0, -thin) * 2 + daze * 4);
     for (const side of SIDES) {
       const sign = side === "left" ? 1 : -1;
       this.way.copy(LOOSE).lerp(WIDE, open);
@@ -89,19 +98,29 @@ export class Hero {
     if (rig.worn.hand) rig.worn.hand.visible = false;
   }
 
-  /** 집 앞에서 춤춘다. beats: 박자, lift: 뜬 높이 */
-  cheer(dt: number, x: number, z: number, beats: number, lift: number) {
+  /** 집 앞: 돌아서서 숨을 내쉬고, 쪼그려 앉아 고양이를 쓰다듬는다. t: 멈춰 선 뒤의 초 */
+  rest(dt: number, x: number, z: number, t: number) {
     const { root, rig } = this.actor,
-      fade = -7 * dt,
-      raw = -this.face,
+      fade = -8 * dt,
+      raw = 0.35 - this.face,
       turn = Math.atan2(Math.sin(raw), Math.cos(raw));
     this.face += turn * (1 - Math.exp(fade));
     root.position.set(x, 0, z);
     root.rotation.set(0, this.face, 0);
-    root.scale.setScalar(1);
-    if (!rig) return;
-    danceFrame(rig, stepOf("sway", beats), -BODY_CENTER, lift);
     root.scale.setScalar(SIZE);
+    if (!rig) return;
+    const step = stepOf("stand", t),
+      down = THREE.MathUtils.smoothstep(t, 0.15, 0.6),
+      petPhase = t * 7,
+      pet = Math.sin(petPhase) * down;
+    step.crouch = down * 0.95;
+    step.nod = down * 0.42;
+    step.chestTurn = down * 0.18;
+    step.headSide = -down * 0.12;
+    // rig 의 left 가 고양이 쪽이다
+    step.left = { sw: 0.75 * down + pet * 0.1, low: 0.12 + pet * 0.08, bend: 0.15 };
+    step.right = { sw: 0.2 * down, low: 0.45, bend: 0.4 };
+    danceFrame(rig, step, -BODY_CENTER, 0);
     if (rig.worn.hand) rig.worn.hand.visible = false;
   }
 }

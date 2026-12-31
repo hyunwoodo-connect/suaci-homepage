@@ -68,10 +68,15 @@ export class Riders {
         breath = REDUCED_MOTION ? 0 : Math.sin(breathPhase) * 0.02,
         squash = 1 - rider.shoved * 0.16 + breath,
         wide = 1 / Math.sqrt(squash);
-      mesh.position.set(rider.x, 0, rider.z);
+      // 내린 사람은 종종걸음으로 승강장을 걸어간다
+      const isAwake = rider.kind === "sleeper" && rider.bonks >= 2,
+        walkPhase = time * 13 + i,
+        step = rider.isOut ? Math.abs(Math.sin(walkPhase)) * 0.09 : 0;
+      mesh.position.set(rider.x, step, rider.z);
+      if (rider.isOut) body.face += (Math.PI - body.face) * rate;
       mesh.scale.set(wide, squash, wide);
       // 밀리면 나를 돌아본다. 자는 사람은 그대로 잔다
-      if (rider.shoved > 0.25 && rider.kind !== "sleeper") {
+      if (rider.shoved > 0.25 && !rider.isOut && (rider.kind !== "sleeper" || isAwake)) {
         const toMe = Math.atan2(-dx, -dz),
           raw = toMe - body.face,
           turn = Math.atan2(Math.sin(raw), Math.cos(raw));

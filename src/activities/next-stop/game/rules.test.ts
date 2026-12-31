@@ -19,7 +19,7 @@ function play(seed: number, hand: Hand, limit = 180): number {
     if (ride.isHome) return time;
     if (events.some((e) => e.type === "off")) {
       ride.next();
-      time += 1.6;
+      time += 0.9;
     }
   }
   return Infinity;
@@ -37,7 +37,7 @@ function wayAround(ride: Commute): readonly [number, number] | null {
   const wide = Math.floor((ROOM.x - ME) / CELL),
     long = Math.floor((ROOM.z - ME) / CELL),
     key = (i: number, j: number) => i * 1000 + j,
-    walls = ride.riders.filter((r) => r.kind === "sleeper"),
+    walls = ride.riders.filter((r) => r.kind === "sleeper" && r.bonks < 2),
     isOpen = (i: number, j: number) =>
       Math.abs(i) <= wide &&
       Math.abs(j) <= long &&
@@ -69,39 +69,64 @@ function wayAround(ride: Commute): readonly [number, number] | null {
   return null;
 }
 
+/** 바로 앞의 사람을 비켜 가는 손: 가려는 쪽에서 가장 덜 부딪히는 쪽을 고른다 */
+function weave(ride: Commute, way: readonly [number, number]): readonly [number, number] {
+  let best = way,
+    least = Infinity;
+  for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) {
+    const x = way[0] * Math.cos(turn) - way[1] * Math.sin(turn),
+      z = way[0] * Math.sin(turn) + way[1] * Math.cos(turn);
+    let cost = Math.abs(turn) * 0.5;
+    for (const r of ride.riders) {
+      const dx = r.x - ride.x,
+        dz = r.z - ride.z,
+        ahead = dx * x + dz * z,
+        aside = Math.abs(dx * z - dz * x);
+      if (r.isOut || ahead < 0 || ahead > 1.1 || aside > r.r + ME) continue;
+      cost += (r.r + ME - aside) * r.weight * (1.3 - ahead);
+    }
+    if (cost < least) {
+      least = cost;
+      best = [x, z];
+    }
+  }
+  return best;
+}
+
 /** 문을 보고, 길을 막은 큰 사람은 돌아간다. late: 보고 나서 손이 가는 데 걸리는 시간 */
-function looker(late: number): Hand {
+function looker(late: number, isWary = false): Hand {
   let next = 0,
     way: readonly [number, number] = [0, 0];
   return (ride, time) => {
     if (time < next) return way;
     next = time + late;
-    const isNear =
-        Math.abs(ride.z * ride.side - ROOM.z) < 0.5 && Math.abs(ride.x - ride.doorX) < 0.3,
+    const isNear = Math.hypot(ride.z - ride.side * ROOM.z, ride.x - ride.doorX) < 0.5,
       spot = isNear ? ([ride.doorX, ride.side * (ROOM.z + 1)] as const) : wayAround(ride);
-    if (spot) way = unit(spot[0] - ride.x, spot[1] - ride.z);
-    else {
+    if (spot) {
+      way = unit(spot[0] - ride.x, spot[1] - ride.z);
+      if (isWary) way = weave(ride, way);
+    } else {
       // 큰 사람에게 붙어 버렸다: 한 걸음 물러선다
-      const walls = ride.riders.filter((r) => r.kind === "sleeper"),
+      const walls = ride.riders.filter((r) => r.kind === "sleeper" && r.bonks < 2),
         far = (r: { x: number; z: number }) => Math.hypot(r.x - ride.x, r.z - ride.z),
         [near] = walls.sort((a, b) => far(a) - far(b));
       if (near) way = unit(ride.x - near.x, ride.z - near.z);
     }
-    return way;
+    // 문이 가까우면 살살 끈다(손이 늦어도 지나치지 않게)
+    const away = Math.hypot(ride.doorX - ride.x, ride.side * (ROOM.z + 0.5) - ride.z),
+      gentle = Math.min(1, 0.35 + away * 0.3);
+    return (way = [way[0] * gentle, way[1] * gentle]);
   };
 }
 
 describe("Commute", () => {
   it("문을 보고 비켜 가는 손 → 어느 판이든 2분 안에 깬다", () => {
-    const quick = Array.from({ length: 12 }, (_, i) => play(i, looker(0.05)));
+    const quick = Array.from({ length: 12 }, (_, i) => play(i, looker(0.08, true)));
     const slow = Array.from({ length: 12 }, (_, i) => play(i, looker(0.45)));
-    const sorted = [...slow].sort((a, b) => a - b);
-    console.info(
-      "quick",
-      quick.map((t) => t.toFixed(0)).join(" "),
-      "slow",
-      slow.map((t) => t.toFixed(0)).join(" "),
+    const push = Array.from({ length: 12 }, (_, i) =>
+      play(i, (ride) => unit(ride.doorX - ride.x, ride.side * (ROOM.z + 1) - ride.z)),
     );
+    const sorted = [...slow].sort((a, b) => a - b);
     expect(Math.max(...quick)).toBeLessThan(120);
     expect(sorted[11]).toBeLessThan(120);
   }, 20_000);

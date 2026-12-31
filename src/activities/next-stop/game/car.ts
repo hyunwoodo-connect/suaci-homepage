@@ -30,6 +30,8 @@ const LIME = "#caf15e",
   GRAY = "#b9bfd6";
 
 interface Gate {
+  /** 열린 문만 보이는 초록 문틀 */
+  frame: THREE.Mesh;
   side: -1 | 1;
   x: number;
   leaves: readonly [THREE.Mesh, THREE.Mesh];
@@ -42,6 +44,8 @@ export class Car {
   readonly cat: THREE.Mesh;
   private readonly gates: Gate[] = [];
   private readonly mat: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly under: THREE.Mesh;
+  private readonly halo: THREE.Mesh;
   private readonly arrow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly ground: THREE.MeshStandardMaterial;
   private readonly home: THREE.Mesh;
@@ -55,7 +59,7 @@ export class Car {
       .box([x * 2 + 1.2, 0.3, z * 2 + 0.2], "#8a93b8", { at: [0, -0.18, 0] }, 0.06)
       .box([x * 2, 0.06, z * 2], "#f4ead7", { at: [0, -0.02, 0] }, 0.02);
     for (let i = 0; i < 9; i += 1)
-      base.box([x * 2, 0.02, 0.06], "#e6d8bf", { at: [0, 0.008, (i - 4) * 0.94] }, 0.005);
+      base.box([x * 2, 0.02, 0.06], "#e6d8bf", { at: [0, 0.008, (i - 4) * 0.84] }, 0.005);
     for (const side of [-1, 1]) {
       const wall = side * (x + 0.3);
       // 옆 벽과 긴 의자
@@ -63,26 +67,45 @@ export class Car {
         .box([0.12, 0.62, z * 2], "#6fb7e8", { at: [side * (x + 0.56), 0.3, 0] }, 0.05)
         .box([0.44, 0.26, z * 2 - 0.5], "#ff9d7a", { at: [wall, 0.13, 0] }, 0.08);
       for (let i = 0; i < 6; i += 1)
-        base.box([0.4, 0.06, 1.05], "#ffb08f", { at: [wall, 0.28, (i - 2.5) * 1.22] }, 0.03);
+        base.box([0.4, 0.06, 0.96], "#ffb08f", { at: [wall, 0.28, (i - 2.5) * 1.08] }, 0.03);
     }
     for (const side of [-1, 1] as const) this.wall(base, side);
     this.train.add(base.mesh(toy));
     this.root.add(this.train);
     for (const side of [-1, 1] as const) for (const at of SPOTS) this.gate(toy, side, at);
     this.ground = new THREE.MeshStandardMaterial({ color: STATIONS[0], roughness: 0.9 });
+    this.train.add(this.platform(toy));
     for (const side of [-1, 1]) {
       const deck = new THREE.Mesh(new THREE.BoxGeometry(16, 0.3, 7), this.ground);
-      deck.position.set(0, -0.19, side * (z + 3.68));
+      deck.position.set(0, -0.17, side * (z + 3.68));
       deck.receiveShadow = true;
       this.train.add(deck);
     }
-    const flat = new THREE.PlaneGeometry(DOOR_HALF * 2, 0.95);
+    const flat = new THREE.PlaneGeometry(DOOR_HALF * 2, 1.2);
     flat.rotateX(-Math.PI / 2);
     this.mat = new THREE.Mesh(
       flat,
       new THREE.MeshBasicMaterial({ color: LIME, transparent: true, opacity: 0.85 }),
     );
-    this.root.add(this.mat);
+    this.under = new THREE.Mesh(
+      flat.clone(),
+      new THREE.MeshBasicMaterial({ color: "#2f9e5b", transparent: true, opacity: 0.35 }),
+    );
+    this.root.add(this.under, this.mat);
+    const loop = new THREE.RingGeometry(0.3, 0.37, 36);
+    loop.rotateX(-Math.PI / 2);
+    // 붐벼도 내가 어디 있는지 보인다
+    this.halo = new THREE.Mesh(
+      loop,
+      new THREE.MeshBasicMaterial({
+        color: LIME,
+        transparent: true,
+        opacity: 0.95,
+        depthTest: false,
+      }),
+    );
+    this.halo.renderOrder = 2;
+    this.root.add(this.halo);
     const tip = new THREE.Shape();
     tip.moveTo(0, 0.2);
     tip.lineTo(0.17, -0.08);
@@ -145,26 +168,68 @@ export class Car {
           wanted = gate.x + dir * apart;
         each.position.x += (wanted - each.position.x) * 0.35;
       }
+      gate.frame.visible = isThis && ride.door !== "shut";
+      gate.lamp.visible = isThis;
       const isRed = isThis && ride.door !== "open";
       gate.lamp.material.color.set(!isThis ? GRAY : isRed || (isLate && isLit) ? RED : "#3ddc84");
     }
     const isOpen = ride.door !== "shut" && isRiding;
     this.mat.visible = isOpen;
-    this.mat.position.set(ride.doorX, 0.02, ride.side * (ROOM.z - 0.42));
+    this.mat.position.set(
+      ride.doorX,
+      0.02,
+      ride.side *
+        (ROOM.z -
+          0.6 * Math.max(0.06, Math.min(1, ride.door === "open" ? ride.left / ride.wait : 0))),
+    );
     const glowPhase = time * 5,
       glow = REDUCED_MOTION ? 0 : Math.sin(glowPhase) * 0.2;
-    this.mat.material.opacity = 0.7 + glow;
+    this.mat.material.opacity = 0.75 + glow;
+    // 남은 시간만큼 라임이 줄어든다
+    const whole = ride.wait,
+      ratio = ride.door === "open" ? ride.left / whole : 0;
+    this.mat.scale.set(1, 1, Math.max(0.06, Math.min(1, ratio)));
+    this.under.visible = isOpen;
+    this.under.position.set(ride.doorX, 0.015, ride.side * (ROOM.z - 0.6));
     this.mat.material.color.set(isLate && isLit ? RED : LIME);
     // 발밑의 화살표가 늘 열린 문을 가리킨다
     const dx = ride.doorX - me.x,
       dz = ride.side * ROOM.z - me.z,
       gap = Math.hypot(dx, dz);
+    this.halo.visible = isRiding;
+    this.halo.position.set(me.x, 0.04, me.z);
+    const wide = 1 + ride.slip * 0.3;
+    this.halo.scale.setScalar(wide);
     this.arrow.visible = isRiding && gap > 1.3;
     this.arrow.position.set(me.x + (dx / gap) * 0.95, 0.05, me.z + (dz / gap) * 0.95);
     this.arrow.rotation.y = Math.atan2(-dx, -dz);
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  // 승강장: 노란 점자 줄, 타일 금, 기둥과 의자
+  private platform(toy: THREE.Material): THREE.Mesh {
+    const set = new Solid();
+    for (const side of [-1, 1]) {
+      const at = (far: number) => side * (ROOM.z + far);
+      set.box([9, 0.03, 0.22], "#ffd23f", { at: [0, -0.01, at(0.52)] }, 0.01);
+      for (let i = 0; i < 4; i += 1)
+        set.box([16, 0.012, 0.035], "#ffffff", { at: [0, -0.015, at(1.3 + i * 0.75)] }, 0.004);
+      for (let i = 0; i < 9; i += 1)
+        set.box([0.035, 0.012, 3], "#ffffff", { at: [(i - 4) * 1.1, -0.015, at(2.2)] }, 0.004);
+      if (side > 0) continue;
+      for (const x of [-2.1, 2.1])
+        set
+          .tube(0.11, 0.13, 1.5, "#ffffff", { at: [x, 0.73, at(1.9)] })
+          .tube(0.14, 0.14, 0.14, "#6fb7e8", { at: [x, 0.6, at(1.9)] });
+      set
+        .box([1.5, 0.1, 0.4], "#ff9d7a", { at: [0, 0.3, at(3)] }, 0.04)
+        .box([1.5, 0.34, 0.08], "#ffb08f", { at: [0, 0.56, at(3.2)] }, 0.03)
+        .box([0.09, 0.3, 0.34], "#8a93b8", { at: [-0.55, 0.14, at(3)] }, 0.02)
+        .box([0.09, 0.3, 0.34], "#8a93b8", { at: [0.55, 0.14, at(3)] }, 0.02);
+    }
+    return set.mesh(toy);
+  }
 
   // 끝 벽: 문 사이의 기둥과 문 위의 띠
   private wall(base: Solid, side: -1 | 1) {
@@ -187,7 +252,17 @@ export class Car {
         0.01,
       );
     }
-    if (isFar) base.box([ROOM.x * 2 + 1.2, 0.07, 0.18], LIME, { at: [0, tall + 0.02, z] }, 0.02);
+    if (!isFar) return;
+    for (let i = 0; i < edges.length; i += 2) {
+      const wide = edges[i + 1] - edges[i];
+      if (wide > 0.02)
+        base.box(
+          [wide, 0.07, 0.18],
+          LIME,
+          { at: [(edges[i] + edges[i + 1]) / 2, tall + 0.02, z] },
+          0.02,
+        );
+    }
   }
 
   private gate(toy: THREE.Material, side: -1 | 1, x: number) {
@@ -212,35 +287,65 @@ export class Car {
       new THREE.SphereGeometry(0.075, 14, 10),
       new THREE.MeshBasicMaterial({ color: GRAY }),
     );
-    lamp.position.set(x, isFar ? FAR_TALL + 0.09 : NEAR_TALL + 0.04, z + 0.1);
+    lamp.position.set(x + DOOR_HALF + 0.03, (isFar ? FAR_TALL : NEAR_TALL) + 0.14, z);
     this.train.add(lamp);
-    this.gates.push({ side, x, leaves: [make(), make()], lamp });
+    const high = isFar ? FAR_TALL + 0.06 : NEAR_TALL + 0.06,
+      frame = new Solid();
+    for (const dir of [-1, 1])
+      frame.box([0.1, high, 0.2], "#2fcf74", { at: [dir * (DOOR_HALF + 0.03), high / 2, 0] }, 0.03);
+    const mesh = frame.mesh(toy);
+    mesh.position.set(x, 0, z);
+    this.train.add(mesh);
+    this.gates.push({ side, x, leaves: [make(), make()], lamp, frame: mesh });
   }
 
   // 마지막 역 앞: 집으로 가는 저녁 길
   private street(toy: THREE.Material): THREE.Mesh {
     const z = HOME_Z + 0.4;
     const set = new Solid();
-    for (const [x, back, tall, paint] of [
-      [-2.6, -3.2, 1.7, "#ffcf9e"],
-      [0.2, -3.7, 2.1, "#f7b2c4"],
-      [2.7, -3.1, 1.6, "#bfe3c0"],
+    for (const [x, back, tall, paint, wide] of [
+      [-1.12, -2.6, 1.5, "#ffcf9e", 1.5],
+      [1.18, -2.9, 1.8, "#f7b2c4", 1.5],
+      [-3.1, -3.1, 1.7, "#bfe3c0", 1.7],
+      [3.2, -3.1, 1.6, "#bcd4ff", 1.7],
+    ] as const) {
+      const front = z + back + 0.5;
+      set
+        .box([wide, tall, 1], paint, { at: [x, tall / 2, z + back] }, 0.06)
+        .add(new THREE.ConeGeometry(wide * 0.78, 0.7, 4, 1, false, Math.PI / 4), "#c9603f", {
+          at: [x, tall + 0.33, z + back],
+        })
+        .box([0.36, 0.7, 0.08], "#8a5a3c", { at: [x, 0.35, front] }, 0.03)
+        .ball(0.025, "#ffd23f", { at: [x + 0.11, 0.36, front + 0.05] })
+        .box([0.28, 0.3, 0.08], "#fff0a8", { at: [x - wide * 0.32, tall * 0.68, front] }, 0.03)
+        .box([0.28, 0.3, 0.08], "#fff0a8", { at: [x + wide * 0.32, tall * 0.68, front] }, 0.03);
+    }
+    // 앞마당: 디딤돌과 꽃
+    for (const [x, near] of [
+      [-0.5, 0.75],
+      [0.12, 0.95],
+      [-0.2, 1.4],
+      [0.42, 1.55],
+    ] as const)
+      set.ball(0.2, "#ffe3c2", { at: [x, 0, z + near], size: [1.2, 0.12, 0.8] });
+    for (const [x, near, paint] of [
+      [-0.95, 0.7, "#ffffff"],
+      [-0.72, 1.35, "#ff8fb0"],
+      [0.98, 0.85, "#ffd23f"],
+      [0.8, 1.5, "#ffffff"],
+      [1.2, 0.35, "#ff8fb0"],
     ] as const) {
       set
-        .box([1.9, tall, 1.2], paint, { at: [x, tall / 2, z + back] }, 0.06)
-        .add(new THREE.ConeGeometry(1.5, 0.8, 4), "#c9603f", {
-          at: [x, tall + 0.38, z + back],
-          turn: [0, Math.PI / 4, 0],
-        })
-        .box([0.42, 0.78, 0.06], "#8a5a3c", { at: [x, 0.39, z + back + 0.62] }, 0.03)
-        .box([0.34, 0.34, 0.06], "#fff0a8", { at: [x - 0.58, tall * 0.62, z + back + 0.62] }, 0.03)
-        .box([0.34, 0.34, 0.06], "#fff0a8", { at: [x + 0.58, tall * 0.62, z + back + 0.62] }, 0.03);
+        .ball(0.1, "#6cc070", { at: [x, 0.04, z + near], size: [1.2, 0.7, 1] })
+        .ball(0.04, paint, { at: [x - 0.05, 0.13, z + near + 0.03] })
+        .ball(0.04, paint, { at: [x + 0.06, 0.12, z + near] });
     }
-    for (const x of [-1.9, 1.9])
+    set.ball(0.75, "#ffb35c", { at: [0.05, 1.5, z - 7], size: [1, 1, 0.1] });
+    for (const x of [-1.55, 1.55])
       set
         .tube(0.03, 0.045, 1.5, "#4c5a7a", { at: [x, 0.75, z - 0.9] })
         .ball(0.14, "#fff3b0", { at: [x, 1.58, z - 0.9] })
-        .ball(0.34, "#6cc070", { at: [x * 1.45, 0.26, z - 1.1] });
+        .ball(0.28, "#6cc070", { at: [x * 1.25, 0.2, z - 1.3] });
     return set.mesh(toy);
   }
 }
