@@ -37,7 +37,10 @@ export function untuckHair(hair: THREE.Object3D | undefined) {
     if (!(node instanceof THREE.Mesh)) return;
     const whole = wholeOf.get(node);
     if (!whole) return;
-    node.geometry.dispose();
+    // 점은 원래 모양과 같이 쓴다 — 떼어 내고 치워야 다른 아바타의 머리까지 지워지지 않는다
+    const cut = node.geometry as THREE.BufferGeometry;
+    for (const name of Object.keys(cut.attributes)) cut.deleteAttribute(name);
+    cut.dispose();
     node.geometry = whole;
     wholeOf.delete(node);
   });

@@ -44,7 +44,7 @@ export function stripSlot(rig: Rig, slot: PartSlot) {
     stripSuit(rig);
     return;
   }
-  if (slot === "hat") untuckHair(rig.worn.hair);
+  if (slot === "hat" || slot === "hair") untuckHair(rig.worn.hair);
   rig.picks[slot] += 1;
   if (slot === "hand") rig.held = null;
   rig.worn[slot]?.removeFromParent();
