@@ -9,7 +9,7 @@ import { flop } from "@/lib/game-kit/flop";
 
 /** 허리가 도는 반지름(m) */
 const SWAY = 0.075;
-const MAT = new THREE.Vector3(-0.68, 0.12, -0.95);
+const MAT = new THREE.Vector3(-0.72, 0.05, -0.95);
 
 export interface HeroFrame {
   dt: number;
@@ -20,6 +20,9 @@ export interface HeroFrame {
   height: number;
   isDown: boolean;
   isSlipping: boolean;
+  /** 흥(0~1) · 판(0~4) */
+  groove: number;
+  stage: number;
   rested: number;
 }
 
@@ -63,13 +66,24 @@ export class Hero {
     step.hipSide = -side * 0.2;
     step.chestSide = side * 0.17;
     step.headSide = -side * 0.07;
-    step.crouch = 0.1 + effort * 0.07 + slump * 0.35;
-    step.nod = slump * 0.4 - (frame.isSlipping ? 0.08 : 0);
+    // 판이 오를수록 무릎이 내려가고 온몸으로 돌린다
+    const beatPhase = angle * 2,
+      bob = Math.max(0, Math.sin(beatPhase)) * frame.groove,
+      tired = frame.stage * 0.045;
+    step.crouch = 0.08 + effort * 0.05 + tired * effort + bob * 0.16 + slump * 0.35;
+    step.hipTurn = front * 0.14;
+    step.chestTurn = -front * (0.08 + frame.groove * 0.14);
+    step.nod = slump * 0.4 + bob * 0.12 - (frame.isSlipping ? 0.08 : 0);
     const flapPhase = time * 24,
       flap = frame.isSlipping ? Math.sin(flapPhase) * 0.2 : 0,
-      low = -0.5 + slump * 0.95 - side * 0.1;
-    step.left = { sw: front * 0.12, low: low + flap, bend: 0.15 };
-    step.right = { sw: front * 0.12, low: low + side * 0.2 - flap, bend: 0.15 };
+      low = -0.58 + slump * 1.03;
+    // 팔: 처음엔 옆으로 균형, 흥이 오르면 번갈아 출렁인다
+    const wavePhase = angle + Math.PI / 2,
+      wave = Math.sin(wavePhase) * (0.1 + frame.groove * 0.34),
+      swing = front * (0.12 + frame.groove * 0.3),
+      fold = 0.15 + frame.groove * 0.35;
+    step.left = { sw: swing, low: low + flap + Math.max(0, wave), bend: fold };
+    step.right = { sw: -swing, low: low - flap + Math.max(0, -wave), bend: fold };
     let lift = 0;
     if (rested >= 0) {
       const phase = Math.min(1, rested / 0.55) * Math.PI;

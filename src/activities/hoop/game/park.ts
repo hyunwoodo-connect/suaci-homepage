@@ -13,27 +13,52 @@ const RADIUS = 0.5,
 /** 허리에 걸린 후프 사이(m) */
 const GAP = 0.075;
 
+const SKIES = [
+  ["#7aa7ff", "#ffc2b0", "#ffe2a8", "#ffe2a8"],
+  ["#5f7be0", "#ff9fb0", "#ffc590", "#ffc590"],
+  ["#3b4bb0", "#a673c9", "#ff9a9a", "#ff9a9a"],
+  ["#1f2a6b", "#4b3f96", "#8a5ab0", "#8a5ab0"],
+] as const;
+/** 고양이가 쉬는 자리 · 후프를 치는 자리 · 방향이 바뀌기까지(초) */
+const CAT = 1.35,
+  BELLY = new THREE.Vector3(0, 0.36, -0.95);
+const REST = { x: 1.06, z: 0.42 },
+  PAW = { x: 0.93, z: 0.3 };
+
 /** 공원과 후프 */
 export class Park {
   readonly root = new THREE.Group();
-  readonly sky: THREE.Texture;
+  /** 저녁에서 밤까지 */
+  readonly skies: readonly THREE.Texture[];
   readonly cat: THREE.Mesh;
   private readonly hoops: THREE.Group[] = [];
   /** 후프마다 하나. 늘 앞을 본다 */
   private readonly stars: THREE.Mesh[] = [];
   private poke = 9;
+  private crept = 0;
   private readonly at = new THREE.Vector3();
 
   constructor(toy: THREE.Material) {
-    this.sky = drawTexture(8, 256, (pen) => {
-      const blend = pen.createLinearGradient(0, 0, 0, 256);
-      blend.addColorStop(0, "#7aa7ff");
-      blend.addColorStop(0.45, "#ffc2b0");
-      blend.addColorStop(0.62, "#ffe2a8");
-      blend.addColorStop(1, "#ffe2a8");
-      pen.fillStyle = blend;
-      pen.fillRect(0, 0, 8, 256);
-    });
+    this.skies = SKIES.map((paints, i) =>
+      drawTexture(256, 512, (pen) => {
+        const blend = pen.createLinearGradient(0, 0, 0, 512);
+        for (const [j, paint] of paints.entries()) blend.addColorStop(j * 0.33, paint);
+        pen.fillStyle = blend;
+        pen.fillRect(0, 0, 256, 512);
+        // 밤이 될수록 별이 뜬다
+        pen.fillStyle = "#ffffff";
+        for (let k = 0; k < i * 14; k += 1) {
+          const spread = Math.sin(k * 127.1 + i) * 43758.5,
+            x = (spread - Math.floor(spread)) * 256,
+            fall = Math.sin(k * 311.7 + i) * 24634.6,
+            y = (fall - Math.floor(fall)) * 220,
+            size = 1 + (k % 3) * 0.6;
+          pen.beginPath();
+          pen.arc(x, y, size, 0, Math.PI * 2);
+          pen.fill();
+        }
+      }),
+    );
     const grass = new THREE.Mesh(
       new THREE.CircleGeometry(9, 40),
       new THREE.MeshStandardMaterial({ color: "#8fd46a", roughness: 0.95 }),
@@ -48,7 +73,7 @@ export class Park {
     river.position.set(0, -0.12, -12.5);
     this.root.add(grass, river, this.things(toy), this.city(toy));
     this.cat = toyCat(toy, "#f0a35e");
-    this.cat.scale.setScalar(1.35);
+    this.cat.scale.setScalar(CAT);
     this.root.add(this.cat);
     for (const color of COLORS) {
       const hoop = new THREE.Group();
@@ -70,6 +95,7 @@ export class Park {
 
   reset() {
     this.poke = 9;
+    this.crept = 0;
   }
 
   /** 고양이가 후프를 툭 친다 */
@@ -82,23 +108,22 @@ export class Park {
     dt: number,
     time: number,
     waist: THREE.Vector3,
-    spin: { angle: number; height: number; speed: number; count: number; isSlipping: boolean },
+    spin: {
+      angle: number;
+      height: number;
+      speed: number;
+      count: number;
+      isSlipping: boolean;
+      isWarned: boolean;
+    },
     rested: number,
   ) {
     this.poke += dt;
-    const reach = this.poke < 0.4 ? Math.sin((this.poke / 0.4) * Math.PI) : 0,
-      tailPhase = time * 3,
-      idle = REDUCED_MOTION ? 0 : Math.sin(tailPhase) * 0.05,
-      near = Math.max(0, Math.min(1, (rested - 1.6) / 0.7)),
-      catX = THREE.MathUtils.lerp(1.04 - reach * 0.3, 0.98, near),
-      catZ = THREE.MathUtils.lerp(0.3, -0.35, near),
-      hopPhase = near * Math.PI * 2;
-    this.cat.position.set(catX, reach * 0.35 + Math.abs(Math.sin(hopPhase)) * 0.16, catZ);
-    this.cat.rotation.set(0, -0.9 + near * 0.6, idle);
+    this.prowl(dt, time, spin.isWarned, rested);
     for (const [i, hoop] of this.hoops.entries()) {
       const star = this.stars[i];
       hoop.visible = i < spin.count;
-      star.visible = hoop.visible && rested < 0;
+      star.visible = i === 0 && rested < 0;
       if (!hoop.visible) continue;
       if (rested >= 0) {
         // 다 돌렸다: 굴러서 물러난다
@@ -131,10 +156,53 @@ export class Park {
 
   /* ─── 내부 ─────────────────────────── */
 
+  // 고양이: 알릴 때 살금살금 다가와 웅크렸다가, 바뀌는 순간 뛰어올라 앞발로 친다. 다 끝나면 배 위에 올라온다
+  private prowl(dt: number, time: number, isWarned: boolean, rested: number) {
+    const { cat } = this,
+      isNear = isWarned || this.poke < 0.45,
+      fade = -(isNear ? 5 : 3) * dt,
+      rate = 1 - Math.exp(fade);
+    this.crept += ((isNear ? 1 : 0) - this.crept) * rate;
+    const swipe = this.poke < 0.45 ? Math.sin((this.poke / 0.45) * Math.PI) : 0,
+      crouch = isWarned ? this.crept * 0.22 : 0,
+      wigglePhase = time * 22,
+      wiggle = isWarned && !REDUCED_MOTION ? Math.sin(wigglePhase) * 0.09 * this.crept : 0,
+      tailPhase = time * 3,
+      idle = REDUCED_MOTION ? 0 : Math.sin(tailPhase) * 0.04;
+    if (rested < 0) {
+      const { lerp } = THREE.MathUtils;
+      cat.position.set(
+        lerp(REST.x, PAW.x, this.crept) - swipe * 0.12,
+        swipe * 0.4,
+        lerp(REST.z, PAW.z, this.crept),
+      );
+      cat.rotation.set(-swipe * 0.75, -1.25 + wiggle, idle, "YXZ");
+      cat.scale.set(CAT, CAT * (1 - crouch), CAT);
+      return;
+    }
+    // 배 위로 폴짝
+    const along = Math.min(1, Math.max(0, (rested - 2.35) / 0.55)),
+      arc = Math.sin(along * Math.PI) * 0.55,
+      sat = along === 1 ? Math.min(1, (rested - 2.9) / 0.25) : 0,
+      squash = Math.sin(sat * Math.PI) * 0.18,
+      breathPhase = time * 2.2,
+      breath = along === 1 ? Math.sin(breathPhase) * 0.012 : 0;
+    cat.position.set(
+      THREE.MathUtils.lerp(REST.x, BELLY.x, along),
+      BELLY.y * along + arc + breath,
+      THREE.MathUtils.lerp(REST.z, BELLY.z, along),
+    );
+    cat.rotation.set(0, -1.25 + along * 1.05, idle, "YXZ");
+    cat.scale.set(CAT, CAT * (1 - squash), CAT);
+  }
+
   private things(toy: THREE.Material) {
     const set = new Solid()
       .box([2.1, 0.05, 1], "#b98cf0", { at: [0, 0.02, -0.95] }, 0.02)
       .box([2.1, 0.055, 0.12], "#caf15e", { at: [0, 0.02, -0.6] }, 0.02)
+      // 머리를 받치는 수건
+      .tube(0.085, 0.085, 0.42, "#ffffff", { at: [0.52, 0.11, -0.97], turn: [Math.PI / 2, 0, 0] })
+      .tube(0.088, 0.088, 0.07, "#ffb3c7", { at: [0.52, 0.11, -0.85], turn: [Math.PI / 2, 0, 0] })
       // 물병과 수건
       .tube(0.07, 0.08, 0.26, "#8fe0ff", { at: [-1.25, 0.13, 0.1] })
       .tube(0.045, 0.045, 0.06, "#ffffff", { at: [-1.25, 0.29, 0.1] })

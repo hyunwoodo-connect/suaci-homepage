@@ -1,7 +1,8 @@
 import { TURNS } from "../goal";
 
 // 오늘부터 운동: 손가락으로 그리는 원을 따라 허리가 돌고, 훌라후프가 그 힘으로 돈다.
-// 후프는 갑자기 빨라지지 못한다 — 조금씩 당기면 빨라지고, 확 돌리면 헛돈다. 그림은 모른다. 빠르기는 1초의 바퀴 수
+// 후프는 갑자기 빨라지지 못한다 — 조금 앞서 당기면 빨라지고, 확 돌리면 헛돈다. 딱 맞춰 돌리면 흥(groove)이 올라
+// 더 빨리 돌 수 있다: 잘하는 손과 서툰 손이 여기서 갈린다. 그림은 모른다. 빠르기는 1초의 바퀴 수
 
 /** 한 바퀴의 각 */
 const ROUND = Math.PI * 2;
@@ -9,16 +10,24 @@ const ROUND = Math.PI * 2;
 const PULL = 1.5,
   DRAG = 0.55,
   SLIP = 1.35;
+/** 첫 판은 신나서 확 돌려도 후프가 따라온다 */
+const EASY_PULL = 3.2;
+/** 흥: 다 오르는 데 걸리는 시간(초) · 헛돌거나 흘러내릴 때 식는 시간(초) · 다 올랐을 때 더 빨라지는 만큼(바퀴/초) */
+const WARM = 13,
+  COOL = 2.2,
+  BOOST = 1.35;
 /** 떨어졌을 때 잃는 바퀴 · 다시 드는 시간(초) */
-const LOST = 6;
+const LOST = 5;
 export const PICK_UP = 0.9;
 
-/** 판: 이만큼 돌리면 · 떨어지지 않는 가장 느린 빠르기 · 가장 빠른 빠르기 · 후프의 수 · 방향이 바뀌는 간격(바퀴, 0 이면 안 바뀐다) */
+/** 판: 이만큼 돌리면 · 떨어지지 않는 가장 느린 빠르기 · 흥 없이 낼 수 있는 가장 빠른 빠르기 · 후프의 수 · 방향이 바뀌는 간격(바퀴, 0 이면 안 바뀐다) */
 export const STAGES = [
-  { from: 0, low: 0.5, top: 2.3, hoops: 1, flipEvery: 0 },
-  { from: 18, low: 0.7, top: 2.6, hoops: 1, flipEvery: 14 },
-  { from: 48, low: 0.85, top: 2.8, hoops: 2, flipEvery: 13 },
-  { from: 78, low: 0.95, top: 3.1, hoops: 3, flipEvery: 9 },
+  { from: 0, low: 0.5, top: 1.5, hoops: 1, flipEvery: 0 },
+  { from: 12, low: 0.65, top: 1.55, hoops: 1, flipEvery: 12 },
+  { from: 40, low: 0.8, top: 1.6, hoops: 2, flipEvery: 11 },
+  { from: 70, low: 0.9, top: 1.65, hoops: 3, flipEvery: 8 },
+  // 마지막 열 바퀴: 방향은 그대로, 흥이 끝까지 오른다
+  { from: 90, low: 1, top: 2.1, hoops: 3, flipEvery: 0 },
 ] as const;
 /** 방향이 바뀐다고 알리고 바뀔 때까지(초) · 바뀐 뒤 떨어지지 않게 봐주는 시간(초) */
 export const WARN = 1.1;
@@ -52,11 +61,17 @@ export class Spin {
   isClear = false;
   /** 손이 너무 앞서 헛도는 중 */
   isSlipping = false;
+  /** 흥(0~1): 딱 맞춰 돌리면 오른다 */
+  groove = 0;
   private flipLeft = Infinity;
   private warned = 0;
   private grace = 0;
   private down = 0;
   private isStarted = false;
+  private isAgainst = false;
+
+  /** random: 0 이상 1 미만 — 방향이 바뀌는 때를 판마다 다르게 한다 */
+  constructor(private readonly random: () => number) {}
 
   get plan(): (typeof STAGES)[number] {
     return STAGES[this.stage];
@@ -98,17 +113,34 @@ export class Spin {
 
   // 손이 후프보다 조금 앞서면 당겨지고, 뒤처지거나 반대로 돌면 느려진다
   private drive(dt: number, hand: number) {
-    const ahead = hand - this.speed;
-    this.isSlipping = ahead > SLIP;
+    const ahead = hand - this.speed,
+      isEasy = this.stage === 0;
+    this.isSlipping = !isEasy && ahead > SLIP;
     if (hand > 0.25) this.isStarted = true;
     if (this.isSlipping) this.speed -= DRAG * dt;
-    else if (ahead > 0) this.speed += Math.min(PULL * dt, ahead);
-    else {
+    else if (ahead > 0) {
+      const pull = isEasy ? EASY_PULL : PULL;
+      this.speed += Math.min(pull * dt, ahead);
+    } else {
       const against = hand < -0.2 ? 2.2 : 1,
         slowed = Math.min(-ahead, DRAG * against * dt * 1.6);
       this.speed -= slowed;
     }
-    this.speed = Math.min(this.plan.top, Math.max(0, this.speed));
+    this.isAgainst = hand < -0.2 && this.grace <= 0;
+    this.warm(dt, ahead);
+    const top = this.plan.top + this.groove * BOOST;
+    this.speed = Math.min(top, Math.max(0, this.speed));
+  }
+
+  // 손이 후프를 살짝 앞서 끌면 흥이 오르고, 헛돌거나 뒤처지면 식는다
+  private warm(dt: number, ahead: number) {
+    if (!this.isStarted) return;
+    const isMatched = ahead > -0.25 && !this.isSlipping && this.height > 0.9,
+      isCold = this.isSlipping || this.height < 0.9;
+    if (isMatched) this.groove += dt / WARM;
+    else if (isCold) this.groove -= dt / COOL;
+    else this.groove -= dt / (COOL * 4);
+    this.groove = Math.min(1, Math.max(0, this.groove));
   }
 
   // 느리면 흘러내리고, 살아나면 다시 올라온다
@@ -116,13 +148,16 @@ export class Spin {
     if (!this.isStarted) return;
     const { low } = this.plan,
       isWeak = this.speed < low && this.grace <= 0;
-    this.height += (isWeak ? -0.75 : 1.2) * dt;
+    // 거꾸로 돌리는 손은 후프를 금세 떨어뜨린다
+    const rise = this.isAgainst ? -2.2 : isWeak ? -0.75 : 1.2;
+    this.height += rise * dt;
     this.height = Math.min(1, this.height);
     if (this.height > 0) return;
     this.height = 0;
     this.down = PICK_UP;
     this.misses += 1;
     this.combo = 0;
+    this.groove = 0;
     const floor = this.plan.from,
       kept = this.turns - LOST;
     this.turns = Math.max(floor, kept);
@@ -151,6 +186,7 @@ export class Spin {
     if (!next || now < next.from) return;
     this.stage += 1;
     this.grace = GRACE;
+    this.warned = 0;
     this.flipLeft = next.flipEvery * 0.4;
     out.push({ type: "stage", stage: this.stage });
   }
@@ -167,7 +203,8 @@ export class Spin {
       this.way = other;
       this.speed = Math.max(low, this.speed * 0.6);
       this.grace = 0.75;
-      this.flipLeft = flipEvery;
+      const spread = 0.65 + this.random() * 0.7;
+      this.flipLeft = flipEvery * spread;
       out.push({ type: "flip", way: this.way });
       return;
     }

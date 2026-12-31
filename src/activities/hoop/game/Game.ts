@@ -24,7 +24,7 @@ const KEY_LEAD = 0.6;
 
 /** 게임 */
 export class Game extends Play<SoundKey> {
-  private spin = new Spin();
+  private spin = new Spin(Math.random);
   private stirrer = new Stirrer();
   private hero: Hero | null = null;
   private park: Park | null = null;
@@ -35,6 +35,9 @@ export class Game extends Play<SoundKey> {
   private hinted = 0;
   private demo = 0;
   private fell = false;
+  private isHot = false;
+  /** 판이 오를수록 다가간다(0~1) */
+  private near = 0;
 
   constructor(canvas: HTMLCanvasElement, host: GameHost) {
     const tip = say({
@@ -49,7 +52,7 @@ export class Game extends Play<SoundKey> {
       sounds: SOUNDS,
       tip,
       showAt: 0.8 + FLOPPED + 2.6,
-      skipAt: 1.5,
+      skipAt: 0.8 + FLOPPED + 0.9,
     });
     if (process.env.NODE_ENV !== "production")
       Object.assign(window, {
@@ -61,10 +64,15 @@ export class Game extends Play<SoundKey> {
     this.hero = new Hero(actor);
     this.park = new Park(this.toy);
     this.scene.add(this.park.root);
-    this.scene.background = this.park.sky;
     this.sun.position.set(-3.5, 5.5, 5);
     this.sun.target.position.set(0, 0.5, -0.3);
     this.shade(3, 3.2, 20);
+  }
+
+  // 머리 위에 띄운다. 눕힌 폰에서는 얼굴을 덮지 않게 옆으로 비킨다
+  private over(text: string, y: number, isLoud = false) {
+    const isWide = this.camera.aspect > 1;
+    this.call(text, isWide ? -1.35 : 0, isWide ? 1.45 : y, 0, isLoud);
   }
 
   protected fit(aspect: number) {
@@ -80,7 +88,7 @@ export class Game extends Play<SoundKey> {
   protected reset() {
     this.fit(this.camera.aspect);
     this.camera.updateProjectionMatrix();
-    this.spin = new Spin();
+    this.spin = new Spin(Math.random);
     this.stirrer = new Stirrer();
     this.hero?.reset();
     this.park?.reset();
@@ -88,6 +96,9 @@ export class Game extends Play<SoundKey> {
     this.keyWay = 0;
     this.demo = 0;
     this.fell = false;
+    this.isHot = false;
+    this.near = 0;
+    this.dusk(0);
     this.guide.style.display = "block";
     this.dial.show(true);
     this.showTurns();
@@ -120,6 +131,11 @@ export class Game extends Play<SoundKey> {
     return true;
   }
 
+  override stop() {
+    super.stop();
+    for (const sky of this.park?.skies ?? []) sky.dispose();
+  }
+
   protected override blur() {
     this.keyWay = 0;
     this.finger = null;
@@ -139,6 +155,8 @@ export class Game extends Play<SoundKey> {
       speed = this.isStarted ? spin.speed : 0.7;
     this.dial.turn(angle);
     this.dial.point(spin.way, spin.isWarned, time);
+    this.dial.warm(spin.groove, spin.isSlipping, time);
+    this.feelHot(spin.groove);
     this.hero?.update({
       dt,
       time,
@@ -147,6 +165,8 @@ export class Game extends Play<SoundKey> {
       height: spin.height,
       isDown: spin.isDown,
       isSlipping: spin.isSlipping,
+      groove: spin.groove,
+      stage: spin.stage,
       rested,
     });
     if (this.hero)
@@ -160,10 +180,12 @@ export class Game extends Play<SoundKey> {
           height: spin.height,
           count: spin.plan.hoops,
           isSlipping: spin.isSlipping,
+          isWarned: spin.isWarned,
         },
         rested,
       );
     if (rested >= 0) this.closeIn(rested);
+    else this.lookOn(dt);
     if (rested > 0.8 + FLOPPED && !this.fell) {
       this.fell = true;
       this.sounds.play("plop", 0.6);
@@ -174,15 +196,48 @@ export class Game extends Play<SoundKey> {
 
   /* ─── 내부 ─────────────────────────── */
 
+  // 판이 오를수록 카메라가 낮게 다가간다
+  private lookOn(dt: number) {
+    const fade = -1.6 * dt,
+      wanted = this.spin.stage / 4;
+    this.near += (wanted - this.near) * (1 - Math.exp(fade));
+    const isWide = this.camera.aspect > 1,
+      aim = isWide ? 0.78 : 0.5;
+    this.camera.position.set(0, 2.15 - this.near * 0.75, 5.6 - this.near * 0.45);
+    this.camera.lookAt(0, aim + this.near * 0.06, 0);
+  }
+
   // 깬 뒤: 매트로 다가간다
   private closeIn(rested: number) {
     const gone = Math.min(1, rested / 2),
       eased = gone * gone * (3 - 2 * gone),
       isWide = this.camera.aspect > 1,
-      from = isWide ? 0.78 : 0.5,
-      to = isWide ? 0.7 : 0.62;
-    this.camera.position.set(0, 2.15 - eased * 0.75, 5.6 - eased * 0.9);
-    this.camera.lookAt(0, from + (to - from) * eased, -eased * 0.5);
+      { lerp } = THREE.MathUtils,
+      aim = isWide ? 0.78 : 0.56;
+    this.camera.position.set(0, lerp(1.4, 1.25, eased), lerp(5.15, 4.5, eased));
+    this.camera.lookAt(0, lerp(aim, isWide ? 0.62 : 0.56, eased), -eased * 0.5);
+  }
+
+  // 하늘과 빛: 저녁에서 밤으로
+  private dusk(stage: number) {
+    const { park, sun, air } = this;
+    if (!park) return;
+    const at = Math.min(stage, park.skies.length - 1);
+    this.scene.background = park.skies[at];
+    sun.color.set(["#fff3e0", "#ffe3c8", "#ffd0c8", "#d8d4ff"][at]);
+    sun.intensity = [2.6, 2.4, 2.2, 1.9][at];
+    air.color.set(["#ffffff", "#fff0ea", "#f0e4ff", "#cfd4ff"][at]);
+  }
+
+  // 흥이 끝까지 오르면 한 번 알린다
+  private feelHot(groove: number) {
+    if (groove < 0.55) this.isHot = false;
+    if (groove < 1 || this.isHot) return;
+    this.isHot = true;
+    this.over("FEVER!", 1.75, true);
+    this.sounds.play("combo", 1.6);
+    this.bits.burst([0, 0.8, 0.5], 26, CONFETTI, 3.4);
+    buzz([12, 24, 12]);
   }
 
   private start() {
@@ -207,7 +262,7 @@ export class Game extends Play<SoundKey> {
       this.bits.burst([0, 0.7, 0.5], 10, CONFETTI, 2.6);
     } else if (event.type === "warn") {
       sounds.play("meow");
-      this.call("REVERSE!", 0, 1.95, 0, true);
+      this.over("REVERSE!", 1.95, true);
       buzz([10, 30, 10]);
     } else if (event.type === "flip") {
       park?.tap();
@@ -217,12 +272,13 @@ export class Game extends Play<SoundKey> {
       this.showTurns();
       sounds.play("drop");
       this.shake(0.7);
-      this.call("MISS", 0, 1.8, 0, true);
+      this.over("MISS", 1.8, true);
     } else if (event.type === "up") sounds.play("snap", 0.9);
     else if (event.type === "stage") {
-      const words = ["", "SPEED UP!", "+1 HOOP!", "+1 HOOP!"];
+      const words = ["", "SPEED UP!", "+1 HOOP!", "+1 HOOP!", "LAST 10!"];
+      this.dusk(event.stage);
       sounds.play("combo", 1.3);
-      this.call(words[event.stage], 0, 1.95, 0, true);
+      this.over(words[event.stage], 1.95, true);
       this.bits.burst([0, 0.8, 0.5], 24, CONFETTI, 3.2);
     } else this.finale();
   }
@@ -230,11 +286,12 @@ export class Game extends Play<SoundKey> {
   // 너무 빠르거나 느리면 한마디
   private hint(dt: number) {
     this.hinted = Math.max(0, this.hinted - dt);
-    if (this.hinted > 0 || this.spin.isDown) return;
-    const isSinking = this.spin.height < 0.75;
-    if (!isSinking && !this.spin.isSlipping) return;
+    const { spin } = this;
+    if (this.hinted > 0 || spin.isDown) return;
+    const isSinking = spin.height < 0.75;
+    if (!isSinking && !spin.isSlipping) return;
     this.hinted = 1.5;
-    this.call(isSinking ? "FASTER!" : "TOO FAST!", 0, 1.75, 0);
+    this.over(spin.isSlipping ? "TOO FAST!" : "FASTER!", 1.75);
   }
 
   private finale() {

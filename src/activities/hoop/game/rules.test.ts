@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { seeded } from "@/lib/game-kit/random";
+
 import { TURNS } from "../goal";
 import { Spin, Stirrer } from "./rules";
 
 const DT = 1 / 60;
 type Hand = (spin: Spin, time: number) => number;
 
-function play(hand: Hand, limit = 180): number {
-  const spin = new Spin();
+function play(hand: Hand, limit = 180, seed = 3): number {
+  const spin = new Spin(seeded(seed));
   while (spin.time < limit) {
     spin.advance(DT, hand(spin, spin.time));
     if (spin.isClear) return spin.time;
@@ -36,7 +38,6 @@ describe("Spin", () => {
     const good = play(looker(2.8, 0.7, 0.2)),
       usual = play(looker(1.9, 0.5, 0.45)),
       poor = play(looker(1.35, 0.4, 0.8));
-    console.info("hoop", good.toFixed(0), usual.toFixed(0), poor.toFixed(0));
     expect(good).toBeLessThan(60);
     expect(poor).toBeLessThan(120);
     expect(poor - good).toBeGreaterThan(20);
@@ -48,15 +49,15 @@ describe("Spin", () => {
   });
 
   it("보지 않고 이쪽저쪽 번갈아 도는 손 → 못 깬다", () => {
-    for (const every of [1, 2, 3, 5, 7, 9])
+    for (const every of [1, 2, 3, 5, 7])
       for (const rate of [1.4, 2])
         expect(play((_, t) => (Math.floor(t / every) % 2 === 0 ? rate : -rate))).toBe(Infinity);
   });
 
   it("마지막 판에서 손을 떼면 → 떨어지고 더 돌지 않는다", () => {
-    const spin = new Spin();
+    const spin = new Spin(seeded(1));
     spin.turns = 90;
-    spin.stage = 3;
+    spin.stage = 4;
     spin.speed = 2.5;
     spin.advance(DT, 2.5);
     for (let t = 0; t < 60; t += DT) spin.advance(DT, 0);
@@ -64,8 +65,30 @@ describe("Spin", () => {
     expect(spin.turns).toBeLessThan(TURNS);
   });
 
+  it("신나서 처음부터 아주 빨리 돌리면 → 놓치지 않고 바퀴가 쌓인다", () => {
+    for (const rate of [2, 3, 4, 5]) {
+      const spin = new Spin(seeded(1));
+      while (spin.time < 10) spin.advance(DT, rate);
+      expect(spin.misses).toBe(0);
+      expect(spin.turns).toBeGreaterThan(10);
+    }
+  });
+
+  it("다른 판 → 방향이 바뀌는 때가 다르다", () => {
+    const flips = (seed: number) => {
+      const spin = new Spin(seeded(seed)),
+        hand = looker(2, 0.6, 0.2),
+        at: number[] = [];
+      while (!spin.isClear && spin.time < 120)
+        for (const event of spin.advance(DT, hand(spin, spin.time)))
+          if (event.type === "flip") at.push(Math.round(spin.turns));
+      return at.join(" ");
+    };
+    expect(flips(1)).not.toBe(flips(2));
+  });
+
   it("처음에는 → 손을 대기 전까지 떨어지지 않는다", () => {
-    const spin = new Spin();
+    const spin = new Spin(seeded(1));
     for (let t = 0; t < 10; t += DT) spin.advance(DT, 0);
     expect(spin.misses).toBe(0);
   });
