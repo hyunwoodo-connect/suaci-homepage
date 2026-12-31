@@ -31,6 +31,7 @@ export const PRINTS = [
   "melody",
   "metro",
   "hoops",
+  "plush",
   "jump_rope",
   "nordic",
   "snack",

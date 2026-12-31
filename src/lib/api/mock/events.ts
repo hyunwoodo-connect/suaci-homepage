@@ -369,6 +369,17 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "claw01",
+    slug: "claw",
+    activityId: "claw",
+    card: { title: "인형 뽑기", summary: "내가 집게가 되어 인형을 건져요.", order: 35 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "끌어서 움직이고 놓아 내려가요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {
