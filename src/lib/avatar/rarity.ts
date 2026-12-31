@@ -74,6 +74,7 @@ const TABLE: Readonly<Record<string, Rarity>> = {
   melody: "rare",
   metro: "rare",
   hoops: "rare",
+  snack: "rare",
 };
 
 // 칸 가운데는 하얗게 비운다 — 그 위에 얹은 옷 그림이 제 색으로 보이고 등급 색은 가장자리에서 빛난다

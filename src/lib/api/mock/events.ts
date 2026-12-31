@@ -328,6 +328,21 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "cartrun01",
+    slug: "cart-run",
+    activityId: "cart-run",
+    card: {
+      title: "카트 타고 한 바퀴",
+      summary: "톡 눌러 꺾으며 간식 서른 개를 담아요.",
+      order: 31,
+    },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "톡 누르면 꺾어요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {

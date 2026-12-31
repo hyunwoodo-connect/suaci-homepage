@@ -31,7 +31,6 @@ const INTENTIONALLY_UNUSED: Record<string, string> = {
   snd_wind: "바람 반복음은 '숨소리 같다'는 지적으로 꺼 두었다",
   // 아직 열지 않은 게임의 옷 무늬 — 게임을 올릴 때 옷장 목록(PRINTS)과 함께 켠다
   print_leaf: "아직 열지 않은 게임의 옷",
-  print_snack: "아직 열지 않은 게임의 옷",
   print_shell: "아직 열지 않은 게임의 옷",
   print_nordic: "아직 열지 않은 게임의 옷",
   print_jump_rope: "아직 열지 않은 게임의 옷",
