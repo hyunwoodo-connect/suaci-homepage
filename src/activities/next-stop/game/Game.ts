@@ -42,6 +42,19 @@ export class Game extends Play<SoundKey> {
   private hero: Hero | null = null;
   private car: Car | null = null;
   private readonly riders = new Riders(this.toy);
+  /** 손이 지나간 자국 */
+  private readonly trail = add(this.frame.root, "div", {
+    position: "absolute",
+    left: "50%",
+    bottom: "calc(min(150px, 26dvh) + 34px + env(safe-area-inset-bottom))",
+    width: "10px",
+    height: "130px",
+    marginLeft: "-5px",
+    borderRadius: "5px",
+    background: "linear-gradient(to top, transparent, #08341E)",
+    transformOrigin: "50% 100%",
+    pointerEvents: "none",
+  });
   private readonly guide = this.hand();
   private readonly cover = add(this.frame.root, "div", {
     position: "absolute",
@@ -50,6 +63,8 @@ export class Game extends Play<SoundKey> {
     transform: "translateX(-101%)",
   });
   private demo: Animation | null = null;
+  private streak: Animation | null = null;
+  private pan = 0;
   private spare = 0;
   private finger: { id: number; x: number; y: number } | null = null;
   private readonly pull = new THREE.Vector2();
@@ -81,7 +96,7 @@ export class Game extends Play<SoundKey> {
       models: MODELS,
       sounds: SOUNDS,
       tip,
-      showAt: 3.9,
+      showAt: 3.1,
       skipAt: 1.2,
     });
     if (process.env.NODE_ENV !== "production")
@@ -191,7 +206,14 @@ export class Game extends Play<SoundKey> {
       }
     }
     if (this.off < 0)
-      this.hero?.update(dt, { ...this.mine(), lift: 0 }, ride.squeeze, ride.sway, ride.daze);
+      this.hero?.update(
+        dt,
+        { ...this.mine(), lift: 0 },
+        ride.squeeze,
+        ride.sway,
+        ride.daze,
+        ride.slip,
+      );
     this.riders.update(ride.riders, ride, ride.sway, dt, time);
     this.car?.update(ride, ride, time, this.off < 0);
     this.watch(dt, ride.z);
@@ -209,6 +231,8 @@ export class Game extends Play<SoundKey> {
     this.begin();
     this.demo?.cancel();
     this.guide.style.display = "none";
+    this.streak?.cancel();
+    this.trail.style.display = "none";
     this.frame.after(1600, () => this.frame.showTip(false));
   }
 
@@ -392,8 +416,13 @@ export class Game extends Play<SoundKey> {
       fade = -6 * dt,
       rate = 1 - Math.exp(fade);
     this.look += (wanted - this.look) * rate;
-    this.camera.position.set(0, isWide ? 9.4 : 6.1, this.look + (isWide ? 6.2 : 4.3));
-    this.camera.lookAt(0, 0.2, this.look - (isWide ? 0.7 : 0.55));
+    // 벽에 붙어도 몸이 잘리지 않게 옆으로도 따라간다
+    const { x } = this.mine(),
+      over = Math.max(0, Math.abs(x) - 0.7),
+      pan = isWide ? 0 : Math.sign(x) * over * 1.25;
+    this.pan += (pan - this.pan) * rate;
+    this.camera.position.set(this.pan, isWide ? 8.6 : 5.7, this.look + (isWide ? 7 : 4.8));
+    this.camera.lookAt(this.pan, 0.2, this.look - (isWide ? 0.6 : 0.45));
     this.sun.position.set(3.2, 8, this.look + 3.5);
     this.sun.target.position.set(0, 0, this.look);
   }
@@ -402,23 +431,45 @@ export class Game extends Play<SoundKey> {
     this.setTally(`${this.ride.train}/${TRAINS}`);
   }
 
+  // 손 그림이 자국을 남기며 문 쪽으로 끄는 시범
   private showHand() {
     this.guide.style.display = "block";
+    this.trail.style.display = "block";
+    // 밝은 바닥에서도 손이 또렷하게
+    this.guide.style.filter =
+      "drop-shadow(0 0 1.5px #08341E) drop-shadow(0 3px 4px rgba(8, 52, 30, 0.45))";
     this.demo?.cancel();
-    const aside = this.ride.doorX > 0 ? 26 : -26,
-      far = `translate(${aside}px, -84px)`;
+    this.streak?.cancel();
+    const { doorX, x } = this.ride,
+      aside = Math.max(-70, Math.min(70, (doorX - x) * 34)),
+      long = 130,
+      far = `translate(${aside}px, ${20 - long}px)`,
+      tilt = `rotate(${Math.atan2(aside, long)}rad)`;
+    style(this.trail, { transform: `${tilt} scaleY(1)`, opacity: "0.7" });
     if (REDUCED_MOTION) {
       this.guide.style.transform = far;
       return;
     }
+    const pace = { duration: 1700, iterations: Infinity, easing: "ease-in-out" } as const;
     this.demo = this.guide.animate(
       [
         { transform: "translate(0, 20px)", opacity: 0 },
-        { transform: "translate(0, 20px)", opacity: 1, offset: 0.2 },
+        { transform: "translate(0, 20px)", opacity: 1, offset: 0.15 },
         { transform: far, opacity: 1, offset: 0.7 },
+        { transform: far, opacity: 1, offset: 0.88 },
         { transform: far, opacity: 0 },
       ],
-      { duration: 1700, iterations: Infinity, easing: "ease-in-out" },
+      pace,
+    );
+    this.streak = this.trail.animate(
+      [
+        { transform: `${tilt} scaleY(0)`, opacity: 0.75 },
+        { transform: `${tilt} scaleY(0)`, opacity: 0.75, offset: 0.15 },
+        { transform: `${tilt} scaleY(1)`, opacity: 0.75, offset: 0.7 },
+        { transform: `${tilt} scaleY(1)`, opacity: 0.75, offset: 0.88 },
+        { transform: `${tilt} scaleY(1)`, opacity: 0 },
+      ],
+      pace,
     );
   }
 }

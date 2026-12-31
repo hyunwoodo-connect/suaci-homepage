@@ -75,6 +75,11 @@ export class Car {
     for (const side of [-1, 1] as const) for (const at of SPOTS) this.gate(toy, side, at);
     this.ground = new THREE.MeshStandardMaterial({ color: STATIONS[0], roughness: 0.9 });
     this.train.add(this.platform(toy));
+    // 승강장은 화면 끝까지 이어진다
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(60, 0.1, 60), this.ground);
+    floor.position.set(0, -0.36, 0);
+    floor.receiveShadow = true;
+    this.train.add(floor);
     for (const side of [-1, 1]) {
       const deck = new THREE.Mesh(new THREE.BoxGeometry(16, 0.3, 7), this.ground);
       deck.position.set(0, -0.17, side * (z + 3.68));
@@ -168,7 +173,7 @@ export class Car {
           wanted = gate.x + dir * apart;
         each.position.x += (wanted - each.position.x) * 0.35;
       }
-      gate.frame.visible = isThis && ride.door !== "shut";
+      gate.frame.visible = isThis;
       gate.lamp.visible = isThis;
       const isRed = isThis && ride.door !== "open";
       gate.lamp.material.color.set(!isThis ? GRAY : isRed || (isLate && isLit) ? RED : "#3ddc84");

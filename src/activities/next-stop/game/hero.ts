@@ -10,7 +10,7 @@ import { BODY_CENTER } from "@/lib/game-kit/actor";
 
 // 만원 열차의 나: 가는 쪽을 보고 종종걸음 치고, 끼면 홀쭉하게 늘어나고, 빠져나오면 통 하고 돌아온다
 
-const SIZE = 0.78;
+const SIZE = 0.84;
 const SIDES: readonly ArmSide[] = ["left", "right"],
   LOOSE = new THREE.Vector3(0.62, -0.72, 0.1),
   WIDE = new THREE.Vector3(1, -0.18, 0.1);
@@ -40,6 +40,7 @@ export class Hero {
     squeeze: number,
     sway: number,
     daze = 0,
+    slip = 0,
   ) {
     const { root, rig } = this.actor,
       speed = Math.hypot(spot.vx, spot.vz),
@@ -60,16 +61,16 @@ export class Hero {
     this.thinSpeed += pull * dt;
     this.thin += this.thinSpeed * dt;
     const thin = Math.max(-0.4, Math.min(1.2, this.thin)),
-      across = SIZE * (1 - thin * 0.2),
-      tall = SIZE * (1 + thin * 0.15),
+      across = SIZE * (1 - thin * 0.24),
+      tall = SIZE * (1 + thin * 0.2),
       step = Math.sin(this.stride) * this.pace;
     root.position.set(spot.x, spot.lift + Math.abs(step) * 0.045, spot.z);
     // 눌리면 어깨부터 비집고, 튕기면 뒤로 젖혀 휘청인다
-    const edge = Math.max(0, thin) * 0.75,
+    const edge = Math.max(0, thin) * 1.15,
       reelPhase = daze * 26,
-      reel = daze > 0 ? Math.sin(reelPhase) * 0.22 : 0;
+      reel = daze > 0 ? Math.sin(reelPhase) * 0.34 : 0;
     root.rotation.set(0, this.face + edge, 0);
-    root.rotateX(daze > 0 ? -0.34 : this.pace * 0.1);
+    root.rotateX(daze > 0 ? -0.55 : this.pace * (0.12 + slip * 0.16));
     root.rotateZ(-sway * 0.03 + reel);
     root.scale.set(across, tall, across);
     if (!rig) return;
@@ -116,7 +117,7 @@ export class Hero {
     step.crouch = down * 0.95;
     step.nod = down * 0.42;
     step.chestTurn = down * 0.18;
-    step.headSide = -down * 0.12;
+    step.headSide = -down * 0.12 + pet * 0.05;
     // rig 의 left 가 고양이 쪽이다
     step.left = { sw: 0.75 * down + pet * 0.1, low: 0.12 + pet * 0.08, bend: 0.15 };
     step.right = { sw: 0.2 * down, low: 0.45, bend: 0.4 };

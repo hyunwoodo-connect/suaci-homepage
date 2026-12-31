@@ -126,6 +126,8 @@ describe("Commute", () => {
     const push = Array.from({ length: 12 }, (_, i) =>
       play(i, (ride) => unit(ride.doorX - ride.x, ride.side * (ROOM.z + 1) - ride.z)),
     );
+    const mean = (list: number[]) => list.reduce((sum, t) => sum + t, 0) / list.length;
+    expect(mean(push) - mean(quick)).toBeGreaterThan(10);
     const sorted = [...slow].sort((a, b) => a - b);
     expect(Math.max(...quick)).toBeLessThan(120);
     expect(sorted[11]).toBeLessThan(120);

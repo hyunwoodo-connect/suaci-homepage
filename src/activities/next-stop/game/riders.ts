@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { Solid } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
+import { ROOM } from "./rules";
 import type { Rider } from "./rules";
 
 // 승객: 말랑한 동물 직장인들. 밀면 납작해지며 기우뚱하고, 나를 돌아본다
@@ -73,7 +74,14 @@ export class Riders {
         walkPhase = time * 13 + i,
         step = rider.isOut ? Math.abs(Math.sin(walkPhase)) * 0.09 : 0;
       mesh.position.set(rider.x, step, rider.z);
-      if (rider.isOut) body.face += (Math.PI - body.face) * rate;
+      if (rider.isOut) {
+        // 승강장에 나서면 흩어지는 쪽을 본다
+        const isStrolling = Math.abs(rider.z) > ROOM.z + 0.9,
+          way = isStrolling ? (rider.lane * Math.PI) / 2 : Math.PI,
+          off = way - body.face,
+          turn = Math.atan2(Math.sin(off), Math.cos(off));
+        body.face += turn * rate;
+      }
       mesh.scale.set(wide, squash, wide);
       // 밀리면 나를 돌아본다. 자는 사람은 그대로 잔다
       if (rider.shoved > 0.25 && !rider.isOut && (rider.kind !== "sleeper" || isAwake)) {

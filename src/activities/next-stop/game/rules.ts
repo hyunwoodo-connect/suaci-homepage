@@ -19,7 +19,7 @@ const HEAD_ON = 0.42;
 export const DAZE = 0.75;
 /** 문이 닫히는 데 걸리는 시간 · 다시 열릴 때까지(초) */
 export const CLOSING = 1.3;
-const SHUT = 2.2;
+const SHUT = 3.2;
 /** 문 자리 셋 */
 const SPOTS = [-1.05, 0, 1.05] as const;
 
@@ -47,6 +47,8 @@ export interface Rider {
   bonks: number;
   /** 먼저 내렸다 */
   isOut: boolean;
+  /** 내린 뒤 흩어지는 쪽 */
+  lane: number;
 }
 
 /** 열차 하나: 승객 수, 흔들림의 세기, 문이 열려 있는 시간, 문이 도중에 반대쪽으로 바뀌나 */
@@ -61,7 +63,7 @@ interface TrainPlan {
   isRush: boolean;
 }
 const PLANS: readonly TrainPlan[] = [
-  { plain: 7, pack: 0, sleeper: 0, sway: 0, open: 12, isSwapped: false, isRush: false },
+  { plain: 7, pack: 0, sleeper: 0, sway: 0, open: 9, isSwapped: false, isRush: false },
   { plain: 11, pack: 3, sleeper: 2, sway: 0, open: 5, isSwapped: false, isRush: false },
   { plain: 13, pack: 5, sleeper: 3, sway: 3.4, open: 5, isSwapped: false, isRush: false },
   { plain: 13, pack: 4, sleeper: 3, sway: 0, open: 5, isSwapped: true, isRush: false },
@@ -72,6 +74,9 @@ const PLANS: readonly TrainPlan[] = [
 /** 우르르 내리는 빠르기(m/s) · 시작하는 때(초) */
 const RUSH = 1.15,
   RUSH_AT = 0.7;
+/** 한 사람씩 내리는 간격(초) · 내린 사람의 걸음(m/s) */
+const TURN = 0.36,
+  STROLL = 1.7;
 
 export type Door = "open" | "closing" | "shut";
 export type Happening =
@@ -120,6 +125,8 @@ export class Commute {
   private swapAt = Infinity;
   private touched = new Set<number>();
   private hasDashed = false;
+  private turn = 0;
+  private lane = 1;
 
   constructor(private readonly rand: () => number) {
     this.board();
@@ -210,6 +217,9 @@ export class Commute {
         z = ROOM.z - 0.6 - along * (ROOM.z * 2 - 0.6);
         x = this.x + (this.doorX - this.x) * along + across * 0.35;
       }
+      // 첫 열차는 문 앞을 비워 문이 바로 보이게 한다
+      const isAtDoor = Math.hypot(x - this.doorX, z + ROOM.z) < 1.5;
+      if (this.train === 0 && isAtDoor) continue;
       const isFree = this.riders.every((o) => Math.hypot(o.x - x, o.z - z) > (o.r + r) * 0.92);
       if (isFree && Math.hypot(this.x - x, this.z - z) > ME + r + 0.05) break;
     }
@@ -226,6 +236,7 @@ export class Commute {
       shoved: 0,
       bonks: 0,
       isOut: false,
+      lane: 1,
     });
   }
 
@@ -314,9 +325,10 @@ export class Commute {
     const fade = -5 * dt,
       calm = Math.exp(fade);
     const { isRushing } = this;
+    if (isRushing) this.letOut(dt);
     for (const rider of this.riders) {
       if (rider.isOut) {
-        rider.z += this.side * RUSH * 1.3 * dt;
+        this.stroll(rider, dt);
         continue;
       }
       if (isRushing && rider.kind !== "sleeper") this.flow(rider, dt);
@@ -332,28 +344,50 @@ export class Commute {
     }
   }
 
-  private isByDoor(rider: Rider): boolean {
-    const wall = this.side * ROOM.z;
-    return Math.hypot(rider.x - this.doorX, rider.z - wall) < 1.25;
-  }
-
-  // 우르르: 서 있을 자리가 문 쪽으로 흘러간다. 문을 나선 사람은 승강장으로 걸어간다
+  // 우르르: 서 있을 자리가 문 쪽으로 흘러간다
   private flow(rider: Rider, dt: number) {
-    const wall = this.side * ROOM.z,
-      dx = this.doorX - rider.homeX,
-      dz = wall + this.side * 0.3 - rider.homeZ,
+    const dx = this.doorX - rider.homeX,
+      dz = this.side * ROOM.z - rider.homeZ,
       gap = Math.max(0.001, Math.hypot(dx, dz)),
       step = Math.min(gap, RUSH * dt);
     rider.homeX += (dx / gap) * step;
     rider.homeZ += (dz / gap) * step;
-    const isAtDoor = Math.abs(rider.x - this.doorX) < DOOR_HALF,
-      isNear = Math.abs(rider.z - wall) < rider.r + 0.2;
-    if (isAtDoor && isNear) rider.isOut = true;
+  }
+
+  // 문 앞에서 가장 가까운 한 사람씩 차례로 내린다 — 한꺼번에 몰려 서로를 뚫지 않게
+  private letOut(dt: number) {
+    this.turn -= dt;
+    if (this.turn > 0 || this.door !== "open") return;
+    const wall = this.side * ROOM.z;
+    let first: Rider | null = null,
+      least = 0.95;
+    for (const rider of this.riders) {
+      const away = Math.hypot(rider.x - this.doorX, rider.z - wall);
+      if (rider.kind === "sleeper" || rider.isOut || away >= least) continue;
+      least = away;
+      first = rider;
+    }
+    if (!first) return;
+    first.isOut = true;
+    this.turn = TURN;
+    this.lane = -this.lane;
+    first.lane = this.lane;
+  }
+
+  // 내린 사람: 문 한가운데로 나가서, 기둥 앞을 지나 좌우로 흩어진다
+  private stroll(rider: Rider, dt: number) {
+    const far = rider.z * this.side - ROOM.z,
+      step = STROLL * dt;
+    if (far < 0.95) {
+      const aside = this.doorX - rider.x;
+      rider.x += Math.sign(aside) * Math.min(Math.abs(aside), step);
+      if (far > -0.3 || Math.abs(aside) < 0.3) rider.z += this.side * step;
+    } else rider.x += rider.lane * step;
   }
 
   // 겹친 몸을 서로 밀어낸다: 가벼운 쪽이 더 밀린다
   private separate() {
-    const { riders, isRushing } = this;
+    const { riders } = this;
     for (const [i, a] of riders.entries()) {
       if (a.isOut) continue;
       for (let j = i + 1; j < riders.length; j += 1) {
@@ -362,9 +396,7 @@ export class Commute {
         const dx = b.x - a.x,
           dz = b.z - a.z,
           gap = Math.max(0.001, Math.hypot(dx, dz)),
-          // 우르르 내릴 때 문 앞에서는 서로 몸을 접는다(끼지 않게)
-          slim = isRushing && this.isByDoor(a) && this.isByDoor(b) ? 0.55 : 1,
-          over = (a.r + b.r) * slim - gap;
+          over = a.r + b.r - gap;
         if (over <= 0) continue;
         const share = b.weight / (a.weight + b.weight),
           nx = dx / gap,
