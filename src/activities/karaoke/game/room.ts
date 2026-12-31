@@ -1,0 +1,266 @@
+import * as THREE from "three";
+
+import { toyCat } from "@/lib/game-kit/critters";
+import { Solid } from "@/lib/game-kit/solid";
+import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+
+import type { Note, Way } from "./rules";
+
+// 노래방: 소파와 미러볼, 막대가 춤추는 벽, 양옆의 고양이 둘. 머리 위 띠로 화살표가 온다
+
+/** 띠: 고리의 자리와 높이, 1초에 가는 거리(m) */
+export const LANE = { ring: -0.74, y: 2.12, z: 0.35, speed: 1.02 } as const;
+const PAINT: Record<Way, string> = {
+  left: "#4db8ff",
+  right: "#ff6f91",
+  up: "#ffc93c",
+  down: "#4fd68b",
+};
+const FLIPPED = "#9b5cff";
+const TURN: Record<Way, number> = { up: 0, left: Math.PI / 2, down: Math.PI, right: -Math.PI / 2 };
+const MOODS = [
+  { wall: "#5b3fa8", bars: "#ff8fb8" },
+  { wall: "#3f57b8", bars: "#7fe0ff" },
+  { wall: "#7a2f9e", bars: "#ffd25e" },
+  { wall: "#c2386f", bars: "#fff08a" },
+] as const;
+const BARS = 9,
+  SPOTS = 16,
+  ARROWS = 12;
+
+interface Arrow {
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  horns: THREE.Object3D;
+}
+
+/** 방과 띠 */
+export class Room {
+  readonly root = new THREE.Group();
+  private readonly wall = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  private readonly glow = new THREE.MeshStandardMaterial({ roughness: 0.5 });
+  private readonly bars: THREE.Mesh[] = [];
+  private readonly cats: THREE.Mesh[] = [];
+  private readonly spots: THREE.Mesh[] = [];
+  private readonly ball: THREE.Mesh;
+  private readonly ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly arrows: Arrow[] = [];
+  private readonly gone = new Map<number, number>();
+  private readonly tint = new THREE.Color();
+  private pulse = 0;
+  private thump = 0;
+
+  constructor(toy: THREE.Material) {
+    const { root } = this;
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 12),
+      new THREE.MeshStandardMaterial({ color: "#6d4bb5", roughness: 0.55 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.07;
+    floor.receiveShadow = true;
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(14, 9), this.wall);
+    back.position.set(0, 3, -2.1);
+    back.receiveShadow = true;
+    const stand = new Solid()
+      .tube(1.5, 1.56, 0.08, "#ffd9ec", { at: [0, -0.045, 0.05] })
+      .ring(1.5, 0.045, "#ff8fb8", { at: [0, 0, 0.05], turn: [Math.PI / 2, 0, 0] })
+      // 소파
+      .box([2.5, 0.34, 0.95], "#ff9fbd", { at: [0, 0.2, -1.3] }, 0.12)
+      .box([2.6, 0.62, 0.28], "#ff86ac", { at: [0, 0.62, -1.82] }, 0.13)
+      .box([0.28, 0.5, 0.95], "#ff86ac", { at: [-1.32, 0.3, -1.3] }, 0.12)
+      .box([0.28, 0.5, 0.95], "#ff86ac", { at: [1.32, 0.3, -1.3] }, 0.12)
+      .box([0.4, 0.3, 0.16], "#caf15e", { at: [0.98, 0.52, -1.5], turn: [-0.3, -0.2, 0.1] }, 0.07)
+      // 스피커
+      .box([0.55, 1.1, 0.5], "#3a2a66", { at: [-2.1, 0.55, -1.3] }, 0.08)
+      .box([0.55, 1.1, 0.5], "#3a2a66", { at: [2.1, 0.55, -1.3] }, 0.08)
+      .tube(0.18, 0.18, 0.05, "#caf15e", { at: [-2.1, 0.75, -1.04], turn: [Math.PI / 2, 0, 0] })
+      .tube(0.18, 0.18, 0.05, "#caf15e", { at: [2.1, 0.75, -1.04], turn: [Math.PI / 2, 0, 0] })
+      .mesh(toy);
+    root.add(floor, back, stand);
+    for (let i = 0; i < BARS; i += 1) {
+      const shape = new THREE.BoxGeometry(0.24, 1, 0.1);
+      shape.translate(0, 0.5, 0);
+      const bar = new THREE.Mesh(shape, this.glow);
+      bar.position.set((i - (BARS - 1) / 2) * 0.36, 1.02, -2);
+      this.bars.push(bar);
+    }
+    const mirror = new THREE.IcosahedronGeometry(0.3, 2),
+      shiny = new THREE.MeshStandardMaterial({
+        color: "#e8ecff",
+        roughness: 0.15,
+        metalness: 0.35,
+        flatShading: true,
+        emissive: "#8f8fd8",
+        emissiveIntensity: 0.35,
+      });
+    this.ball = new THREE.Mesh(mirror, shiny);
+    this.ball.position.set(0, 3.45, -0.7);
+    const string = new Solid().tube(0.012, 0.012, 2, "#ffffff", { at: [0, 4.7, -0.7] }).mesh(toy);
+    string.castShadow = false;
+    root.add(...this.bars, this.ball, string);
+    const dot = new THREE.CircleGeometry(0.11, 14);
+    for (let i = 0; i < SPOTS; i += 1) {
+      const light = new THREE.MeshBasicMaterial({
+        color: ["#ffffff", "#ffd0ea", "#caf15e", "#a8e6ff"][i % 4],
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+      });
+      const spot = new THREE.Mesh(dot.clone(), light);
+      this.spots.push(spot);
+      root.add(spot);
+    }
+    dot.dispose();
+    for (const side of [-1, 1]) {
+      const cat = toyCat(toy, side < 0 ? "#5b5560" : "#f0a35e");
+      cat.scale.setScalar(1.25);
+      cat.position.set(side * 0.98, 0, 0.45);
+      cat.rotation.y = -side * 0.35;
+      this.cats.push(cat);
+      root.add(cat);
+    }
+    this.ring = this.lane(toy);
+    this.mood(0);
+  }
+
+  /** 판이 바뀌면 방의 빛도 바뀐다 */
+  mood(stage: number) {
+    const { wall, bars } = MOODS[stage];
+    this.wall.color.set(wall);
+    this.glow.color.set(bars);
+    this.glow.emissive.set(bars);
+    this.glow.emissiveIntensity = 0.4;
+  }
+
+  /** 맞힘: 고리가 번쩍한다 */
+  flash(isRight: boolean) {
+    this.pulse = isRight ? 1 : 0.4;
+    this.ring.material.color.set(isRight ? "#ffffff" : "#ff5d5d");
+  }
+
+  /** 새 곡 */
+  reset() {
+    this.gone.clear();
+    this.mood(0);
+  }
+
+  /** time: 곡의 시각, beats: 박자, rested: 깬 뒤의 초 */
+  update(
+    dt: number,
+    clock: number,
+    notes: readonly Note[],
+    time: number,
+    beats: number,
+    rested: number,
+  ) {
+    const beatPhase = beats * Math.PI * 2,
+      hop = Math.max(0, Math.sin(beatPhase / 2)),
+      lively = REDUCED_MOTION ? 0.3 : 1;
+    this.thump += ((rested >= 0 ? 0.25 : 1) - this.thump) * Math.min(1, dt * 3);
+    for (const [i, bar] of this.bars.entries()) {
+      const phase = beatPhase * 0.5 + i * 1.7,
+        wave = Math.abs(Math.sin(phase)) * 0.7 + 0.15;
+      bar.scale.y = 0.2 + wave * 0.85 * this.thump * lively;
+    }
+    for (const [i, cat] of this.cats.entries()) {
+      const side = i === 0 ? -1 : 1,
+        sway = Math.sin(beatPhase / 2 + i) * 0.13 * this.thump;
+      cat.position.y = hop * 0.13 * lively * this.thump;
+      cat.rotation.z = sway;
+      cat.rotation.y = -side * 0.35;
+    }
+    this.ball.rotation.y = clock * 0.8;
+    for (const [i, spot] of this.spots.entries()) {
+      const turn = clock * 0.35 * lively + (i / SPOTS) * Math.PI * 2,
+        row = i % 3;
+      spot.position.set(Math.sin(turn) * 3.4, 2.3 + row * 0.75 + Math.cos(turn * 1.7) * 0.3, -2.04);
+    }
+    const faded = this.pulse - dt * 4;
+    this.pulse = Math.max(0, faded);
+    const beatIn = 1 - (beats % 1),
+      big = 1 + this.pulse * 0.28 + beatIn * 0.05;
+    this.ring.scale.setScalar(big);
+    if (this.pulse === 0) this.ring.material.color.set("#caf15e");
+    this.ring.parent?.position.setY(rested >= 0 ? Math.min(3, rested * 4) : 0);
+    this.place(dt, clock, notes, time, rested);
+  }
+
+  /* ─── 내부 ─────────────────────────── */
+
+  // 화살표의 자리: 오른쪽에서 와서 고리를 지난다. 맞힌 것은 커지며 사라지고 놓친 것은 떨어진다
+  private place(dt: number, clock: number, notes: readonly Note[], time: number, rested: number) {
+    for (const { mesh } of this.arrows) mesh.visible = false;
+    if (rested >= 0) return;
+    for (const note of notes) {
+      const { mesh, horns } = this.arrows[note.id % ARROWS],
+        ahead = (note.at - time) * LANE.speed;
+      if (ahead > 2.1) continue;
+      let x = LANE.ring + ahead,
+        y = LANE.y,
+        size = 1;
+      if (note.verdict) {
+        const since = (this.gone.get(note.id) ?? 0) + dt;
+        this.gone.set(note.id, since);
+        const left = 1 - since / 0.24;
+        if (left <= 0) continue;
+        x = note.verdict === "miss" ? x : LANE.ring;
+        y -= note.verdict === "miss" ? since * 2.4 : 0;
+        size = note.verdict === "miss" ? left : left * (1 + since * 5);
+      }
+      const paint = note.isFlipped ? FLIPPED : PAINT[note.shown];
+      mesh.material.color.copy(this.tint.set(paint));
+      mesh.visible = true;
+      mesh.position.set(x, y, LANE.z + 0.06);
+      // 거꾸로 음표는 고개를 까딱인다
+      const phase = clock * 11,
+        tilt = note.isFlipped ? Math.sin(phase) * 0.14 : 0;
+      mesh.rotation.z = TURN[note.shown] + tilt;
+      horns.visible = note.isFlipped;
+      horns.rotation.z = -TURN[note.shown];
+      mesh.scale.setScalar(size);
+    }
+  }
+
+  private lane(toy: THREE.Material) {
+    const group = new THREE.Group();
+    const strip = new Solid()
+      .box([5, 0.5, 0.06], "#2c1d57", { at: [1.45, LANE.y, LANE.z - 0.08] }, 0.03)
+      .mesh(toy);
+    strip.castShadow = false;
+    const hoop = new THREE.TorusGeometry(0.235, 0.03, 10, 36),
+      lime = new THREE.MeshBasicMaterial({ color: "#caf15e" }),
+      ring = new THREE.Mesh(hoop, lime);
+    ring.position.set(LANE.ring, LANE.y, LANE.z);
+    group.add(strip, ring);
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0.17);
+    shape.lineTo(0.16, 0.0);
+    shape.lineTo(0.065, 0.0);
+    shape.lineTo(0.065, -0.15);
+    shape.lineTo(-0.065, -0.15);
+    shape.lineTo(-0.065, 0.0);
+    shape.lineTo(-0.16, 0.0);
+    shape.closePath();
+    for (let i = 0; i < ARROWS; i += 1) {
+      const body = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.05,
+        bevelSize: 0.02,
+        bevelThickness: 0.02,
+        bevelSegments: 3,
+      });
+      const paint = new THREE.MeshStandardMaterial({ roughness: 0.35 }),
+        mesh = new THREE.Mesh(body, paint);
+      const spike = () => new THREE.ConeGeometry(0.035, 0.09, 8);
+      const horns = new Solid()
+        .add(spike(), "#ffd23f", { at: [-0.09, 0.205, 0.03], turn: [0, 0, 0.3] })
+        .add(spike(), "#ffd23f", { at: [0.09, 0.205, 0.03], turn: [0, 0, -0.3] })
+        .mesh(toy);
+      mesh.add(horns);
+      mesh.visible = false;
+      this.arrows.push({ mesh, horns });
+      group.add(mesh);
+    }
+    this.root.add(group);
+    return ring;
+  }
+}
