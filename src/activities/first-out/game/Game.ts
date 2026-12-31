@@ -555,7 +555,7 @@ export class Game {
   private frameShot(now: number, dt: number) {
     const { round } = this,
       isFinale = round.isCleared && round.leaving(now) * (LEAVE_MS + FINALE_MS) >= TURN_MS,
-      end = round.job.bay + round.job.half + round.make.long / 2,
+      end = round.job.bay + round.half + round.make.long / 2,
       ahead = end - round.heroAt,
       // 차단기가 내려오는 마지막 차는 칸 뒤의 차단기까지 담는다
       reach = round.gateLeft(now) === null ? ahead : ahead + GATE_ROOM,
@@ -676,7 +676,7 @@ export class Game {
       isHill = round.ground.slope > 0 && round.isOverBay,
       isChockable = isHill && (round.mode === "roll" || round.car.v === 0),
       isIdle = round.mode === "rest" && round.isInReach && !round.isTied(now),
-      isOver = isIdle && round.car.s > round.job.bay + round.job.half,
+      isOver = isIdle && round.car.s > round.job.bay + round.half,
       // 한참 손을 놓고 있으면 끌기를 다시 보여 준다
       isLost = isIdle && now - this.lastInputAt > LOST_MS;
     if (now > this.tellUntil && !isFirst) this.hud.tell("");

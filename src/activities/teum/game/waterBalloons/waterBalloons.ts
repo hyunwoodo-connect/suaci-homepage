@@ -113,7 +113,8 @@ const size = new THREE.Vector3(),
   matrix = new THREE.Matrix4(),
   view = new THREE.Vector3(),
   east = new THREE.Vector3(),
-  north = new THREE.Vector3();
+  north = new THREE.Vector3(),
+  spotUp = new THREE.Vector3();
 const TILT_AXIS = new THREE.Vector3(1, 0, 0);
 const TINT = new THREE.Color(BALLOON_TINT),
   TINT_CSS = `#${TINT.getHexString()}`;
@@ -365,7 +366,13 @@ export class WaterBalloons implements Thing {
       const bobPhase = time * BOB_RATE + b.phase,
         radius = S.R + b.ground + b.alt + BOB * Math.sin(bobPhase);
       b.centre.copy(b.v).multiplyScalar(radius);
-      if (b.alt > ROAM_FROM && b.alt <= RIDE_FROM) roam(b, time);
+      if (b.alt > ROAM_FROM && b.alt <= RIDE_FROM) {
+        roam(b, time);
+        // 도는 자리의 땅이 더 높으면 그만큼 떠오른다 — 언덕에 파묻히지 않게
+        spotUp.copy(b.centre).normalize();
+        const rise = this.s.terrain.groundAt(spotUp) - b.ground;
+        if (rise > 0) b.centre.addScaledVector(spotUp, rise);
+      }
       stand.setFromUnitVectors(UP, b.v);
       const k = bodyScale(b, isEaten);
       if (k <= 0) return;

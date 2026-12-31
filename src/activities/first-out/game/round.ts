@@ -197,7 +197,7 @@ export class Round {
     return now >= this.callFrom && now < this.callUntil;
   }
 
-  /** 금요일 마지막 차: 차단기가 얼마나 열려 있나(1 → 0). 내려오는 중이 아니면 null */
+  /** 수요일부터 그날의 마지막 차: 차단기가 얼마나 열려 있나(1 → 0). 내려오는 중이 아니면 null */
   gateLeft(now: number): number | null {
     if (this.gateUntil === null) return null;
     const left = (this.gateUntil - now) / (this.gateUntil - this.gateFrom),
@@ -331,7 +331,7 @@ export class Round {
     if (!this.isDown || this.isTied(now) || Math.abs(this.hand) < STILL) this.hand = 0;
   }
 
-  // 금요일 마지막 차의 차단기: 다 내려오면 경비실 전화를 받고, 다시 열려 또 내려온다
+  // 수요일부터 그날의 마지막 차의 차단기: 다 내려오면 경비실 전화를 받고, 다시 열려 또 내려온다
   private watchGate(now: number) {
     if (this.gateUntil === null || now < this.gateUntil || this.isTied(now)) return;
     this.ring(now);

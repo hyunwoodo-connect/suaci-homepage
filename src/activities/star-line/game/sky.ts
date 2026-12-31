@@ -148,7 +148,7 @@ export function stageAt(index: number): Stage {
   return STAGES[STAGES.length - loop + back];
 }
 
-/** 한 판에 그릴 별자리의 순서: 배우는 둘, 가운데에서 셋, 뒤쪽 셋(그 안에서는 섞는다) */
+/** 한 판에 그릴 별자리의 순서: 쉬운 둘, 가운데에서 셋, 뒤쪽 셋(그 안에서는 섞는다) */
 export function lineUp(rng: Rng): Shape[] {
   const tier = (level: number) => SHAPES.filter((shape) => shape.tier === level);
   const [learning, plain, tricky] = [tier(0), tier(1), tier(2)];
