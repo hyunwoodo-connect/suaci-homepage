@@ -44,21 +44,19 @@ describe("Round", () => {
   it("같은 솜씨 → 동네가 달라도 걸리는 시간이 비슷하다", () => {
     const middles = SEEDS.slice(0, 8).map((seed) => {
       const runs = Array.from({ length: 5 }, (_, i) => play(seed, SKILLS.good, 240, i * 100));
-      return runs.map((one) => one.seconds).sort((a, b) => a - b)[3];
+      return runs.map((one) => one.seconds).sort((a, b) => a - b)[2];
     });
     const sorted = middles.sort((a, b) => a - b),
-      spread = sorted[14] - sorted[1];
+      spread = sorted[6] - sorted[1];
     expect(spread).toBeLessThan(11);
   }, 60000);
 
   it("잘하는 손의 가장 느린 판 → 서툰 손의 가운데값보다 빠르다", () => {
-    const every = (skill: Skill) =>
-      [0].flatMap((shift) => SEEDS.map((seed) => play(seed, skill, 240, shift).seconds));
+    const every = (skill: Skill) => SEEDS.map((seed) => play(seed, skill, 240).seconds);
     const good = every(SKILLS.good),
       poor = every(SKILLS.poor).sort((a, b) => a - b),
       slowest = Math.max(...good),
       middle = poor[Math.floor(poor.length / 2)];
-    if (process.env.SHOW) console.log("G", slowest, middle);
     expect(slowest).toBeLessThan(middle);
   }, 60000);
 
