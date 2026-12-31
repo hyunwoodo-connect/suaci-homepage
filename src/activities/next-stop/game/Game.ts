@@ -1,0 +1,395 @@
+import * as THREE from "three";
+
+import type { GameHost } from "@/activities/game";
+import type { Actor } from "@/lib/game-kit/actor";
+import { add } from "@/lib/game-kit/dom";
+import { buzz } from "@/lib/game-kit/haptic";
+import { Play } from "@/lib/game-kit/play";
+import { drawTexture } from "@/lib/game-kit/solid";
+import { LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { say, tallyLine } from "@/lib/game-words";
+
+import { TRAINS } from "../goal";
+import type { SoundKey } from "./assets";
+import { BUNDLE, MODELS, SOUNDS } from "./assets";
+import { Car, HOME_Z } from "./car";
+import { Hero } from "./hero";
+import { Riders } from "./riders";
+import type { Happening } from "./rules";
+import { Commute, ROOM } from "./rules";
+
+// 저 내려요: 만원 열차(rules)를 돌리고, 내리면 다음 열차로 갈아탄다. 일곱 번째에서 내리면 우리 동네다
+
+const TICK = 1 / 120;
+/** 손가락이 이만큼(px) 가면 가장 빨리 걷는다 */
+const REACH = 46;
+/** 내려서 다음 열차에 서기까지: 뛰어내리기 · 화면이 덮이는 때 · 끝(초) */
+const HOP_OFF = 0.55,
+  COVERED = 0.8,
+  ABOARD = 1.15;
+const CONFETTI = ["#caf15e", "#ff8fb8", "#ffd23f", "#7fe0ff"];
+const KEYS: Record<string, readonly [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/** 게임 */
+export class Game extends Play<SoundKey> {
+  private ride = new Commute(Math.random);
+  private hero: Hero | null = null;
+  private car: Car | null = null;
+  private readonly riders = new Riders(this.toy);
+  private readonly guide = this.hand();
+  private readonly cover = add(this.frame.root, "div", {
+    position: "absolute",
+    inset: "0",
+    background: LIME,
+    transform: "translateX(-101%)",
+  });
+  private demo: Animation | null = null;
+  private spare = 0;
+  private finger: { id: number; x: number; y: number } | null = null;
+  private readonly pull = new THREE.Vector2();
+  private readonly held = new Set<string>();
+  /** 내린 뒤 지난 시간(초). 타고 있으면 -1 */
+  private off = -1;
+  private readonly from = new THREE.Vector2();
+  private look = 0;
+  private bumped = 0;
+  private readonly day = new THREE.Color("#7f8bd0");
+  private readonly dusk = drawTexture(8, 256, (pen) => {
+    const blend = pen.createLinearGradient(0, 0, 0, 256);
+    blend.addColorStop(0, "#6f6fd0");
+    blend.addColorStop(0.5, "#ff9fae");
+    blend.addColorStop(0.75, "#ffd9a0");
+    pen.fillStyle = blend;
+    pen.fillRect(0, 0, 8, 256);
+  });
+
+  constructor(canvas: HTMLCanvasElement, host: GameHost) {
+    const tip = say({
+      ko: "끌어서 비집고 나가 초록 문으로 내려요",
+      en: "Drag to squeeze out the green door",
+      ja: "ドラッグで緑のドアから降りる",
+    });
+    super(canvas, host, {
+      id: "next-stop",
+      bundle: BUNDLE,
+      models: MODELS,
+      sounds: SOUNDS,
+      tip,
+      showAt: 5.2,
+      skipAt: 1.4,
+    });
+    if (process.env.NODE_ENV !== "production")
+      Object.assign(window, {
+        __nextStop: () => ({ ride: this.ride, off: this.off, rested: this.rested }),
+      });
+  }
+
+  protected build(actor: Actor) {
+    this.hero = new Hero(actor);
+    this.car = new Car(this.toy);
+    this.scene.add(this.car.root, this.riders.root);
+    this.shade(4.2, 4.6, 24);
+  }
+
+  protected fit(aspect: number) {
+    const far = 7.1,
+      wide = Math.atan(2.25 / far / aspect) * 2 * THREE.MathUtils.RAD2DEG;
+    this.camera.fov = Math.min(56, Math.max(33, wide));
+  }
+
+  protected reset() {
+    this.ride = new Commute(Math.random);
+    this.hero?.reset();
+    this.finger = null;
+    this.held.clear();
+    this.pull.set(0, 0);
+    this.off = -1;
+    this.spare = 0;
+    this.cover.getAnimations().forEach((each) => each.cancel());
+    this.enter();
+    this.look = this.ride.z;
+    this.showTrain();
+    this.showHand();
+  }
+
+  protected override press(e: PointerEvent) {
+    if (this.finger) return;
+    this.finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  }
+
+  protected override move(e: PointerEvent) {
+    const { finger, pull } = this;
+    if (finger?.id !== e.pointerId) return;
+    pull.set(e.clientX - finger.x, e.clientY - finger.y);
+    const long = pull.length();
+    if (long < 6) return void pull.set(0, 0);
+    // 멀리 끌면 손의 가운데가 따라온다 — 방향을 바로 바꿀 수 있다
+    if (long > REACH) {
+      const over = 1 - REACH / long;
+      finger.x += pull.x * over;
+      finger.y += pull.y * over;
+    }
+    pull.divideScalar(Math.max(REACH, long));
+    this.go();
+  }
+
+  protected override release(e: PointerEvent) {
+    if (this.finger?.id !== e.pointerId) return;
+    this.finger = null;
+    this.pull.set(0, 0);
+  }
+
+  protected override key(name: string, isDown: boolean): boolean {
+    if (!KEYS[name]) return false;
+    if (isDown) this.held.add(name);
+    else this.held.delete(name);
+    this.pull.set(0, 0);
+    for (const each of this.held) {
+      const [x, y] = KEYS[each];
+      this.pull.x += x;
+      this.pull.y += y;
+    }
+    if (this.pull.lengthSq() > 1) this.pull.normalize();
+    if (isDown) this.go();
+    return true;
+  }
+
+  override stop() {
+    super.stop();
+    this.dusk.dispose();
+  }
+
+  protected override blur() {
+    this.held.clear();
+    this.finger = null;
+    this.pull.set(0, 0);
+  }
+
+  protected step(dt: number, time: number) {
+    const { ride, rested } = this;
+    if (rested >= 0) return this.homecoming(dt, time);
+    this.bumped = Math.max(0, this.bumped - dt);
+    if (this.off >= 0) this.getOff(dt);
+    else if (this.isStarted) {
+      this.spare += dt;
+      while (this.spare >= TICK && this.off < 0 && this.rested < 0) {
+        this.spare -= TICK;
+        const events = ride.advance(TICK, this.pull.x, this.pull.y);
+        for (const event of events) this.react(event);
+      }
+    }
+    if (this.off < 0) this.hero?.update(dt, { ...this.mine(), lift: 0 }, ride.squeeze, ride.sway);
+    this.riders.update(ride.riders, ride, ride.sway, dt, time);
+    this.car?.update(ride, ride, time, this.off < 0);
+    this.watch(dt, ride.z);
+  }
+
+  /* ─── 내부 ─────────────────────────── */
+
+  private mine() {
+    const { x, z, vx, vz } = this.ride;
+    return { x, z, vx, vz };
+  }
+
+  private go() {
+    if (this.isStarted) return;
+    this.begin();
+    this.demo?.cancel();
+    this.guide.style.display = "none";
+    this.frame.after(1600, () => this.frame.showTip(false));
+  }
+
+  // 새 칸에 선다
+  private enter() {
+    this.riders.seat(this.ride.riders);
+    this.car?.board(this.ride.train);
+    this.riders.root.visible = true;
+    this.scene.background = this.day;
+    this.hero?.reset();
+  }
+
+  private react(event: Happening) {
+    const { sounds, ride } = this;
+    if (event.type === "bump") {
+      if (this.bumped > 0) return;
+      this.bumped = 0.09;
+      const pitch = 0.85 + Math.random() * 0.5;
+      sounds.play("bump", pitch);
+      buzz(5);
+      const rider = ride.riders[event.rider];
+      if (event.force > 0.5)
+        this.bits.burst([(rider.x + ride.x) / 2, 0.7, (rider.z + ride.z) / 2], 3, ["#ffffff"], 1.3);
+    } else if (event.type === "closing") {
+      sounds.play("closing");
+      this.over("HURRY!", true);
+    } else if (event.type === "miss") {
+      sounds.play("miss");
+      this.shake(0.8);
+      this.over("MISS", true);
+    } else if (event.type === "opened") sounds.play("chime");
+    else if (event.type === "swap") {
+      sounds.play("chime", 0.8);
+      this.over("OTHER SIDE!", true);
+      buzz([10, 30, 10]);
+    } else if (event.type === "off") this.leave(event.train, event.isSmooth);
+    else this.arrive();
+  }
+
+  // 머리 위에 띄운다
+  private over(text: string, isLoud = false) {
+    this.call(text, this.ride.x, 1.6, this.ride.z, isLoud);
+  }
+
+  private leave(train: number, isSmooth: boolean) {
+    this.off = 0;
+    this.from.set(this.ride.x, this.ride.z);
+    this.showTrain();
+    this.sounds.play(isSmooth ? "snap" : "chime", 0.85 + train * 0.07);
+    buzz(16);
+    const { combo } = this.ride;
+    this.over(combo > 1 ? `NICE ×${combo}` : "NICE!", true);
+    this.bits.burst([this.ride.x, 0.6, this.ride.z], 20, CONFETTI, 3);
+  }
+
+  // 문밖으로 폴짝 → 라임이 화면을 덮고 → 다음 열차
+  private getOff(dt: number) {
+    const before = this.off;
+    this.off += dt;
+    const { ride } = this;
+    if (this.off < COVERED) {
+      const along = Math.min(1, this.off / HOP_OFF),
+        arc = along * Math.PI,
+        lift = Math.sin(arc) * 0.42,
+        z = this.from.y + ride.side * along * 1.05;
+      this.hero?.update(dt, { x: this.from.x, z, vx: 0, vz: ride.side, lift }, 0, 0);
+    }
+    if (before < 0.42 && this.off >= 0.42) this.wipe();
+    if (before < COVERED && this.off >= COVERED) {
+      ride.next();
+      this.enter();
+      this.look = ride.z;
+      this.sounds.play("whoosh");
+    }
+    if (this.off >= COVERED) this.hero?.update(dt, { ...this.mine(), lift: 0 }, 0, 0);
+    if (this.off >= ABOARD) this.off = -1;
+  }
+
+  private wipe() {
+    if (REDUCED_MOTION) {
+      this.cover.animate(
+        [
+          { transform: "none", opacity: 0 },
+          { transform: "none", opacity: 1, offset: 0.5 },
+          { transform: "none", opacity: 0 },
+        ],
+        { duration: 760 },
+      );
+      return;
+    }
+    this.cover.animate(
+      [
+        { transform: "translateX(-101%)" },
+        { transform: "translateX(0)", offset: 0.45 },
+        { transform: "translateX(0)", offset: 0.55 },
+        { transform: "translateX(101%)" },
+      ],
+      { duration: 780, easing: "ease-in-out" },
+    );
+  }
+
+  private arrive() {
+    this.off = -1;
+    this.from.set(this.ride.x, this.ride.z);
+    this.frame.showTip(false);
+    this.sounds.play("win");
+    buzz([20, 40, 30]);
+    this.bits.burst([this.ride.x, 0.8, this.ride.z], 46, CONFETTI, 4);
+    const { misses, bestCombo } = this.ride;
+    this.clear(tallyLine({ misses, combo: bestCombo }));
+  }
+
+  // 문밖으로 폴짝 → 라임이 덮고 → 우리 동네 골목. 걸어 들어와 고양이와 춤춘다
+  private homecoming(dt: number, time: number) {
+    const { ride, rested, from, car } = this,
+      before = rested - dt;
+    if (before < 0.42 && rested >= 0.42) this.wipe();
+    if (rested < COVERED) {
+      const along = Math.min(1, rested / HOP_OFF),
+        arc = along * Math.PI,
+        lift = Math.sin(arc) * 0.42,
+        z = from.y + ride.side * along * 1.05;
+      this.hero?.update(dt, { x: from.x, z, vx: 0, vz: ride.side, lift }, 0, 0);
+      this.riders.update(ride.riders, { x: 9, z: 9 }, 0, dt, time);
+      car?.update(ride, ride, time, false);
+      this.watch(dt, ride.z);
+      return;
+    }
+    if (before < COVERED) {
+      car?.arriveHome(true);
+      this.riders.root.visible = false;
+      this.scene.background = this.dusk;
+    }
+    const since = rested - COVERED,
+      walked = Math.min(1, since / 1.1),
+      x = THREE.MathUtils.lerp(-1.5, -0.12, walked);
+    if (walked < 1) this.hero?.update(dt, { x, z: HOME_Z, vx: 1.6, vz: 0.3, lift: 0 }, 0, 0);
+    else {
+      const hopPhase = ((since - 1.1) * 2) % 1,
+        lift = since < 2.6 ? Math.sin(hopPhase * Math.PI) * 0.26 : 0;
+      this.hero?.cheer(dt, x, HOME_Z, since * 1.8, lift);
+    }
+    if (car) {
+      const hop = REDUCED_MOTION ? 0 : Math.abs(Math.sin(since * 7)) * 0.13;
+      car.cat.position.set(0.62, hop, HOME_Z + 0.12);
+      car.cat.rotation.y = -0.45;
+    }
+    this.camera.position.set(0, 1.25 + (1 - walked) * 0.35, HOME_Z + 4.1);
+    this.camera.lookAt(0, this.camera.aspect > 1 ? 0.72 : 0.86, HOME_Z);
+    this.sun.position.set(-3, 5, HOME_Z + 5);
+    this.sun.target.position.set(0, 0.5, HOME_Z);
+  }
+
+  // 카메라는 뒤 위에서 따라간다
+  private watch(dt: number, z: number) {
+    const isWide = this.camera.aspect > 1,
+      reach = ROOM.z - (isWide ? 2.2 : 2.6),
+      ahead = isWide ? -1.5 : -0.85,
+      wanted = Math.min(reach, Math.max(-reach, z + ahead)),
+      fade = -6 * dt,
+      rate = 1 - Math.exp(fade);
+    this.look += (wanted - this.look) * rate;
+    this.camera.position.set(0, isWide ? 6.9 : 5.7, this.look + (isWide ? 5.6 : 4.2));
+    this.camera.lookAt(0, 0.2, this.look);
+    this.sun.position.set(3.2, 8, this.look + 3.5);
+    this.sun.target.position.set(0, 0, this.look);
+  }
+
+  private showTrain() {
+    this.setTally(`${this.ride.train}/${TRAINS}`);
+  }
+
+  private showHand() {
+    this.guide.style.display = "block";
+    this.demo?.cancel();
+    const aside = this.ride.doorX > 0 ? 26 : -26,
+      far = `translate(${aside}px, -84px)`;
+    if (REDUCED_MOTION) {
+      this.guide.style.transform = far;
+      return;
+    }
+    this.demo = this.guide.animate(
+      [
+        { transform: "translate(0, 20px)", opacity: 0 },
+        { transform: "translate(0, 20px)", opacity: 1, offset: 0.2 },
+        { transform: far, opacity: 1, offset: 0.7 },
+        { transform: far, opacity: 0 },
+      ],
+      { duration: 1700, iterations: Infinity, easing: "ease-in-out" },
+    );
+  }
+}
