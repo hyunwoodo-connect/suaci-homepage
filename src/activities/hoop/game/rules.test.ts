@@ -39,7 +39,6 @@ function looker(best: number, lead: number, late: number): Hand {
 describe("Spin", () => {
   it("잘하는 손과 서툰 손 → 기록이 갈리고 서툰 손도 2분 안에 깬다", () => {
     const good = play(looker(2.8, 0.7, 0.2)),
-      usual = play(looker(1.9, 0.5, 0.45)),
       poor = play(looker(1.35, 0.4, 0.8));
     expect(good).toBeLessThan(60);
     expect(poor).toBeLessThan(120);
