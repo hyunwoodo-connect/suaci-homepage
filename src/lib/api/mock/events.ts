@@ -283,7 +283,7 @@ const MOCK_EVENTS: MockEvent[] = [
     activityId: "karaoke",
     card: {
       title: "금요일 노래방",
-      summary: "박자에 맞춰 밀고 춤춰요. 하트 150개면 끝.",
+      summary: "박자에 맞춰 밀고 춤춰요. 하트 200개면 끝.",
       order: 28,
     },
     copy: { upcoming: "곧 문을 열어요.", live: "고리에 오면 밀어요.", ended: "이벤트가 끝났어요." },

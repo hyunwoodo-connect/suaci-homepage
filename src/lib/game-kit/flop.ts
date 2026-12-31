@@ -55,14 +55,14 @@ export function flop(
     breathPhase = t * 2.2,
     breath = Math.sin(breathPhase) * 0.035 * fell,
     kickPhase = t * 5,
-    kick = Math.sin(kickPhase) * 0.07 * fell;
+    kick = Math.sin(kickPhase) * 0.05 * fell;
   poseBone(rig, "Hips", 0, 0, 0);
   poseBone(rig, "Spine01", breath, 0, 0);
   poseBone(rig, "neck", 0, 0);
   poseBone(rig, "Head", -fell * 0.05, loll);
   const apart = 0.06 + fell * 0.1,
-    leftKick = fell * 0.17 + Math.max(0, kick),
-    rightKick = fell * 0.17 + Math.max(0, -kick);
+    leftKick = fell * 0.09 + Math.max(0, kick),
+    rightKick = fell * 0.09 + Math.max(0, -kick);
   poseBone(rig, "LeftUpLeg", leftKick, apart);
   poseBone(rig, "RightUpLeg", rightKick, -apart);
   for (const name of ["LeftLeg", "RightLeg", "LeftFoot", "RightFoot"]) poseBone(rig, name, 0, 0);

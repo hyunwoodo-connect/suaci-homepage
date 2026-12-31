@@ -8,19 +8,30 @@ import { Solid } from "./solid";
 export function toyCat(material: THREE.Material, color = "#5b5560"): THREE.Mesh {
   const ear = new THREE.ConeGeometry(0.035, 0.07, 8),
     otherEar = ear.clone();
-  return new Solid()
-    .ball(0.12, color, { at: [0, 0.16, 0], size: [0.9, 0.85, 1.5] })
-    .ball(0.1, color, { at: [0, 0.3, 0.17] })
-    .add(ear, color, { at: [0.055, 0.4, 0.17] })
-    .add(otherEar, color, { at: [-0.055, 0.4, 0.17] })
-    .ball(0.045, "#ffffff", { at: [0, 0.27, 0.25], size: [1.2, 0.8, 0.8] })
-    .ball(0.014, "#ffd23f", { at: [0.04, 0.32, 0.255] })
-    .ball(0.014, "#ffd23f", { at: [-0.04, 0.32, 0.255] })
-    .ball(0.012, "#ff8fa3", { at: [0, 0.29, 0.285] })
-    .tube(0.018, 0.022, 0.26, color, { at: [0, 0.3, -0.2], turn: [-0.5, 0, 0] })
-    .tube(0.028, 0.028, 0.12, "#ffffff", { at: [0.06, 0.06, 0.1] })
-    .tube(0.028, 0.028, 0.12, "#ffffff", { at: [-0.06, 0.06, 0.1] })
-    .tube(0.028, 0.028, 0.12, "#ffffff", { at: [0.06, 0.06, -0.1] })
-    .tube(0.028, 0.028, 0.12, "#ffffff", { at: [-0.06, 0.06, -0.1] })
-    .mesh(material);
+  const cat = new Solid()
+    .ball(0.12, color, { at: [0, 0.18, 0], size: [0.92, 0.9, 1.5] })
+    .ball(0.075, "#ffffff", { at: [0, 0.19, 0.125], size: [0.95, 1.05, 0.8] })
+    .ball(0.108, color, { at: [0, 0.32, 0.17], size: [1.08, 0.95, 1] })
+    .add(ear, color, { at: [0.06, 0.42, 0.17], turn: [0, 0, -0.2] })
+    .add(otherEar, color, { at: [-0.06, 0.42, 0.17], turn: [0, 0, 0.2] })
+    .ball(0.045, "#ffffff", { at: [0, 0.29, 0.255], size: [1.25, 0.8, 0.8] })
+    .ball(0.016, "#2f2a35", { at: [0.045, 0.335, 0.262] })
+    .ball(0.016, "#2f2a35", { at: [-0.045, 0.335, 0.262] })
+    .ball(0.012, "#ff8fa3", { at: [0, 0.31, 0.29] });
+  // 다리: 몸 색의 통통한 다리가 몸에서 이어지고, 흰 발이 땅에 닿는다
+  for (const x of [0.058, -0.058])
+    for (const z of [0.105, -0.11])
+      cat
+        .ball(0.042, color, { at: [x, 0.095, z], size: [1, 1.7, 1.05] })
+        .ball(0.04, "#ffffff", { at: [x, 0.026, z + 0.012], size: [1, 0.65, 1.25] });
+  // 꼬리: 굵기가 이어지는 구슬을 휘게 늘어놓는다
+  for (let i = 0; i < 12; i += 1) {
+    const along = i / 11,
+      bend = along * 2.3,
+      y = 0.2 + Math.sin(bend) * 0.13 + along * 0.06,
+      z = -0.17 - (1 - Math.cos(bend)) * 0.055 - along * 0.03,
+      size = 0.03 - along * 0.006;
+    cat.ball(size, i > 9 ? "#ffffff" : color, { at: [0, y, z] });
+  }
+  return cat.mesh(material);
 }

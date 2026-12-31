@@ -279,9 +279,15 @@ export abstract class Play<Key extends string> implements RunningGame {
     this.camera.updateProjectionMatrix();
   }
 
+  /** 끝 장면에서 손을 댄 자리 */
+  private tapAt: { x: number; y: number } | null = null;
+
   private readonly onDown = (e: PointerEvent) => {
     if (!isOnTop(this.canvas)) return;
-    if (this.rested >= 0) return this.skip();
+    if (this.rested >= 0) {
+      this.tapAt = { x: e.clientX, y: e.clientY };
+      return;
+    }
     this.press(e);
   };
 
@@ -289,7 +295,14 @@ export abstract class Play<Key extends string> implements RunningGame {
     if (this.rested < 0) this.move(e);
   };
 
-  private readonly onUp = (e: PointerEvent) => this.release(e);
+  private readonly onUp = (e: PointerEvent) => {
+    const { tapAt } = this;
+    this.tapAt = null;
+    // 놀던 손의 밀기는 넘기지 않는다 — 톡 누른 것만 넘긴다
+    const moved = tapAt ? Math.hypot(e.clientX - tapAt.x, e.clientY - tapAt.y) : Infinity;
+    if (this.rested >= 0 && moved < 10) this.skip();
+    this.release(e);
+  };
 
   private readonly onBlur = () => this.blur();
 
