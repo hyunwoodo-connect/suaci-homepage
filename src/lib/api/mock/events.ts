@@ -354,6 +354,21 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "skiprope01",
+    slug: "skip-rope",
+    activityId: "skip-rope",
+    card: {
+      title: "점심시간 줄넘기",
+      summary: "둘이 돌리는 긴 줄을 마흔다섯 번 넘어요.",
+      order: 34,
+    },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "줄이 오면 톡 뛰어요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {

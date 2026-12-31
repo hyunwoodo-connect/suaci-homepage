@@ -32,7 +32,6 @@ const INTENTIONALLY_UNUSED: Record<string, string> = {
   // 아직 열지 않은 게임의 옷 무늬 — 게임을 올릴 때 옷장 목록(PRINTS)과 함께 켠다
   print_leaf: "아직 열지 않은 게임의 옷",
   print_shell: "아직 열지 않은 게임의 옷",
-  print_jump_rope: "아직 열지 않은 게임의 옷",
   print_plush: "아직 열지 않은 게임의 옷",
   print_golf: "아직 열지 않은 게임의 옷",
 };
