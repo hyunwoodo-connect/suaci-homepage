@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { REDUCED_MOTION } from "./theme";
 
 // 튀는 조각: 밟을 때의 솜, 가운데의 별조각, 바람에 날리는 잎. 한 묶음으로 그린다
 

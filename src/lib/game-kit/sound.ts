@@ -23,7 +23,8 @@ export interface SoundSet<Key extends string> {
   id: string;
   bundle: BundleAddress;
   volumes: Readonly<Record<Key, number>>;
-  music: MusicLoop;
+  /** 없으면 배경 음악 없이 논다(박자를 게임이 직접 치는 게임) */
+  music?: MusicLoop;
 }
 
 /** 소리판 */
@@ -86,15 +87,17 @@ export class Sounds<Key extends string> {
       const ctx = new AudioContext();
       this.ctx = ctx;
       for (const key of Object.keys(this.set.volumes)) void this.load(ctx, key);
-      void this.load(ctx, "bgm").then((buffer) => {
-        if (!buffer || this.ctx !== ctx) return;
-        const { volume, from, seconds } = this.set.music;
-        const source = this.connect(ctx, buffer, volume);
-        source.loop = true;
-        source.loopStart = from;
-        source.loopEnd = from + seconds;
-        source.start();
-      });
+      const { music } = this.set;
+      if (music)
+        void this.load(ctx, "bgm").then((buffer) => {
+          if (!buffer || this.ctx !== ctx) return;
+          const { volume, from, seconds } = music;
+          const source = this.connect(ctx, buffer, volume);
+          source.loop = true;
+          source.loopStart = from;
+          source.loopEnd = from + seconds;
+          source.start();
+        });
     }
     this.applyState();
   }

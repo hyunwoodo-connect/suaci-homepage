@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { GameHost, RunningGame } from "@/activities/game";
+import { Bits } from "@/lib/game-kit/bits";
 import { buzz } from "@/lib/game-kit/haptic";
 import type { Actor } from "@/lib/game-kit/actor";
 import { fetchCast } from "@/lib/game-kit/fetch";
@@ -13,7 +14,6 @@ import { tallyLine } from "@/lib/game-words";
 
 import { FLOORS } from "../goal";
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
-import { Bits } from "./bits";
 import { Drag } from "./drag";
 import { Hero, LAID } from "./hero";
 import { Hud } from "./hud";
