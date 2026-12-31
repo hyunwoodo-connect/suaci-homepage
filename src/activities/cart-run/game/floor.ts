@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 import { drawTexture } from "@/lib/game-kit/solid";
-import { INK, LIME } from "@/lib/game-kit/theme";
+import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { Lane } from "./course";
 import { gateOf, slideOf, spotOn } from "./course";
@@ -46,6 +46,7 @@ export class Floor {
   private readonly hint = makeHint();
   private hinted = HINT;
   private readonly white = new THREE.Color("#ffffff");
+  private readonly warm = new THREE.Color("#ff8a5c");
 
   constructor() {
     const map = drawTexture(128, 128, (pen) => {
@@ -197,9 +198,9 @@ export class Floor {
   update(dt: number) {
     this.hinted += dt;
     const { hint, hinted } = this,
-      isBright = hinted % 0.3 < 0.18;
+      isBright = REDUCED_MOTION || hinted % 0.3 < 0.18;
     hint.visible = hinted < HINT;
-    const color = isBright ? this.white : this.strong;
+    const color = isBright ? this.warm : this.strong;
     hint.material.color.copy(color);
   }
 
