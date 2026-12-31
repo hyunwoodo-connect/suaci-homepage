@@ -55,6 +55,8 @@ export class Room {
   }[] = [];
   private readonly beam: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private isFinale = false;
+  /** 놓치고 지난 시간이 이만큼 남았다(초) */
+  private gasp = 0;
   private readonly gone = new Map<number, number>();
   private readonly tint = new THREE.Color();
   private pulse = 0;
@@ -168,7 +170,8 @@ export class Room {
 
   /** 맞힘: 고리가 번쩍한다 */
   flash(isRight: boolean) {
-    this.pulse = isRight ? 1 : 0.4;
+    this.pulse = isRight ? 1 : 1.4;
+    if (!isRight) this.gasp = 0.6;
     this.ring.material.color.set(isRight ? "#ffffff" : "#ff5d5d");
   }
 
@@ -206,9 +209,18 @@ export class Room {
     for (const [i, cat] of this.cats.entries()) {
       const side = i === 0 ? -1 : 1,
         sway = Math.sin(beatPhase / 2 + i) * 0.13 * this.thump;
-      cat.position.y = hop * 0.13 * lively * this.thump;
-      cat.rotation.z = sway;
-      cat.rotation.y = -side * 0.35;
+      // 놓치면 나를 돌아보고, 끝나면 신나게 뛰다가 따라 엎드린다
+      const isDone = rested >= 0,
+        cheerPhase = rested * 11 + i,
+        cheer = isDone && rested < 1.9 ? Math.abs(Math.sin(cheerPhase)) * 0.3 : 0,
+        rests = isDone ? THREE.MathUtils.smoothstep(rested, 2, 2.5) : 0,
+        look = this.gasp > 0 || isDone ? 1 : 0,
+        wanted = -side * (0.35 + look * 0.6),
+        turned = (wanted - cat.rotation.y) * Math.min(1, dt * 12);
+      cat.position.y = (hop * 0.13 * lively * this.thump + cheer) * (1 - rests) - rests * 0.05;
+      cat.rotation.z = sway * (1 - rests);
+      cat.rotation.y += turned;
+      cat.scale.y = 1 - rests * 0.3;
     }
     this.ball.rotation.y = clock * 0.8;
     for (const [i, spot] of this.spots.entries()) {
@@ -216,11 +228,15 @@ export class Room {
         row = i % 3;
       spot.position.set(Math.sin(turn) * 3.4, 2.3 + row * 0.75 + Math.cos(turn * 1.7) * 0.3, -2.04);
     }
+    this.gasp = Math.max(0, this.gasp - dt);
     const faded = this.pulse - dt * 4;
     this.pulse = Math.max(0, faded);
     const beatIn = 1 - (beats % 1),
       big = 1 + this.pulse * 0.28 + beatIn * 0.05;
     this.ring.scale.setScalar(big);
+    // 틀리면 고리가 붉게 도리질한다
+    const shakePhase = this.gasp * 40;
+    this.ring.position.x = LANE.ring + Math.sin(shakePhase) * this.gasp * 0.12;
     if (this.pulse === 0) this.ring.material.color.set("#caf15e");
     this.ring.parent?.position.setY(rested >= 0 ? Math.min(3, rested * 4) : 0);
     this.place(dt, clock, notes, time, rested);

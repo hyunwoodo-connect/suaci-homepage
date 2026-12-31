@@ -68,7 +68,12 @@ export class Hero {
     }
     const spun = this.spin - dt * 14;
     this.spin = Math.max(0, spun);
-    root.rotation.y = this.spin;
+    // 놓치면 뒤로 휘청 젖혀진다 — 아래로 앉는 춤과 헷갈리지 않게
+    const gone = Math.min(1, this.stumble / STUMBLE),
+      reel = Math.sin(gone * Math.PI),
+      rockPhase = gone * 15,
+      rock = Math.sin(rockPhase) * (1 - gone);
+    root.rotation.set(-reel * 0.42, this.spin, rock * 0.24);
     if (!rig) return;
     const step = stepOf("bounce", beats),
       lift = this.shape(step);
@@ -89,8 +94,8 @@ export class Hero {
         dip = Math.sin(gone * Math.PI);
       step.chestSide += wobble * 0.42;
       step.hipSide -= wobble * 0.16;
-      step.nod += left * 0.4;
-      step.crouch += dip * 0.7;
+      step.nod -= left * 0.3;
+      step.crouch += dip * 0.25;
       step.x += wobble * 0.12;
       step.kickL = Math.max(0, wobble) * 0.6;
       step.left = ARM_OUT;

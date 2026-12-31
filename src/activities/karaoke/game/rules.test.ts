@@ -99,6 +99,23 @@ describe("Song", () => {
     expect([waiting.verdict, song.waiting]).toEqual(["perfect", null]);
   });
 
+  it("연습 음표를 이르게 틀린 쪽으로 밀면 → 벌 없이 고리에서 가르친다", () => {
+    const song = new Song(seeded(2));
+    song.stage = 2;
+    song.hearts = 90;
+    song.notes = [];
+    let lesson = song.notes.find((note) => note.isLesson);
+    while (!lesson || song.time < lesson.at - 0.07) {
+      song.advance(DT);
+      const note = song.notes.find((one) => !one.verdict);
+      if (note?.isLesson) lesson = note;
+      else if (note && song.time >= note.at) song.swipe(note.way);
+    }
+    song.swipe(lesson.shown);
+    for (let t = 0; t < 1; t += DT) song.advance(DT);
+    expect([song.waiting, song.misses]).toEqual([lesson, 0]);
+  });
+
   it("마지막 소절 → 네 번을 맞혀야 끝나고, 놓치면 다시 온다", () => {
     const song = new Song(seeded(4));
     song.stage = FINALE - 1;

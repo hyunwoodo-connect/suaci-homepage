@@ -167,7 +167,11 @@ export class Game extends Play<SoundKey> {
   private swipe(way: Way, held: number) {
     const { song } = this;
     if (!this.isStarted) {
-      if (song.notes[0].way !== way) return;
+      if (song.notes[0].way !== way) {
+        this.room?.flash(false);
+        this.point(song.notes[0].way);
+        return;
+      }
       this.begin();
       this.demo?.cancel();
       this.guide.style.display = "none";
@@ -202,7 +206,10 @@ export class Game extends Play<SoundKey> {
     if (event.type === "stray") {
       // 박자 사이의 헛손질: 고리가 살짝 붉어진다
       room?.flash(false);
-      if (!this.song.waiting) this.say("EARLY");
+      // 연습하던 손이 틀렸으면 시범을 다시 보여 준다
+      const { waiting } = this.song;
+      if (waiting) this.teachReverse(waiting.way);
+      else this.say("EARLY");
       return;
     }
     const { verdict, note, combo } = event;
@@ -212,7 +219,8 @@ export class Game extends Play<SoundKey> {
     if (verdict === "miss") {
       sounds.play("miss", 1.1);
       hero?.trip();
-      this.say(event.early === 0 ? "LATE" : "MISS");
+      const isWrongWay = event.early !== 0;
+      this.say(isWrongWay ? "WRONG WAY" : "LATE");
       return;
     }
     const isPerfect = verdict === "perfect";

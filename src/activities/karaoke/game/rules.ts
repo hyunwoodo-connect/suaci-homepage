@@ -25,11 +25,13 @@ export const STAGES = [
   { from: 20, beat: 0.62, off: 2, flip: 0 },
   { from: 75, beat: 0.6, off: 2, flip: 3 },
   { from: 135, beat: 0.52, off: 3, flip: 3 },
-  // 마지막 한 소절: 크고 느린 네 음표
-  { from: HEARTS - 8, beat: 0.95, off: 0, flip: 0 },
+  // 마지막 한 소절: 크게 다가오다 점점 몰아치는 네 음표
+  { from: HEARTS - 8, beat: 0.9, off: 0, flip: 0 },
 ] as const;
 export const FINALE = STAGES.length - 1;
 const BAG = 10;
+/** 마지막 소절: 음표 사이(초). 넷이 몰아치고 한숨 돌린 뒤 다시 온다 */
+const ROLL = [0.8, 0.62, 0.48, 1.3] as const;
 
 export interface Note {
   id: number;
@@ -67,8 +69,10 @@ export class Song {
   private beatAt = 0;
   private beats = 0;
   private stray = 0;
+  private slips = 0;
   private bag: { isOff: boolean; isFlipped: boolean }[] = [];
   private hasFlipped = false;
+  private rolled = 0;
   /** 고리에서 기다리는 연습 음표 */
   waiting: Note | null = null;
 
@@ -122,6 +126,8 @@ export class Song {
       this.judge(note, "perfect", out);
       return out;
     }
+    // 연습 음표에 이르게 손이 갔다: 벌하지 않고 고리에서 기다려 가르친다
+    if (note.isLesson && (off > GOOD || note.way !== way)) return [{ type: "stray" }];
     if (off > GOOD) {
       // 박자 사이의 헛손질: 두 번째부터 콤보와 하트를 잃는다(마구 밀기 막기)
       this.stray += 1;
@@ -144,17 +150,19 @@ export class Song {
     note.verdict = verdict;
     if (verdict === "miss") {
       this.misses += 1;
+      this.slips += 1;
       this.combo = 0;
     } else {
       this.stray = 0;
+      this.slips = 0;
       this.combo += 1;
       this.bestCombo = Math.max(this.bestCombo, this.combo);
     }
     out.push({ type: "judged", note, verdict, combo: this.combo, early });
-    // 첫 판에서 놓친 것은 하트를 깎지 않는다(배우는 동안)
-    const isLearning = this.stage === 0 && verdict === "miss";
+    // 첫 판에서 놓친 것과 한 번 놓친 것은 하트를 깎지 않는다 — 거듭 놓칠 때만 잃는다
+    const isForgiven = verdict === "miss" && (this.stage === 0 || this.slips < 2);
     const bonus = verdict === "perfect" && this.combo >= HOT && this.stage < FINALE ? 1 : 0;
-    this.pay(isLearning ? 0 : this.worth(verdict) + bonus, out);
+    this.pay(isForgiven ? 0 : this.worth(verdict) + bonus, out);
   }
 
   // 마지막 소절은 맞기만 하면 한 음표가 하트 둘이다
@@ -192,7 +200,7 @@ export class Song {
   // 앞으로 LEAD 초 동안의 음표를 채운다
   private fill() {
     while (this.nextAt <= this.time + LEAD) {
-      const { beat } = STAGES[this.stage],
+      const beat = this.pace(),
         { isOff, isFlipped } = this.draw(),
         shown = this.pick(),
         isLesson = isFlipped && !this.hasFlipped;
@@ -209,6 +217,15 @@ export class Song {
       this.nextId += 1;
       this.nextAt += isOff ? beat * 1.5 : beat;
     }
+  }
+
+  // 다음 음표까지의 박자. 마지막 소절은 네 음표마다 갈수록 빨라진다
+  private pace(): number {
+    const { beat } = STAGES[this.stage];
+    if (this.stage < FINALE) return beat;
+    const at = this.rolled % ROLL.length;
+    this.rolled += 1;
+    return ROLL[at];
   }
 
   // 열 개씩 섞어 꺼낸다
