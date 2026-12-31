@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { seeded } from "@/lib/game-kit/random";
 
 import type { Way } from "./rules";
-import { Song } from "./rules";
+import { FINALE, Song, STAGES } from "./rules";
 
 const DT = 1 / 120;
 const WAYS: readonly Way[] = ["left", "right", "up", "down"];
@@ -14,8 +14,17 @@ function dance(seed: number, jitter: number, wrong: number, limit = 200): number
   const song = new Song(seeded(seed)),
     rand = seeded(seed + 999),
     plan = new Map<number, number>();
-  while (song.time < limit) {
+  let clock = 0,
+    paused = 0;
+  while (clock < limit) {
+    clock += DT;
     song.advance(DT);
+    if (song.waiting) {
+      // 연습 음표: 보고 나서 민다
+      paused += DT;
+      if (paused > 0.7) song.swipe(song.waiting.way);
+      continue;
+    }
     const note = song.notes.find((one) => !one.verdict);
     if (note) {
       if (!plan.has(note.id)) plan.set(note.id, note.at + (rand() + rand() - 1) * jitter);
@@ -25,7 +34,7 @@ function dance(seed: number, jitter: number, wrong: number, limit = 200): number
         plan.set(note.id, Infinity);
       }
     }
-    if (song.isClear) return song.time;
+    if (song.isClear) return clock;
   }
   return Infinity;
 }
@@ -35,14 +44,14 @@ function blind(seed: number, every: number, pick: (i: number) => Way, limit = 18
   const song = new Song(seeded(seed));
   let next = 0,
     count = 0;
-  while (song.time < limit) {
+  for (let clock = 0; clock < limit; clock += DT) {
     song.advance(DT);
-    if (song.time >= next) {
+    if (clock >= next) {
       song.swipe(pick(count));
       count += 1;
       next += every;
     }
-    if (song.isClear) return song.time;
+    if (song.isClear) return clock;
   }
   return Infinity;
 }
@@ -51,12 +60,6 @@ describe("Song", () => {
   it("잘하는 손과 서툰 손 → 기록이 갈리고, 서툰 손도 2분 안에 깬다", () => {
     const good = range(20).map((i) => dance(i, 0.09, 0.01)),
       poor = range(20).map((i) => dance(i, 0.2, 0.1));
-    console.info(
-      "good",
-      good.map((t) => t.toFixed(0)).join(" "),
-      "poor",
-      poor.map((t) => t.toFixed(0)).join(" "),
-    );
     expect(Math.max(...good)).toBeLessThan(70);
     const sorted = [...poor].sort((a, b) => a - b);
     expect(sorted[10]).toBeLessThan(120);
@@ -77,20 +80,44 @@ describe("Song", () => {
     expect([song.isClear, song.hearts]).toEqual([false, 0]);
   });
 
-  it("거꾸로 음표 → 그려진 쪽의 반대가 맞다", () => {
+  it("처음 나온 거꾸로 음표 → 맞게 밀 때까지 고리에서 기다리고, 틀려도 벌이 없다", () => {
     const song = new Song(seeded(2));
     song.stage = 2;
-    song.hearts = 62;
-    let flipped;
-    while (!flipped) {
+    song.hearts = 90;
+    song.notes = [];
+    while (!song.waiting) {
       song.advance(DT);
       const note = song.notes.find((one) => !one.verdict);
-      if (note && song.time >= note.at) {
-        song.swipe(note.way);
-        if (note.isFlipped) flipped = note;
-      }
+      if (note && !note.isLesson && song.time >= note.at) song.swipe(note.way);
     }
-    expect(flipped.verdict).toBe("perfect");
-    expect(flipped.way).not.toBe(flipped.shown);
+    const { waiting, time, hearts } = song;
+    for (let t = 0; t < 5; t += DT) song.advance(DT);
+    song.swipe(waiting.shown);
+    expect([song.time, song.hearts]).toEqual([time, hearts]);
+    expect(waiting.way).not.toBe(waiting.shown);
+    song.swipe(waiting.way);
+    expect([waiting.verdict, song.waiting]).toEqual(["perfect", null]);
+  });
+
+  it("마지막 소절 → 네 번을 맞혀야 끝나고, 놓치면 다시 온다", () => {
+    const song = new Song(seeded(4));
+    song.stage = FINALE - 1;
+    song.hearts = STAGES[FINALE].from - 1;
+    let hits = 0,
+      skipped = false;
+    while (!song.isClear && song.time < 60) {
+      const isFinale = song.stage === FINALE;
+      song.advance(DT);
+      const note = song.waiting ?? song.notes.find((one) => !one.verdict);
+      if (!note || (!song.waiting && song.time < note.at)) continue;
+      if (isFinale && !skipped) {
+        skipped = song.time > note.at + 0.15;
+        continue;
+      }
+      song.swipe(note.way);
+      if (isFinale) hits += 1;
+    }
+    expect(song.isClear).toBe(true);
+    expect(hits).toBeGreaterThanOrEqual(4);
   });
 });

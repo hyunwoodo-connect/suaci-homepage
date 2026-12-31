@@ -8,11 +8,20 @@ export const BUNDLE: BundleAddress = { base: "/events", version: "karaoke" };
 export const MODELS: Manifest = { version: BUNDLE.version, assets: {} };
 
 /** 소리의 이름 */
-export type SoundKey = "kick" | "clap" | "note" | "miss" | "whoosh" | "plop" | "win";
+export type SoundKey = "kick" | "chord" | "clap" | "note" | "miss" | "whoosh" | "plop" | "win";
 
-/** 소리: 박자(쿵·짝)는 게임이 치고, 가락은 맞힌 손이 친다 */
+/** 소리: 박자(쿵·짝)와 반주(chord)는 게임이 치고, 가락은 맞힌 손이 친다 */
 export const SOUNDS: SoundSet<SoundKey> = {
   id: "karaoke",
   bundle: BUNDLE,
-  volumes: { kick: 0.5, clap: 0.3, note: 0.5, miss: 0.35, whoosh: 0.35, plop: 0.5, win: 0.65 },
+  volumes: {
+    kick: 0.5,
+    chord: 0.16,
+    clap: 0.3,
+    note: 0.5,
+    miss: 0.35,
+    whoosh: 0.35,
+    plop: 0.5,
+    win: 0.65,
+  },
 };

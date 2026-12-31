@@ -1,6 +1,7 @@
 import type { GameHost } from "@/activities/game";
 import type { Actor } from "@/lib/game-kit/actor";
 import { FLOPPED } from "@/lib/game-kit/flop";
+import { style } from "@/lib/game-kit/dom";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Play } from "@/lib/game-kit/play";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -12,7 +13,7 @@ import { BUNDLE, MODELS, SOUNDS } from "./assets";
 import { Hero } from "./hero";
 import { LANE, Room } from "./room";
 import type { Happening, Way } from "./rules";
-import { Song } from "./rules";
+import { FINALE, Song } from "./rules";
 
 // 금요일 노래방: 박자(rules)를 돌리고, 일어난 일을 춤·방·소리로 옮긴다
 
@@ -25,6 +26,9 @@ const KEYS: Record<string, Way> = {
   ArrowUp: "up",
   ArrowDown: "down",
 };
+/** 반주: 네 화음을 돌며 반 박마다 한 음(반음) */
+const ROOTS = [0, -3, 5, 7] as const,
+  ROLL = [0, 7, 12, 7] as const;
 /** 맞힐 때마다 이어지는 가락(반음) */
 const TUNE = [0, 4, 7, 12, 9, 7, 4, 7, 5, 9, 12, 17, 16, 12, 7, 4] as const;
 const PUSH: Record<Way, readonly [number, number]> = {
@@ -60,7 +64,7 @@ export class Game extends Play<SoundKey> {
       sounds: SOUNDS,
       tip,
       showAt: 0.9 + FLOPPED + 2.4,
-      skipAt: 1.6,
+      skipAt: 0.9 + FLOPPED + 0.5,
     });
     if (process.env.NODE_ENV !== "production")
       Object.assign(window, { __karaoke: () => ({ song: this.song, rested: this.rested }) });
@@ -81,10 +85,16 @@ export class Game extends Play<SoundKey> {
   protected fit(aspect: number) {
     const far = 6.6,
       wide = Math.atan(1.24 / far / aspect) * 2 * (180 / Math.PI);
-    this.camera.fov = Math.min(56, Math.max(28, wide));
+    this.camera.fov = Math.min(56, Math.max(31, wide));
     const isWide = aspect > 1;
     this.camera.position.set(0, 1.85, far);
-    this.camera.lookAt(0, isWide ? 1.36 : 1.42, 0);
+    this.camera.lookAt(0, isWide ? 1.4 : 1.42, 0);
+    // 눕힌 폰에서는 안내를 옆으로 비킨다
+    style(this.frame.tip, {
+      left: isWide ? "18%" : "50%",
+      bottom: isWide ? "34%" : "calc(min(44px, 5dvh) + env(safe-area-inset-bottom))",
+    });
+    style(this.guide, { left: isWide ? "80%" : "50%" });
   }
 
   protected reset() {
@@ -134,8 +144,15 @@ export class Game extends Play<SoundKey> {
     if (this.isStarted && rested < 0) for (const event of song.advance(dt)) this.react(event);
     const pace = this.isStarted || rested >= 0 ? 1 / song.beat : 0.9;
     this.beats += dt * pace;
+    const { notes, time: at } = song;
     this.hero?.update(dt, this.beats, rested);
-    this.room?.update(dt, time, song.notes, song.time, this.beats, rested);
+    this.room?.update(
+      dt,
+      time,
+      { notes, time: at, sung: song.hearts / HEARTS },
+      this.beats,
+      rested,
+    );
     if (rested > 0.9 + FLOPPED && !this.fell) {
       this.fell = true;
       this.sounds.play("plop", 0.6);
@@ -166,25 +183,36 @@ export class Game extends Play<SoundKey> {
     if (event.type === "beat") {
       const isKick = event.beat % 2 === 0;
       sounds.play(isKick ? "kick" : "clap", isKick ? 0.7 : 1.3);
+      const bar = Math.floor(event.beat / 8) % ROOTS.length,
+        semitone = ROOTS[bar] + ROLL[event.beat % ROLL.length];
+      sounds.play("chord", 2 ** (semitone / 12) * 0.5);
       return;
     }
     if (event.type === "stage") {
       room?.mood(event.stage);
       sounds.play("whoosh");
-      const words = ["", "SPEED UP!", "REVERSE!", "LAST DANCE!"];
-      this.call(words[event.stage], 0, 2.75, 0, true);
+      const words = ["", "SPEED UP!", "REVERSE!", "SPEED UP!", "FINALE!"];
+      this.call(words[event.stage], 0, 1.75, 0.6, true);
       this.bits.burst([0, 1.6, 0.4], 26, CONFETTI, 3);
-      if (event.stage === 2) this.teachReverse();
+      if (event.stage === FINALE) buzz([20, 40, 20]);
       return;
     }
     if (event.type === "clear") return this.finale();
+    if (event.type === "lesson") return this.teachReverse(event.note.way);
+    if (event.type === "stray") {
+      // 박자 사이의 헛손질: 고리가 살짝 붉어진다
+      room?.flash(false);
+      if (!this.song.waiting) this.say("EARLY");
+      return;
+    }
     const { verdict, note, combo } = event;
+    if (note.isLesson) this.endLesson();
     this.showHearts();
     room?.flash(verdict !== "miss");
     if (verdict === "miss") {
       sounds.play("miss", 1.1);
       hero?.trip();
-      this.call("MISS", LANE.ring, 1.8, LANE.z);
+      this.say(event.early === 0 ? "LATE" : "MISS");
       return;
     }
     const isPerfect = verdict === "perfect";
@@ -196,19 +224,32 @@ export class Game extends Play<SoundKey> {
     buzz(isPerfect ? 12 : 6);
     const word = isPerfect ? "PERFECT" : "GOOD",
       text = combo >= 5 ? `${word} ×${combo}` : word;
-    this.call(text, LANE.ring + 0.1, 1.8, LANE.z);
+    this.say(text);
     if (isPerfect) this.bits.burst([LANE.ring, LANE.y, LANE.z + 0.1], 7, CONFETTI, 1.8);
   }
 
-  // 보라색은 반대로: 새 손짓이라 한 줄만 알려 준다
-  private teachReverse() {
+  // 판정은 화면 위에 띄운다 — 고리도 얼굴도 가리지 않는다
+  private say(text: string) {
+    const isWide = this.camera.aspect > 1;
+    if (isWide) this.call(text, 1.95, LANE.y - 0.1, LANE.z);
+    else this.call(text, 0.62, LANE.y + 0.5, LANE.z);
+  }
+
+  // 처음 나온 뿔 화살표는 고리에서 기다린다: 손이 반대로 미는 것을 보여 준다
+  private teachReverse(way: Way) {
     this.frame.tip.textContent = say({
       ko: "뿔 달린 화살표는 반대로 밀어요",
       en: "Horned arrows: swipe the other way",
       ja: "角つきの矢印は反対へスワイプ",
     });
     this.frame.showTip(true);
-    this.frame.after(4200, () => this.frame.showTip(false));
+    this.point(way);
+  }
+
+  private endLesson() {
+    this.frame.showTip(false);
+    this.demo?.cancel();
+    this.guide.style.display = "none";
   }
 
   private finale() {
@@ -232,9 +273,14 @@ export class Game extends Play<SoundKey> {
       en: "Swipe the arrow in the ring",
       ja: "輪にきたら矢印の方へスワイプ",
     });
+    this.point(this.song.notes[0].way);
+  }
+
+  // 손 그림이 그쪽으로 미는 시범
+  private point(way: Way) {
     this.guide.style.display = "block";
     this.demo?.cancel();
-    const [x, y] = PUSH[this.song.notes[0].way],
+    const [x, y] = PUSH[way],
       far = `translate(${x}px, ${y}px)`;
     if (REDUCED_MOTION) {
       this.guide.style.transform = far;

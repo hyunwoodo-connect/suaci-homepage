@@ -4,12 +4,14 @@ import { toyCat } from "@/lib/game-kit/critters";
 import { Solid } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
+import { FINALE } from "./rules";
 import type { Note, Way } from "./rules";
 
-// 노래방: 소파와 미러볼, 막대가 춤추는 벽, 양옆의 고양이 둘. 머리 위 띠로 화살표가 온다
+// 노래방: 소파와 미러볼, 막대가 춤추는 벽, 마이크를 잡은 고양이 둘. 머리 위 노래방 화면으로 화살표가 오고,
+// 그 아래 가사 줄이 하트만큼 칠해진다
 
 /** 띠: 고리의 자리와 높이, 1초에 가는 거리(m) */
-export const LANE = { ring: -0.74, y: 2.12, z: 0.35, speed: 1.02 } as const;
+export const LANE = { ring: 0, y: 2.34, z: 0.3, speed: 0.98 } as const;
 const PAINT: Record<Way, string> = {
   left: "#4db8ff",
   right: "#ff6f91",
@@ -23,10 +25,13 @@ const MOODS = [
   { wall: "#3f57b8", bars: "#7fe0ff" },
   { wall: "#7a2f9e", bars: "#ffd25e" },
   { wall: "#c2386f", bars: "#fff08a" },
+  { wall: "#1d1740", bars: "#ffd25e" },
 ] as const;
 const BARS = 9,
   SPOTS = 16,
-  ARROWS = 12;
+  ARROWS = 12,
+  /** 가사 한 줄의 낱말 */
+  WORDS = [0.26, 0.4, 0.2, 0.34, 0.3, 0.18] as const;
 
 interface Arrow {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
@@ -44,6 +49,12 @@ export class Room {
   private readonly ball: THREE.Mesh;
   private readonly ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly arrows: Arrow[] = [];
+  private readonly words: {
+    mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+    upTo: number;
+  }[] = [];
+  private readonly beam: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private isFinale = false;
   private readonly gone = new Map<number, number>();
   private readonly tint = new THREE.Color();
   private pulse = 0;
@@ -116,15 +127,38 @@ export class Room {
       cat.scale.setScalar(1.25);
       cat.position.set(side * 0.98, 0, 0.45);
       cat.rotation.y = -side * 0.35;
+      const mic = new Solid()
+        .tube(0.1, 0.11, 0.03, "#3a2a66", { at: [0, 0.015, 0] })
+        .tube(0.012, 0.012, 0.36, "#d9dcf0", { at: [0, 0.19, 0] })
+        .tube(0.022, 0.016, 0.1, "#3a2a66", { at: [0, 0.39, 0.02], turn: [-0.7, 0, 0] })
+        .ball(0.035, "#ffd23f", { at: [0, 0.43, -0.015] })
+        .mesh(toy);
+      mic.position.set(side * 0.82, 0, 0.86);
+      mic.rotation.y = -side * 0.35;
+      root.add(mic);
       this.cats.push(cat);
       root.add(cat);
     }
+    const cone = new THREE.ConeGeometry(1.15, 4, 28, 1, true);
+    this.beam = new THREE.Mesh(
+      cone,
+      new THREE.MeshBasicMaterial({
+        color: "#fff0b8",
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    this.beam.position.set(0, 2, -0.1);
+    root.add(this.beam);
     this.ring = this.lane(toy);
     this.mood(0);
   }
 
   /** 판이 바뀌면 방의 빛도 바뀐다 */
   mood(stage: number) {
+    this.isFinale = stage === FINALE;
     const { wall, bars } = MOODS[stage];
     this.wall.color.set(wall);
     this.glow.color.set(bars);
@@ -148,11 +182,18 @@ export class Room {
   update(
     dt: number,
     clock: number,
-    notes: readonly Note[],
-    time: number,
+    song: { notes: readonly Note[]; time: number; sung: number },
     beats: number,
     rested: number,
   ) {
+    const { notes, time } = song;
+    const lit = this.isFinale && rested < 0 ? 0.09 : 0,
+      dim = this.beam.material.opacity;
+    this.beam.material.opacity += (lit - dim) * Math.min(1, dt * 4);
+    for (const { mesh, upTo } of this.words) {
+      const isSung = song.sung >= upTo;
+      mesh.material.color.set(isSung ? "#caf15e" : "#7a68b8");
+    }
     const beatPhase = beats * Math.PI * 2,
       hop = Math.max(0, Math.sin(beatPhase / 2)),
       lively = REDUCED_MOTION ? 0.3 : 1;
@@ -194,18 +235,20 @@ export class Room {
     for (const note of notes) {
       const { mesh, horns } = this.arrows[note.id % ARROWS],
         ahead = (note.at - time) * LANE.speed;
-      if (ahead > 2.1) continue;
+      if (ahead > 1.14) continue;
       let x = LANE.ring + ahead,
         y = LANE.y,
-        size = 1;
+        size = this.isFinale ? 1.3 : 1;
+      const base = size;
       if (note.verdict) {
         const since = (this.gone.get(note.id) ?? 0) + dt;
         this.gone.set(note.id, since);
-        const left = 1 - since / 0.24;
+        const isMissed = note.verdict === "miss",
+          left = 1 - since / (isMissed ? 0.4 : 0.24);
         if (left <= 0) continue;
-        x = note.verdict === "miss" ? x : LANE.ring;
-        y -= note.verdict === "miss" ? since * 2.4 : 0;
-        size = note.verdict === "miss" ? left : left * (1 + since * 5);
+        x = isMissed ? x : LANE.ring;
+        y -= isMissed ? since * 1.6 : 0;
+        size = base * (isMissed ? left : left * (1 + since * 5));
       }
       const paint = note.isFlipped ? FLIPPED : PAINT[note.shown];
       mesh.material.color.copy(this.tint.set(paint));
@@ -217,16 +260,41 @@ export class Room {
       mesh.rotation.z = TURN[note.shown] + tilt;
       horns.visible = note.isFlipped;
       horns.rotation.z = -TURN[note.shown];
-      mesh.scale.setScalar(size);
+      // 화면 끝에서 커지며 들어온다
+      const enters = Math.min(1, (1.14 - ahead) / 0.16);
+      mesh.scale.setScalar(size * Math.max(0.01, enters));
     }
   }
 
   private lane(toy: THREE.Material) {
     const group = new THREE.Group();
+    // 천장에 매단 노래방 화면
+    const { y, z } = LANE;
     const strip = new Solid()
-      .box([5, 0.5, 0.06], "#2c1d57", { at: [1.45, LANE.y, LANE.z - 0.08] }, 0.03)
+      .box([2.5, 0.92, 0.1], "#ffb3d1", { at: [0, y - 0.09, z - 0.17] }, 0.05)
+      .box([2.34, 0.78, 0.06], "#2c1d57", { at: [0, y - 0.09, z - 0.12] }, 0.03)
+      .tube(0.02, 0.02, 2.4, "#e8ecff", { at: [-0.85, y + 1.5, z - 0.17] })
+      .tube(0.02, 0.02, 2.4, "#e8ecff", { at: [0.85, y + 1.5, z - 0.17] })
       .mesh(toy);
     strip.castShadow = false;
+    const whole = WORDS.reduce((sum, wide) => sum + wide, 0),
+      gap = 0.06;
+    let at = -(whole + gap * (WORDS.length - 1)) / 2,
+      sung = 0;
+    for (const wide of WORDS) {
+      const pieces = 3;
+      for (let i = 0; i < pieces; i += 1) {
+        const piece = new THREE.Mesh(
+          new THREE.PlaneGeometry(wide / pieces + 0.002, 0.07),
+          new THREE.MeshBasicMaterial(),
+        );
+        piece.position.set(at + (wide / pieces) * (i + 0.5), y - 0.37, z - 0.08);
+        sung += wide / pieces;
+        this.words.push({ mesh: piece, upTo: sung / whole });
+        group.add(piece);
+      }
+      at += wide + gap;
+    }
     const hoop = new THREE.TorusGeometry(0.235, 0.03, 10, 36),
       lime = new THREE.MeshBasicMaterial({ color: "#caf15e" }),
       ring = new THREE.Mesh(hoop, lime);

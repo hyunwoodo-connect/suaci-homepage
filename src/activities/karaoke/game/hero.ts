@@ -13,11 +13,11 @@ import type { Way } from "./rules";
 
 /** 한 동작의 길이 · 휘청거리는 길이(초) */
 const MOVE = 0.44,
-  STUMBLE = 0.5;
+  STUMBLE = 0.55;
 const ARM_OUT = { sw: 0, low: -0.18, bend: 0.12 },
   ARM_DOWN = { sw: 0.1, low: 0.5, bend: 0.3 };
 /** 끝에 눕는 소파의 자리 */
-const SOFA = new THREE.Vector3(-0.68, 0.45, -1.2);
+const SOFA = new THREE.Vector3(-0.68, 0.38, -1.2);
 
 /** 내 아바타의 춤 */
 export class Hero {
@@ -83,11 +83,15 @@ export class Hero {
     if (this.stumble < STUMBLE) {
       const gone = this.stumble / STUMBLE,
         left = 1 - gone,
-        phase = gone * 14,
-        wobble = Math.sin(phase) * left;
-      step.chestSide += wobble * 0.3;
+        phase = gone * 13,
+        wobble = Math.sin(phase) * left,
+        // 털썩 주저앉았다 일어난다
+        dip = Math.sin(gone * Math.PI);
+      step.chestSide += wobble * 0.42;
       step.hipSide -= wobble * 0.16;
-      step.nod += left * 0.35;
+      step.nod += left * 0.4;
+      step.crouch += dip * 0.7;
+      step.x += wobble * 0.12;
       step.kickL = Math.max(0, wobble) * 0.6;
       step.left = ARM_OUT;
       step.right = ARM_OUT;
@@ -111,7 +115,7 @@ export class Hero {
       step.right = arm(step.right, ARM_OUT);
       step.kickL = 0.5 * much;
       const arc = gone * Math.PI;
-      return Math.sin(arc) * 0.42 * this.power;
+      return Math.sin(arc) * 0.34 * this.power;
     }
     if (this.way === "down") {
       step.crouch = blend(step.crouch, 0.95);
@@ -121,11 +125,15 @@ export class Hero {
       return 0;
     }
     const side = this.way === "left" ? -1 : 1;
-    step.x = blend(step.x, side * 0.36);
-    step.hipSide = blend(step.hipSide, side * 0.26);
-    step.chestSide = blend(step.chestSide, -side * 0.3);
+    step.x = blend(step.x, side * 0.52);
+    step.hipSide = blend(step.hipSide, side * 0.32);
+    step.chestSide = blend(step.chestSide, -side * 0.36);
     step.headSide = blend(step.headSide, side * 0.16);
-    step.crouch = blend(step.crouch, 0.22);
+    step.crouch = blend(step.crouch, 0.34);
+    // 가는 쪽 다리를 뻗는다
+    if (side < 0) step.kickR = 0.42 * much;
+    else step.kickL = 0.42 * much;
+    step.chestTurn = blend(step.chestTurn, side * 0.3);
     const isLeft = side < 0;
     // 가는 쪽 팔을 펴고 반대쪽은 내린다. rig 의 left 는 화면 오른쪽이다
     step.left = arm(step.left, isLeft ? ARM_DOWN : ARM_OUT);
