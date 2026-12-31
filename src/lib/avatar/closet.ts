@@ -439,8 +439,9 @@ export class Closet {
     const total = isle === "" ? "" : ` ${ownedOf(isle, locks)}/${piecesOf(isle).length}`;
     name.textContent = labels.isles[isle];
     if (isle !== "") {
-      const owned = ownedOf(isle, locks),
-        dots = progress(owned, piecesOf(isle).length);
+      const { length } = piecesOf(isle),
+        owned = ownedOf(isle, locks),
+        dots = progress(owned, length);
       name.append(dots);
     }
     Object.assign(name.style, { flex: "1", fontSize: "17px", fontWeight: "800" });

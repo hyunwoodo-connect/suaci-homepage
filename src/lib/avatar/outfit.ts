@@ -31,13 +31,6 @@ export const PRINTS = [
   "melody",
   "metro",
   "hoops",
-  "leaf",
-  "snack",
-  "shell",
-  "nordic",
-  "jump_rope",
-  "plush",
-  "golf",
   // 전설·에픽 옷감 — 빛이 흐른다(outfit-shader 의 uTopFx·uBotFx)
   "aurora",
   "galaxy",
