@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { listGames } from "./games";
@@ -18,5 +21,14 @@ describe("games", () => {
 
   it("목표의 수는 1 이상이다(시작 화면이 '몇 개를 모으면'이라고 적는다)", () => {
     for (const game of listGames()) expect(game.goal.count).toBeGreaterThan(0);
+  });
+
+  it("게임마다 → 목록 그림과 목표 그림의 주소가 있고 파일이 정말 있다", () => {
+    const missing = listGames().flatMap(({ id, thumbnail, goal }) =>
+      [thumbnail, goal.picture]
+        .filter((address) => !address || !existsSync(path.join("public", address)))
+        .map((address) => `${id}: ${address}`),
+    );
+    expect(missing).toEqual([]);
   });
 });
