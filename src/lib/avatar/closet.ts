@@ -362,7 +362,8 @@ export class Closet {
 
   // 몸 바꾸기 단추에는 바뀔 몸의 얼굴이 보인다
   private drawBody(look: Readonly<AvatarLook>) {
-    const url = this.urlOf(look.body === "b" ? "thumb_doll_a" : "thumb_doll_b");
+    const doll = look.body === "b" ? "thumb_doll_a" : "thumb_doll_b",
+      url = this.urlOf(doll);
     if (!url) return;
     this.body.replaceChildren();
     this.body.style.background = `#dcf5ff url("${url}") center/cover`;
@@ -438,7 +439,8 @@ export class Closet {
     const total = isle === "" ? "" : ` ${ownedOf(isle, locks)}/${piecesOf(isle).length}`;
     name.textContent = labels.isles[isle];
     if (isle !== "") {
-      const dots = progress(ownedOf(isle, locks), piecesOf(isle).length);
+      const owned = ownedOf(isle, locks),
+        dots = progress(owned, piecesOf(isle).length);
       name.append(dots);
     }
     Object.assign(name.style, { flex: "1", fontSize: "17px", fontWeight: "800" });

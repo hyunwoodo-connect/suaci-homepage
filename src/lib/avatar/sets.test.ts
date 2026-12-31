@@ -52,6 +52,12 @@ describe("sets", () => {
     expect(wornSet({ ...look, hat: "" })).toBeNull();
   });
 
+  it("망토를 걸친 채 일부만 모은 섬으로 이사하면 → 허리 고리가 남고 망토는 벗는다", () => {
+    const look = dressOwned({ ...DEFAULT_LOOK, back: "moon_cape" }, "moonlight", new Map());
+    expect([look.waist, look.back]).toEqual(["moon_ring", ""]);
+    expect(readLook(look)).toEqual(look);
+  });
+
   it("셋을 모으면 → 이사할 수 있고, 받은 셋만 입는다", () => {
     const locks = lockAll(),
       mine = piecesOf("orbit").slice(0, 3);

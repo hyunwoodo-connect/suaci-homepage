@@ -167,10 +167,12 @@ export class Wardrobe {
   pick(tab: LookTab, value: string): boolean {
     if (this.options.locks().has(value)) return false;
     const wasTrying = this.endTrial();
-    if (this.look[tab] === value) return wasTrying;
+    const before = this.look,
+      next = settled({ ...before, [tab]: value }, tab);
+    // 의상 밑에 입고 있던 옷을 고르면 옷은 그대로여도 의상이 벗겨진다
+    if (before[tab] === value && next.suit === before.suit) return wasTrying;
     this.snap();
-    const before = this.look;
-    this.look = settled({ ...before, [tab]: value }, tab);
+    this.look = next;
     this.keep();
     if (isPartTab(tab)) {
       const changed = PART_SLOTS.filter((slot) => this.look[slot] !== before[slot]);

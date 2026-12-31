@@ -51,6 +51,12 @@ export default async function RefreshPage({ params }: { params: Promise<{ locale
     .map((event) => localized(event, language))
     .sort((a, b) => a.card.order - b.card.order);
 
+  const names = listed.map(({ activityId, card }): [string, string] => [
+    card.title,
+    gameTitle(activityId, card.title, language),
+  ]);
+  const gameNames = Object.fromEntries(names);
+
   // 오늘의 세 판도 같은 이름으로 부른다
   const titles = new Map(events.map((event) => [event.eventId, event.card.title]));
   const quest = board?.quest.map((game) => ({
@@ -73,7 +79,7 @@ export default async function RefreshPage({ params }: { params: Promise<{ locale
   return (
     <StoreView mid={<RefreshMid />}>
       {/* 아바타는 열린 게임이 없어도 늘 서 있다(오너 12/22) — refresh 는 내 아바타가 사는 곳이다 */}
-      <AvatarStage />
+      <AvatarStage gameNames={gameNames} />
       <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-[36px] px-[16px] pt-[28px] pb-[64px] md:gap-[52px] md:px-[28px] md:pt-[44px]">
         <RefreshMine />
         {events.length === 0 ? (

@@ -45,7 +45,7 @@ interface Handlers {
   onReady(): void;
   onToggle(isOpen: boolean): void;
   onTurn(): void;
-  onNewcomer(isNew: boolean): void;
+  onNewcomer(isNew: boolean, body: "a" | "b"): void;
   onFail(): void;
 }
 
@@ -96,7 +96,7 @@ describe("AvatarStage", () => {
   it("처음 온 사람 → 몸부터 고르고, 정하면 꾸미기 단추가 나온다", async () => {
     await renderStage();
     act(() => handlers().onReady());
-    act(() => handlers().onNewcomer(true));
+    act(() => handlers().onNewcomer(true, "a"));
     expect(screen.queryByRole("button", { name: /꾸미기/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "몸 B" }));
     expect(room.chooseBody).toHaveBeenCalledWith("b");

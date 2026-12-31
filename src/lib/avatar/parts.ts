@@ -32,7 +32,7 @@ export type PartSlot = (typeof PART_SLOTS)[number];
  * 부품 하나가 어디에 어떻게 붙나:
  * suit — 겉몸을 통째로 바꾼다(rig-suit)
  * hair — 머리 너비 대비 폭(w), 머리 꼭대기에서 얹는 높이(top, 머리 높이 비율), 앞으로 나온 정도(f, 머리 깊이 비율)
- * hat — 폭(w, 머리 너비 비율), 머리 꼭대기에서 아래로 눌러 쓰는 깊이(sink, 머리 높이 비율)
+ * hat — 폭(w, 머리 너비 비율), 머리 꼭대기에서 아래로 눌러 쓰는 깊이(sink, 머리 높이 비율), 머리를 통째로 덮는지(isClosed — 밖으로 나오는 머리카락을 감춘다)
  * face — 폭(w), 머리 가운데 기준 높이(y), 얼굴 앞으로 나오는 정도(f)
  * ear  — 머리 높이 대비 길이(h), 머리 가운데 기준 높이(y)
  * hand — 드는 손뼈, 가장 긴 변의 길이(size, 몸 기준), 늘어뜨려 드는지(hang — 가방)
@@ -45,7 +45,7 @@ export type PartSlot = (typeof PART_SLOTS)[number];
 export type PartFit =
   | { slot: "suit" }
   | { slot: "hair"; w: number; top: number; f?: number }
-  | { slot: "hat"; w: number; sink: number; turn?: number }
+  | { slot: "hat"; w: number; sink: number; turn?: number; isClosed?: boolean }
   | { slot: "face"; w: number; y: number; f: number }
   | { slot: "ear"; h: number; y: number }
   | { slot: "hand"; bone: "RightHand" | "LeftHand"; size: number; hang?: boolean }
@@ -81,7 +81,7 @@ export const PARTS: Readonly<Record<string, PartFit>> = {
   gumiho: { slot: "pet", size: 0.38 },
   baby_dragon: { slot: "pet", size: 0.4 },
   hair_crop: { slot: "hair", w: 1.18, top: 0.25 },
-  hair_perm: { slot: "hair", w: 1.26, top: 0.1 },
+  hair_perm: { slot: "hair", w: 1.26, top: 0.17, f: -0.09 },
   hair_pony: { slot: "hair", w: 1.24, top: 0.42, f: -0.42 },
   // ---- 전신 의상(섬마다 하나) ----
   suit_aloha: { slot: "suit" },
@@ -94,7 +94,7 @@ export const PARTS: Readonly<Record<string, PartFit>> = {
   // ---- 섬의 한 벌(sets.ts) ----
   towel_turban: { slot: "hat", w: 1.14, sink: 0.42 },
   beanie: { slot: "hat", w: 1.12, sink: 0.42 },
-  helmet_astro: { slot: "hat", w: 1.46, sink: 1.22 },
+  helmet_astro: { slot: "hat", w: 1.6, sink: 1.46, isClosed: true },
   face_pack: { slot: "face", w: 0.74, y: -0.27, f: 0.1 },
   camp_pack: { slot: "back", w: 0.34, y: 0.48, turn: 180 },
   jetpack: { slot: "back", w: 0.34, y: 0.5, turn: 180 },

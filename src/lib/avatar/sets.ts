@@ -1,5 +1,5 @@
 import type { AvatarLook, Locks, LookTab } from "./outfit";
-import { firstHair } from "./outfit";
+import { firstHair, settled } from "./outfit";
 import { PARTS } from "./parts";
 
 // 한 벌: 섬 하나에 사는 옷 다섯 칸. 쉬는 방법마다 섬이 하나씩 있고, 한 벌을 다 모으면 그 섬으로 이사한다.
@@ -120,7 +120,8 @@ export function dressAs(look: Readonly<AvatarLook>, isle: IsleId): AvatarLook {
 export function dressOwned(look: Readonly<AvatarLook>, isle: IsleId, locks: Locks): AvatarLook {
   const dressed: AvatarLook = { ...look, isle };
   for (const [tab, item] of piecesOf(isle)) if (!locks.has(item)) dressed[tab] = item;
-  return dressed;
+  // 걸치고 있던 망토는 섬의 허리 고리와 서로 뚫는다 — 고리가 남는다
+  return settled(dressed, "waist");
 }
 
 /** 그 섬에서 받은 옷을 모두 입고 있나(받은 것이 없으면 아니다) */

@@ -52,14 +52,14 @@ interface Fist {
   amount: number;
 }
 
-/** 이 몸의 주먹들: 겉몸(rig.skins)이 바뀌면 새 살에서 다시 잰다. much 는 손마다 지금 쥔 만큼 */
+/** 한 겉몸(rig.skins)의 주먹들. 겉몸마다 한 번만 잰다 — 쥔 손을 다시 재면 주먹을 편 손으로 잘못 읽는다. */
 interface Hands {
-  skins: THREE.SkinnedMesh[];
   sides: Partial<Record<ArmSide, Fist[]>>;
-  much: Partial<Record<ArmSide, number>>;
 }
 
-const handsOf = new WeakMap<Rig, Hands>();
+const handsOf = new WeakMap<THREE.SkinnedMesh[], Hands>();
+/** 손마다 지금 쥔 만큼 — 겉몸을 갈아입어도 이어진다 */
+const gripOf = new WeakMap<Rig, Partial<Record<ArmSide, number>>>();
 /** 이 몸만의 점 자리를 갖게 한 메시(같은 모델을 나눠 쓰는 다른 몸의 손은 그대로 둔다) */
 const owned = new WeakSet<THREE.SkinnedMesh>();
 
@@ -73,16 +73,22 @@ const at = new THREE.Vector3(),
  */
 export function gripHand(rig: Rig, side: ArmSide, amount = 1) {
   const much = THREE.MathUtils.clamp(amount, 0, 1);
-  close(fists(rig, side), much);
-  handsFor(rig).much[side] = much;
+  const hands = fists(rig, side);
+  close(hands, much);
+  const grips = gripOf.get(rig) ?? {};
+  grips[side] = much;
+  gripOf.set(rig, grips);
 }
 
 /** 겉몸을 갈아입었다: 쥐고 있던 손은 새 겉몸에서도 쥔다 */
 export function regrip(rig: Rig) {
-  const { much } = handsFor(rig);
+  const much = gripOf.get(rig);
+  if (!much) return;
   for (const side of ["left", "right"] as const) {
     const amount = much[side];
-    if (amount) close(fists(rig, side), amount);
+    if (amount === undefined) continue;
+    const hands = fists(rig, side);
+    close(hands, amount);
   }
 }
 
@@ -102,12 +108,12 @@ export function fistCenter(rig: Rig, side: ArmSide, out: THREE.Vector3) {
 
 /* ─── 내부 ─────────────────────────── */
 
-// 지금 겉몸의 손들. 겉몸이 바뀌었으면 잰 것을 버리고, 쥔 만큼만 이어 간다
+// 지금 겉몸의 손들
 function handsFor(rig: Rig): Hands {
-  const kept = handsOf.get(rig);
-  if (kept?.skins === rig.skins) return kept;
-  const fresh: Hands = { skins: rig.skins, sides: {}, much: kept?.much ?? {} };
-  handsOf.set(rig, fresh);
+  const kept = handsOf.get(rig.skins);
+  if (kept) return kept;
+  const fresh: Hands = { sides: {} };
+  handsOf.set(rig.skins, fresh);
   return fresh;
 }
 

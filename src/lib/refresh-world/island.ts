@@ -163,13 +163,13 @@ export class Island {
   }
 
   private addStars() {
-    const count = 260,
+    const count = 380,
       size = count * 3,
       at = new Float32Array(size);
     for (let i = 0; i < count; i++) {
-      // 황금각으로 하늘 위쪽에 고르게 흩는다
-      const up = 0.04 + 0.9 * ((i * 0.618) % 1),
-        round = i * 2.39996,
+      // 같은 자리에 늘 같게, 줄이 서지 않게 흩는다(황금비 두 개를 쓰면 하늘에 점선이 생긴다)
+      const up = 0.04 + 0.9 * ((i * 0.7548777) % 1) ** 2,
+        round = i * 0.5698403 * Math.PI * 2,
         low = 1 - up * up,
         flat = Math.sqrt(low) * 30,
         slot = i * 3;

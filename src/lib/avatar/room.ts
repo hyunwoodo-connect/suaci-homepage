@@ -87,7 +87,7 @@ interface RoomHandlers {
   /** 섬이 바뀌었다(처음 세울 때도) */
   onIsle(mood: IsleMood): void;
   /** 아직 고른 적 없는 사람인가(그리기 시작할 때와 기록이 바뀌었을 때) */
-  onNewcomer(isNew: boolean): void;
+  onNewcomer(isNew: boolean, body: BodyId): void;
   /** 몸을 받지 못했다 */
   onFail(): void;
 }
@@ -266,6 +266,10 @@ export function openAvatarRoom(
   const deliver = (key: string, asset: LoadedAsset) => {
     if (asset.kind === "model") models.deliver(key, asset.scene);
   };
+  const tellNewcomer = () => {
+    const body = wardrobe.look.body === "b" ? "b" : "a";
+    on.onNewcomer(wardrobe.isNew, body);
+  };
   wardrobe.ready
     .then(() => {
       const wearing = wardrobe.assetKeys();
@@ -281,7 +285,7 @@ export function openAvatarRoom(
       stage.resize();
       isStarted = true;
       on.onReady();
-      on.onNewcomer(wardrobe.isNew);
+      tellNewcomer();
       wake();
     })
     .catch((err) => {
@@ -300,7 +304,7 @@ export function openAvatarRoom(
       void wardrobe.refit().then(() => {
         if (stopped) return;
         studio.redraw();
-        if (isStarted) on.onNewcomer(wardrobe.isNew);
+        if (isStarted) tellNewcomer();
       });
     },
     chooseBody(body) {

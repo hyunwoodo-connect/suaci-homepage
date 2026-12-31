@@ -227,7 +227,8 @@ export function stepOf(move: Move, beats: number): Step {
   } else if (move === "spa") {
     // 물기를 턴다: 어깨를 잘게 흔들고 고개를 뒤로 젖혀 쉰다
     step.crouch = 0.08 + 0.05 * down;
-    step.chestTurn = 0.26 * Math.sin(phase * 2);
+    const shake = phase * 2;
+    step.chestTurn = 0.26 * Math.sin(shake);
     step.nod = -0.1 - 0.08 * slow;
     step.left = { sw: 0.25, low: 0.2, bend: 0.9 };
     step.right = { sw: 0.25, low: 0.2, bend: 0.9 };

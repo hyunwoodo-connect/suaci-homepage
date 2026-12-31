@@ -5,6 +5,7 @@ import { isSkin, PARTS } from "./parts";
 import type { Rig } from "./rig-body";
 import { handSkinPoints, mainBoneOf, palmCenter } from "./rig-hand";
 import { poseBone } from "./rig-pose";
+import { tuckHair, untuckHair } from "./tuck-hair";
 import { stripSuit, wearSuit } from "./rig-suit";
 
 // 꾸미기: 칸(slot)마다 하나씩, 같은 칸에 새로 끼우면 바뀐다. 뼈에 끼울 때는 처음 선 자세(바인드) 기준으로 자리를 계산해서,
@@ -43,6 +44,7 @@ export function stripSlot(rig: Rig, slot: PartSlot) {
     stripSuit(rig);
     return;
   }
+  if (slot === "hat") untuckHair(rig.worn.hair);
   rig.picks[slot] += 1;
   if (slot === "hand") rig.held = null;
   rig.worn[slot]?.removeFromParent();
@@ -64,7 +66,11 @@ export function wearPart(rig: Rig, models: ModelSource, key: string) {
   models.when(key, (root) => {
     if (rig.picks[d.slot] !== mine) return;
     const G = place(rig, d, root);
-    if (G) rig.worn[d.slot] = G;
+    if (!G) return;
+    rig.worn[d.slot] = G;
+    if (d.slot !== "hat" && d.slot !== "hair") return;
+    const { hat, hair } = rig.worn;
+    if (hat?.userData.isClosed && hair) tuckHair(hair, hat);
   });
 }
 
@@ -135,6 +141,7 @@ function placeHat(
   G.scale.setScalar(k);
   G.rotation.y = yaw;
   G.position.set(hc.x, hatY, hc.z);
+  G.userData.isClosed = d.isClosed === true;
   toBind(rig);
   attachTo(rig.av, B.Head, G);
   return G;

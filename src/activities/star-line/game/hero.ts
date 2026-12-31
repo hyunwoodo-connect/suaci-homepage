@@ -485,10 +485,7 @@ export class Hero {
   private learnBody(rig: Rig) {
     for (const name of LEGS) poseBone(rig, name, 0, 0);
     this.root.updateMatrixWorld(true);
-    const meshes: THREE.SkinnedMesh[] = [];
-    rig.av.traverse((node) => {
-      if (node instanceof THREE.SkinnedMesh) meshes.push(node);
-    });
+    const meshes = rig.skins;
     let lowest = Infinity;
     for (const mesh of meshes) {
       const { count } = mesh.geometry.attributes.position;

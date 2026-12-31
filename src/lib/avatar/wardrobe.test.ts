@@ -224,4 +224,25 @@ describe("Wardrobe · 입어 보기", () => {
     await wardrobe.ready;
     expect(wardrobe.tryOn("top", "daisy")).toBe(false);
   });
+
+  it("의상 밑에 입고 있던 옷을 고르면 → 옷은 그대로이고 의상만 벗겨진다", async () => {
+    const { wardrobe } = setup({ look: { ...DEFAULT_LOOK, suit: "suit_robe" } });
+    await wardrobe.ready;
+    expect(wardrobe.pick("top", DEFAULT_LOOK.top)).toBe(true);
+    expect([wardrobe.look.suit, wardrobe.look.top]).toEqual(["", DEFAULT_LOOK.top]);
+  });
+
+  it("몸을 바꾸면 → 처음 머리만 그 몸의 것으로 바뀌고, 되돌릴 수 있다", async () => {
+    const { wardrobe, calls } = setup({ look: { ...DEFAULT_LOOK, hat: "crown" } });
+    await wardrobe.ready;
+    wardrobe.chooseBody("b");
+    expect([wardrobe.look.body, wardrobe.look.hair, wardrobe.look.hat]).toEqual([
+      "b",
+      "hair_crop",
+      "crown",
+    ]);
+    expect(calls).toContain("+body_b");
+    wardrobe.undo();
+    expect(wardrobe.look.hair).toBe("hair_bob");
+  });
 });

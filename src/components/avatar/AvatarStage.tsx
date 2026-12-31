@@ -10,7 +10,7 @@ import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { useCloseOnBack } from "@/hooks/useCloseOnBack";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { avatarAssetUrl, loadAvatarManifest } from "@/lib/avatar/bundle";
-import type { BodyId } from "@/lib/avatar/outfit";
+import type { BodyId, Locks } from "@/lib/avatar/outfit";
 import type { OpenRoom } from "@/lib/avatar/room";
 import { pushLook } from "@/lib/avatar-sync";
 import { currentLocks, loadRefreshSoon, subscribeRefresh } from "@/lib/refresh-state";
@@ -26,6 +26,11 @@ type StageStatus = "loading" | "ready" | "failed";
 /** 두 몸의 그림(받기 전에는 비어 있다) */
 const NO_PICTURES: Readonly<Record<BodyId, string | null>> = { a: null, b: null };
 
+interface AvatarStageProps {
+  /** 게임의 기록 이름 → 이 언어의 이름(잠긴 옷이 어디서 나오는지 적을 때) */
+  gameNames?: Readonly<Record<string, string>>;
+}
+
 /**
  * 내 섬: 떠 있는 섬에 지금 차림의 내 아바타가 산다(lib/refresh-world). 한 벌의 셋을 모아 이사하면 섬이 통째로 바뀐다. 처음 온 사람은 여기서 몸부터 고른다(놀이에서는 묻지 않는다). 춤추고, 톡 누르면 뛰고, 밀면 돈다. 게임은 아래 로비에 있다(오너 12/30).
  * CUSTOMIZE 를 누르면 같은 칸이 화면 가득 커져 옷장이 열린다.
@@ -33,7 +38,7 @@ const NO_PICTURES: Readonly<Record<BodyId, string | null>> = { a: null, b: null 
  * 아직 받지 못한 옷은 옷장에서 잠겨 있다(잠긴 옷은 서버가 정한다 — lib/refresh-state).
  * 3D 코드(three)는 이 칸이 뜬 뒤에 따로 받는다(목록은 먼저 보인다). 옷장 안의 글자는 꾸미기 씬이 이 화면의 언어로 그린다(lib/avatar/closet-labels)
  */
-export default function AvatarStage() {
+export default function AvatarStage({ gameNames = {} }: AvatarStageProps) {
   const t = useTranslations("refresh.avatar");
   const { me } = useRefresh();
   const locale = useLocale();
@@ -41,10 +46,12 @@ export default function AvatarStage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const roomRef = useRef<OpenRoom | null>(null);
+  const namesRef = useRef(gameNames);
   const [status, setStatus] = useState<StageStatus>("loading");
   const [isDressing, setIsDressing] = useState(false);
   const [hasTurned, setHasTurned] = useState(false);
-  const [isNew, setIsNew] = useState(false);
+  /** 처음 온 사람이 지금 하고 있는 몸(고를 것이 없으면 null) */
+  const [newBody, setNewBody] = useState<BodyId | null>(null);
   const [pictures, setPictures] = useState(NO_PICTURES);
 
   useEffect(() => {
@@ -63,7 +70,8 @@ export default function AvatarStage() {
           a: avatarAssetUrl(manifest, "thumb_doll_a"),
           b: avatarAssetUrl(manifest, "thumb_doll_b"),
         });
-        const options = { locale, locks: currentLocks, set: world.myIsland };
+        const locks = () => namedLocks(currentLocks(), namesRef.current);
+        const options = { locale, locks, set: world.myIsland };
         roomRef.current = room.openAvatarRoom(canvas, manifest, options, {
           onReady: () => setStatus("ready"),
           onToggle(isOpen) {
@@ -71,7 +79,7 @@ export default function AvatarStage() {
             if (!isOpen) void pushLook();
           },
           onTurn: () => setHasTurned(true),
-          onNewcomer: setIsNew,
+          onNewcomer: (isNew, body) => setNewBody(isNew ? body : null),
           onIsle: (mood) => wearIsleMood(canvas, mood),
           onFail: () => setStatus("failed"),
         });
@@ -113,7 +121,7 @@ export default function AvatarStage() {
     : { className: "absolute inset-0 outline-none" };
   function settle() {
     roomRef.current?.settleBody();
-    setIsNew(false);
+    setNewBody(null);
     void pushLook();
   }
 
@@ -148,7 +156,9 @@ export default function AvatarStage() {
             aria-hidden="true"
             className={`play-hint pointer-events-none absolute top-[114px] left-[20px] m-0 max-w-[9em] text-[13px] leading-[1.35] font-semibold break-keep text-ink md:top-[252px] md:left-[28px] md:max-w-none md:text-[15px] transition-opacity duration-500 motion-reduce:transition-none ${isTipShown ? "opacity-100" : "opacity-0"}`}
           >
-            <PlayIcon name="swipe" size={40} />
+            <span className="inline-flex rounded-full bg-white/85 px-2.5 py-0.5 text-ink">
+              <PlayIcon name="swipe" size={32} />
+            </span>
           </p>
           {status === "loading" ? (
             <span
@@ -176,11 +186,15 @@ export default function AvatarStage() {
           ) : null}
           {/* 아바타를 미는 손을 막지 않게 단추만 누를 수 있다 */}
           <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-[12px] px-[16px] pb-[18px] md:pb-[28px]">
-            <h2 id={headingId} className="play-title m-0 text-[30px] leading-none md:text-[40px]">
+            <h2
+              id={headingId}
+              className="play-title m-0 text-[30px] leading-none md:text-[40px] [@media(max-height:430px)]:sr-only"
+            >
               {t("island")}
             </h2>
-            {isNew ? (
+            {newBody ? (
               <BodyPick
+                initial={newBody}
                 pictures={pictures}
                 onChoose={(body) => roomRef.current?.chooseBody(body)}
                 onDone={settle}
@@ -206,4 +220,12 @@ export default function AvatarStage() {
       </figure>
     </section>
   );
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 받는 곳 이름을 이 언어의 게임 이름으로 바꾼다(서버는 기록의 한국어 이름을 준다)
+function namedLocks(locks: Locks, names: Readonly<Record<string, string>>): Locks {
+  const entries = [...locks].map(([item, from]): [string, string] => [item, names[from] ?? from]);
+  return new Map(entries);
 }

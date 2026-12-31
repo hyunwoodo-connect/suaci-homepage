@@ -13,10 +13,13 @@ const FOCUS = 0.47;
 
 /** 찍은 화면에서 자를 자리: 틀의 비율에 맞는 가장 큰 칸 */
 export function cropOf(width: number, height: number, ratio: number) {
-  const wide = Math.min(width, height * ratio),
+  const widest = height * ratio,
+    wide = Math.min(width, widest),
     tall = wide / ratio,
+    room = height - tall,
     top = height * FOCUS - tall / 2,
-    y = Math.max(0, Math.min(height - tall, top));
+    low = Math.min(room, top),
+    y = Math.max(0, low);
   return { x: (width - wide) / 2, y, width: wide, height: tall };
 }
 
@@ -29,7 +32,8 @@ export async function photoCard(shot: HTMLCanvasElement): Promise<File> {
   if (!pen) throw new Error("그림판을 열지 못했다");
   const wide = WIDTH - EDGE * 2,
     tall = HEIGHT - EDGE - FOOT,
-    from = cropOf(shot.width, shot.height, wide / tall);
+    ratio = wide / tall,
+    from = cropOf(shot.width, shot.height, ratio);
   pen.fillStyle = PAPER;
   pen.fillRect(0, 0, WIDTH, HEIGHT);
   pen.save();
@@ -41,12 +45,14 @@ export async function photoCard(shot: HTMLCanvasElement): Promise<File> {
   pen.fillStyle = INK;
   pen.textBaseline = "middle";
   const family = getComputedStyle(document.body).fontFamily,
-    middle = HEIGHT - FOOT / 2;
+    middle = HEIGHT - FOOT / 2,
+    left = EDGE + 8,
+    right = WIDTH - left;
   pen.font = `800 60px ${family}`;
-  pen.fillText("suaci", EDGE + 8, middle);
+  pen.fillText("suaci", left, middle);
   pen.font = `600 34px ${family}`;
   pen.textAlign = "right";
-  pen.fillText("takesuaci.com/refresh", WIDTH - EDGE - 8, middle);
+  pen.fillText("takesuaci.com/refresh", right, middle);
   const blob = await new Promise<Blob | null>((done) => card.toBlob(done, "image/png"));
   if (!blob) throw new Error("사진을 만들지 못했다");
   return new File([blob], "suaci-island.png", { type: "image/png" });
