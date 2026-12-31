@@ -1,5 +1,5 @@
 import type { PartSlot } from "./parts";
-import { PART_SLOTS, PARTS } from "./parts";
+import { AVATAR_BODY_B, PART_SLOTS, PARTS } from "./parts";
 import { rarityRank } from "./rarity";
 
 // 아바타의 차림(룩): 옷장 탭마다 무엇을 골랐는지. 옷(윗옷·치마·신발)은 몸 셰이더가 색·무늬로 덮고, 소품은 뼈에 끼운다.
@@ -31,6 +31,13 @@ export const PRINTS = [
   "melody",
   "metro",
   "hoops",
+  "leaf",
+  "snack",
+  "shell",
+  "nordic",
+  "jump_rope",
+  "plush",
+  "golf",
   // 전설·에픽 옷감 — 빛이 흐른다(outfit-shader 의 uTopFx·uBotFx)
   "aurora",
   "galaxy",
@@ -52,16 +59,34 @@ export const LOOK_TABS = ["top", "bot", "shoe", ...PART_SLOTS] as const;
 export type LookTab = (typeof LOOK_TABS)[number];
 
 /** 이사할 수 있는 섬(sets.ts 의 섬 이름과 같다). 빈 값은 처음 섬 */
-const ISLES: readonly string[] = ["holiday", "candy", "moonlight", "cloudtop"];
+const ISLES: readonly string[] = [
+  "holiday",
+  "spa",
+  "camp",
+  "candy",
+  "moonlight",
+  "orbit",
+  "cloudtop",
+];
 
-/** 탭마다 고른 것. '' 는 기본(옷)·없음(소품). 윗옷은 무늬 또는 흰색, 치마는 무늬 또는 '#rrggbb', 신발은 '#rrggbb', 소품은 부품 키. isle 은 사는 섬 */
-export type AvatarLook = Record<LookTab | "isle", string>;
+/** 고를 수 있는 몸. 빈 값은 아직 안 고른 것(a 로 그린다) — 머리 모양처럼 겉모습일 뿐이라 어느 몸이든 모든 옷을 입는다 */
+export const BODIES = ["a", "b"] as const;
+
+/** 몸 하나 */
+export type BodyId = (typeof BODIES)[number];
+
+/** 몸마다의 처음 머리 */
+const FIRST_HAIR: Readonly<Record<BodyId, string>> = { a: "hair_bob", b: "hair_crop" };
+
+/** 탭마다 고른 것. '' 는 기본(옷)·없음(소품). 윗옷은 무늬 또는 흰색, 치마는 무늬 또는 '#rrggbb', 신발은 '#rrggbb', 소품은 부품 키. isle 은 사는 섬, body 는 고른 몸 */
+export type AvatarLook = Record<LookTab | "isle" | "body", string>;
 
 /** 처음 차림: 누구나 똑같이 까만 단발에 흰 옷. 꾸밀 것은 놀면서 모은다 */
 export const DEFAULT_LOOK: Readonly<AvatarLook> = {
   top: PLAIN_TOP,
   bot: "",
   shoe: "",
+  suit: "",
   hair: "hair_bob",
   hat: "",
   face: "",
@@ -72,11 +97,30 @@ export const DEFAULT_LOOK: Readonly<AvatarLook> = {
   board: "",
   pet: "",
   isle: "",
+  body: "",
 };
 
 /** 무늬 이름 → 에셋 키 */
 export function printKey(name: string): string {
   return `print_${name}`;
+}
+
+/** 몸을 바꾼 차림. 다른 몸의 처음 머리를 하고 있을 때만 머리도 이 몸의 것으로 바꾼다 */
+export function withBody(look: Readonly<AvatarLook>, body: BodyId): AvatarLook {
+  const other = body === "a" ? "b" : "a";
+  const hair = look.hair === FIRST_HAIR[other] ? FIRST_HAIR[body] : look.hair;
+  return { ...look, body, hair };
+}
+
+/** 그 몸의 처음 머리 */
+export function firstHair(look: Readonly<AvatarLook>): string {
+  return FIRST_HAIR[look.body === "b" ? "b" : "a"];
+}
+
+/** 그 차림의 겉몸 에셋 키: 의상, 없으면 고른 몸. 빈 값은 처음 받은 몸 */
+export function skinKey(look: Readonly<AvatarLook>): string {
+  if (look.suit !== "") return look.suit;
+  return look.body === "b" ? AVATAR_BODY_B : "";
 }
 
 /** 이 탭에서 고를 수 있는 것(앞에서부터 옷장 칸 차례). 머리는 맨머리가 없다 */
@@ -103,6 +147,7 @@ export type Locks = ReadonlyMap<string, string>;
 export function randomLook(rand: () => number, locks: Locks): AvatarLook {
   const look = { ...DEFAULT_LOOK };
   for (const tab of LOOK_TABS) {
+    if (tab === "suit") continue;
     // 난수는 탭마다 한 번 — 고를 것이 줄어도 다른 탭의 결과는 그대로다
     const r = rand(),
       options = optionsFor(tab).filter((value) => !locks.has(value) && !isFancy(value));
@@ -121,10 +166,13 @@ const OLD_LIME: Readonly<Record<string, string>> = { "#a9ff39": "#caf15e", "#d2f
 /** 몸을 감싸 내려오는 망토 — 허리의 고리가 뚫고 나온다 */
 const CAPE = "moon_cape";
 
-/** 같이 걸칠 수 없는 것을 벗긴 차림: 망토와 허리 고리 가운데 방금 고른 쪽(picked)을 남긴다 */
+/** 같이 걸칠 수 없는 것을 벗긴 차림: 의상과 그 밑의 옷, 망토와 허리 고리 가운데 방금 고른 쪽(picked)을 남긴다 */
 export function settled(look: Readonly<AvatarLook>, picked: LookTab): AvatarLook {
-  if (look.back !== CAPE || look.waist === "") return { ...look };
-  return picked === "waist" ? { ...look, back: "" } : { ...look, waist: "" };
+  // 윗옷·아래옷·신발을 고르면 그 옷이 보이게 의상을 벗는다. 의상을 입는 동안 그 셋은 지워지지 않고 쉰다
+  const isUnder = picked === "top" || picked === "bot" || picked === "shoe",
+    out = isUnder ? { ...look, suit: "" } : { ...look };
+  if (out.back !== CAPE || out.waist === "") return out;
+  return picked === "waist" ? { ...out, back: "" } : { ...out, waist: "" };
 }
 
 /** 저장해 둔 차림을 읽는다: 탭마다 표에 있는 값만 받고, 없거나 모르는 값은 기본으로 */
@@ -138,12 +186,15 @@ export function readLook(raw: unknown): AvatarLook {
     if (typeof v === "string" && optionsFor(tab).includes(v)) look[tab] = v;
   }
   if (typeof rec.isle === "string" && ISLES.includes(rec.isle)) look.isle = rec.isle;
+  if (rec.body === "a" || rec.body === "b") look.body = rec.body;
   return settled(look, "back");
 }
 
 /** 차림이 받아야 할 에셋 키(끼운 부품과 입은 무늬) */
 export function lookAssetKeys(look: Readonly<AvatarLook>): string[] {
-  const keys = PART_SLOTS.map((slot) => look[slot]).filter((k) => k !== "");
+  const worn = PART_SLOTS.filter((slot) => slot !== "suit").map((slot) => look[slot]),
+    skin = skinKey(look),
+    keys = [skin, ...worn].filter((k) => k !== "");
   for (const v of [look.top, look.bot]) {
     if (!isPrint(v)) continue;
     const key = printKey(v);

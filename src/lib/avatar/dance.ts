@@ -46,16 +46,27 @@ const TEMPO = 1.8;
 const DANCE_SECONDS = 4.6,
   REST_SECONDS = 2.6,
   REACT_SECONDS = 1.5;
-/** 자세가 바뀌는 데 걸리는 시간(초)과 폴짝 뛰는 시간·높이 */
-const BLEND_SECONDS = 0.35,
-  HOP_SECONDS = 0.5,
-  HOP_HEIGHT = 0.2;
+/** 자세가 바뀌는 데 걸리는 시간(초) */
+const BLEND_SECONDS = 0.35;
+/** 폴짝 한 번 */
+interface Leap {
+  height: number;
+  seconds: number;
+}
+const HOP: Leap = { height: 0.2, seconds: 0.5 };
+/** 의상을 입고 뛰는 법: 우주복은 달에서처럼 높고 느리게, 구름 정장은 떠올랐다가, 잠옷은 겨우 */
+const LEAPS: Partial<Record<IsleId, Leap>> = {
+  orbit: { height: 0.5, seconds: 1.5 },
+  cloudtop: { height: 0.34, seconds: 1.1 },
+  candy: { height: 0.28, seconds: 0.5 },
+  moonlight: { height: 0.07, seconds: 0.6 },
+};
 const DANCES: readonly Move[] = ["bounce", "sway", "twist", "march"];
 
 /** 춤의 차례를 맡는다: 추고 쉬기를 되풀이하고, 톡 누르면 뛰며 다음 춤, 옷을 고르면 그 자리를 보여 준다 */
 export class Dancer {
   private isLively = true;
-  /** 한 벌을 입은 섬 — 그 섬만의 춤을 사이사이에 춘다 */
+  /** 입은 의상의 섬 — 그 섬만의 춤을 사이사이에 춘다 */
   private isle: IsleId | null = null;
   move: Move = "stand";
   private beats = 0;
@@ -64,6 +75,8 @@ export class Dancer {
   private from: Step | null = null;
   private blend = 1;
   private hop = 1;
+  /** 지금 뛰는 높이(m)와 걸리는 시간(초) — 의상마다 다르다 */
+  private leap: Leap = HOP;
 
   constructor(private readonly isStill: boolean) {}
 
@@ -73,10 +86,11 @@ export class Dancer {
     if (!on) this.start("stand", REST_SECONDS);
   }
 
-  /** 한 벌을 입었거나 벗었다. 새로 입었으면 바로 그 섬의 춤을 춘다 */
+  /** 의상을 입었거나 벗었다. 새로 입었으면 바로 그 섬의 춤을 춘다 */
   setIsle(isle: IsleId | null) {
     if (isle === this.isle) return;
     this.isle = isle;
+    this.leap = (isle && LEAPS[isle]) || HOP;
     if (!isle) return;
     this.start(isle, DANCE_SECONDS);
     this.hop = 0;
@@ -104,11 +118,11 @@ export class Dancer {
     if (this.left <= 0) this.wander();
     const blended = this.blend + dt / BLEND_SECONDS;
     this.blend = Math.min(1, blended);
-    const hopped = this.hop + dt / HOP_SECONDS;
+    const hopped = this.hop + dt / this.leap.seconds;
     this.hop = Math.min(1, hopped);
     const arc = this.hop * Math.PI,
       wave = Math.sin(arc);
-    return { step: this.now(), lift: wave * HOP_HEIGHT };
+    return { step: this.now(), lift: wave * this.leap.height };
   }
 
   // 할 것이 끝났다: 춤 뒤에는 쉬고, 쉰 뒤에는 다음 춤(옷장에서는 계속 서 있는다)
@@ -122,7 +136,7 @@ export class Dancer {
     else this.start("stand", REST_SECONDS);
   }
 
-  // 한 벌을 입은 사람은 두 번에 한 번 그 섬의 춤이다
+  // 의상을 입은 사람은 두 번에 한 번 그 섬의 춤이다
   private pickDance(): Move {
     const turn = this.turn;
     this.turn += 1;
@@ -210,6 +224,31 @@ export function stepOf(move: Move, beats: number): Step {
     step.x = 0.07 * slow;
     step.left = { sw: 0, low: -0.35 + 0.35 * beat, bend: 0.2 };
     step.right = { sw: 0, low: -0.35 + 0.35 * beat, bend: 0.2 };
+  } else if (move === "spa") {
+    // 물기를 턴다: 어깨를 잘게 흔들고 고개를 뒤로 젖혀 쉰다
+    step.crouch = 0.08 + 0.05 * down;
+    step.chestTurn = 0.26 * Math.sin(phase * 2);
+    step.nod = -0.1 - 0.08 * slow;
+    step.left = { sw: 0.25, low: 0.2, bend: 0.9 };
+    step.right = { sw: 0.25, low: 0.2, bend: 0.9 };
+  } else if (move === "camp") {
+    // 산길을 씩씩하게: 무릎을 높이 들고 팔을 크게 젓는다
+    step.crouch = 0.05 + 0.05 * down;
+    step.kickL = Math.max(0, beat) * 0.95;
+    step.kickR = Math.max(0, -beat) * 0.95;
+    step.chestTurn = 0.2 * beat;
+    step.nod = -0.06;
+    step.left = { sw: 0.1 - 0.9 * beat, low: 0.25, bend: 0.9 };
+    step.right = { sw: 0.1 + 0.9 * beat, low: 0.25, bend: 0.9 };
+  } else if (move === "orbit") {
+    // 달 걷기: 느리게 한 발씩 띄우고 두 팔을 벌려 균형을 잡는다
+    step.crouch = 0.14 + 0.12 * Math.abs(slow);
+    step.kickL = Math.max(0, slow) * 0.85;
+    step.kickR = Math.max(0, -slow) * 0.85;
+    step.x = -0.05 * slow;
+    step.chestSide = 0.14 * slow;
+    step.left = { sw: 0.2, low: -0.25 + 0.2 * slow, bend: 0.25 };
+    step.right = { sw: 0.2, low: -0.25 - 0.2 * slow, bend: 0.25 };
   } else if (move === "shoe") {
     step.kickR = 0.7 + 0.1 * beat;
     step.nod = 0.28;

@@ -4,6 +4,9 @@ import type { LookTab } from "./outfit";
 
 /** 탭 그림(읽는 이름은 옷장 글자의 tabs) */
 export const TAB_ICONS: Readonly<Record<LookTab, string>> = {
+  suit: icon(
+    "M9 3 6 5 4 11l2.500.800V21h4.500v-6h2v6h4.500v-9.200L20 11l-2-6-3-2a3 3 0 0 1-6 0ZM6.500 13h11",
+  ),
   top: icon("M8.5 4 4 6.5l1.6 3.9 1.9-.800V20h9V9.600l1.9.800L20 6.5 15.5 4a3.5 3.5 0 0 1-7 0Z"),
   bot: icon("M8 5h8l4 13c-5 2-11 2-16 0L8 5ZM8 9h8M10.5 9 9 19M13.5 9 15 19"),
   shoe: icon("M4 7v10h16v-2.500c0-2-2-2.5-4-3L12 7l-2 2H7L4 7ZM4 14h16"),
@@ -32,6 +35,14 @@ export const BACK_ICON = icon("M15 5l-7 7 7 7");
 
 /** 아직 받지 못한 칸 */
 export const LOCK_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor"/></svg>`;
+
+/** 이사할 수 있는 칸(집) */
+export const HOUSE_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3L12 3Z" fill="currentColor"/></svg>`;
+
+/** 몸 바꾸기(그림을 못 받았을 때) */
+export const BODY_ICON = icon(
+  "M8 4.500a2 2 0 1 0 0 .010M16 4.500a2 2 0 1 0 0 .010M8 8v12M16 8v12M5 10h6M13 10h6",
+);
 
 /** 되돌리기 */
 export const UNDO_ICON = icon("M4 5v5h5M4.500 10a8 8 0 1 1 .5 6");

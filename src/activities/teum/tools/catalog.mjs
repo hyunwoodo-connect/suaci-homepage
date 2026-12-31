@@ -17,35 +17,47 @@ export const IMAGE_EXTENSIONS = [".webp"];
 
 /** 이름 → 모델 { cat 폴더, tris 폴리곤 목표, tex 텍스처 한 변 } · 소리 { cat 'audio/…' 폴더 } · 그림 { cat, image } */
 export const CATALOG = {
-  ...group("avatar/body", 0, 1024, "SUACI_AV"), // 뼈대가 있는 몸은 폴리곤을 줄이지 않는다(스키닝이 깨진다)
+  ...group("avatar/body", 0, 1024, "SUACI_AV body_b"), // 뼈대가 있는 몸은 폴리곤을 줄이지 않는다(스키닝이 깨진다)
   // 꾸미기 부품(v4 부터 — 시제품 v82 assets18.js 에서 푼 것). 소품은 시제품 쪽에서 이미 줄여 와서 목표를 그 폴리곤 수에 둔다
   ...group("avatar/hair", 5000, 512, "hair_bob"),
   ...group("avatar/hair", 6000, 512, "scarf"),
   ...group("avatar/face", 3500, 512, "glass_heart"),
   ...group("avatar/face", 5000, 512, "sunglass"),
   ...group("avatar/ear", 3500, 512, "earring"),
-  ...group("avatar/hand", 6000, 512, "bouquet bag"),
+  ...group("avatar/hand", 6000, 512, "bouquet bag lantern"),
   ...group("avatar/board", 5500, 512, "board"),
   // 등급이 있는 꾸미기 부품(v4r4 부터): 머리·모자·얼굴·손·날개·보드·펫
-  ...group("avatar/hair", 7000, 512, "hair_buns hair_twin hair_holo"),
+  ...group("avatar/hair", 7000, 512, "hair_buns hair_twin hair_holo hair_crop hair_perm hair_pony"),
   ...group("avatar/hat", 4500, 512, "ribbon crown winged_crown"),
-  ...group("avatar/face", 4500, 512, "nose_glasses bunny_mask"),
+  ...group("avatar/face", 4500, 512, "nose_glasses bunny_mask face_pack"),
   ...group("avatar/back", 6000, 512, "butterfly angel_wings"),
   ...group("avatar/board", 5000, 512, "ray_board"),
   // 섬의 한 벌(v4r5 부터): 모자·망토·허리에 두르는 것·펫
-  ...group("avatar/hat", 5000, 512, "nightcap sun_hat cupcake_hat"),
-  ...group("avatar/back", 5000, 512, "moon_cape"),
+  ...group(
+    "avatar/hat",
+    5000,
+    512,
+    "nightcap sun_hat cupcake_hat towel_turban beanie helmet_astro",
+  ),
+  // 전신 의상도 뼈대가 있다 — 폴리곤을 줄이지 않는다(만드는 도구: .engineer-probe/body-lab)
+  ...group(
+    "avatar/suit",
+    0,
+    1024,
+    "suit_aloha suit_robe suit_camper suit_scoop suit_pajama suit_astro suit_cloud",
+  ),
+  ...group("avatar/back", 5000, 512, "moon_cape camp_pack jetpack"),
   ...group("avatar/waist", 6000, 512, "moon_ring tutu duck_ring cloud_ring"),
-  ...group("avatar/pet", 6000, 512, "pet_turtle pet_sheep"),
+  ...group("avatar/pet", 6000, 512, "pet_turtle pet_sheep pet_duck"),
   ...group("avatar/pet", 6000, 512, "unicorn moon_jelly star_whale gumiho baby_dragon"),
   // 옷 무늬(512px, 시제품 v82 assets17.js)와 옷장 칸 그림(부품마다 하나) — raw/<이름>.webp
   ...images(
     "avatar/prints",
-    "print_daisy print_ditsy print_stripe print_patch print_rose print_gingham print_calendar print_moon print_ice_cream print_lime_slice print_sticky print_coin print_paper_ball print_bubble print_chat print_recycle print_campfire print_paper_plane print_yarn print_window print_melody print_metro print_hoops print_aurora print_galaxy",
+    "print_daisy print_ditsy print_stripe print_patch print_rose print_gingham print_calendar print_moon print_ice_cream print_lime_slice print_sticky print_coin print_paper_ball print_bubble print_chat print_recycle print_campfire print_paper_plane print_yarn print_window print_melody print_metro print_hoops print_leaf print_snack print_shell print_nordic print_jump_rope print_plush print_golf print_aurora print_galaxy",
   ),
   ...images(
     "avatar/thumbs",
-    "thumb_hair_bob thumb_scarf thumb_glass_heart thumb_sunglass thumb_earring thumb_bouquet thumb_bag thumb_board thumb_hair_buns thumb_hair_twin thumb_hair_holo thumb_ribbon thumb_crown thumb_winged_crown thumb_nose_glasses thumb_bunny_mask thumb_butterfly thumb_angel_wings thumb_ray_board thumb_unicorn thumb_moon_jelly thumb_star_whale thumb_gumiho thumb_baby_dragon thumb_nightcap thumb_sun_hat thumb_cupcake_hat thumb_moon_cape thumb_moon_ring thumb_tutu thumb_duck_ring thumb_cloud_ring thumb_pet_turtle thumb_pet_sheep",
+    "thumb_doll_a thumb_doll_b thumb_suit_aloha thumb_suit_robe thumb_suit_camper thumb_suit_scoop thumb_suit_pajama thumb_suit_astro thumb_suit_cloud thumb_hair_crop thumb_hair_perm thumb_hair_pony thumb_towel_turban thumb_beanie thumb_helmet_astro thumb_face_pack thumb_camp_pack thumb_jetpack thumb_lantern thumb_pet_duck thumb_hair_bob thumb_scarf thumb_glass_heart thumb_sunglass thumb_earring thumb_bouquet thumb_bag thumb_board thumb_hair_buns thumb_hair_twin thumb_hair_holo thumb_ribbon thumb_crown thumb_winged_crown thumb_nose_glasses thumb_bunny_mask thumb_butterfly thumb_angel_wings thumb_ray_board thumb_unicorn thumb_moon_jelly thumb_star_whale thumb_gumiho thumb_baby_dragon thumb_nightcap thumb_sun_hat thumb_cupcake_hat thumb_moon_cape thumb_moon_ring thumb_tutu thumb_duck_ring thumb_cloud_ring thumb_pet_turtle thumb_pet_sheep",
   ),
   ...group("avatar/companion", 3500, 512, "cat_lime"),
   ...group(

@@ -9,19 +9,25 @@ import { useRefresh } from "@/components/refresh/useRefresh";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { useCloseOnBack } from "@/hooks/useCloseOnBack";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
-import { loadAvatarManifest } from "@/lib/avatar/bundle";
+import { avatarAssetUrl, loadAvatarManifest } from "@/lib/avatar/bundle";
+import type { BodyId } from "@/lib/avatar/outfit";
 import type { OpenRoom } from "@/lib/avatar/room";
 import { pushLook } from "@/lib/avatar-sync";
 import { currentLocks, loadRefreshSoon, subscribeRefresh } from "@/lib/refresh-state";
 
+import BodyPick from "./BodyPick";
 import { wearIsleMood } from "./isle-mood";
+import PhotoIsle from "./PhotoIsle";
 import ShareIsle from "./ShareIsle";
 
 /** 아바타 칸의 상태: 받는 중 · 서 있음 · 받지 못함 */
 type StageStatus = "loading" | "ready" | "failed";
 
+/** 두 몸의 그림(받기 전에는 비어 있다) */
+const NO_PICTURES: Readonly<Record<BodyId, string | null>> = { a: null, b: null };
+
 /**
- * 내 섬: 떠 있는 섬에 지금 차림의 내 아바타가 산다(lib/refresh-world). 한 벌을 모아 이사하면 섬이 통째로 바뀐다. 춤추고, 톡 누르면 뛰고, 밀면 돈다. 게임은 아래 로비에 있다(오너 12/30).
+ * 내 섬: 떠 있는 섬에 지금 차림의 내 아바타가 산다(lib/refresh-world). 한 벌의 셋을 모아 이사하면 섬이 통째로 바뀐다. 처음 온 사람은 여기서 몸부터 고른다(놀이에서는 묻지 않는다). 춤추고, 톡 누르면 뛰고, 밀면 돈다. 게임은 아래 로비에 있다(오너 12/30).
  * CUSTOMIZE 를 누르면 같은 칸이 화면 가득 커져 옷장이 열린다.
  * 완성을 누르면(또는 Esc·폰 뒤로가기) 제자리로 돌아온다 — 고른 차림은 이 기기의 아바타 기록에 남아 어느 놀이에서든 그대로 나오고, 로그인했으면 계정에도 올려 둔다(랭킹 판은 아직 차림을 그리지 않는다).
  * 아직 받지 못한 옷은 옷장에서 잠겨 있다(잠긴 옷은 서버가 정한다 — lib/refresh-state).
@@ -38,6 +44,8 @@ export default function AvatarStage() {
   const [status, setStatus] = useState<StageStatus>("loading");
   const [isDressing, setIsDressing] = useState(false);
   const [hasTurned, setHasTurned] = useState(false);
+  const [isNew, setIsNew] = useState(false);
+  const [pictures, setPictures] = useState(NO_PICTURES);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -51,6 +59,10 @@ export default function AvatarStage() {
     Promise.all([manifestJob, roomJob, worldJob, refreshJob])
       .then(([manifest, room, world]) => {
         if (cancelled) return;
+        setPictures({
+          a: avatarAssetUrl(manifest, "thumb_doll_a"),
+          b: avatarAssetUrl(manifest, "thumb_doll_b"),
+        });
         const options = { locale, locks: currentLocks, set: world.myIsland };
         roomRef.current = room.openAvatarRoom(canvas, manifest, options, {
           onReady: () => setStatus("ready"),
@@ -59,6 +71,7 @@ export default function AvatarStage() {
             if (!isOpen) void pushLook();
           },
           onTurn: () => setHasTurned(true),
+          onNewcomer: setIsNew,
           onIsle: (mood) => wearIsleMood(canvas, mood),
           onFail: () => setStatus("failed"),
         });
@@ -98,6 +111,12 @@ export default function AvatarStage() {
         "aria-label": t("dressing"),
       }
     : { className: "absolute inset-0 outline-none" };
+  function settle() {
+    roomRef.current?.settleBody();
+    setIsNew(false);
+    void pushLook();
+  }
+
   const isTipShown = status === "ready" && !hasTurned;
   return (
     <section aria-labelledby={headingId}>
@@ -160,19 +179,28 @@ export default function AvatarStage() {
             <h2 id={headingId} className="play-title m-0 text-[30px] leading-none md:text-[40px]">
               {t("island")}
             </h2>
-            <div className="flex w-full max-w-[400px] items-center gap-[12px]">
-              <button
-                type="button"
-                className="play-btn pointer-events-auto min-w-0 flex-1"
-                disabled={status !== "ready"}
-                aria-label={`${t("customize")} — ${t("dress")}`}
-                onClick={() => roomRef.current?.dress()}
-              >
-                <PlayIcon name="wear" size={28} />
-                {t("customize")}
-              </button>
-              <ShareIsle />
-            </div>
+            {isNew ? (
+              <BodyPick
+                pictures={pictures}
+                onChoose={(body) => roomRef.current?.chooseBody(body)}
+                onDone={settle}
+              />
+            ) : (
+              <div className="flex w-full max-w-[400px] items-center gap-[10px]">
+                <button
+                  type="button"
+                  className="play-btn pointer-events-auto min-w-0 flex-1"
+                  disabled={status !== "ready"}
+                  aria-label={`${t("customize")} — ${t("dress")}`}
+                  onClick={() => roomRef.current?.dress()}
+                >
+                  <PlayIcon name="wear" size={28} />
+                  {t("customize")}
+                </button>
+                <PhotoIsle shoot={() => roomRef.current?.photo() ?? null} />
+                <ShareIsle />
+              </div>
+            )}
           </figcaption>
         </div>
       </figure>

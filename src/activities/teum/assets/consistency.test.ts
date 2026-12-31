@@ -3,12 +3,12 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { PRINTS, printKey } from "@/lib/avatar/outfit";
-import { AVATAR_BODY, AVATAR_COMPANION, PARTS, thumbKey } from "@/lib/avatar/parts";
+import { AVATAR_BODY, AVATAR_BODY_B, AVATAR_COMPANION, PARTS, thumbKey } from "@/lib/avatar/parts";
 
 import { MAPS } from "../game/maps";
 import { CATALOG, RETIRED } from "../tools/catalog.mjs";
 import { TEUM_BUNDLE } from "./config";
-import manifestJson from "./manifest.v4r8.json";
+import manifestJson from "./manifest.v4r9.json";
 import {
   BIG_FLOWERS,
   CREATURES,
@@ -18,7 +18,7 @@ import {
   TREE_CROWN_BASE,
 } from "./settings";
 
-// 배포본 manifest(v4r8 사본)와 분류표·코드가 서로 맞는지 본다
+// 배포본 manifest(v4r9 사본)와 분류표·코드가 서로 맞는지 본다
 
 /** 올라가 있지만 일부러 받지 않는 에셋과 그 까닭 */
 const INTENTIONALLY_UNUSED: Record<string, string> = {
@@ -87,7 +87,10 @@ function referencedKeys(): Set<string> {
   const maps = Object.values(MAPS);
   const keys = new Set<string>([
     AVATAR_BODY,
+    AVATAR_BODY_B,
     AVATAR_COMPANION,
+    "thumb_doll_a",
+    "thumb_doll_b",
     ...Object.keys(PARTS),
     ...Object.keys(PARTS).map(thumbKey),
     ...PRINTS.map(printKey),

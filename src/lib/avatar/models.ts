@@ -4,8 +4,8 @@ import type { AssetLoader } from "@/lib/asset-kit/load";
 import type { Manifest } from "@/lib/asset-kit/manifest";
 
 import type { OutfitUniforms } from "./outfit-shader";
-import { paintAvatar } from "./paint";
-import { AVATAR_BODY, isAvatarModel, isGlowing, isPearl } from "./parts";
+import { paintAvatar, paintSkin } from "./paint";
+import { AVATAR_BODY, AVATAR_BODY_B, isAvatarModel, isGlowing, isPearl, isSkin } from "./parts";
 import type { ModelSource } from "./rig-wear";
 
 // 아바타의 몸과 부품 모델을 받아 칠해서 내주는 곳 — 놀이 밖(꾸미기 방)에서 쓴다.
@@ -65,11 +65,14 @@ export class AvatarModels implements ModelSource {
   deliver(key: string, root: THREE.Group) {
     if (this.disposed || this.arrived.has(key)) return;
     const outfit = key === AVATAR_BODY ? this.outfit : null,
-      isPearly = isPearl(key);
+      isPearly = isPearl(key),
+      skin = isSkin(key),
+      isBody = key === AVATAR_BODY_B;
     root.traverse((c) => {
       if (!(c instanceof THREE.Mesh)) return;
       const material = c.material as THREE.MeshStandardMaterial;
-      paintAvatar(material, outfit, isPearly);
+      if (skin) paintSkin(material, this.outfit, isBody);
+      else paintAvatar(material, outfit, isPearly);
       if (isGlowing(key)) {
         material.emissive.setHex(0xfff4fb);
         material.emissiveIntensity = GLOW;

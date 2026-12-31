@@ -8,7 +8,15 @@ import { resetRefresh } from "@/lib/refresh-state";
 
 // 방(3D)은 대역: 화면이 넘긴 알림 함수를 잡아 두고, 화면이 부르는 것만 센다
 const { room, openAvatarRoom, fetchManifest, refreshApi, token } = vi.hoisted(() => {
-  const room = { dress: vi.fn(), finish: vi.fn(), refit: vi.fn(), stop: vi.fn() };
+  const room = {
+    dress: vi.fn(),
+    finish: vi.fn(),
+    refit: vi.fn(),
+    stop: vi.fn(),
+    chooseBody: vi.fn(),
+    settleBody: vi.fn(),
+    photo: vi.fn(),
+  };
   const refreshApi = { locks: vi.fn(), me: vi.fn(), saveLook: vi.fn() };
   const token = { value: null as string | null };
   return { room, openAvatarRoom: vi.fn(), fetchManifest: vi.fn(), refreshApi, token };
@@ -22,7 +30,10 @@ vi.mock("@/lib/avatar/room", () => ({ openAvatarRoom }));
 vi.mock("@/lib/auth/auth-context", () => ({
   useAuth: () => ({ status: token.value ? "authenticated" : "anonymous", user: null }),
 }));
-vi.mock("@/lib/avatar/bundle", () => ({ loadAvatarManifest: fetchManifest }));
+vi.mock("@/lib/avatar/bundle", () => ({
+  loadAvatarManifest: fetchManifest,
+  avatarAssetUrl: () => null,
+}));
 vi.mock("./ShareIsle", () => ({ default: () => null }));
 
 import { fakeToken } from "@/test/token";
@@ -34,6 +45,7 @@ interface Handlers {
   onReady(): void;
   onToggle(isOpen: boolean): void;
   onTurn(): void;
+  onNewcomer(isNew: boolean): void;
   onFail(): void;
 }
 
@@ -79,6 +91,18 @@ describe("AvatarStage", () => {
     expect(screen.queryByRole("status")).toBeNull();
     fireEvent.click(dressButton());
     expect(room.dress).toHaveBeenCalledTimes(1);
+  });
+
+  it("처음 온 사람 → 몸부터 고르고, 정하면 꾸미기 단추가 나온다", async () => {
+    await renderStage();
+    act(() => handlers().onReady());
+    act(() => handlers().onNewcomer(true));
+    expect(screen.queryByRole("button", { name: /꾸미기/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "몸 B" }));
+    expect(room.chooseBody).toHaveBeenCalledWith("b");
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    expect(room.settleBody).toHaveBeenCalledTimes(1);
+    expect(dressButton()).toBeTruthy();
   });
 
   it("옷장이 열리면 → 같은 틀이 화면을 덮는 대화상자가 되고 뒤 페이지는 구르지 않는다", async () => {

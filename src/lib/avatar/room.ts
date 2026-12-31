@@ -16,8 +16,8 @@ import { AvatarProfile } from "./profile";
 import { emptyAvatarRecord, LocalAvatarStore, MemoryAvatarStore } from "./record";
 import type { RigHandle } from "./rig";
 import { setupRig } from "./rig";
-import type { AvatarLook, Locks } from "./outfit";
-import { wornSet } from "./sets";
+import type { AvatarLook, BodyId, Locks } from "./outfit";
+import { isleOf } from "./sets";
 import type { PoseInput } from "./rig-pose";
 import type { StudioHost } from "./studio";
 import { Studio } from "./studio";
@@ -86,6 +86,8 @@ interface RoomHandlers {
   onTurn(): void;
   /** 섬이 바뀌었다(처음 세울 때도) */
   onIsle(mood: IsleMood): void;
+  /** 아직 고른 적 없는 사람인가(그리기 시작할 때와 기록이 바뀌었을 때) */
+  onNewcomer(isNew: boolean): void;
   /** 몸을 받지 못했다 */
   onFail(): void;
 }
@@ -98,6 +100,12 @@ export interface OpenRoom {
   finish(): void;
   /** 밖에서 바뀐 기록(계정에서 내려온 차림)으로 갈아입는다 */
   refit(): void;
+  /** 몸을 고른다 — 바로 갈아입고 폴짝 뛴다 */
+  chooseBody(body: BodyId): void;
+  /** 고른 몸으로 정했다(다시 묻지 않는다) */
+  settleBody(): void;
+  /** 지금 섬의 사진. 그리기 전이면 null */
+  photo(): HTMLCanvasElement | null;
   /** 멈추고 그리던 것·지켜보던 것·DOM 을 치운다 */
   stop(): void;
 }
@@ -208,7 +216,7 @@ export function openAvatarRoom(
     frame.dt = dt;
     if (!isStill) frame.time += dt;
     const hasBoard = wardrobe.look.board !== "";
-    const isle = wornSet(wardrobe.look);
+    const isle = isleOf(wardrobe.look.suit);
     dancer.setIsle(isle);
     const { step: pose, lift } = dancer.step(dt);
     // 보드를 탄 사람은 떠서 타고, 나머지는 땅을 딛고 춤춘다
@@ -273,6 +281,7 @@ export function openAvatarRoom(
       stage.resize();
       isStarted = true;
       on.onReady();
+      on.onNewcomer(wardrobe.isNew);
       wake();
     })
     .catch((err) => {
@@ -289,8 +298,28 @@ export function openAvatarRoom(
     refit() {
       if (stopped) return;
       void wardrobe.refit().then(() => {
-        if (!stopped) studio.redraw();
+        if (stopped) return;
+        studio.redraw();
+        if (isStarted) on.onNewcomer(wardrobe.isNew);
       });
+    },
+    chooseBody(body) {
+      if (!isStarted || stopped) return;
+      wardrobe.chooseBody(body);
+      dancer.next();
+    },
+    settleBody() {
+      if (!stopped) wardrobe.markDressed();
+    },
+    photo() {
+      if (!isStarted || stopped) return null;
+      // 그린 그림은 다음 프레임에 지워진다 — 그린 자리에서 바로 옮겨 담는다
+      step(0);
+      const copy = document.createElement("canvas");
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      copy.getContext("2d")?.drawImage(canvas, 0, 0);
+      return copy;
     },
     stop() {
       stopped = true;

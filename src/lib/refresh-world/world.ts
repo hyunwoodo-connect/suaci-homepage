@@ -1,14 +1,15 @@
 import * as THREE from "three";
 
 import type { RoomSet, SetParts } from "@/lib/avatar/room";
-import { nextIsle, ownedOf, piecesOf } from "@/lib/avatar/sets";
+import type { IsleId } from "@/lib/avatar/sets";
+import { canMoveIn, nextIsle, ownedOf, piecesOf } from "@/lib/avatar/sets";
 import { listenTurn } from "@/lib/avatar/turn-drag";
 
 import { Island } from "./island";
 import type { Isle } from "./isles";
-import { isleById, plainWith } from "./isles";
+import { grownIsle, isleById, plainWith } from "./isles";
 
-// refresh 맨 위의 내 섬: 떠 있는 섬에 내 아바타가 산다. 한 벌을 다 모으면 그 섬으로 이사하고(차림의 isle), 처음 섬에서는 다음에 얻을 섬이 뒤에 떠 있다 — 모을수록 다가온다.
+// refresh 맨 위의 내 섬: 떠 있는 섬에 내 아바타가 산다. 한 벌의 셋을 모으면 그 섬으로 이사하고(차림의 isle), 마저 모을수록 소품과 표지가 는다, 처음 섬에서는 다음에 얻을 섬이 뒤에 떠 있다 — 모을수록 다가온다.
 // 밀면 아바타가 돌고(손을 떼고 조금 뒤 다시 앞을 본다), 톡 누르면 폴짝 뛰며 다음 춤을 춘다. 페이지를 굴리면 카메라가 위로 물러난다
 
 /** 화각과 카메라: 보통 자리, 페이지를 굴려 물러난 자리 */
@@ -89,15 +90,19 @@ class World implements RoomSet {
   }
 
   private wanted(): { isle: Isle; name: string } {
-    const id = this.parts.look().isle;
-    if (id !== "") return { isle: isleById(id), name: id };
-    const locks = this.parts.locks(),
-      next = nextIsle(locks);
+    const id = this.parts.look().isle as IsleId | "",
+      locks = this.parts.locks();
+    if (id !== "") {
+      // 입어만 보는 섬은 다 자란 모습을 보여 준다
+      const got = canMoveIn(id, locks) ? ownedOf(id, locks) : piecesOf(id).length;
+      return { isle: grownIsle(id, got), name: `${id}:${got}` };
+    }
+    const next = nextIsle(locks);
     if (!next) return { isle: isleById(""), name: "" };
     const got = ownedOf(next, locks),
       goal = isleById(next),
       share = got / piecesOf(next).length;
-    return { isle: plainWith(goal, share), name: `${next}:${got}` };
+    return { isle: plainWith(goal, share), name: `next:${next}:${got}` };
   }
 
   private raise(isle: Isle): Island {

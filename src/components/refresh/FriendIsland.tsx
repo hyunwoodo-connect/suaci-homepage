@@ -107,6 +107,7 @@ function FriendStage({ isle }: { isle: FriendIsle }) {
         if (cancelled) return;
         const options = { locale, locks: () => new Map(), set: world.myIsland, visiting };
         room = avatar.openAvatarRoom(canvas, manifest, options, {
+          onNewcomer: () => {},
           onReady: () => {},
           onToggle: () => {},
           onTurn: () => {},

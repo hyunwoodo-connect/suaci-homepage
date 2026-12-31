@@ -5,13 +5,16 @@ import { PARTS } from "./parts";
 
 describe("optionsFor", () => {
   it("소품 탭 → '없음'과 그 칸의 부품만, 머리는 맨머리가 없다", () => {
-    expect(optionsFor("hand")).toEqual(["", "bouquet", "bag"]);
+    expect(optionsFor("hand")).toEqual(["", "bouquet", "bag", "lantern"]);
     expect(optionsFor("hair")).toEqual([
       "hair_bob",
       "scarf",
       "hair_buns",
       "hair_twin",
       "hair_holo",
+      "hair_crop",
+      "hair_perm",
+      "hair_pony",
     ]);
   });
 

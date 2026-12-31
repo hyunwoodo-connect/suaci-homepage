@@ -8,9 +8,11 @@ import {
   BODY_RAW,
   BODY_VERTEX,
   BODY_VERTEX_HEAD,
+  BROW_GLSL,
   FX_CLOCK,
   OUTFIT_GLSL,
   SHIMMER_GLSL,
+  SHORTS_GLSL,
 } from "./outfit-shader";
 
 // 아바타의 칠: 몸과 부품 모델의 재질을 어느 놀이에서든 같은 톤으로 칠한다 — 채도를 올린 매끈한 팝 톤이고, 라임은 조명에도 제 색 그대로다.
@@ -67,6 +69,34 @@ export function paintAvatar(
         .replace("#include <opaque_fragment>", `${KEY_HOLD_GLSL}\n#include <opaque_fragment>`);
   };
   const kind = outfit ? "avatar-body2" : isPearly ? "avatar-pearl1" : "avatar-part1";
+  mat.customProgramCacheKey = () => kind;
+  mat.needsUpdate = true;
+}
+
+/**
+ * 겉몸(rig-suit)의 재질을 칠한다. isBody 면 몸 b 다 — 받은 몸처럼 무늬·색을 옷 자리에 덮는다.
+ * 아니면 전신 의상이다 — 제 그림 그대로 두고, 몸 b 가 입었으면 얼굴에 눈썹만 그린다
+ */
+export function paintSkin(
+  mat: THREE.MeshStandardMaterial,
+  outfit: OutfitUniforms,
+  isBody: boolean,
+) {
+  mat.metalness = 0;
+  dropUnusedMaps(mat);
+  mat.roughness = ROUGHNESS;
+  const paint = isBody ? BODY_RAW + TONE_GLSL + SHORTS_GLSL : BODY_RAW + TONE_GLSL + BROW_GLSL;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uSat = SATURATION;
+    Object.assign(sh.uniforms, outfit);
+    sh.vertexShader =
+      BODY_VERTEX_HEAD + sh.vertexShader.replace("#include <begin_vertex>", BODY_VERTEX);
+    const body = sh.fragmentShader
+      .replace("#include <map_fragment>", paint)
+      .replace("#include <opaque_fragment>", `${KEY_HOLD_GLSL}\n#include <opaque_fragment>`);
+    sh.fragmentShader = `${TONE_HEAD}${BODY_FRAGMENT_HEAD}uniform float uBrow;\n${body}`;
+  };
+  const kind = isBody ? "avatar-bodyb1" : "avatar-suit1";
   mat.customProgramCacheKey = () => kind;
   mat.needsUpdate = true;
 }

@@ -18,6 +18,7 @@ function mount(locks: Map<string, string>) {
       onPick: (tab, value) => calls.push(`pick ${tab}:${value}`),
       onTry: (tab, value) => calls.push(`try ${tab}:${value}`),
       onUndo: () => calls.push("undo"),
+      onBody: () => calls.push("body"),
       onShuffle: () => calls.push("shuffle"),
       onDone: () => calls.push("done"),
       onTurn() {},
@@ -110,7 +111,7 @@ describe("Closet", () => {
     closet.draw(DEFAULT_LOOK, IDLE);
     named("등").click();
     const [owned, total] = cell("view:slot").textContent!.split(" ")[1].split("/");
-    expect([owned, total]).toEqual(["3", "3"]);
+    expect([owned, total]).toEqual(["5", "5"]);
   });
 
   it("사는 섬의 한 벌을 벗었으면 → 다시 입는 단추가 켜져 있다", () => {
@@ -118,5 +119,25 @@ describe("Closet", () => {
     closet.draw({ ...DEFAULT_LOOK, isle: "candy" }, { ...IDLE, home: "candy" });
     const go = cell("isle:candy");
     expect([go.textContent, go.getAttribute("aria-disabled")]).toEqual(["WEAR", null]);
+  });
+
+  it("셋을 모은 섬 → MOVE IN, 그 아래 → TRY", () => {
+    const locks = new Map([
+      ["ray_board", "x"],
+      ["moon_jelly", "x"],
+    ]);
+    const { closet, cell } = mount(locks);
+    closet.draw(DEFAULT_LOOK, IDLE);
+    expect(cell("isle:orbit").textContent).toBe("MOVE IN");
+    locks.set("jetpack", "x");
+    closet.draw(DEFAULT_LOOK, IDLE);
+    expect(cell("isle:orbit").textContent).toBe("TRY");
+  });
+
+  it("몸 바꾸기 → 알린다", () => {
+    const { closet, calls, named } = mount(new Map());
+    closet.draw(DEFAULT_LOOK, IDLE);
+    named("몸 바꾸기").click();
+    expect(calls).toEqual(["body"]);
   });
 });

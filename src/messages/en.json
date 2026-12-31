@@ -730,6 +730,11 @@
       "loading": "loading your avatar",
       "failed": "couldn't load your avatar.",
       "island": "MY ISLAND",
+      "pickBody": "choose your body",
+      "bodyA": "body a",
+      "bodyB": "body b",
+      "start": "OK",
+      "photo": "take a photo",
       "customize": "CUSTOMIZE",
       "retry": "RETRY"
     },

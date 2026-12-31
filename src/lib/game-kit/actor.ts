@@ -7,7 +7,7 @@ import { AvatarModels } from "@/lib/avatar/models";
 import type { Locks } from "@/lib/avatar/outfit";
 import { blankOutfit } from "@/lib/avatar/outfit-shader";
 import type { PartSlot } from "@/lib/avatar/parts";
-import { AVATAR_BODY, PARTS } from "@/lib/avatar/parts";
+import { AVATAR_BODY, isSkin, PARTS } from "@/lib/avatar/parts";
 import { AvatarProfile } from "@/lib/avatar/profile";
 import { LocalAvatarStore } from "@/lib/avatar/record";
 import type { RigHandle } from "@/lib/avatar/rig";
@@ -57,7 +57,8 @@ export class Actor {
         dance: () => {},
         wear: (key) => {
           const part = PARTS[key];
-          if (part && !LEFT_HOME.includes(part.slot)) wearPart(rig, this.models, key);
+          const isHere = isSkin(key) || (part && !LEFT_HOME.includes(part.slot));
+          if (isHere) wearPart(rig, this.models, key);
         },
         strip: (slot) => stripSlot(rig, slot),
       };

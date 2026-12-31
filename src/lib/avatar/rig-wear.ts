@@ -1,10 +1,11 @@
 import * as THREE from "three";
 
 import type { PartFit, PartSlot } from "./parts";
-import { PARTS } from "./parts";
+import { isSkin, PARTS } from "./parts";
 import type { Rig } from "./rig-body";
 import { handSkinPoints, mainBoneOf, palmCenter } from "./rig-hand";
 import { poseBone } from "./rig-pose";
+import { stripSuit, wearSuit } from "./rig-suit";
 
 // 꾸미기: 칸(slot)마다 하나씩, 같은 칸에 새로 끼우면 바뀐다. 뼈에 끼울 때는 처음 선 자세(바인드) 기준으로 자리를 계산해서,
 // 움직이는 도중에 갈아 끼워도 어긋나지 않는다
@@ -38,6 +39,10 @@ interface Piece {
 
 /** 그 칸을 비운다(고른 차례를 넘겨서, 오는 중인 모델이 나중에 끼워지지 않게) */
 export function stripSlot(rig: Rig, slot: PartSlot) {
+  if (slot === "suit") {
+    stripSuit(rig);
+    return;
+  }
   rig.picks[slot] += 1;
   if (slot === "hand") rig.held = null;
   rig.worn[slot]?.removeFromParent();
@@ -46,6 +51,10 @@ export function stripSlot(rig: Rig, slot: PartSlot) {
 
 /** 부품을 끼운다(같은 칸의 것은 빠진다). 모델이 오는 사이 같은 칸에 다른 것을 고르면 늦게 온 것은 버린다 */
 export function wearPart(rig: Rig, models: ModelSource, key: string) {
+  if (isSkin(key)) {
+    wearSuit(rig, models, key);
+    return;
+  }
   const d = PARTS[key];
   if (!d) return;
   stripSlot(rig, d.slot);
@@ -84,7 +93,7 @@ function place(rig: Rig, d: PartFit, root: THREE.Group): THREE.Group | null {
   if (d.slot === "back") return placeOnBack(rig, d, piece);
   if (d.slot === "waist") return placeOnWaist(rig, d, piece);
   if (d.slot === "pet") return placePet(rig, d, piece);
-  return placeBoard(rig, d, piece);
+  return d.slot === "board" ? placeBoard(rig, d, piece) : null;
 }
 
 // 머리·얼굴: 머리 상자에 맞춰 키우고 머리뼈에 끼운다

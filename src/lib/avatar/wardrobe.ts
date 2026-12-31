@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import type { AvatarLook, Locks, LookTab } from "./outfit";
+import type { AvatarLook, BodyId, Locks, LookTab } from "./outfit";
 import { Aura } from "./aura";
 import {
   DEFAULT_LOOK,
@@ -11,6 +11,8 @@ import {
   printKey,
   randomLook,
   settled,
+  skinKey,
+  withBody,
 } from "./outfit";
 import type { OutfitUniforms } from "./outfit-shader";
 import type { PartSlot } from "./parts";
@@ -101,7 +103,7 @@ export class Wardrobe {
     return lookAssetKeys(this.look);
   }
 
-  /** 섬의 한 벌을 통째로: 다 모았으면(isMine) 입고 이사하고, 아니면 입어만 본다 */
+  /** 섬의 한 벌을 통째로: 이사할 만큼 모았으면(isMine) 입고 이사하고, 아니면 입어만 본다 */
   wearSet(look: AvatarLook, isMine: boolean) {
     if (isMine) {
       this.endTrial();
@@ -173,9 +175,23 @@ export class Wardrobe {
     if (isPartTab(tab)) {
       const changed = PART_SLOTS.filter((slot) => this.look[slot] !== before[slot]);
       for (const slot of changed) this.wearSlot(slot);
-    } else this.applyClothes();
+    } else {
+      this.applyClothes();
+      // 의상을 입고 있었으면 벗겨졌다(settled)
+      this.wearSlot("suit");
+    }
     this.aura.points.visible = wearsLegend(this.look);
     return true;
+  }
+
+  /** 몸을 고른다(되돌리기에 남는다). 입은 것은 그대로다 */
+  chooseBody(body: BodyId) {
+    this.endTrial();
+    if (this.look.body === body) return;
+    this.snap();
+    this.look = withBody(this.look, body);
+    this.keep();
+    this.putOn();
   }
 
   /** 아무 차림이나 */
@@ -183,8 +199,8 @@ export class Wardrobe {
     this.endTrial();
     this.snap();
     const locks = this.options.locks();
-    const isle = this.look.isle;
-    this.look = { ...randomLook(this.options.rand, locks), isle };
+    const { isle, body } = this.look;
+    this.look = { ...randomLook(this.options.rand, locks), isle, body };
     this.keep();
     this.putOn();
   }
@@ -216,6 +232,11 @@ export class Wardrobe {
   /** 되돌리기를 비운다(꾸미기 씬을 열 때마다 새로) */
   clearHistory() {
     this.history.length = 0;
+  }
+
+  /** 아직 한 번도 고르지 않은 사람인가 */
+  get isNew(): boolean {
+    return !this.profile.record.dressed;
   }
 
   /** 꾸미기 씬을 지났다고 기록한다 */
@@ -250,7 +271,8 @@ export class Wardrobe {
   private wearSlot(slot: PartSlot) {
     const rig = this.rig;
     if (!rig) return;
-    const key = this.look[slot];
+    // 의상 칸은 겉몸이다: 의상을 벗으면 고른 몸이 남는다
+    const key = slot === "suit" ? skinKey(this.look) : this.look[slot];
     if (this.wearing[slot] === key) return;
     this.wearing[slot] = key;
     if (key) rig.wear(key);
@@ -261,6 +283,7 @@ export class Wardrobe {
   private applyClothes() {
     const { top, bot, shoe } = this.look,
       u = this.outfit;
+    u.uBrow.value = this.look.body === "b" ? 1 : 0;
     u.uTopFx.value = isShimmer(top) ? 1 : 0;
     u.uBotFx.value = isShimmer(bot) ? 1 : 0;
     const isPlainTop = top.startsWith("#");

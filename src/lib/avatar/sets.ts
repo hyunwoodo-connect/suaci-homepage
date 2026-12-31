@@ -1,12 +1,20 @@
 import type { AvatarLook, Locks, LookTab } from "./outfit";
-import { DEFAULT_LOOK, optionsFor } from "./outfit";
+import { firstHair } from "./outfit";
 import { PARTS } from "./parts";
 
 // 한 벌: 섬 하나에 사는 옷 다섯 칸. 쉬는 방법마다 섬이 하나씩 있고, 한 벌을 다 모으면 그 섬으로 이사한다.
 // 섬의 모습(하늘·땅·소품)은 lib/refresh-world/isles 가 같은 이름으로 가진다. 무엇을 가졌는지는 잠긴 옷 목록(서버)이 정한다
 
 /** 한 벌이 사는 섬의 이름. 모으기 쉬운 것부터 */
-export const ISLE_IDS = ["holiday", "candy", "moonlight", "cloudtop"] as const;
+export const ISLE_IDS = [
+  "holiday",
+  "spa",
+  "camp",
+  "candy",
+  "moonlight",
+  "orbit",
+  "cloudtop",
+] as const;
 
 /** 섬 하나 */
 export type IsleId = (typeof ISLE_IDS)[number];
@@ -14,29 +22,50 @@ export type IsleId = (typeof ISLE_IDS)[number];
 /** 한 벌의 다섯 칸: 칸 이름 → 옷 */
 export const SETS: Readonly<Record<IsleId, Readonly<Partial<Record<LookTab, string>>>>> = {
   holiday: {
+    suit: "suit_aloha",
     hat: "sun_hat",
     face: "sunglass",
-    top: "stripe",
-    waist: "duck_ring",
+    board: "board",
     pet: "pet_turtle",
   },
+  spa: {
+    suit: "suit_robe",
+    hat: "towel_turban",
+    face: "face_pack",
+    waist: "duck_ring",
+    pet: "pet_duck",
+  },
+  camp: {
+    suit: "suit_camper",
+    hat: "beanie",
+    back: "camp_pack",
+    hand: "lantern",
+    pet: "gumiho",
+  },
   candy: {
+    suit: "suit_scoop",
     hat: "cupcake_hat",
-    hair: "hair_twin",
-    top: "ice_cream",
-    waist: "tutu",
+    face: "glass_heart",
+    back: "butterfly",
     pet: "unicorn",
   },
   moonlight: {
+    suit: "suit_pajama",
     hat: "nightcap",
     hair: "hair_holo",
-    top: "galaxy",
-    back: "moon_cape",
+    waist: "moon_ring",
     pet: "star_whale",
   },
+  orbit: {
+    suit: "suit_astro",
+    hat: "helmet_astro",
+    back: "jetpack",
+    board: "ray_board",
+    pet: "moon_jelly",
+  },
   cloudtop: {
+    suit: "suit_cloud",
     hat: "winged_crown",
-    top: "aurora",
     back: "angel_wings",
     waist: "cloud_ring",
     pet: "pet_sheep",
@@ -51,6 +80,14 @@ export function piecesOf(isle: IsleId): [LookTab, string][] {
 /** 가진 칸의 수 */
 export function ownedOf(isle: IsleId, locks: Locks): number {
   return piecesOf(isle).filter(([, item]) => !locks.has(item)).length;
+}
+
+/** 이만큼 모으면 그 섬으로 이사할 수 있다. 나머지 칸은 그 섬의 소품과 표지를 마저 데려온다 */
+export const MOVE_IN = 3;
+
+/** 그 섬에 살 수 있나 */
+export function canMoveIn(isle: IsleId, locks: Locks): boolean {
+  return ownedOf(isle, locks) >= MOVE_IN;
 }
 
 /** 한 벌을 다 모았나 */
@@ -70,15 +107,26 @@ export function isIsle(value: string): value is IsleId {
   return (ISLE_IDS as readonly string[]).includes(value);
 }
 
-/** 이 차림에 그 섬의 한 벌을 입힌 것. 무늬가 치마에도 있으면 위아래를 맞추고, 가리는 보드와 등·허리는 비운다 */
+/** 이 차림에 그 섬의 한 벌을 입힌 것. 한 벌에 없는 얼굴·등·허리·손·보드는 비운다 */
 export function dressAs(look: Readonly<AvatarLook>, isle: IsleId): AvatarLook {
-  const pieces = SETS[isle],
-    print = pieces.top ?? "";
-  const bot = optionsFor("bot").includes(print) ? print : look.bot;
+  const pieces = SETS[isle];
   // 다른 섬의 한 벌에서 온 머리는 따라오지 않는다
   const from = isleOf(look.hair),
-    hair = from !== null && from !== isle ? DEFAULT_LOOK.hair : look.hair;
-  return { ...look, hair, face: "", back: "", waist: "", board: "", bot, ...pieces, isle };
+    hair = from !== null && from !== isle ? firstHair(look) : look.hair;
+  return { ...look, hair, face: "", back: "", waist: "", hand: "", board: "", ...pieces, isle };
+}
+
+/** 그 섬의 옷 가운데 받은 것만 입힌 것 — 다 모으기 전에 이사할 때 */
+export function dressOwned(look: Readonly<AvatarLook>, isle: IsleId, locks: Locks): AvatarLook {
+  const dressed: AvatarLook = { ...look, isle };
+  for (const [tab, item] of piecesOf(isle)) if (!locks.has(item)) dressed[tab] = item;
+  return dressed;
+}
+
+/** 그 섬에서 받은 옷을 모두 입고 있나(받은 것이 없으면 아니다) */
+export function wearsOwned(look: Readonly<AvatarLook>, isle: IsleId, locks: Locks): boolean {
+  const mine = piecesOf(isle).filter(([, item]) => !locks.has(item));
+  return mine.length > 0 && mine.every(([tab, item]) => look[tab] === item);
 }
 
 /** 지금 한 벌을 통째로 입고 있는 섬. 아니면 null */

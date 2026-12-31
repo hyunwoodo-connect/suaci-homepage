@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import type { Manifest } from "@/lib/asset-kit/manifest";
-import { paintAvatar } from "@/lib/avatar/paint";
-import { AVATAR_BODY, isAvatarModel, isPearl } from "@/lib/avatar/parts";
+import { paintAvatar, paintSkin } from "@/lib/avatar/paint";
+import { AVATAR_BODY, AVATAR_BODY_B, isAvatarModel, isPearl, isSkin } from "@/lib/avatar/parts";
 
 import { MODEL_BAKE } from "../../assets/settings";
 import type { LookUniforms } from "../look";
@@ -294,7 +294,8 @@ export class ModelLibrary {
       mat.name = k;
       const outfit = k === AVATAR_BODY ? this.lookU.outfit : null;
       const isPearly = isPearl(k);
-      paintAvatar(mat, outfit, isPearly);
+      if (isSkin(k)) paintSkin(mat, this.lookU.outfit, k === AVATAR_BODY_B);
+      else paintAvatar(mat, outfit, isPearly);
       return;
     }
     const sh = this.sharedOf(k);

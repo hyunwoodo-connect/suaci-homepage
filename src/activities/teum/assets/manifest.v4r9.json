@@ -1,5 +1,5 @@
 {
-  "version": "v4r8",
+  "version": "v4r9",
   "assets": {
     "snd_bgm": {
       "file": "audio/bgm/bgm.mp3",
@@ -1746,6 +1746,334 @@
       "file": "avatar/prints/hoops.webp",
       "category": "avatar/prints",
       "bytes": 13542
+    },
+    "suit_aloha": {
+      "file": "avatar/suit/suit-aloha.glb",
+      "category": "avatar/suit",
+      "bytes": 536260,
+      "tris": 14616,
+      "box": [
+        -0.20180442929267883, 0.0, -0.43698543310165405, 0.2111378312110901, 1.2000000476837158,
+        0.43698543310165405
+      ],
+      "skinned": true
+    },
+    "thumb_suit_aloha": {
+      "file": "avatar/thumbs/suit-aloha.webp",
+      "category": "avatar/thumbs",
+      "bytes": 13936
+    },
+    "suit_robe": {
+      "file": "avatar/suit/suit-robe.glb",
+      "category": "avatar/suit",
+      "bytes": 453928,
+      "tris": 14542,
+      "box": [
+        -0.19583943486213684, 0.0, -0.43698543310165405, 0.239121213555336, 1.2000000476837158,
+        0.43698543310165405
+      ],
+      "skinned": true
+    },
+    "thumb_suit_robe": {
+      "file": "avatar/thumbs/suit-robe.webp",
+      "category": "avatar/thumbs",
+      "bytes": 11036
+    },
+    "suit_camper": {
+      "file": "avatar/suit/suit-camper.glb",
+      "category": "avatar/suit",
+      "bytes": 521400,
+      "tris": 14441,
+      "box": [
+        -0.1941002905368805, 0.0, -0.43698543310165405, 0.19911932945251465, 1.2000000476837158,
+        0.43698543310165405
+      ],
+      "skinned": true
+    },
+    "thumb_suit_camper": {
+      "file": "avatar/thumbs/suit-camper.webp",
+      "category": "avatar/thumbs",
+      "bytes": 11518
+    },
+    "suit_scoop": {
+      "file": "avatar/suit/suit-scoop.glb",
+      "category": "avatar/suit",
+      "bytes": 493280,
+      "tris": 14429,
+      "box": [
+        -0.19564087688922882, 0.0, -0.43698543310165405, 0.22284896671772003, 1.2000000476837158,
+        0.43698543310165405
+      ],
+      "skinned": true
+    },
+    "thumb_suit_scoop": {
+      "file": "avatar/thumbs/suit-scoop.webp",
+      "category": "avatar/thumbs",
+      "bytes": 13060
+    },
+    "suit_pajama": {
+      "file": "avatar/suit/suit-pajama.glb",
+      "category": "avatar/suit",
+      "bytes": 503228,
+      "tris": 14578,
+      "box": [
+        -0.19933925569057465, 0.0, -0.43698543310165405, 0.25243231654167175, 1.2000000476837158,
+        0.43698543310165405
+      ],
+      "skinned": true
+    },
+    "thumb_suit_pajama": {
+      "file": "avatar/thumbs/suit-pajama.webp",
+      "category": "avatar/thumbs",
+      "bytes": 12092
+    },
+    "suit_astro": {
+      "file": "avatar/suit/suit-astro.glb",
+      "category": "avatar/suit",
+      "bytes": 446572,
+      "tris": 14457,
+      "box": [
+        -0.19882315397262573, 0.0, -0.43698543310165405, 0.1927482783794403, 1.2000000476837158,
+        0.43698543310165405
+      ],
+      "skinned": true
+    },
+    "thumb_suit_astro": {
+      "file": "avatar/thumbs/suit-astro.webp",
+      "category": "avatar/thumbs",
+      "bytes": 11078
+    },
+    "suit_cloud": {
+      "file": "avatar/suit/suit-cloud.glb",
+      "category": "avatar/suit",
+      "bytes": 468728,
+      "tris": 14592,
+      "box": [
+        -0.25326821208000183, 0.0, -0.43698543310165405, 0.2767779529094696, 1.2000000476837158,
+        0.43698543310165405
+      ],
+      "skinned": true
+    },
+    "thumb_suit_cloud": {
+      "file": "avatar/thumbs/suit-cloud.webp",
+      "category": "avatar/thumbs",
+      "bytes": 12350
+    },
+    "hair_crop": {
+      "file": "avatar/hair/hair-crop.glb",
+      "category": "avatar/hair",
+      "bytes": 136424,
+      "tris": 6314,
+      "box": [
+        -0.5, -0.4487905204296112, -0.4997422993183136, 0.5, 0.4487905204296112, 0.4997422993183136
+      ]
+    },
+    "thumb_hair_crop": {
+      "file": "avatar/thumbs/hair-crop.webp",
+      "category": "avatar/thumbs",
+      "bytes": 5482
+    },
+    "hair_perm": {
+      "file": "avatar/hair/hair-perm.glb",
+      "category": "avatar/hair",
+      "bytes": 135204,
+      "tris": 6312,
+      "box": [
+        -0.44018393754959106, -0.4529656171798706, -0.5, 0.44018393754959106, 0.4529656171798706,
+        0.5
+      ]
+    },
+    "thumb_hair_perm": {
+      "file": "avatar/thumbs/hair-perm.webp",
+      "category": "avatar/thumbs",
+      "bytes": 6806
+    },
+    "hair_pony": {
+      "file": "avatar/hair/hair-pony.glb",
+      "category": "avatar/hair",
+      "bytes": 151188,
+      "tris": 6288,
+      "box": [
+        -0.5, -0.3707866966724396, -0.3143511414527893, 0.5, 0.3707866966724396, 0.3143511414527893
+      ]
+    },
+    "thumb_hair_pony": {
+      "file": "avatar/thumbs/hair-pony.webp",
+      "category": "avatar/thumbs",
+      "bytes": 6374
+    },
+    "towel_turban": {
+      "file": "avatar/hat/towel-turban.glb",
+      "category": "avatar/hat",
+      "bytes": 147220,
+      "tris": 6304,
+      "box": [
+        -0.5, -0.4816229045391083, -0.4527820646762848, 0.5, 0.4816229045391083, 0.4527820646762848
+      ]
+    },
+    "thumb_towel_turban": {
+      "file": "avatar/thumbs/towel-turban.webp",
+      "category": "avatar/thumbs",
+      "bytes": 8090
+    },
+    "beanie": {
+      "file": "avatar/hat/beanie.glb",
+      "category": "avatar/hat",
+      "bytes": 146572,
+      "tris": 6190,
+      "box": [
+        -0.4314325451850891, -0.5, -0.43091920018196106, 0.4314325451850891, 0.5,
+        0.43091920018196106
+      ]
+    },
+    "thumb_beanie": {
+      "file": "avatar/thumbs/beanie.webp",
+      "category": "avatar/thumbs",
+      "bytes": 7338
+    },
+    "helmet_astro": {
+      "file": "avatar/hat/helmet-astro.glb",
+      "category": "avatar/hat",
+      "bytes": 157328,
+      "tris": 6248,
+      "box": [
+        -0.40668341517448425, -0.4341897964477539, -0.5, 0.40668341517448425, 0.4341897964477539,
+        0.5
+      ]
+    },
+    "thumb_helmet_astro": {
+      "file": "avatar/thumbs/helmet-astro.webp",
+      "category": "avatar/thumbs",
+      "bytes": 9916
+    },
+    "face_pack": {
+      "file": "avatar/face/face-pack.glb",
+      "category": "avatar/face",
+      "bytes": 136104,
+      "tris": 6272,
+      "box": [
+        -0.18347950279712677, -0.3769944906234741, -0.5, 0.18347950279712677, 0.3769944906234741,
+        0.5
+      ]
+    },
+    "thumb_face_pack": {
+      "file": "avatar/thumbs/face-pack.webp",
+      "category": "avatar/thumbs",
+      "bytes": 8694
+    },
+    "camp_pack": {
+      "file": "avatar/back/camp-pack.glb",
+      "category": "avatar/back",
+      "bytes": 189904,
+      "tris": 6155,
+      "box": [
+        -0.3821119964122772, -0.5, -0.4823170006275177, 0.3821119964122772, 0.5, 0.4823170006275177
+      ]
+    },
+    "thumb_camp_pack": {
+      "file": "avatar/thumbs/camp-pack.webp",
+      "category": "avatar/thumbs",
+      "bytes": 9824
+    },
+    "jetpack": {
+      "file": "avatar/back/jetpack.glb",
+      "category": "avatar/back",
+      "bytes": 155968,
+      "tris": 6312,
+      "box": [
+        -0.22638598084449768, -0.5, -0.4815196394920349, 0.22638598084449768, 0.5,
+        0.4815196394920349
+      ]
+    },
+    "thumb_jetpack": {
+      "file": "avatar/thumbs/jetpack.webp",
+      "category": "avatar/thumbs",
+      "bytes": 8606
+    },
+    "lantern": {
+      "file": "avatar/hand/lantern.glb",
+      "category": "avatar/hand",
+      "bytes": 141836,
+      "tris": 6198,
+      "box": [
+        -0.2520553469657898, -0.5, -0.2510271668434143, 0.2520553469657898, 0.5, 0.2510271668434143
+      ]
+    },
+    "thumb_lantern": {
+      "file": "avatar/thumbs/lantern.webp",
+      "category": "avatar/thumbs",
+      "bytes": 7404
+    },
+    "pet_duck": {
+      "file": "avatar/pet/pet-duck.glb",
+      "category": "avatar/pet",
+      "bytes": 142656,
+      "tris": 6310,
+      "box": [
+        -0.45864200592041016, -0.5, -0.4986746311187744, 0.45864200592041016, 0.5,
+        0.4986746311187744
+      ]
+    },
+    "thumb_pet_duck": {
+      "file": "avatar/thumbs/pet-duck.webp",
+      "category": "avatar/thumbs",
+      "bytes": 8668
+    },
+    "body_b": {
+      "file": "avatar/body/body-b.glb",
+      "category": "avatar/body",
+      "bytes": 491704,
+      "tris": 14545,
+      "box": [
+        -0.19327335059642792, 0.0, -0.43698543310165405, 0.22358126938343048, 1.2000000476837158,
+        0.43698543310165405
+      ],
+      "skinned": true
+    },
+    "print_nordic": {
+      "file": "avatar/prints/nordic.webp",
+      "category": "avatar/prints",
+      "bytes": 9974
+    },
+    "print_golf": {
+      "file": "avatar/prints/golf.webp",
+      "category": "avatar/prints",
+      "bytes": 8526
+    },
+    "print_shell": {
+      "file": "avatar/prints/shell.webp",
+      "category": "avatar/prints",
+      "bytes": 17142
+    },
+    "print_snack": {
+      "file": "avatar/prints/snack.webp",
+      "category": "avatar/prints",
+      "bytes": 12806
+    },
+    "print_leaf": {
+      "file": "avatar/prints/leaf.webp",
+      "category": "avatar/prints",
+      "bytes": 13170
+    },
+    "print_jump_rope": {
+      "file": "avatar/prints/jump-rope.webp",
+      "category": "avatar/prints",
+      "bytes": 28250
+    },
+    "print_plush": {
+      "file": "avatar/prints/plush.webp",
+      "category": "avatar/prints",
+      "bytes": 17140
+    },
+    "thumb_doll_a": {
+      "file": "avatar/thumbs/doll-a.webp",
+      "category": "avatar/thumbs",
+      "bytes": 7440
+    },
+    "thumb_doll_b": {
+      "file": "avatar/thumbs/doll-b.webp",
+      "category": "avatar/thumbs",
+      "bytes": 7068
     }
   }
 }

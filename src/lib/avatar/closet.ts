@@ -1,4 +1,13 @@
-import { BACK_ICON, DICE_ICON, LOCK_ICON, NONE_ICON, TAB_ICONS, UNDO_ICON } from "./closet-icons";
+import {
+  BACK_ICON,
+  BODY_ICON,
+  DICE_ICON,
+  HOUSE_ICON,
+  LOCK_ICON,
+  NONE_ICON,
+  TAB_ICONS,
+  UNDO_ICON,
+} from "./closet-icons";
 import type { ClosetLabels } from "./closet-labels";
 import type { AvatarLook, Locks, LookTab } from "./outfit";
 import { isPartTab, isPrint, LOOK_TABS, optionsFor, printKey } from "./outfit";
@@ -6,7 +15,7 @@ import { thumbKey } from "./parts";
 import type { Rarity } from "./rarity";
 import { RARITY_BACKDROP, rarityOf, rarityRank } from "./rarity";
 import type { IsleId } from "./sets";
-import { ISLE_IDS, isComplete, ownedOf, piecesOf, wornSet } from "./sets";
+import { canMoveIn, ISLE_IDS, MOVE_IN, ownedOf, piecesOf, wearsOwned } from "./sets";
 import { SET_TRIAL } from "./wardrobe";
 
 // 꾸미기 씬의 화면. 아바타 양옆에 장비 칸(지금 걸친 것), 아래에 섬마다의 한 벌(도감)이나 고른 칸의 옷 서랍, 위에 뒤로·되돌리기·아무거나.
@@ -24,12 +33,17 @@ const SHEET_OPENING = "transform .28s cubic-bezier(.2,1.1,.4,1)",
 const ISLE_COLORS: Readonly<Record<IsleId | "", string>> = {
   "": "linear-gradient(100deg,#dcf5ff,#dff5a0)",
   holiday: "linear-gradient(100deg,#b9ecff,#ffe9b0)",
+  spa: "linear-gradient(100deg,#c4f5e6,#eafff6)",
+  camp: "linear-gradient(100deg,#ffd3a8,#e3eec0)",
   candy: "linear-gradient(100deg,#ffd0e8,#ffe9c9)",
   moonlight: "linear-gradient(100deg,#c5b6ff,#e3dcff)",
+  orbit: "linear-gradient(100deg,#c3cdf5,#e8e4f2)",
   cloudtop: "linear-gradient(100deg,#ffd9e8,#d9d4ff)",
 };
 /** 왼쪽에 세우는 장비 칸. 나머지는 오른쪽 */
-const LEFT_TABS: readonly LookTab[] = ["hat", "hair", "face", "top", "bot", "shoe"];
+const LEFT_TABS: readonly LookTab[] = ["hat", "hair", "face", "suit", "top", "bot"];
+/** 의상이 덮는 칸 — 의상을 입은 동안 흐리게 둔다 */
+const UNDER_SUIT: readonly LookTab[] = ["top", "bot", "shoe"];
 /** 장비 칸이 시작하는 높이(px)와, 이보다 낮으면 눕힌 폰으로 치는 화면 높이(px) */
 const SLOTS_TOP = 78,
   SLOT_GAP = 7,
@@ -62,6 +76,8 @@ interface ClosetHandlers {
   /** 섬의 한 벌을 눌렀다(다 모았으면 이사, 아니면 입어 보기). 빈 값은 처음 섬으로 */
   onSet(isle: IsleId | ""): void;
   onUndo(): void;
+  /** 다른 몸으로 바꾼다 */
+  onBody(): void;
   onShuffle(): void;
   /** 뒤로 또는 완성 */
   onDone(): void;
@@ -85,6 +101,7 @@ export class Closet {
   private readonly stage: HTMLDivElement;
   private readonly tip: HTMLParagraphElement;
   private readonly undo: HTMLButtonElement;
+  private readonly body: HTMLButtonElement;
   private readonly sheet: HTMLDivElement;
   private readonly heading: HTMLDivElement;
   private readonly grid: HTMLDivElement;
@@ -135,10 +152,12 @@ export class Closet {
       "right:calc(76px + env(safe-area-inset-right))",
     );
     this.undo.addEventListener("click", () => on.onUndo());
+    this.body = roundButton(labels.body, BODY_ICON, "left:calc(76px + env(safe-area-inset-left))");
+    this.body.addEventListener("click", () => on.onBody());
     const leftSlots = this.slotColumn("left"),
       rightSlots = this.slotColumn("right");
     this.columns = [leftSlots, rightSlots];
-    this.stage.append(back, this.undo, dice, leftSlots, rightSlots);
+    this.stage.append(back, this.body, this.undo, dice, leftSlots, rightSlots);
     this.listenHands();
 
     // 옷장: 아래에서 올라오는 판
@@ -315,6 +334,7 @@ export class Closet {
     const look = this.look;
     if (!look) return;
     for (const [tab, slot] of this.slots) this.drawSlot(slot, tab, look[tab]);
+    this.drawBody(look);
     const values = byRarity(this.tab),
       locks = this.options.locks();
     // 다시 그리면 누르던 단추가 사라진다 — 같은 값의 새 단추로 초점을 옮긴다(키보드·화면 읽기)
@@ -338,6 +358,14 @@ export class Closet {
     if (refocus === undefined) return;
     const again = this.sheet.querySelectorAll<HTMLElement>("[data-value]");
     [...again].find((node) => node.dataset.value === refocus)?.focus();
+  }
+
+  // 몸 바꾸기 단추에는 바뀔 몸의 얼굴이 보인다
+  private drawBody(look: Readonly<AvatarLook>) {
+    const url = this.urlOf(look.body === "b" ? "thumb_doll_a" : "thumb_doll_b");
+    if (!url) return;
+    this.body.replaceChildren();
+    this.body.style.background = `#dcf5ff url("${url}") center/cover`;
   }
 
   // 판의 머리: 한 벌 보기와 고른 칸 보기를 오가는 두 단추. 칸 보기에는 모은 수가 붙는다
@@ -387,11 +415,11 @@ export class Closet {
   // 섬 카드 하나: 이름과 모은 수, 옷 다섯 칸, 이사(다 모았을 때)나 입어 보기
   private setCard(isle: IsleId | "", look: Readonly<AvatarLook>, locks: Locks): HTMLElement {
     const labels = this.labels,
-      isMine = isle === "" || isComplete(isle, locks),
+      isMine = isle === "" || canMoveIn(isle, locks),
       isTrying = this.state.trying !== null,
       isHome = this.state.home === isle,
       // 그 섬에 살아도 한 벌을 벗었으면 다시 입을 수 있다
-      isWorn = isle === "" || wornSet(look) === isle,
+      isWorn = isle === "" || wearsOwned(look, isle, locks),
       isSettled = isHome && isWorn && !isTrying;
     const card = document.createElement("div"),
       head = document.createElement("div"),
@@ -408,7 +436,11 @@ export class Closet {
     });
     Object.assign(head.style, { display: "flex", alignItems: "center", gap: "8px" });
     const total = isle === "" ? "" : ` ${ownedOf(isle, locks)}/${piecesOf(isle).length}`;
-    name.textContent = labels.isles[isle] + total;
+    name.textContent = labels.isles[isle];
+    if (isle !== "") {
+      const dots = progress(ownedOf(isle, locks), piecesOf(isle).length);
+      name.append(dots);
+    }
     Object.assign(name.style, { flex: "1", fontSize: "17px", fontWeight: "800" });
     const action = isMine ? labels.moveIn : labels.tryOn,
       homeText = isWorn || isTrying ? labels.home : labels.wear,
@@ -420,7 +452,7 @@ export class Closet {
     go.dataset.value = `isle:${isle}`;
     go.textContent = text;
     if (isSettled) go.setAttribute("aria-disabled", "true");
-    go.setAttribute("aria-label", `${name.textContent} ${text}`);
+    go.setAttribute("aria-label", `${labels.isles[isle]}${total} ${text}`);
     go.style.fontFamily = FONT;
     go.addEventListener("click", () => {
       if (!isSettled) this.on.onSet(isle);
@@ -621,7 +653,8 @@ export class Closet {
       pressed = String(isOn);
     slot.setAttribute("aria-pressed", pressed);
     const name = this.labels.tabs[tab],
-      worn = this.optionLabel(tab, value);
+      worn = this.optionLabel(tab, value),
+      isUnder = UNDER_SUIT.includes(tab) && this.look?.suit !== "";
     slot.setAttribute("aria-label", `${name}: ${worn}`);
     slot.replaceChildren();
     slot.style.cssText = "";
@@ -638,6 +671,7 @@ export class Closet {
       color: INK,
       cursor: "pointer",
       pointerEvents: "auto",
+      opacity: isUnder ? "0.45" : "1",
       touchAction: "manipulation",
     });
     this.resize(slot);
@@ -740,6 +774,33 @@ export class Closet {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 섬 하나를 모아 가는 점들: 셋째 점은 집이다 — 거기까지 모으면 이사할 수 있다
+function progress(got: number, total: number): HTMLElement {
+  const row = document.createElement("span");
+  row.setAttribute("aria-hidden", "true");
+  Object.assign(row.style, { display: "flex", alignItems: "center", gap: "4px", marginTop: "4px" });
+  for (let i = 1; i <= total; i++) {
+    const dot = document.createElement("span"),
+      isHouse = i === MOVE_IN,
+      size = isHouse ? "20px" : "10px",
+      isOn = i <= got;
+    Object.assign(dot.style, {
+      width: size,
+      height: size,
+      display: "grid",
+      placeItems: "center",
+      boxSizing: "border-box",
+      border: `2px solid ${INK}`,
+      borderRadius: "99px",
+      background: isOn ? INK : "#fff",
+      color: isOn ? PAPER : INK,
+    });
+    if (isHouse) dot.innerHTML = HOUSE_ICON;
+    row.append(dot);
+  }
+  return row;
+}
 
 // 칸을 흔한 것부터 귀한 것 차례로(같은 등급은 표의 차례 그대로)
 function byRarity(tab: LookTab): string[] {

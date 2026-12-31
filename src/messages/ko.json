@@ -730,6 +730,11 @@
       "loading": "아바타를 불러오는 중",
       "failed": "아바타를 불러오지 못했어요.",
       "island": "MY ISLAND",
+      "pickBody": "몸 고르기",
+      "bodyA": "몸 A",
+      "bodyB": "몸 B",
+      "start": "OK",
+      "photo": "사진 찍기",
       "customize": "CUSTOMIZE",
       "retry": "RETRY"
     },

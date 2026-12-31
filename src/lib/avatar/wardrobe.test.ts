@@ -86,6 +86,7 @@ describe("Wardrobe", () => {
     await wardrobe.ready;
     expect([wardrobe.look, profile.record.look]).toEqual([DEFAULT_LOOK, DEFAULT_LOOK]);
     expect(calls).toEqual([
+      "-suit",
       "+hair_bob",
       "-hat",
       "-face",

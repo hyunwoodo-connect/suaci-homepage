@@ -39,8 +39,23 @@ export function isTopCloth(red: number, green: number, blue: number): boolean {
   return isPink || isLime || isBetween;
 }
 
-/** 그림의 (u, v) 자리가 윗옷 색인가 */
-export function isClothAt(pixels: SkinPixels, u: number, v: number): boolean {
+/** 그 색(0~255)이 옷인가 */
+export type ClothTest = (red: number, green: number, blue: number) => boolean;
+
+/** 전신 의상의 끝동: 옷 색이 의상마다 달라 살색이 아닌 것을 옷으로 본다. 살색은 붉은 쪽이 가장 세고 푸른 쪽이 가장 여리며, 흰 옷처럼 고르지 않다 */
+export function isNotSkin(red: number, green: number, blue: number): boolean {
+  const isWarm = red >= 150 && red > green && green >= blue,
+    tilt = red - blue;
+  return !(isWarm && tilt >= 28 && tilt <= 130 && red - green <= 85);
+}
+
+/** 그림의 (u, v) 자리가 옷 색인가 */
+export function isClothAt(
+  pixels: SkinPixels,
+  u: number,
+  v: number,
+  test: ClothTest = isTopCloth,
+): boolean {
   const last = pixels.size - 1,
     down = pixels.isFlipped ? 1 - v : v,
     across = inside(u) * last,
@@ -50,15 +65,19 @@ export function isClothAt(pixels: SkinPixels, u: number, v: number): boolean {
     o = (y * pixels.size + x) * 4,
     green = o + 1,
     blue = o + 2;
-  return isTopCloth(pixels.data[o], pixels.data[green], pixels.data[blue]);
+  return test(pixels.data[o], pixels.data[green], pixels.data[blue]);
 }
 
 /** 세모(세 점의 그림 자리 u,v 여섯 값)에 윗옷 색이 걸쳤나 — 꼭짓점·변 가운데·한가운데 일곱 자리 중 하나라도 옷이면 걸친 것이다 */
-export function isClothTriangle(pixels: SkinPixels, uvs: readonly number[]): boolean {
+export function isClothTriangle(
+  pixels: SkinPixels,
+  uvs: readonly number[],
+  test: ClothTest = isTopCloth,
+): boolean {
   return SPOTS.some(([a, b, c]) => {
     const u = uvs[0] * a + uvs[2] * b + uvs[4] * c,
       v = uvs[1] * a + uvs[3] * b + uvs[5] * c;
-    return isClothAt(pixels, u, v);
+    return isClothAt(pixels, u, v, test);
   });
 }
 

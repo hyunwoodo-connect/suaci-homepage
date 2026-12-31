@@ -2,12 +2,13 @@ import * as THREE from "three";
 
 import type { FistShape } from "./fist";
 import { fistDepth, toFist } from "./fist";
-import type { SkinPixels } from "./fist-cloth";
-import { isClothTriangle, pickFistPoints } from "./fist-cloth";
+import type { ClothTest, SkinPixels } from "./fist-cloth";
+import { isClothTriangle, isNotSkin, isTopCloth, pickFistPoints } from "./fist-cloth";
 import type { FistShell } from "./fist-shell";
 import { fistShell } from "./fist-shell";
 import type { FistSkin } from "./fist-skin";
 import { growPoints, paintFistSkin, pinFistSkin, readSkinPixels, setTriangles } from "./fist-skin";
+import { isSuit } from "./parts";
 import type { ArmSide } from "./rig-arm";
 import type { Rig } from "./rig-body";
 
@@ -51,7 +52,14 @@ interface Fist {
   amount: number;
 }
 
-const fistsOf = new WeakMap<Rig, Partial<Record<ArmSide, Fist[]>>>();
+/** 이 몸의 주먹들: 겉몸(rig.skins)이 바뀌면 새 살에서 다시 잰다. much 는 손마다 지금 쥔 만큼 */
+interface Hands {
+  skins: THREE.SkinnedMesh[];
+  sides: Partial<Record<ArmSide, Fist[]>>;
+  much: Partial<Record<ArmSide, number>>;
+}
+
+const handsOf = new WeakMap<Rig, Hands>();
 /** 이 몸만의 점 자리를 갖게 한 메시(같은 모델을 나눠 쓰는 다른 몸의 손은 그대로 둔다) */
 const owned = new WeakSet<THREE.SkinnedMesh>();
 
@@ -65,10 +73,16 @@ const at = new THREE.Vector3(),
  */
 export function gripHand(rig: Rig, side: ArmSide, amount = 1) {
   const much = THREE.MathUtils.clamp(amount, 0, 1);
-  for (const fist of fists(rig, side)) {
-    if (fist.amount === much) continue;
-    fist.amount = much;
-    shape(fist, much);
+  close(fists(rig, side), much);
+  handsFor(rig).much[side] = much;
+}
+
+/** 겉몸을 갈아입었다: 쥐고 있던 손은 새 겉몸에서도 쥔다 */
+export function regrip(rig: Rig) {
+  const { much } = handsFor(rig);
+  for (const side of ["left", "right"] as const) {
+    const amount = much[side];
+    if (amount) close(fists(rig, side), amount);
   }
 }
 
@@ -88,13 +102,26 @@ export function fistCenter(rig: Rig, side: ArmSide, out: THREE.Vector3) {
 
 /* ─── 내부 ─────────────────────────── */
 
+// 지금 겉몸의 손들. 겉몸이 바뀌었으면 잰 것을 버리고, 쥔 만큼만 이어 간다
+function handsFor(rig: Rig): Hands {
+  const kept = handsOf.get(rig);
+  if (kept?.skins === rig.skins) return kept;
+  const fresh: Hands = { skins: rig.skins, sides: {}, much: kept?.much ?? {} };
+  handsOf.set(rig, fresh);
+  return fresh;
+}
+
+function close(all: readonly Fist[], much: number) {
+  for (const fist of all) {
+    if (fist.amount === much) continue;
+    fist.amount = much;
+    shape(fist, much);
+  }
+}
+
 // 그 손의 주먹들(메시마다 하나). 처음 부를 때 한 번 잰다
 function fists(rig: Rig, side: ArmSide): Fist[] {
-  let sides = fistsOf.get(rig);
-  if (!sides) {
-    sides = {};
-    fistsOf.set(rig, sides);
-  }
+  const { sides } = handsFor(rig);
   let made = sides[side];
   if (!made) {
     made = [];
@@ -130,7 +157,8 @@ function measure(mesh: THREE.SkinnedMesh, side: ArmSide): Fist | null {
     center = wrist.clone().addScaledVector(axis, centerOut),
     egg: FistShape = { center, axis, long: fore * LONG, wide: fore * WIDE },
     pixels = readSkinPixels(mesh),
-    moved = fistPoints(geometry, handAt, { wrist, axis, fore }, pixels);
+    clothTest = isSuit(mesh.name) ? isNotSkin : isTopCloth,
+    moved = fistPoints(geometry, handAt, { wrist, axis, fore }, pixels, clothTest);
   if (moved.size === 0) return null;
   // 주먹의 살색을 준비한다 — 손목 쪽 세모를 위해 베낀 점들도 같이 옮긴다(이때 메시의 값 줄이 새것으로 바뀐다)
   const pinned = pinFistSkin(mesh, moved, pixels),
@@ -209,6 +237,7 @@ function fistPoints(
   handAt: number,
   arm: { wrist: THREE.Vector3; axis: THREE.Vector3; fore: number },
   pixels: SkinPixels | null,
+  clothTest: ClothTest,
 ): Set<number> {
   const { skinIndex, skinWeight, position, uv } = geometry.attributes,
     { wrist, axis, fore } = arm,
@@ -237,7 +266,7 @@ function fistPoints(
       nearest = Math.min(...pasts);
     if (nearest > ramp) return false;
     const uvs = three.flatMap((i) => [uv.getX(i), uv.getY(i)]);
-    return isClothTriangle(pixels, uvs);
+    return isClothTriangle(pixels, uvs, clothTest);
   };
   // 끝동은 손목 언저리에만 있다 — 옷이 걸친 세모의 점이라도 그보다 앞(손가락 쪽)에 있으면 옮긴다(제자리에 두면 주먹 겉 밖으로 뾰족하게 남는다)
   const isNearCuff = (i: number) => pastOf(i) <= ramp;

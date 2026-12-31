@@ -6,7 +6,7 @@ import type { Locks, LookTab } from "./outfit";
 import { PRINTS } from "./outfit";
 import { PARTS } from "./parts";
 import type { IsleId } from "./sets";
-import { dressAs, isComplete } from "./sets";
+import { canMoveIn, dressAs, dressOwned } from "./sets";
 import type { Wardrobe } from "./wardrobe";
 
 // 꾸미기 씬: 내 섬에 선 아바타에게 카메라가 다가가고 옷장(closet)이 열린다.
@@ -69,6 +69,12 @@ export class Studio {
         onSet: (isle) => this.pickSet(isle),
         onUndo: () => {
           if (this.wardrobe.undo()) this.redraw();
+        },
+        onBody: () => {
+          const other = this.wardrobe.look.body === "b" ? "a" : "b";
+          this.wardrobe.chooseBody(other);
+          this.redraw();
+          host.onDance();
         },
         onShuffle: () => {
           this.wardrobe.shuffle();
@@ -155,14 +161,14 @@ export class Studio {
     this.host.onPicked(tab);
   }
 
-  // 섬의 한 벌: 다 모았으면 입고 그 섬으로 이사하고, 아니면 그 섬에 선 모습을 입어 본다. 처음 섬으로는 옷을 입은 채 돌아간다
+  // 섬의 한 벌: 이사할 만큼 모았으면 받은 것을 입고 그 섬으로 이사하고, 아니면 그 섬에 선 모습을 입어 본다. 처음 섬으로는 옷을 입은 채 돌아간다
   private pickSet(isle: IsleId | "") {
     const { wardrobe, host } = this;
     if (isle === "") wardrobe.moveTo("");
     else {
       const locks = host.locks(),
-        isMine = isComplete(isle, locks),
-        look = dressAs(wardrobe.own, isle);
+        isMine = canMoveIn(isle, locks),
+        look = isMine ? dressOwned(wardrobe.own, isle, locks) : dressAs(wardrobe.own, isle);
       wardrobe.wearSet(look, isMine);
       if (isMine) this.closet.cheerSet(host.labels.isles[isle]);
     }

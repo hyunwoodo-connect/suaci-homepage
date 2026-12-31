@@ -730,6 +730,11 @@
       "loading": "アバターを読み込み中",
       "failed": "アバターを読み込めませんでした。",
       "island": "MY ISLAND",
+      "pickBody": "ボディを選ぶ",
+      "bodyA": "ボディA",
+      "bodyB": "ボディB",
+      "start": "OK",
+      "photo": "写真を撮る",
       "customize": "CUSTOMIZE",
       "retry": "RETRY"
     },

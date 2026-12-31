@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_LOOK, optionsFor, readLook } from "./outfit";
-import { dressAs, ISLE_IDS, isComplete, nextIsle, ownedOf, piecesOf, wornSet } from "./sets";
+import {
+  canMoveIn,
+  dressAs,
+  dressOwned,
+  ISLE_IDS,
+  isComplete,
+  nextIsle,
+  ownedOf,
+  piecesOf,
+  wearsOwned,
+  wornSet,
+} from "./sets";
 
 const lockAll = () =>
   new Map(ISLE_IDS.flatMap((isle) => piecesOf(isle)).map(([, item]) => [item, "게임"]));
@@ -31,13 +42,33 @@ describe("sets", () => {
 
   it("한 벌을 입으면 → 그 섬의 한 벌로 읽히고, 저장했다 읽어도 섬이 남는다", () => {
     const look = dressAs({ ...DEFAULT_LOOK, board: "board" }, "candy");
-    expect([wornSet(look), look.board, look.bot, look.isle]).toEqual([
+    expect([wornSet(look), look.board, look.suit, look.isle]).toEqual([
       "candy",
       "",
-      "ice_cream",
+      "suit_scoop",
       "candy",
     ]);
     expect(readLook(look)).toEqual(look);
     expect(wornSet({ ...look, hat: "" })).toBeNull();
+  });
+
+  it("셋을 모으면 → 이사할 수 있고, 받은 셋만 입는다", () => {
+    const locks = lockAll(),
+      mine = piecesOf("orbit").slice(0, 3);
+    for (const [, item] of mine.slice(0, 2)) locks.delete(item);
+    expect(canMoveIn("orbit", locks)).toBe(false);
+    locks.delete(mine[2][1]);
+    expect(canMoveIn("orbit", locks)).toBe(true);
+    const look = dressOwned(DEFAULT_LOOK, "orbit", locks);
+    expect([look.suit, look.hat, look.back, look.board, look.pet, look.isle]).toEqual([
+      "suit_astro",
+      "helmet_astro",
+      "jetpack",
+      "",
+      "",
+      "orbit",
+    ]);
+    expect(wearsOwned(look, "orbit", locks)).toBe(true);
+    expect(wearsOwned({ ...look, hat: "" }, "orbit", locks)).toBe(false);
   });
 });

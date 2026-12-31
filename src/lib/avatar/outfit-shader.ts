@@ -21,6 +21,8 @@ export interface OutfitUniforms {
   uTopFx: { value: number };
   uBotFx: { value: number };
   uFxT: { readonly value: number };
+  /** 눈썹을 그리나(몸 b 가 의상을 입었을 때 — 의상의 얼굴에는 눈썹이 없다) */
+  uBrow: { value: number };
 }
 
 /** 그릴 때마다 읽는 시각(초) — 놀이가 따로 밀어 주지 않아도 빛이 흐른다 */
@@ -48,6 +50,7 @@ export function blankOutfit(): OutfitUniforms {
     uTopFx: { value: 0 },
     uBotFx: { value: 0 },
     uFxT: FX_CLOCK,
+    uBrow: { value: 0 },
   };
 }
 
@@ -94,3 +97,14 @@ export const OUTFIT_GLSL = `
         if (uPrTon > 0.5 && topM > 0.5) { vec3 pt = texture2D(uPrT, q.zy).rgb * an.x + texture2D(uPrT, q.xz).rgb * an.y + texture2D(uPrT, q.xy).rgb * an.z; float pl = dot(pt, vec3(0.3, 0.59, 0.11)); pt = clamp(mix(vec3(pl), pt, 1.3), 0.0, 1.0); diffuseColor.rgb = pt * (isLime > 0.5 ? 0.98 : mix(1.0, clamp(rl / 0.24, 0.6, 1.15), 0.55)); if (uTopFx > 0.5) diffuseColor.rgb = shimmer(diffuseColor.rgb, vOp); }
         if (botM > 0.5) { if (uPrBon > 0.5) { vec3 pb = texture2D(uPrB, q.zy).rgb * an.x + texture2D(uPrB, q.xz).rgb * an.y + texture2D(uPrB, q.xy).rgb * an.z; float pl2 = dot(pb, vec3(0.3, 0.59, 0.11)); pb = clamp(mix(vec3(pl2), pb, 1.3), 0.0, 1.0); diffuseColor.rgb = pb * clamp(rl / 0.75, 0.5, 1.1); if (uBotFx > 0.5) diffuseColor.rgb = shimmer(diffuseColor.rgb, vOp); } else if (uSkOn > 0.5) diffuseColor.rgb = uSkC * clamp(rl / 0.75, 0.45, 1.1); }
         if (shoeM > 0.5 && uShOn > 0.5) diffuseColor.rgb = uShC * clamp(rl / 0.75, 0.45, 1.1); }`;
+
+/** 몸 b 의 옷 자리: 바지는 치마보다 아래까지 내려온다(밑단 0.29) */
+export const SHORTS_GLSL = OUTFIT_GLSL.replace("wh * step(0.34, yy)", "wh * step(0.25, yy)");
+
+/** 의상의 얼굴에 그리는 눈썹: 처음 선 자세의 앞얼굴(+x)에 굽은 띠 둘. 자리는 몸 b 의 눈썹에서 쟀다 */
+export const BROW_GLSL = `
+      if (uBrow > 0.5 && vOp.x > 0.0) {
+        float side = abs(vOp.z) - 0.105, arch = 1.044 - side * side * 5.0 - max(side, 0.0) * 0.12;
+        float brow = smoothstep(0.0125, 0.0075, abs(vOp.y - arch)) * smoothstep(0.046, 0.034, abs(side));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.01, 0.01), brow);
+      }`;
