@@ -206,6 +206,7 @@ export class Game extends Play<SoundKey> {
     if (event.type === "stray") {
       // 박자 사이의 헛손질: 고리가 살짝 붉어진다
       room?.flash(false);
+      this.showHearts();
       // 연습하던 손이 틀렸으면 시범을 다시 보여 준다
       const { waiting } = this.song;
       if (waiting) this.teachReverse(waiting.way);

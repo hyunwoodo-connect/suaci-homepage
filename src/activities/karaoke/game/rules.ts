@@ -15,9 +15,9 @@ const PERFECT = 0.085,
 /** 하트: 딱 · 괜찮음 · 놓침 */
 const PAY: Record<Verdict, number> = { perfect: 2, good: 1, miss: -1 };
 /** 이만큼 이으면 딱 맞은 것이 하트를 하나 더 준다 */
-export const HOT = 10;
+const HOT = 10;
 /** 음표가 보이기 시작하는 때(박자 몇 초 전) */
-export const LEAD = 1.9;
+const LEAD = 1.9;
 
 /** 판: 하트가 이만큼 차면 · 한 박의 길이(초) · 음표 열 개마다 엇박과 거꾸로의 수(늘 같아서 곡의 길이에 운이 없다) */
 export const STAGES = [
