@@ -133,6 +133,8 @@ export class Game extends Play<SoundKey> {
     this.pull.set(0, 0);
     this.off = -1;
     this.spare = 0;
+    this.pan = 0;
+    this.bumped = 0;
     this.cover.getAnimations().forEach((each) => each.cancel());
     this.enter();
     this.look = this.ride.z;

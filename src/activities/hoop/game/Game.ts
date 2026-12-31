@@ -112,6 +112,8 @@ export class Game extends Play<SoundKey> {
     this.fell = false;
     this.isHot = false;
     this.near = 0;
+    this.hinted = 0;
+    this.talking = 0;
     this.dusk(0);
     this.guide.style.display = "block";
     this.dial.show(true);
