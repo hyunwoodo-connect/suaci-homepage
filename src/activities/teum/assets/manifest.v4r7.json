@@ -1,5 +1,5 @@
 {
-  "version": "v4r6",
+  "version": "v4r7",
   "assets": {
     "snd_bgm": {
       "file": "audio/bgm/bgm.mp3",
@@ -1731,6 +1731,11 @@
       "file": "avatar/prints/window.webp",
       "category": "avatar/prints",
       "bytes": 17776
+    },
+    "print_melody": {
+      "file": "avatar/prints/melody.webp",
+      "category": "avatar/prints",
+      "bytes": 7190
     }
   }
 }

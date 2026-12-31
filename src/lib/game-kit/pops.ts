@@ -41,9 +41,11 @@ export class Pops {
     const half = pop.offsetWidth / 2,
       room = this.root.clientWidth - half - 10,
       capped = Math.min(room, x),
-      left = Math.max(half + 10, capped) - half,
+      least = half + 10,
+      left = Math.max(least, capped) - half,
       top = Math.max(74, y),
-      higher = Math.max(70, top - 34),
+      above = top - 34,
+      higher = Math.max(70, above),
       from = `translate(${left}px, ${top}px)`,
       to = `translate(${left}px, ${higher}px)`,
       still = [
@@ -56,8 +58,9 @@ export class Pops {
         { transform: `${to} scale(1)`, opacity: 1, offset: 0.7 },
         { transform: `${to} scale(.9)`, opacity: 0 },
       ];
-    const duration = isLoud ? 1000 : 620;
-    pop.animate(REDUCED_MOTION ? still : lively, { duration, easing: "ease-out" });
+    const duration = isLoud ? 1000 : 620,
+      frames = REDUCED_MOTION ? still : lively;
+    pop.animate(frames, { duration, easing: "ease-out" });
   }
 }
 

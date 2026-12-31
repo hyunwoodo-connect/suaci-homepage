@@ -264,7 +264,8 @@ export abstract class Play<Key extends string> implements RunningGame {
     this.isShown = false;
     this.isHanded = false;
     this.jolt = 0;
-    this.frame.setClock(this.isGoalOn ? 0 : null);
+    const start = this.isGoalOn ? 0 : null;
+    this.frame.setClock(start);
     this.tally.textContent = null;
     this.frame.showTip(true);
     this.reset();
@@ -299,7 +300,9 @@ export abstract class Play<Key extends string> implements RunningGame {
     const { tapAt } = this;
     this.tapAt = null;
     // 놀던 손의 밀기는 넘기지 않는다 — 톡 누른 것만 넘긴다
-    const moved = tapAt ? Math.hypot(e.clientX - tapAt.x, e.clientY - tapAt.y) : Infinity;
+    const dx = tapAt ? e.clientX - tapAt.x : Infinity,
+      dy = tapAt ? e.clientY - tapAt.y : Infinity,
+      moved = Math.hypot(dx, dy);
     if (this.rested >= 0 && moved < 10) this.skip();
     this.release(e);
   };
@@ -328,7 +331,8 @@ export abstract class Play<Key extends string> implements RunningGame {
     this.step(dt, time);
     this.bits.update(dt);
     if (this.isGoalOn && this.startedAt !== null && this.rested < 0) {
-      const seconds = recordSeconds(performance.now() - this.startedAt);
+      const passed = performance.now() - this.startedAt,
+        seconds = recordSeconds(passed);
       this.frame.setClock(seconds);
     }
     const fade = -9 * dt;

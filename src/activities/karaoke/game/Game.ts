@@ -1,3 +1,5 @@
+import { MathUtils } from "three";
+
 import type { GameHost } from "@/activities/game";
 import type { Actor } from "@/lib/game-kit/actor";
 import { FLOPPED } from "@/lib/game-kit/flop";
@@ -84,17 +86,20 @@ export class Game extends Play<SoundKey> {
 
   protected fit(aspect: number) {
     const far = 6.6,
-      wide = Math.atan(1.24 / far / aspect) * 2 * (180 / Math.PI);
-    this.camera.fov = Math.min(56, Math.max(31, wide));
-    const isWide = aspect > 1;
+      slope = 1.24 / far / aspect,
+      wide = Math.atan(slope) * 2 * (180 / Math.PI);
+    this.camera.fov = MathUtils.clamp(wide, 31, 56);
+    const isWide = aspect > 1,
+      eye = isWide ? 1.4 : 1.42,
+      handAt = isWide ? "80%" : "50%";
     this.camera.position.set(0, 1.85, far);
-    this.camera.lookAt(0, isWide ? 1.4 : 1.42, 0);
+    this.camera.lookAt(0, eye, 0);
     // 눕힌 폰에서는 안내를 옆으로 비킨다
     style(this.frame.tip, {
       left: isWide ? "18%" : "50%",
       bottom: isWide ? "34%" : "calc(min(44px, 5dvh) + env(safe-area-inset-bottom))",
     });
-    style(this.guide, { left: isWide ? "80%" : "50%" });
+    style(this.guide, { left: handAt });
   }
 
   protected reset() {
@@ -124,8 +129,10 @@ export class Game extends Play<SoundKey> {
     this.touch = null;
     const side: Way = dx < 0 ? "left" : "right",
       height: Way = dy < 0 ? "up" : "down",
-      held = (performance.now() - touch.at) / 1000;
-    this.swipe(across > along ? side : height, Math.min(HELD, held));
+      way = across > along ? side : height,
+      passed = (performance.now() - touch.at) / 1000,
+      held = Math.min(HELD, passed);
+    this.swipe(way, held);
   }
 
   protected override release(e: PointerEvent) {
@@ -185,11 +192,13 @@ export class Game extends Play<SoundKey> {
   private react(event: Happening) {
     const { sounds, room, hero } = this;
     if (event.type === "beat") {
-      const isKick = event.beat % 2 === 0;
-      sounds.play(isKick ? "kick" : "clap", isKick ? 0.7 : 1.3);
-      const bar = Math.floor(event.beat / 8) % ROOTS.length,
-        semitone = ROOTS[bar] + ROLL[event.beat % ROLL.length];
-      sounds.play("chord", 2 ** (semitone / 12) * 0.5);
+      if (event.beat % 2 === 0) sounds.play("kick", 0.7);
+      else sounds.play("clap", 1.3);
+      const eighths = event.beat / 8,
+        bar = Math.floor(eighths) % ROOTS.length,
+        semitone = ROOTS[bar] + ROLL[event.beat % ROLL.length],
+        pitch = 2 ** (semitone / 12) * 0.5;
+      sounds.play("chord", pitch);
       return;
     }
     if (event.type === "stage") {
@@ -220,28 +229,33 @@ export class Game extends Play<SoundKey> {
     if (verdict === "miss") {
       sounds.play("miss", 1.1);
       hero?.trip();
-      const isWrongWay = event.early !== 0;
-      this.say(isWrongWay ? "WRONG WAY" : "LATE");
+      const why = event.early !== 0 ? "WRONG WAY" : "LATE";
+      this.say(why);
       return;
     }
-    const isPerfect = verdict === "perfect";
+    const isPerfect = verdict === "perfect",
+      isTenth = combo % 10 === 0;
     // 고개 숙인 음표도 민 쪽으로 춘다. 열 번을 이을 때마다 한 바퀴 돈다
-    hero?.dance(note.way, isPerfect, combo % 10 === 0);
-    const tone = TUNE[this.tune % TUNE.length];
+    hero?.dance(note.way, isPerfect, isTenth);
+    const tone = TUNE[this.tune % TUNE.length],
+      pitch = 2 ** (tone / 12) * 0.75,
+      tap = isPerfect ? 12 : 6;
     this.tune += 1;
-    sounds.play("note", 2 ** (tone / 12) * 0.75);
-    buzz(isPerfect ? 12 : 6);
+    sounds.play("note", pitch);
+    buzz(tap);
     const word = isPerfect ? "PERFECT" : "GOOD",
       text = combo >= 5 ? `${word} ×${combo}` : word;
     this.say(text);
-    if (isPerfect) this.bits.burst([LANE.ring, LANE.y, LANE.z + 0.1], 7, CONFETTI, 1.8);
+    const front = LANE.z + 0.1;
+    if (isPerfect) this.bits.burst([LANE.ring, LANE.y, front], 7, CONFETTI, 1.8);
   }
 
   // 판정은 화면 위에 띄운다 — 고리도 얼굴도 가리지 않는다
   private say(text: string) {
-    const isWide = this.camera.aspect > 1;
-    if (isWide) this.call(text, 1.95, LANE.y - 0.1, LANE.z);
-    else this.call(text, 0.62, LANE.y + 0.5, LANE.z);
+    const isWide = this.camera.aspect > 1,
+      x = isWide ? 1.95 : 0.62,
+      y = isWide ? LANE.y - 0.1 : LANE.y + 0.5;
+    this.call(text, x, y, LANE.z);
   }
 
   // 처음 나온 뿔 화살표는 고리에서 기다린다: 손이 반대로 미는 것을 보여 준다
@@ -269,7 +283,8 @@ export class Game extends Play<SoundKey> {
     this.hero?.dance("up", true, true);
     this.bits.burst([0, 1.4, 0.5], 50, CONFETTI, 4.4);
     const { misses, bestCombo } = this.song;
-    this.clear(tallyLine({ misses, combo: bestCombo }));
+    const tally = tallyLine({ misses, combo: bestCombo });
+    this.clear(tally);
   }
 
   private showHearts() {

@@ -62,18 +62,21 @@ export class Hero {
     const { root, rig } = this.actor;
     this.since += dt;
     this.stumble += dt;
-    if (rested > 0.9) {
-      flop(root, rig, { from: this.home, to: SOFA }, rested - 0.9);
+    const lying = rested - 0.9;
+    if (lying > 0) {
+      flop(root, rig, { from: this.home, to: SOFA }, lying);
       return;
     }
     const spun = this.spin - dt * 14;
     this.spin = Math.max(0, spun);
     // 놓치면 뒤로 휘청 젖혀진다 — 아래로 앉는 춤과 헷갈리지 않게
-    const gone = Math.min(1, this.stumble / STUMBLE),
-      reel = Math.sin(gone * Math.PI),
+    const share = this.stumble / STUMBLE,
+      gone = Math.min(1, share),
+      reelPhase = gone * Math.PI,
+      back = Math.sin(reelPhase) * -0.42,
       rockPhase = gone * 15,
-      rock = Math.sin(rockPhase) * (1 - gone);
-    root.rotation.set(-reel * 0.42, this.spin, rock * 0.24);
+      rock = Math.sin(rockPhase) * (1 - gone) * 0.24;
+    root.rotation.set(back, this.spin, rock);
     if (!rig) return;
     const step = stepOf("bounce", beats),
       lift = this.shape(step);
@@ -91,7 +94,8 @@ export class Hero {
         phase = gone * 13,
         wobble = Math.sin(phase) * left,
         // 털썩 주저앉았다 일어난다
-        dip = Math.sin(gone * Math.PI);
+        dipPhase = gone * Math.PI,
+        dip = Math.sin(dipPhase);
       step.chestSide += wobble * 0.42;
       step.hipSide -= wobble * 0.16;
       step.nod -= left * 0.3;
@@ -105,7 +109,8 @@ export class Hero {
     if (!this.way || this.since > MOVE) return 0;
     // 0.07초 만에 가장 크게 갔다가 천천히 돌아온다
     const gone = this.since / MOVE,
-      up = Math.min(1, this.since / 0.07),
+      rise = this.since / 0.07,
+      up = Math.min(1, rise),
       down = 1 - gone ** 2.4,
       much = up * down * this.power;
     const blend = (from: number, to: number) => from + (to - from) * much;
@@ -130,19 +135,26 @@ export class Hero {
       return 0;
     }
     const side = this.way === "left" ? -1 : 1;
-    step.x = blend(step.x, side * 0.52);
-    step.hipSide = blend(step.hipSide, side * 0.32);
-    step.chestSide = blend(step.chestSide, -side * 0.36);
-    step.headSide = blend(step.headSide, side * 0.16);
+    const slide = side * 0.52,
+      hip = side * 0.32,
+      chest = -side * 0.36,
+      head = side * 0.16,
+      turn = side * 0.3;
+    step.x = blend(step.x, slide);
+    step.hipSide = blend(step.hipSide, hip);
+    step.chestSide = blend(step.chestSide, chest);
+    step.headSide = blend(step.headSide, head);
     step.crouch = blend(step.crouch, 0.34);
     // 가는 쪽 다리를 뻗는다
     if (side < 0) step.kickR = 0.42 * much;
     else step.kickL = 0.42 * much;
-    step.chestTurn = blend(step.chestTurn, side * 0.3);
-    const isLeft = side < 0;
+    step.chestTurn = blend(step.chestTurn, turn);
+    const isLeft = side < 0,
+      leftArm = isLeft ? ARM_DOWN : ARM_OUT,
+      rightArm = isLeft ? ARM_OUT : ARM_DOWN;
     // 가는 쪽 팔을 펴고 반대쪽은 내린다. rig 의 left 는 화면 오른쪽이다
-    step.left = arm(step.left, isLeft ? ARM_DOWN : ARM_OUT);
-    step.right = arm(step.right, isLeft ? ARM_OUT : ARM_DOWN);
+    step.left = arm(step.left, leftArm);
+    step.right = arm(step.right, rightArm);
     return 0;
   }
 }

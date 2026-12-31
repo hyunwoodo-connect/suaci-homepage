@@ -22,6 +22,9 @@ const SIDES: readonly ArmSide[] = ["left", "right"],
   STAND = new THREE.Vector3(0.55, -0.7, 0.12),
   FLAT = new THREE.Vector3(0.94, -0.34, -0.04);
 
+// 매 프레임 새로 만들지 않게 하나를 돌려 쓴다
+const way = new THREE.Vector3();
+
 /** from 에서 to 로 옮겨 가며 눕는다. t: 시작하고 지난 시간(초), size: 몸의 크기 배수 */
 export function flop(
   root: THREE.Object3D,
@@ -31,12 +34,15 @@ export function flop(
   size = 1,
 ) {
   const clamp = THREE.MathUtils.clamp,
-    along = clamp(t / HOP, 0, 1),
+    hopped = t / HOP,
+    along = clamp(hopped, 0, 1),
     arc = along * Math.PI,
     lift = Math.sin(arc) * HIGH * size,
     turned = THREE.MathUtils.smoothstep(t, 0.06, HOP),
-    fell = clamp((t - HOP - TURN) / FALL, 0, 1),
-    after = clamp((t - FLOPPED) / 0.45, 0, 1),
+    falling = (t - HOP - TURN) / FALL,
+    fell = clamp(falling, 0, 1),
+    settling = (t - FLOPPED) / 0.45,
+    after = clamp(settling, 0, 1),
     swing = after * Math.PI,
     rebound = REDUCED_MOTION ? 0 : Math.sin(swing) * (1 - after) * 0.16,
     laid = fell ** 2.2 - rebound;
@@ -55,11 +61,12 @@ export function flop(
     breathPhase = t * 2.2,
     breath = Math.sin(breathPhase) * 0.035 * fell,
     kickPhase = t * 5,
-    kick = Math.sin(kickPhase) * 0.05 * fell;
+    kick = Math.sin(kickPhase) * 0.05 * fell,
+    nod = -fell * 0.05;
   poseBone(rig, "Hips", 0, 0, 0);
   poseBone(rig, "Spine01", breath, 0, 0);
   poseBone(rig, "neck", 0, 0);
-  poseBone(rig, "Head", -fell * 0.05, loll);
+  poseBone(rig, "Head", nod, loll);
   // 넘어가는 동안 엉덩이부터 닿게 다리와 허리를 접는다
   const foldPhase = fell * Math.PI,
     fold = Math.sin(foldPhase),
@@ -72,7 +79,6 @@ export function flop(
   for (const name of ["LeftLeg", "RightLeg"]) poseBone(rig, name, knee, 0);
   for (const name of ["LeftFoot", "RightFoot"]) poseBone(rig, name, 0, 0);
   root.updateMatrixWorld(true);
-  const way = new THREE.Vector3();
   for (const side of SIDES) {
     way.copy(STAND).lerp(FLAT, fell);
     if (side === "right") way.x *= -1;

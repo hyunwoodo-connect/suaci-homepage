@@ -3,11 +3,13 @@ import { HEARTS } from "../goal";
 // 금요일 노래방: 박자에 맞춰 화살표가 오고, 그때 그쪽으로 쓱 밀면 그 춤을 춘다.
 // 딱 맞을수록, 이어질수록 하트가 많이 차서 먼저 끝난다. 마지막 한 소절은 네 번을 모두 맞혀야 끝난다. 그림은 모른다
 
+/** 미는 쪽 */
 export type Way = "left" | "right" | "up" | "down";
 const WAYS: readonly Way[] = ["left", "right", "up", "down"];
 /** 거꾸로 추는 별난 음표가 뜻하는 쪽 */
 const FLIP: Record<Way, Way> = { left: "right", right: "left", up: "down", down: "up" };
 
+/** 판정 */
 export type Verdict = "perfect" | "good" | "miss";
 /** 박자에서 벗어난 시간(초): 딱 · 괜찮음 */
 const PERFECT = 0.085,
@@ -28,11 +30,13 @@ export const STAGES = [
   // 마지막 한 소절: 크게 다가오다 점점 몰아치는 네 음표
   { from: HEARTS - 8, beat: 0.9, off: 0, flip: 0 },
 ] as const;
+/** 마지막 소절의 판 */
 export const FINALE = STAGES.length - 1;
 const BAG = 10;
 /** 마지막 소절: 음표 사이(초). 넷이 몰아치고 한숨 돌린 뒤 다시 온다 */
 const ROLL = [0.8, 0.62, 0.48, 1.3] as const;
 
+/** 화살표 하나 */
 export interface Note {
   id: number;
   /** 화면에 그려진 쪽 · 밀어야 하는 쪽 */
@@ -45,6 +49,7 @@ export interface Note {
   verdict: Verdict | null;
 }
 
+/** 한 걸음 사이에 일어난 일 */
 export type Happening =
   | { type: "judged"; note: Note; verdict: Verdict; combo: number; early: number }
   | { type: "stage"; stage: number }
@@ -162,7 +167,8 @@ export class Song {
     // 첫 판에서 놓친 것과 한 번 놓친 것은 하트를 깎지 않는다 — 거듭 놓칠 때만 잃는다
     const isForgiven = verdict === "miss" && (this.stage === 0 || this.slips < 2);
     const bonus = verdict === "perfect" && this.combo >= HOT && this.stage < FINALE ? 1 : 0;
-    this.pay(isForgiven ? 0 : this.worth(verdict) + bonus, out);
+    const count = isForgiven ? 0 : this.worth(verdict) + bonus;
+    this.pay(count, out);
   }
 
   // 마지막 소절은 맞기만 하면 한 음표가 하트 둘이다
@@ -174,7 +180,8 @@ export class Song {
   private pay(count: number, out: Happening[]) {
     // 넘어온 판의 아래로는 줄지 않는다
     const floor = STAGES[this.stage].from,
-      paid = Math.max(floor, this.hearts + count);
+      sum = this.hearts + count,
+      paid = Math.max(floor, sum);
     // 판의 문턱에서 한 번 멈춘다 — 마지막 소절은 늘 네 음표다
     const goal = STAGES[this.stage + 1]?.from ?? HEARTS;
     this.hearts = Math.min(goal, paid);
@@ -248,8 +255,10 @@ export class Song {
 
   // 같은 쪽이 거듭 나오는 일을 줄인다
   private pick(): Way {
-    const at = Math.floor(this.rand() * WAYS.length),
-      way = WAYS[Math.min(at, WAYS.length - 1)],
+    // rand 는 1 보다 작아 늘 넷 안이다
+    const roll = this.rand() * WAYS.length,
+      at = Math.floor(roll),
+      way = WAYS[at],
       isAgain = way === this.last && this.rand() < 0.7;
     if (!isAgain) this.last = way;
     else this.last = WAYS[(at + 1) % WAYS.length];
