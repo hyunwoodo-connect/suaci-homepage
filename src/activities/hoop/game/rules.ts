@@ -25,28 +25,31 @@ const CATCH = 0.4,
 const NOTICE = 0.6;
 /** 손이 이만큼 멈추면(초) 저절로 도는 바퀴는 세지 않는다 */
 const IDLE = 0.35;
-/** 떨어졌을 때 잃는 바퀴 · 다시 드는 시간(초) */
+/** 떨어졌을 때 잃는 바퀴 */
 const LOST = 5,
   LOST_OVER = 8;
+/** 후프를 다시 드는 시간(초) */
 export const PICK_UP = 0.9;
 
 /** 느린 박자에서 이보다 빠르면 후프가 몸을 타고 오른다(바퀴/초) · 놓칠 때마다 이만큼 봐준다 */
 export const CALM = 1.65;
-const MERCY = 0.3;
+const MERCY = 0.12;
 /** 빠른 박자에서 떨어지지 않는 가장 느린 빠르기 · 박자가 바뀐 뒤 봐주는 시간(초) */
 const LIVELY = 1.2,
   SETTLE = 1.1;
+/** 마지막 판에서 연달아 칠 때 두 번 사이(바퀴) */
+const TWICE = 0.8;
 /** 후프가 목까지 오르면 머리 위로 벗겨진다(허리가 1) */
 const NECK = 2;
 
 /** 판: 이만큼 돌리면 · 떨어지지 않는 가장 느린 빠르기 · 흥 없이 낼 수 있는 가장 빠른 빠르기 · 후프의 수 · 방향이 바뀌는 간격(바퀴) · 박자가 바뀌는 간격(초). 0 이면 안 바뀐다 */
 export const STAGES = [
   { from: 0, low: 0.5, top: 1.5, hoops: 1, flipEvery: 0, tempoEvery: 0 },
-  { from: 12, low: 0.65, top: 1.55, hoops: 1, flipEvery: 12, tempoEvery: 0 },
-  { from: 40, low: 0.8, top: 1.6, hoops: 2, flipEvery: 11, tempoEvery: 0 },
-  { from: 70, low: 0.9, top: 1.65, hoops: 3, flipEvery: 8, tempoEvery: 4 },
-  // 마지막 열 바퀴: 후프가 넷, 박자가 숨 가쁘게 바뀐다
-  { from: 90, low: 1, top: 2, hoops: 4, flipEvery: 7, tempoEvery: 3.2 },
+  { from: 12, low: 0.8, top: 1.55, hoops: 1, flipEvery: 9, tempoEvery: 0 },
+  { from: 40, low: 0.95, top: 1.6, hoops: 2, flipEvery: 8, tempoEvery: 0 },
+  { from: 70, low: 1, top: 1.65, hoops: 3, flipEvery: 7, tempoEvery: 4 },
+  // 마지막 열 바퀴: 후프가 넷, 박자가 숨 가쁘게 바뀌고 고양이가 연달아 두 번 친다
+  { from: 90, low: 1.05, top: 1.7, hoops: 4, flipEvery: 5, tempoEvery: 3.2 },
 ] as const;
 /** 방향이 바뀐다고 알리고 바뀔 때까지(초) · 바뀐 뒤 떨어지지 않게 봐주는 시간(초) */
 export const WARN = 1.1;
@@ -56,6 +59,7 @@ const GRACE = 2,
 /** 박자: 느리게 돌려야 하는 때와 빠르게 돌려야 하는 때 */
 export type Tempo = "free" | "slow" | "fast";
 
+/** 게임에 알리는 일 */
 export type Happening =
   | { type: "turn"; count: number }
   | { type: "warn"; way: 1 | -1 }
@@ -90,6 +94,7 @@ export class Spin {
   private flipLeft = Infinity;
   private tempoLeft = Infinity;
   private settling = 0;
+  private wasTwice = false;
   /** 느린 박자를 놓친 횟수 */
   private overshot = 0;
   private warned = 0;
@@ -122,6 +127,10 @@ export class Spin {
     return this.down > 0;
   }
 
+  private get isLast(): boolean {
+    return this.stage === STAGES.length - 1;
+  }
+
   /** 곧 방향이 바뀐다 */
   get isWarned(): boolean {
     return this.warned > 0;
@@ -142,10 +151,13 @@ export class Spin {
       this.settling = GRACE;
       out.push({ type: "up" });
     }
-    this.grace = Math.max(0, this.grace - dt);
-    this.settling = Math.max(0, this.settling - dt);
-    this.drive(dt, hand * this.way);
-    this.answer(dt, hand * this.way, out);
+    const graceLeft = this.grace - dt;
+    this.grace = Math.max(0, graceLeft);
+    const settleLeft = this.settling - dt;
+    this.settling = Math.max(0, settleLeft);
+    const along = hand * this.way;
+    this.drive(dt, along);
+    this.answer(dt, along, out);
     this.sink(dt, out);
     if (this.down > 0) return out;
     this.count(dt, out);
@@ -164,7 +176,8 @@ export class Spin {
     this.sinceFlip += dt;
     if (before > CATCH || hand < 0.5) return;
     this.sinceFlip = Infinity;
-    this.groove = Math.min(1, this.groove + LEAP);
+    const leapt = this.groove + LEAP;
+    this.groove = Math.min(1, leapt);
     out.push({ type: "caught" });
   }
 
@@ -181,17 +194,20 @@ export class Spin {
       this.speed += this.speed < most ? gain : -gain;
     } else if (ahead > 0) {
       const pull = isEasy ? EASY_PULL : PULL;
-      this.speed += Math.min(pull * dt, ahead);
+      const gained = pull * dt;
+      this.speed += Math.min(gained, ahead);
     } else {
       // 느린 박자에서는 손을 늦추면 후프도 금세 따라 늦춰진다
       const against = hand < -0.2 || this.tempo === "slow" ? 2.2 : 1,
-        slowed = Math.min(-ahead, DRAG * against * dt * 1.6);
+        dragged = DRAG * against * dt * 1.6,
+        slowed = Math.min(-ahead, dragged);
       this.speed -= slowed;
     }
     this.isAgainst = hand < -0.2 && this.grace < FLIP_GRACE - NOTICE;
     this.warm(dt, ahead);
     const top = this.plan.top + this.groove * BOOST;
-    this.speed = Math.min(top, Math.max(0, this.speed));
+    const forward = Math.max(0, this.speed);
+    this.speed = Math.min(top, forward);
   }
 
   // 손이 후프를 살짝 앞서 끌면 흥이 오르고, 헛돌거나 뒤처지면 식는다
@@ -202,7 +218,8 @@ export class Spin {
     if (isMatched) this.groove += dt / WARM;
     else if (isCold) this.groove -= dt / COOL;
     else this.groove -= dt / (COOL * 4);
-    this.groove = Math.min(1, Math.max(0, this.groove));
+    const warmed = Math.max(0, this.groove);
+    this.groove = Math.min(1, warmed);
   }
 
   // 느리면 흘러내리고, 살아나면 다시 올라온다
@@ -263,7 +280,9 @@ export class Spin {
     this.stage += 1;
     this.grace = GRACE;
     this.warned = 0;
-    this.flipLeft = next.flipEvery * 0.4;
+    // 판이 바뀐 것을 읽을 틈을 준다
+    const soon = next.flipEvery * 0.4;
+    this.flipLeft = Math.max(3, soon);
     this.tempoLeft = next.tempoEvery > 0 ? 1 : Infinity;
     out.push({ type: "stage", stage: this.stage });
   }
@@ -290,11 +309,14 @@ export class Spin {
       if (this.warned > 0) return;
       this.warned = 0;
       this.way = other;
-      this.speed = Math.max(low, this.speed * 0.6);
+      const slowed = this.speed * 0.6;
+      this.speed = Math.max(low, slowed);
       this.grace = FLIP_GRACE;
       this.sinceFlip = 0;
       const spread = 0.65 + this.random() * 0.7;
-      this.flipLeft = flipEvery * spread;
+      const isTwice = this.isLast && !this.wasTwice;
+      this.wasTwice = isTwice;
+      this.flipLeft = isTwice ? TWICE : flipEvery * spread;
       out.push({ type: "flip", way: this.way });
       return;
     }
@@ -342,7 +364,8 @@ export class Stirrer {
     const heading = Math.atan2(dy, dx);
     if (this.heading !== null) {
       const raw = heading - this.heading,
-        over = Math.round(raw / ROUND),
+        rounds = raw / ROUND,
+        over = Math.round(rounds),
         bend = raw - over * ROUND;
       // 홱 꺾인 것은 직선으로 왔다 간 것이다
       if (Math.abs(bend) > 1.9) this.sharp += 1;

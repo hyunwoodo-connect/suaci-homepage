@@ -8,6 +8,8 @@ import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
 
+import { shortest } from "./angle";
+
 // 만원 열차의 나: 가는 쪽을 보고 종종걸음 치고, 끼면 홀쭉하게 늘어나고, 빠져나오면 통 하고 돌아온다
 
 const SIZE = 0.84;
@@ -51,46 +53,64 @@ export class Hero {
       const back = daze > 0 ? Math.PI : 0,
         wanted = Math.atan2(spot.vx, spot.vz) + back,
         raw = wanted - this.face,
-        turn = Math.atan2(Math.sin(raw), Math.cos(raw));
+        turn = shortest(raw);
       this.face += turn * rate;
     }
-    this.pace += (Math.min(1, speed / 1.6) - this.pace) * rate;
+    const share = speed / 1.6,
+      brisk = Math.min(1, share);
+    this.pace += (brisk - this.pace) * rate;
     this.stride += dt * (5 + speed * 5.5);
     // 눌리면 홀쭉, 풀리면 통 튄다
     const pull = (squeeze - this.thin) * 210 - this.thinSpeed * 14;
     this.thinSpeed += pull * dt;
     this.thin += this.thinSpeed * dt;
-    const thin = Math.max(-0.4, Math.min(1.2, this.thin)),
+    const thin = THREE.MathUtils.clamp(this.thin, -0.4, 1.2),
       across = SIZE * (1 - thin * 0.24),
       tall = SIZE * (1 + thin * 0.2),
       step = Math.sin(this.stride) * this.pace;
-    root.position.set(spot.x, spot.lift + Math.abs(step) * 0.045, spot.z);
+    const hop = spot.lift + Math.abs(step) * 0.045;
+    root.position.set(spot.x, hop, spot.z);
     // 눌리면 어깨부터 비집고, 튕기면 뒤로 젖혀 휘청인다
     const edge = Math.max(0, thin) * 1.15,
       reelPhase = daze * 26,
       reel = daze > 0 ? Math.sin(reelPhase) * 0.34 : 0;
-    root.rotation.set(0, this.face + edge, 0);
+    const facing = this.face + edge;
+    root.rotation.set(0, facing, 0);
     // 벽 쪽으로 갈 때는 덜 숙인다 — 머리가 좌석을 넘지 않는다
-    const toWall = Math.max(0, Math.abs(spot.x) - 0.6) * Math.abs(Math.sin(this.face)),
-      bow = Math.max(0, 1 - toWall * 1.6);
-    root.rotateX(daze > 0 ? -0.55 : this.pace * (0.12 + slip * 0.16) * bow);
-    root.rotateZ(-sway * 0.03 + reel);
+    const off = Math.abs(spot.x) - 0.6,
+      sideways = Math.sin(this.face),
+      toWall = Math.max(0, off) * Math.abs(sideways),
+      room = 1 - toWall * 1.6,
+      bow = Math.max(0, room),
+      pitch = daze > 0 ? -0.55 : this.pace * (0.12 + slip * 0.16) * bow,
+      roll = -sway * 0.03 + reel;
+    root.rotateX(pitch);
+    root.rotateZ(roll);
     root.scale.set(across, tall, across);
     if (!rig) return;
     rig.hold.position.set(0, 0, 0);
-    poseBone(rig, "Hips", 0, 0, step * 0.12);
-    poseBone(rig, "Spine01", -0.1 * this.pace, 0, -step * 0.14);
+    const hipRoll = step * 0.12,
+      spineBow = -0.1 * this.pace,
+      spineRoll = -step * 0.14,
+      headTurn = step * 0.05,
+      back = -0.55 * step,
+      leftKnee = Math.min(0, back) - 0.05,
+      rightKnee = Math.min(0, -back) - 0.05;
+    poseBone(rig, "Hips", 0, 0, hipRoll);
+    poseBone(rig, "Spine01", spineBow, 0, spineRoll);
     poseBone(rig, "neck", 0, 0);
-    poseBone(rig, "Head", 0.06, step * 0.05);
+    poseBone(rig, "Head", 0.06, headTurn);
     const swing = step * 0.62;
     poseBone(rig, "LeftUpLeg", swing, 0.05);
     poseBone(rig, "RightUpLeg", -swing, -0.05);
-    poseBone(rig, "LeftLeg", Math.min(0, -0.55 * step) - 0.05, 0);
-    poseBone(rig, "RightLeg", Math.min(0, 0.55 * step) - 0.05, 0);
+    poseBone(rig, "LeftLeg", leftKnee, 0);
+    poseBone(rig, "RightLeg", rightKnee, 0);
     poseBone(rig, "LeftFoot", 0, 0);
     poseBone(rig, "RightFoot", 0, 0);
     root.updateMatrixWorld(true);
-    const open = Math.min(1, spot.lift * 4 + Math.max(0, -thin) * 2 + daze * 4);
+    const puffed = Math.max(0, -thin),
+      spread = spot.lift * 4 + puffed * 2 + daze * 4,
+      open = Math.min(1, spread);
     for (const side of SIDES) {
       const sign = side === "left" ? 1 : -1;
       this.way.copy(LOOSE).lerp(WIDE, open);
@@ -107,7 +127,7 @@ export class Hero {
     const { root, rig } = this.actor,
       fade = -8 * dt,
       raw = 0.35 - this.face,
-      turn = Math.atan2(Math.sin(raw), Math.cos(raw));
+      turn = shortest(raw);
     this.face += turn * (1 - Math.exp(fade));
     root.position.set(x, 0, z);
     root.rotation.set(0, this.face, 0);

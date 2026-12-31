@@ -109,7 +109,8 @@ export class Dial {
   /** 손이 후프보다 앞선 빠르기(바퀴/초)를 별에서 떨어진 자리로 보여 준다 */
   lead(ahead: number, way: 1 | -1, isShown: boolean) {
     this.mine.style.display = isShown ? "block" : "none";
-    const wanted = Math.max(-1.1, Math.min(2, ahead)) * 0.62;
+    const near = Math.min(2, ahead),
+      wanted = Math.max(-1.1, near) * 0.62;
     this.ahead += (wanted - this.ahead) * 0.2;
     const at = this.angle + this.ahead * way,
       isFar = ahead > 1.35;

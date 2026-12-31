@@ -6,6 +6,9 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 // 해 질 녘 강가의 잔디밭: 매트 한 장, 나무, 강 건너 불 켜지는 건물, 구경하는 고양이. 그리고 훌라후프
 
+const ROUND = Math.PI * 2;
+/** 눕힌 원기둥 */
+const LYING = [Math.PI / 2, 0, 0] as const;
 const COLORS = ["#ff6f91", "#ffc93c", "#4db8ff", "#b48cff"] as const;
 /** 후프의 반지름 · 허리와 닿는 반지름(m) */
 const RADIUS = 0.5,
@@ -42,19 +45,24 @@ export class Park {
     this.skies = SKIES.map((paints, i) =>
       drawTexture(256, 512, (pen) => {
         const blend = pen.createLinearGradient(0, 0, 0, 512);
-        for (const [j, paint] of paints.entries()) blend.addColorStop(j * 0.33, paint);
+        for (const [j, paint] of paints.entries()) {
+          const stop = j * 0.33;
+          blend.addColorStop(stop, paint);
+        }
         pen.fillStyle = blend;
         pen.fillRect(0, 0, 256, 512);
         // 밤이 될수록 별이 뜬다
         pen.fillStyle = "#ffffff";
         for (let k = 0; k < i * 14; k += 1) {
-          const spread = Math.sin(k * 127.1 + i) * 43758.5,
+          const seedX = k * 127.1 + i,
+            spread = Math.sin(seedX) * 43758.5,
             x = (spread - Math.floor(spread)) * 256,
-            fall = Math.sin(k * 311.7 + i) * 24634.6,
+            seedY = k * 311.7 + i,
+            fall = Math.sin(seedY) * 24634.6,
             y = (fall - Math.floor(fall)) * 220,
             size = 1 + (k % 3) * 0.6;
           pen.beginPath();
-          pen.arc(x, y, size, 0, Math.PI * 2);
+          pen.arc(x, y, size, 0, ROUND);
           pen.fill();
         }
       }),
@@ -71,21 +79,27 @@ export class Park {
     );
     river.rotation.x = -Math.PI / 2;
     river.position.set(0, -0.12, -12.5);
-    this.root.add(grass, river, this.things(toy), this.city(toy));
+    const things = this.things(toy),
+      city = this.city(toy);
+    this.root.add(grass, river, things, city);
     this.cat = toyCat(toy, "#f0a35e");
     this.cat.scale.setScalar(CAT);
     this.root.add(this.cat);
     for (const color of COLORS) {
       const hoop = new THREE.Group();
-      const star = new Solid().add(starShape(), "#fff3a0").mesh(toy);
-      const body = new Solid().add(new THREE.TorusGeometry(RADIUS, 0.03, 10, 56), color);
+      const shape = starShape(),
+        shiny = new Solid().add(shape, "#fff3a0"),
+        star = shiny.mesh(toy);
+      const ring = new THREE.TorusGeometry(RADIUS, 0.03, 10, 56),
+        body = new Solid().add(ring, color);
       for (let i = 1; i < 8; i += 2) {
         const angle = (i / 8) * Math.PI * 2,
           x = Math.cos(angle) * RADIUS,
           y = Math.sin(angle) * RADIUS;
         body.ball(0.037, "#ffffff", { at: [x, y, 0] });
       }
-      hoop.add(body.mesh(toy));
+      const ringMesh = body.mesh(toy);
+      hoop.add(ringMesh);
       star.castShadow = false;
       this.stars.push(star);
       this.hoops.push(hoop);
@@ -129,30 +143,41 @@ export class Park {
         // 다 돌렸다: 굴러서 물러난다
         const side = i % 2 === 0 ? -1 : 1,
           gone = rested * 1.1,
-          fall = Math.max(0.53, waist.y - rested * 2);
-        hoop.position.set(side * (0.75 + gone), fall, 0.5 + i * 0.16);
+          sunk = waist.y - rested * 2,
+          fall = Math.max(0.53, sunk);
+        const aside = side * (0.75 + gone),
+          ahead = 0.5 + i * 0.16;
+        hoop.position.set(aside, fall, ahead);
         hoop.rotation.set(0, 0, 0);
         hoop.children[0].rotation.z = (-side * gone) / RADIUS;
         continue;
       }
       const lag = i * 0.5,
         angle = spin.angle - lag,
-        off = (RADIUS - WAIST) * Math.min(1, spin.speed * 1.4) * (spin.height > 0.02 ? 1 : 0),
+        reach = spin.speed * 1.4,
+        off = (RADIUS - WAIST) * Math.min(1, reach) * (spin.height > 0.02 ? 1 : 0),
         level = waist.y - 0.05 + (i - (spin.count - 1) / 2) * GAP,
         low = 0.05 + i * 0.07,
         eased = Math.min(1, spin.height) ** 0.8,
         // 너무 빠르면 허리에서 목으로 타고 오른다
-        climb = Math.max(0, spin.height - 1) * 0.34,
+        above = spin.height - 1,
+        climb = Math.max(0, above) * 0.34,
         y = low + (level - low) * eased + climb,
-        wobble = (1 - Math.min(1, spin.speed / 1.6)) * 0.14 * eased + (spin.isSlipping ? 0.12 : 0);
-      this.at.set(waist.x + Math.cos(angle) * off, y, waist.z + Math.sin(angle) * off);
+        steady = spin.speed / 1.6,
+        wobble = (1 - Math.min(1, steady)) * 0.14 * eased + (spin.isSlipping ? 0.12 : 0);
+      const atX = waist.x + Math.cos(angle) * off,
+        atZ = waist.z + Math.sin(angle) * off;
+      this.at.set(atX, y, atZ);
       hoop.position.copy(this.at);
       // 눕힌 고리: 닿는 쪽이 살짝 들린다
-      hoop.rotation.set(Math.PI / 2 + Math.sin(angle) * wobble, Math.cos(angle) * wobble, 0);
+      const tiltX = Math.PI / 2 + Math.sin(angle) * wobble,
+        tiltY = Math.cos(angle) * wobble;
+      hoop.rotation.set(tiltX, tiltY, 0);
       hoop.children[0].rotation.z = angle;
       const starX = this.at.x + Math.cos(angle) * RADIUS,
         starZ = this.at.z + Math.sin(angle) * RADIUS;
-      star.position.set(starX, y - Math.sin(angle) * wobble * 0.2, starZ);
+      const starY = y - Math.sin(angle) * wobble * 0.2;
+      star.position.set(starX, starY, starZ);
     }
   }
 
@@ -165,7 +190,8 @@ export class Park {
       fade = -(isNear ? 5 : 3) * dt,
       rate = 1 - Math.exp(fade);
     this.crept += ((isNear ? 1 : 0) - this.crept) * rate;
-    const swipe = this.poke < 0.45 ? Math.sin((this.poke / 0.45) * Math.PI) : 0,
+    const pokePhase = (this.poke / 0.45) * Math.PI,
+      swipe = this.poke < 0.45 ? Math.sin(pokePhase) : 0,
       crouch = isWarned ? this.crept * 0.22 : 0,
       wigglePhase = time * 22,
       wiggle = isWarned && !REDUCED_MOTION ? Math.sin(wigglePhase) * 0.09 * this.crept : 0,
@@ -178,15 +204,23 @@ export class Park {
         swipe * 0.4,
         lerp(REST.z, PAW.z, this.crept),
       );
-      cat.rotation.set(-swipe * 0.75, -1.25 + wiggle, idle, "YXZ");
-      cat.scale.set(CAT, CAT * (1 - crouch), CAT);
+      const rear = -swipe * 0.75,
+        face = -1.25 + wiggle;
+      cat.rotation.set(rear, face, idle, "YXZ");
+      const tall = CAT * (1 - crouch);
+      cat.scale.set(CAT, tall, CAT);
       return;
     }
     // 배 위로 폴짝
-    const along = Math.min(1, Math.max(0, (rested - 2.35) / 0.55)),
-      arc = Math.sin(along * Math.PI) * 0.55,
-      sat = along === 1 ? Math.min(1, (rested - 2.9) / 0.25) : 0,
-      squash = Math.sin(sat * Math.PI) * 0.18,
+    const leapAt = (rested - 2.35) / 0.55,
+      jumped = Math.max(0, leapAt),
+      along = Math.min(1, jumped),
+      arcPhase = along * Math.PI,
+      arc = Math.sin(arcPhase) * 0.55,
+      landed = (rested - 2.9) / 0.25,
+      sat = along === 1 ? Math.min(1, landed) : 0,
+      squashPhase = sat * Math.PI,
+      squash = Math.sin(squashPhase) * 0.18,
       breathPhase = time * 2.2,
       breath = along === 1 ? Math.sin(breathPhase) * 0.012 : 0;
     cat.position.set(
@@ -194,8 +228,10 @@ export class Park {
       BELLY.y * along + arc + breath,
       THREE.MathUtils.lerp(REST.z, BELLY.z, along),
     );
-    cat.rotation.set(0, -1.25 + along * 1.05, idle, "YXZ");
-    cat.scale.set(CAT, CAT * (1 - squash), CAT);
+    const face = -1.25 + along * 1.05;
+    cat.rotation.set(0, face, idle, "YXZ");
+    const tall = CAT * (1 - squash);
+    cat.scale.set(CAT, tall, CAT);
   }
 
   private things(toy: THREE.Material) {
@@ -203,8 +239,8 @@ export class Park {
       .box([2.1, 0.05, 1], "#b98cf0", { at: [0, 0.02, -0.95] }, 0.02)
       .box([2.1, 0.055, 0.12], "#caf15e", { at: [0, 0.02, -0.6] }, 0.02)
       // 머리를 받치는 수건
-      .tube(0.085, 0.085, 0.42, "#ffffff", { at: [-1.38, 0.1, -0.42], turn: [Math.PI / 2, 0, 0] })
-      .tube(0.088, 0.088, 0.07, "#ffb3c7", { at: [-1.38, 0.1, -0.3], turn: [Math.PI / 2, 0, 0] })
+      .tube(0.085, 0.085, 0.42, "#ffffff", { at: [-1.38, 0.1, -0.42], turn: LYING })
+      .tube(0.088, 0.088, 0.07, "#ffb3c7", { at: [-1.38, 0.1, -0.3], turn: LYING })
       // 물병과 수건
       .tube(0.07, 0.08, 0.26, "#8fe0ff", { at: [-1.25, 0.13, 0.1] })
       .tube(0.045, 0.045, 0.06, "#ffffff", { at: [-1.25, 0.29, 0.1] })
@@ -216,12 +252,20 @@ export class Park {
       [4.3, -6.2, 1.2],
       [1.35, -6.8, 0.9],
     ] as const) {
-      const y = size * 1.25;
+      const y = size * 1.25,
+        half = size / 2,
+        thin = 0.09 * size,
+        thick = 0.13 * size,
+        crown = 0.62 * size,
+        right = 0.45 * size,
+        left = 0.42 * size,
+        rightAt = [x + 0.4 * size, y - 0.15, z + 0.15] as const,
+        leftAt = [x - 0.42 * size, y - 0.1, z + 0.1] as const;
       set
-        .tube(0.09 * size, 0.13 * size, size, "#a9744f", { at: [x, size / 2, z] })
-        .ball(0.62 * size, "#5fbf6a", { at: [x, y, z] })
-        .ball(0.45 * size, "#74cf72", { at: [x + 0.4 * size, y - 0.15, z + 0.15] })
-        .ball(0.42 * size, "#74cf72", { at: [x - 0.42 * size, y - 0.1, z + 0.1] });
+        .tube(thin, thick, size, "#a9744f", { at: [x, half, z] })
+        .ball(crown, "#5fbf6a", { at: [x, y, z] })
+        .ball(right, "#74cf72", { at: rightAt })
+        .ball(left, "#74cf72", { at: leftAt });
     }
     return set.mesh(toy);
   }
@@ -232,7 +276,8 @@ export class Park {
       const x = (i - 8) * 1.7,
         tall = 1.6 + ((i * 7) % 5) * 0.75,
         paint = ["#a48bd8", "#8f7fd0", "#b79be0"][i % 3];
-      set.box([1.35, tall, 1], paint, { at: [x, tall / 2 - 0.2, -17.5] }, 0.05);
+      const middle = tall / 2 - 0.2;
+      set.box([1.35, tall, 1], paint, { at: [x, middle, -17.5] }, 0.05);
       for (let k = 0; k < 3; k += 1)
         set.box([0.2, 0.2, 0.05], "#ffe59a", {
           at: [x - 0.35 + ((i + k * 2) % 3) * 0.35, 0.5 + k * 0.5, -16.98],

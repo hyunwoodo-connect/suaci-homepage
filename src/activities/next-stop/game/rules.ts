@@ -4,8 +4,9 @@ import { TRAINS } from "../goal";
 // 부딪히지 않고 빠져나갈수록 빨라지고(slip), 정면으로 밀면 느려진다. 자는 큰 사람에게 박으면 튕겨 나온다.
 // x 는 좌우, z 는 앞뒤(문은 z 가 작은 쪽 벽, 가끔은 반대쪽 벽). 그림은 모른다
 
-/** 칸의 크기(m, 가운데에서 벽까지) · 문이 열린 폭의 절반 */
+/** 칸의 크기(m, 가운데에서 벽까지) */
 export const ROOM = { x: 1.75, z: 3.5 } as const;
+/** 문이 열린 폭의 절반(m) */
 export const DOOR_HALF = 0.52;
 /** 나의 크기(m)와 빠르기(m/s) */
 export const ME = 0.27;
@@ -16,12 +17,15 @@ const RUN = 1.5,
 /** 막힘없이 갈 때 빨라지는 만큼(배) · 다 오르는 데 걸리는 시간(초) */
 const DASH = 1.2,
   WARM = 0.9;
-/** 정면으로 부딪힌 정도가 이만큼이면 박은 것이다 · 튕겨서 비틀거리는 시간(초) */
+/** 정면으로 부딪힌 정도가 이만큼이면 박은 것이다 */
 const HEAD_ON = 0.42;
+/** 튕겨서 비틀거리는 시간(초) */
 export const DAZE = 0.75;
 /** 문이 닫히는 데 걸리는 시간 · 다시 열릴 때까지(초) */
 export const CLOSING = 1.3;
 const SHUT = 2;
+/** 이만큼 밀고 있으면 비켜 준다(초) */
+const YIELD = 1.6;
 /** 문 자리 셋 */
 const SPOTS = [-1.05, 0, 1.05] as const;
 
@@ -33,6 +37,7 @@ const BUILD: Record<RiderKind, { r: number; weight: number }> = {
   sleeper: { r: 0.36, weight: 9 },
 };
 
+/** 승객 하나 */
 export interface Rider {
   kind: RiderKind;
   x: number;
@@ -66,15 +71,30 @@ interface TrainPlan {
   /** 절반이 함께 내린다 */
   isRush: boolean;
 }
-const PLANS: readonly TrainPlan[] = [
-  { plain: 7, pack: 0, sleeper: 0, sway: 0, open: 9, isSwapped: false, isRush: false },
-  { plain: 11, pack: 3, sleeper: 2, sway: 0, open: 5, isSwapped: false, isRush: false },
-  { plain: 13, pack: 5, sleeper: 3, sway: 3.4, open: 5, isSwapped: false, isRush: false },
-  { plain: 13, pack: 4, sleeper: 3, sway: 0, open: 5, isSwapped: true, isRush: false },
-  { plain: 15, pack: 5, sleeper: 4, sway: 0, open: 4.5, isSwapped: false, isRush: false },
-  { plain: 15, pack: 5, sleeper: 4, sway: 3.4, open: 4.5, isSwapped: true, isRush: false },
-  { plain: 17, pack: 5, sleeper: 4, sway: 0, open: 5, isSwapped: false, isRush: true },
+/** 첫 두 대는 늘 같다: 한산한 칸, 붐비는 칸 */
+const OPENERS: readonly TrainPlan[] = [
+  { plain: 8, pack: 0, sleeper: 0, sway: 0, open: 7, isSwapped: false, isRush: false },
+  { plain: 13, pack: 3, sleeper: 2, sway: 0, open: 4.6, isSwapped: false, isRush: false },
 ];
+/** 가운데 여섯 대: 판마다 순서가 섞인다 */
+const MIDDLES: readonly TrainPlan[] = [
+  { plain: 14, pack: 5, sleeper: 3, sway: 3.8, open: 4.6, isSwapped: false, isRush: false },
+  { plain: 14, pack: 4, sleeper: 3, sway: 0, open: 4.4, isSwapped: true, isRush: false },
+  { plain: 16, pack: 5, sleeper: 4, sway: 0, open: 4.2, isSwapped: false, isRush: false },
+  { plain: 15, pack: 5, sleeper: 4, sway: 3.8, open: 4.4, isSwapped: true, isRush: false },
+  { plain: 16, pack: 5, sleeper: 3, sway: 0, open: 4.8, isSwapped: false, isRush: true },
+  { plain: 10, pack: 10, sleeper: 3, sway: 0, open: 4.4, isSwapped: false, isRush: false },
+];
+/** 마지막 한 대: 흔들리고, 절반이 쏟아지고, 문이 짧게 열린다 */
+const LAST: TrainPlan = {
+  plain: 17,
+  pack: 6,
+  sleeper: 4,
+  sway: 4.4,
+  open: 4.6,
+  isSwapped: false,
+  isRush: true,
+};
 /** 우르르 내리는 빠르기(m/s) · 시작하는 때(초) */
 const RUSH = 1.15,
   RUSH_AT = 0.7;
@@ -82,7 +102,9 @@ const RUSH = 1.15,
 const TURN = 0.36,
   STROLL = 1.7;
 
+/** 문의 상태 */
 export type Door = "open" | "closing" | "shut";
+/** 게임에 알리는 일 */
 export type Happening =
   | { type: "bump"; rider: number; force: number }
   /** 큰 사람에게 정면으로 박았다 */
@@ -129,15 +151,28 @@ export class Commute {
   private swapAt = Infinity;
   private touched = new Set<number>();
   private hasDashed = false;
+  /** 밀고 있는데 못 나아간 시간(초) */
+  private jammed = 0;
   private turn = 0;
   private lane = 1;
 
+  private readonly plans: readonly TrainPlan[];
+
   constructor(private readonly rand: () => number) {
+    const middles = [...MIDDLES];
+    for (let i = middles.length - 1; i > 0; i -= 1) {
+      const pick = this.rand() * (i + 1),
+        j = Math.floor(pick);
+      [middles[i], middles[j]] = [middles[j], middles[i]];
+    }
+    this.plans = [...OPENERS, ...middles, LAST];
     this.board();
   }
 
   get plan(): TrainPlan {
-    return PLANS[Math.min(this.train, PLANS.length - 1)];
+    const last = this.plans.length - 1,
+      at = Math.min(this.train, last);
+    return this.plans[at];
   }
 
   /** dt 초 흐른다. pull: 가려는 쪽(길이 0~1) */
@@ -153,7 +188,8 @@ export class Commute {
     this.crowd(dt);
     const before = this.touched;
     this.touched = new Set();
-    this.squeeze = Math.max(0, this.squeeze - dt * 4);
+    const loosened = this.squeeze - dt * 4;
+    this.squeeze = Math.max(0, loosened);
     for (let i = 0; i < 4; i += 1) this.separate();
     for (const i of this.touched)
       if (!before.has(i)) {
@@ -175,7 +211,9 @@ export class Commute {
   /** 문 앞까지 남은 거리(m) */
   get toDoor(): number {
     const wall = this.side * ROOM.z;
-    return Math.hypot(this.doorX - this.x, wall - this.z);
+    const dx = this.doorX - this.x,
+      dz = wall - this.z;
+    return Math.hypot(dx, dz);
   }
 
   /* ─── 내부 ─────────────────────────── */
@@ -199,12 +237,16 @@ export class Commute {
     this.slip = 0;
     this.daze = 0;
     this.hasDashed = false;
+    this.jammed = 0;
     this.riders = [];
     this.touched.clear();
     const kinds: RiderKind[] = [];
     for (const kind of ["sleeper", "pack", "plain"] as const)
       for (let i = 0; i < plan[kind]; i += 1) kinds.push(kind);
-    for (const [i, kind] of kinds.entries()) this.seat(kind, kind === "sleeper" ? i : -1);
+    for (const [i, kind] of kinds.entries()) {
+      const blockAt = kind === "sleeper" ? i : -1;
+      this.seat(kind, blockAt);
+    }
   }
 
   // 큰 사람은 문으로 가는 곧은 길에 세운다 — 앞만 보고 밀면 막힌다
@@ -222,13 +264,19 @@ export class Commute {
         x = this.x + (this.doorX - this.x) * along + across * 0.35;
       }
       // 첫 열차는 문 앞을 비워 문이 바로 보이게 한다
-      const isAtDoor = Math.hypot(x - this.doorX, z + ROOM.z) < 1.5;
+      const besideDoor = x - this.doorX,
+        beforeDoor = z + ROOM.z,
+        isAtDoor = Math.hypot(besideDoor, beforeDoor) < 1.5;
       if (this.train === 0 && isAtDoor) continue;
       const isFree = this.riders.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + r);
-      if (isFree && Math.hypot(this.x - x, this.z - z) > ME + r + 0.05) break;
+      const meX = this.x - x,
+        meZ = this.z - z;
+      if (isFree && Math.hypot(meX, meZ) > ME + r + 0.05) break;
     }
     // 문 앞에 선 사람은 모두 내린다 — 남아서 길을 막지 않는다
-    const isByDoor = Math.hypot(x - this.doorX, z + ROOM.z) < 1.4;
+    const besideDoor = x - this.doorX,
+      beforeDoor = z + ROOM.z,
+      isByDoor = Math.hypot(besideDoor, beforeDoor) < 1.4;
     this.riders.push({
       kind,
       x,
@@ -249,8 +297,10 @@ export class Commute {
 
   private pickDoor(before: number): number {
     const others = SPOTS.filter((spot) => spot !== before),
-      at = Math.floor(this.rand() * others.length);
-    return others[Math.min(at, others.length - 1)];
+      drawn = this.rand() * others.length,
+      at = Math.floor(drawn);
+    const last = others.length - 1;
+    return others[Math.min(at, last)];
   }
 
   private turnDoor(dt: number, out: Happening[]) {
@@ -281,14 +331,16 @@ export class Commute {
       out.push({ type: "miss" });
     } else {
       this.door = "open";
-      this.left = Math.max(4.5, this.plan.open * 0.6);
+      const again = this.plan.open * 0.6;
+      this.left = Math.max(3.8, again);
       this.wait = this.left;
       out.push({ type: "opened" });
     }
   }
 
   private walk(dt: number, pullX: number, pullZ: number) {
-    this.daze = Math.max(0, this.daze - dt);
+    const dazeLeft = this.daze - dt;
+    this.daze = Math.max(0, dazeLeft);
     const fade = -(this.daze > 0 ? 3 : GRIP) * dt,
       rate = 1 - Math.exp(fade),
       isStunned = this.daze > 0,
@@ -298,7 +350,8 @@ export class Commute {
     const isFree = pull > 0.6 && this.squeeze < 0.12;
     if (isFree) this.slip += dt / WARM;
     else this.slip -= dt / (WARM * 1.5);
-    this.slip = Math.min(1, Math.max(0, this.slip));
+    const slid = Math.max(0, this.slip);
+    this.slip = Math.min(1, slid);
     if (this.slip < 0.5) this.hasDashed = false;
     const goX = isStunned ? 0 : pullX * pace,
       goZ = isStunned ? 0 : pullZ * pace;
@@ -307,6 +360,9 @@ export class Commute {
     this.x += this.vx * dt;
     this.z += this.vz * dt;
     this.drawIn(dt, pullZ);
+    const isPushing = pull > 0.5 && this.squeeze > 0.05;
+    const eased = this.jammed - dt * 4;
+    this.jammed = isPushing ? this.jammed + dt : Math.max(0, eased);
   }
 
   // 문턱까지 왔고 문 쪽으로 끌면, 열린 틈으로 미끄러져 들어간다
@@ -315,7 +371,9 @@ export class Commute {
       isAtWall = this.z * this.side > ROOM.z - 0.7,
       isHeading = pullZ * this.side > 0.2;
     if (this.door === "shut" || !isAtWall || !isHeading || Math.abs(aside) > 0.85) return;
-    this.x += Math.sign(aside) * Math.min(Math.abs(aside), 1.6 * dt);
+    const left = Math.abs(aside),
+      most = 1.6 * dt;
+    this.x += Math.sign(aside) * Math.min(left, most);
   }
 
   // 막 닿은 사람: 스치면 괜찮고, 정면이면 느려진다. 자는 큰 사람에게 박으면 튕긴다
@@ -323,10 +381,13 @@ export class Commute {
     const rider = this.riders[i],
       dx = rider.x - this.x,
       dz = rider.z - this.z,
-      gap = Math.max(0.001, Math.hypot(dx, dz)),
-      force = Math.max(0, (this.vx * dx + this.vz * dz) / gap / RUN);
+      far = Math.hypot(dx, dz),
+      gap = Math.max(0.001, far),
+      headOn = (this.vx * dx + this.vz * dz) / gap / RUN,
+      force = Math.max(0, headOn);
     out.push({ type: "bump", rider: i, force });
-    this.slip = Math.max(0, this.slip - force * 1.1);
+    const slipLeft = this.slip - force * 1.1;
+    this.slip = Math.max(0, slipLeft);
     const isAsleep = rider.kind === "sleeper" && rider.bonks < 2;
     if (!isAsleep || force < HEAD_ON || this.daze > 0) return;
     rider.bonks += 1;
@@ -357,7 +418,8 @@ export class Commute {
       rider.vz *= calm;
       rider.x += rider.vx * dt;
       rider.z += rider.vz * dt;
-      rider.shoved = Math.max(0, rider.shoved - dt * 2.2);
+      const settled = rider.shoved - dt * 2.2;
+      rider.shoved = Math.max(0, settled);
     }
   }
 
@@ -365,8 +427,10 @@ export class Commute {
   private flow(rider: Rider, dt: number) {
     const dx = this.doorX - rider.homeX,
       dz = this.side * ROOM.z - rider.homeZ,
-      gap = Math.max(0.001, Math.hypot(dx, dz)),
-      step = Math.min(gap, RUSH * dt);
+      far = Math.hypot(dx, dz),
+      gap = Math.max(0.001, far),
+      most = RUSH * dt,
+      step = Math.min(gap, most);
     rider.homeX += (dx / gap) * step;
     rider.homeZ += (dz / gap) * step;
   }
@@ -379,7 +443,9 @@ export class Commute {
     let first: Rider | null = null,
       least = 0.95;
     for (const rider of this.riders) {
-      const away = Math.hypot(rider.x - this.doorX, rider.z - wall);
+      const dx = rider.x - this.doorX,
+        dz = rider.z - wall,
+        away = Math.hypot(dx, dz);
       if (!rider.isLeaving || rider.isOut || away >= least) continue;
       least = away;
       first = rider;
@@ -397,8 +463,9 @@ export class Commute {
       step = STROLL * dt;
     if (far < 0.95) {
       const aside = this.doorX - rider.x;
-      rider.x += Math.sign(aside) * Math.min(Math.abs(aside), step);
-      if (far > -0.3 || Math.abs(aside) < 0.3) rider.z += this.side * step;
+      const left = Math.abs(aside);
+      rider.x += Math.sign(aside) * Math.min(left, step);
+      if (far > -0.3 || left < 0.3) rider.z += this.side * step;
     } else rider.x += rider.lane * step;
   }
 
@@ -412,7 +479,8 @@ export class Commute {
         if (a.isOut !== b.isOut) continue;
         const dx = b.x - a.x,
           dz = b.z - a.z,
-          gap = Math.max(0.001, Math.hypot(dx, dz)),
+          far = Math.hypot(dx, dz),
+          gap = Math.max(0.001, far),
           over = a.r + b.r - gap;
         if (over <= 0) continue;
         const share = b.weight / (a.weight + b.weight),
@@ -434,12 +502,16 @@ export class Commute {
   private press(i: number, rider: Rider) {
     const dx = rider.x - this.x,
       dz = rider.z - this.z,
-      gap = Math.max(0.001, Math.hypot(dx, dz)),
+      far = Math.hypot(dx, dz),
+      gap = Math.max(0.001, far),
       over = ME + rider.r - gap;
     if (over <= 0) return;
     this.touched.add(i);
-    const mine = 1.15,
-      share = rider.weight / (mine + rider.weight),
+    // 오래 밀면 꽉 낀 사람들이 비켜 준다 — 갇히는 자리가 없게
+    const isYielding = this.jammed > YIELD && rider.kind !== "sleeper",
+      weight = isYielding ? 0.1 : rider.weight,
+      mine = 1.15,
+      share = weight / (mine + weight),
       nx = dx / gap,
       nz = dz / gap;
     this.x -= nx * over * share;
@@ -448,26 +520,34 @@ export class Commute {
     rider.z += nz * over * (1 - share);
     rider.vx += nx * over * 6 * (1 - share);
     rider.vz += nz * over * 6 * (1 - share);
-    rider.shoved = Math.min(1, rider.shoved + over * 6);
-    this.squeeze = Math.min(1, this.squeeze + over * 1.1);
+    const shoved = rider.shoved + over * 6;
+    rider.shoved = Math.min(1, shoved);
+    const squeezed = this.squeeze + over * 1.1;
+    this.squeeze = Math.min(1, squeezed);
   }
 
   private keepIn(rider: Rider) {
     const wide = ROOM.x - rider.r,
       long = ROOM.z - rider.r;
-    rider.x = Math.min(wide, Math.max(-wide, rider.x));
-    rider.z = Math.min(long, Math.max(-long, rider.z));
+    const fromLeft = Math.max(-wide, rider.x);
+    rider.x = Math.min(wide, fromLeft);
+    const fromBack = Math.max(-long, rider.z);
+    rider.z = Math.min(long, fromBack);
   }
 
   // 벽. 문이 열려 있고 그 앞이면 벽이 없다
   private fence() {
     const wide = ROOM.x - ELBOW,
       long = ROOM.z - ME,
-      isAtDoor = this.door !== "shut" && Math.abs(this.x - this.doorX) < DOOR_HALF - ME * 0.55;
-    this.x = Math.min(wide, Math.max(-wide, this.x));
+      aside = this.x - this.doorX,
+      isAtDoor = this.door !== "shut" && Math.abs(aside) < DOOR_HALF - ME * 0.55;
+    const fromLeft = Math.max(-wide, this.x);
+    this.x = Math.min(wide, fromLeft);
     const farEnd = isAtDoor && this.side === -1 ? -ROOM.z - 1 : -long,
-      nearEnd = isAtDoor && this.side === 1 ? ROOM.z + 1 : long;
-    this.z = Math.min(nearEnd, Math.max(farEnd, this.z));
+      // 가까운 벽은 몸을 가리므로 발과 손이 벽을 뚫지 않게 더 떨어진다
+      nearEnd = isAtDoor && this.side === 1 ? ROOM.z + 1 : ROOM.z - ELBOW;
+    const fromBack = Math.max(farEnd, this.z);
+    this.z = Math.min(nearEnd, fromBack);
   }
 
   private isThrough(): boolean {

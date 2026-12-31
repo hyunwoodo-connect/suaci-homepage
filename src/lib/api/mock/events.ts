@@ -279,7 +279,7 @@ const MOCK_EVENTS: MockEvent[] = [
     activityId: "next-stop",
     card: {
       title: "저 내려요",
-      summary: "만원 열차 일곱 대, 문이 닫히기 전에 비집고 내려요.",
+      summary: "만원 열차 아홉 대, 문이 닫히기 전에 비집고 내려요.",
       order: 28,
     },
     copy: {

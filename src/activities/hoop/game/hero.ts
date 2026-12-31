@@ -11,6 +11,7 @@ import { flop } from "@/lib/game-kit/flop";
 const SWAY = 0.075;
 const MAT = new THREE.Vector3(-0.72, 0.05, -0.95);
 
+/** 한 순간의 몸을 정하는 값 */
 export interface HeroFrame {
   dt: number;
   time: number;
@@ -49,13 +50,15 @@ export class Hero {
     const { root, rig } = this.actor,
       { dt, time, rested, angle } = frame;
     if (rested > 0.8) {
-      flop(root, rig, { from: this.home, to: MAT }, rested - 0.8);
+      const since = rested - 0.8;
+      flop(root, rig, { from: this.home, to: MAT }, since);
       return;
     }
     if (!rig) return;
     const fade = -8 * dt,
       rate = 1 - Math.exp(fade),
-      wanted = frame.isDown || rested >= 0 ? 0 : Math.min(1, 0.25 + frame.speed * 0.6);
+      push = 0.25 + frame.speed * 0.6,
+      wanted = frame.isDown || rested >= 0 ? 0 : Math.min(1, push);
     this.effort += (wanted - this.effort) * rate;
     this.slump += ((frame.isDown ? 1 : 0) - this.slump) * rate;
     const { effort, slump } = this,
@@ -68,9 +71,11 @@ export class Hero {
     step.headSide = -side * 0.07;
     // 판이 오를수록 무릎이 내려가고 온몸으로 돌린다
     const beatPhase = angle * 2,
-      bob = Math.max(0, Math.sin(beatPhase)) * frame.groove,
+      beat = Math.sin(beatPhase),
+      bob = Math.max(0, beat) * frame.groove,
       tired = frame.stage * 0.045,
-      climb = Math.max(0, frame.height - 1);
+      above = frame.height - 1,
+      climb = Math.max(0, above);
     step.crouch = 0.08 + effort * 0.05 + tired * effort + bob * 0.16 + slump * 0.35;
     step.hipTurn = front * 0.14;
     step.chestTurn = -front * (0.08 + frame.groove * 0.14);
@@ -78,17 +83,22 @@ export class Hero {
     const flapPhase = time * 24,
       flap = frame.isSlipping ? Math.sin(flapPhase) * 0.2 : 0,
       // 후프가 가슴으로 오르면 팔을 번쩍 들어 비켜 준다
-      low = -0.74 - climb * 0.8 + slump * 1.2;
+      // 후프가 늘어 자리가 높아질수록 팔도 높이 든다
+      most = frame.stage >= 2 ? 0.16 : 0.08,
+      low = -0.8 - most - climb * 1.1 + slump * (1.26 + most);
     // 팔: 처음엔 옆으로 균형, 흥이 오르면 번갈아 출렁인다
     const wavePhase = angle + Math.PI / 2,
       wave = Math.sin(wavePhase) * (0.24 + frame.groove * 0.34),
       swing = front * (0.24 + frame.groove * 0.34),
       fold = 0.15 + frame.groove * 0.35;
-    step.left = { sw: swing, low: low + flap + Math.max(0, wave), bend: fold };
-    step.right = { sw: -swing, low: low - flap + Math.max(0, -wave), bend: fold };
+    const leftUp = Math.max(0, wave) * 0.3;
+    step.left = { sw: swing, low: low + flap + leftUp, bend: fold };
+    const rightUp = Math.max(0, -wave) * 0.3;
+    step.right = { sw: -swing, low: low - flap + rightUp, bend: fold };
     let lift = 0;
     if (rested >= 0) {
-      const phase = Math.min(1, rested / 0.55) * Math.PI;
+      const hopAt = rested / 0.55,
+        phase = Math.min(1, hopAt) * Math.PI;
       lift = Math.sin(phase) * 0.35;
     }
     danceFrame(rig, step, -BODY_CENTER, lift);

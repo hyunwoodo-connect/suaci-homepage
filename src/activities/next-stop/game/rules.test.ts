@@ -187,5 +187,5 @@ describe("Commute", () => {
     expect(ride.misses).toBe(1);
   });
 
-  it("목표의 수와 열차의 수가 같다", () => expect(TRAINS).toBe(7));
+  it("목표의 수와 열차의 수가 같다", () => expect(TRAINS).toBe(9));
 });

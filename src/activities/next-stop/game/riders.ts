@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { Solid } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
+import { shortest } from "./angle";
 import { ROOM } from "./rules";
 import type { Rider } from "./rules";
 
@@ -33,7 +34,9 @@ export class Riders {
     for (const [i, rider] of riders.entries()) {
       const mesh = this.make(rider, i);
       this.root.add(mesh);
-      this.bodies.push({ mesh, face: (i * 2.399) % (Math.PI * 2), lean: new THREE.Vector2() });
+      const face = (i * 2.399) % (Math.PI * 2),
+        lean = new THREE.Vector2();
+      this.bodies.push({ mesh, face, lean });
     }
   }
 
@@ -61,7 +64,8 @@ export class Riders {
       const { mesh, lean } = body,
         dx = rider.x - me.x,
         dz = rider.z - me.z,
-        gap = Math.max(0.01, Math.hypot(dx, dz)),
+        far = Math.hypot(dx, dz),
+        gap = Math.max(0.01, far),
         push = rider.shoved * 0.15;
       lean.x += ((dx / gap) * push + sway * 0.035 - lean.x) * rate;
       lean.y += ((dz / gap) * push - lean.y) * rate;
@@ -72,14 +76,15 @@ export class Riders {
       // 내린 사람은 종종걸음으로 승강장을 걸어간다
       const isAwake = rider.kind === "sleeper" && rider.bonks >= 2,
         walkPhase = time * 13 + i,
-        step = rider.isOut ? Math.abs(Math.sin(walkPhase)) * 0.09 : 0;
+        swing = Math.sin(walkPhase),
+        step = rider.isOut ? Math.abs(swing) * 0.09 : 0;
       mesh.position.set(rider.x, step, rider.z);
       if (rider.isOut) {
         // 승강장에 나서면 흩어지는 쪽을 본다
         const isStrolling = Math.abs(rider.z) > ROOM.z + 0.9,
           way = isStrolling ? (rider.lane * Math.PI) / 2 : Math.PI,
           off = way - body.face,
-          turn = Math.atan2(Math.sin(off), Math.cos(off));
+          turn = shortest(off);
         body.face += turn * rate;
       }
       mesh.scale.set(wide, squash, wide);
@@ -87,7 +92,7 @@ export class Riders {
       if (rider.shoved > 0.25 && !rider.isOut && (rider.kind !== "sleeper" || isAwake)) {
         const toMe = Math.atan2(-dx, -dz),
           raw = toMe - body.face,
-          turn = Math.atan2(Math.sin(raw), Math.cos(raw));
+          turn = shortest(raw);
         body.face += turn * rate;
       }
       mesh.rotation.set(lean.y, 0, -lean.x);
@@ -108,10 +113,15 @@ export class Riders {
       wide = r * 0.96,
       head = isBig ? 0.31 : 0.215,
       top = tall + head * 0.62;
+    const waist = tall * 0.5,
+      height = tall * 0.54,
+      collar = tall * 0.88,
+      chest = wide * 0.72,
+      snout = top - head * 0.1;
     const body = new Solid()
-      .ball(1, suit, { at: [0, tall * 0.5, 0], size: [wide, tall * 0.54, wide] })
+      .ball(1, suit, { at: [0, waist, 0], size: [wide, height, wide] })
       .ball(head, fur, { at: [0, top, 0], size: [1.08, 0.95, 1] })
-      .box([0.07, 0.05, 0.05], "#ffffff", { at: [0, tall * 0.88, wide * 0.72] }, 0.02)
+      .box([0.07, 0.05, 0.05], "#ffffff", { at: [0, collar, chest] }, 0.02)
       .box(
         [0.055, 0.2, 0.035],
         "#ffd23f",
@@ -119,15 +129,18 @@ export class Riders {
         0.015,
       );
     for (const side of [-1, 1]) {
+      const footX = side * wide * 0.42,
+        armX = side * wide * 0.93;
       body
-        .ball(0.07, DARK, { at: [side * wide * 0.42, 0.035, 0.04], size: [1, 0.6, 1.4] })
-        .ball(0.075, suit, { at: [side * wide * 0.93, tall * 0.5, 0.05], size: [0.8, 1.7, 0.9] });
+        .ball(0.07, DARK, { at: [footX, 0.035, 0.04], size: [1, 0.6, 1.4] })
+        .ball(0.075, suit, { at: [armX, waist, 0.05], size: [0.8, 1.7, 0.9] });
       this.ear(body, animal, fur, side, head, top);
       const eyeX = side * head * 0.42,
         eyeY = top + head * 0.08,
-        eyeZ = head * 0.93;
+        eyeZ = head * 0.93,
+        dotZ = eyeZ * 0.97;
       if (isBig) body.box([0.1, 0.022, 0.02], DARK, { at: [eyeX, eyeY, eyeZ] }, 0.009);
-      else body.ball(0.026, DARK, { at: [eyeX, eyeY, eyeZ * 0.97] });
+      else body.ball(0.026, DARK, { at: [eyeX, eyeY, dotZ] });
       body.ball(0.032, "#ff9aa8", {
         at: [side * head * 0.68, top - head * 0.2, head * 0.74],
         size: [1, 0.7, 0.5],
@@ -138,10 +151,12 @@ export class Riders {
         at: [0, top - head * 0.12, head * 0.98],
         size: [1.2, 0.85, 0.6],
       });
-    else body.ball(0.028, DARK, { at: [0, top - head * 0.1, head * 1.0] });
-    if (isBig)
+    else body.ball(0.028, DARK, { at: [0, snout, head] });
+    if (isBig) {
       // 잠방울
-      body.ball(0.085, "#cfeeff", { at: [0.1, top - head * 0.1, head * 1.2] });
+      const bubbleZ = head * 1.2;
+      body.ball(0.085, "#cfeeff", { at: [0.1, snout, bubbleZ] });
+    }
     if (kind === "pack")
       body
         .box(
@@ -168,11 +183,15 @@ export class Riders {
         size: [0.85, 3, 0.6],
         turn: [0, 0, -side * 0.14],
       });
-    else if (animal === "bear")
-      body.ball(head * 0.34, fur, { at: [x * 1.2, y, 0], size: [1, 1, 0.6] });
-    else {
-      const cone = new THREE.ConeGeometry(0.07, 0.13, 10);
-      body.add(cone, fur, { at: [x, y + 0.03, 0], turn: [0, 0, -side * 0.25] });
+    else if (animal === "bear") {
+      const round = head * 0.34,
+        out = x * 1.2;
+      body.ball(round, fur, { at: [out, y, 0], size: [1, 1, 0.6] });
+    } else {
+      const cone = new THREE.ConeGeometry(0.07, 0.13, 10),
+        tip = y + 0.03,
+        tilt = -side * 0.25;
+      body.add(cone, fur, { at: [x, tip, 0], turn: [0, 0, tilt] });
     }
   }
 }

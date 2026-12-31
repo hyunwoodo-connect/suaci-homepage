@@ -18,7 +18,7 @@ import { Riders } from "./riders";
 import type { Happening } from "./rules";
 import { Commute, ROOM } from "./rules";
 
-// 저 내려요: 만원 열차(rules)를 돌리고, 내리면 다음 열차로 갈아탄다. 일곱 번째에서 내리면 우리 동네다
+// 저 내려요: 만원 열차(rules)를 돌리고, 내리면 다음 열차로 갈아탄다. 아홉 번째에서 내리면 우리 동네다
 
 const TICK = 1 / 120;
 /** 손가락이 이만큼(px) 가면 가장 빨리 걷는다 */
@@ -114,8 +114,9 @@ export class Game extends Play<SoundKey> {
 
   protected fit(aspect: number) {
     const far = 7.1,
-      wide = Math.atan(2.25 / far / aspect) * 2 * THREE.MathUtils.RAD2DEG;
-    this.camera.fov = Math.min(56, Math.max(33, wide));
+      slope = 2.25 / far / aspect,
+      wide = Math.atan(slope) * 2 * THREE.MathUtils.RAD2DEG;
+    this.camera.fov = THREE.MathUtils.clamp(wide, 33, 56);
     const isWide = aspect > 1;
     // 눕힌 폰에서는 안내가 주인공을 덮지 않게 옆으로 비킨다
     style(this.frame.tip, {
@@ -147,7 +148,9 @@ export class Game extends Play<SoundKey> {
   protected override move(e: PointerEvent) {
     const { finger, pull } = this;
     if (finger?.id !== e.pointerId) return;
-    pull.set(e.clientX - finger.x, e.clientY - finger.y);
+    const dx = e.clientX - finger.x,
+      dy = e.clientY - finger.y;
+    pull.set(dx, dy);
     const long = pull.length();
     if (long < 6) return void pull.set(0, 0);
     // 멀리 끌면 손의 가운데가 따라온다 — 방향을 바로 바꿀 수 있다
@@ -156,7 +159,8 @@ export class Game extends Play<SoundKey> {
       finger.x += pull.x * over;
       finger.y += pull.y * over;
     }
-    pull.divideScalar(Math.max(REACH, long));
+    const span = Math.max(REACH, long);
+    pull.divideScalar(span);
     this.go();
   }
 
@@ -195,7 +199,8 @@ export class Game extends Play<SoundKey> {
   protected step(dt: number, time: number) {
     const { ride, rested } = this;
     if (rested >= 0) return this.homecoming(dt, time);
-    this.bumped = Math.max(0, this.bumped - dt);
+    const left = this.bumped - dt;
+    this.bumped = Math.max(0, left);
     if (this.off >= 0) this.getOff(dt);
     else if (this.isStarted) {
       this.spare += dt;
@@ -254,15 +259,19 @@ export class Game extends Play<SoundKey> {
       sounds.play("bump", pitch);
       buzz(5);
       const rider = ride.riders[event.rider];
-      if (event.force > 0.5)
-        this.bits.burst([(rider.x + ride.x) / 2, 0.7, (rider.z + ride.z) / 2], 3, ["#ffffff"], 1.3);
+      if (event.force > 0.5) {
+        const midX = (rider.x + ride.x) / 2,
+          midZ = (rider.z + ride.z) / 2;
+        this.bits.burst([midX, 0.7, midZ], 3, ["#ffffff"], 1.3);
+      }
     } else if (event.type === "bonk") {
       const rider = ride.riders[event.rider],
         isAwake = rider.bonks >= 2;
       sounds.play("miss", 1.4);
       this.shake(0.7);
       buzz(24);
-      this.call(isAwake ? "!" : "z z z", rider.x, 1.45, rider.z, isAwake);
+      const word = isAwake ? "!" : "z z z";
+      this.call(word, rider.x, 1.45, rider.z, isAwake);
       this.bits.burst(
         [(rider.x + ride.x) / 2, 0.8, (rider.z + ride.z) / 2],
         9,
@@ -271,7 +280,8 @@ export class Game extends Play<SoundKey> {
       );
     } else if (event.type === "dash") {
       sounds.play("whoosh", 1.5);
-      this.call("DASH!", ride.x + (ride.x > 0 ? -0.95 : 0.95), 0.9, ride.z);
+      const beside = ride.x + (ride.x > 0 ? -0.95 : 0.95);
+      this.call("DASH!", beside, 0.9, ride.z);
     } else if (event.type === "closing") {
       sounds.play("closing");
       this.over("HURRY!", true);
@@ -297,10 +307,13 @@ export class Game extends Play<SoundKey> {
     this.off = 0;
     this.from.set(this.ride.x, this.ride.z);
     this.showTrain();
-    this.sounds.play(isSmooth ? "snap" : "chime", 0.85 + train * 0.07);
+    const key = isSmooth ? "snap" : "chime",
+      pitch = 0.85 + train * 0.07;
+    this.sounds.play(key, pitch);
     buzz(16);
     const { combo } = this.ride;
-    this.over(combo > 1 ? `NICE ×${combo}` : "NICE!", true);
+    const word = combo > 1 ? `NICE ×${combo}` : "NICE!";
+    this.over(word, true);
     this.bits.burst([this.ride.x, 0.6, this.ride.z], 20, CONFETTI, 3);
   }
 
@@ -310,9 +323,11 @@ export class Game extends Play<SoundKey> {
     this.off += dt;
     const { ride } = this;
     if (this.off < COVERED) {
-      const along = Math.min(1, this.off / HOP_OFF),
+      const passed = this.off / HOP_OFF,
+        along = Math.min(1, passed),
         z = this.from.y + ride.side * along * 1.35;
-      this.hero?.update(dt, { x: this.from.x, z, vx: 0, vz: ride.side * 2.4, lift: 0 }, 0, 0);
+      const vz = ride.side * 2.4;
+      this.hero?.update(dt, { x: this.from.x, z, vx: 0, vz, lift: 0 }, 0, 0);
     }
     if (before < WIPE_AT && this.off >= WIPE_AT) this.wipe();
     if (before < COVERED && this.off >= COVERED) {
@@ -321,7 +336,11 @@ export class Game extends Play<SoundKey> {
       this.look = ride.z;
       this.sounds.play("whoosh");
     }
-    if (this.off >= COVERED) this.hero?.update(dt, { ...this.mine(), lift: 0 }, 0, 0);
+    if (this.off >= COVERED) {
+      const mine = this.mine(),
+        spot = { ...mine, lift: 0 };
+      this.hero?.update(dt, spot, 0, 0);
+    }
     if (this.off >= ABOARD) this.off = -1;
   }
 
@@ -356,7 +375,8 @@ export class Game extends Play<SoundKey> {
     buzz([20, 40, 30]);
     this.bits.burst([this.ride.x, 0.8, this.ride.z], 46, CONFETTI, 4);
     const { misses, bestCombo } = this.ride;
-    this.clear(tallyLine({ misses, combo: bestCombo }));
+    const tally = tallyLine({ misses, combo: bestCombo });
+    this.clear(tally);
   }
 
   // 문밖으로 폴짝 → 라임이 덮고 → 우리 동네 골목. 걸어 들어와 고양이와 춤춘다
@@ -365,9 +385,11 @@ export class Game extends Play<SoundKey> {
       before = rested - dt;
     if (before < WIPE_AT && rested >= WIPE_AT) this.wipe();
     if (rested < COVERED) {
-      const along = Math.min(1, rested / HOP_OFF),
+      const passed = rested / HOP_OFF,
+        along = Math.min(1, passed),
         z = from.y + ride.side * along * 1.35;
-      this.hero?.update(dt, { x: from.x, z, vx: 0, vz: ride.side * 2.4, lift: 0 }, 0, 0);
+      const vz = ride.side * 2.4;
+      this.hero?.update(dt, { x: from.x, z, vx: 0, vz, lift: 0 }, 0, 0);
       this.riders.update(ride.riders, { x: 9, z: 9 }, 0, dt, time);
       car?.update(ride, ride, time, false);
       this.watch(dt, ride.z);
@@ -379,16 +401,22 @@ export class Game extends Play<SoundKey> {
       this.scene.background = this.dusk;
     }
     const since = rested - COVERED,
-      walked = Math.min(1, since / 0.85),
+      paced = since / 0.85,
+      walked = Math.min(1, paced),
       x = THREE.MathUtils.lerp(-1.4, -0.22, walked),
       still = since - 0.85;
     if (walked < 1) this.hero?.update(dt, { x, z: HOME_Z, vx: 1.6, vz: 0.3, lift: 0 }, 0, 0);
     else this.hero?.rest(dt, x, HOME_Z, still);
     if (car) this.greet(car.cat, since, time);
-    const near = Math.min(1, Math.max(0, still / 1.2));
-    this.camera.position.set(0, 1.5 - near * 0.35, HOME_Z + 4.2 - near * 1.15);
-    this.camera.lookAt(0, this.camera.aspect > 1 ? 0.6 : 0.72, HOME_Z);
-    this.sun.position.set(-3, 5, HOME_Z + 5);
+    const settled = still / 1.2,
+      near = THREE.MathUtils.clamp(settled, 0, 1);
+    const high = 1.5 - near * 0.35,
+      back = HOME_Z + 4.2 - near * 1.15;
+    this.camera.position.set(0, high, back);
+    const gaze = this.camera.aspect > 1 ? 0.6 : 0.72;
+    this.camera.lookAt(0, gaze, HOME_Z);
+    const sunZ = HOME_Z + 5;
+    this.sun.position.set(-3, 5, sunZ);
     this.sun.target.position.set(0, 0.5, HOME_Z);
   }
 
@@ -396,11 +424,16 @@ export class Game extends Play<SoundKey> {
   private greet(cat: THREE.Object3D, since: number, time: number) {
     const ran = THREE.MathUtils.smoothstep(since, 0.35, 1.15),
       runPhase = since * 22,
-      hop = ran < 1 ? Math.abs(Math.sin(runPhase)) * 0.07 : 0,
+      bounce = Math.sin(runPhase),
+      hop = ran < 1 ? Math.abs(bounce) * 0.07 : 0,
       rubPhase = time * 7,
       rub = ran === 1 && !REDUCED_MOTION ? Math.sin(rubPhase) : 0;
-    cat.position.set(1.5 - ran * 1.24 + rub * 0.02, hop, HOME_Z + 0.42 - ran * 0.1);
-    cat.rotation.set(0, -1.35 + ran * 0.25 + rub * 0.1, rub * 0.06, "YXZ");
+    const catX = 1.5 - ran * 1.24 + rub * 0.02,
+      catZ = HOME_Z + 0.42 - ran * 0.1;
+    cat.position.set(catX, hop, catZ);
+    const catTurn = -1.35 + ran * 0.25 + rub * 0.1,
+      catTilt = rub * 0.06;
+    cat.rotation.set(0, catTurn, catTilt, "YXZ");
   }
 
   // 카메라는 뒤 위에서 따라간다
@@ -412,18 +445,24 @@ export class Game extends Play<SoundKey> {
       isBack = this.ride.side === 1 && this.rested < 0,
       end = reach + (isBack ? 1.9 : 0),
       lead = isBack ? 1.5 : ahead,
-      wanted = Math.min(end, Math.max(-reach, z + lead)),
+      aim = z + lead,
+      wanted = THREE.MathUtils.clamp(aim, -reach, end),
       fade = -6 * dt,
       rate = 1 - Math.exp(fade);
     this.look += (wanted - this.look) * rate;
     // 벽에 붙어도 몸이 잘리지 않게 옆으로도 따라간다
     const { x } = this.mine(),
-      over = Math.max(0, Math.abs(x) - 0.45),
+      off = Math.abs(x) - 0.45,
+      over = Math.max(0, off),
       pan = isWide ? 0 : Math.sign(x) * over * 1.1;
     this.pan += (pan - this.pan) * rate;
-    this.camera.position.set(this.pan, isWide ? 8.6 : 5.7, this.look + (isWide ? 7 : 4.8));
-    this.camera.lookAt(this.pan, 0.2, this.look - (isWide ? 0.6 : 0.45));
-    this.sun.position.set(3.2, 8, this.look + 3.5);
+    const high = isWide ? 8.6 : 5.7,
+      back = this.look + (isWide ? 7 : 4.8);
+    this.camera.position.set(this.pan, high, back);
+    const gaze = this.look - (isWide ? 0.6 : 0.45);
+    this.camera.lookAt(this.pan, 0.2, gaze);
+    const sunZ = this.look + 3.5;
+    this.sun.position.set(3.2, 8, sunZ);
     this.sun.target.position.set(0, 0, this.look);
   }
 
@@ -441,7 +480,8 @@ export class Game extends Play<SoundKey> {
     this.demo?.cancel();
     this.streak?.cancel();
     const { doorX, x } = this.ride,
-      aside = Math.max(-70, Math.min(70, (doorX - x) * 34)),
+      toDoor = (doorX - x) * 34,
+      aside = THREE.MathUtils.clamp(toDoor, -70, 70),
       long = 130,
       far = `translate(${aside}px, ${20 - long}px)`,
       tilt = `rotate(${Math.atan2(aside, long)}rad)`;
