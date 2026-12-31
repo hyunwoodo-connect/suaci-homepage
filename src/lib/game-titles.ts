@@ -25,6 +25,9 @@ const GAME_TITLES: Readonly<Record<string, Readonly<Record<Exclude<Locale, "ko">
   "no-lift": { en: "Elevator's Out", ja: "エレベーター故障中" },
   laundry: { en: "Laundry's Done!", ja: "洗濯おわり" },
   ramyeon: { en: "Water's Boiling", ja: "ラーメン作るよ" },
+  "next-stop": { en: "Getting Off!", ja: "降ります！" },
+  karaoke: { en: "Friday Karaoke", ja: "金曜カラオケ" },
+  hoop: { en: "Starting Today", ja: "今日から運動" },
   "sock-pairs": { en: "Where's My Sock?", ja: "片方のくつ下どこ？" },
 };
 

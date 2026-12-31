@@ -263,6 +263,39 @@ const MOCK_EVENTS: MockEvent[] = [
     },
   },
   {
+    eventId: "nextstop01",
+    slug: "next-stop",
+    activityId: "next-stop",
+    card: {
+      title: "저 내려요",
+      summary: "만원 열차 일곱 대, 문이 닫히기 전에 비집고 내려요.",
+      order: 27,
+    },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "끌어서 비집고 나가요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
+    eventId: "karaoke01",
+    slug: "karaoke",
+    activityId: "karaoke",
+    card: {
+      title: "금요일 노래방",
+      summary: "박자에 맞춰 밀고 춤춰요. 하트 150개면 끝.",
+      order: 28,
+    },
+    copy: { upcoming: "곧 문을 열어요.", live: "고리에 오면 밀어요.", ended: "이벤트가 끝났어요." },
+  },
+  {
+    eventId: "hoop01",
+    slug: "hoop",
+    activityId: "hoop",
+    card: { title: "오늘부터 운동", summary: "훌라후프 백 바퀴만 돌리고 누워요.", order: 29 },
+    copy: { upcoming: "곧 문을 열어요.", live: "빙글빙글 돌려요.", ended: "이벤트가 끝났어요." },
+  },
+  {
     eventId: "laundry01",
     slug: "laundry",
     activityId: "laundry",
