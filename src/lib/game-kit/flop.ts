@@ -8,12 +8,12 @@ import { poseBone } from "@/lib/avatar/rig-pose";
 
 import { REDUCED_MOTION } from "./theme";
 
-// 끝 장면의 벌렁 눕기: 폴짝 뛰어 옆으로 돌고 뒤로 넘어가 통 튄다. 옆에서 보므로 치마 밑이 보이지 않는다
+// 끝 장면의 벌렁 눕기: 폴짝 뛰며 옆으로 돌고, 닿자마자 무릎을 접으며 뒤로 넘어가 통 튄다. 옆에서 보므로 치마 밑이 보이지 않는다
 
 const HOP = 0.55,
-  TURN = 0.35,
-  FALL = 0.5,
-  HIGH = 0.5;
+  TURN = 0.04,
+  FALL = 0.55,
+  HIGH = 0.4;
 /** 다 누웠다(초) */
 export const FLOPPED = HOP + TURN + FALL;
 /** 뒤로 넘어가는 각(rad): 머리가 베개에 얹히게 다 눕지는 않는다 */
@@ -34,7 +34,7 @@ export function flop(
     along = clamp(t / HOP, 0, 1),
     arc = along * Math.PI,
     lift = Math.sin(arc) * HIGH * size,
-    turned = THREE.MathUtils.smoothstep(t, HOP * 0.5, HOP + TURN),
+    turned = THREE.MathUtils.smoothstep(t, 0.06, HOP),
     fell = clamp((t - HOP - TURN) / FALL, 0, 1),
     after = clamp((t - FLOPPED) / 0.45, 0, 1),
     swing = after * Math.PI,
@@ -60,12 +60,17 @@ export function flop(
   poseBone(rig, "Spine01", breath, 0, 0);
   poseBone(rig, "neck", 0, 0);
   poseBone(rig, "Head", -fell * 0.05, loll);
-  const apart = 0.06 + fell * 0.1,
-    leftKick = fell * 0.09 + Math.max(0, kick),
-    rightKick = fell * 0.09 + Math.max(0, -kick);
+  // 넘어가는 동안 엉덩이부터 닿게 다리와 허리를 접는다
+  const foldPhase = fell * Math.PI,
+    fold = Math.sin(foldPhase),
+    apart = 0.06 + fell * 0.1,
+    leftKick = fell * 0.09 + fold * 0.75 + Math.max(0, kick),
+    rightKick = fell * 0.09 + fold * 0.6 + Math.max(0, -kick);
   poseBone(rig, "LeftUpLeg", leftKick, apart);
   poseBone(rig, "RightUpLeg", rightKick, -apart);
-  for (const name of ["LeftLeg", "RightLeg", "LeftFoot", "RightFoot"]) poseBone(rig, name, 0, 0);
+  const knee = -fold * 0.8;
+  for (const name of ["LeftLeg", "RightLeg"]) poseBone(rig, name, knee, 0);
+  for (const name of ["LeftFoot", "RightFoot"]) poseBone(rig, name, 0, 0);
   root.updateMatrixWorld(true);
   const way = new THREE.Vector3();
   for (const side of SIDES) {
