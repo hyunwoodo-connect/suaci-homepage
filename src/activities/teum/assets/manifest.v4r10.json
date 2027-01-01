@@ -1,5 +1,5 @@
 {
-  "version": "v4r9",
+  "version": "v4r10",
   "assets": {
     "snd_bgm": {
       "file": "audio/bgm/bgm.mp3",
@@ -2074,6 +2074,51 @@
       "file": "avatar/thumbs/doll-b.webp",
       "category": "avatar/thumbs",
       "bytes": 7068
+    },
+    "hair_wolf": {
+      "file": "avatar/hair/hair-wolf.glb",
+      "category": "avatar/hair",
+      "bytes": 79728,
+      "tris": 6206,
+      "box": [
+        -0.427489995956421, -0.4753420054912567, -0.4548340141773225, 0.43237298727035534,
+        0.4753420054912567, 0.4460450112819673
+      ]
+    },
+    "hair_lime": {
+      "file": "avatar/hair/hair-lime.glb",
+      "category": "avatar/hair",
+      "bytes": 84952,
+      "tris": 6312,
+      "box": [
+        -0.4772950112819673, -0.4704590141773224, -0.4221189916133882, 0.47924798727035534,
+        0.4631350040435791, 0.4235840141773225
+      ]
+    },
+    "hair_flame": {
+      "file": "avatar/hair/hair-flame.glb",
+      "category": "avatar/hair",
+      "bytes": 78980,
+      "tris": 6248,
+      "box": [
+        -0.4318850040435792, -0.47631800174713135, -0.42553699016571056, 0.43627899885177623,
+        0.4753420054912567, 0.42944300174713146
+      ]
+    },
+    "thumb_hair_wolf": {
+      "file": "avatar/thumbs/hair-wolf.webp",
+      "category": "avatar/thumbs",
+      "bytes": 8358
+    },
+    "thumb_hair_lime": {
+      "file": "avatar/thumbs/hair-lime.webp",
+      "category": "avatar/thumbs",
+      "bytes": 8800
+    },
+    "thumb_hair_flame": {
+      "file": "avatar/thumbs/hair-flame.webp",
+      "category": "avatar/thumbs",
+      "bytes": 8780
     }
   }
 }

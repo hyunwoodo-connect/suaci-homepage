@@ -13,6 +13,7 @@ const TABLE: Readonly<Record<string, Rarity>> = {
   // ---- 전설: 멀리서도 티가 난다(걸치면 몸 둘레에 별가루가 돈다) ----
   angel_wings: "legend",
   hair_holo: "legend",
+  hair_flame: "legend",
   star_whale: "legend",
   gumiho: "legend",
   winged_crown: "legend",
@@ -22,6 +23,7 @@ const TABLE: Readonly<Record<string, Rarity>> = {
   // ---- 에픽: 실루엣이 바뀐다 ----
   butterfly: "epic",
   hair_twin: "epic",
+  hair_lime: "epic",
   baby_dragon: "epic",
   unicorn: "epic",
   ray_board: "epic",
@@ -53,6 +55,7 @@ const TABLE: Readonly<Record<string, Rarity>> = {
   cupcake_hat: "rare",
   duck_ring: "rare",
   hair_buns: "rare",
+  hair_wolf: "rare",
   ribbon: "rare",
   bunny_mask: "rare",
   nose_glasses: "rare",

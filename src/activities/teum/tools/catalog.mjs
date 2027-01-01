@@ -27,7 +27,12 @@ export const CATALOG = {
   ...group("avatar/hand", 6000, 512, "bouquet bag lantern"),
   ...group("avatar/board", 5500, 512, "board"),
   // 등급이 있는 꾸미기 부품(v4r4 부터): 머리·모자·얼굴·손·날개·보드·펫
-  ...group("avatar/hair", 7000, 512, "hair_buns hair_twin hair_holo hair_crop hair_perm hair_pony"),
+  ...group(
+    "avatar/hair",
+    7000,
+    512,
+    "hair_buns hair_twin hair_holo hair_crop hair_perm hair_pony hair_wolf hair_lime hair_flame",
+  ),
   ...group("avatar/hat", 4500, 512, "ribbon crown winged_crown"),
   ...group("avatar/face", 4500, 512, "nose_glasses bunny_mask face_pack"),
   ...group("avatar/back", 6000, 512, "butterfly angel_wings"),
@@ -57,7 +62,7 @@ export const CATALOG = {
   ),
   ...images(
     "avatar/thumbs",
-    "thumb_doll_a thumb_doll_b thumb_suit_aloha thumb_suit_robe thumb_suit_camper thumb_suit_scoop thumb_suit_pajama thumb_suit_astro thumb_suit_cloud thumb_hair_crop thumb_hair_perm thumb_hair_pony thumb_towel_turban thumb_beanie thumb_helmet_astro thumb_face_pack thumb_camp_pack thumb_jetpack thumb_lantern thumb_pet_duck thumb_hair_bob thumb_scarf thumb_glass_heart thumb_sunglass thumb_earring thumb_bouquet thumb_bag thumb_board thumb_hair_buns thumb_hair_twin thumb_hair_holo thumb_ribbon thumb_crown thumb_winged_crown thumb_nose_glasses thumb_bunny_mask thumb_butterfly thumb_angel_wings thumb_ray_board thumb_unicorn thumb_moon_jelly thumb_star_whale thumb_gumiho thumb_baby_dragon thumb_nightcap thumb_sun_hat thumb_cupcake_hat thumb_moon_cape thumb_moon_ring thumb_tutu thumb_duck_ring thumb_cloud_ring thumb_pet_turtle thumb_pet_sheep",
+    "thumb_doll_a thumb_doll_b thumb_suit_aloha thumb_suit_robe thumb_suit_camper thumb_suit_scoop thumb_suit_pajama thumb_suit_astro thumb_suit_cloud thumb_hair_crop thumb_hair_perm thumb_hair_wolf thumb_hair_lime thumb_hair_flame thumb_hair_pony thumb_towel_turban thumb_beanie thumb_helmet_astro thumb_face_pack thumb_camp_pack thumb_jetpack thumb_lantern thumb_pet_duck thumb_hair_bob thumb_scarf thumb_glass_heart thumb_sunglass thumb_earring thumb_bouquet thumb_bag thumb_board thumb_hair_buns thumb_hair_twin thumb_hair_holo thumb_ribbon thumb_crown thumb_winged_crown thumb_nose_glasses thumb_bunny_mask thumb_butterfly thumb_angel_wings thumb_ray_board thumb_unicorn thumb_moon_jelly thumb_star_whale thumb_gumiho thumb_baby_dragon thumb_nightcap thumb_sun_hat thumb_cupcake_hat thumb_moon_cape thumb_moon_ring thumb_tutu thumb_duck_ring thumb_cloud_ring thumb_pet_turtle thumb_pet_sheep",
   ),
   ...group("avatar/companion", 3500, 512, "cat_lime"),
   ...group(

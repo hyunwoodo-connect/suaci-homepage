@@ -90,6 +90,9 @@ export const PARTS: Readonly<Record<string, PartFit>> = {
   baby_dragon: { slot: "pet", size: 0.4 },
   hair_crop: { slot: "hair", body: "b", w: 1.18, top: 0.25 },
   hair_perm: { slot: "hair", body: "b", w: 1.26, top: 0.17, f: -0.09 },
+  hair_wolf: { slot: "hair", body: "b", w: 1.22, top: 0.2 },
+  hair_lime: { slot: "hair", body: "b", w: 1.2, top: 0.55 },
+  hair_flame: { slot: "hair", body: "b", w: 1.2, top: 0.54 },
   hair_pony: { slot: "hair", body: "a", w: 1.24, top: 0.42, f: -0.42 },
   // ---- 전신 의상(섬마다 하나) ----
   suit_aloha: { slot: "suit" },

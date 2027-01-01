@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Closet } from "./closet";
 import { closetLabels } from "./closet-labels";
-import { DEFAULT_LOOK } from "./outfit";
+import { DEFAULT_LOOK, optionsFor } from "./outfit";
 
 const IDLE = { trying: null, canUndo: false, home: "", hasNewsOnOther: false };
 
@@ -142,7 +142,7 @@ describe("Closet", () => {
     const cells = [...parent.querySelectorAll<HTMLElement>("[data-value]")].map(
       (node) => node.dataset.value,
     );
-    expect(cells).toEqual(["view:sets", "view:slot", "hair_crop", "hair_perm"]);
+    expect(cells).toEqual(["view:sets", "view:slot", ...optionsFor("hair", "b")]);
   });
 
   it("한 벌 판 → 다른 몸의 조각은 빼고 센다", () => {

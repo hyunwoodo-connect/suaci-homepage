@@ -2297,10 +2297,15 @@ export type StockLedgerType = 'receive' | 'adjust' | 'sale' | 'restore' | 'excha
 /** 지금 차림 — 칸 이름(윗옷·치마·손…)마다 고른 것의 id. 칸의 뜻은 홈페이지가 안다. */
 export type WardrobeLook = Record<string, string>
 
+/** 아바타의 몸. 머리처럼 한 몸만 입는 옷이 있다. */
+export type BodyId = 'a' | 'b'
+
 /** 잠긴 옷 하나 — 어디서 받는지와 포인트 값(값이 없으면 살 수 없다). */
 export interface LockedItem {
   item: string
   /** 받는 곳 이름(놀거리 이름) — 옷장의 잠긴 칸에 "'틈'에서 받아요"로 보인다. */
   source: string
   price?: number
+  /** 이 몸만 입는 옷. 없으면 두 몸이 다 입는다. */
+  body?: BodyId
 }

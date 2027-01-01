@@ -14,6 +14,9 @@ describe("optionsFor", () => {
       "hair_holo",
       "hair_crop",
       "hair_perm",
+      "hair_wolf",
+      "hair_lime",
+      "hair_flame",
       "hair_pony",
     ]);
   });
@@ -21,7 +24,7 @@ describe("optionsFor", () => {
   it("몸을 주면 → 그 몸의 머리와 허리 장식만, 나머지 탭은 두 몸이 같다", () => {
     const [a, b] = BODIES.map((body) => optionsFor("hair", body));
     expect(a).toEqual(["hair_bob", "scarf", "hair_buns", "hair_twin", "hair_holo", "hair_pony"]);
-    expect(b).toEqual(["hair_crop", "hair_perm"]);
+    expect(b).toEqual(["hair_crop", "hair_perm", "hair_wolf", "hair_lime", "hair_flame"]);
     const [skirted, plain] = BODIES.map((body) => optionsFor("waist", body).includes("tutu"));
     expect([skirted, plain]).toEqual([true, false]);
     const shared = LOOK_TABS.filter((tab) => tab !== "hair" && tab !== "waist");
