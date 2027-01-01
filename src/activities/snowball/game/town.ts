@@ -1,14 +1,18 @@
-import { clamp } from "@/lib/game-kit/maths";
 import type { Rng } from "@/lib/game-kit/random";
 
-import { SNOWMEN } from "../goal";
 import { distance } from "./math";
 
-// 동네의 배치: 판마다 눈사람 자리·찻길·나무와 차·주울 것·녹는 자리를 새로 놓는다.
-// 물건 사이는 늘 가장 큰 눈덩이가 지날 만큼 벌어져 있다
+// 마당의 배치: 판마다 눈사람 자리 셋, 염화칼슘을 뿌린 길, 볕 든 땅, 눈사람에게 줄 것을 새로 놓는다.
+// 첫 자리는 길 위쪽의 눈 많은 마당에, 나머지 둘은 길 건너 볕이 군데군데 든 마당에 있다
 
-/** 동네의 끝(가운데에서, m) */
+/** 마당의 끝(가운데에서, m) */
 export const EDGE = { x: 9, z: 11 } as const;
+/** 눈사람 자리 둘레의 밟아 다진 땅(m) — 여기서는 눈이 더 붙지 않는다 */
+export const APRON = 2;
+/** 처음 놓인 눈덩이의 반지름(m) */
+export const FIRST = 0.5;
+/** 눈 위를 1m 굴리면 느는 반지름(m) */
+export const GROWTH = 0.028;
 
 /** 땅 위의 자리 */
 export interface Spot {
@@ -16,127 +20,97 @@ export interface Spot {
   z: number;
 }
 
-/** 부딪히는 것의 생김새 */
-export type BlockKind = "tree" | "lamp" | "post" | "bench" | "car";
-
-/** 부딪히는 것: 네모(half)를 r 만큼 둥글린 모양 */
-export interface Block extends Spot {
-  kind: BlockKind;
-  halfX: number;
-  halfZ: number;
+/** 볕이 들어 눈이 녹은 땅 */
+export interface Patch extends Spot {
   r: number;
-  /** 차 지붕의 눈이 아직 있다 */
-  hasSnow: boolean;
 }
 
-/** 녹는 자리 — 해가 드는 데, 김이 나는 맨홀 */
-export interface Sunny extends Spot {
-  r: number;
-  kind: "sun" | "steam";
-}
+/** 눈사람에게 줄 것 */
+const WEARS = ["carrot", "hat", "scarf"] as const;
+/** 줄 것의 이름 */
+export type WearKind = (typeof WEARS)[number];
 
-/** 눈덩이에 붙는 것의 크기: 작은 것 · 중간 · 큰 것 */
-export type ThingSize = 0 | 1 | 2;
-/** 붙는 것 */
-export const THINGS = [
-  ["mitten", "hat", "bag"],
-  ["shovel", "bucket"],
-  ["bike", "sled"],
-] as const;
-/** 붙는 것의 이름 */
-export type ThingKind = (typeof THINGS)[number][number];
-
-/** 길에 놓인 것 */
-export interface Thing extends Spot {
+/** 눈밭에 놓인 줄 것 */
+export interface Wear extends Spot {
   id: number;
-  kind: ThingKind;
-  size: ThingSize;
+  kind: WearKind;
   turn: number;
   isTaken: boolean;
 }
 
-/** 눈사람 하나가 바라는 크기 */
+/** 눈사람의 한 덩이가 바라는 크기 */
 export interface Wish {
   part: "body" | "head";
   /** 바라는 반지름(m) */
   r: number;
 }
 
-/** 눈사람 자리 */
+/** 눈사람 자리: 몸통, 머리의 차례로 바란다 */
 export interface Site extends Spot {
-  /** 처음부터 놓인 몸통의 반지름. 없으면 0 */
-  ready: number;
   wishes: readonly Wish[];
 }
 
-/** 동네 하나 */
+/** 마당 하나 */
 export interface Town {
   /** 출발하는 자리 */
   start: Spot;
   sites: readonly Site[];
+  /** 염화칼슘을 뿌린 길: 가로로 마당을 가른다 */
   road: { z: number; half: number };
-  blocks: readonly Block[];
-  sunny: readonly Sunny[];
-  things: readonly Thing[];
+  patches: readonly Patch[];
+  wears: readonly Wear[];
 }
 
-/** 눈사람 자리 둘레에 비워 두는 거리 · 물건 사이를 벌리는 거리(m) */
-const CLEAR = 3.3,
-  GAP = 2.7;
-const NW: Spot = { x: -5.4, z: -7.2 },
-  NE: Spot = { x: 5.4, z: -7.2 },
-  SW: Spot = { x: -5.4, z: 4.6 },
-  SE: Spot = { x: 5.4, z: 4.6 },
-  TOP: Spot = { x: 0, z: -6.8 };
-/** 눈사람 자리 셋의 차례 — 첫 자리는 늘 뒤쪽이라 출발하면 화면 위에 보이고, 자리 사이는 어느 판이나 비슷하게 멀다 */
+const NW: Spot = { x: -5.2, z: -8.1 },
+  NE: Spot = { x: 5.2, z: -8.1 },
+  TOP: Spot = { x: 0, z: -8.1 },
+  SW: Spot = { x: -5.3, z: 6 },
+  SE: Spot = { x: 5.3, z: 6 };
+/** 자리 셋의 차례 — 첫 자리는 늘 뒤쪽이라 출발하면 화면 위에 보인다 */
 const TRIOS: readonly (readonly Spot[])[] = [
   [NW, SW, SE],
   [NE, SE, SW],
   [TOP, SW, SE],
   [TOP, SE, SW],
 ];
-const SHAPE: Record<BlockKind, { halfX: number; halfZ: number; r: number }> = {
-  tree: { halfX: 0, halfZ: 0, r: 0.78 },
-  lamp: { halfX: 0, halfZ: 0, r: 0.36 },
-  post: { halfX: 0.1, halfZ: 0.05, r: 0.36 },
-  bench: { halfX: 0.55, halfZ: 0.1, r: 0.36 },
-  car: { halfX: 0.75, halfZ: 0.25, r: 0.52 },
-};
-/** 놓는 차례: 뒤로 갈수록 자리가 없으면 빠져도 되는 것 */
-const BLOCKS: readonly BlockKind[] = [
-  "car",
-  "tree",
-  "tree",
-  "car",
-  "lamp",
-  "bench",
-  "tree",
-  "post",
-  "tree",
-  "lamp",
-];
-const COUNTS = [9, 5, 4] as const;
+/** 바라는 크기(몸통·머리): 뒤의 눈사람일수록 크다 */
+const SIZES = [
+  [0.62, 0.45],
+  [0.78, 0.54],
+  [0.92, 0.62],
+] as const;
+/** 자리 곁의 것 말고, 길 건너 마당에 볕이 더 든 데의 수 */
+const PATCHES = 4;
 
-/** 동네를 새로 놓는다 */
+/** 마당을 새로 놓는다 */
 export function layTown(rng: Rng): Town {
-  const road = { z: between(rng, -1.6, 0.6), half: 1.35 },
+  const road = { z: between(rng, 0.5, 0.9), half: 1.35 },
     sites = laySites(rng),
     start = startBy(sites[0]),
-    blocks = layBlocks(rng, sites, start, road),
-    sunny = laySunny(rng, sites, start, blocks, road),
-    things = layThings(rng, sites, start, blocks, sunny, road);
-  return { start, sites, road, blocks, sunny, things };
+    patches = layPatches(rng, sites, start, road),
+    wears = layWears(rng, { start, sites, road, patches });
+  return { start, sites, road, patches, wears };
 }
 
-/** 그 자리에서 물건 겉까지의 거리(안이면 음수) */
-export function blockGap(block: Block, x: number, z: number): number {
-  const acrossX = x - block.x,
-    acrossZ = z - block.z,
-    dx = Math.abs(acrossX) - block.halfX,
-    dz = Math.abs(acrossZ) - block.halfZ,
-    outX = Math.max(0, dx),
-    outZ = Math.max(0, dz);
-  return Math.hypot(outX, outZ) - block.r;
+/** 그 자리는 눈이 녹는 데인가: 길 위거나 볕 든 땅 */
+export function isMelting(town: Town, x: number, z: number): boolean {
+  const across = z - town.road.z;
+  if (Math.abs(across) < town.road.half) return true;
+  return town.patches.some((patch) => distance(patch, { x, z }) < patch.r);
+}
+
+/** 눈을 녹이러 갈 가장 가까운 데: 길이거나 볕 든 땅 */
+export function nearestThaw(town: Town, from: Spot): Spot {
+  const across = from.z - town.road.z;
+  let best: Spot = { x: from.x, z: town.road.z },
+    least = Math.abs(across);
+  for (const patch of town.patches) {
+    const far = distance(patch, from);
+    if (far >= least) continue;
+    least = far;
+    best = patch;
+  }
+  return best;
 }
 
 /* ─── 내부 ─────────────────────────── */
@@ -145,146 +119,109 @@ function between(rng: Rng, from: number, to: number): number {
   return from + (to - from) * rng();
 }
 
-// 첫 눈사람 자리가 첫 화면 위쪽에 보이는 데에 선다
+// 첫 자리로 곧장 굴리면 크기가 딱 맞게 크는 거리에 선다
 function startBy(first: Site): Spot {
-  return { x: first.x * 0.82, z: first.z + 4.4 };
+  const [body] = first.wishes,
+    run = (body.r - FIRST) / GROWTH + APRON - 0.6;
+  return { x: first.x * 0.9, z: first.z + run };
 }
 
-// 자리 셋과 저마다 바라는 크기: 뒤의 눈사람일수록 크다
 function laySites(rng: Rng): Site[] {
   const roll = rng() * TRIOS.length,
-    trio = TRIOS[Math.floor(roll)],
-    picked = trio.map((one) => ({
-      x: one.x + between(rng, -0.7, 0.7),
-      z: one.z + between(rng, -0.6, 0.6),
-    }));
-  const firstHead = between(rng, 0.55, 0.59),
-    middleBody = between(rng, 0.8, 0.88),
-    middleHead = between(rng, 0.6, 0.68),
-    lastBody = between(rng, 0.86, 0.94),
-    lastHead = between(rng, 0.62, 0.69);
-  const plans: { ready: number; wishes: Wish[] }[] = [
-    { ready: 0.86, wishes: [{ part: "head", r: firstHead }] },
-    {
-      ready: 0,
+    trio = TRIOS[Math.floor(roll)];
+  return trio.map((one, i) => {
+    const [body, head] = SIZES[i],
+      // 첫 자리는 곧장 굴려 맞는 거리라 크기를 흔들지 않는다
+      sway = i === 0 ? 0 : between(rng, -0.03, 0.03);
+    return {
+      x: one.x + between(rng, -0.6, 0.6),
+      z: one.z + between(rng, -0.4, 0.4),
       wishes: [
-        { part: "body", r: middleBody },
-        { part: "head", r: middleHead },
+        { part: "body", r: body + sway },
+        { part: "head", r: head + sway * 0.6 },
       ],
-    },
-    {
-      ready: 0,
-      wishes: [
-        { part: "body", r: lastBody },
-        { part: "head", r: lastHead },
-      ],
-    },
-  ];
-  return plans.map((plan, i) => ({ ...picked[i], ...plan }));
+    };
+  });
 }
 
-// 자리에서 다음 자리로 가는 곧은 길에서 떨어진 거리 — 길목이 막힌 판만 오래 걸리지 않게 비워 둔다
-function gapToWay(sites: readonly Site[], spot: Spot): number {
-  let nearest = Infinity;
-  for (let i = 1; i < sites.length; i += 1) {
-    const from = sites[i - 1],
-      to = sites[i],
-      dx = to.x - from.x,
-      dz = to.z - from.z,
-      along = ((spot.x - from.x) * dx + (spot.z - from.z) * dz) / (dx * dx + dz * dz),
-      share = clamp(along, 0, 1),
-      foot = { x: from.x + dx * share, z: from.z + dz * share },
-      gap = distance(spot, foot);
-    nearest = Math.min(nearest, gap);
-  }
-  return nearest;
-}
-
-function layBlocks(rng: Rng, sites: readonly Site[], start: Spot, road: Town["road"]): Block[] {
-  const blocks: Block[] = [];
-  for (const kind of BLOCKS) {
-    const shape = SHAPE[kind],
-      long = shape.halfX + shape.r;
-    for (let tries = 0; tries < 60; tries += 1) {
-      const wide = EDGE.x - long - 2.4,
-        deep = EDGE.z - shape.r - 2.4,
-        x = between(rng, -wide, wide),
-        z = between(rng, -deep, deep);
-      const across = z - road.z,
-        isOnRoad = Math.abs(across) < road.half + shape.halfZ + shape.r + 0.3,
-        isNearSite = sites.some((site) => distance(site, { x, z }) < CLEAR + long),
-        isAtStart = distance(start, { x, z }) < 2.4 + long,
-        // 끝 장면에 누울 자리 앞은 비워 둔다
-        last = sites[SNOWMEN - 1],
-        aside = x - last.x,
-        isInFront = Math.abs(aside) < 2.6 + long && z > last.z && z < last.z + 6,
-        isInWay = gapToWay(sites, { x, z }) < long + 0.9,
-        isTight = blocks.some((one) => distance(one, { x, z }) < one.halfX + one.r + long + GAP);
-      if (isOnRoad || isNearSite || isAtStart || isInFront || isInWay || isTight) continue;
-      blocks.push({ kind, x, z, ...shape, hasSnow: kind === "car" });
+// 자리마다 곁에 볕 든 땅이 하나 있고(너무 큰 눈덩이를 줄이는 데), 길 건너 마당에는 군데군데 더 있다
+function layPatches(rng: Rng, sites: readonly Site[], start: Spot, road: Town["road"]): Patch[] {
+  const out: Patch[] = [],
+    [first] = sites;
+  const isFree = (x: number, z: number, r: number, gap: number) => {
+    const across = z - road.z,
+      isOut = Math.abs(x) > EDGE.x - r - 0.4 || Math.abs(z) > EDGE.z - r - 0.4,
+      isOnRoad = Math.abs(across) < road.half + r + 0.5,
+      isNearSite = sites.some((site) => distance(site, { x, z }) < APRON + r + gap - 0.05),
+      // 첫 자리로 곧장 가는 길은 막지 않는다
+      isInWay = [0, 0.25, 0.5, 0.75].some((share) => {
+        const onX = start.x + (first.x - start.x) * share,
+          onZ = start.z + (first.z - start.z) * share;
+        return distance({ x: onX, z: onZ }, { x, z }) < r + 1.5;
+      }),
+      isTight = out.some((one) => distance(one, { x, z }) < one.r + r + 1.3);
+    return !(isOut || isOnRoad || isNearSite || isInWay || isTight);
+  };
+  for (const site of sites)
+    for (let tries = 0; tries < 80; tries += 1) {
+      const r = 1.1,
+        angle = between(rng, 0, 6.28),
+        far = APRON + r + 0.4,
+        x = site.x + Math.cos(angle) * far,
+        z = site.z + Math.sin(angle) * far;
+      if (!isFree(x, z, r, 0.4)) continue;
+      out.push({ x, z, r });
       break;
     }
-  }
-  return blocks;
-}
-
-function laySunny(
-  rng: Rng,
-  sites: readonly Site[],
-  start: Spot,
-  blocks: readonly Block[],
-  road: Town["road"],
-): Sunny[] {
-  const out: Sunny[] = [];
-  const kinds = ["sun", "sun", "sun", "steam", "steam"] as const;
-  for (const kind of kinds) {
-    const r = kind === "sun" ? between(rng, 1.15, 1.6) : 0.62;
+  for (let i = 0; i < PATCHES; i += 1) {
+    const r = between(rng, 0.95, 1.45);
     for (let tries = 0; tries < 60; tries += 1) {
-      const x = between(rng, -7.2, 7.2),
-        z = kind === "steam" ? road.z : between(rng, -9.2, 9.2);
-      const across = z - road.z,
-        isOnRoad = kind === "sun" && Math.abs(across) < road.half + r,
-        isNearSite = sites.some((site) => distance(site, { x, z }) < 2.6 + r),
-        isAtStart = distance(start, { x, z }) < 1.6 + r,
-        isInWay = kind === "sun" && gapToWay(sites, { x, z }) < r + 0.6,
-        isUnder = blocks.some((one) => blockGap(one, x, z) < r * 0.7),
-        isTight = out.some((one) => distance(one, { x, z }) < one.r + r + 1.5);
-      if (isOnRoad || isNearSite || isAtStart || isInWay || isUnder || isTight) continue;
-      out.push({ x, z, r, kind });
+      const x = between(rng, -7.4, 7.4),
+        z = between(rng, road.z, 9.6);
+      if (!isFree(x, z, r, 0.5)) continue;
+      out.push({ x, z, r });
       break;
     }
   }
   return out;
 }
 
-function layThings(
-  rng: Rng,
-  sites: readonly Site[],
-  start: Spot,
-  blocks: readonly Block[],
-  sunny: readonly Sunny[],
-  road: Town["road"],
-): Thing[] {
-  const out: Thing[] = [];
-  const sizes: readonly ThingSize[] = [2, 1, 0];
-  for (const size of sizes)
-    for (let i = 0; i < COUNTS[size]; i += 1)
-      for (let tries = 0; tries < 60; tries += 1) {
-        const x = between(rng, -7.9, 7.9),
-          z = between(rng, -9.9, 9.9);
-        const across = z - road.z,
-          isOnRoad = Math.abs(across) < road.half + 0.5,
-          isNearSite = sites.some((site) => distance(site, { x, z }) < 2.6),
-          isAtStart = distance(start, { x, z }) < 1.4,
-          isUnder = blocks.some((one) => blockGap(one, x, z) < 0.9),
-          isMelted = sunny.some((one) => distance(one, { x, z }) < one.r + 0.4),
-          isTight = out.some((one) => distance(one, { x, z }) < 1.7);
-        if (isOnRoad || isNearSite || isAtStart || isUnder || isMelted || isTight) continue;
-        const kinds = THINGS[size],
-          kind = kinds[i % kinds.length],
-          turn = between(rng, 0, 6.28);
-        out.push({ id: out.length, kind, size, x, z, turn, isTaken: false });
+// 자리마다 당근·모자·목도리를 그 둘레의 눈 위에 놓는다. 첫 당근은 첫 자리로 가는 길 위에 있다
+function layWears(rng: Rng, town: Omit<Town, "wears">): Wear[] {
+  const out: Wear[] = [],
+    { start, sites, road } = town,
+    [first] = sites;
+  const put = (kind: WearKind, x: number, z: number) => {
+    const turn = between(rng, 0, 6.28);
+    out.push({ id: out.length, kind, x, z, turn, isTaken: false });
+  };
+  for (const [i, site] of sites.entries())
+    for (const kind of WEARS) {
+      if (i === 0 && kind === "carrot") {
+        const x = (start.x + first.x) / 2,
+          z = start.z + (first.z - start.z) * 0.45;
+        put(kind, x, z);
+        continue;
+      }
+      for (let tries = 0; tries < 80; tries += 1) {
+        const nearest = APRON + 1,
+          farthest = APRON + 3.4,
+          angle = between(rng, 0, 6.28),
+          far = between(rng, nearest, farthest),
+          x = site.x + Math.cos(angle) * far,
+          z = site.z + Math.sin(angle) * far,
+          across = z - road.z,
+          isOut = Math.abs(x) > EDGE.x - 1.1 || Math.abs(z) > EDGE.z - 1.1,
+          // 자리와 같은 쪽 마당에 둔다
+          isOtherSide = Math.abs(across) < road.half + 0.8 || across * (site.z - road.z) < 0,
+          isBare = isMelting({ ...town, wears: [] }, x, z),
+          isNearSite = sites.some((one) => distance(one, { x, z }) < APRON + 0.6),
+          isAtStart = distance(start, { x, z }) < 1.6,
+          isTight = out.some((one) => distance(one, { x, z }) < 1.8);
+        if (isOut || isOtherSide || isBare || isNearSite || isAtStart || isTight) continue;
+        put(kind, x, z);
         break;
       }
+    }
   return out;
 }

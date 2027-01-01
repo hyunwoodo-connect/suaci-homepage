@@ -3,6 +3,9 @@ import { INK } from "@/lib/game-kit/theme";
 
 // 손이 끄는 자리의 손잡이: 누른 데 고리가 생기고, 끄는 쪽으로 손잡이가 늘어난다. 처음 시범도 같은 모양이다
 
+/** 이만큼(px) 끌면 온 힘이다 */
+export const PULL = 46;
+
 /** 끄는 손잡이 */
 export class Stick {
   private readonly base: HTMLElement;

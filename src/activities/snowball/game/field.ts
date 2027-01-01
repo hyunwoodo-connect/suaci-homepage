@@ -1,10 +1,10 @@
 import { clamp } from "@/lib/game-kit/maths";
 
 import { distance } from "./math";
-import type { Spot, Sunny, Town } from "./town";
-import { EDGE } from "./town";
+import type { Patch, Spot, Town } from "./town";
+import { APRON, EDGE } from "./town";
 
-// 눈밭: 한 칸 한 칸 눈이 얼마나 남았나(0..1). 지나간 길은 파이고, 파인 데서는 더 붙지 않는다
+// 눈밭: 한 칸 한 칸 눈이 얼마나 남았나(0..1). 굴러간 자리는 눈이 걷혀 길이 되고, 한 번 쓴 눈은 다시 쌓이지 않는다
 
 /** 한 칸의 길이(m) */
 export const CELL = 0.25;
@@ -12,38 +12,32 @@ export const CELL = 0.25;
 export const COLS = (EDGE.x * 2) / CELL,
   ROWS = (EDGE.z * 2) / CELL;
 const CELLS = COLS * ROWS;
-/** 이보다 얇은 눈은 붙지 않는다 · 굴러간 자리에 남는 눈 */
-const THIN = 0.34,
-  LEFT = 0.16;
-/** 볕에 얇아진 눈 */
-const DAMP = 0.3;
-/** 찻길에 처음 쌓인 눈 */
-const ROAD_SNOW = 0.5;
+/** 이보다 얇은 눈은 붙지 않는다 */
+export const THIN = 0.34;
+/** 다져진 자리의 가장자리가 번지는 폭(m) */
+const EDGING = 0.5;
+/** 굴러간 자리에 남는 다져진 눈 */
+const PACKED = 0.16;
 
 /** 눈밭 */
 export class Field {
   readonly snow = new Float32Array(CELLS);
-  /** 다 쌓였을 때의 눈(해가 드는 데는 0) */
-  readonly most = new Float32Array(CELLS);
-  /** 아직 뿌리지 않은 눈 — 온 밭을 매 장 훑지 않게 모았다 뿌린다 */
-  private due = 0;
 
-  constructor(private readonly town: Town) {
+  constructor(town: Town) {
     for (let row = 0; row < ROWS; row += 1)
       for (let col = 0; col < COLS; col += 1) {
         const x = (col + 0.5) * CELL - EDGE.x,
           z = (row + 0.5) * CELL - EDGE.z,
           across = z - town.road.z,
           isRoad = Math.abs(across) < town.road.half;
-        let deep = isRoad ? ROAD_SNOW : 1;
-        for (const sunny of town.sunny) {
-          const melted = this.shade(sunny, x, z);
+        let deep = isRoad ? 0 : 1;
+        for (const patch of town.patches) {
+          const melted = thawed(patch, x, z);
           deep = Math.min(deep, melted);
         }
-        const at = row * COLS + col;
-        this.snow[at] = deep;
-        this.most[at] = deep;
+        this.snow[row * COLS + col] = deep;
       }
+    for (const site of town.sites) this.tread(site);
   }
 
   /** 그 자리의 눈 */
@@ -60,43 +54,24 @@ export class Field {
     this.each(x, z, reach, (at) => {
       const deep = this.snow[at];
       if (deep <= THIN) return;
-      taken += (deep - LEFT) * CELL * CELL;
-      this.snow[at] = LEFT;
+      taken += (deep - PACKED) * CELL * CELL;
+      this.snow[at] = PACKED;
     });
     return taken;
   }
 
-  /** 제설차가 지나간 자리를 치운다 */
-  plow(x: number) {
-    const { z, half } = this.town.road;
-    this.each(x, z, half, (at) => {
-      this.snow[at] = 0.08;
+  /** 그 둘레의 눈을 걷어 낸다(쓸거나 파헤친 자리). 걷힌 칸이 있으면 true */
+  clear(x: number, z: number, reach: number): boolean {
+    let isCleared = false;
+    this.each(x, z, reach, (at) => {
+      if (this.snow[at] <= PACKED) return;
+      this.snow[at] = PACKED;
+      isCleared = true;
     });
+    return isCleared;
   }
 
-  /** 내리는 눈이 천천히 다시 쌓인다. rate: 1초에 쌓이는 몫 */
-  fall(dt: number, rate: number) {
-    this.due += dt * rate;
-    if (this.due < 0.004) return;
-    const more = this.due;
-    this.due = 0;
-    for (let at = 0; at < this.snow.length; at += 1) {
-      const piled = this.snow[at] + more;
-      this.snow[at] = Math.min(this.most[at], piled);
-    }
-  }
-
-  /** 볕에 얇아진다: 그 둘레의 눈이 붙지 않을 만큼 내려앉는다 */
-  thaw(spot: Spot, reach: number, dt: number) {
-    const less = dt * 0.5;
-    this.each(spot.x, spot.z, reach, (at) => {
-      if (this.snow[at] <= DAMP) return;
-      const thinner = this.snow[at] - less;
-      this.snow[at] = Math.max(DAMP, thinner);
-    });
-  }
-
-  /** 그 둘레에 새 눈이 덮인다 */
+  /** 그 둘레에 새 눈이 덮인다(끝에 누울 자리) */
   cover(spot: Spot, reach: number, dt: number) {
     const more = dt * 1.4;
     this.each(spot.x, spot.z, reach, (at) => {
@@ -107,11 +82,18 @@ export class Field {
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 해가 드는 자리: 가운데는 다 녹았고 가장자리로 갈수록 남았다
-  private shade(sunny: Sunny, x: number, z: number): number {
-    const far = distance(sunny, { x, z }) - sunny.r,
-      share = far / 0.4 + 0.5;
-    return clamp(share, 0, 1);
+  // 눈사람 자리 둘레는 밟아 다져져 있다. 가장자리는 눈이 조금씩 남아 둥글게 보인다
+  private tread(site: Spot) {
+    this.each(site.x, site.z, APRON + EDGING, (at) => {
+      const x = ((at % COLS) + 0.5) * CELL - EDGE.x,
+        rows = at / COLS,
+        row = Math.floor(rows),
+        z = (row + 0.5) * CELL - EDGE.z,
+        out = distance(site, { x, z }) - APRON,
+        rim = out / EDGING + 1,
+        left = PACKED + (THIN - PACKED) * clamp(rim, 0, 1);
+      this.snow[at] = Math.min(this.snow[at], left);
+    });
   }
 
   private each(x: number, z: number, reach: number, run: (at: number) => void) {
@@ -135,6 +117,13 @@ export class Field {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 볕 든 땅: 가운데는 다 녹았고 가장자리로 갈수록 남았다
+function thawed(patch: Patch, x: number, z: number): number {
+  const far = distance(patch, { x, z }) - patch.r,
+    share = far / 0.4 + 0.5;
+  return clamp(share, 0, 1);
+}
 
 function columnOf(x: number): number {
   const along = (x + EDGE.x) / CELL;

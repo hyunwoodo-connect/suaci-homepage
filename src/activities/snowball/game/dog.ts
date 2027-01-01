@@ -1,20 +1,22 @@
 import type { Rng } from "@/lib/game-kit/random";
 
-import { distance } from "./math";
-import type { Ball } from "./round";
+import type { Field } from "./field";
 import type { Spot } from "./town";
 import { EDGE } from "./town";
 
-// 강아지: 어슬렁거리다 눈덩이로 다가와, 몸을 웅크려 겨눈 뒤 곧장 달려든다. 겨눈 뒤에는 방향을 바꾸지 않아 비킬 수 있다
+// 강아지: 새 눈을 좋아한다. 눈덩이가 가려는 쪽의 흰 눈으로 먼저 달려가 파헤치며 뒹군다 — 그 자리의 눈은 못 쓴다
 
-/** 하는 짓: 어슬렁 · 다가오기 · 겨누기 · 달려들기 · 털기 */
-export type DogMood = "roam" | "trot" | "aim" | "dash" | "shake";
+/** 하는 짓: 앉아 있기 · 달려가기 · 파헤치기 */
+export type DogMood = "sit" | "run" | "dig";
 
-/** 겨누는 시간(초) · 달려드는 빠르기(m/s)와 거리(m) */
-export const AIM = 0.85;
-const DASH = 7,
-  LONG = 6.5,
-  NEAR = 3.6;
+/** 파헤치는 시간(초) */
+const DIG = 1.5;
+const RUN = 5.2,
+  /** 달린 발자국 · 다 파헤친 자리의 반지름(m) */
+  PAW = 0.28,
+  HOLE = 0.95;
+/** 이만큼 파헤치면 지쳐서 눕는다 */
+const HOLES = 7;
 
 /** 강아지 */
 export class Dog implements Spot {
@@ -22,65 +24,57 @@ export class Dog implements Spot {
   z: number;
   /** 보는 쪽 */
   wayX = 0;
-  wayZ = 1;
-  mood: DogMood = "roam";
+  wayZ = -1;
+  mood: DogMood = "sit";
   /** 지금 짓을 시작하고 지난 시간(초) */
   since = 0;
   speed = 0;
-  private wait = 1.5;
+  private wait = 0.8;
+  private holes = 0;
   private goal: Spot;
 
-  constructor(private readonly rng: Rng) {
-    const side = rng() < 0.5 ? -1 : 1;
-    this.x = side * 7.4;
-    this.z = -3.6;
-    this.goal = { x: this.x, z: this.z };
+  constructor(
+    private readonly rng: Rng,
+    home: Spot,
+  ) {
+    this.x = home.x;
+    this.z = home.z;
+    this.goal = home;
   }
 
-  get isDashing(): boolean {
-    return this.mood === "dash";
-  }
-
-  /** 한 걸음. 겨누기 시작한 순간에 true. keepOff: 막힌 데서 밀어내고 막혔는지 알린다 */
-  step(dt: number, ball: Ball, isAwake: boolean, keepOff: (spot: Spot) => boolean): boolean {
+  /** 한 걸음. 파헤치기 시작한 순간에 true. near: 눈덩이가 곧 지날 자리 */
+  step(dt: number, near: Spot, isAwake: boolean, field: Field): boolean {
     this.since += dt;
-    let isAiming = false;
-    if (this.mood === "roam") {
+    if (this.mood === "sit") {
+      this.speed = 0;
       this.wait -= dt;
-      if (isAwake && this.wait <= 0) this.turnTo("trot");
-      else this.roam(dt);
-    } else if (this.mood === "trot") {
-      const far = this.look(ball.x, ball.z);
-      if (!isAwake || this.since > 6) this.rest();
-      else if (far < NEAR + ball.r) {
-        this.turnTo("aim");
-        isAiming = true;
-      } else this.go(dt, 3.6);
-    } else if (this.mood === "aim") {
-      this.speed = 0;
-      // 마지막 0.3초는 겨눈 쪽을 지킨다: 구르는 앞을 조금 내다본다
-      const ahead = AIM - this.since + 0.25,
-        x = ball.x + ball.vx * ahead * 0.6,
-        z = ball.z + ball.vz * ahead * 0.6;
-      if (this.since < AIM - 0.3) this.look(x, z);
-      if (this.since >= AIM) this.turnTo("dash");
-    } else if (this.mood === "dash") {
-      this.go(dt, DASH);
-      if (this.since * DASH > LONG) this.turnTo("shake");
-    } else {
-      this.speed = 0;
-      if (this.since > 0.9) this.rest();
+      if (isAwake && this.wait <= 0 && !this.isTired) this.chase(near, field);
+      return false;
     }
-    const wasDashing = this.isDashing,
-      isStuck = keepOff(this);
-    if (isStuck && wasDashing) this.turnTo("shake");
-    return isAiming;
+    if (this.mood === "run") {
+      const far = this.look(this.goal);
+      this.speed = RUN;
+      this.x += this.wayX * RUN * dt;
+      this.z += this.wayZ * RUN * dt;
+      field.clear(this.x, this.z, PAW);
+      if (far > 0.3 && this.since < 4) return false;
+      this.turnTo("dig");
+      this.holes += 1;
+      return true;
+    }
+    this.speed = 0;
+    const share = this.since / DIG,
+      dug = Math.min(1, share),
+      reach = PAW + (HOLE - PAW) * dug;
+    field.clear(this.x, this.z, reach);
+    const nap = 1.4 + this.rng() * 1.4;
+    if (this.since >= DIG) this.rest(nap);
+    return false;
   }
 
-  /** 눈덩이에 박고 튕겨 난다 */
-  bounceOff(nx: number, nz: number) {
-    this.nudge(nx, nz, 0.35);
-    this.turnTo("shake");
+  /** 실컷 놀아서 더는 파헤치지 않는다 */
+  get isTired(): boolean {
+    return this.holes >= HOLES;
   }
 
   /** 눈덩이가 밀면 비켜선다 */
@@ -96,41 +90,33 @@ export class Dog implements Spot {
     this.since = 0;
   }
 
-  private rest() {
-    this.turnTo("roam");
-    this.wait = 2.6 + this.rng() * 2.4;
-    this.pick();
+  private rest(wait: number) {
+    this.turnTo("sit");
+    this.wait = wait;
   }
 
-  private pick() {
-    this.goal = {
-      x: (this.rng() * 2 - 1) * (EDGE.x - 1.5),
-      z: (this.rng() * 2 - 1) * (EDGE.z - 1.5),
-    };
-  }
-
-  private roam(dt: number) {
-    const far = distance(this.goal, this);
-    if (far < 0.4 || this.since > 5) {
-      this.since = 0;
-      this.pick();
+  // 눈덩이 둘레에서 아직 흰 눈을 찾아 달려간다. 없으면 조금 더 앉아 있는다
+  private chase(near: Spot, field: Field) {
+    for (let tries = 0; tries < 10; tries += 1) {
+      const angle = this.rng() * Math.PI * 2,
+        far = 1.8 + this.rng() * 2.4,
+        x = near.x + Math.cos(angle) * far,
+        z = near.z + Math.sin(angle) * far,
+        isOut = Math.abs(x) > EDGE.x - 0.9 || Math.abs(z) > EDGE.z - 0.9;
+      if (isOut || field.at(x, z) < 0.6) continue;
+      this.goal = { x, z };
+      this.turnTo("run");
+      return;
     }
-    this.look(this.goal.x, this.goal.z);
-    this.go(dt, 1.3);
+    this.wait = 0.6;
   }
 
-  private look(x: number, z: number): number {
-    const dx = x - this.x,
-      dz = z - this.z,
+  private look(goal: Spot): number {
+    const dx = goal.x - this.x,
+      dz = goal.z - this.z,
       far = Math.hypot(dx, dz) || 1;
     this.wayX = dx / far;
     this.wayZ = dz / far;
     return far;
-  }
-
-  private go(dt: number, speed: number) {
-    this.speed = speed;
-    this.x += this.wayX * speed * dt;
-    this.z += this.wayZ * speed * dt;
   }
 }

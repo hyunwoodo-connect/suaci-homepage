@@ -3,25 +3,21 @@ import * as THREE from "three";
 import { Solid } from "@/lib/game-kit/solid";
 
 import { LIVELY } from "./math";
-import type { Round } from "./round";
-import { RING } from "./round";
+import type { Round } from "./rules";
 import { Snowball, SUNK } from "./snowball";
-import type { Town } from "./town";
+import { SizeRing } from "./target";
+import type { Town, WearKind } from "./town";
 import { Veil } from "./veil";
+import { wearOn } from "./wears";
 
-// 눈사람 셋과 자리의 표시: 빛나는 원, 바라는 크기의 비치는 공. 다 서면 얼굴이 생기고 통통 튄다
+// 눈사람 셋과 자리의 표시: 땅의 원과, 지금 바라는 크기의 점선 테(눈덩이 둘레의 테와 같은 것).
+// 다 서면 얼굴이 생기고 주워 온 당근·모자·목도리가 붙어 통통 튄다
 
 const BRIGHT = "#caf15e",
   COAL = "#33363f",
   QUARTER = Math.PI / 2;
 /** 끝에 곁으로 모일 때 옆으로 벌어지는 거리(m) */
 const BESIDE = 1.5;
-const LOOKS = [
-  { scarf: "#ff6f91", hat: "beanie" },
-  { scarf: "#4db8ff", hat: "bucket" },
-  { scarf: "#caf15e", hat: "top" },
-] as const;
-type Hat = (typeof LOOKS)[number]["hat"];
 
 interface Man {
   root: THREE.Group;
@@ -38,59 +34,59 @@ export class Snowmen {
   private men: Man[] = [];
   private readonly ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private readonly ghost: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly hoop = new SizeRing();
 
   constructor(
     private readonly toy: THREE.Material,
     private readonly snow: THREE.Material,
   ) {
-    const hoop = new THREE.RingGeometry(0.88, 1, 48);
-    hoop.rotateX(-QUARTER);
+    const flat = new THREE.RingGeometry(0.9, 1, 48);
+    flat.rotateX(-QUARTER);
     const edge = shine(0.95),
-      veil = shine(0.2),
-      jelly = shine(0.4);
-    this.ring = new THREE.Mesh(hoop, edge);
+      veil = shine(0.2);
+    this.ring = new THREE.Mesh(flat, edge);
     const tube = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true);
     tube.translate(0, 0.5, 0);
     this.glow = new THREE.Mesh(tube, veil);
-    const ball = new THREE.SphereGeometry(1, 28, 20);
-    this.ghost = new THREE.Mesh(ball, jelly);
-    this.root.add(this.ring, this.glow, this.ghost);
+    this.root.add(this.ring, this.glow, this.hoop.root);
   }
 
-  /** 새 동네의 자리 */
+  /** 새 마당의 자리 */
   lay(town: Town) {
     for (const man of this.men) this.take(man);
     this.men = town.sites.map((site) => {
       const root = new THREE.Group();
       root.position.set(site.x, 0, site.z);
       this.root.add(root);
-      const veil = new Veil([this.toy, this.snow], root.position, 1.1, 2.9),
-        man: Man = { root, balls: [], sizes: [], veil, since: -1 };
-      if (site.ready > 0) {
-        const body = new Snowball(this.toy, this.snow);
-        this.join(man, body, site.ready);
-      }
-      return man;
+      const veil = new Veil([this.toy, this.snow], root.position, 1.1, 2.9);
+      return { root, balls: [], sizes: [], veil, since: -1 };
     });
   }
 
-  /** 눈사람이 놓이는 가운데 높이 */
+  /** 눈덩이가 놓이는 가운데 높이: 머리는 몸통 위에 */
   seat(i: number, r: number): number {
     const [body] = this.men[i].sizes;
     return body ? body * 2 - SUNK + r * 0.74 : r - SUNK;
   }
 
-  /** 굴려 온 눈덩이가 자리에 얹혔다 */
-  put(i: number, ball: Snowball, r: number) {
-    const man = this.men[i];
-    this.join(man, ball, r);
-    if (man.sizes.length < 2) return;
-    this.dress(man, i);
-    man.since = 0;
+  /** 굴려 온 눈덩이가 자리에 얹혔다. 머리까지 얹히면 worn 을 걸친다 */
+  put(i: number, ball: Snowball, r: number, worn: readonly WearKind[]) {
+    const man = this.men[i],
+      y = this.seat(i, r);
+    ball.put(0, y, 0, r);
+    man.root.add(ball.root);
+    man.balls.push(ball);
+    man.sizes.push(r);
+    if (man.sizes.length === 2) {
+      // 박혀 온 것은 제자리를 찾아 붙는다
+      for (const each of man.balls) each.bare();
+      this.dress(man, worn);
+      man.since = 0;
+    }
+    this.repaint(man);
   }
 
-  update(dt: number, time: number, round: Round, isOver: boolean) {
+  update(dt: number, time: number, round: Round, isOver: boolean, camera: THREE.Camera) {
     const { ball } = round;
     for (const man of this.men) {
       // 끝 장면에서는 아무것도 비치지 않는다
@@ -110,27 +106,24 @@ export class Snowmen {
       man.root.scale.set(wide, tall, wide);
       man.root.rotation.z = sway;
     }
-    const isShown = !isOver && !round.leap;
-    for (const one of [this.ring, this.glow, this.ghost]) one.visible = isShown;
+    const isShown = !isOver && !round.leap && !round.isClear;
+    for (const one of [this.ring, this.glow, this.hoop.root]) one.visible = isShown;
     if (!isShown) return;
-    const { site, wish, size } = round,
-      isReady = size === 0,
-      [body] = round.built[Math.min(2, round.stage)],
-      at = Math.min(2, round.stage),
-      beat = time * (isReady ? 7 : 2.4),
-      pulse = 1 + Math.sin(beat) * (isReady ? 0.07 : 0.025) * LIVELY,
-      high = isReady ? 2.6 : 0.5,
-      wide = (body ? body + 0.42 : RING) * pulse,
-      bobPhase = time * 2.6,
-      y = this.seat(at, wish.r) + Math.sin(bobPhase) * 0.05 * LIVELY;
+    const { site, wish, size, stage } = round,
+      isFit = size === 0,
+      [body] = round.built[stage],
+      beat = time * (isFit ? 7 : 2.4),
+      pulse = 1 + Math.sin(beat) * (isFit ? 0.07 : 0.025) * LIVELY,
+      high = isFit ? 2.6 : 0.4,
+      wide = (body ? body + 0.45 : wish.r + 0.35) * pulse,
+      y = this.seat(stage, wish.r);
     this.ring.position.set(site.x, 0.05, site.z);
     this.ring.scale.set(wide, 1, wide);
     this.glow.position.set(site.x, 0, site.z);
     this.glow.scale.set(wide, high, wide);
-    this.glow.material.opacity = isReady ? 0.34 : 0.1;
-    this.ghost.position.set(site.x, y, site.z);
-    this.ghost.scale.setScalar(wish.r);
-    this.ghost.material.opacity = isReady ? 0.62 : 0.3;
+    this.glow.material.opacity = isFit ? 0.34 : 0.1;
+    const target = { x: site.x, y, z: site.z, r: wish.r, wish: wish.r, isFit };
+    this.hoop.update(dt, time, target, camera);
   }
 
   /** 끝: 먼저 선 둘이 마지막 눈사람 곁으로 통통 뛰어온다. t: 부르고 지난 시간(초) */
@@ -158,6 +151,11 @@ export class Snowmen {
     }
   }
 
+  /** 자리 표시의 도형과 재질을 치운다 */
+  dispose() {
+    this.hoop.dispose();
+  }
+
   /* ─── 내부 ─────────────────────────── */
 
   private take(man: Man) {
@@ -168,18 +166,7 @@ export class Snowmen {
     });
   }
 
-  private join(man: Man, ball: Snowball, r: number) {
-    const [body] = man.sizes,
-      y = body ? body * 2 - SUNK + r * 0.74 : r - SUNK;
-    if (body) ball.clearFront();
-    ball.put(0, y, 0, r);
-    man.root.add(ball.root);
-    this.repaint(man);
-    man.balls.push(ball);
-    man.sizes.push(r);
-  }
-
-  // 이 눈사람만의 재질로 바꿔 칠한다
+  // 이 눈사람만의 재질로 바꿔 칠한다(눈덩이를 가릴 때 혼자 비치게)
   private repaint(man: Man) {
     const [toy, snow] = man.veil.paints;
     man.root.traverse((each) => {
@@ -189,35 +176,29 @@ export class Snowmen {
     });
   }
 
-  // 얼굴·목도리·모자는 머리 크기로, 단추·나뭇가지 팔은 몸통 크기로 키워 붙인다
-  private dress(man: Man, i: number) {
+  // 얼굴과 걸친 것은 머리 크기로, 단추·나뭇가지 팔은 몸통 크기로 키워 붙인다
+  private dress(man: Man, worn: readonly WearKind[]) {
     const [body, head] = man.sizes,
-      { scarf, hat } = LOOKS[i],
       low = body - SUNK,
-      face = faceShape(scarf, hat).mesh(this.toy),
-      front = bodyShape(scarf).mesh(this.toy);
+      face = faceShape(worn).mesh(this.toy),
+      front = bodyShape().mesh(this.toy);
     face.scale.setScalar(head);
     face.position.y = low + body + head * 0.74;
     front.scale.setScalar(body);
     front.position.y = low;
     man.root.add(face, front);
-    this.repaint(man);
   }
 }
 
 /* ─── 내부 ─────────────────────────── */
 
-// 반지름 1 인 머리에 붙는 것: 눈·코·볼·입·목도리·모자
-function faceShape(scarf: string, hat: Hat): Solid {
-  const solid = new Solid(),
-    nose = new THREE.ConeGeometry(0.13, 0.62, 12);
-  solid
+// 반지름 1 인 머리에 붙는 것: 눈·볼·입과, 주워 온 당근 코·모자·목도리
+function faceShape(worn: readonly WearKind[]): Solid {
+  const solid = new Solid()
     .ball(0.12, COAL, { at: [0.36, 0.2, 0.92] })
     .ball(0.12, COAL, { at: [-0.36, 0.2, 0.92] })
-    .add(nose, "#ff8a3d", { at: [0, 0, 1.22], turn: [QUARTER, 0, 0] })
     .ball(0.13, "#ffb3c4", { at: [0.56, -0.12, 0.8] })
-    .ball(0.13, "#ffb3c4", { at: [-0.56, -0.12, 0.8] })
-    .ring(0.78, 0.17, scarf, { at: [0, -0.72, 0], turn: [QUARTER, 0, 0] });
+    .ball(0.13, "#ffb3c4", { at: [-0.56, -0.12, 0.8] });
   for (let k = -2; k <= 2; k += 1) {
     const angle = k * 0.2,
       bend = angle * 2.4,
@@ -226,29 +207,15 @@ function faceShape(scarf: string, hat: Hat): Solid {
       z = Math.cos(angle) * 0.93;
     solid.ball(0.05, COAL, { at: [x, y, z] });
   }
-  if (hat === "beanie")
-    solid
-      .ball(0.72, "#ff6f91", { at: [0, 0.7, 0], size: [1, 0.72, 1] })
-      .ring(0.66, 0.13, "#ffffff", { at: [0, 0.68, 0], turn: [QUARTER, 0, 0] })
-      .ball(0.18, "#ffffff", { at: [0, 1.28, 0] });
-  else if (hat === "bucket")
-    solid
-      .tube(0.42, 0.6, 0.72, "#4db8ff", { at: [0, 1.02, 0] })
-      .ring(0.6, 0.06, "#2f8fd6", { at: [0, 0.7, 0], turn: [QUARTER, 0, 0] });
-  else
-    solid
-      .tube(0.86, 0.86, 0.1, "#1f5a3c", { at: [0, 0.76, 0] })
-      .tube(0.54, 0.54, 0.74, "#1f5a3c", { at: [0, 1.12, 0] })
-      .tube(0.56, 0.56, 0.16, "#caf15e", { at: [0, 0.9, 0] });
+  for (const kind of worn) wearOn(solid, kind);
   return solid;
 }
 
-// 반지름 1 인 몸통에 붙는 것: 단추·목도리 자락·나뭇가지 팔
-function bodyShape(scarf: string): Solid {
+// 반지름 1 인 몸통에 붙는 것: 단추·나뭇가지 팔
+function bodyShape(): Solid {
   const solid = new Solid()
     .ball(0.09, COAL, { at: [0, 0.42, 0.907] })
-    .ball(0.09, COAL, { at: [0, 0.02, 1] })
-    .box([0.2, 0.52, 0.09], scarf, { at: [0.28, 0.62, 0.84], turn: [-0.55, 0.3, 0.1] });
+    .ball(0.09, COAL, { at: [0, 0.02, 1] });
   for (const side of [-1, 1]) {
     const x = side * 0.94,
       tip = side * 1.11,

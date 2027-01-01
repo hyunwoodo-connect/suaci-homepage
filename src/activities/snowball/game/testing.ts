@@ -2,8 +2,9 @@ import type { Rng } from "@/lib/game-kit/random";
 import { seeded } from "@/lib/game-kit/random";
 
 import { distance } from "./math";
-import { CAR_NEED, NEED, Round, SPAN } from "./round";
-import { blockGap, EDGE } from "./town";
+import { MELT, Round } from "./rules";
+import type { Spot } from "./town";
+import { APRON, EDGE, GROWTH, isMelting } from "./town";
 
 // 손 모형: 화면을 보고 끄는 손. 테스트와 개발 빌드의 자동 손이 같이 쓴다
 
@@ -17,30 +18,33 @@ export interface Skill {
   ahead: number;
   /** 멈칫하는 비율 */
   pause: number;
-  /** 크기 막대를 다시 보는 틈(초) */
+  /** 크기 테를 다시 보는 틈(초) */
   glance: number;
+  /** 자리까지 가는 동안 더 클 것을 셈에 넣는 정도(0..1) */
+  foresee: number;
 }
 
 /** 잘하는·보통·서툰 손 */
 export const SKILLS = {
-  good: { every: 0.1, shaky: 0.1, ahead: 3.2, pause: 0, glance: 0.15 },
-  usual: { every: 0.36, shaky: 0.6, ahead: 1.8, pause: 0.12, glance: 0.9 },
-  poor: { every: 0.6, shaky: 1.2, ahead: 1.2, pause: 0.3, glance: 2.2 },
+  good: { every: 0.1, shaky: 0.1, ahead: 3.2, pause: 0, glance: 0.12, foresee: 1 },
+  usual: { every: 0.25, shaky: 0.35, ahead: 2.4, pause: 0.05, glance: 0.4, foresee: 0 },
+  poor: { every: 0.6, shaky: 0.8, ahead: 1.4, pause: 0.28, glance: 0.8, foresee: 0.1 },
 } as const satisfies Record<string, Skill>;
 
 const WAYS = 24;
+/** 할 일: 키우기 · 자리로 가기 · 녹이기 */
+type Plan = "grow" | "go" | "melt";
 
 /** 보고 끄는 손 */
 export class Hand {
   private wait = 0;
   private x = 0;
   private z = 0;
-  private size: -1 | 0 | 1 = -1;
+  private plan: Plan = "grow";
   private look = 0;
-  /** 가까워지지 못한 시간 · 가장 가까웠던 거리 · 돌아가는 쪽과 남은 시간 */
-  private bored = 0;
-  private nearest = Infinity;
-  private detour = { x: 0, z: 0, left: 0 };
+  /** 눈이 남은 가장 가까운 데 · 녹는 가장 가까운 데 */
+  private snow: Spot | null = null;
+  private thaw: Spot | null = null;
 
   constructor(
     private readonly skill: Skill,
@@ -50,20 +54,35 @@ export class Hand {
   /** 지금 끌 쪽 */
   steer(round: Round, dt: number): { x: number; z: number } {
     this.look -= dt;
-    this.fidget(round, dt);
     if (this.look <= 0 || round.leap) {
-      this.size = round.leap ? -1 : sizeSeen(round, this.size);
-      this.look = this.skill.glance;
+      this.plan = round.leap ? "grow" : this.read(round);
+      // 녹는 데 서서 테가 줄어드는 것은 누구나 지켜본다
+      const isWatching = this.plan === "melt" && round.isMelting;
+      this.look = isWatching ? Math.min(0.25, this.skill.glance) : this.skill.glance;
     }
     this.wait -= dt;
     if (this.wait > 0) return { x: this.x, z: this.z };
     const { every, shaky, pause } = this.skill;
     this.wait = every * (0.7 + this.rng() * 0.6);
-    if (this.rng() < pause) {
+    const { ball, town } = round,
+      // 녹일 때는 녹는 데 들어가 서 있는다
+      isSoaking = this.plan === "melt" && isMelting(town, ball.x, ball.z);
+    if (isSoaking || this.rng() < pause) {
       this.x = 0;
       this.z = 0;
       return { x: 0, z: 0 };
     }
+    // 눈을 찾아 나섰으면 닿을 때까지 그리로 간다(길 이쪽저쪽을 오락가락하지 않게)
+    const { snow } = this,
+      isKept = snow !== null && isFresh(round, snow.x, snow.z) && distance(ball, snow) > 1;
+    if (this.plan !== "grow") this.snow = null;
+    // 자리와 같은 쪽 마당의 눈부터 찾는다: 길을 건너오면 녹는다
+    else if (!isKept)
+      this.snow =
+        nearest(round, ball, isHandy, 6) ??
+        nearest(round, ball, isThick) ??
+        nearest(round, ball, isFresh);
+    this.thaw = this.plan === "melt" ? nearest(round, ball, isBare) : null;
     let best = -Infinity,
       way = 0;
     for (let i = 0; i < WAYS; i += 1) {
@@ -84,138 +103,140 @@ export class Hand {
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 맴돌기만 하면 옆으로 돌아간다
-  private fidget(round: Round, dt: number) {
-    const { ball, site } = round,
-      far = distance(ball, site);
-    this.detour.left -= dt;
-    if (round.leap || round.size !== 0 || far < this.nearest - 0.3) {
-      this.nearest = round.size === 0 ? far : Infinity;
-      this.bored = 0;
-      return;
-    }
-    this.bored += dt;
-    if (this.bored < 1.6) return;
-    this.bored = 0;
-    const angle = this.rng() * Math.PI * 2;
-    this.detour = { x: Math.cos(angle), z: Math.sin(angle), left: 1.1 };
+  // 테를 읽고 할 일을 정한다. 잘하는 손은 자리까지 가며 더 클 만큼을 미리 뺀다
+  private read(round: Round): Plan {
+    const { ball, site, band, size } = round;
+    if (size > 0) return "melt";
+    if (size === 0) return "go";
+    const { road } = round.town,
+      // 길을 건너는 동안 녹을 만큼
+      lost = isAcross(round, ball, site) ? (MELT * road.half * 2) / 3.2 : 0,
+      spare = (freshWay(round, ball, site) * GROWTH - lost) * this.skill.foresee;
+    return ball.r + spare >= band.low + 0.02 ? "go" : "grow";
   }
 
   private judge(round: Round, wx: number, wz: number): number {
-    const { ball, town, field, site, band } = round,
-      { size } = this,
-      { ahead } = this.skill;
-    const isShort = size < 0;
-    let worth = 0;
-    const speed = Math.hypot(ball.vx, ball.vz) || 1;
-    worth += ((ball.vx * wx + ball.vz * wz) / speed) * 0.35;
-    const dx = site.x - ball.x,
-      dz = site.z - ball.z,
-      far = Math.hypot(dx, dz) || 1,
-      toward = (dx * wx + dz * wz) / far;
-    if (size === 0) worth += toward * 3;
-    // 해가 나서 자리 둘레의 눈이 못 쓰게 되면 눈이 남은 동네 가운데로 나간다
-    else if (isShort && round.isThaw && far < 6) {
-      const middle = Math.hypot(ball.x, ball.z) || 1;
-      worth -= ((ball.x * wx + ball.z * wz) / middle) * 1.2;
-    } else if (isShort) worth += toward * 0.35;
-    const { detour } = this;
-    if (detour.left > 0) worth += (detour.x * wx + detour.z * wz) * 5;
-    const lag = 0.25;
+    const { ball, town, field, site } = round,
+      { plan } = this,
+      { ahead } = this.skill,
+      speed = Math.hypot(ball.vx, ball.vz) || 1;
+    let worth = ((ball.vx * wx + ball.vz * wz) / speed) * 0.3;
+    const isHeading = plan === "go",
+      goal = isHeading ? site : plan === "grow" ? this.snow : this.thaw,
+      pull = plan === "grow" ? 1.4 : 3,
+      // 길을 건너야 하면 길에서 녹는 것을 참는다
+      isCrossing = goal !== null && isAcross(round, ball, goal);
+    if (goal) worth += toward(ball, goal, wx, wz) * pull;
+    if (plan === "grow" && !isHeading) worth += toward(ball, site, wx, wz) * 0.25;
     for (let d = 0.4; d <= ahead; d += 0.4) {
-      const x = ball.x + ball.vx * lag + wx * d,
-        z = ball.z + ball.vz * lag + wz * d,
-        near = 1 - d / (ahead + 0.6);
-      const spot = { x, z },
+      const x = ball.x + wx * d,
+        z = ball.z + wz * d,
+        near = 1 - d / (ahead + 0.6),
         roomX = EDGE.x - Math.abs(x),
-        roomZ = EDGE.z - Math.abs(z);
-      let gap = Math.min(roomX, roomZ);
-      for (const block of town.blocks) {
-        const isPrize = isShort && block.hasSnow && ball.r >= CAR_NEED && band.high > 1;
-        const room = blockGap(block, x, z);
-        if (isPrize) worth += room < ball.r ? 1.5 * near : 0;
-        else gap = Math.min(gap, room);
-      }
-      for (const [i, one] of round.standing().entries()) {
-        if (i === round.stage && size === 0) continue;
-        const room = distance(spot, one) - one.r - 0.3;
-        gap = Math.min(gap, room);
-      }
-      for (const thing of town.things) {
-        if (thing.isTaken) continue;
-        const apart = distance(spot, thing),
-          away = apart - 0.2 - thing.size * 0.16,
-          eased = apart - SPAN[thing.size] + 0.1;
-        if (ball.r < NEED[thing.size]) gap = Math.min(gap, eased);
-        else if (away < ball.r * 0.8) worth += isShort ? 1.1 * near : -0.7 * near;
-      }
-      const room = gap - Math.max(0.52, ball.r);
-      if (room < 0.12) worth -= 4 * near;
-      const across = z - round.plow.z;
-      if (round.plow.state !== "away" && Math.abs(across) < 1.4 + ball.r) worth -= 2.2 * near;
-      for (const sunny of town.sunny)
-        if (distance(spot, sunny) < sunny.r + 0.2) worth += size > 0 ? 2.5 * near : -1.6 * near;
-      if (isShort) worth += (field.at(x, z) - 0.16) * 0.75 * near;
-      else worth -= field.at(x, z) * 0.12 * near;
-    }
-    if (size > 0 && round.isThaw) worth += toward * 3;
-    else if (size > 0) {
-      let nearest = Infinity,
-        pull = 0;
-      for (const sunny of town.sunny) {
-        const sx = sunny.x - ball.x,
-          sz = sunny.z - ball.z,
-          long = Math.hypot(sx, sz) || 1;
-        if (long >= nearest) continue;
-        nearest = long;
-        pull = (sx * wx + sz * wz) / long;
-      }
-      worth += pull * 2;
-    }
-    const { dog } = round;
-    if (dog.mood === "aim" || dog.mood === "dash") {
-      // 달려드는 줄에서 옆으로 비킨다
-      const aside = wx * dog.wayZ - wz * dog.wayX;
-      worth += Math.abs(aside) * 1.2;
+        roomZ = EDGE.z - Math.abs(z),
+        room = Math.min(roomX, roomZ) - ball.r,
+        fresh = field.at(x, z) > 0.5 ? 1 : 0,
+        bare = isMelting(town, x, z) && !isCrossing ? 1 : 0;
+      if (room < 0.1) worth -= 4 * near;
+      // 크기가 안 맞는 동안은 자리에 닿지 않게 비켜 간다
+      if (plan !== "go" && distance({ x, z }, site) < APRON + ball.r - 0.6) worth -= 3 * near;
+      if (plan === "grow") worth += (fresh * 1.2 - bare * 2.5) * near;
+      if (plan === "go") worth -= (fresh * (0.25 + this.skill.foresee * 0.3) + bare * 1.2) * near;
     }
     return worth;
   }
 }
 
-// 막대를 읽은 크기. 해가 난 뒤에는 가는 동안 녹을 만큼 더 키워서 나서고, 나섰으면 돌아서지 않는다
-function sizeSeen(round: Round, before: -1 | 0 | 1): -1 | 0 | 1 {
-  const { ball, site, band, size } = round;
-  if (!round.isThaw || size !== 0 || before === 0) return size;
-  const far = distance(ball, site),
-    spare = far * 0.012;
-  return ball.r < band.low + spare ? -1 : 0;
-}
-
-/** 그 솜씨로 한 판을 논다. 걸린 시간(못 깨면 Infinity)과 실패. shift: 같은 동네를 다른 손놀림으로 */
-export function play(seed: number, skill: Skill, limit = 240, shift = 0) {
+/** 그 솜씨로 한 판을 논다. 걸린 시간(못 깨면 Infinity)과 실수 */
+export function play(seed: number, skill: Skill, limit = 240) {
   const layout = seeded(seed),
     round = new Round(layout),
-    other = seed + 5000 + shift,
+    other = seed + 5000,
     shake = seeded(other),
     hand = new Hand(skill, shake);
   return run(round, limit, (dt) => hand.steer(round, dt));
 }
 
 /** steer 가 끄는 대로 한 판을 돌린다 */
-export function run(
-  round: Round,
-  limit: number,
-  steer: (dt: number, clock: number) => { x: number; z: number },
-) {
+export function run(round: Round, limit: number, steer: (dt: number) => { x: number; z: number }) {
   const dt = 1 / 60;
-  const splits: number[] = [];
   while (round.clock < limit && !round.isClear) {
-    const want = steer(dt, round.clock);
-    for (const one of round.step(dt, want.x, want.z))
-      if (one.type === "place") {
-        const at = Math.round(round.clock);
-        splits.push(at);
-      }
+    const want = steer(dt);
+    round.step(dt, want.x, want.z);
   }
-  return { seconds: round.isClear ? round.clock : Infinity, misses: round.misses, splits };
+  return { seconds: round.isClear ? round.clock : Infinity, misses: round.misses };
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// (wx, wz) 쪽이 to 를 향하는 정도(-1..1)
+function toward(from: Spot, to: Spot, wx: number, wz: number): number {
+  const dx = to.x - from.x,
+    dz = to.z - from.z,
+    far = Math.hypot(dx, dz) || 1;
+  return (dx * wx + dz * wz) / far;
+}
+
+// 두 자리가 길을 사이에 두고 있나
+function isAcross(round: Round, a: Spot, b: Spot): boolean {
+  const { z } = round.town.road;
+  return (a.z - z) * (b.z - z) < 0;
+}
+
+function isFresh(round: Round, x: number, z: number): boolean {
+  return round.field.at(x, z) > 0.5;
+}
+
+// 둘레까지 새 눈이 넉넉한 데인가 — 조각난 눈은 굴릴 것이 없다
+function isThick(round: Round, x: number, z: number): boolean {
+  const around = [
+    [0, 0],
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  return around.every(([dx, dz]) => isFresh(round, x + dx, z + dz));
+}
+
+// 길을 건너지 않고 자리로 가져갈 수 있는 넉넉한 눈인가
+function isHandy(round: Round, x: number, z: number): boolean {
+  return isThick(round, x, z) && !isAcross(round, { x, z }, round.site);
+}
+
+function isBare(round: Round, x: number, z: number): boolean {
+  return isMelting(round.town, x, z);
+}
+
+// 둘레를 넓혀 가며 그런 데를 찾는다
+function nearest(
+  round: Round,
+  from: Spot,
+  isIt: (round: Round, x: number, z: number) => boolean,
+  limit = 18,
+): Spot | null {
+  for (let far = 0.75; far <= limit; far += 0.75)
+    for (let i = 0; i < 32; i += 1) {
+      const angle = (i / 32) * Math.PI * 2,
+        x = from.x + Math.cos(angle) * far,
+        z = from.z + Math.sin(angle) * far,
+        isOut = Math.abs(x) > EDGE.x - 1 || Math.abs(z) > EDGE.z - 1;
+      if (!isOut && isIt(round, x, z)) return { x, z };
+    }
+  return null;
+}
+
+// 자리까지 곧게 갈 때 새 눈 위를 지나는 길이(m)
+function freshWay(round: Round, from: Spot, site: Spot): number {
+  const far = distance(from, site),
+    count = far / 0.4,
+    steps = Math.ceil(count);
+  let fresh = 0;
+  for (let i = 1; i < steps; i += 1) {
+    const share = i / steps,
+      x = from.x + (site.x - from.x) * share,
+      z = from.z + (site.z - from.z) * share;
+    if (distance({ x, z }, site) > APRON && round.field.at(x, z) > 0.5) fresh += far / steps;
+  }
+  return fresh;
 }

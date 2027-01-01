@@ -3,15 +3,10 @@ import * as THREE from "three";
 import { clamp } from "@/lib/game-kit/maths";
 import { Solid } from "@/lib/game-kit/solid";
 
-import type { ThingKind } from "./town";
-
-// 눈덩이의 그림: 울퉁불퉁한 공에 주운 것이 반쯤 박혀 같이 돈다. 발밑과 바닥으로 오는 것은 눈 속으로 눌려 들어간다
+// 눈덩이의 그림: 울퉁불퉁한 공에 주운 당근·모자·목도리가 반쯤 박혀 같이 돈다. 발밑과 바닥으로 오는 것은 눈 속으로 눌려 들어간다
 
 /** 눈덩이가 눈에 파묻힌 깊이(m) */
 export const SUNK = 0.1;
-/** 한 눈덩이에 보이는 것의 수 */
-const MOST = 9;
-const QUARTER = Math.PI / 2;
 const UP = new THREE.Vector3(0, 1, 0);
 
 interface Stuck {
@@ -79,31 +74,14 @@ export class Snowball {
   }
 
   /** 땅의 (dx, dz) 쪽에서 닿은 것이 박힌다. 오래된 것은 눈에 덮인다 */
-  stick(mesh: THREE.Mesh, kind: ThingKind, dx: number, dz: number) {
-    // 양동이는 옆으로 뉘어 박힌다 — 세우면 파묻혔을 때 테만 고리처럼 남는다
-    if (kind === "bucket") mesh.geometry.rotateX(QUARTER).translate(0, 0.14, -0.16);
+  stick(mesh: THREE.Mesh, dx: number, dz: number) {
     const way = new THREE.Vector3(dx, -0.25, dz).normalize();
     this.turn.copy(this.spin.quaternion).invert();
     way.applyQuaternion(this.turn);
     mesh.quaternion.setFromUnitVectors(UP, way);
     this.spin.add(mesh);
     this.stuck.push({ mesh, way, r: this.r });
-    if (this.stuck.length > MOST) this.drop(0);
     this.nestle();
-  }
-
-  /** 눈이 떨어질 때 마지막에 붙은 것도 떨어진다 */
-  shed() {
-    const last = this.stuck.length - 1;
-    if (last >= 0) this.drop(last);
-  }
-
-  /** 얼굴이 놓일 앞쪽을 비운다 */
-  clearFront() {
-    for (let i = this.stuck.length - 1; i >= 0; i -= 1) {
-      this.way.copy(this.stuck[i].way).applyQuaternion(this.spin.quaternion);
-      if (this.way.z > 0.1) this.drop(i);
-    }
   }
 
   /** 새 눈덩이로: 붙은 것을 모두 뗀다 */
@@ -138,60 +116,6 @@ export class Snowball {
       mesh.visible = pressed < 0.98;
     }
   }
-}
-
-/** 붙는 것의 모양(발밑이 원점, 위로 눕혀 놓은 모양) */
-export function thingShape(kind: ThingKind, toy: THREE.Material): THREE.Mesh {
-  const quarter = Math.PI / 2,
-    solid = new Solid();
-  if (kind === "mitten") {
-    solid
-      .ball(0.13, "#ff6f91", { at: [0, 0.07, 0.03], size: [1, 0.6, 1.25] })
-      .ball(0.055, "#ff6f91", { at: [0.14, 0.07, 0], size: [1.2, 0.8, 1] })
-      .tube(0.1, 0.1, 0.09, "#ffffff", { at: [0, 0.07, -0.16], turn: [quarter, 0, 0] });
-  } else if (kind === "hat") {
-    solid
-      .ball(0.17, "#4db8ff", { at: [0, 0.07, 0], size: [1, 1.05, 1] })
-      .ring(0.155, 0.045, "#ffffff", { at: [0, 0.06, 0], turn: [quarter, 0, 0] })
-      .ball(0.06, "#ffffff", { at: [0, 0.27, 0] });
-  } else if (kind === "bag") {
-    solid
-      .box([0.4, 0.13, 0.28], "#a8683c", { at: [0, 0.09, 0] }, 0.04)
-      .box([0.41, 0.05, 0.06], "#7d4a28", { at: [0, 0.12, 0.08] }, 0.02)
-      .ball(0.03, "#ffd23f", { at: [0, 0.16, 0.08] })
-      .ring(0.07, 0.02, "#7d4a28", { at: [0, 0.09, -0.16], turn: [quarter, 0, 0] });
-  } else if (kind === "shovel") {
-    solid
-      .box([0.36, 0.06, 0.38], "#ff8a3d", { at: [0, 0.08, 0.32], turn: [-0.12, 0, 0] }, 0.03)
-      .tube(0.028, 0.028, 0.66, "#d9a066", { at: [0, 0.1, -0.16], turn: [quarter, 0, 0] })
-      .box([0.2, 0.05, 0.05], "#ff8a3d", { at: [0, 0.1, -0.5] }, 0.02);
-  } else if (kind === "bucket") {
-    solid
-      .tube(0.2, 0.15, 0.3, "#4fd68b", { at: [0, 0.17, 0] })
-      .ring(0.2, 0.025, "#2faf6a", { at: [0, 0.32, 0], turn: [quarter, 0, 0] })
-      .tube(0.18, 0.18, 0.02, "#f4f8ff", { at: [0, 0.32, 0] });
-  } else if (kind === "sled") {
-    solid
-      .box([0.42, 0.06, 0.95], "#e8504f", { at: [0, 0.2, 0] }, 0.03)
-      .box([0.06, 0.07, 1.05], "#ffd9a0", { at: [0.16, 0.06, 0] }, 0.03)
-      .box([0.06, 0.07, 1.05], "#ffd9a0", { at: [-0.16, 0.06, 0] }, 0.03)
-      .box([0.06, 0.16, 0.06], "#ffd9a0", { at: [0.16, 0.12, 0.3] }, 0.02)
-      .box([0.06, 0.16, 0.06], "#ffd9a0", { at: [-0.16, 0.12, 0.3] }, 0.02);
-  } else {
-    // 자전거: 옆으로 쓰러져 있다
-    solid
-      .ring(0.23, 0.042, "#3a4152", { at: [0, 0.08, 0.38], turn: [quarter, 0, 0] })
-      .ring(0.23, 0.042, "#3a4152", { at: [0, 0.08, -0.38], turn: [quarter, 0, 0] })
-      .tube(0.045, 0.045, 0.05, "#ffffff", { at: [0, 0.08, 0.38] })
-      .tube(0.045, 0.045, 0.05, "#ffffff", { at: [0, 0.08, -0.38] })
-      .tube(0.032, 0.032, 0.5, "#ffc93c", { at: [0.17, 0.1, 0.04], turn: [quarter, 0, 0] })
-      .tube(0.032, 0.032, 0.42, "#ffc93c", { at: [0.1, 0.1, 0.12], turn: [quarter, 0, 0.95] })
-      .tube(0.032, 0.032, 0.36, "#ffc93c", { at: [0.1, 0.1, -0.26], turn: [quarter, 0, -0.7] })
-      .tube(0.028, 0.028, 0.34, "#ffc93c", { at: [0.18, 0.1, 0.33], turn: [quarter, 0, -1.3] })
-      .box([0.08, 0.1, 0.2], "#e8504f", { at: [0.31, 0.11, -0.18] }, 0.03)
-      .box([0.05, 0.3, 0.05], "#3a4152", { at: [0.34, 0.15, 0.29] }, 0.02);
-  }
-  return solid.mesh(toy);
 }
 
 /** 눈덩이의 재질 */

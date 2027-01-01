@@ -4,39 +4,31 @@ import { ease } from "@/lib/avatar/motion";
 import { Solid } from "@/lib/game-kit/solid";
 
 import { LIVELY } from "./math";
-import type { Round } from "./round";
-import { thingShape } from "./snowball";
-import type { Block, BlockKind, Thing, Town } from "./town";
+import type { Town, Wear } from "./town";
 import { EDGE } from "./town";
-import { Veil } from "./veil";
+import { wearShape } from "./wears";
 
-// 동네의 그림: 둘레의 집과 울타리는 늘 같고, 안의 나무·차·가로등·주울 것·녹는 자리는 판마다 새로 놓는다
+// 마당의 그림: 둘레의 집과 울타리는 늘 같고, 볕 든 땅과 눈사람에게 줄 것은 판마다 새로 놓는다
 
 const SNOW = "#f6f9ff",
   BRIGHT = "#caf15e",
   QUARTER = Math.PI / 2;
 const ROOFS = ["#ff8a7a", "#7fb8ff", "#ffc65c", "#b79bff", "#6fd3a8"] as const,
   WALLS = ["#fff0d9", "#ffe1ea", "#e4f3ff", "#fff6c9", "#ece4ff"] as const;
-const CARS = ["#ff7d6b", "#5fb7ff"] as const;
 
 interface Shown {
-  thing: Thing;
+  wear: Wear;
   mesh: THREE.Mesh;
   halo: THREE.Mesh;
-  /** 다시 놓일 때 뿅 커진다 */
   size: number;
 }
 
-/** 동네 */
+/** 마당 */
 export class Scenery {
   readonly root = new THREE.Group();
   private readonly laid = new THREE.Group();
   private shown: Shown[] = [];
-  private readonly caps = new Map<Block, THREE.Mesh>();
-  private readonly puffs: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly shafts: THREE.Mesh[] = [];
-  private readonly veils: Veil[] = [];
-  private readonly bulbs = new THREE.MeshBasicMaterial({ color: "#fff3c4" });
   private readonly haloPaint = new THREE.MeshBasicMaterial({
     color: BRIGHT,
     transparent: true,
@@ -53,9 +45,10 @@ export class Scenery {
     land.rotation.x = -Math.PI / 2;
     land.position.y = -0.17;
     land.receiveShadow = true;
+    // 마당 밖으로 이어지는 젖은 길
     this.roadside = new THREE.Mesh(
       new THREE.PlaneGeometry(70, 2.7),
-      new THREE.MeshStandardMaterial({ color: "#aeb6c8", roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({ color: "#5f6b84", roughness: 0.6 }),
     );
     this.roadside.rotation.x = -Math.PI / 2;
     this.roadside.position.y = -0.16;
@@ -63,7 +56,7 @@ export class Scenery {
     this.root.add(land, this.roadside, this.laid);
   }
 
-  /** 새 동네를 놓는다 */
+  /** 새 마당을 놓는다 */
   lay(town: Town) {
     this.wipe();
     const { road } = town;
@@ -71,82 +64,35 @@ export class Scenery {
     const around = this.around(road.z, road.half);
     this.laid.add(around);
     this.addHouses(road.z);
-    let cars = 0;
-    for (const block of town.blocks) {
-      const paint = CARS[cars % CARS.length];
-      if (block.kind === "car") cars += 1;
-      const spot = new THREE.Vector3(block.x, 0, block.z),
-        tall = block.kind === "tree" ? 1.8 : 1.3,
-        wide = block.halfX + 0.5,
-        veil = new Veil([this.toy], spot, wide, tall),
-        [own] = veil.paints,
-        mesh = blockShape(block.kind, own, paint);
-      this.veils.push(veil);
-      mesh.position.copy(spot);
-      this.laid.add(mesh);
-      if (block.kind === "lamp") {
-        const shape = new THREE.SphereGeometry(0.17, 16, 12),
-          bulb = new THREE.Mesh(shape, this.bulbs);
-        bulb.position.set(block.x, 2.02, block.z);
-        this.laid.add(bulb);
-      }
-      if (block.kind !== "car") continue;
-      const cap = new Solid()
-        .box([1.36, 0.3, 1.08], "#ffffff", { at: [0, 1.32, 0] }, 0.14)
-        .ball(0.3, "#ffffff", { at: [0.3, 1.42, 0.1], size: [1.3, 0.6, 1.2] })
-        .mesh(own);
-      cap.position.set(block.x, 0, block.z);
-      this.caps.set(block, cap);
-      this.laid.add(cap);
-    }
-    for (const sunny of town.sunny) {
-      if (sunny.kind === "sun") this.addSun(sunny.x, sunny.z, sunny.r);
-      else this.addSteam(sunny.x, sunny.z);
-    }
-    for (const thing of town.things) {
-      const mesh = thingShape(thing.kind, this.toy),
-        wide = 0.3 + thing.size * 0.17,
-        outer = wide + 0.07,
-        ring = new THREE.RingGeometry(wide, outer, 28);
+    for (const patch of town.patches) this.addSun(patch.x, patch.z, patch.r);
+    for (const wear of town.wears) {
+      const mesh = wearShape(wear.kind, this.toy),
+        ring = new THREE.RingGeometry(0.42, 0.5, 28);
       ring.rotateX(-QUARTER);
       const halo = new THREE.Mesh(ring, this.haloPaint);
-      mesh.position.set(thing.x, 0, thing.z);
-      mesh.rotation.y = thing.turn;
-      halo.position.set(thing.x, 0.025, thing.z);
+      mesh.position.set(wear.x, 0, wear.z);
+      mesh.rotation.y = wear.turn;
+      halo.position.set(wear.x, 0.025, wear.z);
       this.laid.add(mesh, halo);
-      this.shown.push({ thing, mesh, halo, size: 1 });
+      this.shown.push({ wear, mesh, halo, size: 1 });
     }
   }
 
-  /** 붙일 수 있는 것은 고리를 두르고 들썩인다 */
-  update(dt: number, time: number, round: Round, isOver: boolean) {
+  /** 줄 것은 고리를 두르고 들썩인다. 주우면 사라진다 */
+  update(dt: number, time: number, isOver: boolean) {
     for (const one of this.shown) {
-      const { thing, mesh, halo } = one,
-        isReady = !isOver && !thing.isTaken && round.canTake(thing),
-        phase = time * 6 + thing.id,
+      const { wear, mesh, halo } = one,
+        isThere = !wear.isTaken && !isOver,
+        phase = time * 5 + wear.id,
         wave = Math.sin(phase),
-        bob = isReady ? Math.abs(wave) * 0.07 * LIVELY : 0;
-      if (thing.isTaken) one.size = 0;
-      else one.size += (1 - one.size) * ease(9, dt);
+        bob = Math.abs(wave) * 0.09 * LIVELY,
+        aim = isThere ? 1 : 0;
+      one.size += (aim - one.size) * ease(12, dt);
       mesh.visible = one.size > 0.02;
       const size = Math.max(0.01, one.size);
       mesh.scale.setScalar(size);
       mesh.position.y = bob;
-      halo.visible = isReady;
-    }
-    const { ball } = round;
-    for (const veil of this.veils) veil.update(dt, ball.x, ball.z, ball.r);
-    for (const [block, cap] of this.caps) cap.visible = block.hasSnow;
-    for (const [i, puff] of this.puffs.entries()) {
-      const turn = time * 0.55 + i * 0.29,
-        gone = turn - Math.floor(turn),
-        late = time + i,
-        drift = Math.sin(late) * 0.12 * gone * LIVELY,
-        size = 0.4 + gone * 0.9;
-      puff.position.y = 0.1 + gone * 1.5;
-      puff.position.x = puff.userData.x + drift;
-      puff.scale.setScalar(size);
-      puff.material.opacity = 0.5 * (1 - gone);
+      halo.visible = isThere;
     }
     for (const [i, shaft] of this.shafts.entries()) {
       const sway = time * 0.8 + i,
@@ -155,34 +101,23 @@ export class Scenery {
     }
   }
 
-  /** 가로등이 켜진다 */
-  light(isOn: boolean) {
-    const glow = isOn ? "#ffd35a" : "#fff3c4";
-    this.bulbs.color.set(glow);
-  }
-
   /** 돌려 쓰는 재질까지 치운다 */
   dispose() {
     this.wipe();
-    this.bulbs.dispose();
     this.haloPaint.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */
 
   private wipe() {
-    const shared: unknown[] = [this.toy, this.bulbs, this.haloPaint];
+    const shared: unknown[] = [this.toy, this.haloPaint];
     this.laid.traverse((each) => {
       if (!(each instanceof THREE.Mesh)) return;
       each.geometry.dispose();
       if (!shared.includes(each.material)) each.material.dispose();
     });
     this.laid.clear();
-    for (const veil of this.veils) veil.dispose();
-    this.veils.length = 0;
     this.shown = [];
-    this.caps.clear();
-    this.puffs.length = 0;
     this.shafts.length = 0;
   }
 
@@ -227,31 +162,6 @@ export class Scenery {
     blooms.castShadow = false;
     blooms.position.set(x, 0, z);
     this.laid.add(spot, shaft, blooms);
-  }
-
-  private addSteam(x: number, z: number) {
-    const lid = new Solid()
-      .tube(0.46, 0.46, 0.03, "#5d667a", { at: [0, -0.08, 0] })
-      .ring(0.46, 0.03, "#434b5e", { at: [0, -0.07, 0], turn: [QUARTER, 0, 0] })
-      .box([0.56, 0.02, 0.06], "#434b5e", { at: [0, -0.055, 0.12] }, 0.01)
-      .box([0.56, 0.02, 0.06], "#434b5e", { at: [0, -0.055, -0.12] }, 0.01)
-      .mesh(this.toy);
-    lid.position.set(x, 0, z);
-    this.laid.add(lid);
-    for (let i = 0; i < 4; i += 1) {
-      const shape = new THREE.SphereGeometry(0.34, 14, 10),
-        mist = new THREE.MeshBasicMaterial({
-          color: "#ffffff",
-          transparent: true,
-          opacity: 0.4,
-          depthWrite: false,
-        }),
-        puff = new THREE.Mesh(shape, mist);
-      puff.userData.x = x;
-      puff.position.set(x, 0, z);
-      this.puffs.push(puff);
-      this.laid.add(puff);
-    }
   }
 
   // 뒤와 옆의 집들. 찻길 자리는 비운다
@@ -331,60 +241,4 @@ function house(i: number, toy: THREE.Material): THREE.Mesh {
     .box([0.36, 0.7, 0.36], "#d98a72", { at: [0.9, chimney, -0.4] }, 0.04)
     .box([0.42, 0.14, 0.42], SNOW, { at: [0.9, chimneyTop, -0.4] }, 0.05)
     .mesh(toy);
-}
-
-function blockShape(kind: BlockKind, toy: THREE.Material, paint: string): THREE.Mesh {
-  const solid = new Solid();
-  if (kind === "tree") {
-    solid.tube(0.13, 0.16, 0.5, "#a9744a", { at: [0, 0.15, 0] });
-    const tiers = [
-      [0.64, 0.66, 0.62],
-      [0.52, 0.6, 1.02],
-      [0.36, 0.52, 1.4],
-    ];
-    for (const [r, tall, y] of tiers) {
-      const capWide = r * 0.7,
-        capTall = tall * 0.66,
-        capY = y + tall * 0.2,
-        leaf = new THREE.ConeGeometry(r, tall, 16),
-        snow = new THREE.ConeGeometry(capWide, capTall, 16);
-      solid.add(leaf, "#5fc08a", { at: [0, y, 0] });
-      solid.add(snow, SNOW, { at: [0, capY, 0] });
-    }
-    solid.ball(0.08, "#ffd23f", { at: [0, 1.7, 0] });
-  } else if (kind === "lamp") {
-    solid
-      .tube(0.17, 0.22, 0.16, "#3f6b57", { at: [0, 0.02, 0] })
-      .tube(0.05, 0.06, 1.8, "#3f6b57", { at: [0, 0.95, 0] })
-      .tube(0.12, 0.09, 0.08, "#3f6b57", { at: [0, 1.85, 0] })
-      .tube(0.05, 0.22, 0.12, SNOW, { at: [0, 2.22, 0] });
-  } else if (kind === "post") {
-    solid
-      .box([0.12, 0.6, 0.12], "#a9744a", { at: [0, 0.2, 0] }, 0.03)
-      .box([0.62, 0.62, 0.46], "#e8504f", { at: [0, 0.72, 0] }, 0.16)
-      .box([0.34, 0.05, 0.04], "#7a2320", { at: [0, 0.8, 0.23] }, 0.02)
-      .box([0.62, 0.16, 0.48], SNOW, { at: [0, 1.05, 0] }, 0.08);
-  } else if (kind === "bench") {
-    solid
-      .box([1.5, 0.09, 0.36], "#e0a064", { at: [0, 0.4, 0.08] }, 0.04)
-      .box([1.5, 0.3, 0.08], "#e0a064", { at: [0, 0.68, -0.16], turn: [-0.14, 0, 0] }, 0.04)
-      .box([1.36, 0.12, 0.32], SNOW, { at: [0, 0.48, 0.09] }, 0.06)
-      .box([1.44, 0.1, 0.14], SNOW, { at: [0, 0.86, -0.19] }, 0.05)
-      .box([0.09, 0.42, 0.34], "#3f6b57", { at: [0.58, 0.18, 0.05] }, 0.03)
-      .box([0.09, 0.42, 0.34], "#3f6b57", { at: [-0.58, 0.18, 0.05] }, 0.03);
-  } else {
-    solid
-      .box([2.3, 0.56, 1.32], paint, { at: [0, 0.46, 0] }, 0.2)
-      .box([1.36, 0.56, 1.14], paint, { at: [0, 0.92, 0] }, 0.18)
-      .box([1.42, 0.32, 0.9], "#cfeaff", { at: [0, 0.95, 0] }, 0.08)
-      .box([0.96, 0.32, 1.18], "#cfeaff", { at: [0, 0.95, 0] }, 0.08)
-      .ball(0.1, "#fff3a8", { at: [1.13, 0.52, 0.4] })
-      .ball(0.1, "#fff3a8", { at: [1.13, 0.52, -0.4] });
-    for (const x of [0.68, -0.68])
-      for (const z of [0.56, -0.56])
-        solid
-          .tube(0.25, 0.25, 0.2, "#3a4152", { at: [x, 0.17, z], turn: [QUARTER, 0, 0] })
-          .tube(0.11, 0.11, 0.22, "#ffffff", { at: [x, 0.17, z], turn: [QUARTER, 0, 0] });
-  }
-  return solid.mesh(toy);
 }

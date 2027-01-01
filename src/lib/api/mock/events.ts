@@ -347,10 +347,10 @@ const MOCK_EVENTS: MockEvent[] = [
     eventId: "snowball01",
     slug: "snowball",
     activityId: "snowball",
-    card: { title: "눈 온 김에", summary: "눈덩이를 굴려 눈사람 셋을 세워요.", order: 33 },
+    card: { title: "눈 온 김에", summary: "눈덩이를 딱 맞게 키워 눈사람 셋을 쌓아요.", order: 33 },
     copy: {
       upcoming: "곧 문을 열어요.",
-      live: "끌면 그쪽으로 굴러요.",
+      live: "흰 눈 위로 끌면 커지고, 길에서는 녹아요.",
       ended: "이벤트가 끝났어요.",
     },
   },
