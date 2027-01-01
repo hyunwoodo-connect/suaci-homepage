@@ -6,11 +6,11 @@ import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { WALL } from "./palette";
 
-// 그리는 틀: 렌더러·장면·카메라·빛. 카메라는 러그 앞에서 방을 내려다본다 — 방을 뛰어다니는 내 얼굴이 보이는 높이다.
-// 화면 위쪽에 소파와 서랍장, 가운데 양옆에 건조대와 화분, 아래 양옆에 바구니와 고양이, 그 한가운데에 내가 선다
+// 그리는 틀: 렌더러·장면·카메라·빛. 카메라는 러그 위에서 바닥을 깊이 내려다본다 — 흩어진 양말의 무늬가 눌리지 않고 읽히는 각이다.
+// 화면 위쪽에 소파·나·바구니·서랍장이 한 줄로 서고, 그 아래 러그가 화면을 채운다
 
 /** 끝 장면에서 다가가 보는 곳 */
-export type Cut = "chest" | "bed";
+export type Cut = "chest" | "sofa";
 
 /** 카메라 한 벌: 화각·자리·보는 곳 */
 interface View {
@@ -22,26 +22,26 @@ interface View {
 /** 세운 화면과 눕힌 화면 */
 const TALL: View = {
     fov: 40,
-    eye: new THREE.Vector3(0, 4.25, 6.75),
-    aim: new THREE.Vector3(0, 1.1, -0.2),
+    eye: new THREE.Vector3(0, 7.33, 6.55),
+    aim: new THREE.Vector3(0, 0, 0.82),
   },
-  // 눕힌 화면: 물러나서 본다 — 뒷줄(소파·서랍장)에 선 내 머리가 위쪽 알약 아래에 다 들어오고 러그 앞 끝이 화면 바닥에 닿는다
+  // 눕힌 화면: 위아래가 좁다 — 뒷줄에 선 내 머리가 위쪽 알약 아래에 들어오고 러그 앞 끝이 화면 바닥의 한 줄 안내 위에 닿는다
   WIDE: View = {
-    fov: 34,
-    eye: new THREE.Vector3(0, 3.6, 6.9),
-    aim: new THREE.Vector3(0, 0.88, 0.2),
+    fov: 36,
+    eye: new THREE.Vector3(0, 7.4, 6.5),
+    aim: new THREE.Vector3(0, 0.1, 0.8),
   };
-/** 끝 장면의 두 컷: 서랍이 탁 닫히는 것을 가까이서, 그다음 침대 쪽으로 */
+/** 끝 장면의 두 컷: 서랍이 탁 닫히는 것을 가까이서, 그다음 소파에 눕는 나를 */
 const CUTS: Record<Cut, View> = {
   chest: {
     fov: 40,
-    eye: new THREE.Vector3(0.2, 3.3, 0.7),
+    eye: new THREE.Vector3(0.3, 3.4, 1.1),
     aim: new THREE.Vector3(1.08, 0.2, -1.55),
   },
-  bed: {
+  sofa: {
     fov: 40,
-    eye: new THREE.Vector3(-5.3, 4.5, 6.4),
-    aim: new THREE.Vector3(-5.3, 0.95, -1.9),
+    eye: new THREE.Vector3(-0.98, 3, 3.8),
+    aim: new THREE.Vector3(-0.98, 0.55, -1.9),
   },
 };
 /** 이 가로세로비부터 눕힌 화면의 카메라로 바뀌기 시작해, 여기서 다 바뀐다 */
@@ -81,14 +81,13 @@ export class Stage extends BaseStage {
   /** 눕힌 정도(0 = 세운 화면, 1 = 눕힌 화면) — 눕힌 화면은 위아래가 좁아 컷을 더 다가가서 잡는다 */
   private wide = 0;
   private isPlaced = false;
-  private lastCut: Cut | null = null;
+  private readonly caster = new THREE.Raycaster();
+  private readonly pointer = new THREE.Vector2();
   private time = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     const camera = new THREE.PerspectiveCamera(TALL.fov, 1, 0.1, 60);
     super(canvas, camera);
-    // 숨은 양말은 발끝만 그린다(나머지는 재질마다의 자르는 면으로 잘라 낸다)
-    this.renderer.localClippingEnabled = true;
     this.scene.background = this.wall;
     this.reflect();
     const { sky, sun, lamp } = this;
@@ -118,6 +117,17 @@ export class Stage extends BaseStage {
     eye.lerpVectors(TALL.eye, WIDE.eye, wide).sub(aim);
     eye.multiplyScalar(narrow).add(aim);
     this.camera.updateProjectionMatrix();
+  }
+
+  /** 캔버스의 그 자리(px)를 눌렀을 때 맨 앞에 닿는 것. 없으면 null */
+  hit(x: number, y: number, things: readonly THREE.Object3D[]): THREE.Object3D | null {
+    const { clientWidth, clientHeight } = this.canvas,
+      across = (x / clientWidth) * 2 - 1,
+      down = 1 - (y / clientHeight) * 2;
+    this.pointer.set(across, down);
+    this.caster.setFromCamera(this.pointer, this.camera);
+    const [first] = this.caster.intersectObjects([...things], false);
+    return first?.object ?? null;
   }
 
   /** 화면을 흔든다(0..1) */
@@ -151,9 +161,6 @@ export class Stage extends BaseStage {
     this.time += dt;
     this.dim(dt);
     this.shake *= 1 - ease(9, dt);
-    // 침대는 다른 방이다 — 훑어 가지 않고 바로 넘어간다
-    if (cut === "bed" && this.lastCut !== "bed") this.isPlaced = false;
-    this.lastCut = cut;
     const view = cut ? CUTS[cut] : this.room,
       isSnap = REDUCED_MOTION || !this.isPlaced,
       rate = cut ? 3.4 : 6,

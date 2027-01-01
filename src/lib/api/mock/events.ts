@@ -324,7 +324,7 @@ const MOCK_EVENTS: MockEvent[] = [
     card: { title: "양말 한 짝 어디 갔어", summary: "분명 두 짝 넣고 돌렸는데.", order: 23 },
     copy: {
       upcoming: "곧 문을 열어요.",
-      live: "같은 무늬 발끝을 잡아 쭉 뽑아요.",
+      live: "같은 무늬 두 짝을 찾아 눌러요.",
       ended: "이벤트가 끝났어요.",
     },
   },

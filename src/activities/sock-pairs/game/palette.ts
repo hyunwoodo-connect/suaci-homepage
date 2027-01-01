@@ -18,21 +18,13 @@ export const CHEST = "#7aa8ff",
   CHEST_INSIDE = "#4f76c9",
   /** 닫힌 서랍 사이의 틈 */
   CHEST_GAP = "#2c447d";
-/** 뒤집힌 채 말린 양말: 안쪽 천·접힌 목·목의 줄무늬와 뒤꿈치와 발끝 */
-export const INSIDE_OUT = "#f7efe2",
-  INSIDE_CUFF = "#e3d4bd",
-  SOCK_TRIM = "#ff7a66";
-/** 스탠드 불빛과 화분 */
+/** 든 양말에 두르는 테두리 */
+export const RIM = "#2b2340";
+/** 스탠드 불빛 */
 export const LAMP = "#fff0b8",
-  LAMP_POST = "#fff6ea",
-  LEAF = "#55c08a",
-  POT = "#ff9d7a";
-/** 이불과 쿠션, 침대 밑에서 나오는 것들(먼지 뭉치·리모컨·과자 봉지) */
-export const QUILT = "#c9b6ff",
-  QUILT_DOT = "#fff6ea",
+  LAMP_POST = "#fff6ea";
+/** 소파: 몸·방석·쿠션·쿠션의 단추 */
+export const SOFA = "#c9b6ff",
+  SOFA_SEAT = "#fff6ea",
   CUSHION = "#ff9db5",
-  CUSHION_BUTTON = "#fff6ea",
-  DUST = "#b9b3c4",
-  REMOTE = "#4a4660",
-  REMOTE_KEY = "#ff7a66",
-  SNACK = "#ff8a3d";
+  CUSHION_BUTTON = "#fff6ea";

@@ -4,25 +4,27 @@ import { ease } from "@/lib/avatar/motion";
 import { drawTexture } from "@/lib/game-kit/solid";
 
 import type { SockKind } from "./kinds";
+import { RIM } from "./palette";
 import { KIND_COLORS, PATTERN_SIZE, paintPattern } from "./patterns";
 
 // 양말을 빚는 곳: 무늬마다의 재질, 납작하고 통통한 양말 한 짝, 돌돌 만 켤레 뭉치.
-// 뭉치는 내 손에서 말려 어깨 너머 서랍 칸으로 크게 날아간다
+// 뭉치는 두 짝이 만난 자리에서 말려 서랍 칸으로 크게 날아간다
 
 /** 양말의 길이(m) — 멀리 있는 발끝의 무늬도 읽히게 진짜보다 크다 */
 export const SOCK_LENGTH = 0.6;
-/** 양말의 발끝까지(양말 가운데에서 +x 로)와 발의 가운데 줄(+z 로) — 길이에 대한 비 */
-export const TOE_REACH = 0.56,
-  FOOT_LINE = 0.27;
 /** 서랍에 든 켤레 뭉치의 반지름(m) */
 export const PAIR_RADIUS = 0.075;
-/** 손에서 마는 시간과 서랍까지 날아가는 시간(ms), 날아가는 포물선의 높이(m) */
-export const ROLL_MS = 220,
+/** 뭉치가 부푸는 시간과 서랍까지 날아가는 시간(ms), 날아가는 포물선의 높이(m) */
+const ROLL_MS = 220,
   THROW_MS = 460;
 const THROW_LIFT = 1.2;
 /** 앞코 띠가 덮는 둥근 끝의 각(라디안) */
 const CAP_SWEEP = 1.7;
 const QUARTER_TURN = Math.PI / 2;
+/** 테두리 껍데기: 양말에 대한 크기(옆·위)와 내려앉는 깊이(m) */
+const RIM_WIDE = 1.09,
+  RIM_TALL = 1.4,
+  RIM_LOW = -0.02;
 /** 앞코·뒤꿈치 띠: 무늬가 없는 양말은 바탕을 이만큼 짙게 */
 const TRIM_SHADE = 0.62;
 
@@ -37,12 +39,9 @@ export function trimOf(kind: SockKind): THREE.Color {
 /** 날아가는 뭉치 하나 */
 interface Flier {
   mesh: THREE.Mesh;
-  /** 떠나는 곳 — 내 손(움직인다)을 그대로 든다 */
   from: THREE.Vector3;
   to: THREE.Vector3;
-  /** 손을 떠난 자리 */
-  start: THREE.Vector3;
-  /** 손을 떠나는 때(ms) */
+  /** 떠나는 때(ms) */
   since: number;
   onLand: () => void;
 }
@@ -56,6 +55,7 @@ export class Socks {
   private readonly bands: THREE.MeshStandardMaterial[] = [];
   private readonly pairGeometry = new THREE.SphereGeometry(PAIR_RADIUS, 14, 10);
   private readonly materials = new Map<SockKind, THREE.MeshStandardMaterial>();
+  private readonly rimMaterial = new THREE.MeshBasicMaterial({ color: RIM, side: THREE.BackSide });
 
   /** 그 무늬의 재질(양말과 서랍 속 뭉치가 같이 쓴다) */
   materialOf(kind: SockKind): THREE.MeshStandardMaterial {
@@ -76,15 +76,15 @@ export class Socks {
     return mesh;
   }
 
-  /** 바닥에 누운 양말 한 짝(발끝이 +x). 재질은 부르는 쪽이 갈아 끼우고, 앞코·뒤꿈치 띠의 색은 tint 로 맞춘다.
-   *  clip: 숨은 양말을 자르는 면(띠도 같이 잘린다) */
-  sock(material: THREE.Material, clip: THREE.Plane | null = null): THREE.Mesh {
-    const mesh = new THREE.Mesh(this.sockGeometry, material),
+  /** 그 무늬의 양말 한 짝(바닥에 누웠다, 발끝이 +x). 앞코·뒤꿈치에는 무늬색 띠가 덧대어 있다 */
+  sock(kind: SockKind): THREE.Mesh {
+    const material = this.materialOf(kind),
+      mesh = new THREE.Mesh(this.sockGeometry, material),
       band = new THREE.MeshStandardMaterial({ roughness: 0.82, side: THREE.DoubleSide }),
       caps = new THREE.Mesh(this.capGeometry, band);
     band.envMapIntensity = 0.35;
-    if (clip) band.clippingPlanes = [clip];
-    band.clipShadows = true;
+    const trim = trimOf(kind);
+    band.color.copy(trim);
     this.bands.push(band);
     mesh.castShadow = true;
     caps.castShadow = true;
@@ -92,20 +92,20 @@ export class Socks {
     return mesh;
   }
 
-  /** 그 양말의 앞코·뒤꿈치 띠를 그 무늬의 색으로 물들인다 */
-  tint(sock: THREE.Mesh, kind: SockKind) {
-    const [caps] = sock.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[],
-      trim = trimOf(kind);
-    caps?.material.color.copy(trim);
+  /** 든 양말에 두르는 짙은 테두리: 양말보다 조금 큰 껍데기의 안쪽 면만 그린다(양말의 자식으로 단다) */
+  rim(): THREE.Mesh {
+    const mesh = new THREE.Mesh(this.sockGeometry, this.rimMaterial);
+    mesh.scale.set(RIM_WIDE, RIM_TALL, RIM_WIDE);
+    mesh.position.y = RIM_LOW;
+    return mesh;
   }
 
-  /** 켤레 뭉치를 from(내 손)에서 말다가 since 에 to(서랍 칸)로 던진다 */
+  /** 켤레 뭉치가 from 에서 부풀다가 since 에 to(서랍 칸)로 날아간다 */
   toss(kind: SockKind, from: THREE.Vector3, to: THREE.Vector3, since: number, onLand: () => void) {
-    const mesh = this.pairBall(kind),
-      goal = to.clone();
+    const mesh = this.pairBall(kind);
     this.root.add(mesh);
-    const start = new THREE.Vector3();
-    this.fliers.push({ mesh, from, to: goal, start, since, onLand });
+    const flier = { mesh, from: from.clone(), to: to.clone(), since, onLand };
+    this.fliers.push(flier);
   }
 
   /** 한 프레임 */
@@ -118,8 +118,6 @@ export class Socks {
         along = (now - flier.since) / THROW_MS;
       mesh.rotation.x += spin;
       if (along <= 0) {
-        // 아직 손안: 손을 따라다니며 커진다
-        flier.start.copy(flier.from);
         mesh.position.copy(flier.from);
         const size = grown * 1.5;
         mesh.scale.setScalar(size);
@@ -129,7 +127,7 @@ export class Socks {
         swing = flown * Math.PI,
         arc = Math.sin(swing) * THROW_LIFT,
         shrunk = 1.5 - flown * 0.5;
-      mesh.position.lerpVectors(flier.start, flier.to, flown);
+      mesh.position.lerpVectors(flier.from, flier.to, flown);
       mesh.position.y += arc;
       mesh.scale.setScalar(shrunk);
       if (flown < 1) return true;
@@ -152,6 +150,7 @@ export class Socks {
     this.capGeometry.dispose();
     for (const band of this.bands) band.dispose();
     this.pairGeometry.dispose();
+    this.rimMaterial.dispose();
     for (const material of this.materials.values()) {
       material.map?.dispose();
       material.dispose();

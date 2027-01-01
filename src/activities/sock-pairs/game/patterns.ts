@@ -1,7 +1,7 @@
 import type { SockKind } from "./kinds";
 
-// 양말의 무늬를 그린다(텍스처 한 장). 무늬마다 바탕색과 무늬색이 있고, 일부러 닮게 둔 무늬(빗금 둘, 점 둘)는 색까지 같다 —
-// 색으로는 못 가르고 모양을 봐야 한다. 그림의 위가 양말의 목, 오른쪽 아래가 발끝, 왼쪽 아래가 뒤꿈치다
+// 양말의 무늬를 그린다(텍스처 한 장). 무늬마다 바탕색과 무늬색이 있고, 일부러 닮게 둔 쌍(kinds 의 TWIN_SETS)은 색까지 같다 —
+// 색으로는 못 가르고 모양을 봐야 한다. 폰에서 손톱만 하게 보여도 갈리게 무늬는 굵게 그린다. 그림의 위가 양말의 목, 오른쪽 아래가 발끝, 왼쪽 아래가 뒤꿈치다
 
 /** 무늬 한 장의 한 변(px) */
 export const PATTERN_SIZE = 128;
@@ -16,14 +16,13 @@ export const KIND_COLORS: Readonly<Record<SockKind, readonly [string, string]>> 
   lines: ["#a27bff", "#ffffff"],
   cuff: ["#3fc7c0", "#ffd23a"],
   slash: ["#ff8a3d", "#ffffff"],
-  backslash: ["#ff8a3d", "#ffffff"],
   specks: ["#4f9dff", "#ffffff"],
   rings: ["#4f9dff", "#ffffff"],
-  zigzag: ["#ffffff", "#ff5c8a"],
+  zigzag: ["#ffffff", "#3d7bff"],
   half: ["#ffd23a", "#3d7bff"],
-  plus: ["#ff5c5c", "#ffffff"],
+  plus: ["#ffd23a", "#ff5c5c"],
   waves: ["#8fdcff", "#2f5fd0"],
-  argyle: ["#c8ee7a", "#2e9d6c"],
+  argyle: ["#6fd08a", "#ffffff"],
   heel: ["#f3f0ea", "#3b3350"],
 };
 
@@ -58,7 +57,7 @@ const PAINTERS: Readonly<Record<SockKind, Painter>> = {
     for (let y = 18; y < size; y += 28) pen.fillRect(0, y, size, 13);
   },
   dots: (pen, size) => {
-    eachOnGrid(size, 30, (x, y) => disc(pen, x, y, 8));
+    eachOnGrid(size, 36, (x, y) => disc(pen, x, y, 10));
   },
   check: (pen, size) => {
     const step = 22;
@@ -77,21 +76,20 @@ const PAINTERS: Readonly<Record<SockKind, Painter>> = {
   cuff: (pen, size) => {
     pen.fillRect(0, 0, size, 34);
   },
-  slash: (pen, size) => slashes(pen, size, 1),
-  backslash: (pen, size) => slashes(pen, size, -1),
+  slash: (pen, size) => slashes(pen, size),
   specks: (pen, size) => {
-    eachOnGrid(size, 22, (x, y) => disc(pen, x, y, 4.5));
+    eachOnGrid(size, 30, (x, y) => disc(pen, x, y, 7.5));
   },
   rings: (pen, size) => {
-    pen.lineWidth = 3.5;
-    eachOnGrid(size, 22, (x, y) => {
+    pen.lineWidth = 5;
+    eachOnGrid(size, 36, (x, y) => {
       pen.beginPath();
-      pen.arc(x, y, 5.5, 0, FULL_TURN);
+      pen.arc(x, y, 9, 0, FULL_TURN);
       pen.stroke();
     });
   },
   zigzag: (pen, size) => {
-    pen.lineWidth = 8;
+    pen.lineWidth = 10;
     for (let y = 22; y < size + 20; y += 32) {
       pen.beginPath();
       for (let x = 0, peak = y; x <= size; x += 16, peak = 2 * y - 16 - peak) pen.lineTo(x, peak);
@@ -103,13 +101,13 @@ const PAINTERS: Readonly<Record<SockKind, Painter>> = {
     pen.fillRect(0, half, size, half);
   },
   plus: (pen, size) => {
-    eachOnGrid(size, 34, (x, y) => {
-      const left = x - 9,
-        top = y - 9,
-        barTop = y - 3,
-        barLeft = x - 3;
-      pen.fillRect(left, barTop, 18, 6);
-      pen.fillRect(barLeft, top, 6, 18);
+    eachOnGrid(size, 36, (x, y) => {
+      const left = x - 11,
+        top = y - 11,
+        barTop = y - 4,
+        barLeft = x - 4;
+      pen.fillRect(left, barTop, 22, 8);
+      pen.fillRect(barLeft, top, 8, 22);
     });
   },
   waves: (pen, size) => {
@@ -181,13 +179,13 @@ function eachOnGrid(size: number, step: number, draw: (x: number, y: number) => 
   }
 }
 
-// 비스듬한 굵은 줄(lean: 1 이면 오른쪽 위로, -1 이면 왼쪽 위로)
-function slashes(pen: CanvasRenderingContext2D, size: number, lean: number) {
+// 비스듬한 굵은 줄
+function slashes(pen: CanvasRenderingContext2D, size: number) {
   pen.lineWidth = 9;
   for (let offset = -size; offset < size * 2; offset += 26) {
     pen.beginPath();
     pen.moveTo(offset, size);
-    const top = offset + size * lean;
+    const top = offset + size;
     pen.lineTo(top, 0);
     pen.stroke();
   }

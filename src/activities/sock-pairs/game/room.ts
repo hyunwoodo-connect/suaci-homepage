@@ -2,37 +2,44 @@ import * as THREE from "three";
 
 import { Solid, drawTexture, toyMaterial } from "@/lib/game-kit/solid";
 
+import { ease } from "@/lib/avatar/motion";
+
 import {
   CUSHION,
+  CUSHION_BUTTON,
   FLOOR,
   FLOOR_SEAM,
   LAMP,
   LAMP_POST,
-  QUILT,
-  QUILT_DOT,
   RUG,
   RUG_EDGE,
   SKY_LOW,
   SKY_TOP,
+  SOFA,
+  SOFA_SEAT,
   SUNSET,
   TRIM,
   WALL,
 } from "./palette";
 
-// 빨래를 걷는 저녁의 거실: 노을 든 창, 민트 러그, 빨래 바구니. 침대는 벽을 따라 한참 왼쪽(화면 밖)의 내 방에 있고 끝 장면에만 보인다.
-// 침대와 바구니는 받은 모델이고, 서랍장은 dresser 가, 건조대·소파·화분은 nooks 가 따로 그린다(움직인다)
+// 빨래를 걷는 저녁의 거실: 노을 든 창, 민트 러그, 긴 소파, 빨래 바구니. 러그 위에 양말이 흩어지고, 뒷줄에 내가 서고 바구니와 서랍장이 놓인다.
+// 바구니는 받은 모델이고 서랍장은 dresser 가 따로 그린다(움직인다)
 
-/** 내가 서서 둘러보는 자리(러그 한가운데, 화면 쪽을 본다) — 뒤의 숨을 곳들을 머리로 가리지 않게 가운데 줄은 비워 둔다 */
-export const HOME = new THREE.Vector3(0, 0, 0.8);
-/** 빨래 바구니가 놓인 자리 */
-export const BASKET_AT = new THREE.Vector3(-0.92, 0, 1.15);
-/** 침대가 놓인 자리(바닥 가운데) — 베개는 오른쪽(+x) 끝에 있다 */
-export const BED_AT = new THREE.Vector3(-5.4, 0, -1.9);
-/** 누웠을 때 엉덩이가 오는 자리(높이는 구름 요의 윗면) */
-export const BED_REST = new THREE.Vector3(-5.5, 0.75, -1.9);
-/** 침대의 길이(내 키보다 길다)와 바구니의 높이(m) */
-const BED_LENGTH = 2.5,
-  BASKET_HEIGHT = 0.72;
+/** 내가 서서 구경하는 자리(러그 뒤, 소파 앞 — 화면 쪽을 본다). 양말이 흩어지는 바닥을 가리지 않는다 */
+export const HOME = new THREE.Vector3(-0.78, 0, -1.02);
+/** 빨래 바구니가 놓인 자리와 양말이 쏟아져 나오는 자리(바구니 위) */
+export const BASKET_AT = new THREE.Vector3(0.1, 0, -1.08),
+  BASKET_MOUTH = new THREE.Vector3(0.1, 0.8, -0.9);
+/** 소파가 놓인 자리(바닥 가운데)와 길이 — 다리를 뻗고 누울 만큼 길다. 팔걸이는 오른쪽 끝에만 있다(베개가 된다) */
+const SOFA_AT = new THREE.Vector3(-0.98, 0, -2.12),
+  SOFA_LONG = 2.1;
+/** 소파의 앉는 면의 높이(m) */
+const SEAT_HIGH = 0.5;
+/** 소파에 누울 때 발이 놓이는 자리 — 머리는 오른쪽 쿠션에 얹힌다 */
+export const SOFA_REST = new THREE.Vector3(-1.86, SEAT_HIGH, -1.94);
+/** 바구니의 높이(m), 쏟을 때 앞으로 기우는 각(라디안) */
+const BASKET_HEIGHT = 0.72,
+  BASKET_TIP = 0.7;
 const QUARTER_TURN = Math.PI / 2,
   FULL_TURN = Math.PI * 2;
 
@@ -43,41 +50,40 @@ export class Room {
   private readonly rug: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   private readonly floor: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   private readonly sky: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private readonly props = new THREE.Group();
-  /** 침대(끝 장면에만 보인다)와 누우면 덮는 이불 */
-  private readonly bed = new THREE.Group();
-  private readonly blanket: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-  /** 빨래 바구니(뒤질 때 번쩍 들린다) */
-  readonly basket = new THREE.Group();
+  private readonly sofa: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+  /** 빨래 바구니(양말을 쏟을 때 앞으로 기운다) */
+  private readonly basket = new THREE.Group();
+  /** 바구니가 기운 정도(0..1, 쏟으면 1 이 되었다가 잦아든다) */
+  private tip = 0;
 
   constructor() {
     this.floor = buildFloor();
     this.solid = buildFurniture();
     this.rug = buildRug();
     this.sky = buildSky();
-    this.blanket = buildBlanket();
-    this.blanket.position.copy(BED_REST);
-    this.blanket.visible = false;
-    this.root.add(this.floor, this.solid, this.rug, this.sky, this.props, this.blanket);
+    this.sofa = buildSofa();
+    this.sofa.position.copy(SOFA_AT);
+    this.basket.position.copy(BASKET_AT);
+    this.root.add(this.floor, this.solid, this.rug, this.sky, this.sofa, this.basket);
   }
 
-  /** 받은 침대와 바구니를 제자리에 놓는다 */
-  furnish(bed: THREE.Group, basket: THREE.Group) {
-    const bedSize = sizeOf(bed),
-      bedScale = BED_LENGTH / bedSize.z;
-    stand(bed, bedScale);
-    // 모델은 앞뒤(z)로 길다 — 벽을 따라 옆으로 눕힌다
-    const bedHolder = new THREE.Group();
-    bedHolder.rotation.y = QUARTER_TURN;
-    bedHolder.position.copy(BED_AT);
-    bedHolder.add(bed);
-    const basketScale = BASKET_HEIGHT / sizeOf(basket).y;
-    stand(basket, basketScale);
+  /** 받은 바구니를 제자리에 놓는다 */
+  furnish(basket: THREE.Group) {
+    const scale = BASKET_HEIGHT / sizeOf(basket).y;
+    stand(basket, scale);
     basket.rotation.y = 0.5;
-    this.basket.position.copy(BASKET_AT);
     this.basket.add(basket);
-    this.bed.add(bedHolder);
-    this.props.add(this.bed, this.basket);
+  }
+
+  /** 바구니가 앞으로 기울며 양말을 쏟는다 */
+  pour() {
+    this.tip = 1;
+  }
+
+  /** 한 프레임 */
+  update(dt: number) {
+    this.tip *= 1 - ease(3.2, dt);
+    this.basket.rotation.x = this.tip * BASKET_TIP;
   }
 
   /** 창밖이 저문 정도(0 = 노을, 1 = 밤) */
@@ -85,24 +91,14 @@ export class Room {
     this.sky.material.color.lerpColors(SKY_DAY, SKY_NIGHT, night);
   }
 
-  /** 침대를 보인다(끝 장면) */
-  showBed(isShown: boolean) {
-    this.bed.visible = isShown;
-  }
-
-  /** 이불을 덮는다(새 판이면 걷는다) */
-  tuckIn(isTucked: boolean) {
-    this.blanket.visible = isTucked;
-  }
-
   dispose() {
     this.root.removeFromParent();
-    for (const mesh of [this.floor, this.solid, this.rug, this.sky, this.blanket]) {
+    for (const mesh of [this.floor, this.solid, this.rug, this.sky, this.sofa]) {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
     this.sky.material.map?.dispose();
-    this.props.traverse((part) => {
+    this.basket.traverse((part) => {
       const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
       mesh.geometry?.dispose();
       mesh.material?.map?.dispose();
@@ -178,10 +174,10 @@ function roundedSlab(width: number, depth: number, radius: number, height: numbe
 
 function buildRug(): Built {
   const solid = new Solid(),
-    edge = roundedSlab(2.9, 3.5, 0.5, 0.02),
-    pile = roundedSlab(2.66, 3.26, 0.42, 0.035);
-  solid.add(edge, RUG_EDGE, { at: [0, 0, 0.45] });
-  solid.add(pile, RUG, { at: [0, 0, 0.45] });
+    edge = roundedSlab(2.9, 4.5, 0.5, 0.02),
+    pile = roundedSlab(2.66, 4.26, 0.42, 0.035);
+  solid.add(edge, RUG_EDGE, { at: [0, 0, 0.9] });
+  solid.add(pile, RUG, { at: [0, 0, 0.9] });
   const fuzzy = toyMaterial(0.95),
     mesh = solid.mesh(fuzzy);
   mesh.castShadow = false;
@@ -218,19 +214,24 @@ function addCorner(solid: Solid) {
   solid.tube(0.16, 0.27, 0.32, LAMP, { at: [lampX, 1.42, lampZ] });
 }
 
-// 덮는 이불: 발치부터 어깨까지 불룩하게(머리는 오른쪽 베개에 나와 있다)
-function buildBlanket(): Built {
-  const solid = new Solid();
-  solid.ball(0.5, QUILT, { at: [-0.38, 0.02, 0.04], size: [1.55, 0.9, 1.08] });
-  for (const [x, z] of [
-    [-0.8, 0.2],
-    [-0.3, 0.36],
-    [0.1, 0.12],
-    [-0.5, -0.1],
-  ])
-    solid.ball(0.07, QUILT_DOT, { at: [x, 0.43, z], size: [1, 0.3, 1] });
-  solid.ball(0.09, CUSHION, { at: [0.12, 0.36, 0.3], size: [1, 0.3, 1] });
-  const fuzzy = toyMaterial(0.92);
+// 연보라 긴 소파: 몸·등받이·긴 방석, 오른쪽 끝에만 팔걸이와 분홍 쿠션(누우면 베개), 왼쪽 끝은 트여 발을 뻗는다
+function buildSofa(): Built {
+  const solid = new Solid(),
+    half = SOFA_LONG / 2,
+    armX = half - 0.11,
+    seatLong = SOFA_LONG - 0.3,
+    seatY = SEAT_HIGH - 0.09;
+  solid.box([SOFA_LONG, 0.34, 0.9], SOFA, { at: [0, 0.23, 0] }, 0.06);
+  solid.box([SOFA_LONG, 0.8, 0.26], SOFA, { at: [0, 0.6, -0.36] }, 0.09);
+  solid.box([0.22, 0.62, 0.92], SOFA, { at: [armX, 0.42, 0] }, 0.09);
+  solid.box([seatLong, 0.18, 0.66], SOFA_SEAT, { at: [-0.12, seatY, 0.08] }, 0.07);
+  const cushionX = half - 0.36,
+    buttonX = half - 0.47;
+  solid.ball(0.2, CUSHION, { at: [cushionX, 0.72, -0.12], size: [0.6, 0.9, 1] });
+  solid.ball(0.035, CUSHION_BUTTON, { at: [buttonX, 0.72, -0.12] });
+  for (const x of [-half + 0.2, half - 0.2])
+    solid.tube(0.05, 0.04, 0.08, TRIM, { at: [x, 0.04, 0.3] });
+  const fuzzy = toyMaterial(0.9);
   return solid.mesh(fuzzy);
 }
 

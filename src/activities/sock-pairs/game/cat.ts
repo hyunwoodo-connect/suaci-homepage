@@ -3,8 +3,8 @@ import * as THREE from "three";
 import { ease } from "@/lib/avatar/motion";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-// 회색 아기 고양이(식빵 자세의 장난감 모델). 러그 한쪽에 식빵처럼 앉아 내가 헛짚는 것을 센다.
-// 걷지 않고 통통 뛰어다닌다: 두 번 헛짚으면 서랍을 뒤져 한 켤레를 꺼내고, 이따금 진짜 짝을 물고 러그를 빙빙 돌며 달아난다. 밑에 양말을 깔고 앉아 번쩍 들리기도 한다
+// 회색 아기 고양이(식빵 자세의 장난감 모델). 서랍장 위에 식빵처럼 앉아 구경하다가 끼어든다.
+// 걷지 않고 통통 뛰어다닌다: 양말 위에 내려와 눌러앉고, 한 짝을 물고 러그를 빙빙 돌며 달아나고, 틀린 것이 쌓이면 서랍 앞으로 내려가 한 켤레를 툭 쳐서 꺼낸다
 
 /** 몸의 길이(m) */
 const LENGTH = 0.62;
@@ -33,7 +33,7 @@ interface Hop {
 /** 고양이 */
 export class Cat {
   readonly root = new THREE.Group();
-  /** 머리 위(세계) — 헛짚은 수 표시가 여기 뜬다 */
+  /** 머리 위(세계) — 누를 자리를 잴 때 쓴다 */
   readonly crown = new THREE.Vector3();
   /** 입(세계)과 입에 문 것을 다는 자리 — 주둥이 앞 아래. 몸이 돌고 뛰는 대로 따라간다 */
   readonly mouth = new THREE.Vector3();
@@ -51,9 +51,6 @@ export class Cat {
   private mood = 0;
   /** 물고 달아나는 중이면 빠르기와 지금 도는 각 */
   private lap: { speed: number; angle: number; turnIn: number } | null = null;
-  /** 번쩍 들렸으면 들린 자리(남의 벡터를 그대로 따라간다)와 늘어진 정도 */
-  private held: THREE.Vector3 | null = null;
-  private stretch = 0;
 
   /** scene: 받은 고양이 모델 */
   constructor(scene: THREE.Group) {
@@ -95,7 +92,6 @@ export class Cat {
     this.queue.length = 0;
     this.hop = null;
     this.lap = null;
-    this.held = null;
     this.root.position.copy(at);
     this.yaw = face;
     this.wantYaw = face;
@@ -126,32 +122,14 @@ export class Cat {
     if (speed > 0) this.queue.length = 0;
   }
 
-  /** 달아나는 중인가 */
-  get isLoose(): boolean {
-    return this.lap !== null;
-  }
-
-  /** 번쩍 들린다: at 을 따라다니며 길게 늘어진다. null 이면 놓는다 */
-  carry(at: THREE.Vector3 | null) {
-    this.held = at;
-    if (at) this.wantYaw = 0;
-  }
-
   /** 몸으로 툭 친다 */
   swat() {
     this.bat = BAT_SECONDS;
   }
 
-  /** 톡 맞았다: 납작해지며 옆으로(dx, dz) 밀려난다 */
-  nudge(dx: number, dz: number) {
+  /** 톡 맞았다: 납작해졌다 돌아온다 */
+  nudge() {
     this.jolt = 1;
-    this.root.position.x += dx;
-    this.root.position.z += dz;
-  }
-
-  /** 문 것을 안 놓으려고 움찔한다(힘 0..1) — 납작해졌다 돌아오기를 되풀이한다 */
-  flinch(force: number) {
-    if (this.jolt < 0.1) this.jolt = force * 0.45;
   }
 
   /** 약이 오른 정도(0..1): 엉덩이를 씰룩거린다 */
@@ -165,8 +143,6 @@ export class Cat {
     const batLeft = this.bat - dt;
     this.bat = Math.max(0, batLeft);
     this.jolt *= 1 - ease(6, dt);
-    const hung = this.held ? 1 : 0;
-    this.stretch += (hung - this.stretch) * ease(10, dt);
     this.travel(dt);
     const gap = this.wantYaw - this.yaw,
       sine = Math.sin(gap),
@@ -194,10 +170,6 @@ export class Cat {
 
   // 뛰기: 포물선으로 넘어가고, 닿으면 다음 뛰기를 꺼낸다
   private travel(dt: number) {
-    if (this.held) {
-      this.root.position.copy(this.held);
-      return;
-    }
     if (this.lap && !this.hop) {
       this.runLap(this.lap, dt);
       return;
@@ -263,8 +235,8 @@ export class Cat {
       // 뛰어오를 때는 코를 들고, 내려올 때는 숙인다
       pitchPhase = flight * Math.PI,
       pitch = hop ? -Math.cos(pitchPhase) * 0.45 : 0;
-    const tall = 1 + breath + air * 0.16 - jolt * 0.32 + this.stretch * 0.75,
-      wide = 1 - air * 0.07 + jolt * 0.2 - this.stretch * 0.12;
+    const tall = 1 + breath + air * 0.16 - jolt * 0.32,
+      wide = 1 - air * 0.07 + jolt * 0.2;
     body.scale.set(wide, tall, wide);
     const wigglePhase = time * (3 + mood * 14),
       wiggle = Math.sin(wigglePhase) * (0.03 + mood * 0.14) * still;

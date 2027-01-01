@@ -7,8 +7,8 @@ import type { SockKind } from "./kinds";
 import { CHEST, CHEST_FRONT, CHEST_GAP, CHEST_INSIDE, KNOB } from "./palette";
 import type { Socks } from "./socks";
 
-// 서랍장. 맨 아래 서랍이 내 옆으로 길게 빠져 있고, 맞춘 켤레가 한 뭉치씩 줄지어 들어간다.
-// 다 차면 스르륵 닫힌다. 고양이는 이 위에 올라앉아 지켜본다
+// 서랍장. 맨 아래 서랍이 앞으로 길게 빠져 있고, 맞춘 켤레가 한 뭉치씩 줄지어 들어간다.
+// 다 차면 탁 닫힌다. 고양이는 이 위에 올라앉아 지켜보다가, 틀린 것이 쌓이면 내려와 한 켤레를 도로 꺼낸다
 
 /** 서랍장이 선 자리(바닥 가운데)와 크기 */
 const AT = new THREE.Vector3(1.12, 0, -2.08),
@@ -25,7 +25,7 @@ const COLUMNS = 6,
 /** 고양이가 올라앉는 자리(서랍장 위) */
 export const CHEST_TOP = new THREE.Vector3(1.24, HEIGHT, -2.06);
 /** 고양이가 서랍을 뒤질 때 서는 자리(서랍 앞 바닥) */
-export const CHEST_FOOT = new THREE.Vector3(1.02, 0, -1.04);
+export const CHEST_FOOT = new THREE.Vector3(1.02, 0, -0.98);
 
 /** 서랍장 */
 export class Dresser {
@@ -132,7 +132,7 @@ function buildBody(): Built {
     solid.ball(0.04, KNOB, { at: [-0.25, y, knobZ] });
     solid.ball(0.04, KNOB, { at: [0.25, y, knobZ] });
   }
-  // 두 서랍 사이의 검은 틈 — 끼인 양말이 여기서 나온다
+  // 두 서랍 사이의 검은 틈
   solid.box([1.02, 0.06, 0.03], CHEST_GAP, { at: [0, 0.61, front] }, 0.005);
   for (const x of [-0.48, 0.48])
     for (const z of [-0.18, 0.18]) solid.ball(0.05, CHEST_FRONT, { at: [x, 0.03, z] });
