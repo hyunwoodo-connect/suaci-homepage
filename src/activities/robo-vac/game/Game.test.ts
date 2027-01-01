@@ -80,6 +80,8 @@ beforeEach(async () => {
   frames = [];
   vi.clearAllMocks();
   vi.spyOn(performance, "now").mockImplementation(() => now);
+  // 판을 고정한다 — 아무 판이나 깔면 기록이 가끔 기대한 범위를 벗어난다
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
   vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => frames.push(run));
   vi.stubGlobal("cancelAnimationFrame", () => {});
   vi.stubGlobal(
