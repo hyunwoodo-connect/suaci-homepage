@@ -50,6 +50,11 @@ API 와 관리 툴의 코드는 고치지 않는다.
 - `frame` — 나가기·소리 단추, 위 가운데 판(목표의 수·시계 — `setClock(seconds)`, 소수 한 자리), 조작 안내 한 줄, 끝 화면, `recordSeconds`. 게임만의 표시는 `frame.root` 에 더한다.
 - `fetch`(`fetchCast`) — 내 아바타와 소품을 같이 받고 진행을 알린다. `actor` — 받은 아바타(몸짓은 게임이 `poseBone` 으로 준다).
 - `sound` — 효과음과 이어 도는 배경 음악, 끄기 기억, 아이폰 무음 스위치. 소리 끄기는 refresh 에 하나다(`suaci.refresh.muted`, `Sounds` 가 알아서 읽고 쓴다) — 게임이 `suaci.<id>.muted` 를 따로 두지 않는다.
+- `play`(`Play`) — 게임 하나의 뼈대(받기 → 첫 손짓 → 놀기 → 깸 → 끝 화면 → 틀에 넘기기). 새 3D 게임은 이것을 물려받아 규칙·무대·몸짓만 채운다. 끝 장면이 남다른 게임은 물려받지 않고 아래 부품을 골라 쓴다.
+- `round-clock`(`RoundClock`) — 판의 시계. `start()` 가 `onRound` 를 부르고, `stop()` 이 기록과 끝 화면의 글(`seconds`·`before`·`title`·`extra`)을 준다. 내 최고를 `onClear` 보다 먼저 읽는 순서를 지켜 준다. `loop`(`Loop`) — 프레임 돌리기와 멈추기.
+- `stage`(`BaseStage`) — 무대의 바탕: 캔버스 크기, 그림자(`shade`), 비친 빛(`reflect`), 세계의 자리를 화면의 자리로(`project`), 치우기. 빛의 색과 카메라는 게임이 정한다.
+- `solid`(`Solid`) — 둥근 상자·알약·공을 색칠해 한 덩이로 굽는다. 모서리와 결은 게임이 정한다(`Cut`).
+- `maths`(`clamp`·`unit`·`smooth`·`wrap`·`swing`) · `random`(`shuffled`·`pick`) — 셈과 섞기.
 - `input` — 덮인 화면·단추에서 온 키를 거른다. `theme` — 두 색과 움직임 줄이기. `dom` — 인라인 스타일.
 
 ## 틀이 하는 것
