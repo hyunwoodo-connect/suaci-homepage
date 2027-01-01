@@ -30,6 +30,7 @@ import { CART_RUN } from "./cart-run";
 import { SNOWBALL } from "./snowball";
 import { SKIP_ROPE } from "./skip-rope";
 import { CLAW } from "./claw";
+import { TEE_OFF } from "./tee-off";
 import { BIG_SPLASH } from "./big-splash";
 
 // 게임 틀에 끼운 게임 모두. 새 게임은 여기 한 줄 — 놀이 목록(index.ts)과 게임 틀(GameShell)이 둘 다 이 표를 읽는다.
@@ -67,6 +68,7 @@ const GAMES: Record<string, GameModule> = {
   [SNOWBALL.id]: SNOWBALL,
   [SKIP_ROPE.id]: SKIP_ROPE,
   [CLAW.id]: CLAW,
+  [TEE_OFF.id]: TEE_OFF,
   [BIG_SPLASH.id]: BIG_SPLASH,
 };
 

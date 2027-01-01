@@ -94,6 +94,7 @@ describe("eventsApi (mock)", () => {
       "snowball",
       "skip-rope",
       "claw",
+      "tee-off",
       "big-splash",
     ]);
     expect(list.every((e) => e.phase === "live")).toBe(true);
@@ -116,7 +117,7 @@ describe("selectEventsApi", () => {
 
   it("개발 + 주소 없음 → mock", async () => {
     const api = selectEventsApi(undefined, "development");
-    expect(await api.list()).toHaveLength(33);
+    expect(await api.list()).toHaveLength(34);
   });
 
   it("주소가 있으면 운영에서도 http", async () => {

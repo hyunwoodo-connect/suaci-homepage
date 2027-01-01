@@ -38,6 +38,7 @@ export const PRINTS = [
   "jump_rope",
   "nordic",
   "snack",
+  "golf",
   "shell",
   // 전설·에픽 옷감 — 빛이 흐른다(outfit-shader 의 uTopFx·uBotFx)
   "aurora",

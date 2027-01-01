@@ -30,7 +30,6 @@ const INTENTIONALLY_UNUSED: Record<string, string> = {
   snd_blank: "꽝 소리 — 이 소리를 내는 놀이가 없다",
   snd_wind: "바람 반복음은 '숨소리 같다'는 지적으로 꺼 두었다",
   print_leaf: "열지 않은 게임의 옷 무늬 — 지금 쓰는 게임이 없다",
-  print_golf: "아직 열지 않은 게임의 옷 무늬",
 };
 
 const assets: Record<string, { category: string; box?: number[] }> = manifestJson.assets;

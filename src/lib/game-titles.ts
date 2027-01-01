@@ -33,6 +33,7 @@ const GAME_TITLES: Readonly<Record<string, Readonly<Record<Exclude<Locale, "ko">
   snowball: { en: "Snow Day", ja: "雪が降ったから" },
   "skip-rope": { en: "Lunch Break Jump Rope", ja: "昼休みの大なわとび" },
   claw: { en: "I'm the Claw", ja: "わたしがクレーン" },
+  "tee-off": { en: "I'm the Golf Ball", ja: "今日はわたしがボール" },
   "big-splash": { en: "Splash After Work", ja: "退勤後にドボン" },
 };
 

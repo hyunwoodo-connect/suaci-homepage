@@ -385,6 +385,17 @@ const MOCK_EVENTS: MockEvent[] = [
     },
   },
   {
+    eventId: "teeoff01",
+    slug: "tee-off",
+    activityId: "tee-off",
+    card: { title: "오늘은 내가 공", summary: "당겼다 놓아 아홉 홀을 굴러가요.", order: 37 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "뒤로 당겼다 놓아요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
+  {
     eventId: "bigsplash01",
     slug: "big-splash",
     activityId: "big-splash",
