@@ -163,7 +163,7 @@ export class Finale {
       this.isReplied = true;
       const headX = descent.x - 0.2,
         headY = LAND_Y + 1.55,
-        at = stage.project(headX, headY, 1.15);
+        at = stage.projectAt(headX, headY, 1.15);
       hud.talk(
         say({ ko: "비행기 모드예요", en: "I'm in airplane mode", ja: "機内モードです" }),
         at.x,

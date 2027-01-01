@@ -411,7 +411,7 @@ export class Game {
   private say(text: string, tone: Tone) {
     const top = this.hero?.top ?? CATCH_Y;
     const above = top + 0.12;
-    const at = this.stage.project(this.round.heroX, above);
+    const at = this.stage.projectAt(this.round.heroX, above);
     this.hud.say(text, at.x, at.y, tone);
   }
 

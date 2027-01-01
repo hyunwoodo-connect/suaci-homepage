@@ -356,7 +356,7 @@ export class Game {
     }
     if (how.chain < CHAIN_FROM) return;
     const above = y + 0.2,
-      at = this.stage.project(x, above, 0.2);
+      at = this.stage.projectAt(x, above, 0.2);
     this.hud.pop(`×${how.chain}`, at, how.chain);
   }
 

@@ -467,7 +467,8 @@ export class Game implements RunningGame {
     const cooked = isWaiting ? this.demoFill : doneOf(round),
       done = isServing ? 1 : cooked;
     hud.setDone(done);
-    stage.render(dt, round.time);
+    stage.update(dt, round.time);
+    stage.render();
     if (isDone) this.end(dt);
   }
 

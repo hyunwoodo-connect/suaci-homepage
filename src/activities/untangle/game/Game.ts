@@ -274,8 +274,8 @@ export class Game {
     const bead = round.beads[hint.bead];
     this.demoFrom.x = bead.x;
     this.demoFrom.y = bead.y;
-    const from = this.stage.project(bead.x, 0.05, bead.y),
-      to = this.stage.project(hint.x, 0.05, hint.y);
+    const from = this.stage.projectAt(bead.x, 0.05, bead.y),
+      to = this.stage.projectAt(hint.x, 0.05, hint.y);
     this.hud.pointDrag(from, to);
   }
 
@@ -420,7 +420,7 @@ export class Game {
       return;
     }
     const { hub } = this.coil,
-      center = this.stage.project(hub.x, hub.y, hub.z);
+      center = this.stage.projectAt(hub.x, hub.y, hub.z);
     this.hud.pointSpin(center, SPIN_RADIUS);
   }
 }

@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import { Solid, toyMaterial } from "@/lib/game-kit/solid";
+import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { createRenderer } from "@/lib/game-kit/view";
 
 import { LIE, LIE_BACK, LIE_X } from "./hero";
 import { HALL, RUG } from "./rules";
@@ -67,14 +67,11 @@ export interface View {
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** 장면과 카메라 */
-export class Stage {
-  readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
+export class Stage extends BaseStage {
   /** 화면 모양에 맞춘 평소 화각(도) */
   private fov = 40;
   /** 러그를 얻었을 때 번쩍이는 고리 */
   readonly rugGlow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private readonly renderer: THREE.WebGLRenderer;
   private readonly sun = new THREE.DirectionalLight("#fff4e0", DAY.sun);
   private readonly sky = new THREE.HemisphereLight("#ffffff", "#f2b98f", DAY.sky);
   private readonly day = new THREE.Color(DAY.wall);
@@ -84,21 +81,14 @@ export class Stage {
   private readonly eye = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
   private readonly lean = new THREE.Vector3();
-  private readonly spot = new THREE.Vector3();
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = createRenderer(canvas);
-    this.renderer = renderer;
+  constructor(canvas: HTMLCanvasElement) {
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
+    super(canvas, camera);
     this.scene.background = this.wall;
     const { sun, sky } = this;
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    const box = sun.shadow.camera;
-    box.left = -3;
-    box.right = 3;
-    box.top = 4;
-    box.bottom = -4;
-    box.far = 20;
+    const view = { left: -3, right: 3, top: 4, bottom: -4, far: 20 };
+    this.shade(sun, { view, bias: 0, normalBias: 0 });
     const hall = this.hall();
     this.scene.add(sky, sun, sun.target, hall);
     const ring = new THREE.RingGeometry(0.62, 0.82, 40),
@@ -111,9 +101,7 @@ export class Stage {
   }
 
   resize() {
-    const width = this.canvas.clientWidth,
-      height = Math.max(1, this.canvas.clientHeight);
-    this.renderer.setSize(width, height, false);
+    const { width, height } = this.fitCanvas();
     this.camera.aspect = width / height;
     // 눕힌 화면은 가까이서, 세운 화면은 넓게
     this.fov = width > height ? 30 : 40;
@@ -205,17 +193,13 @@ export class Stage {
     sun.target.position.set(0, 0, z);
   }
 
-  render() {
-    this.renderer.render(this.scene, this.camera);
-  }
-
   dispose() {
     this.scene.traverse((node) => {
       if (node instanceof THREE.Mesh) node.geometry.dispose();
     });
     this.material.dispose();
     this.rugGlow.material.dispose();
-    this.renderer.dispose();
+    super.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */

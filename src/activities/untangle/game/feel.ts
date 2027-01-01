@@ -197,7 +197,7 @@ export class Feel {
     if (isGoalOn) hud.setDone(done);
     else hud.setTally(done);
     if (!isNeat) return;
-    const at = stage.project(0, 0.2, 0),
+    const at = stage.projectAt(0, 0.2, 0),
       text = streak >= 2 ? `PERFECT ×${streak}` : "PERFECT!";
     hud.pop(text, at);
   }
@@ -207,7 +207,7 @@ export class Feel {
     const { paw, sounds, stage, hud } = this.parts;
     paw.tell();
     sounds.play("meow");
-    const at = stage.project(CAT_X, 0.3, CAT_Y);
+    const at = stage.projectAt(CAT_X, 0.3, CAT_Y);
     hud.pop(TAP_THE_PAW_TEXT, at, 1900);
   }
 
@@ -219,7 +219,7 @@ export class Feel {
     this.sparkle(CAT_X, CAT_Y, 10, SPARK, 1.4);
     buzz(14);
     this.cheerLeft = CHEER_SECONDS * 0.6;
-    const at = stage.project(CAT_X, 0.3, CAT_Y);
+    const at = stage.projectAt(CAT_X, 0.3, CAT_Y);
     hud.pop("NICE!", at);
   }
 
@@ -231,7 +231,7 @@ export class Feel {
     stage.bump(-0.03, 0);
     buzz(40);
     this.startleLeft = STARTLE_SECONDS;
-    const at = stage.project(0.3, 0.25, 0.1);
+    const at = stage.projectAt(0.3, 0.25, 0.1);
     hud.pop(MEOW_TEXT, at);
   }
 

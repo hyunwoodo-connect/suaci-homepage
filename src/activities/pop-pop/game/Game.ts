@@ -279,7 +279,8 @@ export class Game {
     this.showGuide(dt);
     const cursor = this.isKeyboard ? this.cursor : null;
     this.sheet.setCursor(cursor, this.isKeyDown);
-    stage.render(dt);
+    stage.update(dt);
+    stage.render();
   }
 
   // 판 위의 자리(칸)를 화면의 자리(px)로. lift: 판에서 띄운 높이(m)

@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { createRenderer, roomReflection } from "@/lib/game-kit/view";
 
 import type { Spot } from "./course";
 import { SHEET } from "./palette";
@@ -25,15 +25,10 @@ const GRID = 3.2,
   FLOOR_SIZE = 64;
 
 /** 그리는 틀 */
-export class Stage {
-  readonly scene = new THREE.Scene();
-  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 70);
-  private readonly renderer: THREE.WebGLRenderer;
-  private readonly reflection: THREE.Texture;
+export class Stage extends BaseStage<THREE.OrthographicCamera> {
   private readonly sun = new THREE.DirectionalLight("#fffdf6", 2.05);
   private readonly floor: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>;
   private readonly focus = new THREE.Vector3();
-  private readonly spot = new THREE.Vector3();
   private wide = 0;
   private punch = 0;
   private shake = 0;
@@ -41,26 +36,14 @@ export class Stage {
   private width = 0;
   private height = 0;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = createRenderer(canvas);
-    this.renderer = renderer;
+  constructor(canvas: HTMLCanvasElement) {
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 70);
+    super(canvas, camera);
     this.scene.background = new THREE.Color(SHEET);
-    this.reflection = roomReflection(renderer);
-    this.scene.environment = this.reflection;
+    this.reflect();
     const sky = new THREE.HemisphereLight("#ffffff", "#aebfd2", 1.75);
     const { sun } = this;
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.bias = -0.0008;
-    sun.shadow.normalBias = 0.03;
-    Object.assign(sun.shadow.camera, {
-      left: -SHADOW_REACH,
-      right: SHADOW_REACH,
-      top: SHADOW_REACH,
-      bottom: -SHADOW_REACH,
-      near: 1,
-      far: 40,
-    });
+    this.shade(sun, { reach: SHADOW_REACH, far: 40, bias: -0.0008 });
     const ground = new THREE.PlaneGeometry(FLOOR_SIZE, FLOOR_SIZE);
     const flat = -Math.PI / 2;
     ground.rotateX(flat);
@@ -105,28 +88,12 @@ export class Stage {
     this.frame();
   }
 
-  /** 세계의 자리 → 캔버스의 자리(px) */
-  project(at: THREE.Vector3): { x: number; y: number } {
-    this.spot.copy(at).project(this.camera);
-    return {
-      x: ((this.spot.x + 1) / 2) * this.canvas.clientWidth,
-      y: ((1 - this.spot.y) / 2) * this.canvas.clientHeight,
-    };
-  }
-
-  render() {
-    this.renderer.render(this.scene, this.camera);
-  }
-
   /** 치운다 */
   dispose() {
     this.floor.geometry.dispose();
     this.floor.material.map?.dispose();
     this.floor.material.dispose();
-    this.sun.shadow.map?.dispose();
-    this.reflection.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
+    super.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */

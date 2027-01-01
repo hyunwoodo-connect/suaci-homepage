@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { createRenderer, roomReflection } from "@/lib/game-kit/view";
 
 // 그리는 틀: 렌더러·장면·카메라·빛. 카메라는 통로의 옆(+x)에 서서 아바타와 미는 차, 빈 칸을 한 화면에 담고 따라간다 —
 // 통로는 화면을 왼쪽에서 오른쪽으로 가로지른다. 세운 폰도 눕힌 폰도 옆에서 본다 — 세운 폰은 폭이 좁아 멀리 물러서서 본다
@@ -56,43 +56,26 @@ const MOODS: readonly Mood[] = [
 ];
 
 /** 그리는 틀 */
-export class Stage {
-  readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(TALL.fov, 1, 0.5, 160);
-  readonly renderer: THREE.WebGLRenderer;
-  private readonly reflection: THREE.Texture;
+export class Stage extends BaseStage {
   private readonly sky = new THREE.HemisphereLight(0xf4f1ff, 0xffc9a8, 0.8);
   private readonly sun = new THREE.DirectionalLight(0xfff4e2, 1.35);
   private readonly eye = new THREE.Vector3();
   private readonly aim = new THREE.Vector3();
   private readonly wantEye = new THREE.Vector3();
   private readonly wantAim = new THREE.Vector3();
-  private readonly spot = new THREE.Vector3();
   private readonly backdrop = new THREE.Color();
   private hasView = false;
   private shake = 0;
   private time = 0;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = createRenderer(canvas);
-    this.renderer = renderer;
+  constructor(canvas: HTMLCanvasElement) {
+    const camera = new THREE.PerspectiveCamera(TALL.fov, 1, 0.5, 160);
+    super(canvas, camera);
     this.scene.background = this.backdrop;
     this.scene.fog = new THREE.Fog(this.backdrop, 34, 90);
-    this.reflection = roomReflection(renderer);
-    this.scene.environment = this.reflection;
+    this.reflect();
     const { sun } = this;
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.03;
-    Object.assign(sun.shadow.camera, {
-      left: -SHADOW_REACH,
-      right: SHADOW_REACH,
-      top: SHADOW_REACH,
-      bottom: -SHADOW_REACH,
-      near: 1,
-      far: 44,
-    });
+    this.shade(sun, { reach: SHADOW_REACH, far: 44 });
     this.scene.add(this.sky, sun, sun.target);
     this.setMood(0);
     this.resize();
@@ -111,9 +94,7 @@ export class Stage {
 
   /** 캔버스 크기에 맞춘다 */
   resize() {
-    const width = this.canvas.clientWidth || innerWidth,
-      height = this.canvas.clientHeight || innerHeight;
-    this.renderer.setSize(width, height, false);
+    const { width, height } = this.fitCanvas();
     this.camera.aspect = width / height;
     this.camera.fov = width > height * 1.2 ? WIDE.fov : TALL.fov;
     this.camera.updateProjectionMatrix();
@@ -190,26 +171,5 @@ export class Stage {
   /** 카메라를 바로 그 자리로(새 날 — 미끄러져 가지 않는다) */
   cut() {
     this.hasView = false;
-  }
-
-  /** 세계의 자리 → 캔버스의 자리(px) */
-  project(at: THREE.Vector3): { x: number; y: number } {
-    this.spot.copy(at).project(this.camera);
-    return {
-      x: ((this.spot.x + 1) / 2) * this.canvas.clientWidth,
-      y: ((1 - this.spot.y) / 2) * this.canvas.clientHeight,
-    };
-  }
-
-  render() {
-    this.renderer.render(this.scene, this.camera);
-  }
-
-  /** 치운다 */
-  dispose() {
-    this.sun.shadow.map?.dispose();
-    this.reflection.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
   }
 }

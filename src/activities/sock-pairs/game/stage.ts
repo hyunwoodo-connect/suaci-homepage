@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { createRenderer, roomReflection } from "@/lib/game-kit/view";
 
 import { WALL } from "./palette";
 
@@ -59,11 +59,7 @@ const WALL_EVENING = new THREE.Color(WALL),
 const LAMP_AT = [1.9, 1.5, -1.5] as const;
 
 /** 그리는 틀 */
-export class Stage {
-  readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(TALL.fov, 1, 0.1, 60);
-  readonly renderer: THREE.WebGLRenderer;
-  private readonly reflection: THREE.Texture;
+export class Stage extends BaseStage {
   private readonly sun = new THREE.DirectionalLight(0xffe6c9, 1.35);
   /** 방 전체를 보는 카메라(화면 크기에 맞춘 것) */
   private readonly room: View = {
@@ -72,7 +68,6 @@ export class Stage {
     aim: new THREE.Vector3(),
   };
   private readonly gaze = new THREE.Vector3();
-  private readonly spot = new THREE.Vector3();
   private shake = 0;
   private readonly sky = new THREE.HemisphereLight(0xfff1e0, 0xffb38a, EVENING.sky);
   private readonly lamp = new THREE.PointLight(0xffd08a, 0, 6, 1.6);
@@ -89,30 +84,18 @@ export class Stage {
   private lastCut: Cut | null = null;
   private time = 0;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = createRenderer(canvas);
+  constructor(canvas: HTMLCanvasElement) {
+    const camera = new THREE.PerspectiveCamera(TALL.fov, 1, 0.1, 60);
+    super(canvas, camera);
     // 숨은 양말은 발끝만 그린다(나머지는 재질마다의 자르는 면으로 잘라 낸다)
-    renderer.localClippingEnabled = true;
-    this.renderer = renderer;
+    this.renderer.localClippingEnabled = true;
     this.scene.background = this.wall;
-    this.reflection = roomReflection(renderer);
-    this.scene.environment = this.reflection;
+    this.reflect();
     const { sky, sun, lamp } = this;
     lamp.position.set(...LAMP_AT);
     sun.position.set(-3.4, 8, 5);
     sun.target.position.set(0, 0, -0.4);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.03;
-    Object.assign(sun.shadow.camera, {
-      left: -SHADOW_REACH,
-      right: SHADOW_REACH,
-      top: SHADOW_REACH,
-      bottom: -SHADOW_REACH,
-      near: 1,
-      far: 24,
-    });
+    this.shade(sun, { reach: SHADOW_REACH, far: 24 });
     this.scene.add(sky, sun, sun.target, lamp);
     this.resize();
     this.update(0, null);
@@ -120,9 +103,7 @@ export class Stage {
 
   /** 캔버스 크기에 맞춘다 */
   resize() {
-    const width = this.canvas.clientWidth || innerWidth,
-      height = this.canvas.clientHeight || innerHeight;
-    this.renderer.setSize(width, height, false);
+    const { width, height } = this.fitCanvas();
     const aspect = width / height;
     const along = (aspect - TALL_ASPECT) / (WIDE_ASPECT - TALL_ASPECT),
       wide = THREE.MathUtils.clamp(along, 0, 1);
@@ -155,7 +136,7 @@ export class Stage {
     return this.night;
   }
 
-  private shade(dt: number) {
+  private dim(dt: number) {
     this.night += (this.nightGoal - this.night) * ease(2.2, dt);
     const { night, sun, sky, lamp, wall } = this,
       mix = THREE.MathUtils.lerp;
@@ -168,7 +149,7 @@ export class Stage {
   /** 한 프레임. cut: 다가가 볼 곳(끝 장면) — null 이면 방 전체 */
   update(dt: number, cut: Cut | null) {
     this.time += dt;
-    this.shade(dt);
+    this.dim(dt);
     this.shake *= 1 - ease(9, dt);
     // 침대는 다른 방이다 — 훑어 가지 않고 바로 넘어간다
     if (cut === "bed" && this.lastCut !== "bed") this.isPlaced = false;
@@ -194,26 +175,5 @@ export class Stage {
     }
     this.camera.lookAt(this.gaze);
     this.camera.updateMatrixWorld();
-  }
-
-  /** 세계의 자리 → 캔버스의 자리(px) */
-  project(at: THREE.Vector3): { x: number; y: number } {
-    this.spot.copy(at).project(this.camera);
-    return {
-      x: ((this.spot.x + 1) / 2) * this.canvas.clientWidth,
-      y: ((1 - this.spot.y) / 2) * this.canvas.clientHeight,
-    };
-  }
-
-  render() {
-    this.renderer.render(this.scene, this.camera);
-  }
-
-  /** 치운다 */
-  dispose() {
-    this.sun.shadow.map?.dispose();
-    this.reflection.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
   }
 }

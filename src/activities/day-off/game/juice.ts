@@ -208,7 +208,7 @@ export class Juice {
   private say(text: string, tone: "good" | "bad") {
     const headX = this.x + 0.4,
       headY = this.y + 1.15,
-      at = this.parts.stage.project(headX, headY);
+      at = this.parts.stage.projectAt(headX, headY);
     this.parts.hud.say(text, at.x, at.y, tone);
   }
 }

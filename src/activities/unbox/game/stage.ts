@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { createRenderer, roomReflection } from "@/lib/game-kit/view";
 
 import { rampColor } from "./dusk";
 import { BOX_SIZE, TOP_Y } from "./field";
@@ -47,11 +47,7 @@ const SHADOW_REACH = 2.4;
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** 그리는 틀 */
-export class Stage {
-  readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(TALL_FOV, 1, 0.1, 30);
-  readonly renderer: THREE.WebGLRenderer;
-  private readonly reflection: THREE.Texture;
+export class Stage extends BaseStage {
   private readonly sun = new THREE.DirectionalLight(0xfff1dd, 1.6);
   private readonly sky = new THREE.HemisphereLight(0xfff6ea, 0xffb48a, 1);
   private readonly aim = new THREE.Vector3();
@@ -68,34 +64,21 @@ export class Stage {
   private readonly top = new THREE.Plane(UP, -TOP_Y);
   private readonly pointer = new THREE.Vector2();
   private readonly hit = new THREE.Vector3();
-  private readonly spot = new THREE.Vector3();
   private readonly gaze = new THREE.Vector3();
   private distance = 2;
   private shake = 0;
   private back = 0;
   private time = 0;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = createRenderer(canvas);
-    this.renderer = renderer;
+  constructor(canvas: HTMLCanvasElement) {
+    const camera = new THREE.PerspectiveCamera(TALL_FOV, 1, 0.1, 30);
+    super(canvas, camera);
     this.scene.background = new THREE.Color(WALL);
-    this.reflection = roomReflection(renderer);
-    this.scene.environment = this.reflection;
+    this.reflect();
     const { sun, sky } = this;
     sun.position.set(-1.6, 4.5, 2.6);
     sun.target.position.set(0, 0, -0.2);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.02;
-    Object.assign(sun.shadow.camera, {
-      left: -SHADOW_REACH,
-      right: SHADOW_REACH,
-      top: SHADOW_REACH,
-      bottom: -SHADOW_REACH,
-      near: 0.5,
-      far: 12,
-    });
+    this.shade(sun, { reach: SHADOW_REACH, far: 12, near: 0.5, normalBias: 0.02 });
     this.scene.add(sky, sun, sun.target);
     Object.assign(this.veil.style, {
       position: "absolute",
@@ -214,26 +197,10 @@ export class Stage {
     return this.ray.ray.intersectPlane(this.top, this.hit);
   }
 
-  /** 무대의 자리 → 캔버스의 자리(px) */
-  project(at: THREE.Vector3): { x: number; y: number } {
-    this.spot.copy(at).project(this.camera);
-    return {
-      x: ((this.spot.x + 1) / 2) * this.canvas.clientWidth,
-      y: ((1 - this.spot.y) / 2) * this.canvas.clientHeight,
-    };
-  }
-
-  render() {
-    this.renderer.render(this.scene, this.camera);
-  }
-
   /** 치운다 */
   dispose() {
     this.veil.remove();
-    this.sun.shadow.map?.dispose();
-    this.reflection.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
+    super.dispose();
   }
 }
 

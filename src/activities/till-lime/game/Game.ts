@@ -364,7 +364,7 @@ export class Game {
     if (!REDUCED_MOTION && jolt > 0) this.stage.bump(jolt);
     if (jolt > 0) buzz(BUZZ_MERGE);
     if (chain < CHAIN_FROM) return;
-    const at = this.stage.project(x, y, 0.8);
+    const at = this.stage.projectAt(x, y, 0.8);
     this.hud.showChain(chain, at);
   }
 
@@ -506,7 +506,7 @@ export class Game {
       whole = this.waitFrom - DROP_GAP;
     const isWaiting = extra > 0 && whole > 0 && this.phase === "play";
     const { x, y } = hero.grip;
-    const at = this.stage.project(x, y, 0);
+    const at = this.stage.projectAt(x, y, 0);
     const left = isWaiting ? extra / whole : 0;
     this.hud.showWait(at, left);
   }

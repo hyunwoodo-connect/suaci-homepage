@@ -280,7 +280,7 @@ export class Game {
     const at = stage.project(top);
     this.hud.update(at);
     const isLensOn = (stage.isShort || stage.bottom > HERO_HIDDEN) && !shot.isWide;
-    stage.render(hero.root, isLensOn, dt);
+    stage.paint(hero.root, isLensOn, dt);
   }
 
   // 쏟아지는 순간과 깬 순간에는 아래의 아바타까지 쭉 빠진다

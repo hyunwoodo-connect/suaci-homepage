@@ -2,8 +2,8 @@ import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
 import { drawTexture } from "@/lib/game-kit/solid";
+import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { createRenderer, roomReflection } from "@/lib/game-kit/view";
 
 import { SKY_LOW, SKY_MID, SKY_TOP } from "./palette";
 import { SEAT, WALL_TOP, WALL_Z } from "./roof";
@@ -35,18 +35,13 @@ const RAIL_CAP = 0.07;
 const SHADOW_REACH = 4;
 
 /** 그리는 틀 */
-export class Stage {
-  readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(FOV_TALL, 1, 0.1, 80);
+export class Stage extends BaseStage {
   /** 하늘의 겹: 자식의 자리는 화면 가운데에서 잰 px(x 오른쪽, y 위) */
   readonly sky = new THREE.Group();
-  readonly renderer: THREE.WebGLRenderer;
-  private readonly reflection: THREE.Texture;
   private readonly backdrop: THREE.Texture;
   private readonly moon = new THREE.DirectionalLight(0xdfe6ff, 1.5);
   private readonly eye = new THREE.Vector3();
   private readonly aim = new THREE.Vector3();
-  private readonly spot = new THREE.Vector3();
   private readonly far = new THREE.Vector3();
   /** 난간의 높이를 재는 데만 쓰는 카메라(끝 장면으로 옮겨 간 뒤에도 놀 때의 자리로 잰다) */
   private readonly ruler = new THREE.PerspectiveCamera();
@@ -59,29 +54,17 @@ export class Stage {
   private width = 1;
   private height = 1;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = createRenderer(canvas);
-    this.renderer = renderer;
+  constructor(canvas: HTMLCanvasElement) {
+    const camera = new THREE.PerspectiveCamera(FOV_TALL, 1, 0.1, 80);
+    super(canvas, camera);
     this.backdrop = drawTexture(4, 256, paintNight);
     this.scene.background = this.backdrop;
-    this.reflection = roomReflection(renderer);
-    this.scene.environment = this.reflection;
+    this.reflect();
     const glow = new THREE.HemisphereLight(0xc9d2ff, 0xffb38a, 1.15);
     const moon = this.moon;
     moon.position.set(-3, 7, 5);
     moon.target.position.set(0, 0, -0.5);
-    moon.castShadow = true;
-    moon.shadow.mapSize.set(1024, 1024);
-    moon.shadow.bias = -0.0006;
-    moon.shadow.normalBias = 0.03;
-    Object.assign(moon.shadow.camera, {
-      left: -SHADOW_REACH,
-      right: SHADOW_REACH,
-      top: SHADOW_REACH,
-      bottom: -SHADOW_REACH,
-      near: 1,
-      far: 24,
-    });
+    this.shade(moon, { reach: SHADOW_REACH, far: 24 });
     // 하늘의 것들은 스스로 빛난다 — 달빛이 뒤에서 와도 얼굴이 어둡지 않게 카메라 쪽에서 한 번 더 비춘다
     const face = new THREE.DirectionalLight(0xffffff, 1.1);
     face.position.set(0, 0.4, 1);
@@ -183,17 +166,10 @@ export class Stage {
     return out.set(x, y, this.spot.z).unproject(this.camera);
   }
 
-  render() {
-    this.renderer.render(this.scene, this.camera);
-  }
-
   /** 치운다 */
   dispose() {
-    this.moon.shadow.map?.dispose();
-    this.reflection.dispose();
     this.backdrop.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
+    super.dispose();
   }
 }
 

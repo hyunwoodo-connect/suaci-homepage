@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { createRenderer, roomReflection } from "@/lib/game-kit/view";
 
 import type { Point } from "./geometry";
 import { GLOW, NIGHT } from "./palette";
@@ -35,18 +35,13 @@ const UP = new THREE.Vector3(0, 1, 0);
 const LAMP_AT = new THREE.Vector3(-0.5, 1.7, -0.5);
 
 /** 그리는 틀 */
-export class Stage {
-  readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.2, 40);
-  readonly renderer: THREE.WebGLRenderer;
-  private readonly reflection: THREE.Texture;
+export class Stage extends BaseStage {
   private readonly lamp = new THREE.SpotLight(GLOW, 24, 9, 0.56, 0.9, 1.6);
   private readonly rays = new THREE.Raycaster();
   // 손가락은 구슬의 한가운데(탁자에서 구슬 반지름만큼 위)를 짚는다 — 탁자 면으로 재면 비스듬한 만큼 뒤의 구슬이 집힌다
   private readonly table = new THREE.Plane(UP, -BEAD_RADIUS);
   private readonly pointer = new THREE.Vector2();
   private readonly hit = new THREE.Vector3();
-  private readonly spot = new THREE.Vector3();
   private distance = 4;
   private pitch = PITCH;
   private headHigh = HEAD.y;
@@ -58,20 +53,15 @@ export class Stage {
   private zoom = 0;
   private zoomGoal = 0;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = createRenderer(canvas);
-    this.renderer = renderer;
+  constructor(canvas: HTMLCanvasElement) {
+    const camera = new THREE.PerspectiveCamera(FOV, 1, 0.2, 40);
+    super(canvas, camera);
     this.scene.background = new THREE.Color(NIGHT);
-    this.reflection = roomReflection(renderer);
-    this.scene.environment = this.reflection;
+    this.reflect();
     const { lamp } = this;
     lamp.position.copy(LAMP_AT);
     lamp.target.position.set(0.02, 0, -0.02);
-    lamp.castShadow = true;
-    lamp.shadow.mapSize.set(1024, 1024);
-    lamp.shadow.bias = -0.0008;
-    lamp.shadow.normalBias = 0.012;
-    lamp.shadow.radius = 4;
+    this.shade(lamp, { bias: -0.0008, normalBias: 0.012, radius: 4 });
     // 밤의 남색 공기와, 창 쪽에서 드는 푸른 달빛
     const night = new THREE.HemisphereLight(0x6f86ff, 0x1a1f4a, 0.42),
       moon = new THREE.DirectionalLight(0x8fa8ff, 0.5);
@@ -96,9 +86,7 @@ export class Stage {
 
   /** 캔버스 크기에 맞춰, 판과 사람이 다 들어오는 가장 가까운 자리를 찾는다 */
   resize() {
-    const width = this.canvas.clientWidth || innerWidth,
-      height = this.canvas.clientHeight || innerHeight;
-    this.renderer.setSize(width, height, false);
+    const { width, height } = this.fitCanvas();
     const { camera } = this;
     camera.aspect = width / height;
     camera.clearViewOffset();
@@ -161,27 +149,6 @@ export class Stage {
     out.x = this.hit.x;
     out.y = this.hit.z;
     return true;
-  }
-
-  /** 세계의 자리 → 캔버스의 자리(px) */
-  project(x: number, y: number, z: number): { x: number; y: number } {
-    this.spot.set(x, y, z).project(this.camera);
-    return {
-      x: ((this.spot.x + 1) / 2) * (this.canvas.clientWidth || innerWidth),
-      y: ((1 - this.spot.y) / 2) * (this.canvas.clientHeight || innerHeight),
-    };
-  }
-
-  render() {
-    this.renderer.render(this.scene, this.camera);
-  }
-
-  /** 치운다 */
-  dispose() {
-    this.lamp.shadow.map?.dispose();
-    this.reflection.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
   }
 
   /* ─── 내부 ─────────────────────────── */

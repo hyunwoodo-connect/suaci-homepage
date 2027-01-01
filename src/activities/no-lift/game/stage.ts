@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import { drawTexture, Solid, toyMaterial } from "@/lib/game-kit/solid";
+import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { createRenderer } from "@/lib/game-kit/view";
 import { say } from "@/lib/game-words";
 
 import { FLOORS } from "../goal";
@@ -119,10 +119,7 @@ const ROOMS: readonly Draw[] = [
 ];
 
 /** 빛과 카메라와 건물 */
-export class Stage {
-  readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 120);
-  private readonly renderer: THREE.WebGLRenderer;
+export class Stage extends BaseStage {
   private readonly sun = new THREE.DirectionalLight("#fff0d8", 2.5);
   private readonly air = new THREE.HemisphereLight("#ffffff", "#ffd9c2", 1.5);
   private readonly top = new THREE.Color();
@@ -136,19 +133,12 @@ export class Stage {
   private jolt = 0;
   private close = 0;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    this.renderer = createRenderer(canvas);
+  constructor(canvas: HTMLCanvasElement) {
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 120);
+    super(canvas, camera);
     const { sun } = this,
-      box = sun.shadow.camera;
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.02;
-    box.left = -3.4;
-    box.right = 3.4;
-    box.top = 5.4;
-    box.bottom = -5.4;
-    box.far = 24;
+      view = { left: -3.4, right: 3.4, top: 5.4, bottom: -5.4, far: 24 };
+    this.shade(sun, { view, normalBias: 0.02 });
     this.dome = this.sky();
     this.stars = this.starfield();
     this.scene.add(this.air, sun, sun.target, this.dome, this.stars);
@@ -159,9 +149,7 @@ export class Stage {
   }
 
   resize() {
-    const width = this.canvas.clientWidth,
-      height = Math.max(1, this.canvas.clientHeight);
-    this.renderer.setSize(width, height, false);
+    const { width, height } = this.fitCanvas();
     this.camera.aspect = width / height;
     // 세운 화면은 건물의 폭에, 눕힌 화면은 위아래로 디딜 것 서너 개에 맞춘다
     const slope = 2.12 / CAMERA.away / this.camera.aspect,
@@ -235,24 +223,9 @@ export class Stage {
     }
   }
 
-  /** 세계의 자리를 화면의 px 로 */
-  project(spot: THREE.Vector3): { x: number; y: number } {
-    const at = spot.clone().project(this.camera);
-    return {
-      x: (at.x * 0.5 + 0.5) * this.canvas.clientWidth,
-      y: (0.5 - at.y * 0.5) * this.canvas.clientHeight,
-    };
-  }
-
-  render() {
-    this.renderer.render(this.scene, this.camera);
-  }
-
   dispose() {
     for (const each of this.litter) each.dispose();
-    this.sun.shadow.map?.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
+    super.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */

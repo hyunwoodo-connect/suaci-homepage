@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import { Solid, toyMaterial } from "@/lib/game-kit/solid";
+import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { createRenderer } from "@/lib/game-kit/view";
 
 // 무대: 퇴근 뒤의 작은 부엌. 아바타는 낮은 조리대 뒤에 서 있고, 냄비는 그 앞(카메라 쪽)에 있다
 
@@ -44,10 +44,7 @@ const STARS: readonly (readonly [number, number, number])[] = [
 ];
 
 /** 장면과 카메라 */
-export class Stage {
-  readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
-  private readonly renderer: THREE.WebGLRenderer;
+export class Stage extends BaseStage {
   private readonly material = toyMaterial();
   private readonly range: THREE.Mesh;
   private shake = 0;
@@ -59,21 +56,15 @@ export class Stage {
   private readonly look = new THREE.Vector3();
   private readonly far = new THREE.Vector3();
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    const renderer = createRenderer(canvas);
-    this.renderer = renderer;
+  constructor(canvas: HTMLCanvasElement) {
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
+    super(canvas, camera);
     this.scene.background = new THREE.Color("#ffe2c2");
     const sky = new THREE.HemisphereLight("#ffffff", "#ffd2b0", 1.25),
       sun = new THREE.DirectionalLight("#fff3dc", 1.3);
     sun.position.set(-2, 4.5, 4);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    const box = sun.shadow.camera;
-    box.left = -2.5;
-    box.right = 2.5;
-    box.top = 3;
-    box.bottom = -1;
-    box.far = 14;
+    const view = { left: -2.5, right: 2.5, top: 3, bottom: -1, far: 14 };
+    this.shade(sun, { view, bias: 0, normalBias: 0 });
     const room = this.room();
     this.range = this.cooker();
     this.scene.add(sky, sun, room, this.range);
@@ -109,7 +100,8 @@ export class Stage {
     this.held = { eye, look };
   }
 
-  render(dt: number, time: number) {
+  /** 카메라를 옮긴다: 끓일 때와 앉아 먹을 때 사이, 흔들림 */
+  update(dt: number, time: number) {
     const calmer = this.shake - dt * 3;
     this.shake = Math.max(0, calmer);
     const goal = this.isSeated ? 1 : 0,
@@ -133,7 +125,6 @@ export class Stage {
     const x = this.eye.x + sway;
     this.camera.position.set(x, this.eye.y, this.eye.z);
     this.camera.lookAt(this.look);
-    this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {
@@ -141,7 +132,7 @@ export class Stage {
       if (node instanceof THREE.Mesh) node.geometry.dispose();
     });
     this.material.dispose();
-    this.renderer.dispose();
+    super.dispose();
   }
 
   /* ─── 내부 ─────────────────────────── */
