@@ -164,6 +164,8 @@ class Person {
     if (!look) return;
     const body = new THREE.Group();
     body.position.y = floor + SOLE;
+    // 몸이 옷보다 먼저 온다 — 다 입을 때까지 감춘다
+    body.visible = false;
     this.root.add(body);
     if (isCrowned) {
       this.crown = new Crown();
@@ -241,6 +243,7 @@ class Person {
         const isle = isleOf(look.suit);
         this.dancer.setIsle(isle);
         this.rig = arrived;
+        body.visible = arrived !== null;
         this.shadow.visible = arrived !== null;
         if (this.crown) this.crown.root.visible = arrived !== null;
       })

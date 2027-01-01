@@ -44,7 +44,8 @@ export default function TodayMatch({ today: drawn, games }: TodayMatchProps) {
   const t = useTranslations("refresh.match");
   const { status } = useAuth();
   const [fresh, setFresh] = useState<Today | null>(null);
-  const [mine, setMine] = useState<MyRank | null>(null);
+  // 어느 날의 자리인지 함께 든다 — 날이 바뀌면 어제의 자리를 오늘 것처럼 보이지 않는다
+  const [mine, setMine] = useState<{ kstDay: string; rank: MyRank } | null>(null);
   const today = fresh ?? drawn;
   const { game, rows, champion, kstDay, endsAt } = today;
   const slug = game?.slug;
@@ -78,7 +79,7 @@ export default function TodayMatch({ today: drawn, games }: TodayMatchProps) {
     togetherApi
       .myToday(slug, kstDay)
       .then((got) => {
-        if (!cancelled) setMine(got);
+        if (!cancelled) setMine({ kstDay, rank: got });
       })
       .catch(() => {});
     return () => {
@@ -154,7 +155,7 @@ export default function TodayMatch({ today: drawn, games }: TodayMatchProps) {
         {rows.length === 0 ? (
           <p className="m-0 text-center text-[16px] leading-[1.35] font-semibold">{t("empty")}</p>
         ) : null}
-        {isMember && mine ? <MyPlace mine={mine} /> : null}
+        {isMember && mine?.kstDay === kstDay ? <MyPlace mine={mine.rank} /> : null}
         <Link href={`${REFRESH_PATH}/${game.slug}`} className="play-btn w-full">
           {t("play")}
         </Link>

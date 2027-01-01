@@ -149,9 +149,9 @@ const GAME_LABELS = {
   },
   /** 도전장을 받고 깬 손님에게 */
   gift: {
-    ko: "가입하면 둘 다 뽑기권 1장",
-    en: "Sign up and you both get a ticket",
-    ja: "登録すると2人とも抽選券1枚",
+    ko: "가입하면 뽑기권 1장",
+    en: "SIGN UP · 1 FREE TICKET",
+    ja: "登録で抽選券1枚",
   },
 } as const satisfies Record<string, string | Words>;
 

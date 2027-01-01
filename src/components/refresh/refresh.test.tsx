@@ -216,6 +216,19 @@ describe("TodayMatch", () => {
     expect([!!screen.getByText("#4"), !!screen.getByText("▲ 느긋 4.8초")]).toEqual([true, true]);
   });
 
+  it("날이 바뀌었는데 내 자리를 못 받으면 → 어제의 자리를 보이지 않는다", async () => {
+    logIn();
+    togetherApi.myToday.mockResolvedValueOnce(MINE).mockRejectedValue(new Error("offline"));
+    togetherApi.today.mockRejectedValue(new Error("offline"));
+    await mount(<TodayMatch today={TODAY} games={[]} />);
+    const before = !!screen.queryByText("#4");
+    togetherApi.today.mockResolvedValue({ ...TODAY, kstDay: "20270102" });
+    await act(async () => {
+      fireEvent(document, new Event("visibilitychange"));
+    });
+    expect([before, screen.queryByText("#4")]).toEqual([true, null]);
+  });
+
   it("어제의 1등이 있으면 → 시상대 옆에 선다", async () => {
     const champion = { name: "어제왕", value: 50, title: "틈", kind: "seconds" as const };
     const crowned = { ...TODAY, champion };

@@ -71,7 +71,7 @@ describe("PrizeBoxes", () => {
   it("도전장을 받고 깬 손님 → 가입하면 받는 것과 가는 길, 회원에게는 없다", () => {
     const record: PlayRecord = { kind: "seconds", value: 40 };
     mount([], { status: "repeat", isMember: false }, record, { challenge: DARE });
-    expect(screen.getByRole("link", { name: "가입하면 둘 다 뽑기권 1장" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "가입하면 뽑기권 1장" })).toBeTruthy();
   });
 
   it("서버에 남은 기록 → 도전장을 보내는 단추, 누르면 글과 링크가 복사된다", async () => {

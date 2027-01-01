@@ -61,8 +61,10 @@ export default function GameIntro({
     locale,
   );
   const myBest = bestText === null ? null : gameLabel("myBest", { record: bestText });
-  // 1위는 아래 순위표에 있다 — 쫓을 사람과 지킬 자리만 따로 말한다
-  const rival = target && target.is !== "top" ? targetLine(target) : null;
+  const rival = target ? targetLine(target) : null;
+  // 1위는 아래 순위표에 있다 — 순위표를 접는 낮은 화면에서만 한 줄로 말한다
+  const isListed = target?.is === "top",
+    isOnlyListed = isListed && myBest === null;
   const leaders = ranking && ranking.kind !== "none" ? ranking.rows.slice(0, LEADERS) : [];
   const kind = ranking?.kind === "score" ? "score" : "seconds";
   return (
@@ -146,9 +148,15 @@ export default function GameIntro({
         </p>
       ) : null}
       {myBest || rival ? (
-        <ul className="num m-0 mb-[16px] flex list-none flex-col gap-[6px] border-l-2 border-ink p-0 pl-[12px] text-[16px] leading-[1.35] tracking-[-0.02em]">
+        <ul
+          className={`num m-0 mb-[16px] list-none flex-col gap-[6px] border-l-2 border-ink p-0 pl-[12px] text-[16px] leading-[1.35] tracking-[-0.02em] ${isOnlyListed ? "hidden [@media(max-height:480px)]:flex" : "flex"}`}
+        >
           {myBest ? <li className="font-medium">{myBest}</li> : null}
-          {rival ? <li>{rival}</li> : null}
+          {rival ? (
+            <li className={isListed ? "hidden [@media(max-height:480px)]:list-item" : ""}>
+              {rival}
+            </li>
+          ) : null}
         </ul>
       ) : null}
       {leaders.length > 0 ? (
