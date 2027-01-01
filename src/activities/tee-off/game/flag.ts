@@ -22,6 +22,9 @@ const SLANT = 1.31,
   FOLD = 14;
 /** 깃발이 비켜 주는 거리(m) */
 const SHY = 2.1;
+/** 들어간 뒤 깃발이 물러나는 때(초): 공이 다시 솟기 전이다 · 떠난 공이 이만큼(m) 멀어지면 다시 선다 */
+const BOW = 0.28,
+  GONE = 4;
 
 /** 깃발이 비켜야 하는 공: 세계의 자리와 반지름 */
 export interface Passer {
@@ -43,6 +46,8 @@ export class Flag {
   private folded = 0;
   private raised = 0;
   private cheer = 0;
+  /** 공이 들어간 지(초). 물러나 있지 않으면 -1 */
+  private bowing = -1;
 
   constructor(toy: THREE.Material, number: number, color: string, [cupX, cupY]: Spot) {
     this.cloth = flagCloth(number, color);
@@ -60,11 +65,13 @@ export class Flag {
   calm() {
     this.cheer = 0;
     this.raised = 0;
+    this.bowing = -1;
   }
 
-  /** 들어갔다: 신나게 흔들린다 */
-  celebrate() {
+  /** 들어갔다: 신나게 흔들린다. isLast 가 아니면 공이 솟아 나갈 길에서 잠깐 물러난다 */
+  celebrate(isLast: boolean) {
     this.cheer = 1;
+    this.bowing = isLast ? -1 : 0;
   }
 
   /** 숫자가 카메라를 본다 */
@@ -79,6 +86,7 @@ export class Flag {
     const goal = near < SHY ? 1 : 0,
       step = dt * 9,
       calmer = this.cheer - dt * 0.9;
+    if (this.bowing >= 0) this.bowing += dt;
     this.raised += (goal - this.raised) * Math.min(1, step);
     this.cheer = Math.max(0, calmer);
     this.root.rotation.z = swing(time, 16) * this.cheer * 0.12;
@@ -114,9 +122,11 @@ export class Flag {
       isAcross = ahead > -r - BESIDE && ahead < CLOTH.wide + r + BESIDE,
       seenAt = y - r + behind * SLANT,
       isCovering = behind > 0.05 && isAcross && seenAt < high + 0.25,
-      turned = isCovering ? dt : -dt,
+      isBowed = this.bowing > BOW,
+      turned = isCovering || isBowed ? dt : -dt,
       folding = this.folded + turned * FOLD;
     this.folded = share(folding, 0, 1);
+    if (isBowed && toPole > GONE) this.bowing = -1;
     const open = 1 - smooth(this.folded),
       thin = Math.max(0.001, open),
       long = (high - foot) * open + 0.001,

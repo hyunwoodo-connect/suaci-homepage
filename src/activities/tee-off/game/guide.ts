@@ -79,8 +79,9 @@ export class Guide {
     this.hintAt = HINT.later;
   }
 
-  /** 톡 누르고 말았다: 당기는 손을 곧 다시 보여 준다 */
+  /** 톡 누르고 말았다: 당기는 손을 곧 다시 보여 준다. 거푸 두드려도 기다림을 되돌리지 않는다 */
   onTap() {
+    if (this.hintAt === HINT.tapped) return;
     this.idle = 0;
     this.hintAt = HINT.tapped;
   }
@@ -88,7 +89,8 @@ export class Guide {
   /** 안 치고 있으면 손 그림이 되풀이해 당겨 보인다. 시계가 흐르는 중이므로 공은 굴리지 않는다 */
   hint(dt: number, links: Links, isResting: boolean): Shot | null {
     if (!isResting) {
-      this.idle = 0;
+      // 거푸 두드리는 손은 누르는 동안만 멈춘다: 처음부터 다시 기다리지 않는다
+      if (this.hintAt !== HINT.tapped) this.idle = 0;
       this.hide();
       return null;
     }

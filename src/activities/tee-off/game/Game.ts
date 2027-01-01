@@ -394,7 +394,7 @@ export class Game extends Play<SoundKey> {
     const { hole } = this.links,
       [x, , z] = this.holes.cupOf(hole),
       inner = this.inward(x, 0.6);
-    this.holes.at(hole).flag.celebrate();
+    this.holes.at(hole).flag.celebrate(hole === LAST);
     this.effects?.sink(sunk, x, z, inner);
     this.setTally(`${hole + 1}/${TARGET}`);
   }
