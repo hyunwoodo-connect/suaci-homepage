@@ -7,210 +7,141 @@ import { useTranslations } from "next-intl";
 
 import Lineup from "@/components/avatar/Lineup";
 import { REFRESH_PATH } from "@/constants/site";
+import { Link as LocaleLink } from "@/i18n/navigation";
 import { togetherApi } from "@/lib/api/together";
 import { useAuth } from "@/lib/auth/auth-context";
 import type { LineupSpot, LineupView } from "@/lib/avatar/lineup";
 import { gapBetween } from "@/lib/compete";
 import type { Champion, MyRank, Today } from "@/types";
 
+import { isClearedOn, useDeviceClears } from "./device-clears";
 import type { LobbyGame } from "./GameLobby";
 import PlayIcon from "./PlayIcon";
+import Podium from "./Podium";
 import { formatRankValue } from "./rank-format";
-import { onReturn } from "./useLucky";
+import { loginHref } from "./tabs";
+import TimeLeft from "./TimeLeft";
 
-/** 단의 높이(m)와 색: 금·은·동 */
-const PODIUMS = [
-  { rank: 2, height: 0.5, color: "#a9b8c6" },
-  { rank: 1, height: 0.78, color: "#f5b800" },
-  { rank: 3, height: 0.3, color: "#cf7a3c" },
-] as const;
-/** 한 사람이 서는 폭(m) — 아래 이름 칸과 같은 나눔이라 이름이 제 사람 밑에 온다 */
-const SEAT = 1.08;
-const FLOOR = -0.06;
-const MINUTE_MS = 60_000,
-  LOOK_MS = MINUTE_MS / 2;
+/** 어제의 1등 칸에 담을 폭(m) — 왕관까지 들어온다 */
+const CHAMPION_VIEW: LineupView = { width: 1.9, bottom: -0.08 };
+const LOGIN_HREF = loginHref("match");
 
 interface TodayMatchProps {
-  /** 서버가 그릴 때의 오늘의 한 판 — 화면이 뜨면 새로 받는다 */
   today: Today;
   games: readonly LobbyGame[];
+  /** 게임의 기록 이름 → 이 언어의 이름(어제의 게임을 적을 때) */
+  gameNames?: Readonly<Record<string, string>>;
 }
 
 /**
- * 오늘의 한 판: 모두가 같은 게임 하나로 겨룬다. 1~3등의 아바타가 시상대에 서고, 어제의 1등은 왕관을 쓰고 옆에 선다.
- * 그 아래 오늘의 게임과 남은 시간, 회원이면 내 등수와 바로 위 사람. 아직 아무도 안 깼으면 빈 시상대다
+ * MATCH 탭. 모두가 오늘의 같은 게임 하나로 겨룬다: 오늘의 게임과 남은 시간 → 무엇을 겨루는지 한 줄 → 시상대 → 내 자리 → 어제의 1등.
+ * 오늘 열린 게임이 없으면 아무것도 그리지 않는다
  */
-export default function TodayMatch({ today: drawn, games }: TodayMatchProps) {
+export default function TodayMatch({ today, games, gameNames = {} }: TodayMatchProps) {
   const t = useTranslations("refresh.match");
-  const { status } = useAuth();
-  const [fresh, setFresh] = useState<Today | null>(null);
-  // 어느 날의 자리인지 함께 든다 — 날이 바뀌면 어제의 자리를 오늘 것처럼 보이지 않는다
-  const [mine, setMine] = useState<{ kstDay: string; rank: MyRank } | null>(null);
-  const today = fresh ?? drawn;
   const { game, rows, champion, kstDay, endsAt } = today;
-  const slug = game?.slug;
-  const isMember = status === "authenticated";
-  const left = useTimeLeft(endsAt);
-  const isOver = left === "";
-
-  // 게임을 깨고 돌아오거나 날이 바뀌면 다시 받는다
-  useEffect(() => {
-    let cancelled = false;
-    const load = () => {
-      if (document.hidden) return;
-      togetherApi
-        .today()
-        .then((next) => {
-          if (!cancelled) setFresh(next);
-        })
-        .catch(() => {});
-    };
-    load();
-    const stop = onReturn(load);
-    return () => {
-      cancelled = true;
-      stop();
-    };
-  }, [isOver]);
-
-  useEffect(() => {
-    if (!isMember || !slug) return;
-    let cancelled = false;
-    togetherApi
-      .myToday(slug, kstDay)
-      .then((got) => {
-        if (!cancelled) setMine({ kstDay, rank: got });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-    // fresh 가 바뀌면(돌아왔다) 내 자리도 다시 묻는다
-  }, [isMember, slug, kstDay, fresh]);
-
-  // 새로 받아도 선 사람이 그대로면 3D 를 다시 세우지 않는다
-  const standKey = JSON.stringify([
-    rows.slice(0, 3).map(lookOf),
-    champion ? lookOf(champion) : null,
-  ]);
-  const spots = useMemo(() => spotsOf(standKey), [standKey]);
-  const seats = champion ? 4 : 3;
-  const view: LineupView = { width: seats * SEAT, bottom: FLOOR };
-
-  // 아직 아무도 없으면 시상대만큼만 — 사람이 설 자리를 비워 두면 화면이 휑하다
-  const alone = rows.length > 0 ? "aspect-[3.24/2.75]" : "aspect-[3.24/1.1]",
-    ratio = champion ? "aspect-[4.32/2.75]" : alone;
-
   if (!game) return null;
   const listed = games.find(({ event }) => event.eventId === game.eventId);
-  const title = listed?.event.card.title ?? game.title;
-  const kind = game.rank;
+  const href = `${REFRESH_PATH}/${game.slug}`;
+  const yesterdayGame = champion ? (gameNames[champion.title] ?? champion.title) : "";
   return (
-    <section aria-label={t("label")} className="flex flex-col">
-      <Lineup spots={spots} view={view} className={`mx-auto w-full max-w-[640px] ${ratio}`} />
-      {/* 이름과 기록은 제 사람 바로 아래. 읽는 차례는 1등부터 */}
-      <ol
-        className="m-0 mx-auto grid w-full max-w-[640px] list-none p-0"
-        style={{ gridTemplateColumns: `repeat(${seats}, minmax(0, 1fr))` }}
-      >
-        {[1, 2, 3].map((rank) => {
-          const row = rows.find((one) => one.rank === rank);
-          const column = PODIUMS.findIndex((podium) => podium.rank === rank) + 1;
-          const value = row ? formatRankValue(kind, row.value) : null;
-          return (
-            <li key={rank} className="min-w-0" style={{ gridColumn: column, gridRow: 1 }}>
-              <Seat name={row?.name ?? t("vacant")} value={value} isVacant={!row} />
-            </li>
-          );
-        })}
-        {champion ? (
-          <li className="min-w-0" style={{ gridColumn: 4, gridRow: 1 }}>
-            <Crowned champion={champion} />
-          </li>
-        ) : null}
-      </ol>
-      <div className="play-panel mt-[16px] flex flex-col gap-[16px] p-[14px] md:p-[22px]">
-        <div className="flex items-center gap-[14px] md:gap-[24px]">
-          <span className="relative size-[104px] shrink-0 overflow-hidden rounded-[20px] border-[3px] border-ink bg-[#e8f8ff] md:size-[168px]">
-            {listed?.thumbnail ? (
-              <Image
-                src={listed.thumbnail}
-                alt=""
-                fill
-                sizes="(min-width: 768px) 168px, 104px"
-                className="object-cover"
-              />
-            ) : null}
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col items-start gap-[8px]">
-            <span className="flex flex-wrap items-center gap-[8px]">
-              <span className="text-[14px] leading-none font-extrabold">{t("title")}</span>
-              {left ? <span className="play-tag num">{t("ends", { time: left })}</span> : null}
-            </span>
-            <h2 className="m-0 text-[28px] leading-[1.05] font-extrabold tracking-[-0.04em] break-keep md:text-[46px]">
-              {title}
-            </h2>
-          </div>
-        </div>
-        {rows.length === 0 ? (
-          <p className="m-0 text-center text-[16px] leading-[1.35] font-semibold">{t("empty")}</p>
-        ) : null}
-        {isMember && mine?.kstDay === kstDay ? <MyPlace mine={mine.rank} /> : null}
-        <Link href={`${REFRESH_PATH}/${game.slug}`} className="play-btn w-full">
-          {t("play")}
-        </Link>
+    <section
+      aria-label={t("label")}
+      className="play-panel grid gap-x-[36px] gap-y-[10px] px-[14px] pt-[14px] pb-[16px] md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_500px] md:grid-rows-[auto_auto_auto_auto_auto_1fr] md:gap-y-[16px] md:px-[26px] md:pt-[22px] md:pb-[26px]"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-[10px] gap-y-[6px]">
+        <h2 className="m-0 text-[21px] leading-none font-extrabold tracking-[-0.04em] md:text-[32px]">
+          {t("title")}
+        </h2>
+        <span className="text-[12px] leading-none font-extrabold md:text-[15px]">
+          <TimeLeft endsAt={endsAt} />
+        </span>
       </div>
+      <div className="flex items-center gap-[12px] md:gap-[20px]">
+        <span className="relative size-[88px] shrink-0 overflow-hidden rounded-[18px] border-[3px] border-ink bg-[#e8f8ff] md:size-[132px]">
+          {listed?.thumbnail ? (
+            <Image
+              src={listed.thumbnail}
+              alt=""
+              fill
+              sizes="(min-width: 768px) 132px, 88px"
+              className="object-cover"
+            />
+          ) : null}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-[8px] md:gap-[16px]">
+          <h3 className="m-0 truncate text-[20px] leading-[1.15] font-extrabold tracking-[-0.04em] md:text-[32px]">
+            {listed?.event.card.title ?? game.title}
+          </h3>
+          <Link href={href} className="play-btn min-h-[50px]! w-full md:min-h-[60px]!">
+            {t("play")}
+          </Link>
+        </div>
+      </div>
+      <p className="m-0 text-[13px] leading-[1.35] font-semibold break-keep md:text-[17px]">
+        {t("how")}
+      </p>
+      <div className="md:col-start-2 md:row-span-6 md:row-start-1">
+        <Podium rows={rows} kind={game.rank} />
+      </div>
+      <MyPlace today={today} href={href} key={kstDay} />
+      {champion ? <Yesterday champion={champion} title={yesterdayGame} /> : null}
     </section>
   );
 }
 
 /* ─── 하위 컴포넌트 ─────────────────────────── */
 
-interface SeatProps {
-  name: string;
-  value: string | null;
-  isVacant: boolean;
+interface MyPlaceProps {
+  today: Today;
+  /** 오늘의 게임으로 가는 길 */
+  href: string;
 }
 
-/** 시상대 한 자리의 이름과 기록 */
-function Seat({ name, value, isVacant }: SeatProps) {
-  return (
-    <span
-      className={`num flex flex-col items-center gap-[3px] px-[3px] pt-[8px] text-center ${isVacant ? "opacity-60" : ""}`}
-    >
-      <span className="line-clamp-2 w-full text-[14px] leading-[1.15] font-extrabold break-words md:text-[18px]">
-        {name}
-      </span>
-      {value ? <span className="text-[14px] font-semibold md:text-[17px]">{value}</span> : null}
-    </span>
-  );
-}
-
-/** 어제의 1등 — 오늘 하루 왕관을 쓴다 */
-function Crowned({ champion }: { champion: Champion }) {
+/**
+ * 오늘 내 자리. 회원은 등수·기록·바로 위 사람과의 차이, 아직 기록이 없으면 NO RECORD 와 들어가는 단추.
+ * 손님은 오늘 이 게임을 깼을 때만 로그인을 권한다 — 손님 때의 기록은 순위로 옮겨지지 않아, 로그인하고 깨야 오른다고 적는다
+ */
+function MyPlace({ today, href }: MyPlaceProps) {
   const t = useTranslations("refresh.match");
-  return (
-    <span className="flex flex-col items-center gap-[3px] px-[3px] pt-[8px] text-center">
-      <span className="line-clamp-2 w-full text-[14px] leading-[1.15] font-extrabold break-words md:text-[18px]">
-        {champion.name}
-      </span>
-      <span className="text-[13px] leading-[1.2] font-semibold break-keep md:text-[16px]">
-        {t("yesterday")}
-      </span>
-    </span>
+  const { status } = useAuth();
+  const mine = useMyPlace(today);
+  const { game, kstDay } = today;
+  const hasCleared = useDeviceClears(
+    () => game !== undefined && isClearedOn(game.eventId, kstDay),
+    false,
   );
-}
-
-/** 오늘 내 자리: 등수와 기록, 바로 위 사람까지 남은 차이. 오늘 깬 적이 없으면 없다 */
-function MyPlace({ mine }: { mine: MyRank }) {
-  const t = useTranslations("refresh.match");
-  const { kind, value, rank, above, isHidden } = mine;
-  if (kind === "none" || value === undefined || isHidden) return null;
+  if (status === "anonymous" && hasCleared) {
+    return (
+      <div className="flex items-center justify-between gap-[12px]">
+        <p className="m-0 min-w-0 text-[14px] leading-[1.35] font-semibold break-keep md:text-[16px]">
+          {t("guest")}
+        </p>
+        <LocaleLink href={LOGIN_HREF} data-size="sm" data-tone="sun" className="play-btn">
+          {t("login")}
+        </LocaleLink>
+      </div>
+    );
+  }
+  if (!mine || mine.isHidden) return null;
+  const { kind, value, rank, above } = mine;
+  if (kind === "none" || value === undefined) {
+    return (
+      <div className="flex items-center justify-between gap-[12px] rounded-[18px] bg-ink py-[8px] pr-[10px] pl-[16px] text-paper">
+        <p className="m-0 text-[16px] leading-none font-extrabold">
+          {t("me")} <span className="ml-[6px] font-semibold">{t("noRecord")}</span>
+        </p>
+        <Link href={href} data-size="sm" className="play-btn">
+          {t("play")}
+        </Link>
+      </div>
+    );
+  }
   const record = formatRankValue(kind, value);
   const chaseKey = kind === "seconds" ? "rankSeconds" : "rankScore";
   const gap = above ? gapBetween(kind, value, above.value) : 0;
   return (
-    <p className="num m-0 flex flex-wrap items-center gap-x-[12px] gap-y-[4px] rounded-[16px] bg-ink px-[16px] py-[12px] text-paper">
+    <p className="num m-0 flex flex-wrap items-center gap-x-[12px] gap-y-[4px] rounded-[18px] bg-ink px-[16px] py-[12px] text-paper">
       <span className="text-[24px] leading-none font-black">
         {rank === undefined ? t("beyond") : `#${rank}`}
       </span>
@@ -224,56 +155,67 @@ function MyPlace({ mine }: { mine: MyRank }) {
       ) : null}
       {rank === 1 ? (
         <span className="ml-auto">
-          <PlayIcon name="trophy" size={24} />
+          <PlayIcon name="crown" size={24} />
         </span>
       ) : null}
     </p>
   );
 }
 
+interface YesterdayProps {
+  champion: Champion;
+  /** 어제의 한 판 이름(이 언어로) */
+  title: string;
+}
+
+/** 어제의 1등 — 오늘 하루 왕관을 쓴다 */
+function Yesterday({ champion, title }: YesterdayProps) {
+  const t = useTranslations("refresh.match");
+  const lookKey = JSON.stringify(champion.look ?? {});
+  const spots = useMemo(() => crowned(lookKey), [lookKey]);
+  return (
+    <div className="flex items-center gap-[14px] border-t-[3px] border-dashed border-ink/25 pt-[12px]">
+      <span className="relative h-[108px] w-[92px] shrink-0 overflow-hidden rounded-[18px] border-[3px] border-ink bg-[#fff2a0]">
+        <Lineup spots={spots} view={CHAMPION_VIEW} className="absolute inset-0" />
+      </span>
+      <p className="num m-0 flex min-w-0 flex-col gap-[5px]">
+        <span className="text-[13px] leading-none font-extrabold">{t("yesterday")}</span>
+        <span className="truncate text-[20px] leading-[1.15] font-extrabold tracking-[-0.03em]">
+          {champion.name}
+        </span>
+        <span className="text-[14px] leading-[1.3] font-semibold">
+          {title} · {formatRankValue(champion.kind, champion.value)}
+        </span>
+      </p>
+    </div>
+  );
+}
+
 /* ─── 내부 ─────────────────────────── */
 
-// 차림을 안 남긴 사람은 처음 차림으로 선다
-function lookOf({ look }: { look?: object }): object {
-  return look ?? {};
-}
-
-// 시상대 셋과 그 옆의 어제 1등
-function spotsOf(standKey: string): LineupSpot[] {
-  const [looks, crowned] = JSON.parse(standKey) as [object[], object | null];
-  const seats = crowned ? 4 : 3;
-  const first = (-(seats - 1) / 2) * SEAT;
-  const spots: LineupSpot[] = PODIUMS.map((podium, index) => ({
-    x: first + index * SEAT,
-    mood: podium.rank === 1 ? "cheer" : "dance",
-    podium,
-    look: looks[podium.rank - 1],
-  }));
-  if (crowned) spots.push({ x: -first, mood: "dance", isCrowned: true, look: crowned });
-  return spots;
-}
-
-// 오늘이 끝날 때까지 남은 시간(7:05 = 7시간 5분). 서버가 그릴 때는 모른다(null), 지났으면 빈 글
-function useTimeLeft(endsAt: number): string | null {
-  const [now, setNow] = useState<number | null>(null);
+// 회원의 오늘 자리. 오늘의 한 판을 새로 받을 때마다(돌아왔다) 다시 묻는다. 손님이거나 아직 모르면 null
+function useMyPlace(today: Today): MyRank | null {
+  const { status } = useAuth();
+  const [mine, setMine] = useState<MyRank | null>(null);
+  const isMember = status === "authenticated";
   useEffect(() => {
-    const look = () => {
-      const at = Date.now();
-      setNow(at);
-    };
-    const first = requestAnimationFrame(look);
-    const timer = setInterval(look, LOOK_MS);
+    const { game, kstDay } = today;
+    if (!isMember || !game) return;
+    let cancelled = false;
+    togetherApi
+      .myToday(game.slug, kstDay)
+      .then((got) => {
+        if (!cancelled) setMine(got);
+      })
+      .catch(() => {});
     return () => {
-      cancelAnimationFrame(first);
-      clearInterval(timer);
+      cancelled = true;
     };
-  }, []);
-  if (now === null) return null;
-  const rest = endsAt - now;
-  if (rest <= 0) return "";
-  const exact = rest / MINUTE_MS,
-    minutes = Math.ceil(exact),
-    spare = minutes % 60,
-    hours = (minutes - spare) / 60;
-  return `${hours}:${String(spare).padStart(2, "0")}`;
+  }, [isMember, today]);
+  return isMember ? mine : null;
+}
+
+function crowned(lookKey: string): readonly LineupSpot[] {
+  const look = JSON.parse(lookKey) as object;
+  return [{ x: 0, mood: "dance", isCrowned: true, look }];
 }

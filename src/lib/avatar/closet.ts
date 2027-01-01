@@ -5,12 +5,13 @@ import {
   HOUSE_ICON,
   LOCK_ICON,
   NONE_ICON,
+  SHORTS_ICON,
   TAB_ICONS,
   UNDO_ICON,
 } from "./closet-icons";
 import type { ClosetLabels } from "./closet-labels";
-import type { AvatarLook, Locks, LookTab } from "./outfit";
-import { isPartTab, isPrint, LOOK_TABS, optionsFor, printKey } from "./outfit";
+import type { AvatarLook, BodyId, Locks, LookTab } from "./outfit";
+import { bodyOf, isPartTab, isPrint, LOOK_TABS, optionsFor, printKey } from "./outfit";
 import { thumbKey } from "./parts";
 import type { Rarity } from "./rarity";
 import { RARITY_BACKDROP, rarityOf, rarityRank } from "./rarity";
@@ -94,6 +95,8 @@ interface ClosetState {
   canUndo: boolean;
   /** 사는 섬(입어 보는 중에도 진짜 사는 곳) */
   home: string;
+  /** 다른 몸에 아직 못 본 새 옷이 있다 */
+  hasNewsOnOther: boolean;
 }
 
 /** 옷장 화면 */
@@ -115,7 +118,7 @@ export class Closet {
   /** 아래 판에 섬의 한 벌을 보이나(아니면 고른 칸의 서랍) */
   private isSets = true;
   private look: Readonly<AvatarLook> | null = null;
-  private state: ClosetState = { trying: null, canUndo: false, home: "" };
+  private state: ClosetState = { trying: null, canUndo: false, home: "", hasNewsOnOther: false };
 
   /** urlOf: 에셋 키 → 받을 주소(없는 키면 null) */
   constructor(
@@ -335,7 +338,7 @@ export class Closet {
     if (!look) return;
     for (const [tab, slot] of this.slots) this.drawSlot(slot, tab, look[tab]);
     this.drawBody(look);
-    const values = byRarity(this.tab),
+    const values = byRarity(this.tab, this.wearer),
       locks = this.options.locks();
     // 다시 그리면 누르던 단추가 사라진다 — 같은 값의 새 단추로 초점을 옮긴다(키보드·화면 읽기)
     const focused = document.activeElement,
@@ -360,13 +363,26 @@ export class Closet {
     [...again].find((node) => node.dataset.value === refocus)?.focus();
   }
 
-  // 몸 바꾸기 단추에는 바뀔 몸의 얼굴이 보인다
+  // 지금 차림의 몸 — 서랍과 한 벌에는 이 몸이 입을 수 있는 것만 둔다
+  private get wearer(): BodyId {
+    return this.look ? bodyOf(this.look) : "a";
+  }
+
+  // 몸 바꾸기 단추에는 바뀔 몸의 얼굴이 보인다. 그 몸에 새 옷이 있으면 점이 붙는다
   private drawBody(look: Readonly<AvatarLook>) {
     const doll = look.body === "b" ? "thumb_doll_a" : "thumb_doll_b",
-      url = this.urlOf(doll);
-    if (!url) return;
-    this.body.replaceChildren();
-    this.body.style.background = `#dcf5ff url("${url}") center/cover`;
+      url = this.urlOf(doll),
+      hasNews = this.state.hasNewsOnOther;
+    const { body, newClothes } = this.labels,
+      label = hasNews ? `${body} — ${newClothes}` : body;
+    this.body.setAttribute("aria-label", label);
+    if (url) {
+      this.body.replaceChildren();
+      this.body.style.background = `#dcf5ff url("${url}") center/cover`;
+    } else this.body.innerHTML = BODY_ICON;
+    if (!hasNews) return;
+    const dot = newsDot();
+    this.body.append(dot);
   }
 
   // 판의 머리: 한 벌 보기와 고른 칸 보기를 오가는 두 단추. 칸 보기에는 모은 수가 붙는다
@@ -416,6 +432,7 @@ export class Closet {
   // 섬 카드 하나: 이름과 모은 수, 옷 다섯 칸, 이사(다 모았을 때)나 입어 보기
   private setCard(isle: IsleId | "", look: Readonly<AvatarLook>, locks: Locks): HTMLElement {
     const labels = this.labels,
+      body = this.wearer,
       isMine = isle === "" || canMoveIn(isle, locks),
       isTrying = this.state.trying !== null,
       isHome = this.state.home === isle,
@@ -436,11 +453,12 @@ export class Closet {
       background: ISLE_COLORS[isle],
     });
     Object.assign(head.style, { display: "flex", alignItems: "center", gap: "8px" });
-    const total = isle === "" ? "" : ` ${ownedOf(isle, locks)}/${piecesOf(isle).length}`;
+    const total =
+      isle === "" ? "" : ` ${ownedOf(isle, locks, body)}/${piecesOf(isle, body).length}`;
     name.textContent = labels.isles[isle];
     if (isle !== "") {
-      const { length } = piecesOf(isle),
-        owned = ownedOf(isle, locks),
+      const { length } = piecesOf(isle, body),
+        owned = ownedOf(isle, locks, body),
         dots = progress(owned, length);
       name.append(dots);
     }
@@ -470,7 +488,7 @@ export class Closet {
       gridTemplateColumns: innerHeight < SHORT_PX ? "repeat(5,minmax(0,52px))" : "repeat(5,1fr)",
       gap: "7px",
     });
-    for (const [tab, item] of piecesOf(isle)) {
+    for (const [tab, item] of piecesOf(isle, body)) {
       const piece = this.cell(tab, item, look, locks);
       // 아주 좁은 화면의 작은 칸에서는 등급 이름이 자물쇠와 겹친다 — 바탕색이 등급을 말한다
       if (innerWidth < NARROW_PX || innerHeight < SHORT_PX)
@@ -489,8 +507,10 @@ export class Closet {
     // 한 벌을 입어 보는 중: 얼마나 모았는지를 보여 준다(아직 내 것이 아니다)
     const isle = ISLE_IDS.find((one) => one === this.look?.isle);
     if (trying === SET_TRIAL && isle) {
-      const { tryOn, isles } = this.labels;
-      text = `${tryOn} · ${isles[isle]} ${ownedOf(isle, locks)}/${piecesOf(isle).length}`;
+      const { tryOn, isles } = this.labels,
+        owned = ownedOf(isle, locks, this.wearer),
+        { length } = piecesOf(isle, this.wearer);
+      text = `${tryOn} · ${isles[isle]} ${owned}/${length}`;
     }
     this.tip.style.visibility = text === "" ? "hidden" : "visible";
     this.tip.textContent = text;
@@ -600,10 +620,15 @@ export class Closet {
       return;
     }
     // 색뿐인 칸은 무엇의 색인지 알 수 없다 — 옷의 그림을 같이 얹는다
-    if (tab === "top" || value) b.innerHTML = TAB_ICONS[tab];
+    if (tab === "top" || value) b.innerHTML = this.iconOf(tab);
     else b.innerHTML = NONE_ICON;
     if (value) b.style.background = value;
     else if (tab === "top") b.style.background = "linear-gradient(135deg,#ff2f8e 50%,#caf15e 50%)";
+  }
+
+  // 칸의 그림 글자. 아래옷은 몸에 따라 치마이거나 바지다
+  private iconOf(tab: LookTab): string {
+    return tab === "bot" && this.wearer === "b" ? SHORTS_ICON : TAB_ICONS[tab];
   }
 
   // 칸의 읽는 이름: 고른 것의 이름, 비운 칸은 '없음'(소품)·'원래 옷'(옷)
@@ -683,7 +708,7 @@ export class Closet {
       this.backdrop(slot, value);
       return;
     }
-    slot.innerHTML = TAB_ICONS[tab];
+    slot.innerHTML = this.iconOf(tab);
     slot.style.background = "rgba(255,255,255,.72)";
   }
 
@@ -805,9 +830,27 @@ function progress(got: number, total: number): HTMLElement {
   return row;
 }
 
-// 칸을 흔한 것부터 귀한 것 차례로(같은 등급은 표의 차례 그대로)
-function byRarity(tab: LookTab): string[] {
-  return optionsFor(tab).sort((a, b) => rarityRank(a) - rarityRank(b));
+// 그 몸이 입을 수 있는 칸을 흔한 것부터 귀한 것 차례로(같은 등급은 표의 차례 그대로)
+function byRarity(tab: LookTab, body: BodyId): string[] {
+  return optionsFor(tab, body).sort((a, b) => rarityRank(a) - rarityRank(b));
+}
+
+// 새 옷이 있다는 점(몸 바꾸기 단추의 오른쪽 위)
+function newsDot(): HTMLSpanElement {
+  const dot = document.createElement("span");
+  dot.dataset.news = "";
+  Object.assign(dot.style, {
+    position: "absolute",
+    right: "-1px",
+    top: "-1px",
+    width: "16px",
+    height: "16px",
+    boxSizing: "border-box",
+    borderRadius: "50%",
+    border: `2.5px solid ${INK}`,
+    background: "#ff5a1f",
+  });
+  return dot;
 }
 
 // 구석의 자물쇠

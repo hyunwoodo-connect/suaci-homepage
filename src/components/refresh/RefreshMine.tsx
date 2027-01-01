@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 
 import { Link } from "@/i18n/navigation";
 import InputField from "@/components/ui/InputField";
-import { REFRESH_PATH } from "@/constants/site";
 import { ApiClientError } from "@/lib/api/errors";
 import { refreshApi } from "@/lib/api/refresh";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -14,6 +13,8 @@ import { patchMe, reloadRefresh } from "@/lib/refresh-state";
 import type { ClaimedPlays, MeRefresh } from "@/types";
 
 import PlayIcon from "./PlayIcon";
+import { Ticket } from "./PrizeReveal";
+import { loginHref } from "./tabs";
 import { useHasCleared } from "./useHasCleared";
 import { TICKETS_EVENT } from "./useLucky";
 import { useRefresh } from "./useRefresh";
@@ -21,13 +22,21 @@ import { useRefresh } from "./useRefresh";
 /** 서버의 이름 규칙(한글·일본어·영문·숫자 2~10자)과 같다 — 보내기 전에 같은 까닭을 먼저 알린다 */
 const NICKNAME_PATTERN = /^[가-힣ㄱ-ㅎㅏ-ㅣぁ-ゖァ-ヺー一-鿿々a-zA-Z0-9]{2,10}$/;
 
-const LOGIN_HREF = { pathname: "/login", query: { next: REFRESH_PATH } } as const;
+/** 옮겨 온 것과 받은 선물을 알리는 시간(ms) */
+const NOTE_MS = 8000;
+
+const LOGIN_HREF = loginHref("play");
+
+interface RefreshMineProps {
+  /** 가진 뽑기권. 아직 모르면 없다 */
+  tickets?: number;
+}
 
 /**
- * refresh 의 내 것: 로그인했으면 가진 포인트(큰 숫자)와 랭킹에 보이는 이름, 손님이면 로그인하면 무엇이 달라지는지 한 줄과 로그인.
+ * 내 섬의 위 모서리에 뜨는 내 것 한 줄: 포인트(또르르 오른다) · 뽑기권 · 랭킹에 보이는 이름(누르면 바꾼다). 손님이면 첫 판을 깬 뒤에 로그인 단추 하나.
  * 로그인한 직후에는 손님일 때 이 기기가 받아 둔 포인트와 옷을 계정으로 옮기고 한 줄로 알린다
  */
-export default function RefreshMine() {
+export default function RefreshMine({ tickets }: RefreshMineProps) {
   const t = useTranslations("refresh.mine");
   const { status, user } = useAuth();
   const { me, isMeLoading } = useRefresh();
@@ -46,11 +55,11 @@ export default function RefreshMine() {
         // 옮겨 온 포인트와 옷이 보이게 다시 받는다(받는 중이던 것은 옮기기 전의 값일 수 있다)
         void reloadRefresh();
       }
-      const tickets = await acceptKeptChallenge(userId);
-      if (tickets === 0) return;
+      const gained = await acceptKeptChallenge(userId);
+      if (gained === 0) return;
       const arrived = new Event(TICKETS_EVENT);
       window.dispatchEvent(arrived);
-      if (!cancelled) setGift(tickets);
+      if (!cancelled) setGift(gained);
     };
     void settle();
     return () => {
@@ -58,38 +67,44 @@ export default function RefreshMine() {
     };
   }, [status, userId]);
 
-  // 손님에게 로그인은 첫 판을 깬 뒤에 권한다 — 놀기도 전에 가입 얘기부터 꺼내지 않는다
-  if (status === "anonymous" && !hasCleared) return null;
+  // 알림은 아바타 위에 뜬다 — 읽을 만큼만 있다가 비킨다
+  useEffect(() => {
+    if (!moved && gift === 0) return;
+    const timer = setTimeout(() => {
+      setMoved(null);
+      setGift(0);
+    }, NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [moved, gift]);
 
-  // 로그인 상태를 알기 전에도 같은 칸이 같은 높이로 서 있다 — 정해진 뒤에 아래 게임들이 밀려 내려가지 않게
+  const isMember = status === "authenticated";
   return (
     <section
       aria-label={t("label")}
       aria-busy={status === "loading" || isMeLoading}
-      className="play-panel flex min-h-[104px] flex-col justify-center gap-[16px] px-[20px] py-[20px] md:px-[32px] md:py-[26px]"
+      className="pointer-events-none flex flex-col items-end gap-[8px]"
     >
-      {status === "authenticated" && me ? <Member me={me} /> : null}
-      {status === "authenticated" && !me && !isMeLoading ? (
-        <p className="m-0 text-[15px] leading-[1.4] text-grey">{t("failed")}</p>
-      ) : null}
-      {status === "anonymous" ? (
-        <div className="flex items-center justify-between gap-[16px]">
-          <p className="m-0 flex min-w-0 flex-col gap-[4px]">
-            <span className="text-[24px] leading-none font-extrabold">{t("guestName")}</span>
-            <span className="text-[14px] leading-[1.4] break-keep text-grey">{t("guest")}</span>
-          </p>
-          <Link href={LOGIN_HREF} data-size="sm" data-tone="sun" className="play-btn shrink-0">
-            {t("login")}
-          </Link>
-        </div>
+      {isMember && me ? <Member me={me} tickets={tickets} /> : null}
+      {isMember && !me && !isMeLoading ? <p className="play-tag m-0">{t("failed")}</p> : null}
+      {/* 손님에게 로그인은 첫 판을 깬 뒤에 권한다 — 놀기도 전에 가입 얘기부터 꺼내지 않는다 */}
+      {status === "anonymous" && hasCleared ? (
+        <Link
+          href={LOGIN_HREF}
+          data-size="sm"
+          data-tone="sun"
+          aria-label={`${t("login")} — ${t("guest")}`}
+          className="play-btn pointer-events-auto"
+        >
+          {t("login")}
+        </Link>
       ) : null}
       {moved ? (
-        <p role="status" className="num m-0 text-[14px] leading-[1.4] text-grey">
+        <p role="status" className="play-tag num m-0">
           {t("moved", { points: moved.points, items: moved.items.length })}
         </p>
       ) : null}
       {gift > 0 ? (
-        <p role="status" className="num m-0 text-[16px] leading-[1.4] font-extrabold">
+        <p role="status" className="play-tag num m-0">
           {t("gift", { n: gift })}
         </p>
       ) : null}
@@ -101,59 +116,58 @@ export default function RefreshMine() {
 
 interface MemberProps {
   me: MeRefresh;
+  tickets?: number;
 }
 
-/** 로그인한 사람: 포인트는 이 칸의 주인공이라 게임 이름만큼 크게, 그 아래 랭킹에 보이는 이름과 바꾸기 */
-function Member({ me }: MemberProps) {
+/** 로그인한 사람의 칩 셋. 이름을 누르면 바로 아래에 바꾸는 판이 열린다 */
+function Member({ me, tickets }: MemberProps) {
   const t = useTranslations("refresh.mine");
   const [isEditing, setIsEditing] = useState(false);
   const renameRef = useRef<HTMLButtonElement>(null);
-  // 이름 칸을 닫으면 초점을 '바꾸기'로 돌려 준다(키보드로 온 사람이 길을 잃지 않게)
+  // 이름 칸을 닫으면 초점을 이름 칩으로 돌려 준다(키보드로 온 사람이 길을 잃지 않게)
   const closeForm = () => {
     setIsEditing(false);
     requestAnimationFrame(() => renameRef.current?.focus());
   };
-  const shown = useCountUp(me.points.balance);
-  const balance = shown.toLocaleString("en-US");
-  // 자릿수가 늘면 글자를 줄여 칸을 넘지 않게(다 오른 값의 길이로 정해 오르는 동안 크기가 흔들리지 않는다)
-  const digits = me.points.balance.toLocaleString("en-US").length;
-  const widest = 78 / (0.62 * digits + 1.4);
-  const fontSize = `min(${widest}vw, clamp(56px, 6vw, 84px))`;
+  const balance = me.points.balance.toLocaleString("en-US");
+  const counted = useCountUp(me.points.balance);
+  const shown = counted.toLocaleString("en-US");
   return (
-    <>
-      <p className="m-0 flex flex-col gap-[6px]">
-        <span className="sr-only">{t("points")}</span>
-        {/* 오르는 동안의 숫자는 읽어 주지 않는다 — 읽어 주는 프로그램에는 다 오른 값만 */}
-        <span
-          aria-hidden="true"
-          className="num flex items-center gap-[12px] leading-[0.94] font-extrabold tracking-[-0.04em]"
-          style={{ fontSize }}
-        >
+    <div className="pointer-events-auto relative flex w-full items-center justify-between gap-[6px] md:justify-end md:gap-[10px]">
+      {/* 폰에서는 양 끝으로 갈라 선다 — 가운데에 아바타의 얼굴이 있다 */}
+      <div className="flex shrink-0 gap-[6px] md:gap-[10px]">
+        <p className="play-chip num m-0">
+          <span className="sr-only">{t("points")}</span>
           <span className="play-coin shrink-0" />
-          {balance}
-        </span>
-        <span className="sr-only">{me.points.balance.toLocaleString("en-US")}</span>
-      </p>
-      {isEditing ? (
-        <NameForm me={me} onDone={closeForm} />
-      ) : (
-        <p className="m-0 flex flex-wrap items-center gap-x-[12px] text-[15px] leading-[1.4]">
-          <span className="sr-only">{t("nameLabel")}</span>
-          <span className="text-[20px] font-extrabold">{me.name}</span>
-          <button
-            ref={renameRef}
-            type="button"
-            aria-label={t("rename")}
-            data-size="sm"
-            data-tone="white"
-            className="play-btn"
-            onClick={() => setIsEditing(true)}
-          >
-            <PlayIcon name="edit" size={18} />
-          </button>
+          {/* 오르는 동안의 숫자는 읽어 주지 않는다 — 읽어 주는 프로그램에는 다 오른 값만 */}
+          <span aria-hidden="true">{shown}</span>
+          <span className="sr-only">{balance}</span>
         </p>
-      )}
-    </>
+        {tickets === undefined ? null : (
+          <p className="play-chip num m-0">
+            <Ticket size={22} />
+            <span className="sr-only">{t("tickets")}</span>
+            {tickets}
+          </p>
+        )}
+      </div>
+      <button
+        ref={renameRef}
+        type="button"
+        aria-label={`${t("rename")} — ${me.name}`}
+        aria-expanded={isEditing}
+        className="play-chip min-w-0 cursor-pointer"
+        onClick={() => setIsEditing((was) => !was)}
+      >
+        <span className="truncate">{me.name}</span>
+        <PlayIcon name="edit" size={16} />
+      </button>
+      {isEditing ? (
+        <div className="play-panel absolute top-[calc(100%+10px)] right-0 z-20 w-[min(340px,calc(100vw-32px))] px-[18px] py-[18px]">
+          <NameForm me={me} onDone={closeForm} />
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -192,7 +206,7 @@ function NameForm({ me, onDone }: NameFormProps) {
 
   return (
     <form
-      className="flex max-w-[420px] flex-col gap-[12px]"
+      className="flex flex-col gap-[12px]"
       onKeyDown={(e) => {
         if (e.key === "Escape" && !isSaving) onDone();
       }}

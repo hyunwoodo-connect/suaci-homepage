@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_LOOK, LOOK_TABS, lookAssetKeys, optionsFor, randomLook, readLook } from "./outfit";
-import { PARTS } from "./parts";
+import { BODIES, PARTS } from "./parts";
 
 describe("optionsFor", () => {
   it("소품 탭 → '없음'과 그 칸의 부품만, 머리는 맨머리가 없다", () => {
@@ -16,6 +16,16 @@ describe("optionsFor", () => {
       "hair_perm",
       "hair_pony",
     ]);
+  });
+
+  it("몸을 주면 → 그 몸의 머리와 허리 장식만, 나머지 탭은 두 몸이 같다", () => {
+    const [a, b] = BODIES.map((body) => optionsFor("hair", body));
+    expect(a).toEqual(["hair_bob", "scarf", "hair_buns", "hair_twin", "hair_holo", "hair_pony"]);
+    expect(b).toEqual(["hair_crop", "hair_perm"]);
+    const [skirted, plain] = BODIES.map((body) => optionsFor("waist", body).includes("tutu"));
+    expect([skirted, plain]).toEqual([true, false]);
+    const shared = LOOK_TABS.filter((tab) => tab !== "hair" && tab !== "waist");
+    for (const tab of shared) expect(optionsFor(tab, "a"), tab).toEqual(optionsFor(tab, "b"));
   });
 
   it("치마 → 기본·무늬·단색, 신발 → 기본·색", () => {
@@ -34,14 +44,16 @@ describe("optionsFor", () => {
 describe("randomLook", () => {
   it("어떤 난수든 → 탭마다 고를 수 있는 값", () => {
     for (const r of [0, 0.5, 0.999999]) {
-      const look = randomLook(() => r, new Map());
-      for (const t of LOOK_TABS) expect(optionsFor(t), t).toContain(look[t]);
+      for (const body of BODIES) {
+        const look = randomLook(() => r, new Map(), body);
+        for (const t of LOOK_TABS) expect(optionsFor(t, body), t).toContain(look[t]);
+      }
     }
   });
 
   it("아직 받지 못한 것 → 어떤 난수에도 고르지 않는다", () => {
     const locks = new Map([["board", "틈"]]);
-    for (const r of [0, 0.5, 0.999999]) expect(randomLook(() => r, locks).board).toBe("");
+    for (const r of [0, 0.5, 0.999999]) expect(randomLook(() => r, locks, "a").board).toBe("");
   });
 
   it("받지 못한 것이 있어도 → 다른 탭의 결과는 그대로다(난수를 탭마다 한 번씩 쓴다)", () => {
@@ -50,8 +62,8 @@ describe("randomLook", () => {
       let at = 0;
       return () => rolls[at++ % rolls.length];
     };
-    const open = randomLook(roller(), new Map()),
-      locked = randomLook(roller(), new Map([["board", "틈"]]));
+    const open = randomLook(roller(), new Map(), "a"),
+      locked = randomLook(roller(), new Map([["board", "틈"]]), "a");
     expect({ ...locked, board: open.board }).toEqual(open);
   });
 });
@@ -66,6 +78,16 @@ describe("readLook", () => {
       shoe: "#caf15e",
     });
     expect(look).toEqual({ ...DEFAULT_LOOK, top: "rose", shoe: "#caf15e" });
+  });
+
+  it("다른 몸의 머리 → 그 몸의 처음 머리로, 아직 몸을 안 골랐으면 a 로 본다", () => {
+    const hairs = [
+      readLook({ body: "b", hair: "hair_bob" }),
+      readLook({ body: "a", hair: "hair_perm" }),
+      readLook({ hair: "hair_crop" }),
+      readLook({ body: "b", hair: "hair_perm" }),
+    ].map((look) => look.hair);
+    expect(hairs).toEqual(["hair_crop", "hair_bob", "hair_bob", "hair_perm"]);
   });
 
   it("키컬러를 바꾸기 전의 라임으로 저장된 차림 → 지금 라임으로 읽는다", () => {

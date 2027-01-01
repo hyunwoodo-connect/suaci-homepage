@@ -1,9 +1,12 @@
-import type { PartSlot } from "./parts";
-import { AVATAR_BODY_B, PART_SLOTS, PARTS } from "./parts";
+import type { BodyId, PartSlot } from "./parts";
+import { AVATAR_BODY_B, BODIES, fitsBody, PART_SLOTS, PARTS } from "./parts";
 import { rarityRank } from "./rarity";
 
 // 아바타의 차림(룩): 옷장 탭마다 무엇을 골랐는지. 옷(윗옷·치마·신발)은 몸 셰이더가 색·무늬로 덮고, 소품은 뼈에 끼운다.
-// 고를 수 있는 것은 이 표가 정한다 — 저장해 둔 값도 이 표에 없으면 기본으로 읽는다
+// 고를 수 있는 것은 이 표가 정한다 — 저장해 둔 값도 이 표에 없거나 다른 몸의 것이면 기본으로 읽는다(누구 것인지는 parts.ts 의 body).
+// 차림을 읽는 곳이 readLook 하나라 게임·랭킹·친구 섬·도전장의 아바타도 모두 제 몸의 것만 입는다
+
+export type { BodyId } from "./parts";
 
 /** 옷 무늬(512px 그림, 에셋 키는 print_<이름>) */
 export const PRINTS = [
@@ -67,12 +70,6 @@ const ISLES: readonly string[] = [
   "cloudtop",
 ];
 
-/** 고를 수 있는 몸. 빈 값은 아직 안 고른 것(a 로 그린다) — 머리 모양처럼 겉모습일 뿐이라 어느 몸이든 모든 옷을 입는다 */
-export const BODIES = ["a", "b"] as const;
-
-/** 몸 하나 */
-export type BodyId = (typeof BODIES)[number];
-
 /** 몸마다의 처음 머리 */
 const FIRST_HAIR: Readonly<Record<BodyId, string>> = { a: "hair_bob", b: "hair_crop" };
 
@@ -98,21 +95,46 @@ export const DEFAULT_LOOK: Readonly<AvatarLook> = {
   body: "",
 };
 
+/** 몸마다 따로 입는 칸 — 몸을 바꾸면 그 몸이 마지막에 입었던 것으로 돌아간다. 치마는 아래옷만이 아니라 허리에도 두른다(튀튀) */
+const OWN_TABS = ["hair", "bot", "waist"] as const;
+
+/** 한 몸이 마지막에 입었던 제 것 */
+export type OwnClothes = Pick<AvatarLook, (typeof OWN_TABS)[number]>;
+
 /** 무늬 이름 → 에셋 키 */
 export function printKey(name: string): string {
   return `print_${name}`;
 }
 
-/** 몸을 바꾼 차림. 다른 몸의 처음 머리를 하고 있을 때만 머리도 이 몸의 것으로 바꾼다 */
-export function withBody(look: Readonly<AvatarLook>, body: BodyId): AvatarLook {
-  const other = body === "a" ? "b" : "a";
-  const hair = look.hair === FIRST_HAIR[other] ? FIRST_HAIR[body] : look.hair;
-  return { ...look, body, hair };
+/** 그 차림의 몸(아직 안 골랐으면 a) */
+export function bodyOf(look: Readonly<AvatarLook>): BodyId {
+  return look.body === "b" ? "b" : "a";
+}
+
+/** 차림에서 그 몸이 따로 입는 것만 */
+export function ownClothes(look: Readonly<AvatarLook>): OwnClothes {
+  return { hair: look.hair, bot: look.bot, waist: look.waist };
+}
+
+/** 몸을 바꾼 차림. 몸마다 따로 입는 칸은 그 몸이 마지막에 입었던 것(last)으로, 없으면 지금 것 그대로 — 이 몸의 것이 아니면 처음 것으로 */
+export function withBody(
+  look: Readonly<AvatarLook>,
+  body: BodyId,
+  last?: Readonly<OwnClothes>,
+): AvatarLook {
+  const first = firstLook(body),
+    next = { ...look, body };
+  for (const tab of OWN_TABS) {
+    const value = last ? last[tab] : look[tab];
+    next[tab] = fitsBody(value, body) ? value : first[tab];
+  }
+  return settled(next, "back");
 }
 
 /** 그 몸의 처음 머리 */
 export function firstHair(look: Readonly<AvatarLook>): string {
-  return FIRST_HAIR[look.body === "b" ? "b" : "a"];
+  const body = bodyOf(look);
+  return FIRST_HAIR[body];
 }
 
 /** 그 차림의 겉몸 에셋 키: 의상, 없으면 고른 몸. 빈 값은 처음 받은 몸 */
@@ -121,12 +143,14 @@ export function skinKey(look: Readonly<AvatarLook>): string {
   return look.body === "b" ? AVATAR_BODY_B : "";
 }
 
-/** 이 탭에서 고를 수 있는 것(앞에서부터 옷장 칸 차례). 머리는 맨머리가 없다 */
-export function optionsFor(tab: LookTab): string[] {
+/** 이 탭에서 고를 수 있는 것(앞에서부터 옷장 칸 차례). 머리는 맨머리가 없다. body 를 주면 그 몸이 입을 수 있는 것만 */
+export function optionsFor(tab: LookTab, body?: BodyId): string[] {
   if (tab === "top") return [PLAIN_TOP, "", ...PRINTS];
   if (tab === "bot") return ["", ...PRINTS, ...SKIRT_COLORS];
   if (tab === "shoe") return ["", ...SHOE_COLORS];
-  const parts = Object.keys(PARTS).filter((k) => PARTS[k].slot === tab);
+  const parts = Object.keys(PARTS).filter(
+    (k) => PARTS[k].slot === tab && (body === undefined || fitsBody(k, body)),
+  );
   return tab === "hair" ? parts : ["", ...parts];
 }
 
@@ -141,14 +165,14 @@ export function isPartTab(tab: LookTab): tab is PartSlot {
  */
 export type Locks = ReadonlyMap<string, string>;
 
-/** 아무거나 고른 차림(rand: 0 이상 1 미만). 아직 받지 못한 것(locks)과 에픽·전설은 고르지 않는다 — 귀한 것은 직접 골라 입는다 */
-export function randomLook(rand: () => number, locks: Locks): AvatarLook {
-  const look = { ...DEFAULT_LOOK };
+/** 그 몸으로 아무거나 고른 차림(rand: 0 이상 1 미만). 아직 받지 못한 것(locks)과 에픽·전설은 고르지 않는다 — 귀한 것은 직접 골라 입는다 */
+export function randomLook(rand: () => number, locks: Locks, body: BodyId): AvatarLook {
+  const look = { ...firstLook(body), body };
   for (const tab of LOOK_TABS) {
     if (tab === "suit") continue;
     // 난수는 탭마다 한 번 — 고를 것이 줄어도 다른 탭의 결과는 그대로다
     const r = rand(),
-      options = optionsFor(tab).filter((value) => !locks.has(value) && !isFancy(value));
+      options = optionsFor(tab, body).filter((value) => !locks.has(value) && !isFancy(value));
     if (options.length === 0) continue;
     const spread = r * options.length,
       at = Math.floor(spread),
@@ -173,18 +197,20 @@ export function settled(look: Readonly<AvatarLook>, picked: LookTab): AvatarLook
   return picked === "waist" ? { ...out, back: "" } : { ...out, waist: "" };
 }
 
-/** 저장해 둔 차림을 읽는다: 탭마다 표에 있는 값만 받고, 없거나 모르는 값은 기본으로 */
+/** 저장해 둔 차림을 읽는다: 탭마다 그 몸이 고를 수 있는 값만 받고, 없거나 모르는 값·다른 몸의 것은 그 몸의 처음 것으로 */
 export function readLook(raw: unknown): AvatarLook {
-  const look = { ...DEFAULT_LOOK };
-  if (typeof raw !== "object" || raw === null) return look;
-  const rec = raw as Record<string, unknown>;
+  if (typeof raw !== "object" || raw === null) return { ...DEFAULT_LOOK };
+  const rec = raw as Record<string, unknown>,
+    picked = BODIES.find((id) => id === rec.body),
+    body = picked ?? "a",
+    look = firstLook(body);
   for (const tab of LOOK_TABS) {
     const saved = rec[tab],
       v = typeof saved === "string" ? (OLD_LIME[saved] ?? saved) : saved;
-    if (typeof v === "string" && optionsFor(tab).includes(v)) look[tab] = v;
+    if (typeof v === "string" && optionsFor(tab, body).includes(v)) look[tab] = v;
   }
   if (typeof rec.isle === "string" && ISLES.includes(rec.isle)) look.isle = rec.isle;
-  if (rec.body === "a" || rec.body === "b") look.body = rec.body;
+  look.body = picked ?? "";
   return settled(look, "back");
 }
 
@@ -212,6 +238,11 @@ export function isShimmer(v: string): boolean {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 그 몸의 처음 차림(몸은 적지 않는다)
+function firstLook(body: BodyId): AvatarLook {
+  return { ...DEFAULT_LOOK, hair: FIRST_HAIR[body] };
+}
 
 // 에픽·전설인가(잠긴 목록을 받지 못한 기기에서도 처음 온 사람에게 거저 입히지 않는다)
 function isFancy(value: string): boolean {

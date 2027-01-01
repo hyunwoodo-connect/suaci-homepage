@@ -4,7 +4,7 @@ import { Closet } from "./closet";
 import { closetLabels } from "./closet-labels";
 import { DEFAULT_LOOK } from "./outfit";
 
-const IDLE = { trying: null, canUndo: false, home: "" };
+const IDLE = { trying: null, canUndo: false, home: "", hasNewsOnOther: false };
 
 // 옷장 하나와, 눌린 것을 적는 칸
 function mount(locks: Map<string, string>) {
@@ -47,7 +47,7 @@ describe("Closet", () => {
     const { closet, named } = mount(new Map());
     closet.draw(DEFAULT_LOOK, IDLE);
     const before = named("되돌리기").style.visibility;
-    closet.draw(DEFAULT_LOOK, { trying: null, canUndo: true, home: "" });
+    closet.draw(DEFAULT_LOOK, { ...IDLE, canUndo: true });
     expect([before, named("되돌리기").style.visibility]).toEqual(["hidden", "visible"]);
   });
 
@@ -72,7 +72,7 @@ describe("Closet", () => {
 
   it("입어 보는 중 → 어디서 받는지 적고, 그만두면 지운다", () => {
     const { closet, tip } = mount(new Map([["board", "틈"]]));
-    closet.draw({ ...DEFAULT_LOOK, board: "board" }, { trying: "board", canUndo: true, home: "" });
+    closet.draw({ ...DEFAULT_LOOK, board: "board" }, { ...IDLE, trying: "board", canUndo: true });
     const during = tip();
     closet.draw(DEFAULT_LOOK, IDLE);
     expect([during, tip()]).toEqual(["DROP · 틈", ""]);
@@ -132,6 +132,33 @@ describe("Closet", () => {
     locks.set("jetpack", "x");
     closet.draw(DEFAULT_LOOK, IDLE);
     expect(cell("isle:orbit").textContent).toBe("TRY");
+  });
+
+  it("머리 서랍 → 지금 몸이 입을 수 있는 것만", () => {
+    const { parent, closet, named } = mount(new Map());
+    const look = { ...DEFAULT_LOOK, body: "b", hair: "hair_crop" };
+    closet.draw(look, IDLE);
+    named("머리").click();
+    const cells = [...parent.querySelectorAll<HTMLElement>("[data-value]")].map(
+      (node) => node.dataset.value,
+    );
+    expect(cells).toEqual(["view:sets", "view:slot", "hair_crop", "hair_perm"]);
+  });
+
+  it("한 벌 판 → 다른 몸의 조각은 빼고 센다", () => {
+    const { closet, cell } = mount(new Map());
+    closet.draw({ ...DEFAULT_LOOK, body: "b", hair: "hair_crop" }, IDLE);
+    const label = cell("isle:moonlight").getAttribute("aria-label");
+    expect([cell("hair_holo"), label]).toEqual([undefined, "달밤 섬 4/4 MOVE IN"]);
+  });
+
+  it("다른 몸에 새 옷이 있으면 → 몸 바꾸기 단추에 점이 붙고, 없으면 떼어진다", () => {
+    const { parent, closet } = mount(new Map());
+    const dots = () => parent.querySelectorAll("[data-news]").length;
+    closet.draw(DEFAULT_LOOK, { ...IDLE, hasNewsOnOther: true });
+    const during = dots();
+    closet.draw(DEFAULT_LOOK, IDLE);
+    expect([during, dots()]).toEqual([1, 0]);
   });
 
   it("몸 바꾸기 → 알린다", () => {

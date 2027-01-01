@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { RoomSet, SetParts } from "@/lib/avatar/room";
+import { bodyOf } from "@/lib/avatar/outfit";
 import type { IsleId } from "@/lib/avatar/sets";
 import { canMoveIn, nextIsle, ownedOf, piecesOf } from "@/lib/avatar/sets";
 import { listenTurn } from "@/lib/avatar/turn-drag";
@@ -90,18 +91,23 @@ class World implements RoomSet {
   }
 
   private wanted(): { isle: Isle; name: string } {
-    const id = this.parts.look().isle as IsleId | "",
+    const look = this.parts.look(),
+      id = look.isle as IsleId | "",
+      body = bodyOf(look),
       locks = this.parts.locks();
+    // 다른 몸만 입는 조각은 모자란 것으로 치지 않는다 — 어느 몸이든 제 한 벌을 다 모으면 섬이 다 자란다
+    const grown = (isle: IsleId) =>
+      piecesOf(isle).length - piecesOf(isle, body).length + ownedOf(isle, locks, body);
     if (id !== "") {
       // 입어만 보는 섬은 다 자란 모습을 보여 준다
-      const got = canMoveIn(id, locks) ? ownedOf(id, locks) : piecesOf(id).length;
+      const got = canMoveIn(id, locks) ? grown(id) : piecesOf(id).length;
       return { isle: grownIsle(id, got), name: `${id}:${got}` };
     }
-    const next = nextIsle(locks);
+    const next = nextIsle(locks, body);
     if (!next) return { isle: isleById(""), name: "" };
-    const got = ownedOf(next, locks),
+    const got = ownedOf(next, locks, body),
       goal = isleById(next),
-      share = got / piecesOf(next).length;
+      share = got / piecesOf(next, body).length;
     return { isle: plainWith(goal, share), name: `next:${next}:${got}` };
   }
 

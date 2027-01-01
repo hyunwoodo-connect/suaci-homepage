@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
+import BodyMark from "@/components/avatar/BodyMark";
 import { usePrizePicture } from "@/components/game/usePrizePicture";
 import { useSheet } from "@/hooks/useSheet";
 import { closetLabels } from "@/lib/avatar/closet-labels";
@@ -104,6 +105,9 @@ export default function PrizeReveal({
             >
               <PrizePicture prize={prize} picture={picture} />
             </span>
+            {item ? (
+              <BodyMark item={item} className="absolute right-[-6px] bottom-[-6px] size-[64px]" />
+            ) : null}
           </div>
           <div
             role="status"

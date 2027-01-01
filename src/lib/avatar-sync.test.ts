@@ -56,6 +56,16 @@ describe("adoptAccountLook", () => {
     expect(refreshApi.saveLook).not.toHaveBeenCalled();
   });
 
+  it("같은 사람의 기기 → 계정의 차림으로 바뀌어도 몸마다 벗어 둔 것은 남고, 남의 것은 치운다", async () => {
+    const worn = { b: { hair: "hair_perm", bot: "rose", waist: "" } };
+    await store.save(dressed({ owner: "b", synced: true, worn }));
+    await adoptAccountLook("b", ACCOUNT, lookStamp());
+    const mine = (await store.load()).worn;
+    await store.save(dressed({ owner: "a", synced: true, worn }));
+    await adoptAccountLook("b", ACCOUNT, lookStamp());
+    expect([mine, (await store.load()).worn]).toEqual([worn, undefined]);
+  });
+
   it("내가 이 기기에서 갈아입고 못 올린 차림 → 지키고 이어서 올린다", async () => {
     await store.save(dressed({ owner: "b" }));
     await adoptAccountLook("b", ACCOUNT, lookStamp());

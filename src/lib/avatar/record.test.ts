@@ -36,6 +36,29 @@ describe("readAvatarRecord", () => {
     expect([record.look?.top, record.look?.face, record.dressed]).toEqual(["stripe", "", false]);
   });
 
+  it("다른 몸의 머리가 든 옛 기록 → 그 몸의 처음 머리로 바로잡고 나머지는 그대로", () => {
+    const look = { ...DEFAULT_LOOK, body: "b", hair: "hair_twin", waist: "tutu", hat: "crown" };
+    const record = readAvatarRecord({ v: 1, look, dressed: true });
+    expect(record).toEqual({
+      v: 1,
+      look: { ...look, hair: "hair_crop", waist: "" },
+      dressed: true,
+    });
+  });
+
+  it("몸마다 벗어 둔 것과 본 옷 → 읽되, 모르는 값과 다른 몸의 것은 거른다", () => {
+    const worn = {
+      a: { hair: "hair_pony", bot: "rose", waist: "tutu" },
+      b: { hair: "hair_twin", bot: "nope" },
+      c: { hair: "scarf" },
+    };
+    const record = readAvatarRecord({ v: 1, worn, seen: ["hair_buns", "nope", 3] });
+    expect([record.worn, record.seen]).toEqual([
+      { a: worn.a, b: { hair: "hair_crop", bot: "", waist: "" } },
+      ["hair_buns"],
+    ]);
+  });
+
   it("모르는 칸 → 버린다", () => {
     const record = readAvatarRecord({ v: 1, look: null, dressed: false, coins: 99 });
     expect(record).toEqual(emptyAvatarRecord());

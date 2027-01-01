@@ -1,5 +1,6 @@
-import type { AvatarLook } from "./outfit";
-import { readLook } from "./outfit";
+import type { AvatarLook, BodyId, OwnClothes } from "./outfit";
+import { ownClothes, readLook } from "./outfit";
+import { BODIES, PARTS } from "./parts";
 
 // 한 사람의 아바타 기록: 차림(look)과, 아바타를 한 번 꾸몄는지(dressed).
 // 아바타는 사이트의 것이라 놀이마다 따로 두지 않는다 — 어느 놀이에서 꾸며도 다른 놀이가 같은 아바타를 쓴다.
@@ -17,6 +18,10 @@ export interface AvatarRecord {
   look: AvatarLook | null;
   /** 아바타를 한 번 꾸몄나(꾸미기 전에는 놀이보다 꾸미기가 먼저 뜬다) */
   dressed: boolean;
+  /** 몸마다 마지막에 입었던 제 것 — 다른 몸으로 바꿀 때 적어 두고, 돌아오면 꺼내 입는다. 이 기기에만 둔다(서버는 차림의 칸 수를 세고 잠긴 옷을 거절한다) */
+  worn?: Partial<Record<BodyId, OwnClothes>>;
+  /** 옷장에서 이미 본, 한 몸만 입는 옷들 — 여기 없는 것을 받으면 다른 몸에 새 옷이 있다고 알린다. 이 기기에만 둔다 */
+  seen?: readonly string[];
   /** 이 차림의 주인(회원 번호). 손님이 꾸민 것이면 없다. 맞추는 규칙은 lib/avatar-sync */
   owner?: string;
   /** 주인의 계정에 있는 차림과 같다(내려받았거나 올렸다). 갈아입으면 지워진다 */
@@ -45,6 +50,9 @@ export function readAvatarRecord(raw: unknown): AvatarRecord {
   if (!isRecord(raw) || raw.v !== RECORD_VERSION) return out;
   if (isRecord(raw.look)) out.look = readLook(raw.look);
   out.dressed = raw.dressed === true;
+  const worn = readWorn(raw.worn);
+  if (worn) out.worn = worn;
+  if (Array.isArray(raw.seen)) out.seen = raw.seen.filter(isPartKey);
   if (typeof raw.owner === "string") out.owner = raw.owner;
   if (raw.synced === true) out.synced = true;
   return out;
@@ -95,6 +103,23 @@ export class MemoryAvatarStore implements AvatarStore {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// 몸마다 그 몸의 차림을 읽듯이 읽는다 — 모르는 값과 다른 몸의 것은 처음 것이 된다
+function readWorn(raw: unknown): AvatarRecord["worn"] {
+  if (!isRecord(raw)) return undefined;
+  const worn: Partial<Record<BodyId, OwnClothes>> = {};
+  for (const body of BODIES) {
+    const saved = raw[body];
+    if (!isRecord(saved)) continue;
+    const look = readLook({ ...saved, body });
+    worn[body] = ownClothes(look);
+  }
+  return Object.keys(worn).length > 0 ? worn : undefined;
+}
+
+function isPartKey(v: unknown): v is string {
+  return typeof v === "string" && Object.hasOwn(PARTS, v);
+}
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);

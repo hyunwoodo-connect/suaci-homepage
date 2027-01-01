@@ -12,6 +12,8 @@ export interface ClosetLabels {
   undo: string;
   shuffle: string;
   done: string;
+  /** 다른 몸에 새 옷이 있을 때 몸 바꾸기 단추의 읽는 이름에 붙는 말 */
+  newClothes: string;
   /** 아무것도 끼우지 않는 칸 · 원래 옷으로 두는 칸(읽는 이름) */
   none: string;
   original: string;
@@ -40,6 +42,7 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
   ko: {
     back: "뒤로",
     body: "몸 바꾸기",
+    newClothes: "새 옷",
     undo: "되돌리기",
     shuffle: "무작위로 입기",
     done: "OK",
@@ -175,6 +178,7 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
   en: {
     back: "back",
     body: "switch body",
+    newClothes: "new clothes",
     undo: "undo",
     shuffle: "random outfit",
     done: "OK",
@@ -310,6 +314,7 @@ const LABELS: Readonly<Record<ClosetLocale, ClosetLabels>> = {
   ja: {
     back: "戻る",
     body: "ボディを変える",
+    newClothes: "新しい服",
     undo: "元に戻す",
     shuffle: "ランダムに着替え",
     done: "OK",

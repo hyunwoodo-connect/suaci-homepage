@@ -10,7 +10,7 @@ import { readOwnedItems } from "@/lib/prize-box";
 import { patchBalance, resetRefresh } from "@/lib/refresh-state";
 
 const { refreshApi, togetherApi, auth, token } = vi.hoisted(() => ({
-  togetherApi: { today: vi.fn(), myToday: vi.fn(), accept: vi.fn() },
+  togetherApi: { myToday: vi.fn(), accept: vi.fn() },
   refreshApi: {
     locks: vi.fn(),
     me: vi.fn(),
@@ -33,10 +33,16 @@ vi.mock("@/i18n/navigation", () => ({
   Link: ({
     href,
     children,
+    "aria-label": label,
   }: {
     href: { pathname: string; query: { next: string } };
     children: React.ReactNode;
-  }) => <a href={`${href.pathname}?next=${href.query.next}`}>{children}</a>,
+    "aria-label"?: string;
+  }) => (
+    <a href={`${href.pathname}?next=${href.query.next}`} aria-label={label}>
+      {children}
+    </a>
+  ),
 }));
 
 import ItemShop from "./ItemShop";
@@ -88,7 +94,7 @@ beforeEach(() => {
 describe("RefreshMine", () => {
   it("아직 하나도 안 깬 손님 → 로그인 얘기를 꺼내지 않는다", async () => {
     await mount(<RefreshMine />);
-    expect(screen.queryByRole("link", { name: "LOGIN" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /LOGIN/ })).toBeNull();
   });
 
   it("도전장을 받고 깬 뒤 로그인했으면 → 손님 때의 판을 옮긴 뒤에 선물을 받고, 적어 둔 코드를 지운다", async () => {
@@ -116,17 +122,21 @@ describe("RefreshMine", () => {
   it("깬 적이 있는 손님 → 로그인하면 무엇이 달라지는지와 로그인으로 가는 길(refresh 로 돌아온다)", async () => {
     recordClear({ eventId: "teum01", activityId: "teum", at: 1, seconds: 40 });
     await mount(<RefreshMine />);
-    const link = screen.getByRole("link", { name: "LOGIN" });
+    const link = screen.getByRole("link", { name: "LOGIN — 로그인하면 포인트와 랭킹이 저장돼요" });
     expect(link.getAttribute("href")).toBe("/login?next=/refresh");
     expect(refreshApi.claim).not.toHaveBeenCalled();
   });
 
-  it("회원 → 가진 포인트와 PLAYER NAME", async () => {
+  it("회원 → 가진 포인트와 뽑기권과 이름", async () => {
     logIn();
-    await mount(<RefreshMine />);
+    await mount(<RefreshMine tickets={3} />);
     // 숫자는 보이는 것(오르는 중)과 읽어 주는 것(다 오른 값) 둘이다
     const points = screen.getAllByText("120");
-    expect([points.length, !!screen.getByText("쉬는 사람 0412")]).toEqual([2, true]);
+    expect([
+      points.length,
+      screen.getByText("뽑기권").parentElement?.textContent,
+      !!screen.getByText("쉬는 사람 0412"),
+    ]).toEqual([2, "뽑기권3", true]);
   });
 
   it("로그인한 직후 → 맡아 둔 것을 옮기고 알린다. 같은 탭에서 다시 묻지 않는다", async () => {
@@ -150,7 +160,7 @@ describe("RefreshMine", () => {
     logIn();
     refreshApi.setNickname.mockResolvedValue({ nickname: "라임", name: "라임" });
     await mount(<RefreshMine />);
-    fireEvent.click(screen.getByRole("button", { name: "바꾸기" }));
+    fireEvent.click(screen.getByRole("button", { name: /바꾸기/ }));
     const input = screen.getByLabelText("PLAYER NAME");
     fireEvent.change(input, { target: { value: "라 임!" } });
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
@@ -168,7 +178,7 @@ describe("RefreshMine", () => {
     logIn();
     refreshApi.setNickname.mockRejectedValue(new ApiClientError("NICKNAME_NOT_ALLOWED", "no", 400));
     await mount(<RefreshMine />);
-    fireEvent.click(screen.getByRole("button", { name: "바꾸기" }));
+    fireEvent.click(screen.getByRole("button", { name: /바꾸기/ }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "OK" })));
     expect([
       refreshApi.setNickname.mock.calls[0][0],
@@ -196,16 +206,43 @@ describe("TodayMatch", () => {
   };
   const MINE = { eventId: "claw01", week: "20270101", kind: "seconds", value: 70.1, rank: 4 };
 
-  beforeEach(() => {
-    togetherApi.today.mockResolvedValue(TODAY);
-  });
-
-  it("읽는 차례는 1등부터, 빈 자리는 비었다고. 오늘의 게임으로 가는 길", async () => {
+  it("단마다 등수·이름·기록, 읽는 차례는 1등부터, 빈 단은 물음표. 오늘의 게임으로 가는 길", async () => {
     await mount(<TodayMatch today={TODAY} games={[]} />);
     const seats = screen.getAllByRole("listitem").map((seat) => seat.textContent);
     const href = screen.getByRole("link", { name: "GAME START" }).getAttribute("href");
-    expect([seats, href]).toEqual([["일등0:41.3", "이등0:48.0", "비었어요"], "/refresh/claw"]);
+    expect([seats, href]).toEqual([
+      ["1ST일등0:41.3", "2ND이등0:48.0", "3RD?비었어요"],
+      "/refresh/claw",
+    ]);
     expect(togetherApi.myToday).not.toHaveBeenCalled();
+  });
+
+  it("아직 아무도 안 깼으면 → 단 셋이 모두 비고 BE THE FIRST", async () => {
+    await mount(<TodayMatch today={{ ...TODAY, rows: [] }} games={[]} />);
+    const vacant = screen.getAllByText("비었어요");
+    expect([vacant.length, !!screen.getByText("BE THE FIRST")]).toEqual([3, true]);
+  });
+
+  it("오늘 기록이 없는 회원 → NO RECORD 와 들어가는 단추", async () => {
+    logIn();
+    togetherApi.myToday.mockResolvedValue({ ...MINE, value: undefined, rank: undefined });
+    await mount(<TodayMatch today={TODAY} games={[]} />);
+    const starts = screen.getAllByRole("link", { name: "GAME START" });
+    expect([!!screen.getByText("NO RECORD"), starts.length]).toEqual([true, 2]);
+  });
+
+  it("손님 → 오늘 이 게임을 깼을 때만 로그인을 권하고, 로그인하면 MATCH 로 돌아온다", async () => {
+    const yesterday = Date.parse("2026-12-31T23:59:00+09:00"),
+      today = Date.parse("2027-01-01T00:01:00+09:00");
+    recordClear({ eventId: "claw01", activityId: "claw", at: yesterday, seconds: 50 });
+    await mount(<TodayMatch today={TODAY} games={[]} />);
+    const before = screen.queryByRole("link", { name: "LOGIN" });
+    recordClear({ eventId: "claw01", activityId: "claw", at: today, seconds: 50 });
+    await act(async () => {
+      fireEvent(window, new Event("pageshow"));
+    });
+    const href = screen.getByRole("link", { name: "LOGIN" }).getAttribute("href");
+    expect([before, href]).toEqual([null, "/login?next=/refresh?tab=match"]);
   });
 
   it("회원 → 내 등수와 바로 위 사람까지 남은 차이", async () => {
@@ -219,27 +256,31 @@ describe("TodayMatch", () => {
   it("날이 바뀌었는데 내 자리를 못 받으면 → 어제의 자리를 보이지 않는다", async () => {
     logIn();
     togetherApi.myToday.mockResolvedValueOnce(MINE).mockRejectedValue(new Error("offline"));
-    togetherApi.today.mockRejectedValue(new Error("offline"));
-    await mount(<TodayMatch today={TODAY} games={[]} />);
-    const before = !!screen.queryByText("#4");
-    togetherApi.today.mockResolvedValue({ ...TODAY, kstDay: "20270102" });
-    await act(async () => {
-      fireEvent(document, new Event("visibilitychange"));
-    });
-    expect([before, screen.queryByText("#4")]).toEqual([true, null]);
+    const screenOf = (kstDay: string) => (
+      <NextIntlClientProvider locale="ko" messages={ko}>
+        <TodayMatch today={{ ...TODAY, kstDay }} games={[]} />
+      </NextIntlClientProvider>
+    );
+    const first = screenOf("20270101"),
+      second = screenOf("20270102");
+    const { rerender } = render(first);
+    const before = await screen.findByText("#4");
+    await act(async () => rerender(second));
+    expect([!!before, screen.queryByText("#4")]).toEqual([true, null]);
   });
 
-  it("어제의 1등이 있으면 → 시상대 옆에 선다", async () => {
+  it("어제의 1등이 있으면 → 이름과 어제의 게임(이 언어의 이름)", async () => {
     const champion = { name: "어제왕", value: 50, title: "틈", kind: "seconds" as const };
     const crowned = { ...TODAY, champion };
-    togetherApi.today.mockResolvedValue(crowned);
-    await mount(<TodayMatch today={crowned} games={[]} />);
-    expect([!!screen.getByText("어제왕"), !!screen.getByText("어제의 1등")]).toEqual([true, true]);
+    await mount(<TodayMatch today={crowned} games={[]} gameNames={{ 틈: "the gap" }} />);
+    expect([!!screen.getByText("어제왕"), !!screen.getByText("the gap · 0:50.0")]).toEqual([
+      true,
+      true,
+    ]);
   });
 
   it("오늘 열린 게임이 없으면 → 아무것도 없다", async () => {
     const closed = { ...TODAY, game: undefined, rows: [] };
-    togetherApi.today.mockResolvedValue(closed);
     await mount(<TodayMatch today={closed} games={[]} />);
     expect(screen.queryByRole("link", { name: "GAME START" })).toBeNull();
   });

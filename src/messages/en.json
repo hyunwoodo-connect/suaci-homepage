@@ -757,8 +757,8 @@
       "login": "LOGIN",
       "failed": "loading failed. refresh the page.",
       "moved": "saved {points}P and {items} items to your account.",
-      "guestName": "GUEST",
-      "gift": "Challenge gift: {n} ticket"
+      "gift": "Challenge gift: {n} ticket",
+      "tickets": "tickets"
     },
     "shop": {
       "title": "SHOP",
@@ -833,15 +833,28 @@
     "match": {
       "title": "TODAY'S MATCH",
       "play": "GAME START",
-      "ends": "{time} left",
-      "yesterday": "Yesterday's NO.1",
-      "empty": "Set the first record",
+      "ends": "ENDS IN {time}",
+      "yesterday": "YESTERDAY'S WINNER",
+      "empty": "BE THE FIRST",
       "me": "YOU",
       "vacant": "Open",
       "rankSeconds": "▲ {name} {gap}s",
       "rankScore": "▲ {name} {gap}",
       "beyond": "#1,000+",
-      "label": "Today's match ranking"
+      "label": "Today's match ranking",
+      "how": "Everyone plays this one game today. At midnight, 1st place takes the crown.",
+      "crown": "TOMORROW'S CROWN",
+      "noRecord": "NO RECORD",
+      "guest": "log in and clear it to join the ranking",
+      "login": "LOGIN"
+    },
+    "games": "GAMES",
+    "tabs": {
+      "label": "sections",
+      "play": "PLAY",
+      "match": "MATCH",
+      "quest": "QUEST",
+      "shop": "SHOP"
     }
   }
 }

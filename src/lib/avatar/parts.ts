@@ -8,6 +8,12 @@ export const AVATAR_BODY = "SUACI_AV";
 /** 고를 수 있는 다른 몸(짧은 바지·눈썹). 뼈대는 AVATAR_BODY 와 같고 겉몸만 다르다 */
 export const AVATAR_BODY_B = "body_b";
 
+/** 고를 수 있는 몸. 차림의 빈 값은 아직 안 고른 것이고 a 로 그린다 */
+export const BODIES = ["a", "b"] as const;
+
+/** 몸 하나 */
+export type BodyId = (typeof BODIES)[number];
+
 /** 곁에 떠 다니는 고양이 에셋 */
 export const AVATAR_COMPANION = "cat_lime";
 
@@ -40,9 +46,10 @@ export type PartSlot = (typeof PART_SLOTS)[number];
  * back — 날개 폭(w, 몸 키 기준)과 등에서 붙는 높이(y, 몸 키 비율), 앞면만 고운 모델은 앞뒤로 겹쳐 양쪽에서 보이게(isTwoFaced)
  * waist — 바깥 폭(w, 몸 키 기준)과 골반에서 붙는 높이(y, 몸 키 비율)
  * pet — 가장 긴 변의 길이(size, 몸 키 기준)
+ * body 는 한 몸만 입는 것의 주인(없으면 두 몸이 다 입는다) — 머리 모양과 치마처럼 몸을 고른 뜻을 지우는 것에만 적는다.
  * turn 은 앞이 +x 가 아닌 모델을 돌리는 각(도), thin 은 두꺼운 모델을 앞뒤로 누르는 비율
  */
-export type PartFit =
+export type PartFit = { body?: BodyId } & (
   | { slot: "suit" }
   | { slot: "hair"; w: number; top: number; f?: number }
   | { slot: "hat"; w: number; sink: number; turn?: number; isClosed?: boolean }
@@ -52,21 +59,22 @@ export type PartFit =
   | { slot: "board"; len: number }
   | { slot: "back"; w: number; y: number; isTwoFaced?: boolean; thin?: number; turn?: number }
   | { slot: "waist"; w: number; y: number; turn?: number }
-  | { slot: "pet"; size: number; turn?: number };
+  | { slot: "pet"; size: number; turn?: number }
+);
 
 /** 끼울 수 있는 부품(키 = 에셋 키) */
 export const PARTS: Readonly<Record<string, PartFit>> = {
-  hair_bob: { slot: "hair", w: 1.16, top: 0.04 },
-  scarf: { slot: "hair", w: 1.19, top: 0.56, f: -0.06 },
+  hair_bob: { slot: "hair", body: "a", w: 1.16, top: 0.04 },
+  scarf: { slot: "hair", body: "a", w: 1.19, top: 0.56, f: -0.06 },
   glass_heart: { slot: "face", w: 0.9, y: -0.2, f: 0.1 },
   sunglass: { slot: "face", w: 0.84, y: -0.2, f: 0.13 },
   earring: { slot: "ear", h: 0.46, y: -0.14 },
   bouquet: { slot: "hand", bone: "RightHand", size: 0.27 },
   bag: { slot: "hand", bone: "LeftHand", size: 0.27, hang: true },
   board: { slot: "board", len: 0.82 },
-  hair_buns: { slot: "hair", w: 1.4, top: 0.2 },
-  hair_twin: { slot: "hair", w: 1.85, top: 0.24 },
-  hair_holo: { slot: "hair", w: 1.3, top: 0.05 },
+  hair_buns: { slot: "hair", body: "a", w: 1.4, top: 0.2 },
+  hair_twin: { slot: "hair", body: "a", w: 1.85, top: 0.24 },
+  hair_holo: { slot: "hair", body: "a", w: 1.3, top: 0.05 },
   nose_glasses: { slot: "face", w: 0.84, y: -0.36, f: 0.18 },
   bunny_mask: { slot: "face", w: 1, y: 0.12, f: 0.24 },
   ribbon: { slot: "hat", w: 0.78, sink: 0.26 },
@@ -80,9 +88,9 @@ export const PARTS: Readonly<Record<string, PartFit>> = {
   star_whale: { slot: "pet", size: 0.42 },
   gumiho: { slot: "pet", size: 0.38 },
   baby_dragon: { slot: "pet", size: 0.4 },
-  hair_crop: { slot: "hair", w: 1.18, top: 0.25 },
-  hair_perm: { slot: "hair", w: 1.26, top: 0.17, f: -0.09 },
-  hair_pony: { slot: "hair", w: 1.24, top: 0.42, f: -0.42 },
+  hair_crop: { slot: "hair", body: "b", w: 1.18, top: 0.25 },
+  hair_perm: { slot: "hair", body: "b", w: 1.26, top: 0.17, f: -0.09 },
+  hair_pony: { slot: "hair", body: "a", w: 1.24, top: 0.42, f: -0.42 },
   // ---- 전신 의상(섬마다 하나) ----
   suit_aloha: { slot: "suit" },
   suit_robe: { slot: "suit" },
@@ -105,12 +113,23 @@ export const PARTS: Readonly<Record<string, PartFit>> = {
   cupcake_hat: { slot: "hat", w: 1.05, sink: 0.24 },
   moon_cape: { slot: "back", w: 0.78, y: 0.36, thin: 0.4 },
   moon_ring: { slot: "waist", w: 0.6, y: -0.05 },
-  tutu: { slot: "waist", w: 0.74, y: 0 },
+  tutu: { slot: "waist", body: "a", w: 0.74, y: 0 },
   duck_ring: { slot: "waist", w: 0.6, y: -0.03, turn: 90 },
   cloud_ring: { slot: "waist", w: 0.62, y: -0.05 },
   pet_turtle: { slot: "pet", size: 0.42, turn: 45 },
   pet_sheep: { slot: "pet", size: 0.34, turn: 90 },
 };
+
+/** 그 몸이 입을 수 있는 것인가(무늬·색·빈 값은 두 몸의 것이다) */
+export function fitsBody(item: string, body: BodyId): boolean {
+  const owner = PARTS[item]?.body;
+  return owner === undefined || owner === body;
+}
+
+/** 그 몸만 입는 부품들 */
+export function partsOnlyFor(body: BodyId): string[] {
+  return Object.keys(PARTS).filter((key) => PARTS[key].body === body);
+}
 
 /** 아바타의 모델인가(몸이거나 끼우는 부품) — 이 모델들은 어느 놀이에서든 아바타의 칠(paint)로 칠한다 */
 export function isAvatarModel(key: string): boolean {

@@ -73,6 +73,7 @@ export class Studio {
         onBody: () => {
           const other = this.wardrobe.look.body === "b" ? "a" : "b";
           this.wardrobe.chooseBody(other);
+          this.wardrobe.markSeen();
           this.redraw();
           host.onDance();
         },
@@ -97,6 +98,7 @@ export class Studio {
     if (on) {
       this.zoom = 0;
       this.wardrobe.clearHistory();
+      this.wardrobe.markSeen();
       // 고르는 순간 바로 입게 옷장의 부품·무늬를 미리 받아 둔다
       for (const key of Object.keys(PARTS)) this.host.need(key);
       this.wardrobe.prefetchPrints(PRINTS);
@@ -113,8 +115,8 @@ export class Studio {
   /** 지금 차림으로 옷장을 다시 그린다(열려 있을 때만) */
   redraw() {
     if (!this.open) return;
-    const { look, own, trying, canUndo } = this.wardrobe;
-    this.closet.draw(look, { trying, canUndo, home: own.isle });
+    const { look, own, trying, canUndo, hasNewsOnOther } = this.wardrobe;
+    this.closet.draw(look, { trying, canUndo, home: own.isle, hasNewsOnOther });
   }
 
   /** 열려 있으면 카메라를 옷장이 가리지 않는 자리에 맞춘다 */

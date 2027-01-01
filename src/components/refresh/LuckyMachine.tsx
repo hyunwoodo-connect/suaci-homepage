@@ -4,14 +4,14 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 import { Link } from "@/i18n/navigation";
-import { REFRESH_PATH } from "@/constants/site";
 import type { LuckyBoard, LuckyPrize, LuckyTier } from "@/types";
 
 import PrizeReveal, { Ticket } from "./PrizeReveal";
+import { loginHref } from "./tabs";
 import { TIER_COLORS, TIER_NAMES } from "./tiers";
 import type { LuckyControl } from "./useLucky";
 
-const LOGIN_HREF = { pathname: "/login", query: { next: REFRESH_PATH } } as const;
+const LOGIN_HREF = loginHref("shop");
 const TIERS: readonly LuckyTier[] = ["legend", "epic", "rare", "points"];
 
 /** 유리 안의 캡슐: 자리(%)와 등급 */
@@ -76,7 +76,7 @@ export default function LuckyMachine({ board, lucky }: LuckyMachineProps) {
   return (
     <section
       id="capsule"
-      className="play-panel grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-[18px] gap-y-[16px] px-[16px] pt-[20px] pb-[22px] md:gap-x-[40px] md:px-[36px] md:py-[32px]"
+      className="play-panel grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-[18px] gap-y-[16px] px-[16px] pt-[20px] pb-[22px] md:gap-x-[40px] md:px-[36px] md:py-[24px]"
     >
       <Machine isTurning={isBusy} />
       <div className="flex min-w-0 flex-col gap-[14px]">
@@ -167,7 +167,7 @@ interface MachineProps {
 /** 캡슐 기계 그림: 유리 안에 등급색 캡슐이 쌓여 있고, 돌리는 동안 들썩인다 */
 function Machine({ isTurning }: MachineProps) {
   return (
-    <div aria-hidden="true" className="mx-auto flex w-full max-w-[230px] flex-col items-center">
+    <div aria-hidden="true" className="mx-auto flex w-full max-w-[200px] flex-col items-center">
       <div
         className={`relative aspect-square w-full overflow-hidden rounded-full border-[4px] border-ink bg-[linear-gradient(#e8f8ff,#bfe9ff)] ${isTurning ? "motion-safe:animate-[game-shake_0.3s_ease-in-out_infinite]" : ""}`}
       >

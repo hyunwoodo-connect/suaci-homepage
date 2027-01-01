@@ -27,6 +27,9 @@ export const TAB_ICONS: Readonly<Record<LookTab, string>> = {
   ),
 };
 
+/** 바지를 입는 몸의 아래옷 그림(탭 그림의 아래옷은 치마다) */
+export const SHORTS_ICON = icon("M6 5h12l2 13h-6.5L12 11l-1.500 7H4L6 5ZM6 8.500h12");
+
 /** 비운 칸 */
 export const NONE_ICON = icon("M12 3.500a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM6 6l12 12");
 

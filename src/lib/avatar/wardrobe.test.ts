@@ -1,7 +1,7 @@
 import { Group } from "three";
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_LOOK } from "./outfit";
+import { DEFAULT_LOOK, optionsFor } from "./outfit";
 import { blankOutfit } from "./outfit-shader";
 import { AvatarProfile } from "./profile";
 import { emptyAvatarRecord, MemoryAvatarStore } from "./record";
@@ -232,7 +232,7 @@ describe("Wardrobe · 입어 보기", () => {
     expect([wardrobe.look.suit, wardrobe.look.top]).toEqual(["", DEFAULT_LOOK.top]);
   });
 
-  it("몸을 바꾸면 → 처음 머리만 그 몸의 것으로 바뀌고, 되돌릴 수 있다", async () => {
+  it("몸을 바꾸면 → 머리는 그 몸의 것으로 바뀌고 모자는 그대로이며, 되돌릴 수 있다", async () => {
     const { wardrobe, calls } = setup({ look: { ...DEFAULT_LOOK, hat: "crown" } });
     await wardrobe.ready;
     wardrobe.chooseBody("b");
@@ -244,5 +244,76 @@ describe("Wardrobe · 입어 보기", () => {
     expect(calls).toContain("+body_b");
     wardrobe.undo();
     expect(wardrobe.look.hair).toBe("hair_bob");
+  });
+});
+
+describe("Wardrobe · 몸마다 제 것", () => {
+  it("몸을 바꿨다가 돌아오면 → 그 몸이 마지막에 입었던 머리·아래옷·허리로", async () => {
+    const look = { ...DEFAULT_LOOK, body: "a", hair: "hair_pony", bot: "rose", waist: "tutu" };
+    const { wardrobe } = setup({ look });
+    await wardrobe.ready;
+    const worn = () => [wardrobe.look.hair, wardrobe.look.bot, wardrobe.look.waist];
+    wardrobe.chooseBody("b");
+    const first = worn();
+    wardrobe.pick("hair", "hair_perm");
+    wardrobe.pick("bot", "#2b2e2d");
+    wardrobe.chooseBody("a");
+    const back = worn();
+    wardrobe.chooseBody("b");
+    expect([first, back, worn()]).toEqual([
+      ["hair_crop", "rose", ""],
+      ["hair_pony", "rose", "tutu"],
+      ["hair_perm", "#2b2e2d", ""],
+    ]);
+  });
+
+  it("벗어 둔 것은 기록에 남아 → 다음에 열어도 꺼내 입는다", async () => {
+    const look = { ...DEFAULT_LOOK, body: "a", hair: "hair_pony" };
+    const { wardrobe, profile } = setup({ look });
+    await wardrobe.ready;
+    wardrobe.chooseBody("b");
+    const next = setup(profile.record).wardrobe;
+    await next.ready;
+    next.chooseBody("a");
+    expect(next.look.hair).toBe("hair_pony");
+  });
+
+  it("입어 보던 잠긴 머리 → 벗어 둔 것으로 기억하지 않는다", async () => {
+    const locks = new Map([["hair_holo", "틈"]]);
+    const { wardrobe } = setup({ look: { ...DEFAULT_LOOK } }, true, locks);
+    await wardrobe.ready;
+    wardrobe.tryOn("hair", "hair_holo");
+    wardrobe.chooseBody("b");
+    wardrobe.chooseBody("a");
+    expect(wardrobe.look.hair).toBe("hair_bob");
+  });
+
+  it("아무거나 → 어떤 난수에도 다른 몸의 것을 고르지 않는다", async () => {
+    for (const r of [0, 0.5, 0.999]) {
+      const look = { ...DEFAULT_LOOK, body: "b", hair: "hair_crop" };
+      const { wardrobe } = setup({ look }, true, new Map(), () => r);
+      await wardrobe.ready;
+      wardrobe.shuffle();
+      expect([wardrobe.look.body, optionsFor("hair", "b")]).toEqual([
+        "b",
+        expect.arrayContaining([wardrobe.look.hair]),
+      ]);
+    }
+  });
+
+  it("다른 몸의 옷을 새로 받으면 → 그 몸으로 옷장을 볼 때까지 새 옷이 있다", async () => {
+    const mine = ["scarf", "hair_buns", "hair_twin", "hair_holo", "hair_pony", "tutu"];
+    const locks = new Map(mine.map((item) => [item, "틈"]));
+    const look = { ...DEFAULT_LOOK, body: "b", hair: "hair_crop" };
+    const { wardrobe } = setup({ look }, true, locks);
+    await wardrobe.ready;
+    const before = wardrobe.hasNewsOnOther;
+    locks.delete("hair_twin");
+    wardrobe.markSeen();
+    const won = wardrobe.hasNewsOnOther;
+    wardrobe.chooseBody("a");
+    wardrobe.markSeen();
+    wardrobe.chooseBody("b");
+    expect([before, won, wardrobe.hasNewsOnOther]).toEqual([false, true, false]);
   });
 });

@@ -32,12 +32,12 @@ describe("sets", () => {
 
   it("다음 섬 → 가장 많이 모은 것, 다 모은 섬은 뺀다", () => {
     const locks = lockAll();
-    expect(nextIsle(locks)).toBe("holiday");
+    expect(nextIsle(locks, "a")).toBe("holiday");
     for (const [, item] of piecesOf("moonlight").slice(0, 4)) locks.delete(item);
-    expect([nextIsle(locks), ownedOf("moonlight", locks)]).toEqual(["moonlight", 4]);
+    expect([nextIsle(locks, "a"), ownedOf("moonlight", locks)]).toEqual(["moonlight", 4]);
     for (const [, item] of piecesOf("moonlight")) locks.delete(item);
-    expect([isComplete("moonlight", locks), nextIsle(locks)]).toEqual([true, "holiday"]);
-    expect(nextIsle(new Map())).toBeNull();
+    expect([isComplete("moonlight", locks, "a"), nextIsle(locks, "a")]).toEqual([true, "holiday"]);
+    expect(nextIsle(new Map(), "a")).toBeNull();
   });
 
   it("한 벌을 입으면 → 그 섬의 한 벌로 읽히고, 저장했다 읽어도 섬이 남는다", () => {
@@ -50,6 +50,18 @@ describe("sets", () => {
     ]);
     expect(readLook(look)).toEqual(look);
     expect(wornSet({ ...look, hat: "" })).toBeNull();
+  });
+
+  it("몸 b 의 한 벌 → 다른 몸의 머리 없이도 다 모으고, 입어도 제 머리를 쓴다", () => {
+    const locks = new Map([["hair_holo", "틈"]]),
+      look = { ...DEFAULT_LOOK, body: "b", hair: "hair_perm" };
+    const dressed = dressAs(look, "moonlight");
+    expect([isComplete("moonlight", locks, "b"), isComplete("moonlight", locks, "a")]).toEqual([
+      true,
+      false,
+    ]);
+    expect([dressed.hair, wornSet(dressed)]).toEqual(["hair_perm", "moonlight"]);
+    expect(dressOwned(look, "moonlight", new Map()).hair).toBe("hair_perm");
   });
 
   it("망토를 걸친 채 일부만 모은 섬으로 이사하면 → 허리 고리가 남고 망토는 벗는다", () => {

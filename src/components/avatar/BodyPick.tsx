@@ -44,7 +44,7 @@ export default function BodyPick({ initial, pictures, onChoose, onDone }: BodyPi
           aria-pressed={picked === body}
           aria-label={t(NAMES[body])}
           onClick={() => choose(body)}
-          className={`h-[92px] min-w-0 flex-1 rounded-[24px] border-[3px] border-ink bg-white bg-cover bg-center transition-transform active:translate-y-[3px] ${
+          className={`h-[72px] min-w-0 md:h-[92px] flex-1 rounded-[24px] border-[3px] border-ink bg-white bg-cover bg-center transition-transform active:translate-y-[3px] ${
             picked === body ? "shadow-[0_0_0_4px_var(--paper),0_0_0_7px_var(--ink)]" : "opacity-70"
           }`}
           style={pictures[body] ? { backgroundImage: `url("${pictures[body]}")` } : undefined}

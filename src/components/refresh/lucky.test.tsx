@@ -27,7 +27,10 @@ vi.mock("@/i18n/navigation", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a href="#login">{children}</a>,
 }));
 
-import LuckyZone from "./LuckyZone";
+import DailyQuest from "./DailyQuest";
+import LuckyMachine from "./LuckyMachine";
+import { useLucky } from "./useLucky";
+import { useLuckyBoard } from "./useLuckyBoard";
 
 const BOARD: LuckyBoard = {
   kstDay: "20261230",
@@ -72,11 +75,23 @@ const READY = {
   canGo: true,
 } as const;
 
+/** 화면처럼 내 것 하나를 상자와 뽑기가 나눠 본다 */
+function Lucky() {
+  const lucky = useLucky();
+  const board = useLuckyBoard(BOARD) ?? BOARD;
+  return (
+    <>
+      <DailyQuest board={board} lucky={lucky} games={[]} />
+      <LuckyMachine board={board} lucky={lucky} />
+    </>
+  );
+}
+
 async function mount() {
   await act(async () => {
     render(
       <NextIntlClientProvider locale="ko" messages={ko}>
-        <LuckyZone board={BOARD} games={[]} />
+        <Lucky />
       </NextIntlClientProvider>,
     );
   });
@@ -97,7 +112,7 @@ beforeEach(() => {
   refreshApi.luckyBoard.mockResolvedValue(BOARD);
 });
 
-describe("LuckyZone", () => {
+describe("오늘의 상자와 뽑기", () => {
   it("한 판 깼으면 → 1/3, GAME START 는 아직 안 깬 첫 판으로, 상자 단추는 없다", async () => {
     await mount();
     const start = screen.getByRole("link", { name: "GAME START" });

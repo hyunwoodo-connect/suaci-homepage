@@ -41,7 +41,9 @@ export async function adoptAccountLook(
   const blank = emptyAvatarRecord();
   if (accountLook) {
     const look = readLook(accountLook);
-    await store.save({ ...blank, look, dressed: true, owner: member, synced: true });
+    // 몸마다 벗어 둔 것과 본 옷은 계정에 없다 — 같은 사람의 기기면 지킨다
+    const kept = isMine ? { ...here, ...blank } : blank;
+    await store.save({ ...kept, look, dressed: true, owner: member, synced: true });
     return;
   }
   if (here.owner !== undefined && !isMine) {

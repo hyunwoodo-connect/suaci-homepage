@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
 import { useLocale, useTranslations } from "next-intl";
 
 import PlayIcon from "@/components/refresh/PlayIcon";
-import { useRefresh } from "@/components/refresh/useRefresh";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { useCloseOnBack } from "@/hooks/useCloseOnBack";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
@@ -29,18 +29,19 @@ const NO_PICTURES: Readonly<Record<BodyId, string | null>> = { a: null, b: null 
 interface AvatarStageProps {
   /** 게임의 기록 이름 → 이 언어의 이름(잠긴 옷이 어디서 나오는지 적을 때) */
   gameNames?: Readonly<Record<string, string>>;
+  /** 섬의 위 모서리에 띄울 것(내 포인트와 이름) */
+  corner?: ReactNode;
 }
 
 /**
- * 내 섬: 떠 있는 섬에 지금 차림의 내 아바타가 산다(lib/refresh-world). 한 벌의 셋을 모아 이사하면 섬이 통째로 바뀐다. 처음 온 사람은 여기서 몸부터 고른다(놀이에서는 묻지 않는다). 춤추고, 톡 누르면 뛰고, 밀면 돈다. 게임은 아래 로비에 있다(오너 12/30).
+ * 내 섬: 떠 있는 섬에 지금 차림의 내 아바타가 산다(lib/refresh-world). 한 벌의 셋을 모아 이사하면 섬이 통째로 바뀐다. 처음 온 사람은 여기서 몸부터 고른다(놀이에서는 묻지 않는다). 춤추고, 톡 누르면 뛰고, 밀면 돈다. 게임은 아래 탭에 있다(오너 12/30).
  * CUSTOMIZE 를 누르면 같은 칸이 화면 가득 커져 옷장이 열린다.
  * 완성을 누르면(또는 Esc·폰 뒤로가기) 제자리로 돌아온다 — 고른 차림은 이 기기의 아바타 기록에 남아 어느 놀이에서든 그대로 나오고, 로그인했으면 계정에도 올려 둔다(랭킹 판은 아직 차림을 그리지 않는다).
  * 아직 받지 못한 옷은 옷장에서 잠겨 있다(잠긴 옷은 서버가 정한다 — lib/refresh-state).
  * 3D 코드(three)는 이 칸이 뜬 뒤에 따로 받는다(목록은 먼저 보인다). 옷장 안의 글자는 꾸미기 씬이 이 화면의 언어로 그린다(lib/avatar/closet-labels)
  */
-export default function AvatarStage({ gameNames = {} }: AvatarStageProps) {
+export default function AvatarStage({ gameNames = {}, corner }: AvatarStageProps) {
   const t = useTranslations("refresh.avatar");
-  const { me } = useRefresh();
   const locale = useLocale();
   const headingId = useId();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -130,7 +131,7 @@ export default function AvatarStage({ gameNames = {} }: AvatarStageProps) {
     <section aria-labelledby={headingId}>
       <figure className="m-0">
         {/* 오른쪽 칸의 끝에서 끝까지(홈의 사진 컷처럼). 이 칸은 꾸미는 동안에도 자리를 지킨다 — 틀이 화면을 덮으러 나가도 아래가 밀려 올라오지 않는다 */}
-        <div className="relative h-[max(330px,calc(100svh-var(--store-bar)))] bg-[var(--sky-low)]">
+        <div className="relative h-[max(270px,39svh)] md:h-[max(300px,42svh)] bg-[var(--sky-low)]">
           <div ref={frameRef} tabIndex={-1} {...frameProps}>
             <canvas
               ref={canvasRef}
@@ -140,21 +141,16 @@ export default function AvatarStage({ gameNames = {} }: AvatarStageProps) {
               style={{ WebkitTouchCallout: "none" }}
             />
           </div>
-          {/* 돌려 볼 수 있다는 안내는 제목 아래에 — 한 번 돌리면 물러난다(읽어 주는 프로그램에는 알리지 않는다 — 끌어서만 돌릴 수 있다) */}
-          {me ? (
-            // 읽어 주는 프로그램에는 아래의 내 포인트 칸이 한 번만 알린다
-            <p
-              aria-hidden="true"
-              className="num pointer-events-none absolute top-[70px] right-[16px] m-0 flex items-center gap-[8px] rounded-full border-[3px] border-ink bg-white px-[14px] py-[7px] text-[20px] leading-none font-extrabold md:top-[136px] md:right-[28px] md:text-[26px]"
-            >
-              <span className="play-coin" />
-              {me.points.balance.toLocaleString("en-US")}
-            </p>
+          {corner ? (
+            <div className="pointer-events-none absolute inset-x-[12px] top-[60px] z-[7] md:top-[112px] md:right-[28px] md:left-1/2">
+              {corner}
+            </div>
           ) : null}
+          {/* 돌려 볼 수 있다는 안내 — 한 번 돌리면 물러난다(읽어 주는 프로그램에는 알리지 않는다 — 끌어서만 돌릴 수 있다) */}
           <p
             data-testid="swipe-tip"
             aria-hidden="true"
-            className={`play-hint pointer-events-none absolute top-[114px] left-[20px] m-0 max-w-[9em] text-[13px] leading-[1.35] font-semibold break-keep text-ink md:top-[252px] md:left-[28px] md:max-w-none md:text-[15px] transition-opacity duration-500 motion-reduce:transition-none ${isTipShown ? "opacity-100" : "opacity-0"}`}
+            className={`play-hint pointer-events-none absolute top-[134px] left-[12px] m-0 text-ink md:top-[252px] md:left-[28px] transition-opacity duration-500 motion-reduce:transition-none ${isTipShown ? "opacity-100" : "opacity-0"}`}
           >
             <span className="inline-flex rounded-full bg-white/85 px-2.5 py-0.5 text-ink">
               <PlayIcon name="swipe" size={32} />
@@ -185,10 +181,10 @@ export default function AvatarStage({ gameNames = {} }: AvatarStageProps) {
             </div>
           ) : null}
           {/* 아바타를 미는 손을 막지 않게 단추만 누를 수 있다 */}
-          <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-[12px] px-[16px] pb-[18px] md:pb-[28px]">
+          <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-[8px] px-[16px] pb-[10px] md:gap-[12px] md:pb-[20px]">
             <h2
               id={headingId}
-              className="play-title m-0 text-[30px] leading-none md:text-[40px] [@media(max-height:430px)]:sr-only"
+              className="play-title m-0 text-[20px] leading-none md:text-[32px] [@media(max-height:430px)]:sr-only"
             >
               {t("island")}
             </h2>
@@ -203,7 +199,7 @@ export default function AvatarStage({ gameNames = {} }: AvatarStageProps) {
               <div className="flex w-full max-w-[400px] items-center gap-[10px]">
                 <button
                   type="button"
-                  className="play-btn pointer-events-auto min-w-0 flex-1"
+                  className="play-btn pointer-events-auto min-h-[52px]! min-w-0 flex-1"
                   disabled={status !== "ready"}
                   aria-label={`${t("customize")} — ${t("dress")}`}
                   onClick={() => roomRef.current?.dress()}

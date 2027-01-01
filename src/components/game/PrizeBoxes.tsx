@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import Image from "next/image";
 
+import BodyMark from "@/components/avatar/BodyMark";
 import { closetLabels } from "@/lib/avatar/closet-labels";
 import { pageLocale } from "@/lib/game-words";
 import { type Rarity, RARITY_BACKDROP, rarityOf } from "@/lib/avatar/rarity";
@@ -277,6 +278,12 @@ function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenScene
                   src={picture}
                   alt=""
                   className="size-[78%] rounded-[16px] object-contain mix-blend-multiply"
+                />
+              ) : null}
+              {prize.kind === "item" ? (
+                <BodyMark
+                  item={prize.item}
+                  className="absolute right-[2%] bottom-[2%] size-[30%]"
                 />
               ) : null}
               {prize.kind === "points" ? (
@@ -640,10 +647,13 @@ function PrizeTile({ prize }: PrizeTileProps) {
   const picture = usePrizePicture(prize);
   return (
     <figure className="m-0 flex flex-col items-center gap-[8px]">
-      <span className="flex aspect-square w-full items-center justify-center rounded-[16px] bg-studio">
+      <span className="relative flex aspect-square w-full items-center justify-center rounded-[16px] bg-studio">
         {picture ? (
           // eslint-disable-next-line @next/next/no-img-element -- 옷장 칸 그림은 아바타 에셋 CDN(버전마다 주소가 바뀐다)이라 next/image 최적화를 못 탄다
           <img src={picture} alt="" className="size-[80%] rounded-[12px] object-contain" />
+        ) : null}
+        {prize.kind === "item" ? (
+          <BodyMark item={prize.item} className="absolute right-[-4px] bottom-[-4px] size-[36px]" />
         ) : null}
       </span>
       <figcaption className="text-center text-[13px] leading-[1.3]">{prizeName(prize)}</figcaption>

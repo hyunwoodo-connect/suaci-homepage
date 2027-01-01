@@ -757,8 +757,8 @@
       "login": "LOGIN",
       "failed": "로딩 실패. 새로고침해 주세요.",
       "moved": "{points}P와 아이템 {items}개를 계정에 저장했어요.",
-      "guestName": "GUEST",
-      "gift": "도전장 선물: 뽑기권 {n}장"
+      "gift": "도전장 선물: 뽑기권 {n}장",
+      "tickets": "뽑기권"
     },
     "shop": {
       "title": "SHOP",
@@ -833,15 +833,28 @@
     "match": {
       "title": "TODAY'S MATCH",
       "play": "GAME START",
-      "ends": "{time} 남음",
-      "yesterday": "어제의 1등",
-      "empty": "첫 기록의 주인이 되어 보세요",
+      "ends": "ENDS IN {time}",
+      "yesterday": "YESTERDAY'S WINNER",
+      "empty": "BE THE FIRST",
       "me": "YOU",
       "vacant": "비었어요",
       "rankSeconds": "▲ {name} {gap}초",
       "rankScore": "▲ {name} {gap}점",
       "beyond": "1,000위 밖",
-      "label": "오늘의 한 판 순위"
+      "label": "오늘의 한 판 순위",
+      "how": "오늘은 모두 이 게임 하나로 겨뤄요. 자정에 1등이 왕관을 써요.",
+      "crown": "TOMORROW'S CROWN",
+      "noRecord": "NO RECORD",
+      "guest": "로그인하고 깨면 순위에 올라요",
+      "login": "LOGIN"
+    },
+    "games": "GAMES",
+    "tabs": {
+      "label": "화면 고르기",
+      "play": "PLAY",
+      "match": "MATCH",
+      "quest": "QUEST",
+      "shop": "SHOP"
     }
   }
 }

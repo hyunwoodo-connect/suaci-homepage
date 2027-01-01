@@ -3,11 +3,13 @@ import * as THREE from "three";
 import type { AvatarLook, BodyId, Locks, LookTab } from "./outfit";
 import { Aura } from "./aura";
 import {
+  bodyOf,
   DEFAULT_LOOK,
   isPartTab,
   isPrint,
   isShimmer,
   lookAssetKeys,
+  ownClothes,
   printKey,
   randomLook,
   settled,
@@ -16,9 +18,9 @@ import {
 } from "./outfit";
 import type { OutfitUniforms } from "./outfit-shader";
 import type { PartSlot } from "./parts";
-import { PART_SLOTS } from "./parts";
+import { PART_SLOTS, partsOnlyFor } from "./parts";
 import type { AvatarProfile } from "./profile";
-import { wearsLegend } from "./rarity";
+import { rarityOf, wearsLegend } from "./rarity";
 import type { RigHandle } from "./rig";
 
 // 옷장: 지금 차림을 몸에 입히고(옷은 몸 셰이더 값, 소품은 뼈에 끼우기) 아바타 기록에 둔다(놀이마다 같이 쓰는 공용 기록 — lib/avatar).
@@ -186,14 +188,37 @@ export class Wardrobe {
     return true;
   }
 
-  /** 몸을 고른다(되돌리기에 남는다). 입은 것은 그대로다 */
+  /** 몸을 고른다(되돌리기에 남는다). 몸마다 따로 입는 것은 벗어 둔 채로 기억하고, 그 몸이 마지막에 입었던 것을 꺼낸다 */
   chooseBody(body: BodyId) {
     this.endTrial();
     if (this.look.body === body) return;
     this.snap();
-    this.look = withBody(this.look, body);
+    const { record } = this.profile,
+      left = bodyOf(this.look);
+    const worn = { ...record.worn, [left]: ownClothes(this.look) };
+    record.worn = worn;
+    this.look = withBody(this.look, body, worn[body]);
     this.keep();
     this.putOn();
+  }
+
+  /** 다른 몸만 입는 옷 가운데 받아 놓고 아직 옷장에서 못 본 것이 있나 */
+  get hasNewsOnOther(): boolean {
+    const other = bodyOf(this.look) === "b" ? "a" : "b",
+      seen = this.profile.record.seen ?? [];
+    return this.earnedFor(other).some((item) => !seen.includes(item));
+  }
+
+  /** 지금 몸의 옷은 옷장에서 보았다고 적는다 */
+  markSeen() {
+    const { record } = this.profile,
+      body = bodyOf(this.look),
+      seen = new Set(record.seen),
+      before = seen.size;
+    for (const item of this.earnedFor(body)) seen.add(item);
+    if (seen.size === before) return;
+    record.seen = [...seen];
+    void this.profile.commit();
   }
 
   /** 아무 차림이나 */
@@ -201,8 +226,9 @@ export class Wardrobe {
     this.endTrial();
     this.snap();
     const locks = this.options.locks();
-    const { isle, body } = this.look;
-    this.look = { ...randomLook(this.options.rand, locks), isle, body };
+    const { isle, body } = this.look,
+      wearer = bodyOf(this.look);
+    this.look = { ...randomLook(this.options.rand, locks, wearer), isle, body };
     this.keep();
     this.putOn();
   }
@@ -332,6 +358,12 @@ export class Wardrobe {
       console.error("avatar print", name, err);
       this.prints.delete(name);
     });
+  }
+
+  // 그 몸만 입는 옷 가운데 받은 것(처음부터 있던 기본 옷은 빼고)
+  private earnedFor(body: BodyId): string[] {
+    const locks = this.options.locks();
+    return partsOnlyFor(body).filter((item) => !locks.has(item) && rarityOf(item) !== "basic");
   }
 
   private snap() {

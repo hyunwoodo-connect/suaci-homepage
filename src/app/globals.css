@@ -192,7 +192,7 @@ video {
   -webkit-user-drag: none;
 }
 /* 메뉴를 펼친 동안에는 폰의 구매 띠를 감춘다 — 띠가 메뉴보다 위층이라 메뉴 위에 떠서 눌렸다 */
-.store:has(#store-menu[data-open="true"]) .store-buy-bar {
+.store:has(#store-menu[data-open="true"]) :is(.store-buy-bar, .play-tabs) {
   visibility: hidden;
 }
 /* 손가락으로 누르는 기기: 회색 번쩍임 대신 누르는 동안 살짝 옅어진다 */
@@ -1046,6 +1046,132 @@ video {
 /* 전설 뒤에 도는 무지갯빛 */
 .play-legend {
   background: conic-gradient(#ffe98a, #ffb3da, #c7b8ff, #9fefdc, #ffe98a);
+}
+/* 내 섬 위에 뜨는 칩: 포인트·뽑기권·이름 */
+.play-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 9px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+}
+button.play-chip {
+  flex-shrink: 1;
+}
+/* 탭 줄: 폰은 화면 맨 아래(엄지 자리)에 붙고, 넓은 화면은 섬 아래에 있다가 스크롤하면 위에 남는다 */
+.play-tabs {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 5px max(8px, env(safe-area-inset-right, 0px))
+    calc(5px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  border-top: 3px solid var(--ink);
+  background: #fff;
+}
+.play-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 52px;
+  border: 3px solid transparent;
+  border-radius: 18px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+.play-tab[aria-selected="true"] {
+  border-color: var(--ink);
+  background: linear-gradient(#eaff9c, var(--paper) 42%, #a3dc2c);
+}
+.play-tab:active {
+  transform: translateY(2px);
+}
+/* 맨 아래 법적 표시가 붙어 있는 탭 줄에 가리지 않게 */
+.store-shell:has(.play-tabs) {
+  padding-bottom: calc(65px + env(safe-area-inset-bottom, 0px));
+}
+/* 눕힌 폰: 낮아서 그림과 글자를 나란히 */
+@media (max-width: 767px) and (max-height: 480px) {
+  .play-tab {
+    flex-direction: row;
+    min-height: 40px;
+  }
+}
+@media (min-width: 768px) {
+  .play-chip {
+    gap: 7px;
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 17px;
+  }
+  .play-tabs {
+    position: sticky;
+    inset: calc(var(--store-bar) + 10px) auto auto;
+    z-index: 10;
+    gap: 8px;
+    width: min(620px, 100% - 56px);
+    padding: 6px;
+    margin: 12px auto 0;
+    border: 3px solid var(--ink);
+    border-radius: 26px;
+    box-shadow: 0 6px 0 var(--ink);
+  }
+  .play-tab {
+    flex-direction: row;
+    gap: 9px;
+    min-height: 46px;
+    font-size: 17px;
+  }
+  .play-tab:hover:not([aria-selected="true"]) {
+    background: #e8f8ff;
+  }
+  .store-shell:has(.play-tabs) {
+    padding-bottom: 0;
+  }
+  /* 탭을 바꾸면 위에 붙은 띠와 탭 줄 바로 아래에서 시작한다 */
+  .play-tabpanel {
+    scroll-margin-top: calc(var(--store-bar) + 84px);
+  }
+}
+/* 시상대: 글자와 왕관의 크기가 시상대의 폭을 따른다(cqw) */
+.play-podium {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  background: linear-gradient(#a9e0f8, #e8f8ff 70%);
+  container-type: inline-size;
+}
+.play-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1cqw;
+  padding: 0 1.4cqw;
+  margin-inline: -1.5px;
+  border: 3px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 @media (prefers-reduced-motion: reduce) {
   .play-btn,

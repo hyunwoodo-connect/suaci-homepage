@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -9,17 +9,18 @@ import { BOX_PICTURE } from "@/components/game/pictures";
 import { REFRESH_PATH } from "@/constants/site";
 import { Link as LocaleLink } from "@/i18n/navigation";
 import { closetLabels } from "@/lib/avatar/closet-labels";
-import { readClear } from "@/lib/play-record";
 import type { LuckyBoard, LuckyPrize, LuckyTier } from "@/types";
 
+import { isClearedOn, useDeviceClears } from "./device-clears";
 import type { LobbyGame } from "./GameLobby";
 import PlayIcon from "./PlayIcon";
 import PrizeReveal, { PrizeAmount } from "./PrizeReveal";
+import { loginHref } from "./tabs";
 import { TIER_COLORS, TIER_NAMES } from "./tiers";
 import { useHasCleared } from "./useHasCleared";
 import type { LuckyControl } from "./useLucky";
 
-const LOGIN_HREF = { pathname: "/login", query: { next: REFRESH_PATH } } as const;
+const LOGIN_HREF = loginHref("quest");
 const TIER_ORDER: readonly LuckyTier[] = ["points", "rare", "epic", "legend"];
 
 interface DailyQuestProps {
@@ -37,11 +38,7 @@ export default function DailyQuest({ board, lucky, games }: DailyQuestProps) {
   const t = useTranslations("refresh.lucky");
   const { mine } = lucky;
   // 손님은 이 기기에서 오늘 깬 것으로 센다
-  const localKey = useSyncExternalStore(
-    subscribe,
-    () => clearedToday(board),
-    () => "",
-  );
+  const localKey = useDeviceClears(() => clearedToday(board), "");
   // 회원은 서버의 것만 센다 — 같은 기기를 쓴 다른 사람의 기록이 섞이지 않게
   const ids = mine ? mine.cleared : localKey.split(",");
   const cleared = new Set(ids);
@@ -49,35 +46,38 @@ export default function DailyQuest({ board, lucky, games }: DailyQuestProps) {
   const next = board.quest.find((game) => !cleared.has(game.eventId));
   const hasQuest = board.quest.length > 0;
   return (
-    <section className="play-panel flex flex-col gap-[18px] px-[16px] pt-[18px] pb-[22px] md:px-[32px] md:py-[30px]">
-      <h2 className="play-title num m-0 flex items-baseline justify-between text-[28px] leading-[1.1] tracking-[-0.03em] md:text-[40px]">
-        {t("quest")}
-        {hasQuest ? (
-          <span>
-            {doneCount}/{board.quest.length}
-          </span>
+    <section className="play-panel flex flex-col gap-[18px] px-[16px] pt-[18px] pb-[22px] md:px-[28px] md:py-[24px] lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-x-[28px]">
+      <div className="flex flex-col gap-[18px]">
+        <h2 className="play-title num m-0 flex items-baseline justify-between text-[28px] leading-[1.1] tracking-[-0.03em] md:text-[40px]">
+          {t("quest")}
+          {hasQuest ? (
+            <span>
+              {doneCount}/{board.quest.length}
+            </span>
+          ) : null}
+        </h2>
+        <ol className="m-0 grid list-none grid-cols-3 gap-[10px] p-0 md:gap-[20px]">
+          {board.quest.map((game) => {
+            // 이름은 로비와 같은 것으로 부른다 — 서버의 이름은 한국어뿐이다
+            const listed = games.find(({ event }) => event.eventId === game.eventId);
+            return (
+              <li key={game.eventId} className="min-w-0">
+                <QuestTile
+                  slug={game.slug}
+                  title={listed?.event.card.title ?? game.title}
+                  picture={listed?.thumbnail}
+                  isDone={cleared.has(game.eventId)}
+                />
+              </li>
+            );
+          })}
+        </ol>
+        {next ? (
+          <Link href={`${REFRESH_PATH}/${next.slug}`} className="play-btn w-full">
+            {t("start")}
+          </Link>
         ) : null}
-      </h2>
-      <ol className="m-0 grid list-none grid-cols-3 gap-[10px] p-0 md:gap-[20px]">
-        {board.quest.map((game) => {
-          const picture = games.find(({ event }) => event.eventId === game.eventId)?.thumbnail;
-          return (
-            <li key={game.eventId} className="min-w-0">
-              <QuestTile
-                slug={game.slug}
-                title={game.title}
-                picture={picture}
-                isDone={cleared.has(game.eventId)}
-              />
-            </li>
-          );
-        })}
-      </ol>
-      {next ? (
-        <Link href={`${REFRESH_PATH}/${next.slug}`} className="play-btn w-full">
-          {t("start")}
-        </Link>
-      ) : null}
+      </div>
       <Chest board={board} lucky={lucky} isQuestDone={hasQuest && !next} />
     </section>
   );
@@ -314,19 +314,8 @@ function Stamp({ isOn, isLast }: StampProps) {
 
 /* ─── 내부 ─────────────────────────── */
 
-// 이 기기에서 오늘(KST) 깬 오늘의 판을 한 줄로. 기록의 시각은 +09:00 로 적혀 있다
-function clearedToday(board: LuckyBoard): string {
-  const { kstDay } = board;
-  const today = `${kstDay.slice(0, 4)}-${kstDay.slice(4, 6)}-${kstDay.slice(6)}`;
-  const done = board.quest.filter(({ eventId }) => readClear(eventId)?.lastDtm.startsWith(today));
+// 이 기기에서 오늘 깬 오늘의 판을 한 줄로
+function clearedToday({ quest, kstDay }: LuckyBoard): string {
+  const done = quest.filter(({ eventId }) => isClearedOn(eventId, kstDay));
   return done.map(({ eventId }) => eventId).join(",");
-}
-
-function subscribe(onChange: () => void): () => void {
-  window.addEventListener("storage", onChange);
-  window.addEventListener("pageshow", onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener("pageshow", onChange);
-  };
 }

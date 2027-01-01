@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
+import BodyMark from "@/components/avatar/BodyMark";
 import { usePrizePicture } from "@/components/game/usePrizePicture";
 import { refreshApi } from "@/lib/api/refresh";
 import { closetLabels } from "@/lib/avatar/closet-labels";
@@ -127,6 +128,7 @@ function ShopItem({ row, me, isOwned, onBought }: ShopItemProps) {
         className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-[18px] border-[3px] border-ink"
         style={{ background: RARITY_BACKDROP[rarity] }}
       >
+        <BodyMark item={row.item} className="absolute right-[4px] bottom-[4px] z-[1] size-[30px]" />
         {rarity === "basic" ? null : (
           <span
             className={`absolute bottom-[5px] left-[5px] z-[1] rounded-full px-[7px] py-[3px] text-[11px] leading-none font-extrabold ${rarity === "legend" ? "bg-ink text-paper" : "bg-white"}`}
