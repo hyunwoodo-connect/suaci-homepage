@@ -1,7 +1,8 @@
 import * as THREE from "three";
 
+import { swing, unit } from "@/lib/game-kit/maths";
+
 import { CELL, DOME_HEIGHT, DOME_RADIUS, layOn } from "./layout";
-import { swing, unit } from "./maths";
 import { SHEET_HUES } from "./palette";
 import type { Round } from "./round";
 import { HOLD } from "./round";

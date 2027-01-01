@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { ease } from "./math";
+import { ease } from "@/lib/avatar/motion";
 
 // 눈덩이 앞을 가리는 것(눈사람·나무·차)은 비쳐 보이게 한다 — 주인공이 가려지지 않게
 

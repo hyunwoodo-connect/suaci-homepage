@@ -7,9 +7,9 @@ import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
+import { swing } from "@/lib/game-kit/maths";
 
 import { CONE_LENGTH, createCone } from "./cone";
-import { wave } from "./noise";
 import { RIM } from "./towerView";
 
 // 콘을 든 사람: 내 아바타가 커다란 와플콘을 머리 위로 이고 있다. 탑이 휘면 그쪽으로 종종걸음을 치고,
@@ -65,7 +65,7 @@ export class Hero {
     this.dipSpeed += (-this.dip * 190 - this.dipSpeed * 14) * dt;
     this.dip += this.dipSpeed * dt;
     // 탑이 쏠리는 쪽으로 발을 옮겨 받친다
-    const wanted = lean * 0.2 + wave(this.time, 5.5) * 0.09 * this.hurry;
+    const wanted = lean * 0.2 + swing(this.time, 5.5) * 0.09 * this.hurry;
     const before = this.drift;
     this.drift += (wanted - this.drift) * ease(7, dt);
     const shifted = this.drift - before;
@@ -75,12 +75,12 @@ export class Hero {
     this.placeCone(lean);
     const { rig } = this.actor;
     if (!rig) return;
-    const hop = wave(this.time, 8);
+    const hop = swing(this.time, 8);
     const jump = Math.abs(hop) * 0.1 * this.cheer;
     this.tilt.position.y = BODY_CENTER - this.dip * 0.5 + jump;
     this.tilt.scale.y = 1 - Math.max(-0.08, this.dip) * 0.35;
-    this.root.rotation.y = wave(this.time, 0.8) * 0.06 + lean * 0.2;
-    this.tilt.rotation.z = -lean * 0.1 - wave(this.time, 5.5) * 0.05 * this.hurry;
+    this.root.rotation.y = swing(this.time, 0.8) * 0.06 + lean * 0.2;
+    this.tilt.rotation.z = -lean * 0.1 - swing(this.time, 5.5) * 0.05 * this.hurry;
     const speed = dt > 0 ? moved / dt : 0;
     this.pose(rig, speed);
   }
@@ -111,7 +111,7 @@ export class Hero {
     const rush = this.hurry + speed * 0.9;
     const busy = Math.min(1, rush);
     const step = Math.sin(this.stride) * busy,
-      breath = wave(this.time, 2.1) * 0.03;
+      breath = swing(this.time, 2.1) * 0.03;
     const squat = Math.max(0, this.dip) * 1.6 + 0.08 + busy * 0.12;
     const sit = breath * 0.4,
       chest = 0.06 + breath;
@@ -120,13 +120,13 @@ export class Hero {
     poseBone(rig, "neck", 0.1, 0);
     // 위를 올려다보다가, 머리에 맞으면 푹 숙인다
     const gaze = 0.16 - this.hat * 0.4 + breath,
-      shakeHead = wave(this.time, 9) * 0.05 * busy;
+      shakeHead = swing(this.time, 9) * 0.05 * busy;
     poseBone(rig, "Head", gaze, shakeHead);
-    const swing = step * 0.55,
+    const stride = step * 0.55,
       spread = 0.1 + busy * 0.1;
-    this.poseLegs(rig, squat, swing, spread);
+    this.poseLegs(rig, squat, stride, spread);
     // 두 팔을 머리 위로 모아 똬리를 붙든다
-    const shake = wave(this.time, 21) * 0.05 * this.hurry;
+    const shake = swing(this.time, 21) * 0.05 * this.hurry;
     const raise = (-1.62 + shake) * leftDir,
       lower = -raise,
       bend = 0.5 * leftDir,

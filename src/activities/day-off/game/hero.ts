@@ -1,14 +1,15 @@
 import type * as THREE from "three";
 
+import { ease } from "@/lib/avatar/motion";
 import type { Rig } from "@/lib/avatar/rig-body";
 import { followHand } from "@/lib/avatar/rig-hand";
 import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
+import { swing } from "@/lib/game-kit/maths";
 
 import type { Flight } from "./flight";
-import { ease, wave } from "./motion";
 
 // 종이비행기에 엎드려 탄 사람: 사이트의 내 아바타. 몸짓은 '자세' 몇 개(표)를 정해 두고 그 사이를 따라가며, 그 위에 발차기와 들썩임을 얹는다
 
@@ -117,7 +118,7 @@ export class Hero {
     // 비행기에서 내려 카메라를 보고 선다: 훌쩍 뛰어 옆에 내려앉는다
     const arc = this.off * Math.PI,
       hop = Math.sin(arc) * 0.7,
-      jump = wave(this.time, 8),
+      jump = swing(this.time, 8),
       cheer = act === "cheer" ? Math.abs(jump) * 0.2 * this.off : 0;
     this.root.rotation.y = (Math.PI / 2) * (1 - this.off) - 0.5 * this.off;
     const height = hop + cheer - 0.42 * this.off;
@@ -125,8 +126,8 @@ export class Hero {
     this.root.position.y = height;
     const upright = Math.cos(now.lean),
       centre = BODY_CENTER * upright + SEAT_UP * (1 - upright),
-      shiver = act === "ouch" ? wave(this.time, 38) * 0.08 : 0,
-      breath = wave(this.time, 2.6) * 0.012;
+      shiver = act === "ouch" ? swing(this.time, 38) * 0.08 : 0,
+      breath = swing(this.time, 2.6) * 0.012;
     const lean = now.lean + shiver,
       roll = shiver * 0.6,
       seatY = centre + now.lift + breath,
@@ -152,7 +153,7 @@ export class Hero {
   private pose(rig: Rig, act: HeroAct) {
     const { now, time, beat } = this;
     const kick = Math.sin(beat) * now.kick,
-      breath = wave(time, 2.6) * 0.03;
+      breath = swing(time, 2.6) * 0.03;
     poseBone(rig, "Hips", 0, 0);
     // 든 고개는 등·목·머리가 나눠 든다
     const spine = breath - now.head * 0.25,
@@ -161,10 +162,10 @@ export class Hero {
     poseBone(rig, "Spine01", spine, 0);
     poseBone(rig, "neck", neck, 0);
     // 부딪히면 별이 돌듯 고개를 흔든다
-    const dizzy = act === "ouch" ? wave(time, 13) * 0.3 : wave(time, 1.3) * 0.06,
+    const dizzy = act === "ouch" ? swing(time, 13) * 0.3 : swing(time, 1.3) * 0.06,
       // 대답할 때는 고개를 젓고 손사래를 친다
-      shake = act === "reply" ? wave(time, 8) * 0.32 : dizzy,
-      brush = act === "reply" ? wave(time, 11) * 0.45 : 0;
+      shake = act === "reply" ? swing(time, 8) * 0.32 : dizzy,
+      brush = act === "reply" ? swing(time, 11) * 0.45 : 0;
     poseBone(rig, "Head", head, shake);
     const apart = 0.12,
       leftOut = -apart * rig.leftDir,
@@ -180,7 +181,7 @@ export class Hero {
     poseBone(rig, "RightLeg", rightKnee, 0);
     poseBone(rig, "LeftFoot", -0.5, 0);
     poseBone(rig, "RightFoot", -0.5, 0);
-    const flap = act === "cheer" || act === "zoom" ? wave(time, 14) * 0.18 : brush,
+    const flap = act === "cheer" || act === "zoom" ? swing(time, 14) * 0.18 : brush,
       leftSide = (now.drop + flap) * rig.leftDir,
       rightSide = -(now.drop - flap) * rig.leftDir;
     swingArm(rig, "left", now.reach, leftSide, 0, now.elbow);

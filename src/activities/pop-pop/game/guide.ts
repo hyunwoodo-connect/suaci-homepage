@@ -1,6 +1,6 @@
+import { unit } from "@/lib/game-kit/maths";
 import { say } from "@/lib/game-words";
 
-import { unit } from "./maths";
 import type { Round } from "./round";
 import type { Spot } from "./sheets";
 import { COLS } from "./sheets";

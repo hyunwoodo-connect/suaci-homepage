@@ -13,19 +13,6 @@ export function randomFrom(seed: number): () => number {
   };
 }
 
-/** 시간에 따라 -1..1 로 출렁인다. speed: 빠르기(라디안/초), shift: 어긋난 만큼 */
-export function wave(time: number, speed: number, shift = 0): number {
-  const phase = time * speed + shift;
-  return Math.sin(phase);
-}
-
-/** 목록에서 하나를 고른다 */
-export function pick<Item>(items: readonly Item[], random: () => number): Item {
-  const spot = random() * items.length,
-    at = Math.floor(spot);
-  return items[at];
-}
-
 /** 공간의 한 점의 매끄러운 잡음(0..1) */
 export function noise3(x: number, y: number, z: number): number {
   const xi = Math.floor(x),

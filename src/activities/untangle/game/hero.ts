@@ -5,9 +5,8 @@ import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
+import { swing } from "@/lib/game-kit/maths";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-
-import { swing } from "./maths";
 
 // 탁자 뒤에 서서 내려다보는 내 아바타. 끌려가는 구슬을 눈으로 좇고, 줄이 더 꼬이면 갸웃하고, 풀리면 두 팔을 번쩍 든다
 

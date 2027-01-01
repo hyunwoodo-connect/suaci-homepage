@@ -1,4 +1,7 @@
-import type { Rand, Round, ThingKind } from "./round";
+import type { Rng } from "@/lib/game-kit/random";
+import { shuffled } from "@/lib/game-kit/random";
+
+import type { Round, ThingKind } from "./round";
 
 // 무엇이 몇 번째에 솟나: 판마다 섞지만 종류의 수는 같다 — 운이 기록을 가르지 않게
 
@@ -17,23 +20,11 @@ const MIDDLE: readonly ThingKind[] = [
 const CLOSING: readonly ThingKind[] = ["clock", "clock", "runner", "clock"];
 
 /** 그 차례(stage)에 솟을 종류. 판의 차례표(round.bag)는 처음 물을 때 섞어 둔다 */
-export function kindOf(round: Round, stage: number, rand: Rand): ThingKind {
+export function kindOf(round: Round, stage: number, rand: Rng): ThingKind {
   if (round.bag.length === 0) round.bag = [...OPENING, ...shuffled(MIDDLE, rand), ...CLOSING];
   if (stage < round.bag.length) return round.bag[stage];
   // 끝없이 놀 때
   const dice = rand();
   if (dice > 0.78) return "runner";
   return dice > 0.52 ? "phone" : "clock";
-}
-
-/* ─── 내부 ─────────────────────────── */
-
-function shuffled<T>(list: readonly T[], rand: Rand): T[] {
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const dice = rand() * (i + 1),
-      at = Math.floor(dice);
-    [out[i], out[at]] = [out[at], out[i]];
-  }
-  return out;
 }

@@ -7,12 +7,13 @@ import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
+import type { Lump } from "@/lib/game-kit/solid";
+import { toyMaterial } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { PHONE, PHONE_SCREEN } from "./palette";
 import { BODY_SCALE } from "./rules";
-import type { Lump } from "./solid";
-import { scrap, Solid, toyMaterial } from "./solid";
+import { scrap, Solid } from "./solid";
 
 // 내 아바타: 차 꽁무니에 두 손을 대고 서 있다가, 손가락이 끄는 만큼 두 발로 번갈아 땅을 디디며 밀고, 굴러간 차를 쫓아 뛰고,
 // 쿵 하면 선 채로 뒤로 휘청하고, 전화가 오면 받고, 길이 뚫리면 내 차 곁을 같이 뛰어 나가 손을 흔든다. 몸짓은 뼈를 직접 돌려 만든다

@@ -1,8 +1,9 @@
+import type { Rng } from "@/lib/game-kit/random";
 import { seeded } from "@/lib/game-kit/random";
 
 import type { Dir, Kind } from "./items";
 import { DIRS, HOME, TENDED } from "./items";
-import type { Rand, Slot } from "./queue";
+import type { Slot } from "./queue";
 import { GOAL, anyKind, binsAt, buildQueue } from "./queue";
 
 // 한 판의 판정(그리지 않는다): 손앞의 물건 하나, 밀기와 톡 누르기, 맞으면 다음 것이 오고 틀리면 통이 뱉어 다시 온다.
@@ -67,7 +68,7 @@ export type RoundEvent =
 
 /** 한 판 */
 export interface Round {
-  readonly rand: Rand;
+  readonly rand: Rng;
   /** 끝없이 노는 판이면 빈 목록(물건을 그때그때 뽑는다) */
   readonly slots: readonly Slot[];
   /** 지금 손앞의 차례 */

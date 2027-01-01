@@ -1,3 +1,5 @@
+import { wrap } from "@/lib/game-kit/maths";
+
 // 보는 눈: 누가 언제 복도의 어디를 보고 있나. 복도는 한 줄(s — 층 입구에서 엘리베이터 쪽으로 몇 m)이고, 눈은 그 줄의 한 토막을 본다.
 // 시각만 주면 답이 정해진다(난수 없음) — 같은 층은 늘 같은 박자라 외워서 빨라질 수 있고, 화면(watchers)과 판정(round)이 같은 답을 쓴다
 
@@ -131,9 +133,4 @@ function beatAt(beat: Beat, rest: number, t: number, span: Span): Gaze {
   const told = t - rest;
   if (told < beat.tell) return { state: "tell", ratio: told / beat.tell, ...span };
   return { state: "look", ratio: (told - beat.tell) / beat.look, ...span };
-}
-
-// 음수도 0..length 로 감는다
-function wrap(value: number, length: number): number {
-  return ((value % length) + length) % length;
 }

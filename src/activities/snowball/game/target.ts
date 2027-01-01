@@ -1,8 +1,9 @@
 import * as THREE from "three";
 
+import { ease } from "@/lib/avatar/motion";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-import { ease, LIVELY } from "./math";
+import { LIVELY } from "./math";
 
 // 눈덩이 둘레의 점선 테: 눈사람이 바라는 크기. 눈덩이가 커져 테를 채우면 이어진 테가 되어 뛴다.
 // 눈덩이가 더 크면 주황 테가 눈덩이 안쪽에 이어져 보인다. 박아서 눈이 떨어지면 옛 크기의 테가 새 크기로 오므라든다

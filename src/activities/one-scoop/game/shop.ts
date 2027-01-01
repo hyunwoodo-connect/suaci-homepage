@@ -1,8 +1,11 @@
 import * as THREE from "three";
 
+import { swing } from "@/lib/game-kit/maths";
+import { pick } from "@/lib/game-kit/random";
+
 import { Clay, clayMaterial, clayMesh } from "./clay";
 import { CORAL, FLAVORS } from "./flavors";
-import { pick, randomFrom, wave } from "./noise";
+import { randomFrom } from "./noise";
 import { plainScoop } from "./scoops";
 
 // 아이스크림 가게: 인형의 집처럼 앞이 트였다. 분홍 타일 벽·진열장·전등, 그리고 탑이 자라면 뚫릴 천장.
@@ -92,7 +95,7 @@ export class Shop {
     const calm = this.brokenFor * -1.4,
       shaken = this.isBroken ? Math.exp(calm) * 0.35 : 0;
     this.lamps.forEach((lamp, i) => {
-      lamp.rotation.z = wave(this.time, 2.2, i) * (0.018 + shaken);
+      lamp.rotation.z = swing(this.time, 2.2, i) * (0.018 + shaken);
     });
     if (this.brokenFor < 0 || this.brokenFor > DEBRIS_SECONDS) return;
     this.brokenFor += dt;

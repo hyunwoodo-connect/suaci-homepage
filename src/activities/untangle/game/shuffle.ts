@@ -1,14 +1,14 @@
+import { clamp } from "@/lib/game-kit/maths";
+import type { Rng } from "@/lib/game-kit/random";
+
 import type { Point } from "./geometry";
 import { countCrossings } from "./geometry";
 import type { Knot } from "./knots";
-import { clamp, gapOf } from "./maths";
+import { gapOf } from "./maths";
 import { BEAD_GAP, EDGE_PAD, HALF_H, HALF_W } from "./rules";
 
 // 줄을 섞는다: 풀린 모양에서 구슬 몇 개를 멀리 던져 놓는다. 던진 구슬만 제자리로 돌리면 풀리므로 반드시 풀 수 있고,
 // 던진 수(knot.moves)보다 적게 돌려서는 안 풀리는 배치만 내놓는다 — 판마다 어려움이 같다
-
-/** 0 이상 1 미만의 수를 내는 것 */
-export type Rand = () => number;
 
 /** 섞인 구슬이 제자리에서 떨어져 있어야 하는 거리 · 다른 구슬과 떨어져 있어야 하는 거리(손가락으로 따로 집히게) */
 const FAR = 0.36,
@@ -21,7 +21,7 @@ const TRIES = 600,
   THROWS = 40;
 
 /** 씨앗에서 늘 같은 차례의 수를 낸다 */
-export function seeded(seed: number): Rand {
+export function seeded(seed: number): Rng {
   let state = seed >>> 0 || 7;
   return () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -30,7 +30,7 @@ export function seeded(seed: number): Rand {
 }
 
 /** 이번 판의 풀린 모양: 그려 둔 모양을 좌우로 뒤집거나 조금 흩는다(겹치게 되면 그려 둔 대로) */
-export function layOut(knot: Knot, rand: Rand): Point[] {
+export function layOut(knot: Knot, rand: Rng): Point[] {
   const flip = rand() < 0.5 ? -1 : 1;
   const homes = knot.homes.map(({ x, y }) => ({
     x: x * flip + (rand() * 2 - 1) * JITTER,
@@ -41,7 +41,7 @@ export function layOut(knot: Knot, rand: Rand): Point[] {
 }
 
 /** 풀린 모양(homes)을 섞은 자리들. 딱 knot.moves 개를 제자리로 돌려야 풀린다 */
-export function tangle(knot: Knot, homes: readonly Point[], rand: Rand): Point[] {
+export function tangle(knot: Knot, homes: readonly Point[], rand: Rng): Point[] {
   const free = freeBeads(knot);
   let spare: Point[] | null = null;
   for (let attempt = 0; attempt < TRIES; attempt += 1) {
@@ -81,7 +81,7 @@ export function fewestToRestore(
 }
 
 /** 고양이가 구슬을 most 개까지 쳐서 줄이 더 겹치게 한다(skip 은 손에 든 구슬). 친 구슬의 번호들 — spots 를 고친다 */
-export function swat(knot: Knot, spots: Point[], skip: number, most: number, rand: Rand): number[] {
+export function swat(knot: Knot, spots: Point[], skip: number, most: number, rand: Rng): number[] {
   const free = freeBeads(knot).filter((bead) => bead !== skip);
   const struck: number[] = [];
   for (const bead of pickSome(free, free.length, rand)) {
@@ -143,7 +143,7 @@ function bitCount(mask: number): number {
 }
 
 // 앞에서부터 count 개를 무작위로 고른다(차례도 섞인다)
-function pickSome(from: readonly number[], count: number, rand: Rand): number[] {
+function pickSome(from: readonly number[], count: number, rand: Rng): number[] {
   const pool = from.slice();
   for (let i = pool.length - 1; i > 0; i -= 1) {
     const roll = rand() * (i + 1),
@@ -154,7 +154,7 @@ function pickSome(from: readonly number[], count: number, rand: Rand): number[] 
 }
 
 // 구슬 하나를 from 에서 멀고 다른 구슬과도 떨어진 빈자리로 던진다. 자리를 못 찾으면 false
-function throwBead(spots: Point[], bead: number, from: Point, rand: Rand): boolean {
+function throwBead(spots: Point[], bead: number, from: Point, rand: Rng): boolean {
   const wide = HALF_W - EDGE_PAD,
     deep = HALF_H - EDGE_PAD;
   for (let attempt = 0; attempt < THROWS; attempt += 1) {

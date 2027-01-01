@@ -1,13 +1,15 @@
 import * as THREE from "three";
 
+import type { Lump } from "@/lib/game-kit/solid";
+import { drawTexture } from "@/lib/game-kit/solid";
+
 import { cellX, cellZ, worldX, worldZ } from "./fit";
 import * as C from "./palette";
 import type { Props } from "./props";
 import { fitProp } from "./props";
 import type { Room } from "./room";
 import { cellAt, COLS, ROWS, xOf, yOf } from "./room";
-import type { Lump } from "./solid";
-import { drawTexture, Solid, toyMaterial } from "./solid";
+import { Solid, toyMaterial } from "./solid";
 
 // 거실: 화면 아래 끝까지 이어지는 나무 바닥과 러그, 걸레받이를 두른 낮은 옆벽과 문턱, 판마다 바뀌는 낮은 가구·장난감과 충전대, 그리고 방 바깥의 소파 자리(단 위의 소파·창·스탠드).
 // 소파와 장난감·찻주전자·마카롱은 받은 모델이고, 벽·바닥·책장·탁자는 도형으로 짠다. 가구는 낮다 — 비스듬히 내려다보는 화면에서 뒤 칸의 먼지를 가리지 않게

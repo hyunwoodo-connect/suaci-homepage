@@ -1,4 +1,4 @@
-import { clamp } from "./maths";
+import { clamp } from "@/lib/game-kit/maths";
 
 // 감는 손짓을 읽는다: 손가락이 가는 쪽이 돈 만큼 감긴다. 가운데가 따로 없어서 화면 어디서 돌려도, 작게 돌려도, 어느 쪽으로 돌려도 된다
 

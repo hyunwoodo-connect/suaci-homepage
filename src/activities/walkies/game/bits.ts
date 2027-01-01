@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { wrap } from "@/lib/game-kit/maths";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { portion, wave } from "./motion";
@@ -224,8 +225,4 @@ function blankBit(): Bit {
     weight: 1,
     color: new THREE.Color(),
   };
-}
-
-function wrap(value: number, span: number): number {
-  return ((value % span) + span) % span;
 }

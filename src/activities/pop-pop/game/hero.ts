@@ -7,8 +7,9 @@ import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
+import { swing, unit } from "@/lib/game-kit/maths";
 
-import { drain, swing, unit } from "./maths";
+import { drain } from "./maths";
 
 // 뽁뽁이 뒤에 무릎 꿇고 앉은 사람: 내 아바타가 판을 붙잡고 이쪽을 본다. 터질 때마다 들썩이고,
 // 줄줄이 터지면 두 주먹을 번갈아 흔들고, 큰 방울을 꾹 누르면 움츠리고, 고양이가 화내면 뒤로 넘어갈 뻔한다

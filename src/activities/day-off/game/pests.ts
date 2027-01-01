@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+import { smooth, swing } from "@/lib/game-kit/maths";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { Pest, PestKind } from "./course";
 import { MID } from "./course";
-import { hash, smooth, wave } from "./motion";
+import { hash } from "./motion";
 import * as C from "./palette";
 import { CHAT_LINES, chatFace, docsFace, inviteFace } from "./print";
 
@@ -99,10 +100,10 @@ export class Pests {
         grown = smooth(fromEdge),
         phase = hash(pest.id) * 6.28,
         near = ahead > -1 ? smooth(fromBuzz) : 0,
-        shake = wave(time, 58) * 0.07 * near,
+        shake = swing(time, 58) * 0.07 * near,
         buzz = REDUCED_MOTION ? 0 : shake,
-        bob = wave(time, 1.9, phase) * 0.08,
-        sway = wave(time, 1.4, phase) * 0.08,
+        bob = swing(time, 1.9, phase) * 0.08,
+        sway = swing(time, 1.4, phase) * 0.08,
         at = pest.x + shift + buzz,
         height = pest.y + bob,
         lean = sway + buzz * 1.4;
@@ -111,7 +112,7 @@ export class Pests {
       view.group.rotation.set(0, FACING, lean);
       view.group.scale.setScalar(grown);
       // 알림 딱지는 가까울수록 크게 뛴다 — 흔들림을 끈 기기에서도 보이는 예고
-      const beat = 0.5 + wave(time, 11) * 0.5,
+      const beat = 0.5 + swing(time, 11) * 0.5,
         pulse = 1 + beat * 0.7 * near;
       view.badge.scale.setScalar(pulse);
     }

@@ -1,7 +1,9 @@
 import * as THREE from "three";
 
+import { smooth, swing } from "@/lib/game-kit/maths";
+
 import type { Stamp } from "./course";
-import { hash, smooth, wave } from "./motion";
+import { hash } from "./motion";
 import * as C from "./palette";
 import { stampFace } from "./print";
 
@@ -47,14 +49,14 @@ export class Stamps {
       const fromEdge = (SIGHT - ahead) / 4,
         grown = smooth(fromEdge),
         phase = hash(stamp.id) * 6.28,
-        bob = wave(time, 2.4, phase) * 0.07,
+        bob = swing(time, 2.4, phase) * 0.07,
         at = stamp.x + shift,
         height = stamp.y + bob;
       spot.position.set(at, height, 0);
       if (stamp.isGold && gold < GOLD_ROOM) {
         // 금빛은 좌우로 까딱인다 — 한 바퀴 돌리면 옆면만 보이는 순간에 선 하나가 된다
-        const pulse = 1 + wave(time, 6) * 0.08,
-          spin = FACING + wave(time, 3.2) * 0.6,
+        const pulse = 1 + swing(time, 6) * 0.08,
+          spin = FACING + swing(time, 3.2) * 0.6,
           size = grown * pulse;
         spot.rotation.set(0, spin, 0);
         spot.scale.setScalar(size);
@@ -62,8 +64,8 @@ export class Stamps {
         this.gold.setMatrixAt(gold, spot.matrix);
         gold += 1;
       } else if (!stamp.isGold && plain < ROOM) {
-        const turn = FACING + wave(time, 1.7, phase) * 0.3,
-          tip = wave(time, 1.1, phase) * 0.12;
+        const turn = FACING + swing(time, 1.7, phase) * 0.3,
+          tip = swing(time, 1.1, phase) * 0.12;
         spot.rotation.set(0, turn, tip);
         spot.scale.setScalar(grown);
         spot.updateMatrix();

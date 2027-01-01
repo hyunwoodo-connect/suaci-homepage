@@ -1,3 +1,5 @@
+import type { Rng } from "@/lib/game-kit/random";
+
 import { kindOf } from "./kinds";
 import { FIRST_SPOT, SPOTS } from "./spots";
 
@@ -76,9 +78,6 @@ export interface Coming {
   spot: number;
   kind: ThingKind;
 }
-
-/** 0 이상 1 미만의 무작위 수 */
-export type Rand = () => number;
 
 /** 솟는 데 걸리는 시간(초). 다 나오기 전에도 누를 수 있다 */
 export const RISE_SECONDS = 0.3;
@@ -166,7 +165,7 @@ export function startRound(goal: number | null): Round {
 }
 
 /** 한 걸음(dt 초): 상태를 고치고 그사이 일어난 일을 돌려준다 */
-export function stepRound(round: Round, dt: number, rand: Rand): RoundEvent[] {
+export function stepRound(round: Round, dt: number, rand: Rng): RoundEvent[] {
   const events: RoundEvent[] = [];
   round.time += dt;
   round.clock += dt;
@@ -257,7 +256,7 @@ export function loudness(round: Round): number {
 
 interface Step {
   dt: number;
-  rand: Rand;
+  rand: Rng;
   events: RoundEvent[];
 }
 
@@ -322,7 +321,7 @@ function run(round: Round, thing: Thing, { dt, rand, events }: Step) {
   events.push({ type: "hop", thing });
 }
 
-function spawnAlarms(round: Round, dt: number, rand: Rand, events: RoundEvent[]) {
+function spawnAlarms(round: Round, dt: number, rand: Rng, events: RoundEvent[]) {
   const alarms = round.things.filter((thing) => thing.kind !== "cat"),
     left = round.goal === null ? Infinity : round.goal - round.count - alarms.length;
   if (left <= 0) return;
@@ -346,7 +345,7 @@ function spawnAlarms(round: Round, dt: number, rand: Rand, events: RoundEvent[])
 }
 
 // 솟을 자리와 종류를 미리 정한다 — 그 자리가 들썩이는 동안 손이 먼저 가 있을 수 있다
-function foretell(round: Round, wanted: number, rand: Rand) {
+function foretell(round: Round, wanted: number, rand: Rng) {
   const stage = stageOf(round);
   for (let i = 0; i < wanted; i += 1) {
     const order = stage + i,
@@ -387,7 +386,7 @@ function groupOf(stage: number): number {
   return stage >= 15 && stage % 3 === 0 ? 2 : 1;
 }
 
-function spawnCat(round: Round, dt: number, rand: Rand, events: RoundEvent[]) {
+function spawnCat(round: Round, dt: number, rand: Rng, events: RoundEvent[]) {
   if (stageOf(round) < 6) return;
   round.catIn -= dt;
   if (round.catIn > 0) return;
@@ -456,7 +455,7 @@ function remove(round: Round, thing: Thing) {
 type PlaceFilter = (kind: (typeof SPOTS)[number]["kind"]) => boolean;
 
 // 빈자리 하나: 곧 솟을 자리와 방금 비운 자리는 뺀다(다 그런 자리뿐이면 방금 비운 자리라도 쓴다)
-function freeSpot(round: Round, rand: Rand, canUse: PlaceFilter): number | null {
+function freeSpot(round: Round, rand: Rng, canUse: PlaceFilter): number | null {
   const taken = new Set(round.things.map((thing) => thing.spot));
   for (const { spot } of round.coming) taken.add(spot);
   for (const spot of round.shut) taken.add(spot);

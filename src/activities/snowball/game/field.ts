@@ -1,4 +1,6 @@
-import { clamp, distance } from "./math";
+import { clamp } from "@/lib/game-kit/maths";
+
+import { distance } from "./math";
 import type { Spot, Sunny, Town } from "./town";
 import { EDGE } from "./town";
 

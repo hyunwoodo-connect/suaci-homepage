@@ -1,6 +1,8 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import type { Lump } from "@/lib/game-kit/solid";
+import { drawTexture, toyMaterial } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { Shift } from "./deal";
@@ -8,8 +10,7 @@ import { spareSlots } from "./deal";
 import * as C from "./palette";
 import { fit } from "./props";
 import { MAKES, STOP_AT } from "./rules";
-import type { Lump } from "./solid";
-import { drawTexture, scrap, Solid, toyMaterial } from "./solid";
+import { scrap, Solid } from "./solid";
 import type { CarModels } from "./wagons";
 import { colorOf, Wagon } from "./wagons";
 

@@ -1,3 +1,5 @@
+import { pick } from "@/lib/game-kit/random";
+
 import { WALKIES_GOAL } from "../goal";
 import type { Section } from "./rules";
 import { LANES, sectionAt } from "./rules";
@@ -115,7 +117,7 @@ function layRow(course: Course, out: Thing[]) {
     if (isLesson) out[out.length - 1].isLesson = true;
   });
   const open = [0, 1, 2].filter((lane) => !isBlock(row[lane]));
-  const ballLane = LESSON_LANES[rowIndex] ?? pick(rand, open);
+  const ballLane = LESSON_LANES[rowIndex] ?? pick(open, rand);
   layBalls(course, out, ballLane, row[ballLane]);
   const progress = s / 500,
     late = Math.min(1, progress),
@@ -168,11 +170,6 @@ function layBalls(course: Course, out: Thing[], lane: number, over: ThingKind | 
 function put(course: Course, out: Thing[], kind: ThingKind, lane: number, s: number, y = 0) {
   out.push({ id: course.nextId, kind, lane, s, y });
   course.nextId += 1;
-}
-
-function pick<T>(rand: () => number, list: readonly T[]): T {
-  const spot = rand() * list.length;
-  return list[Math.floor(spot)];
 }
 
 // 멀리 갈수록 빈 칸이 줄고, 세 칸을 다 막은 벤치·현수막이 는다

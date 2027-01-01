@@ -1,3 +1,4 @@
+import { smooth } from "@/lib/game-kit/maths";
 import type { Sounds } from "@/lib/game-kit/sound";
 import { say } from "@/lib/game-words";
 
@@ -8,7 +9,6 @@ import type { Hud } from "./hud";
 import type { Island } from "./island";
 import type { Approach, Descent } from "./landing";
 import { GLIDE_SECONDS, LAND_Y, SKID_SECONDS, descentAt, planApproach } from "./landing";
-import { smooth } from "./motion";
 import type { Pests } from "./pests";
 import type { Stage } from "./stage";
 

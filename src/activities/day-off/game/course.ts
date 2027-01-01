@@ -1,3 +1,4 @@
+import { clamp } from "@/lib/game-kit/maths";
 import { seeded } from "@/lib/game-kit/random";
 
 import { CEIL, FLOOR, STEP, clamp01, lerp } from "./rules";
@@ -139,11 +140,6 @@ export function clearanceOf(course: Course, x: number, y: number): number {
 }
 
 /* ─── 내부 ─────────────────────────── */
-
-function clamp(value: number, low: number, high: number): number {
-  if (value < low) return low;
-  return value > high ? high : value;
-}
 
 function lastKnot(course: Course): Knot {
   return course.knots[course.knots.length - 1];

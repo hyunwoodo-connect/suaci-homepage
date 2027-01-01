@@ -1,3 +1,5 @@
+import { shuffled } from "@/lib/game-kit/random";
+
 import type { Ground, Kind, Stop } from "./rules";
 import { CAR_GAP, DAYS, FIRST_REAR, FIRST_TWIST, MAKES, OVER, TWISTS } from "./rules";
 
@@ -27,7 +29,7 @@ const SLOPE_NEAR = 0.8;
 
 /** 닷새 치 판 */
 export function dealWeek(random: () => number): Shift[] {
-  const twists = [FIRST_TWIST, ...shuffle(TWISTS, random)];
+  const twists = [FIRST_TWIST, ...shuffled(TWISTS, random)];
   return DAYS.map((day, dayAt) => {
     const { pool, must, count, ground, stops, runaways, says } = twists[dayAt],
       kinds = pick(pool, must, count, random),
@@ -92,7 +94,7 @@ function pick(
       at = Math.floor(roll);
     kinds.push(pool[at]);
   }
-  return shuffle(kinds, random);
+  return shuffled(kinds, random);
 }
 
 // 차마다 빈 칸까지의 거리: 범위 안에서 뽑되, 합이 늘 범위의 한가운데 값들의 합이 되게 고른다
@@ -103,14 +105,4 @@ function spread(kinds: readonly Kind[], random: () => number): number[] {
     wanted = makes.reduce((sum, make) => sum + (make.near + make.far) / 2, 0),
     scale = wanted / total;
   return drawn.map((gap) => gap * scale);
-}
-
-function shuffle<T>(items: readonly T[], random: () => number): T[] {
-  const mixed = [...items];
-  for (let at = mixed.length - 1; at > 0; at -= 1) {
-    const roll = random() * (at + 1),
-      other = Math.floor(roll);
-    [mixed[at], mixed[other]] = [mixed[other], mixed[at]];
-  }
-  return mixed;
 }

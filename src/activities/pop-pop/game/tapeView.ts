@@ -1,7 +1,9 @@
 import * as THREE from "three";
 
+import { swing, unit } from "@/lib/game-kit/maths";
+
 import { CELL, DOME_HEIGHT, FILM_Y, xOf, zOf } from "./layout";
-import { drain, swing, unit } from "./maths";
+import { drain } from "./maths";
 import { LABEL, TAPE } from "./palette";
 import type { Tape } from "./sheets";
 

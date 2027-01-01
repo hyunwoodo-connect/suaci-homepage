@@ -1,6 +1,8 @@
 import * as THREE from "three";
 
-import { ease, wave } from "./motion";
+import { ease } from "@/lib/avatar/motion";
+import { swing } from "@/lib/game-kit/maths";
+
 import * as C from "./palette";
 import { leaveForm } from "./print";
 
@@ -85,11 +87,11 @@ export class Glider {
     this.rattle *= 1 - ease(4.5, dt);
     this.squash *= 1 - ease(10, dt);
     // 바람을 타면 날개가 살랑이고, 부딪히면 크게 뒤뚱거린다
-    const sway = isLanded ? 0 : wave(this.time, 2.3) * 0.05 + wave(this.time, 7.1) * 0.02 * rush,
-      wobble = wave(this.time, 31) * 0.5 * this.rattle;
+    const sway = isLanded ? 0 : swing(this.time, 2.3) * 0.05 + swing(this.time, 7.1) * 0.02 * rush,
+      wobble = swing(this.time, 31) * 0.5 * this.rattle;
     this.roll += (sway + wobble - this.roll) * ease(14, dt);
-    const bob = isLanded ? 0 : wave(this.time, 3.1) * 0.035,
-      jolt = wave(this.time, 43) * 0.12 * this.rattle;
+    const bob = isLanded ? 0 : swing(this.time, 3.1) * 0.035,
+      jolt = swing(this.time, 43) * 0.12 * this.rattle;
     const height = y + bob + jolt;
     this.root.position.set(x, height, 0);
     const nose = this.pitch + this.flick * 0.16 + wobble * 0.3;

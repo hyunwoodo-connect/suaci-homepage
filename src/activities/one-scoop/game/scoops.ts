@@ -1,9 +1,11 @@
 import * as THREE from "three";
 
+import { pick } from "@/lib/game-kit/random";
+
 import { Clay, setFloats } from "./clay";
 import type { Flavor } from "./flavors";
 import { CHERRY, FLAVORS } from "./flavors";
-import { noise3, pick, randomFrom } from "./noise";
+import { noise3, randomFrom } from "./noise";
 import { SCOOP_RADIUS } from "./tower";
 
 // 스쿱의 모양: 둥근 머리에 옆으로 찢긴 결, 아래에는 스쿠퍼에 밀려 나온 치마 주름. 토핑과 시럽까지 한 모양으로 뭉쳐

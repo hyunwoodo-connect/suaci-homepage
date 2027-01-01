@@ -1,3 +1,6 @@
+import type { Rng } from "@/lib/game-kit/random";
+import { shuffled } from "@/lib/game-kit/random";
+
 import type { Kind } from "./items";
 
 // 한 판에 나오는 차례. 무엇이 몇 개 나오는지는 판마다 같고(기록을 운이 가르지 않게) 묶음 안의 순서만 섞인다.
@@ -18,29 +21,26 @@ export interface Slot {
   isGuided: boolean;
 }
 
-/** 0 이상 1 미만의 수를 차례로 내는 것 */
-export type Rand = () => number;
-
 /** 한 판의 차례(GOAL 개) */
-export function buildQueue(rand: Rand): Slot[] {
+export function buildQueue(rand: Rng): Slot[] {
   const kinds: Kind[] = [
     // 통 둘: 페트와 캔
     "pet",
     "can",
     "pet",
-    ...shuffled(["pet", "pet", "pet", "can", "can", "can"], rand),
+    ...shuffled<Kind>(["pet", "pet", "pet", "can", "can", "can"], rand),
     // 위에 종이 통이 생긴다, 그리고 라벨
     "box",
-    ...shuffled(["pet", "can", "box", "can"], rand),
+    ...shuffled<Kind>(["pet", "can", "box", "can"], rand),
     "petLabel",
-    ...shuffled(["box", "pet", "can", "petLabel"], rand),
+    ...shuffled<Kind>(["box", "pet", "can", "petLabel"], rand),
     // 아래에 일반쓰레기, 그리고 고양이
     "pizza",
-    ...shuffled(["can", "box", "petLabel", "pizza"], rand),
+    ...shuffled<Kind>(["can", "box", "petLabel", "pizza"], rand),
     "catBox",
-    ...shuffled(["cup", "box", "petLabel", "can"], rand),
+    ...shuffled<Kind>(["cup", "box", "petLabel", "can"], rand),
     // 다 섞여 나온다
-    ...shuffled(["petLabel", "can", "box", "pizza", "cup", "catBox"] as Kind[], rand),
+    ...shuffled<Kind>(["petLabel", "can", "box", "pizza", "cup", "catBox"], rand),
     "bigBox",
   ];
   const seen = new Set<Kind>();
@@ -58,7 +58,7 @@ export function binsAt(index: number): number {
 }
 
 /** 끝없이 놀 때의 물건: 마지막 큰 상자만 빼고 고루 */
-export function anyKind(rand: Rand): Kind {
+export function anyKind(rand: Rng): Kind {
   const pool: readonly Kind[] = [
     ...(["pet", "pet", "petLabel", "can", "can", "can"] as const),
     ...(["box", "box", "pizza", "cup", "catBox"] as const),
@@ -66,16 +66,4 @@ export function anyKind(rand: Rand): Kind {
   const any = rand() * pool.length,
     at = Math.floor(any);
   return pool[at];
-}
-
-/* ─── 내부 ─────────────────────────── */
-
-function shuffled(kinds: readonly Kind[], rand: Rand): Kind[] {
-  const out = [...kinds];
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const any = rand() * (i + 1),
-      j = Math.floor(any);
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
 }

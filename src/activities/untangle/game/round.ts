@@ -1,9 +1,12 @@
+import { clamp } from "@/lib/game-kit/maths";
+import type { Rng } from "@/lib/game-kit/random";
+
 import type { Point } from "./geometry";
 import { markCrossed } from "./geometry";
 import { nudge, showHint } from "./hints";
 import type { Knot } from "./knots";
 import { KNOTS } from "./knots";
-import { clamp, gapOf } from "./maths";
+import { gapOf } from "./maths";
 import {
   BEAD_SPEED,
   CAT_SWATS,
@@ -30,7 +33,6 @@ import {
   WIND_SLACK,
   WIND_TURNS,
 } from "./rules";
-import type { Rand } from "./shuffle";
 import { layOut, seeded, settle, swat, tangle } from "./shuffle";
 
 // 한 판의 판정. 그리기를 모른다: 손이 한 일(집기·끌기·놓기·돌리기)과 흐른 시간을 받아 구슬의 자리와 일어난 일(events)을 낸다.
@@ -83,7 +85,7 @@ export type RoundEvent =
 
 /** 한 판 */
 export interface Round {
-  rand: Rand;
+  rand: Rng;
   /** 목표 없이 끝없이 푸는 판(감기 없이 줄이 이어진다) */
   isEndless: boolean;
   /** 몇 번째 줄(0부터) */

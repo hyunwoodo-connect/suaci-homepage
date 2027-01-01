@@ -1,8 +1,9 @@
+import { clamp } from "@/lib/game-kit/maths";
 import type { Rng } from "@/lib/game-kit/random";
 
 import { Dog } from "./dog";
 import { Field } from "./field";
-import { clamp, distance } from "./math";
+import { distance } from "./math";
 import { Plow } from "./plow";
 import type { Block, Site, Spot, Thing, Town, Wish } from "./town";
 import { blockGap, EDGE, layTown } from "./town";

@@ -1,12 +1,13 @@
 import * as THREE from "three";
 
+import type { Lump } from "@/lib/game-kit/solid";
+
 import type { Ball } from "./ball";
 import { ballSpot } from "./ball";
 import { cellX, cellZ, sway, worldX, worldZ } from "./fit";
 import * as C from "./palette";
 import type { Dir } from "./room";
 import { stride } from "./room";
-import type { Lump } from "./solid";
 import { Solid, toyMaterial, wordTexture } from "./solid";
 
 // 바닥에 놓이는 작은 것들: 눈 달린 먼지 뭉치(먹히면 청소기로 빨려 든다), 곧 떨어질 자리의 그림자, 양말, 공,

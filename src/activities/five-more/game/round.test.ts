@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { Rand, Round, RoundEvent } from "./round";
+import type { Rng } from "@/lib/game-kit/random";
+
+import type { Round, RoundEvent } from "./round";
 import {
   FLOP_SECONDS,
   beginRound,
@@ -15,7 +17,7 @@ import { SPOTS } from "./spots";
 const DT = 1 / 60;
 
 // 늘 같은 차례로 나오는 무작위
-function dice(seed: number): Rand {
+function dice(seed: number): Rng {
   let state = seed;
   return () => {
     state = (state * 16807) % 2147483647;

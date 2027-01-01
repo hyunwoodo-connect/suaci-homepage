@@ -1,7 +1,8 @@
+import { clamp } from "@/lib/game-kit/maths";
 import type { Rng } from "@/lib/game-kit/random";
 
 import { SNOWMEN } from "../goal";
-import { clamp, distance } from "./math";
+import { distance } from "./math";
 
 // 동네의 배치: 판마다 눈사람 자리·찻길·나무와 차·주울 것·녹는 자리를 새로 놓는다.
 // 물건 사이는 늘 가장 큰 눈덩이가 지날 만큼 벌어져 있다

@@ -1,8 +1,9 @@
 import * as THREE from "three";
 
+import { ease } from "@/lib/avatar/motion";
 import { Solid } from "@/lib/game-kit/solid";
 
-import { ease, LIVELY } from "./math";
+import { LIVELY } from "./math";
 import type { Round } from "./round";
 import { thingShape } from "./snowball";
 import type { Block, BlockKind, Thing, Town } from "./town";

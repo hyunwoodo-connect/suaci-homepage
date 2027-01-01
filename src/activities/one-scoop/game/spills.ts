@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
-import { wave } from "./noise";
+import { swing } from "@/lib/game-kit/maths";
+
 import type { ScoopBody } from "./towerView";
 
 // 흘린 스쿱: 옆으로 미끄러져 빙글 돌며 떨어지고, 바닥에 납작하게 퍼지거나 아바타의 머리에 얹힌다
@@ -112,7 +113,7 @@ export class Spills {
     const { mesh } = spill.body;
     const calm = spill.time * -7;
     const settle = Math.exp(calm),
-      jiggle = wave(spill.time, 26) * settle * 0.22;
+      jiggle = swing(spill.time, 26) * settle * 0.22;
     const flat = 0.62 - (1 - settle) * 0.08;
     const wide = 0.92 - jiggle * 0.5,
       tall = flat + jiggle;

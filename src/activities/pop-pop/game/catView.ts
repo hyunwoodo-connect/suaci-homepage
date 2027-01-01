@@ -1,10 +1,10 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { swing } from "@/lib/game-kit/maths";
 
 import type { Cat } from "./cat";
 import { layOn } from "./layout";
-import { swing } from "./maths";
 import { FUR, NOSE, PATCH_DARK, PATCH_ORANGE } from "./palette";
 import { paint, piece, scrap, weld } from "./solid";
 

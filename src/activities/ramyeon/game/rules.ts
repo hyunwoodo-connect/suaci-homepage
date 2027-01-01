@@ -1,3 +1,5 @@
+import { shuffled } from "@/lib/game-kit/random";
+
 // 라면 물 올렸어의 판정: 누르면 센 불, 떼면 약한 불. 냄비의 열을 지금 단계의 알맞은 띠 안에 두어야 익는다.
 // 띠보다 세면 거품이 차올라 넘치고, 띠보다 약하면 식어서 그 단계를 처음부터 다시 한다. 세 그릇을 끓이면 끝
 
@@ -125,7 +127,7 @@ export type RoundEvent =
 
 /** 새 판. random: 재료의 차례를 섞는 주사위(0..1) */
 export function newRound(random: () => number = Math.random): Round {
-  const orders = [RECIPE, shuffled(random), shuffled(random)];
+  const orders = [RECIPE, shuffled(RECIPE, random), shuffled(RECIPE, random)];
   return {
     phase: "ready",
     orders,
@@ -263,19 +265,6 @@ export function stepRound(round: Round, dt: number, isDown: boolean): RoundEvent
 
 // 면 → 스프 → 달걀
 const RECIPE: readonly number[] = [1, 2, 3];
-
-// 재료의 차례를 섞는다
-function shuffled(random: () => number): number[] {
-  const order = [...RECIPE];
-  for (let last = order.length - 1; last > 0; last -= 1) {
-    const roll = random() * (last + 1),
-      pick = Math.floor(roll),
-      held = order[last];
-    order[last] = order[pick];
-    order[pick] = held;
-  }
-  return order;
-}
 
 // 불: 누르면 세지고 떼면 약해진다
 function burn(round: Round, dt: number, isDown: boolean) {

@@ -1,8 +1,11 @@
 import * as THREE from "three";
 
+import { swing } from "@/lib/game-kit/maths";
+import { pick } from "@/lib/game-kit/random";
+
 import { Clay, clayMaterial, clayMesh } from "./clay";
 import { CORAL, FLAVORS } from "./flavors";
-import { pick, randomFrom, wave } from "./noise";
+import { randomFrom } from "./noise";
 import { CEILING } from "./shop";
 
 // 지붕 위: 빨랫줄·물탱크·콘 간판·안테나, 그리고 뒤로 멀어지는 파스텔 동네
@@ -37,9 +40,9 @@ export class Roof {
     this.time += dt;
     this.laundry.forEach((mesh, i) => {
       const shift = i * 1.3;
-      const flap = wave(this.time, 2.6, shift);
+      const flap = swing(this.time, 2.6, shift);
       mesh.rotation.z = flap * 0.06 + wind * 0.25;
-      mesh.rotation.x = wave(this.time, 1.9, i) * 0.1;
+      mesh.rotation.x = swing(this.time, 1.9, i) * 0.1;
     });
   }
 

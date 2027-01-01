@@ -1,14 +1,15 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import type { Lump } from "@/lib/game-kit/solid";
+import { toyMaterial } from "@/lib/game-kit/solid";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { BUS, CAR_COLORS, EYE, GLASS, MY_CAR, MY_STRIPE, PUPIL, WHEEL } from "./palette";
 import { fit, tint } from "./props";
 import type { Kind } from "./rules";
 import { MAKES } from "./rules";
-import type { Lump } from "./solid";
-import { scrap, Solid, toyMaterial } from "./solid";
+import { scrap, Solid } from "./solid";
 
 // 차 한 대: 지붕 위로 개구리처럼 눈이 솟은 통통한 장난감 차(받은 모델 하나를 색만 바꿔 쓴다).
 // 앞이 -z(출구 쪽)다. 밀리면 눌렸다 펴지고, 쿵 하면 폴짝 뛰며 번쩍이고, 주차하면 머리를 돌려 옆 칸으로 굴러 들어간다

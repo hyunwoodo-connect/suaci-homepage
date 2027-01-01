@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
-import { unit } from "./maths";
+import { unit } from "@/lib/game-kit/maths";
+
 import { CONFETTI } from "./palette";
 import { scrap } from "./solid";
 

@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
-import { swing } from "./maths";
+import { swing } from "@/lib/game-kit/maths";
+
 import { GLOW, LAMP, MAT, SKY, STITCH, WALL, WOOD } from "./palette";
 import { HALF_H, HALF_W } from "./rules";
 

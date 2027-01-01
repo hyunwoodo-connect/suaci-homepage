@@ -1,10 +1,11 @@
 import * as THREE from "three";
 
+import { ease } from "@/lib/avatar/motion";
+import { swing } from "@/lib/game-kit/maths";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { createRenderer, roomReflection } from "@/lib/game-kit/view";
 
 import { MID } from "./course";
-import { ease, wave } from "./motion";
 
 // 그리는 틀: 렌더러·장면·카메라·빛. 카메라는 비행기의 뒤 옆에서 비스듬히 앞을 본다 —
 // 비행기는 가까이 크게, 날아갈 길은 멀리까지 보인다. 높이는 비행기를 따라가서 같은 높이의 것은 화면에서도 같은 높이에 온다
@@ -128,8 +129,8 @@ export class Stage {
     const widen = REDUCED_MOTION ? 0 : rush * 4 + this.kick * 3;
     camera.fov = now.fov + widen;
     camera.updateProjectionMatrix();
-    const jitterX = wave(this.time, 71) * 0.16 * this.shake,
-      jitterY = wave(this.time, 89, 1.5) * 0.16 * this.shake;
+    const jitterX = swing(this.time, 71) * 0.16 * this.shake,
+      jitterY = swing(this.time, 89, 1.5) * 0.16 * this.shake;
     const eyeX = x - now.back + jitterX,
       eyeY = this.height + now.up + jitterY;
     camera.position.set(eyeX, eyeY, now.depth);

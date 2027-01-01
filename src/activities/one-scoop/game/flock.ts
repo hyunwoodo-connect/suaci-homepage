@@ -2,8 +2,8 @@ import * as THREE from "three";
 
 import { dropUnusedMaps } from "@/lib/asset-kit/material";
 import { ease } from "@/lib/avatar/motion";
+import { swing } from "@/lib/game-kit/maths";
 
-import { wave } from "./noise";
 import { ROOF } from "./roof";
 
 // 비둘기: 빨랫줄에 둘이 앉아 구경하고, 한 마리는 탑 꼭대기에 날아와 앉아 한쪽으로 기울인다. 다음 스쿱이 떨어지면 푸드덕 달아난다
@@ -97,7 +97,7 @@ export class Flock {
     this.perched.forEach((bird, i) => {
       // 두리번: 가끔 홱 고개를 돌린다
       const shift = i * 2.1;
-      const look = wave(this.time, 0.9, shift);
+      const look = swing(this.time, 0.9, shift);
       const wanted = PERCHES[i][2] + (look > 0.4 ? 0.5 : look < -0.5 ? -0.4 : 0);
       bird.rotation.y += (wanted - bird.rotation.y) * ease(14, dt);
     });
@@ -109,13 +109,13 @@ export class Flock {
     else if (this.flight === "leaving") this.leave();
     else {
       this.visitor.position.copy(this.spot);
-      const peck = wave(this.time, 7);
+      const peck = swing(this.time, 7);
       const bow = peck > 0.7 ? 0.35 : 0,
         facing = -this.side * 0.5;
       this.visitor.rotation.set(bow, facing, 0);
     }
     const isFlying = this.flight !== "sitting";
-    const flap = wave(this.time, 34) * 0.9;
+    const flap = swing(this.time, 34) * 0.9;
     this.wings.forEach((wing, i) => {
       const side = i === 0 ? -1 : 1;
       wing.visible = isFlying;
@@ -149,7 +149,7 @@ export class Flock {
       left = (1 - t) * (1 - t);
     this.visitor.position.set(
       this.spot.x + this.side * 2.8 * left,
-      this.spot.y + 1.3 * left + wave(t, Math.PI) * 0.15,
+      this.spot.y + 1.3 * left + swing(t, Math.PI) * 0.15,
       0.05,
     );
     const rear = -0.35 * left,

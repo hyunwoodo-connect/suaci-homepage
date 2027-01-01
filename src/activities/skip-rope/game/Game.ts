@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
+import { ease } from "@/lib/avatar/motion";
 import type { Actor } from "@/lib/game-kit/actor";
 import { style } from "@/lib/game-kit/dom";
 import { FLOPPED } from "@/lib/game-kit/flop";
@@ -420,7 +421,7 @@ export class Game extends Play<SoundKey> {
     const { rested, aspect, camera } = this,
       isResting = rested > CHEER * 0.6,
       wanted = isResting ? 1 : 0;
-    this.look += (wanted - this.look) * ease(dt, 2.6);
+    this.look += (wanted - this.look) * ease(2.6, dt);
     lookOn(camera, { aspect, look: this.look, room: this.yard.room });
   }
 
@@ -513,11 +514,6 @@ export class Game extends Play<SoundKey> {
 }
 
 /* ─── 내부 ─────────────────────────── */
-
-function ease(dt: number, speed: number): number {
-  const fade = -speed * dt;
-  return 1 - Math.exp(fade);
-}
 
 /** 시험 도구가 들여다보는 창구. 운영에는 없다 */
 function openProbe(look: () => object) {

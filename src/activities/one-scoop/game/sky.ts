@@ -1,10 +1,11 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { swing } from "@/lib/game-kit/maths";
 
 import { CORAL, FLAVORS } from "./flavors";
 import { Clay, clayMaterial, clayMesh, setFloats } from "./clay";
-import { randomFrom, wave } from "./noise";
+import { randomFrom } from "./noise";
 import { plainScoop } from "./scoops";
 
 // 가게 위의 하늘: 높이에 따라 낮 → 노을빛 → 블루베리색 우주. 구름·비행기·열기구·도넛 행성·별, 그리고 사실은 스쿱인 달
@@ -110,24 +111,24 @@ export class Sky {
     this.backdrop.position.set(camera.position.x, camera.position.y, -BACK);
     this.clouds.forEach((cloud, i) => {
       const shift = i * 1.7;
-      const drift = wave(t, 0.13, shift) * 0.5;
+      const drift = swing(t, 0.13, shift) * 0.5;
       cloud.position.x = Number(cloud.userData.x) + drift;
     });
     // 비행기는 탑 뒤를 지나갔다가 한참 뒤에 다시 온다
     const across = ((t * 0.9 + 2) % 15) - 6;
-    const planeY = 9.75 + wave(t, 1.3) * 0.12,
-      bank = wave(t, 0.9) * 0.12,
-      pitch = 0.1 + wave(t, 1.3) * 0.05;
+    const planeY = 9.75 + swing(t, 1.3) * 0.12,
+      bank = swing(t, 0.9) * 0.12,
+      pitch = 0.1 + swing(t, 1.3) * 0.05;
     this.plane.position.set(across, planeY, -2.6);
     this.plane.rotation.set(bank, 0, pitch);
     this.propeller.rotation.x = t * 18;
-    const balloonY = 10.95 + wave(t, 0.6) * 0.16;
+    const balloonY = 10.95 + swing(t, 0.6) * 0.16;
     this.balloon.position.set(-1.35, balloonY, -3.2);
     this.balloon.rotation.y = t * 0.12;
-    this.balloon.rotation.z = wave(t, 0.8) * 0.04;
+    this.balloon.rotation.z = swing(t, 0.8) * 0.04;
     this.donut.rotation.z = 0.3 + t * 0.08;
     this.nod += (Number(isWon) - this.nod) * ease(2.5, dt);
-    this.moon.rotation.z = -0.2 + this.nod * 0.32 + wave(t, 2.4) * 0.05 * this.nod;
+    this.moon.rotation.z = -0.2 + this.nod * 0.32 + swing(t, 2.4) * 0.05 * this.nod;
     this.stars.material.uniforms.uTime.value = t;
   }
 

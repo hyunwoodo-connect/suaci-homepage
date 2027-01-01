@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { ease } from "@/lib/avatar/motion";
 import type { ArmSide } from "@/lib/avatar/rig-arm";
 import { pointArm } from "@/lib/avatar/rig-arm";
 import type { Rig } from "@/lib/avatar/rig-body";
@@ -8,10 +9,11 @@ import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
 import { flop, FLOPPED } from "@/lib/game-kit/flop";
+import { clamp } from "@/lib/game-kit/maths";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { Limb } from "./angel";
-import { clamp, ease, LIVELY } from "./math";
+import { LIVELY } from "./math";
 
 // 눈덩이 꼭대기의 사람: 구르는 윗면을 따라 발이 밀려가면 얼른 되디디며 동동거리고, 어깨 아래로 벌린 팔로 비틀비틀 버틴다
 

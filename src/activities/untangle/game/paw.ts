@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { swing } from "@/lib/game-kit/maths";
 
-import { swing } from "./maths";
 import { CAT_X, HALF_H } from "./rules";
 
 // 고양이의 앞발. 판의 오른쪽 위(탁자 뒤)에서 슬금슬금 내려와 씰룩이다가 줄을 휙 치고 사라진다 — 몸은 화면 밖에 있다.

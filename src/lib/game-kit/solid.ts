@@ -12,12 +12,30 @@ export interface Place {
   size?: readonly [number, number, number];
 }
 
-/** 색 있는 조각을 모으는 그릇 */
+/** 조각을 얼마나 곱게 깎나 — 크게 보이는 게임은 곱게, 많이 놓는 게임은 성기게 */
+export interface Cut {
+  /** 둥근 모서리의 칸 수와, 따로 적지 않은 상자의 모서리 반지름(m) */
+  corner: number;
+  radius: number;
+  /** 원기둥의 옆면 수 */
+  sides: number;
+  /** 공의 가로·세로 칸 수 */
+  ball: readonly [number, number];
+}
+
+const PLAIN: Cut = { corner: 1, radius: 0.03, sides: 20, ball: [16, 10] };
+
+/** 한 덩이로 구운 장난감 메시 */
+export type Lump = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+
+/** 색 있는 조각을 모으는 그릇. 깎는 결이 다른 게임은 물려받아 제 Cut 을 준다 */
 export class Solid {
   private readonly parts: THREE.BufferGeometry[] = [];
 
+  constructor(private readonly cut: Cut = PLAIN) {}
+
   /** 조각 하나를 그 색으로 그 자리에 붙인다(geometry 는 가져간다) */
-  add(geometry: THREE.BufferGeometry, color: string, place: Place = {}): this {
+  add(geometry: THREE.BufferGeometry, color: THREE.ColorRepresentation, place: Place = {}): this {
     const flat = geometry.index ? geometry.toNonIndexed() : geometry;
     if (flat !== geometry) geometry.dispose();
     for (const name of Object.keys(flat.attributes))
@@ -40,47 +58,67 @@ export class Solid {
   }
 
   /** 모서리가 둥근 상자 */
-  box(size: readonly [number, number, number], color: string, place: Place = {}, radius = 0.03) {
+  box(
+    size: readonly [number, number, number],
+    color: THREE.ColorRepresentation,
+    place: Place = {},
+    radius = this.cut.radius,
+  ) {
     const [width, height, depth] = size;
-    const geometry = new RoundedBoxGeometry(width, height, depth, 1, radius);
+    const geometry = new RoundedBoxGeometry(width, height, depth, this.cut.corner, radius);
     return this.add(geometry, color, place);
   }
 
   /** 원기둥(위·아래 반지름이 다르면 원뿔대) */
-  tube(top: number, bottom: number, height: number, color: string, place: Place = {}) {
-    const geometry = new THREE.CylinderGeometry(top, bottom, height, 20);
+  tube(
+    top: number,
+    bottom: number,
+    height: number,
+    color: THREE.ColorRepresentation,
+    place: Place = {},
+  ) {
+    const geometry = new THREE.CylinderGeometry(top, bottom, height, this.cut.sides);
     return this.add(geometry, color, place);
   }
 
   /** 공 */
-  ball(radius: number, color: string, place: Place = {}) {
-    const geometry = new THREE.SphereGeometry(radius, 16, 10);
+  ball(radius: number, color: THREE.ColorRepresentation, place: Place = {}) {
+    const geometry = new THREE.SphereGeometry(radius, ...this.cut.ball);
     return this.add(geometry, color, place);
   }
 
   /** 고리 */
-  ring(radius: number, thick: number, color: string, place: Place = {}) {
+  ring(radius: number, thick: number, color: THREE.ColorRepresentation, place: Place = {}) {
     const geometry = new THREE.TorusGeometry(radius, thick, 8, 32);
     return this.add(geometry, color, place);
   }
 
-  /** 한 덩이로 붙여 그림자를 드리우는 메시로 만든다 */
-  mesh(material: THREE.Material): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
+  /** 한 덩이로 붙인다(조각은 치운다) */
+  build(): THREE.BufferGeometry {
     const merged = mergeGeometries(this.parts);
     for (const part of this.parts) part.dispose();
     this.parts.length = 0;
-    const mesh = new THREE.Mesh(merged, material);
-    mesh.castShadow = true;
+    return merged;
+  }
+
+  /** 한 덩이로 붙여 메시로 만든다. isShadowed 가 아니면 그림자를 드리우지 않는다 */
+  mesh<M extends THREE.Material>(
+    material: M,
+    isShadowed = true,
+  ): THREE.Mesh<THREE.BufferGeometry, M> {
+    const merged = this.build(),
+      mesh = new THREE.Mesh(merged, material);
+    mesh.castShadow = isShadowed;
     mesh.receiveShadow = true;
     return mesh;
   }
 }
 
-/** 장난감 같은 광택의 재질: 색은 조각마다 구워져 있다 */
-export function toyMaterial(roughness = 0.42): THREE.MeshStandardMaterial {
+/** 장난감 같은 광택의 재질: 색은 조각마다 구워져 있다. gloss: 방의 반사를 받는 정도 */
+export function toyMaterial(roughness = 0.42, gloss = 0.45): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
   // 방의 반사를 다 받으면 밝은 색이 하얗게 날아간다
-  material.envMapIntensity = 0.45;
+  material.envMapIntensity = gloss;
   return material;
 }
 

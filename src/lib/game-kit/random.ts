@@ -22,3 +22,10 @@ export function shuffled<T>(items: readonly T[], rng: Rng): T[] {
   }
   return out;
 }
+
+/** 목록에서 하나 */
+export function pick<T>(items: readonly T[], rng: Rng): T {
+  const roll = rng() * items.length,
+    at = Math.floor(roll);
+  return items[at];
+}

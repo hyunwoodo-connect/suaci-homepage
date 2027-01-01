@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
-import { seeded } from "@/lib/game-kit/random";
+import { seeded, shuffled } from "@/lib/game-kit/random";
 import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 
 import { BOX_HEIGHT } from "./field";
@@ -292,17 +292,4 @@ export class Goods {
     mesh.scale.set(size, tall, size);
     mesh.rotation.y = Math.sin(askew) * 0.4;
   }
-}
-
-/* ─── 내부 ─────────────────────────── */
-
-// 차례를 섞는다(같은 씨앗이면 같은 차례)
-function shuffled(order: readonly number[], random: () => number): number[] {
-  const mixed = [...order];
-  for (let i = mixed.length - 1; i > 0; i -= 1) {
-    const roll = random() * (i + 1),
-      j = Math.floor(roll);
-    [mixed[i], mixed[j]] = [mixed[j], mixed[i]];
-  }
-  return mixed;
 }

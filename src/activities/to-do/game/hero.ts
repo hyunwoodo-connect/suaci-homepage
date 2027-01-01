@@ -8,6 +8,7 @@ import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
+import { smooth } from "@/lib/game-kit/maths";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { BALL_Z } from "./balls";
@@ -237,10 +238,6 @@ export class Hero {
 }
 
 /* ─── 내부 ─────────────────────────── */
-
-function smooth(t: number): number {
-  return t * t * (3 - 2 * t);
-}
 
 const TURN = Math.PI * 2;
 

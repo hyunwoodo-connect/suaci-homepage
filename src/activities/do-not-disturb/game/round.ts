@@ -1,3 +1,5 @@
+import type { Rng } from "@/lib/game-kit/random";
+
 import type { Kind } from "./kinds";
 import { isNice } from "./kinds";
 import { EXIT_Y, GRAVITY, launchQueued, leadFor, planWave, rateAt, waveAt } from "./waves";
@@ -11,9 +13,6 @@ export { EXIT_Y, GRAVITY, PHONE_Y, capAt, rateAt, waveAt } from "./waves";
 // 묶음의 차례(크기·반가운 것)는 판마다 같다 — 기록이 운에 달리지 않게. 무엇이 어디로 나는지만 무작위다.
 // 한 묶음은 한꺼번에 부채꼴로 튀어나온다 — 한 획에 꿰면 덤. 반가운 것은 늘 맨 끝 칸에서 가장 높이 난다.
 // 30초 안에는 못 깬다: 나온 일 알림의 수는 capAt(시간)을 넘지 못하고, 한 획 덤은 그은 수의 0.4배를 넘지 못한다
-
-/** 0..1 무작위 */
-export type Rand = () => number;
 
 /** 반가운 것은 폰 높이로 내려오면 도착한 것이다(m) — 다음 묶음이 튀어나오는 길목에 남지 않는다 */
 const NICE_EXIT_Y = 1.05;
@@ -118,7 +117,7 @@ export interface Round {
   rush: number | null;
   queue: Queued[];
   nextId: number;
-  rand: Rand;
+  rand: Rng;
 }
 
 /** 판에서 일어난 일 */
@@ -137,7 +136,7 @@ export type RoundEvent =
   | { type: "clear" };
 
 /** 새 판. 첫 알림 하나가 폰 위에 떠서 첫 손길을 기다린다 */
-export function startRound(goal: number | null, rand: Rand, reach = 0.68): Round {
+export function startRound(goal: number | null, rand: Rng, reach = 0.68): Round {
   const ceiling = CEILING;
   // 가운데·끝 칸의 차례를 판마다 다른 데서 시작한다
   const roll = rand() * 3,

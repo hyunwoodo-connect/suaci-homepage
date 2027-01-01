@@ -1,5 +1,7 @@
+import { pick, shuffled } from "@/lib/game-kit/random";
+
 import { NICE_KINDS, WORK_KINDS, isNice } from "./kinds";
-import type { Item, Queued, Rand, Round, RoundEvent } from "./round";
+import type { Item, Queued, Round, RoundEvent } from "./round";
 
 // 묶음을 짜고 쏘아 올린다: 언제 몇 개가(빠르기·상한·차례), 어느 칸에서 얼마나 높이.
 // 한 묶음은 한꺼번에 부채꼴로 튀어나온다 — 이웃한 칸은 한 박자 늦게, 그만큼 느리게 나서 나는 내내 나란히 떨어져 있다.
@@ -140,8 +142,8 @@ export function planWave(round: Round, lead: number) {
     total = lanes + (keptLeft + keptRight + keptMid) * NICE_LANE,
     cell = 2 / total,
     start = -1 + keptLeft * NICE_LANE * cell;
-  const order = Array.from({ length: work }, (_, i) => i);
-  shuffle(order, rand);
+  const slots = Array.from({ length: work }, (_, i) => i),
+    order = shuffled(slots, rand);
   // 줄줄이는 셋까지만(칸이 넓을 때만) — 꼭대기에서 높이가 엇갈려도 옆으로 넉넉히 떨어져 있다
   const isStream = nice === 0 && work <= 3 && round.waves % 2 === 0,
     ahead = nice > 0 ? NICE_AHEAD : 0,
@@ -248,19 +250,4 @@ function launch(round: Round, { kind, land, lift, drop }: Queued): Item {
   };
   round.nextId += 1;
   return item;
-}
-
-function pick<T>(from: readonly T[], rand: Rand): T {
-  const roll = rand() * from.length,
-    at = Math.floor(roll),
-    last = from.length - 1;
-  return from[at < last ? at : last];
-}
-
-function shuffle(list: number[], rand: Rand) {
-  for (let i = list.length - 1; i > 0; i -= 1) {
-    const roll = rand() * (i + 1),
-      j = Math.floor(roll);
-    [list[i], list[j]] = [list[j], list[i]];
-  }
 }

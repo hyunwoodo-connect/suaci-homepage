@@ -1,10 +1,12 @@
 import * as THREE from "three";
 
+import { ease } from "@/lib/avatar/motion";
+import { clamp } from "@/lib/game-kit/maths";
 import { Solid } from "@/lib/game-kit/solid";
 
 import type { Dog } from "./dog";
 import { AIM } from "./dog";
-import { clamp, ease, LIVELY } from "./math";
+import { LIVELY } from "./math";
 import type { Plow } from "./plow";
 
 // 돌아다니는 것 둘의 그림: 겨누고 달려드는 강아지, 길을 치우는 제설차

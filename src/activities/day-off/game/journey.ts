@@ -1,4 +1,5 @@
-import { smooth } from "./motion";
+import { smooth } from "@/lib/game-kit/maths";
+
 import type { Borders } from "./scenery";
 
 // 여정: 도장을 모은 만큼 구간이 넘어간다. 경계는 넘어가는 순간 저 앞에 그어지고, 하늘빛은 그 경계가 다가오며 물든다

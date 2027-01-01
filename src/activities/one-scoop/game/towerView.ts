@@ -1,10 +1,10 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { swing } from "@/lib/game-kit/maths";
 
 import { creamMaterial } from "./cream";
 import { flavorAt } from "./flavors";
-import { wave } from "./noise";
 import type { ScoopShape } from "./scoops";
 import { cherryShape, createScoopShapes } from "./scoops";
 import type { Tower } from "./tower";
@@ -63,7 +63,7 @@ export class TowerView {
       mesh.receiveShadow = true;
       const size = nextSize(tower);
       // 치마의 앞모습과 쿠키가 스쿱마다 조금씩 다르게 보이도록
-      const turn = wave(id, 12.9) * 0.5;
+      const turn = swing(id, 12.9) * 0.5;
       body = { mesh, shape, size, turn, squash: 0, squashSpeed: 0 };
       this.bodies.set(id, body);
       hand.add(mesh);

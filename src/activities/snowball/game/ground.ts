@@ -1,8 +1,10 @@
 import * as THREE from "three";
 
+import { ease } from "@/lib/avatar/motion";
+import { clamp } from "@/lib/game-kit/maths";
+
 import type { Field } from "./field";
 import { CELL, COLS, ROWS } from "./field";
-import { clamp, ease } from "./math";
 import type { Town } from "./town";
 import { EDGE } from "./town";
 

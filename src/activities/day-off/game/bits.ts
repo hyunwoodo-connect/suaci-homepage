@@ -1,8 +1,9 @@
 import * as THREE from "three";
 
+import { swing, wrap } from "@/lib/game-kit/maths";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-import { hash, wave, wrap } from "./motion";
+import { hash } from "./motion";
 
 // 흩날리는 것: 종잇조각·반짝이·꽃가루(납작한 조각 한 묶음), 구름 김·물보라(둥근 알 한 묶음), 빠를 때의 바람 줄(한 묶음)
 
@@ -127,7 +128,7 @@ export class Bits {
         depth = (rolls[1] - 0.5) * 7 - 1,
         length = 0.8 + rolls[2] * 1.6,
         streakX = x + along,
-        streakY = y + height + wave(time, 1, i) * 0.1;
+        streakY = y + height + swing(time, 1, i) * 0.1;
       spot.position.set(streakX, streakY, depth);
       spot.rotation.set(0, 0, 0);
       spot.scale.set(length, 1, 1);

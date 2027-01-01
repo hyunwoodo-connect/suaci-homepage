@@ -1,3 +1,5 @@
+import { shuffled } from "@/lib/game-kit/random";
+
 import {
   BALL_RADIUS,
   CELL_HEIGHT,
@@ -62,8 +64,8 @@ export function cellY(row: number): number {
 /** 목표 장수만큼의 종류를 차례대로: 앞의 절반이 처음 벽, 뒤의 절반이 나중에 붙는 것 */
 export function kindDeck(rand: () => number): NoteKind[] {
   const later = GOAL - START_NOTES,
-    first = shuffled(START_NOTES, rand),
-    rest = shuffled(later, rand);
+    first = shuffledKinds(START_NOTES, rand),
+    rest = shuffledKinds(later, rand);
   return [...first, ...rest];
 }
 
@@ -105,16 +107,9 @@ export function freeCells(
 
 /* ─── 내부 ─────────────────────────── */
 
-function shuffled(count: number, rand: () => number): NoteKind[] {
+function shuffledKinds(count: number, rand: () => number): NoteKind[] {
   const kinds: NoteKind[] = [];
   for (const [kind, many] of HALF_DECK) for (let i = 0; i < many; i += 1) kinds.push(kind);
   while (kinds.length < count) kinds.push("plain");
-  for (let i = kinds.length - 1; i > 0; i -= 1) {
-    const roll = rand() * (i + 1),
-      j = Math.floor(roll),
-      kept = kinds[i];
-    kinds[i] = kinds[j];
-    kinds[j] = kept;
-  }
-  return kinds;
+  return shuffled(kinds, rand);
 }

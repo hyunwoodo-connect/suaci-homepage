@@ -1,3 +1,5 @@
+import { ease } from "@/lib/avatar/motion";
+
 import type { Course } from "./course";
 import { extendCourse, giftGold, startCourse } from "./course";
 import { pathAt } from "./fair";
@@ -432,10 +434,4 @@ function takeHit(round: Round, item: Item): boolean {
 // 남은 시간을 줄인다(0 아래로는 내려가지 않는다)
 function countDown(left: number, dt: number): number {
   return left > dt ? left - dt : 0;
-}
-
-// 프레임 길이에 상관없이 같은 빠르기로 다가가는 비율
-function ease(rate: number, dt: number): number {
-  const power = -rate * dt;
-  return 1 - Math.exp(power);
 }

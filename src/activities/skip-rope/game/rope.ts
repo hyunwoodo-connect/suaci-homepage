@@ -1,3 +1,5 @@
+import { clamp, smooth } from "@/lib/game-kit/maths";
+
 // 줄이 도는 법. 바퀴(turn)는 정수일 때 땅을 치고, 반 바퀴가 머리 위다. 그림을 모른다
 
 /** 한 번 땅(또는 머리 높이)을 지나는 줄 */
@@ -84,13 +86,4 @@ function stalled(along: number, till: number): number {
   const gone = (along - till) / (1 - till),
     low = STALL_AT + STALL_CREEP;
   return low + (1 - low) * gone ** 1.15;
-}
-
-function smooth(t: number): number {
-  return t * t * (3 - 2 * t);
-}
-
-function clamp(value: number, least: number, most: number): number {
-  const capped = Math.min(most, value);
-  return Math.max(least, capped);
 }

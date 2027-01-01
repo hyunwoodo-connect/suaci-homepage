@@ -1,10 +1,12 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
+import { ease } from "@/lib/avatar/motion";
 import type { Actor } from "@/lib/game-kit/actor";
 import { style } from "@/lib/game-kit/dom";
 import { FLOPPED } from "@/lib/game-kit/flop";
 import { buzz } from "@/lib/game-kit/haptic";
+import { clamp } from "@/lib/game-kit/maths";
 import { Play } from "@/lib/game-kit/play";
 import { onScreen } from "@/lib/game-kit/pops";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -18,7 +20,7 @@ import { Ground } from "./ground";
 import { ANGEL, Hero } from "./hero";
 import { Stick } from "./hud";
 import { Lumps } from "./lumps";
-import { clamp, distance, ease, FLAT, LIVELY } from "./math";
+import { distance, FLAT, LIVELY } from "./math";
 import { DogView, PlowView } from "./movers";
 import type { Happening } from "./round";
 import { HOP, Round, SMALLEST } from "./round";

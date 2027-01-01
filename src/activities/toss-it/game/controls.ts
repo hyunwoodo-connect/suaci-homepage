@@ -1,4 +1,5 @@
 import { isForButton, isOnTop } from "@/lib/game-kit/input";
+import { clamp } from "@/lib/game-kit/maths";
 
 import type { Swipe, Throw } from "./flick";
 import { YAW_LIMIT, fullSwipe, throwOf } from "./flick";
@@ -149,11 +150,4 @@ export class Controls {
     this.keyAim = aim;
     if (isThrow && !e.repeat) this.on.onThrow({ ...aim });
   };
-}
-
-/* ─── 내부 ─────────────────────────── */
-
-function clamp(value: number, low: number, high: number): number {
-  const capped = Math.min(high, value);
-  return Math.max(low, capped);
 }

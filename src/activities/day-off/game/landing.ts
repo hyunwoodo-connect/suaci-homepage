@@ -1,4 +1,4 @@
-import { smooth } from "./motion";
+import { smooth } from "@/lib/game-kit/maths";
 
 // 다 모은 뒤의 내리기: 날던 빠르기 그대로 미끄러져 내려와 섬의 모래에 닿고, 조금 끌리다 선다. 손은 쓰지 않는다
 

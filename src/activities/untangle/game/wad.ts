@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { swing } from "./maths";
+import { swing } from "@/lib/game-kit/maths";
 
 // 이어폰의 알과, 주머니에서 꼬여 나온 이어폰 한 뭉치. 알이 달려 있어야 이것이 이어폰인 줄 안다
 

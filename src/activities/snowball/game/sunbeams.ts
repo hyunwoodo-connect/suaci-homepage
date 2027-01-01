@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { ease } from "./math";
+import { ease } from "@/lib/avatar/motion";
 
 // 구름이 갈라지며 비껴드는 해 기둥: 처음 1초에 확 들었다가 옅게 남는다
 

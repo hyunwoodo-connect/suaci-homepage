@@ -1,6 +1,8 @@
 import * as THREE from "three";
 
-import { hash, smooth } from "./motion";
+import { smooth } from "@/lib/game-kit/maths";
+
+import { hash } from "./motion";
 import * as C from "./palette";
 
 // 발아래와 저 멀리의 풍경: 빌딩 숲 → 구름 바다 → 노을 지는 바다. 줄(z)마다 칸을 일정하게 두고, 뒤로 지나간 칸을

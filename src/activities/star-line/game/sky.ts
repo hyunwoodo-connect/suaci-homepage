@@ -1,4 +1,5 @@
 import type { Rng } from "@/lib/game-kit/random";
+import { shuffled } from "@/lib/game-kit/random";
 
 import type { Shape } from "./shapes";
 import { SHAPES } from "./shapes";
@@ -152,9 +153,9 @@ export function stageAt(index: number): Stage {
 export function lineUp(rng: Rng): Shape[] {
   const tier = (level: number) => SHAPES.filter((shape) => shape.tier === level);
   const [learning, plain, tricky] = [tier(0), tier(1), tier(2)];
-  const easy = shuffle(learning, rng),
-    middle = shuffle(plain, rng),
-    hard = shuffle(tricky, rng);
+  const easy = shuffled(learning, rng),
+    middle = shuffled(plain, rng),
+    hard = shuffled(tricky, rng);
   return [...easy.slice(0, 2), ...middle.slice(0, 3), ...hard.slice(0, 3)];
 }
 
@@ -323,16 +324,6 @@ function restAt(sky: Sky, index: number, now: number): Point {
     x: move.from.x + (move.to.x - move.from.x) * smooth,
     y: move.from.y + (move.to.y - move.from.y) * smooth,
   };
-}
-
-function shuffle<T>(list: readonly T[], rng: Rng): T[] {
-  const mixed = [...list];
-  for (let i = mixed.length - 1; i > 0; i -= 1) {
-    const scaled = rng() * (i + 1),
-      j = Math.floor(scaled);
-    [mixed[i], mixed[j]] = [mixed[j], mixed[i]];
-  }
-  return mixed;
 }
 
 // 네모 안의 점을 긋는 자리의 한가운데에 놓는다

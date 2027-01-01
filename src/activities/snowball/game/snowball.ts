@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
+import { clamp } from "@/lib/game-kit/maths";
 import { Solid } from "@/lib/game-kit/solid";
 
-import { clamp } from "./math";
 import type { ThingKind } from "./town";
 
 // 눈덩이의 그림: 울퉁불퉁한 공에 주운 것이 반쯤 박혀 같이 돈다. 발밑과 바닥으로 오는 것은 눈 속으로 눌려 들어간다

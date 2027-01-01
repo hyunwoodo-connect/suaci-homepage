@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { swing } from "@/lib/game-kit/maths";
 
-import { swing } from "./maths";
 import { HINT, LOOKS } from "./palette";
 import { WIND_INTRO, WIND_TURNS } from "./rules";
 import { WAD_REST, disposeShapes, earbud, tangled } from "./wad";

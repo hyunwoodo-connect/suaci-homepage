@@ -1,4 +1,5 @@
 import type { GameHost } from "@/activities/game";
+import { ease } from "@/lib/avatar/motion";
 import { recordLine, recordText } from "@/lib/game-labels";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
@@ -21,7 +22,6 @@ import { Hud } from "./hud";
 import { Island } from "./island";
 import { Juice } from "./juice";
 import { advanceJourney, moodAt, startJourney } from "./journey";
-import { ease } from "./motion";
 import { Pests } from "./pests";
 import { BASE_SPEED, TOP_SPEED } from "./rules";
 import { Scenery } from "./scenery";

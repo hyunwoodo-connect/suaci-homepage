@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import type { Lump } from "@/lib/game-kit/solid";
 
 import { sway, wrapAngle } from "./fit";
 import * as C from "./palette";
@@ -8,7 +9,6 @@ import type { Props } from "./props";
 import { fitProp } from "./props";
 import type { Dir } from "./room";
 import { stride } from "./room";
-import type { Lump } from "./solid";
 import { Solid, toyMaterial } from "./solid";
 
 // 로봇청소기: 받은 장난감 모델(크림색 둥근 몸에 라임 범퍼, 뒤에 더듬이). 표정은 모델에 그려진 눈 위에 눈을 얹어 낸다 —

@@ -1,4 +1,4 @@
-import { seeded } from "@/lib/game-kit/random";
+import { seeded, shuffled } from "@/lib/game-kit/random";
 
 import type { Dir, Room } from "./room";
 import {
@@ -180,8 +180,8 @@ function draft(
   ends: Ends,
 ): Candidate {
   const taken = new Set<number>([...before, ...avoid]);
-  const open = openCells(room).filter((cell) => !taken.has(cell));
-  shuffle(open, random);
+  const empty = openCells(room).filter((cell) => !taken.has(cell)),
+    open = shuffled(empty, random);
   const dust = layTrails(open, TRAILS[wave] ?? [], random);
   const socks = dropSocks(room, random, SOCKS_AT[wave] ?? 0, dust, before, avoid);
   const blocked = new Set<number>([...avoid, ...socks]);
@@ -250,14 +250,6 @@ function openCells(room: Room): number[] {
   return cells;
 }
 
-function shuffle(list: number[], random: () => number) {
-  for (let k = list.length - 1; k > 0; k -= 1) {
-    const roll = random() * (k + 1),
-      pick = Math.floor(roll);
-    [list[k], list[pick]] = [list[pick], list[k]];
-  }
-}
-
 // 양말은 이번 먼지 바로 옆에 떨어진다(먼지를 먹으러 가다 스치는 자리). 먼지 위·먼젓번 먼지 위(청소기가 서 있을 자리)는 피하고,
 // 놓고 나서도 바닥이 한 덩어리로 이어져 있어야 한다
 function dropSocks(
@@ -277,8 +269,7 @@ function dropSocks(
       if (next !== null && !room.blocked[next] && !taken.has(next)) beside.add(next);
     }
   }
-  const spots = [...beside];
-  shuffle(spots, random);
+  const spots = shuffled([...beside], random);
   const socks: number[] = [];
   for (const spot of spots) {
     if (socks.length === count) break;

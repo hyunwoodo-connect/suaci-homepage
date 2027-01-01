@@ -1,12 +1,12 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { swing } from "@/lib/game-kit/maths";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { Point } from "./geometry";
 import { crossingPoint, isCrossing } from "./geometry";
 import { MOST_BEADS, MOST_CORDS } from "./knots";
-import { swing } from "./maths";
 import { HINT, LOOKS, PIN, SNAG, SPARK } from "./palette";
 import type { Round } from "./round";
 import { BEAD_RADIUS, DEAL_SECONDS, SNAP_SECONDS } from "./rules";

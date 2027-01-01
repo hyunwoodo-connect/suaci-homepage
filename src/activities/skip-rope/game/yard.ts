@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { ease } from "@/lib/avatar/motion";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { Cable } from "./cable";
@@ -134,7 +135,7 @@ export class Yard {
       slackTo = isDown ? 1 : 0,
       pace = isDown ? 9 : 12,
       out: YardEvent[] = [];
-    this.slack += (slackTo - this.slack) * ease(dt, pace);
+    this.slack += (slackTo - this.slack) * ease(pace, dt);
     if (!isTripped) this.caught = null;
     else this.caught ??= this.lowest(round);
     this.turnRope(frame, out);
@@ -158,7 +159,7 @@ export class Yard {
       isHolding = next && isHung && round.time > next.from + span * 0.3,
       passed = next ? shareOf(next, round.time) : 0,
       held = isHolding && passed < 0.72 ? 1 : 0;
-    this.big += (wanted - this.big) * ease(dt, 7);
+    this.big += (wanted - this.big) * ease(7, dt);
     if (held && next && this.heard !== next.id) {
       this.heard = next.id;
       out.push({ type: "held" });
@@ -176,7 +177,7 @@ export class Yard {
       turn = spun + sway,
       { taker } = this,
       roomTo = taker && rested < 0 ? ROOM[taker.who] : 0;
-    this.room += (roomTo - this.room) * ease(dt, 9);
+    this.room += (roomTo - this.room) * ease(9, dt);
     for (const turner of turners)
       turner.update({
         room: turner.side < 0 ? this.room : 0,
@@ -232,7 +233,7 @@ export class Yard {
   // 머리에 맞은 줄은 튕겨 올라가 있다가, 물러나는 줄이 거기까지 오면 이어서 돈다. 보이는 바퀴를 돌려준다
   private bounce(dt: number, round: Round, turn: number): number {
     if (round.down > 0 && round.caughtBy === "high") {
-      this.sprung += (BOUNCE - this.sprung) * ease(dt, 11);
+      this.sprung += (BOUNCE - this.sprung) * ease(11, dt);
       this.bonkAt = turn;
     }
     const thrown = this.bonkAt - this.sprung;
@@ -250,7 +251,7 @@ export class Yard {
       handTo = isUsed || this.grow > 0 ? 1 : 0,
       isReady = isUsed && this.hand > HAND_UP,
       grown = this.grow + (isReady ? dt : -dt) / GROW;
-    this.hand += (handTo - this.hand) * ease(dt, 15);
+    this.hand += (handTo - this.hand) * ease(15, dt);
     // 손이 오르는 동안의 줄은 아직 없다. 자라던 줄은 쓰는 동안 줄지 않는다
     if (isReady || !isUsed) this.grow = THREE.MathUtils.clamp(grown, 0, 1);
     // 거두는 줄은 있던 자리에서 손으로 들어간다
@@ -277,7 +278,7 @@ export class Yard {
     // 앞의 동료가 아직 줄 안에 있으면 그 자리를 비워 둔다
     const { taker } = this,
       goal = taker ? ASIDE[taker.who].me : 0;
-    this.x += (goal - this.x) * ease(dt, 13);
+    this.x += (goal - this.x) * ease(13, dt);
   }
 
   // 줄이 드나들 만한 자리(from 바퀴부터)에 있으면 땅을 칠 때까지 남은 시간(초), 아니면 0
@@ -339,12 +340,6 @@ function shareOf(pass: Pass, time: number): number {
 /** 돗자리 가운데에서 그만큼 떨어진 자리 */
 function besideMat(x: number, y: number, z: number): THREE.Vector3 {
   return new THREE.Vector3(x, y, z).add(MAT);
-}
-
-/** 이번 프레임에 다가갈 몫 */
-function ease(dt: number, speed: number): number {
-  const fade = -speed * dt;
-  return 1 - Math.exp(fade);
 }
 
 /** 뛰어오른 정도(0~1): since 초 지난 long 초짜리 뜀 */
