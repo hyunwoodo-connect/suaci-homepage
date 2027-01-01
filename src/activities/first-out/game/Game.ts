@@ -4,6 +4,7 @@ import type { GameHost } from "@/activities/game";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { recordSeconds } from "@/lib/game-kit/frame";
 import { buzz } from "@/lib/game-kit/haptic";
+import { Loop } from "@/lib/game-kit/loop";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { recordLine, recordText } from "@/lib/game-labels";
@@ -116,9 +117,7 @@ export class Game {
   private mineAt = 0;
   /** 이번 판을 깨기 전의 내 최고(끝 글이 이것과 견준다) */
   private bestBefore: number | undefined;
-  private raf = 0;
-  private last = 0;
-  private stopped = false;
+  private readonly loop = new Loop((elapsed, now) => this.tick(elapsed, now));
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -163,7 +162,7 @@ export class Game {
         locks: () => this.host.locks(),
         onProp: (key, scene) => this.models.set(key as ModelKey, scene),
         onProgress: (ratio) => this.host.onProgress(ratio),
-        isStopped: () => this.stopped,
+        isStopped: () => this.loop.isStopped,
       });
       if (!actor) return;
       const car = this.models.get("car") ?? null,
@@ -175,12 +174,11 @@ export class Game {
       this.lane.deck.add(this.hero.root);
       this.stage.scene.add(this.hero.prop);
       this.layDay(false);
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.tick);
+      this.loop.start();
       this.host.onProgress(1);
     } catch (err) {
       console.error("first-out", err);
-      if (!this.stopped) this.host.onFail();
+      if (!this.loop.isStopped) this.host.onFail();
     }
   }
 
@@ -200,8 +198,7 @@ export class Game {
 
   /** 멈추고 만든 것을 모두 치운다 */
   stop() {
-    this.stopped = true;
-    cancelAnimationFrame(this.raf);
+    this.loop.stop();
     this.sizer.disconnect();
     this.closeProbe();
     this.canvas.removeEventListener("pointerdown", this.onDown);
@@ -511,12 +508,8 @@ export class Game {
     this.honkAt.set(0, 2, -where);
   }
 
-  private readonly tick = (now: number) => {
-    if (this.stopped) return;
-    this.raf = requestAnimationFrame(this.tick);
-    const elapsed = (now - this.last) / 1000,
-      dt = Math.min(FRAME_MAX, elapsed);
-    this.last = now;
+  private tick(elapsed: number, now: number) {
+    const dt = Math.min(FRAME_MAX, elapsed);
     const { round, lane } = this;
     round.tick(now);
     for (const event of round.drain()) this.onEvent(event, now);
@@ -549,7 +542,7 @@ export class Game {
     this.frameShot(now, dt);
     this.speak(now);
     this.stage.render();
-  };
+  }
 
   // 카메라: 아바타와 그 앞의 빈 칸 끝까지를 옆에서 담는다. 나갈 때는 주차장 안에 남고, 다 깬 날은 찻길의 내 차 앞으로 돈다
   private frameShot(now: number, dt: number) {

@@ -1,9 +1,9 @@
 import * as THREE from "three";
 
 import type { GameHost, RunningGame } from "@/activities/game";
-import { recordLine, recordText } from "@/lib/game-labels";
+import { Loop } from "@/lib/game-kit/loop";
+import { RoundClock } from "@/lib/game-kit/round-clock";
 import { fetchCast } from "@/lib/game-kit/fetch";
-import { recordSeconds } from "@/lib/game-kit/frame";
 import { isForButton, isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -75,9 +75,7 @@ export class Game implements RunningGame {
   /** 받은 아바타 — 나갈 때 그 자원을 치운다 */
   private cast: { dispose(): void } | null = null;
   private round: Round = newRound();
-  private raf = 0;
-  private last = 0;
-  private stopped = false;
+  private readonly loop = new Loop((elapsed) => this.tick(elapsed));
   /** 손: 누른 자리(px)와 지금 미는 정도. 키보드는 따로 센다 */
   private anchor: number | null = null;
   private finger: number | null = null;
@@ -86,7 +84,7 @@ export class Game implements RunningGame {
   private gas = 0;
   private keyGas: number | null = null;
   private keys = 0;
-  private startedAt: number | null = null;
+  private readonly clock: RoundClock;
   private isGoalOn = true;
   private stumble = 0;
   private stumbleSide = 0;
@@ -118,6 +116,7 @@ export class Game implements RunningGame {
       onLeave: () => host.onLeave(),
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
+    this.clock = new RoundClock(host, this.hud.frame);
     this.hud.frame.setClock(0);
     canvas.addEventListener("pointerdown", this.onDown);
     window.addEventListener("pointermove", this.onMove);
@@ -145,19 +144,18 @@ export class Game implements RunningGame {
         locks: () => this.host.locks(),
         onProp: (_key, scene) => this.things.wearCats(scene),
         onProgress: (ratio) => this.host.onProgress(ratio),
-        isStopped: () => this.stopped,
+        isStopped: () => this.loop.isStopped,
       });
       if (!actor) return;
       this.cast = actor;
       this.hero = new Hero(actor);
       this.stage.scene.add(actor.root);
       this.restart();
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.tick);
+      this.loop.start();
       this.host.onProgress(1);
     } catch (err) {
       console.error("laundry", err);
-      if (!this.stopped) this.host.onFail();
+      if (!this.loop.isStopped) this.host.onFail();
     }
   }
 
@@ -180,8 +178,7 @@ export class Game implements RunningGame {
   }
 
   stop() {
-    this.stopped = true;
-    cancelAnimationFrame(this.raf);
+    this.loop.stop();
     this.sizer.disconnect();
     this.canvas.removeEventListener("pointerdown", this.onDown);
     window.removeEventListener("pointermove", this.onMove);
@@ -206,7 +203,7 @@ export class Game implements RunningGame {
       shift = Math.random() * 0.9 - 0.45;
     const mix = mixUp(Math.random);
     this.round = newRound(mirror, shift, mix);
-    this.startedAt = null;
+    this.clock.reset();
     this.dropKeys();
     this.resetScene();
     this.hud.setTrip(0);
@@ -323,14 +320,10 @@ export class Game implements RunningGame {
     begin(this.round);
     this.hud.frame.showTip(false);
     if (!this.isGoalOn) return;
-    this.startedAt = performance.now();
-    this.host.onRound();
+    this.clock.start();
   }
 
-  private readonly tick = (now: number) => {
-    this.raf = requestAnimationFrame(this.tick);
-    const elapsed = (now - this.last) / 1000;
-    this.last = now;
+  private tick(elapsed: number) {
     let left = Math.min(0.25, elapsed);
     while (left > 0) {
       const dt = Math.min(MAX_STEP, left);
@@ -340,7 +333,7 @@ export class Game implements RunningGame {
     }
     const dt = Math.min(0.1, elapsed);
     this.draw(dt);
-  };
+  }
 
   private react(event: RoundEvent) {
     const { round, hud } = this;
@@ -407,16 +400,9 @@ export class Game implements RunningGame {
       this.hud.cut(() => this.layTrip(true));
       return;
     }
-    const started = this.startedAt ?? performance.now(),
-      elapsed = performance.now() - started,
-      seconds = recordSeconds(elapsed);
-    this.startedAt = null;
-    this.hud.frame.setClock(seconds);
-    const before = this.host.best();
+    const { seconds, before, title, extra } = this.clock.stop();
     const note = tallyLine({ misses: this.round.spills }),
-      line = "CLEAR!",
-      title = recordText(seconds),
-      extra = recordLine(seconds, before) ?? "";
+      line = "CLEAR!";
     this.host.onClear({ seconds, note });
     this.ending = { line, title, extra, isFirst: before === undefined };
     this.sounds.play("win");
@@ -425,10 +411,7 @@ export class Game implements RunningGame {
   private draw(dt: number) {
     const { round, stage, hud, tower, hero } = this;
     if (!hero) return;
-    if (this.startedAt !== null) {
-      const seconds = (performance.now() - this.startedAt) / 1000;
-      hud.frame.setClock(seconds);
-    }
+    this.clock.show();
     const calmer = this.stumble - dt * 2.6;
     this.stumble = Math.max(0, calmer);
     const glow = stage.rugGlow.material;

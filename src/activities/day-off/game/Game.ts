@@ -1,8 +1,8 @@
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
-import { recordLine, recordText } from "@/lib/game-labels";
+import { Loop } from "@/lib/game-kit/loop";
+import { RoundClock } from "@/lib/game-kit/round-clock";
 import { fetchCast } from "@/lib/game-kit/fetch";
-import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { tallyLine } from "@/lib/game-words";
@@ -83,11 +83,9 @@ export class Game {
   private isHolding = false;
   /** 끝 장면에서 새로 누르고 있나 — 깨는 순간부터 누르고 있던 손은 치지 않는다 */
   private isHurrying = false;
-  private startedAt: number | null = null;
+  private readonly clock: RoundClock;
   private freeze = 0;
-  private raf = 0;
-  private last = 0;
-  private stopped = false;
+  private readonly loop = new Loop((elapsed) => this.tick(elapsed));
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -101,6 +99,7 @@ export class Game {
     const onLeave = () => host.onLeave(),
       onMute = (isMuted: boolean) => this.sounds.setMuted(isMuted);
     this.hud = new Hud(parent, this.sounds.isMuted, { onLeave, onMute }, () => this.skip());
+    this.clock = new RoundClock(host, this.hud.frame);
 
     this.finale = new Finale({
       stage: this.stage,
@@ -131,7 +130,7 @@ export class Game {
         locks: () => this.host.locks(),
         onProp: () => {},
         onProgress: (ratio) => this.host.onProgress(ratio),
-        isStopped: () => this.stopped,
+        isStopped: () => this.loop.isStopped,
       });
       if (!actor) return;
       const hero = new Hero(actor);
@@ -141,12 +140,11 @@ export class Game {
       this.setOut();
       this.update(0.016);
       this.stage.render();
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.tick);
+      this.loop.start();
       this.host.onProgress(1);
     } catch (err) {
       console.error("day-off", err);
-      if (!this.stopped) this.host.onFail();
+      if (!this.loop.isStopped) this.host.onFail();
     }
   }
 
@@ -169,8 +167,7 @@ export class Game {
 
   /** 멈추고 만든 것을 모두 치운다 */
   stop() {
-    this.stopped = true;
-    cancelAnimationFrame(this.raf);
+    this.loop.stop();
     this.sizer.disconnect();
     this.controls.dispose();
     this.hud.dispose();
@@ -182,17 +179,11 @@ export class Game {
 
   /* ─── 내부 ─────────────────────────── */
 
-  private readonly tick = (now: number) => {
-    if (this.stopped) return;
-    this.raf = requestAnimationFrame(this.tick);
-    // 첫 프레임의 시각은 기다리던 사이에 찍혀 last 보다 이를 수 있다
-    const waited = now - this.last,
-      elapsed = Math.max(0, waited) / 1000;
-    this.last = now;
+  private tick(elapsed: number) {
     const dt = Math.min(MAX_STEP, elapsed);
     this.update(dt);
     this.stage.render();
-  };
+  }
 
   private go(phase: Phase) {
     this.phase = phase;
@@ -208,7 +199,7 @@ export class Game {
     this.y = MID;
     this.slope = 0;
     this.demoSpeed = 0;
-    this.startedAt = null;
+    this.clock.reset();
     this.juice.reset();
     this.scenery.reset();
     this.pests.reset();
@@ -244,8 +235,7 @@ export class Game {
 
   // 첫 손길: 시계가 돌고 손 그림을 거둔다. 기다리며 오르내리던 자리에서 그대로 이어 난다
   private begin() {
-    this.startedAt = performance.now();
-    this.host.onRound();
+    this.clock.start();
     this.shift = this.x;
     const slope = this.demoSpeed / BASE_SPEED;
     Object.assign(this.flight, { y: this.y, slope });
@@ -265,10 +255,7 @@ export class Game {
     if (this.phase === "ready") this.idle(dt);
     else if (this.phase === "play") this.fly(dt);
     else this.land(dt);
-    if (this.startedAt !== null) {
-      const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.frame.setClock(seconds);
-    }
+    this.clock.show();
     this.paint(hero, flight, dt);
   }
 
@@ -332,14 +319,8 @@ export class Game {
   // 깬 순간: 걸린 시간을 알리고, 떠 있던 것을 날려 보내고, 섬으로 내려간다
   private finish() {
     const { flight } = this,
-      started = this.startedAt ?? performance.now(),
-      taken = performance.now() - started,
-      seconds = recordSeconds(taken),
-      // onClear 가 이번 기록을 적기 전에 읽어 둔다
-      before = this.host.best();
-    this.startedAt = null;
+      { seconds, before, title, extra } = this.clock.stop();
     this.isHurrying = false;
-    this.hud.frame.setClock(seconds);
     this.hud.frame.showTip(false);
     this.hud.setShield(0, 1);
     this.hud.setChain(0);
@@ -348,14 +329,13 @@ export class Game {
     flight.course.pests.length = 0;
     flight.course.stamps.length = 0;
     this.juice.win(flight.speed);
-    const note = tallyLine({ misses: flight.hits, combo: flight.bestChain }),
-      extra = recordLine(seconds, before) ?? "";
+    const note = tallyLine({ misses: flight.hits, combo: flight.bestChain });
     this.finale.start({
       x: this.x,
       y: this.y,
       speed: flight.speed,
       canSkip: before !== undefined,
-      ending: { note, title: recordText(seconds), extra },
+      ending: { note, title, extra },
     });
     this.go("landing");
   }

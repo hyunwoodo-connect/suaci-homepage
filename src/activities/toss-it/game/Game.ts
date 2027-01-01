@@ -1,9 +1,9 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
-import { recordLine, recordText } from "@/lib/game-labels";
+import { Loop } from "@/lib/game-kit/loop";
+import { NO_RECORD, RoundClock } from "@/lib/game-kit/round-clock";
 import { fetchCast } from "@/lib/game-kit/fetch";
-import { recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { tallyLine } from "@/lib/game-words";
@@ -74,25 +74,19 @@ export class Game {
   private readonly firstSpots = drawSpots(Math.random);
   private round: Round = startRound(TOSS_IT_GOAL.count, 0, this.firstSpots);
   private isGoalOn = true;
-  private startedAt: number | null = null;
+  private readonly clock: RoundClock;
   /** 이번 프레임에 들어온 던지기 */
   private pending: Throw | null = null;
   private readonly feel: Feel;
   private catWas: CatAct = "home";
-  /** 이번에 걸린 시간과 그전까지의 내 최고(초) */
-  private record: { seconds: number; before: number | undefined } = {
-    seconds: 0,
-    before: undefined,
-  };
+  private result = NO_RECORD;
   /** 깬 뒤 지난 시간(초). 깨기 전에는 null */
   private wonFor: number | null = null;
   private isEndingShown = false;
   private isFinished = false;
   private windWas = 0;
   private time = 0;
-  private raf = 0;
-  private last = 0;
-  private stopped = false;
+  private readonly loop = new Loop((elapsed) => this.tick(elapsed));
   private readonly sizer: ResizeObserver;
   private readonly releasedAt = new THREE.Vector3();
   private readonly spot = new THREE.Vector3();
@@ -111,6 +105,7 @@ export class Game {
       onLeave: () => host.onLeave(),
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
+    this.clock = new RoundClock(host, this.hud.frame);
     this.feel = new Feel({
       sounds: this.sounds,
       stage: this.stage,
@@ -149,7 +144,7 @@ export class Game {
           this.catModel = scene;
         },
         onProgress: (ratio) => this.host.onProgress(ratio),
-        isStopped: () => this.stopped,
+        isStopped: () => this.loop.isStopped,
       });
       if (!actor) return;
       this.hero = new Hero(actor);
@@ -158,12 +153,11 @@ export class Game {
         this.cat = new Cat(this.catModel);
         this.stage.scene.add(this.cat.root);
       }
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.tick);
+      this.loop.start();
       this.host.onProgress(1);
     } catch (err) {
       console.error("toss-it", err);
-      if (!this.stopped) this.host.onFail();
+      if (!this.loop.isStopped) this.host.onFail();
     }
   }
 
@@ -187,8 +181,7 @@ export class Game {
 
   /** 멈추고 만든 것을 모두 치운다 */
   stop() {
-    this.stopped = true;
-    cancelAnimationFrame(this.raf);
+    this.loop.stop();
     this.sizer.disconnect();
     this.controls.dispose();
     removeEventListener("pointerdown", this.onTap);
@@ -213,7 +206,7 @@ export class Game {
     this.hud.clear();
     const spots = drawSpots(Math.random);
     this.round = startRound(goal, first, spots);
-    this.startedAt = null;
+    this.clock.reset();
     this.pending = null;
     this.feel.rest();
     this.wonFor = null;
@@ -229,15 +222,11 @@ export class Game {
 
   private readonly binAhead = (seconds: number) => binAhead(this.round, seconds);
 
-  private readonly tick = (now: number) => {
-    if (this.stopped) return;
-    this.raf = requestAnimationFrame(this.tick);
-    const elapsed = (now - this.last) / 1000;
-    this.last = now;
+  private tick(elapsed: number) {
     const dt = Math.min(MAX_STEP, elapsed);
     this.update(dt);
     this.stage.render();
-  };
+  }
 
   // 첫 손길: 시계를 켠다. 끝없이 놀 때는 시계가 없다
   private begin() {
@@ -248,8 +237,7 @@ export class Game {
     // 손이 닿았으면 안내는 할 일을 다했다
     this.hud.frame.showTip(false);
     if (!this.isGoalOn) return;
-    this.startedAt = performance.now();
-    this.host.onRound();
+    this.clock.start();
   }
 
   private update(real: number) {
@@ -270,10 +258,7 @@ export class Game {
     const events = stepRound(this.round, dt, input);
     for (const event of events) this.react(event, hero);
     if (was !== "fetch" && this.round.phase === "fetch") feel.crumple();
-    if (this.isGoalOn && this.startedAt !== null) {
-      const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.frame.setClock(seconds);
-    }
+    if (this.isGoalOn) this.clock.show();
     feel.mood.left -= dt;
     if (this.wonFor !== null) this.end();
     this.paint(hero, dt, real);
@@ -306,15 +291,8 @@ export class Game {
 
   // 깬 순간: 기록을 알리고 크게 터뜨린다
   private finish(hero: Hero) {
-    const started = this.startedAt ?? performance.now();
-    const elapsed = performance.now() - started;
-    this.startedAt = null;
-    const seconds = recordSeconds(elapsed);
-    this.hud.frame.setClock(seconds);
-    // 틀이 이번 기록을 적기 전에 그전까지의 내 최고를 읽어 둔다
-    const before = this.host.best();
-    this.host.onClear({ seconds });
-    this.record = { seconds, before };
+    this.result = this.clock.stop();
+    this.host.onClear({ seconds: this.result.seconds });
     this.wonFor = 0;
     this.feel.win(hero);
   }
@@ -323,10 +301,8 @@ export class Game {
     const wonFor = this.wonFor ?? 0;
     if (!this.isEndingShown && wonFor > ENDING_AFTER) {
       this.isEndingShown = true;
-      const { seconds, before } = this.record;
       const note = tallyLine({ misses: this.round.misses, combo: this.round.bestCombo }),
-        title = recordText(seconds),
-        extra = recordLine(seconds, before) ?? "";
+        { title, extra } = this.result;
       this.hud.frame.showEnding(note, title, 42, extra);
     }
     if (this.isFinished || wonFor < ENDING_AFTER + ENDING_SECONDS) return;
@@ -340,7 +316,7 @@ export class Game {
     const isButton = event.target instanceof Element && event.target.closest("button") !== null;
     // 깬 적이 있는 사람만 넘길 수 있다(처음 깬 판은 다 본다)
     if (wonFor === null || isButton || this.isFinished) return;
-    if (this.record.before === undefined || wonFor < SKIP_AFTER) return;
+    if (this.result.before === undefined || wonFor < SKIP_AFTER) return;
     const next = this.isEndingShown ? ENDING_AFTER + ENDING_SECONDS : ENDING_AFTER;
     this.wonFor = Math.max(wonFor, next);
   };

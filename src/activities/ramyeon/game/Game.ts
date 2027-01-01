@@ -1,10 +1,10 @@
 import * as THREE from "three";
 
 import type { GameHost, RunningGame } from "@/activities/game";
-import { recordLine, recordText } from "@/lib/game-labels";
+import { Loop } from "@/lib/game-kit/loop";
+import { RoundClock } from "@/lib/game-kit/round-clock";
 import type { Actor } from "@/lib/game-kit/actor";
 import { fetchCast } from "@/lib/game-kit/fetch";
-import { recordSeconds } from "@/lib/game-kit/frame";
 import { isForButton, isOnTop } from "@/lib/game-kit/input";
 import { Sounds } from "@/lib/game-kit/sound";
 import { say, tallyLine } from "@/lib/game-words";
@@ -113,12 +113,10 @@ export class Game implements RunningGame {
   private hero: Hero | null = null;
   private cast: Actor | null = null;
   private round: Round = newRound();
-  private raf = 0;
-  private last = 0;
-  private stopped = false;
+  private readonly loop = new Loop((elapsed) => this.tick(elapsed));
   private isDown = false;
   private finger: number | null = null;
-  private startedAt: number | null = null;
+  private readonly clock: RoundClock;
   private isGoalOn = true;
   private mess: "spill" | "cold" | null = null;
   private glance = 0;
@@ -147,6 +145,7 @@ export class Game implements RunningGame {
       onLeave: () => host.onLeave(),
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
+    this.clock = new RoundClock(host, this.hud.frame);
     this.hud.frame.setClock(0);
     canvas.addEventListener("pointerdown", this.onDown);
     window.addEventListener("pointerup", this.onUp);
@@ -178,19 +177,18 @@ export class Game implements RunningGame {
         locks: () => this.host.locks(),
         onProp: () => {},
         onProgress: (ratio) => this.host.onProgress(ratio),
-        isStopped: () => this.stopped,
+        isStopped: () => this.loop.isStopped,
       });
       if (!actor) return;
       this.cast = actor;
       this.hero = new Hero(actor);
       this.stage.scene.add(actor.root);
       this.restart();
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.tick);
+      this.loop.start();
       this.host.onProgress(1);
     } catch (err) {
       console.error("ramyeon", err);
-      if (!this.stopped) this.host.onFail();
+      if (!this.loop.isStopped) this.host.onFail();
     }
   }
 
@@ -212,8 +210,7 @@ export class Game implements RunningGame {
   }
 
   stop() {
-    this.stopped = true;
-    cancelAnimationFrame(this.raf);
+    this.loop.stop();
     this.sizer.disconnect();
     this.canvas.removeEventListener("pointerdown", this.onDown);
     window.removeEventListener("pointerup", this.onUp);
@@ -234,7 +231,7 @@ export class Game implements RunningGame {
 
   private restart() {
     this.round = newRound();
-    this.startedAt = null;
+    this.clock.reset();
     this.isDown = false;
     this.finger = null;
     this.mess = null;
@@ -316,15 +313,10 @@ export class Game implements RunningGame {
     this.hud.showGuide(false);
     this.hud.say(LINES.boil, 1200);
     if (!this.isGoalOn) return;
-    this.startedAt = performance.now();
-    this.host.onRound();
+    this.clock.start();
   }
 
-  private readonly tick = (now: number) => {
-    this.raf = requestAnimationFrame(this.tick);
-    const since = (now - this.last) / 1000,
-      elapsed = Math.max(0, since);
-    this.last = now;
+  private tick(elapsed: number) {
     let left = Math.min(0.25, elapsed);
     while (left > 0) {
       const dt = Math.min(MAX_STEP, left);
@@ -334,7 +326,7 @@ export class Game implements RunningGame {
     }
     const dt = Math.min(0.1, elapsed);
     this.draw(dt);
-  };
+  }
 
   private react(event: RoundEvent) {
     const { hud, round } = this;
@@ -393,29 +385,22 @@ export class Game implements RunningGame {
       keepGoing(this.round);
       return;
     }
-    const started = this.startedAt ?? performance.now(),
-      elapsed = performance.now() - started,
-      seconds = recordSeconds(elapsed);
-    this.startedAt = null;
+    const { seconds, title, extra } = this.clock.stop();
     this.isCarried = true;
     this.sounds.play("win");
     this.hud.frame.setClock(seconds);
     this.hud.setDone(1);
-    const before = this.host.best();
     const { spills, colds } = this.round,
       misses = spills + colds,
       note = tallyLine({ misses });
     this.host.onClear({ seconds, note });
-    this.ending = { note, title: recordText(seconds), extra: recordLine(seconds, before) ?? "" };
+    this.ending = { note, title, extra };
   }
 
   private draw(dt: number) {
     const { round, stage, hud, hero } = this;
     if (!hero) return;
-    if (this.startedAt !== null) {
-      const seconds = (performance.now() - this.startedAt) / 1000;
-      hud.frame.setClock(seconds);
-    }
+    this.clock.show();
     // 시작 전: 손 그림이 눌렀다 뗐다 하며 거품을 초록 띠에 붙들고, 그러는 동안 띠가 반짝이고 막대가 찬다
     const isWaiting = round.phase === "ready",
       boil = isWaiting ? this.rehearse(dt) : this.boiling(),

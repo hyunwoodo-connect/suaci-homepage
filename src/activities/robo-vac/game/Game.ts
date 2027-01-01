@@ -1,8 +1,8 @@
 import type { GameHost } from "@/activities/game";
-import { recordSeconds } from "@/lib/game-kit/frame";
+import { Loop } from "@/lib/game-kit/loop";
+import { NO_RECORD, RoundClock } from "@/lib/game-kit/round-clock";
 import { MUTED_KEY } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { recordLine, recordText } from "@/lib/game-labels";
 import { tallyLine } from "@/lib/game-words";
 
 import { ballSpot } from "./ball";
@@ -68,10 +68,8 @@ export class Game {
   private run: Run = deal(false);
   private homing: Homing | null = null;
   private phase: Phase = "ready";
-  private startedAt: number | null = null;
-  /** 이번에 깬 기록(초)과, 그 전까지의 내 최고 */
-  private record = 0;
-  private bestBefore: number | undefined;
+  private readonly clock: RoundClock;
+  private result = NO_RECORD;
   /** 그려지는 청소기의 자리(칸 단위, 소수) */
   private robotX = 0;
   private robotY = 0;
@@ -79,9 +77,7 @@ export class Game {
   private waited = 0;
   /** 판이 도는 동안 청소기가 서 있은 시간(초) */
   private stoodFor = 0;
-  private raf = 0;
-  private last = 0;
-  private stopped = false;
+  private readonly loop = new Loop((elapsed) => this.tick(elapsed));
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -93,6 +89,7 @@ export class Game {
       onLeave: () => host.onLeave(),
       onMute: (isMuted) => this.view?.setMuted(isMuted),
     });
+    this.clock = new RoundClock(host, this.hud.frame);
     this.hud.frame.setClock(0);
     this.sizer = new ResizeObserver(() => this.resize());
     this.sizer.observe(canvas);
@@ -106,8 +103,8 @@ export class Game {
   /** 내 아바타를 받아 무대를 세우고 돈다 */
   async open(openView: OpenView) {
     try {
-      const view = await openView(this.canvas, this.host, () => this.stopped);
-      if (!view || this.stopped) {
+      const view = await openView(this.canvas, this.host, () => this.loop.isStopped);
+      if (!view || this.loop.isStopped) {
         view?.dispose();
         return;
       }
@@ -115,12 +112,11 @@ export class Game {
       view.deal(this.run);
       this.resize();
       this.hideProbe = exposeProbe(() => this.probe());
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.tick);
+      this.loop.start();
       this.host.onProgress(1);
     } catch (err) {
       console.error("robo-vac", err);
-      if (!this.stopped) this.host.onFail();
+      if (!this.loop.isStopped) this.host.onFail();
     }
   }
 
@@ -142,8 +138,7 @@ export class Game {
 
   /** 멈추고 만든 것을 모두 치운다 */
   stop() {
-    this.stopped = true;
-    cancelAnimationFrame(this.raf);
+    this.loop.stop();
     this.sizer.disconnect();
     this.controls.dispose();
     this.hud.dispose();
@@ -156,7 +151,7 @@ export class Game {
     this.hud.hush();
     this.run = deal(isEndless);
     this.homing = null;
-    this.startedAt = null;
+    this.clock.reset();
     this.waited = 0;
     this.hud.setCount(0, !isEndless);
     this.view?.deal(this.run);
@@ -176,14 +171,13 @@ export class Game {
 
   private press() {
     // 깬 적 있는 사람은 끝 장면을 기다리지 않는다: 누르면 끝 화면으로, 한 번 더 누르면 박스로
-    if (this.phase === "home" && this.bestBefore !== undefined) this.homing?.skip();
+    if (this.phase === "home" && this.result.before !== undefined) this.homing?.skip();
   }
 
   private push(dir: Dir) {
     if (this.phase === "ready") {
       // 시계는 첫 손짓부터 — 그때 틀에 판이 시작됐다고 알린다
-      this.startedAt = performance.now();
-      this.host.onRound();
+      this.clock.start();
       this.phase = "play";
       this.hud.frame.showTip(false);
     }
@@ -196,24 +190,17 @@ export class Game {
     this.react(events);
   }
 
-  private readonly tick = (now: number) => {
-    if (this.stopped) return;
-    this.raf = requestAnimationFrame(this.tick);
-    const since = now - this.last,
-      passed = Math.max(since, 0),
+  private tick(elapsed: number) {
+    const passed = elapsed * 1000,
       ms = Math.min(passed, MAX_FRAME_MS),
       dt = ms / 1000;
-    this.last = now;
     this.waited = this.phase === "ready" ? this.waited + dt : 0;
     if (this.phase === "play") {
       const events = advance(this.run, ms);
       this.react(events);
     }
     // 시계는 벽시계로 흐른다(화면이 멈췄던 동안도 센다)
-    if (this.phase === "play" && this.startedAt !== null) {
-      const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.frame.setClock(seconds);
-    }
+    if (this.phase === "play") this.clock.show();
     if (this.phase === "home") this.goHome(dt);
     this.stoodFor = this.phase === "play" && this.run.dir === null ? this.stoodFor + dt : 0;
     this.glide(dt);
@@ -230,7 +217,7 @@ export class Game {
       sleep: this.homing?.sleep() ?? 0,
       zoom: REDUCED_MOTION ? 0 : (this.homing?.zoom() ?? 0),
     });
-  };
+  }
 
   // 첫 손짓을 기다리는 동안의 시연
   private demo(): Demo | null {
@@ -282,18 +269,12 @@ export class Game {
 
   // 50개째를 먹은 순간이 깬 순간이다. run 이 한 번만 알리므로 여기도 한 번만 온다
   private finish() {
-    const started = this.startedAt ?? performance.now(),
-      elapsed = performance.now() - started;
-    this.startedAt = null;
-    this.record = recordSeconds(elapsed);
-    // onClear 가 이번 기록을 적기 전에, 그 전까지의 최고를 읽어 둔다
-    this.bestBefore = this.host.best();
-    this.hud.frame.setClock(this.record);
+    this.result = this.clock.stop();
     this.hud.hush();
     this.homing = new Homing(this.run.layout.room, this.run.at);
     this.phase = "home";
     const note = this.tally();
-    this.host.onClear({ seconds: this.record, note });
+    this.host.onClear({ seconds: this.result.seconds, note });
   }
 
   private goHome(dt: number) {
@@ -319,8 +300,7 @@ export class Game {
 
   private showEnding() {
     const note = this.tally(),
-      title = recordText(this.record),
-      extra = recordLine(this.record, this.bestBefore) ?? "";
+      { title, extra } = this.result;
     this.hud.frame.showEnding(note, title, ENDING_FROM, extra);
   }
 

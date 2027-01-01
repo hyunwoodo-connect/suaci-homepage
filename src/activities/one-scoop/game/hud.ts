@@ -2,7 +2,6 @@ import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { recordText } from "@/lib/game-labels";
 import { say } from "@/lib/game-words";
 
 // 한 스쿱 더의 화면 표시: 공용 틀(GameFrame)에 쌓은 수와, 얹힌 순간 튀어나오는 짧은 말, 처음 몇 스쿱의 그림 안내
@@ -193,9 +192,8 @@ export class Hud {
   }
 
   /** 끝 화면: note 한 줄, 가장 크게 걸린 시간, 그 아래 내 최고와 견준 한 줄 */
-  showEnding(note: string, seconds: number, line: string) {
-    const time = recordText(seconds);
-    this.frame.showEnding(note, time, 22, line);
+  showEnding(note: string, title: string, extra: string) {
+    this.frame.showEnding(note, title, 22, extra);
   }
 
   /** 목표의 수를 보이고 감춘다(계속 놀 때는 없다) */

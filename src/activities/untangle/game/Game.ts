@@ -1,10 +1,10 @@
 import type { GameHost } from "@/activities/game";
 import { fetchCast } from "@/lib/game-kit/fetch";
-import { recordSeconds } from "@/lib/game-kit/frame";
 import { buzz } from "@/lib/game-kit/haptic";
 import { isOnTop } from "@/lib/game-kit/input";
+import { Loop } from "@/lib/game-kit/loop";
+import { NO_RECORD, RoundClock } from "@/lib/game-kit/round-clock";
 import { Sounds } from "@/lib/game-kit/sound";
-import { recordLine, recordText } from "@/lib/game-labels";
 import { tallyLine } from "@/lib/game-words";
 
 import { UNTANGLE_GOAL } from "../goal";
@@ -66,20 +66,16 @@ export class Game {
   private phase: Phase = "ready";
   private phaseTime = 0;
   private isGoalOn = true;
-  /** 처음 구슬을 집은 때(performance.now). 시계가 꺼져 있으면 null. 기록은 벽시계로 잰다 — 화면을 떠난 시간도 흐른다 */
-  private startedAt: number | null = null;
+  private readonly clock: RoundClock;
   private isDemoOn = false;
   /** 시연이 옮겨 보이는 구슬이 원래 있던 자리 */
   private readonly demoFrom = { x: 0, y: 0 };
   /** 끝 연출의 어디까지 왔나 */
   private endStep = 0;
   private endNote = "";
-  private endTitle = "";
-  private endExtra = "";
+  private result = NO_RECORD;
   private canSkip = false;
-  private raf = 0;
-  private last = 0;
-  private stopped = false;
+  private readonly loop = new Loop((elapsed) => this.tick(elapsed));
   private readonly sizer: ResizeObserver;
 
   constructor(
@@ -94,6 +90,7 @@ export class Game {
       onLeave: () => host.onLeave(),
       onMute: (isMuted) => sounds.setMuted(isMuted),
     });
+    this.clock = new RoundClock(host, this.hud.frame);
     const { hud } = this;
     hud.frame.setClock(0);
     hud.stepAside(stage.isLow);
@@ -126,18 +123,17 @@ export class Game {
         locks: () => this.host.locks(),
         onProp: () => {},
         onProgress: (ratio) => this.host.onProgress(ratio),
-        isStopped: () => this.stopped,
+        isStopped: () => this.loop.isStopped,
       });
       if (!actor) return;
       this.hero = new Hero(actor);
       this.stage.scene.add(this.hero.root);
       this.fresh(false);
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.tick);
+      this.loop.start();
       this.host.onProgress(1);
     } catch (err) {
       console.error("untangle", err);
-      if (!this.stopped) this.host.onFail();
+      if (!this.loop.isStopped) this.host.onFail();
     }
   }
 
@@ -161,8 +157,7 @@ export class Game {
 
   /** 멈추고 만든 것을 모두 치운다 */
   stop() {
-    this.stopped = true;
-    cancelAnimationFrame(this.raf);
+    this.loop.stop();
     this.sizer.disconnect();
     this.hands.dispose();
     this.hud.dispose();
@@ -184,7 +179,7 @@ export class Game {
       seed = Math.floor(roll);
     this.round = startRound(seed, isEndless);
     this.round.events.length = 0;
-    this.startedAt = null;
+    this.clock.reset();
     this.endStep = 0;
     this.isDemoOn = false;
     this.hands.reset();
@@ -204,15 +199,11 @@ export class Game {
     this.phaseTime = 0;
   }
 
-  private readonly tick = (now: number) => {
-    if (this.stopped) return;
-    this.raf = requestAnimationFrame(this.tick);
-    const elapsed = (now - this.last) / 1000;
-    this.last = now;
+  private tick(elapsed: number) {
     const dt = Math.min(MAX_STEP, elapsed);
     this.update(dt);
     this.stage.render();
-  };
+  }
 
   private update(dt: number) {
     const { round } = this;
@@ -230,10 +221,7 @@ export class Game {
     round.events.length = 0;
     if (this.phase === "ready") this.teach();
     if (this.phase === "ending") this.end();
-    if (this.isGoalOn && this.startedAt !== null) {
-      const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.frame.setClock(seconds);
-    }
+    if (this.isGoalOn) this.clock.show();
     this.paint(dt, isWaiting);
   }
 
@@ -251,8 +239,7 @@ export class Game {
   // 구슬을 집었다. 처음 집은 것이면 시계를 켠다(빈 곳을 누른 것으로는 켜지 않는다)
   private begin() {
     if (this.phase !== "ready") return;
-    this.startedAt = performance.now();
-    this.host.onRound();
+    this.clock.start();
     resetClock(this.round);
     this.go("play");
     this.hud.hideDemo();
@@ -292,18 +279,11 @@ export class Game {
   // 깼다: 시계를 멈추고 알린다. 끝 화면에 쓸 글은 이때 정해 둔다(onClear 가 이번 기록을 적기 전에 내 최고를 읽는다)
   private finish() {
     if (this.phase !== "play" || !this.isGoalOn) return;
-    const started = this.startedAt ?? performance.now(),
-      elapsed = performance.now() - started,
-      seconds = recordSeconds(elapsed),
-      before = this.host.best();
-    this.startedAt = null;
+    this.result = this.clock.stop();
     this.go("ending");
     this.endStep = 0;
-    this.canSkip = before !== undefined;
+    this.canSkip = this.result.before !== undefined;
     this.endNote = tallyLine({});
-    this.endTitle = recordText(seconds);
-    this.endExtra = recordLine(seconds, before) ?? "";
-    this.hud.frame.setClock(seconds);
     this.hud.hideDemo();
     this.hud.setDone(UNTANGLE_GOAL.count);
     this.sounds.play("win");
@@ -324,7 +304,7 @@ export class Game {
         life: 1.5,
       });
     });
-    this.host.onClear({ seconds });
+    this.host.onClear({ seconds: this.result.seconds });
   }
 
   // 끝 연출: 곱게 감은 이어폰을 주머니에 넣는다 → 꼬인 채로 튀어나온다 → 끝 화면
@@ -347,7 +327,8 @@ export class Game {
       this.endStep = 3;
       this.sparkles.clear();
       this.hud.hush();
-      this.hud.frame.showEnding(this.endNote, this.endTitle, 46, this.endExtra);
+      const { title, extra } = this.result;
+      this.hud.frame.showEnding(this.endNote, title, 46, extra);
     }
     if (this.endStep === 3 && t > SHOW_AT + SHOWN_SECONDS) {
       this.endStep = 4;

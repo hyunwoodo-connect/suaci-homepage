@@ -5,11 +5,11 @@ import { Bits } from "@/lib/game-kit/bits";
 import { buzz } from "@/lib/game-kit/haptic";
 import type { Actor } from "@/lib/game-kit/actor";
 import { fetchCast } from "@/lib/game-kit/fetch";
-import { recordSeconds } from "@/lib/game-kit/frame";
 import { isForButton, isOnTop } from "@/lib/game-kit/input";
+import { Loop } from "@/lib/game-kit/loop";
+import { RoundClock } from "@/lib/game-kit/round-clock";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { recordLine, recordText } from "@/lib/game-labels";
 import { tallyLine } from "@/lib/game-words";
 
 import { FLOORS } from "../goal";
@@ -68,12 +68,10 @@ export class Game implements RunningGame {
   private cat: THREE.Group | null = null;
   /** 고양이의 원점에서 엉덩이까지(m) */
   private catSeat = 0;
-  private raf = 0;
-  private last = 0;
+  private readonly loop = new Loop((elapsed, now) => this.tick(elapsed, now));
   private spare = 0;
-  private stopped = false;
   private isGoalOn = true;
-  private startedAt: number | null = null;
+  private readonly clock: RoundClock;
   private readonly drag = new Drag(HALF);
   private aim = 0;
   private keys = 0;
@@ -97,6 +95,7 @@ export class Game implements RunningGame {
       onLeave: () => host.onLeave(),
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
+    this.clock = new RoundClock(host, this.hud.frame);
     canvas.addEventListener("pointerdown", this.onDown);
     window.addEventListener("pointermove", this.onMove);
     window.addEventListener("pointerup", this.onUp);
@@ -127,19 +126,18 @@ export class Game implements RunningGame {
         locks: () => this.host.locks(),
         onProp: (_key, scene) => this.seatCat(scene),
         onProgress: (ratio) => this.host.onProgress(ratio),
-        isStopped: () => this.stopped,
+        isStopped: () => this.loop.isStopped,
       });
       if (!actor) return;
       this.cast = actor;
       this.hero = new Hero(actor);
       this.stage.scene.add(actor.root);
       this.restart();
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.tick);
+      this.loop.start();
       this.host.onProgress(1);
     } catch (err) {
       console.error("no-lift", err);
-      if (!this.stopped) this.host.onFail();
+      if (!this.loop.isStopped) this.host.onFail();
     }
   }
 
@@ -154,8 +152,7 @@ export class Game implements RunningGame {
   }
 
   stop() {
-    this.stopped = true;
-    cancelAnimationFrame(this.raf);
+    this.loop.stop();
     this.sizer.disconnect();
     this.canvas.removeEventListener("pointerdown", this.onDown);
     window.removeEventListener("pointermove", this.onMove);
@@ -179,7 +176,7 @@ export class Game implements RunningGame {
   }
 
   private seatCat(scene: THREE.Group) {
-    if (this.stopped) return;
+    if (this.loop.isStopped) return;
     this.cat = scene;
     scene.scale.setScalar(CAT.size);
     const { min } = new THREE.Box3().setFromObject(scene);
@@ -195,7 +192,7 @@ export class Game implements RunningGame {
     this.steps.lay(this.climb.steps);
     this.hero?.reset();
     this.stage.jumpTo(0);
-    this.startedAt = null;
+    this.clock.reset();
     this.drag.reset();
     this.dropKeys();
     this.aim = 0;
@@ -251,17 +248,13 @@ export class Game implements RunningGame {
 
   // 첫 손짓: 시계를 켠다
   private begin() {
-    if (this.startedAt !== null || this.rested >= 0) return;
-    this.startedAt = performance.now();
+    if (this.clock.isRunning || this.rested >= 0) return;
+    this.clock.start(this.isGoalOn);
     this.hud.showGuide(false);
-    if (this.isGoalOn) this.host.onRound();
   }
 
-  private readonly tick = (now: number) => {
-    this.raf = requestAnimationFrame(this.tick);
-    const passed = (now - this.last) / 1000,
-      dt = Math.min(0.1, passed);
-    this.last = now;
+  private tick(elapsed: number, now: number) {
+    const dt = Math.min(0.1, elapsed);
     const { climb } = this;
     const before = climb.x;
     // 화면이 오래 멈췄으면 그만큼은 셈하지 않는다(시계는 벽시계라 이득이 없다)
@@ -281,7 +274,7 @@ export class Game implements RunningGame {
     const run = (climb.x - before) / Math.max(dt, 0.001),
       time = now / 1000;
     this.draw(dt, time, run);
-  };
+  }
 
   // 바람이 가려는 자리를 민다 — 가만히 있으면 흘러가고, 맞서 끌면 버틴다
   private blow(push: number) {
@@ -358,13 +351,9 @@ export class Game implements RunningGame {
     this.bits.burst(spot, 40, ["#caf15e", "#ffffff", "#ffd23f", "#ff8fa8"], 4);
     buzz([20, 40, 30]);
     if (!this.isGoalOn) return;
-    const started = this.startedAt ?? performance.now(),
-      passed = performance.now() - started,
-      seconds = recordSeconds(passed),
-      before = host.best(),
+    const { seconds, title, extra } = this.clock.stop(),
       note = tallyLine({ misses: climb.misses, combo: climb.bestCombo });
-    this.result = { note, title: recordText(seconds), extra: recordLine(seconds, before) ?? "" };
-    this.hud.frame.setClock(seconds);
+    this.result = { note, title, extra };
     this.hud.setFloor(FLOORS);
     host.onClear({ seconds, note });
   }
@@ -431,11 +420,7 @@ export class Game implements RunningGame {
     if (this.isGoalOn && !isResting) {
       const floor = floorOf(climb.y);
       this.hud.setFloor(floor);
-      if (this.startedAt !== null) {
-        const passed = performance.now() - this.startedAt;
-        const seconds = recordSeconds(passed);
-        this.hud.frame.setClock(seconds);
-      }
+      this.clock.show();
     }
     stage.render();
   }

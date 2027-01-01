@@ -3,11 +3,11 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import { fetchCast } from "@/lib/game-kit/fetch";
-import { recordSeconds } from "@/lib/game-kit/frame";
 import { buzz } from "@/lib/game-kit/haptic";
+import { Loop } from "@/lib/game-kit/loop";
+import { NO_RECORD, RoundClock } from "@/lib/game-kit/round-clock";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
-import { recordLine, recordText } from "@/lib/game-labels";
 import { tallyLine } from "@/lib/game-words";
 
 import { BUNDLE, MODELS, SOUNDS } from "./assets";
@@ -73,18 +73,14 @@ export class Game {
   /** 이 상태로 지난 시간(초) */
   private phaseTime = 0;
   private isGoalOn = true;
-  private startedAt: number | null = null;
-  /** 이번에 깬 기록(초)과, 그 전까지의 내 최고 */
-  private record = 0;
-  private bestBefore: number | undefined;
+  private readonly clock: RoundClock;
+  private result = NO_RECORD;
   /** 느린 시간의 남은 초와 지금 시간이 흐르는 빠르기 */
   private slowLeft = 0;
   private pace = 1;
   private frozenLeft = 0;
   private readonly finale = new Finale();
-  private raf = 0;
-  private last = 0;
-  private stopped = false;
+  private readonly loop = new Loop((elapsed) => this.tick(elapsed));
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -100,6 +96,7 @@ export class Game {
       onLeave: () => host.onLeave(),
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
+    this.clock = new RoundClock(host, this.hud.frame);
     this.hud.frame.setClock(0);
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
@@ -125,17 +122,16 @@ export class Game {
         locks: () => this.host.locks(),
         onProp: () => {},
         onProgress: (ratio) => this.host.onProgress(ratio),
-        isStopped: () => this.stopped,
+        isStopped: () => this.loop.isStopped,
       });
       if (!actor) return;
       this.hero = new Hero(actor);
       this.stage.scene.add(this.hero.root);
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.tick);
+      this.loop.start();
       this.host.onProgress(1);
     } catch (err) {
       console.error("sort-it", err);
-      if (!this.stopped) this.host.onFail();
+      if (!this.loop.isStopped) this.host.onFail();
     }
   }
 
@@ -143,7 +139,7 @@ export class Game {
   playAgain() {
     this.hud.frame.clear();
     this.isGoalOn = true;
-    this.startedAt = null;
+    this.clock.reset();
     this.round = newRound(false);
     this.hud.frame.setClock(0);
     this.hud.frame.showTip(true);
@@ -155,7 +151,7 @@ export class Game {
   keepPlaying() {
     this.hud.frame.clear();
     this.isGoalOn = false;
-    this.startedAt = null;
+    this.clock.reset();
     this.round = newRound(true);
     this.hud.frame.setClock(null);
     this.hud.frame.showTip(false);
@@ -165,8 +161,7 @@ export class Game {
 
   /** 멈추고 만든 것을 모두 치운다 */
   stop() {
-    this.stopped = true;
-    cancelAnimationFrame(this.raf);
+    this.loop.stop();
     this.sizer.disconnect();
     this.controls.dispose();
     this.hud.dispose();
@@ -185,15 +180,11 @@ export class Game {
 
   /* ─── 내부 ─────────────────────────── */
 
-  private readonly tick = (now: number) => {
-    if (this.stopped) return;
-    this.raf = requestAnimationFrame(this.tick);
-    const elapsed = (now - this.last) / 1000;
-    this.last = now;
+  private tick(elapsed: number) {
     const dt = Math.min(MAX_STEP, elapsed);
     this.update(dt);
     this.stage.render();
-  };
+  }
 
   private go(phase: Phase) {
     this.phase = phase;
@@ -232,12 +223,11 @@ export class Game {
   // 손이 닿았다: 판의 첫 손길이면 시계를 켠다. 깬 적 있는 사람은 끝 장면을 눌러 넘긴다
   private press() {
     if (this.phase === "ready") {
-      this.startedAt = performance.now();
-      this.host.onRound();
+      this.clock.start();
       this.go("play");
     }
     // 깬 적 있는 사람은 끝 장면을 기다리지 않는다: 누르면 끝 화면으로, 한 번 더 누르면 박스로
-    if (this.phase === "ending" && this.bestBefore !== undefined) this.finale.skip();
+    if (this.phase === "ending" && this.result.before !== undefined) this.finale.skip();
     this.things.press();
   }
 
@@ -269,10 +259,7 @@ export class Game {
 
     if (this.phase === "play")
       for (const event of stepRound(this.round, dt)) this.react(event, hero);
-    if (this.isGoalOn && this.startedAt !== null) {
-      const seconds = (performance.now() - this.startedAt) / 1000;
-      this.hud.frame.setClock(seconds);
-    }
+    if (this.isGoalOn) this.clock.show();
     if (this.phase === "ending") this.end(dt);
     this.paint(hero, dt, slowed);
   }
@@ -396,18 +383,12 @@ export class Game {
 
   // 마지막 것을 던진 순간이 깬 순간이다. round 가 한 번만 알리므로 여기도 한 번만 온다
   private finish() {
-    const started = this.startedAt ?? performance.now();
-    const elapsed = performance.now() - started;
-    this.startedAt = null;
-    this.record = recordSeconds(elapsed);
-    // onClear 가 이번 기록을 적기 전에, 그 전까지의 최고를 읽어 둔다
-    this.bestBefore = this.host.best();
-    this.hud.frame.setClock(this.record);
+    this.result = this.clock.stop();
     this.hud.showHint(null);
     this.go("ending");
     if (!REDUCED_MOTION) this.slowLeft = SLOW_SECONDS;
     this.stage.lean(1);
-    this.host.onClear({ seconds: this.record });
+    this.host.onClear({ seconds: this.result.seconds });
   }
 
   private end(dt: number) {
@@ -437,8 +418,7 @@ export class Game {
   private showEnding() {
     this.things.clearLoose();
     const note = tallyLine({ misses: this.round.mistakes, combo: this.round.bestCombo }),
-      title = recordText(this.record),
-      extra = recordLine(this.record, this.bestBefore) ?? "";
+      { title, extra } = this.result;
     this.hud.frame.showEnding(note, title, 46, extra);
   }
 

@@ -2,15 +2,16 @@ import * as THREE from "three";
 
 import type { GameHost, RunningGame } from "@/activities/game";
 import type { BundleAddress, Manifest } from "@/lib/asset-kit/manifest";
-import { recordLine, recordText } from "@/lib/game-labels";
 
 import type { Actor } from "./actor";
 import { Bits } from "./bits";
 import { add, style } from "./dom";
 import { fetchCast } from "./fetch";
-import { GameFrame, recordSeconds } from "./frame";
+import { GameFrame } from "./frame";
 import { isForButton, isOnTop } from "./input";
+import { Loop } from "./loop";
 import { onScreen, Pops } from "./pops";
+import { RoundClock } from "./round-clock";
 import { toyMaterial } from "./solid";
 import type { SoundSet } from "./sound";
 import { Sounds } from "./sound";
@@ -59,11 +60,9 @@ export abstract class Play<Key extends string> implements RunningGame {
   protected rested = -1;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly sizer: ResizeObserver;
-  private startedAt: number | null = null;
-  private raf = 0;
-  private last = 0;
+  private readonly loop = new Loop((elapsed, now) => this.tick(elapsed, now));
+  private readonly clock: RoundClock;
   private jolt = 0;
-  private stopped = false;
   private isShown = false;
   private isHanded = false;
   private result: { note: string; title: string; extra: string } | null = null;
@@ -81,6 +80,7 @@ export abstract class Play<Key extends string> implements RunningGame {
       onLeave: () => host.onLeave(),
       onMute: (isMuted) => this.sounds.setMuted(isMuted),
     });
+    this.clock = new RoundClock(host, this.frame);
     this.tally = document.createElement("span");
     style(this.tally, { fontSize: "17px", fontWeight: "800", fontVariantNumeric: "tabular-nums" });
     this.tally.setAttribute("role", "status");
@@ -111,10 +111,10 @@ export abstract class Play<Key extends string> implements RunningGame {
         models,
         locks: () => this.host.locks(),
         onProp: (key, scene) => {
-          if (!this.stopped) this.prop(key, scene);
+          if (!this.loop.isStopped) this.prop(key, scene);
         },
         onProgress: (ratio) => this.host.onProgress(ratio),
-        isStopped: () => this.stopped,
+        isStopped: () => this.loop.isStopped,
       });
       if (!actor) return;
       this.actor = actor;
@@ -123,12 +123,11 @@ export abstract class Play<Key extends string> implements RunningGame {
       this.sizer.observe(this.canvas);
       this.resize();
       this.restart();
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.tick);
+      this.loop.start();
       this.host.onProgress(1);
     } catch (err) {
       console.error(id, err);
-      if (!this.stopped) this.host.onFail();
+      if (!this.loop.isStopped) this.host.onFail();
     }
   }
 
@@ -143,8 +142,7 @@ export abstract class Play<Key extends string> implements RunningGame {
   }
 
   stop() {
-    this.stopped = true;
-    cancelAnimationFrame(this.raf);
+    this.loop.stop();
     this.sizer.disconnect();
     this.canvas.removeEventListener("pointerdown", this.onDown);
     window.removeEventListener("pointermove", this.onMove);
@@ -188,25 +186,21 @@ export abstract class Play<Key extends string> implements RunningGame {
   /* ─── 게임이 부르는 것 ──────────────── */
 
   protected get isStarted(): boolean {
-    return this.startedAt !== null;
+    return this.clock.isRunning || this.rested >= 0;
   }
 
   /** 첫 손짓: 시계를 켠다 */
   protected begin() {
-    if (this.startedAt !== null || this.rested >= 0) return;
-    this.startedAt = performance.now();
-    if (this.isGoalOn) this.host.onRound();
+    if (this.isStarted) return;
+    this.clock.start(this.isGoalOn);
   }
 
   /** 깼다: 시계를 멈추고 기록을 알린다 */
   protected clear(note: string) {
     this.rested = 0;
     if (!this.isGoalOn) return;
-    const passed = performance.now() - (this.startedAt ?? performance.now()),
-      seconds = recordSeconds(passed),
-      before = this.host.best();
-    this.result = { note, title: recordText(seconds), extra: recordLine(seconds, before) ?? "" };
-    this.frame.setClock(seconds);
+    const { seconds, title, extra } = this.clock.stop();
+    this.result = { note, title, extra };
     this.host.onClear({ seconds, note });
   }
 
@@ -258,7 +252,7 @@ export abstract class Play<Key extends string> implements RunningGame {
 
   private restart() {
     this.frame.clear();
-    this.startedAt = null;
+    this.clock.reset();
     this.rested = -1;
     this.result = null;
     this.isShown = false;
@@ -321,20 +315,13 @@ export abstract class Play<Key extends string> implements RunningGame {
     this.rested = this.setup.showAt;
   }
 
-  private readonly tick = (now: number) => {
-    this.raf = requestAnimationFrame(this.tick);
-    const passed = (now - this.last) / 1000,
-      dt = Math.min(LONGEST, passed),
+  private tick(elapsed: number, now: number) {
+    const dt = Math.min(LONGEST, elapsed),
       time = now / 1000;
-    this.last = now;
     if (this.rested >= 0) this.finish(dt);
     this.step(dt, time);
     this.bits.update(dt);
-    if (this.isGoalOn && this.startedAt !== null && this.rested < 0) {
-      const passed = performance.now() - this.startedAt,
-        seconds = recordSeconds(passed);
-      this.frame.setClock(seconds);
-    }
+    if (this.isGoalOn) this.clock.show();
     const fade = -9 * dt;
     this.jolt *= Math.exp(fade);
     const phase = time * 70,
@@ -342,7 +329,7 @@ export abstract class Play<Key extends string> implements RunningGame {
     this.camera.position.x += shake;
     this.renderer.render(this.scene, this.camera);
     this.camera.position.x -= shake;
-  };
+  }
 
   private finish(dt: number) {
     const { showAt } = this.setup;
