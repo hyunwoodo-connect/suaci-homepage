@@ -31,7 +31,12 @@ import LuckyZone from "./LuckyZone";
 
 const BOARD: LuckyBoard = {
   kstDay: "20261230",
-  quest: ["a", "b", "c"].map((id) => ({ eventId: id, slug: `game-${id}`, title: `게임 ${id}` })),
+  quest: ["a", "b", "c"].map((id) => ({
+    eventId: id,
+    slug: `game-${id}`,
+    title: `게임 ${id}`,
+    rank: "seconds",
+  })),
   odds: { points: 60, rare: 28, epic: 10, legend: 2 },
   cost: 100,
   pity: 50,

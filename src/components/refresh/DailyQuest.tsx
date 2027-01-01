@@ -16,6 +16,7 @@ import type { LobbyGame } from "./GameLobby";
 import PlayIcon from "./PlayIcon";
 import PrizeReveal, { PrizeAmount } from "./PrizeReveal";
 import { TIER_COLORS, TIER_NAMES } from "./tiers";
+import { useHasCleared } from "./useHasCleared";
 import type { LuckyControl } from "./useLucky";
 
 const LOGIN_HREF = { pathname: "/login", query: { next: REFRESH_PATH } } as const;
@@ -183,7 +184,8 @@ function Chest({ board, lucky, isQuestDone }: ChestProps) {
     requestAnimationFrame(() => boxRef.current?.focus());
   }
 
-  const lockedNote = isGuest ? t("guest") : t("locked");
+  const hasCleared = useHasCleared();
+  const lockedNote = isGuest && hasCleared ? t("guest") : t("locked");
   const goNote = canFall ? t("go", { up: board.goUp }) : t("goSafe", { up: board.goUp });
   const boxMotion = isReady ? "motion-safe:animate-[game-shake_0.5s_ease-in-out_1s_infinite]" : "";
   return (

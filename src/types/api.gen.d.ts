@@ -217,6 +217,35 @@ export interface BrandView {
   status: 'active' | 'hidden'
 }
 
+// ── src/domains/challenge/challenge.types.ts
+
+/** `POST /challenges`·`POST /guest/challenges` 본문. `look` 은 손님만 — 회원의 차림은 서버가 안다. */
+export interface CreateChallengeInput {
+  playId: string
+  look?: WardrobeLook
+}
+
+/** 만든 링크의 코드. */
+export interface ChallengeCodeView {
+  code: string
+}
+
+/** `GET /challenges/{code}` — 받은 사람이 보는 도전장. */
+export interface ChallengeView {
+  code: string
+  slug: string
+  title: string
+  name: string
+  look?: WardrobeLook
+  kind: 'seconds' | 'score'
+  value: number
+}
+
+/** `POST /challenges/{code}/accept` — 이번에 받은 뽑기권. 새 회원이 아니거나 이미 받았으면 0. */
+export interface AcceptedChallengeView {
+  tickets: number
+}
+
 // ── src/domains/checkout/checkout.types.ts
 
 /** 구매 시트가 미리 채울 값. 없으면 null — 화면이 처음 입력을 받는다 */
@@ -619,6 +648,8 @@ export interface QuestGame {
   eventId: string
   slug: string
   title: string
+  /** 무엇으로 줄 세우나 — `none` 이면 겨루지 않는 게임. */
+  rank: 'none' | 'seconds' | 'score'
 }
 
 /** `GET /refresh/lucky` — 누구에게나 같은 것: 오늘의 세 판과 적어 두는 숫자. */
@@ -1235,6 +1266,26 @@ export interface RankingView {
   rows: RankRowView[]
 }
 
+/** 어제의 1등 — 오늘 하루 왕관을 쓴다. */
+export interface ChampionView {
+  name: string
+  look?: WardrobeLook
+  value: number
+  /** 어제의 한 판 이름과 겨룬 것. */
+  title: string
+  kind: 'seconds' | 'score'
+}
+
+/** `GET /refresh/today` — 오늘의 한 판과 그 순위. 열린 게임이 없으면 `game` 이 없다. */
+export interface TodayView {
+  kstDay: string
+  /** 오늘이 끝나는 때(Unix ms). */
+  endsAt: number
+  game?: QuestGame
+  rows: RankRowView[]
+  champion?: ChampionView
+}
+
 /** 내 바로 앞이나 뒤에 있는 사람 한 줄 — 공개 목록과 같은 이름·값·등수(회원 id 는 없다). */
 export interface RankNeighborView {
   rank: number
@@ -1249,6 +1300,7 @@ export interface RankNeighborView {
  */
 export interface MyRankView {
   eventId: string
+  /** 물은 기간 — 주(`2026W52`)나 날(`20261231`). */
   week: string
   kind: 'none' | 'seconds' | 'score'
   value?: number

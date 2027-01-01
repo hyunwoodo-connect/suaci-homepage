@@ -757,22 +757,8 @@
       "login": "LOGIN",
       "failed": "読み込みに失敗しました。更新してください。",
       "moved": "{points}Pとアイテム{items}個をアカウントに保存しました。",
-      "guestName": "GUEST"
-    },
-    "ranking": {
-      "title": "WEEKLY RANKING",
-      "pick": "ゲームを選ぶ",
-      "resets": "毎週月曜リセット",
-      "empty": "NO RECORD",
-      "mine": "MY BEST {value} · #{rank}",
-      "mineBeyond": "MY BEST {value} · #1,000+",
-      "chaseSeconds": "▲ {name} {gap}s",
-      "chaseScore": "▲ {name} {gap}",
-      "mineNone": "MY BEST –",
-      "guest": "ログインでランキングに登録",
-      "me": "YOU",
-      "failed": "ランキングを読み込めませんでした。",
-      "retry": "RETRY"
+      "guestName": "GUEST",
+      "gift": "挑戦状のプレゼント: 抽選券{n}枚"
     },
     "shop": {
       "title": "SHOP",
@@ -843,6 +829,19 @@
         "same": "SAFE"
       },
       "invite": "友だちの島に遊びに来て、宝物を掘ってみてください。"
+    },
+    "match": {
+      "title": "TODAY'S MATCH",
+      "play": "GAME START",
+      "ends": "残り {time}",
+      "yesterday": "昨日の1位",
+      "empty": "最初の記録を残そう",
+      "me": "YOU",
+      "vacant": "空き",
+      "rankSeconds": "▲ {name} {gap}秒",
+      "rankScore": "▲ {name} {gap}点",
+      "beyond": "1,000位圏外",
+      "label": "今日の一戦ランキング"
     }
   }
 }

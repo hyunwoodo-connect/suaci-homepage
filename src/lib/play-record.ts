@@ -44,6 +44,12 @@ export function readClear(eventId: string): ClearRecord | null {
   return Object.hasOwn(clears, eventId) ? clears[eventId] : null;
 }
 
+/** 이 기기에서 깬 게임이 하나라도 있나 */
+export function hasAnyClear(): boolean {
+  const clears = readClears();
+  return Object.keys(clears).length > 0;
+}
+
 /**
  * 이벤트를 깼다고 적는다. 돌려주는 것: 이번이 이 기기에서 처음 깬 것이고 그 기록이 남았나.
  * 적지 못하는 기기(저장을 막아 둔 브라우저)에서는 조용히 지나가고 false 다(놀이는 계속된다. 받았다고 알리면 옷장은 잠긴 채라 어긋난다)

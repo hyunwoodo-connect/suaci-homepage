@@ -37,6 +37,7 @@ describe("createPlaySession", () => {
       prizes: REWARD.boxes,
       balance: 15,
       isMember: true,
+      playId: "play-1",
     });
   });
 

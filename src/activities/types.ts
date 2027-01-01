@@ -16,6 +16,8 @@ interface RouteContext {
 /** 놀이 모듈의 입구 화면이 받는 값 — 요청 정보와 이벤트 레코드 */
 export interface EntranceProps extends RouteContext {
   event: EventDetail;
+  /** 친구가 보낸 도전장의 코드(주소의 vs — 모양을 본 값). 게임 틀만 쓴다 */
+  challengeCode?: string;
 }
 
 /** 놀이 모듈. 이벤트 페이지(`/refresh/{slug}`)와 그 아래 화면을 그린다. */

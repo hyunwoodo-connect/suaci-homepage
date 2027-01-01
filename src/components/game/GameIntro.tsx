@@ -5,7 +5,8 @@ import type { GameGoal } from "@/activities/game";
 import { REFRESH_PATH } from "@/constants/site";
 import type { Locale } from "@/i18n/routing";
 import type { Target } from "@/lib/compete";
-import { gameLabel, targetLine } from "@/lib/game-labels";
+import { gameLabel, targetLine, valueText } from "@/lib/game-labels";
+import type { Challenge, Ranking } from "@/types";
 
 import { BOX_PICTURE } from "./pictures";
 
@@ -21,6 +22,10 @@ interface GameIntroProps {
   bestText?: string | null;
   /** 넘을 기록: 이번 주 내 바로 위 사람이나 1위(서버가 준 값). 없으면 null */
   target?: Target | null;
+  /** 이번 주 랭킹 — 위에서 세 사람을 건다 */
+  ranking?: Ranking | null;
+  /** 친구의 도전장을 받고 왔으면 그 기록 */
+  challenge?: Challenge | null;
   /** 게임을 받는 중(0..1). 1 이면 '시작'이 열린다 */
   progress: number;
   isFailed: boolean;
@@ -39,6 +44,8 @@ export default function GameIntro({
   points,
   bestText = null,
   target = null,
+  ranking = null,
+  challenge = null,
   progress,
   isFailed,
   onStart,
@@ -54,7 +61,10 @@ export default function GameIntro({
     locale,
   );
   const myBest = bestText === null ? null : gameLabel("myBest", { record: bestText });
-  const rival = target ? targetLine(target) : null;
+  // 1위는 아래 순위표에 있다 — 쫓을 사람과 지킬 자리만 따로 말한다
+  const rival = target && target.is !== "top" ? targetLine(target) : null;
+  const leaders = ranking && ranking.kind !== "none" ? ranking.rows.slice(0, LEADERS) : [];
+  const kind = ranking?.kind === "score" ? "score" : "seconds";
   return (
     <div className="absolute inset-0 z-10 flex flex-col overflow-y-auto bg-paper px-[20px] text-ink select-none md:px-[32px]">
       <div className="flex h-[57px] shrink-0 items-center justify-between">
@@ -125,11 +135,43 @@ export default function GameIntro({
           </>
         ) : null}
       </p>
+      {challenge ? (
+        <p className="num m-0 mb-[16px] flex max-w-[420px] items-baseline gap-[12px] rounded-[18px] bg-ink px-[18px] py-[14px] text-paper [@media(max-height:480px)]:py-[8px]">
+          <span className="min-w-0 flex-1 truncate text-[20px] font-extrabold">
+            {gameLabel("versus", { name: challenge.name }, locale)}
+          </span>
+          <span className="text-[26px] leading-none font-black tracking-[-0.03em]">
+            {valueText(challenge.kind, challenge.value)}
+          </span>
+        </p>
+      ) : null}
       {myBest || rival ? (
         <ul className="num m-0 mb-[16px] flex list-none flex-col gap-[6px] border-l-2 border-ink p-0 pl-[12px] text-[16px] leading-[1.35] tracking-[-0.02em]">
           {myBest ? <li className="font-medium">{myBest}</li> : null}
           {rival ? <li>{rival}</li> : null}
         </ul>
+      ) : null}
+      {leaders.length > 0 ? (
+        <section
+          aria-label={gameLabel("week", {}, locale)}
+          className="mb-[16px] max-w-[420px] [@media(max-height:480px)]:hidden"
+        >
+          <p aria-hidden="true" className="m-0 mb-[6px] text-[13px] font-semibold text-grey">
+            {gameLabel("week", {}, locale)}
+          </p>
+          <ol className="num m-0 flex list-none flex-col p-0 text-[16px]">
+            {leaders.map((row) => (
+              <li
+                key={row.rank}
+                className="grid grid-cols-[34px_1fr_auto] items-center border-t border-line py-[7px]"
+              >
+                <span className="font-extrabold">{row.rank}</span>
+                <span className="truncate">{row.name}</span>
+                <span className="font-semibold">{valueText(kind, row.value)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
       ) : null}
       {/* 낮은 화면(눕힌 폰)에서도 시작이 첫 화면에 있게 바닥에 붙인다 */}
       <div className="sticky bottom-0 mt-auto flex h-[84px] w-full max-w-[420px] shrink-0 items-center bg-paper pb-[28px] [@media(max-height:480px)]:h-[62px] [@media(max-height:480px)]:pb-[10px]">
@@ -168,6 +210,8 @@ export default function GameIntro({
 
 /* ─── 내부 ─────────────────────────── */
 
+/** 시작 화면에 거는 이번 주 순위의 수 */
+const LEADERS = 3;
 /** 한 글자 이름('틈')의 크기(화면 폭의 %) — 이보다 크면 아래 목표가 밀려난다 */
 const TITLE_MAX_VW = 34;
 

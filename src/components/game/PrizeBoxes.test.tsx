@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PlayRecord, Standing, Target } from "@/lib/compete";
 import type { PlayOutcome } from "@/lib/play-session";
-import type { BoxPrize } from "@/types";
+import type { BoxPrize, Challenge } from "@/types";
+
+const { togetherApi } = vi.hoisted(() => ({ togetherApi: { send: vi.fn() } }));
+vi.mock("@/lib/api/together", () => ({ togetherApi }));
 
 vi.mock("@/lib/avatar/bundle", () => ({
   // 받는 중으로 둔다(그림이 오기 전의 칸 — 이름은 그대로 보인다)
@@ -21,11 +24,12 @@ function mount(
   prizes: BoxPrize[],
   over: Partial<PlayOutcome> = {},
   record?: PlayRecord,
-  rivals: { standing?: Standing; target?: Target } = {},
+  rivals: { standing?: Standing; target?: Target; challenge?: Challenge } = {},
 ) {
   const on = { onAgain: vi.fn(), onLeave: vi.fn(), onClose: vi.fn() };
   const outcome: PlayOutcome = { status: "rewarded", points: 10, prizes, isMember: true, ...over };
-  render(<PrizeBoxes outcome={outcome} record={record} {...rivals} {...on} />);
+  const game = { title: "틈", slug: "teum" };
+  render(<PrizeBoxes outcome={outcome} record={record} {...game} {...rivals} {...on} />);
   return on;
 }
 
@@ -37,6 +41,7 @@ function waitPop() {
 }
 
 beforeEach(() => {
+  togetherApi.send.mockResolvedValue("abcde12345");
   vi.useFakeTimers();
 });
 
@@ -44,7 +49,49 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const DARE: Challenge = {
+  code: "abcde12345",
+  slug: "teum",
+  title: "틈",
+  name: "라임",
+  kind: "seconds",
+  value: 43.2,
+};
+
 describe("PrizeBoxes", () => {
+  it.each([
+    [40, "WIN!"],
+    [50, "LOSE"],
+    [43.2, "DRAW"],
+  ])("도전장을 받고 %s초에 깼다 → %s, 두 사람의 기록", (value, verdict) => {
+    mount([], { status: "repeat" }, { kind: "seconds", value }, { challenge: DARE });
+    expect([!!screen.getByText(verdict), !!screen.getByText("라임")]).toEqual([true, true]);
+  });
+
+  it("도전장을 받고 깬 손님 → 가입하면 받는 것과 가는 길, 회원에게는 없다", () => {
+    const record: PlayRecord = { kind: "seconds", value: 40 };
+    mount([], { status: "repeat", isMember: false }, record, { challenge: DARE });
+    expect(screen.getByRole("link", { name: "가입하면 둘 다 뽑기권 1장" })).toBeTruthy();
+  });
+
+  it("서버에 남은 기록 → 도전장을 보내는 단추, 누르면 글과 링크가 복사된다", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    mount([], { status: "repeat", playId: "p1" }, { kind: "seconds", value: 40 });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "친구에게 도전장" }));
+    });
+    const text = `틈 40.0초, 이겨 봐! ${location.origin}/refresh/teum?vs=abcde12345`;
+    expect(writeText).toHaveBeenCalledWith(text);
+    vi.unstubAllGlobals();
+  });
+
+  it("서버에 남지 않은 기록 → 도전장을 보낼 수 없다", () => {
+    mount([], { status: "failed" }, { kind: "seconds", value: 40 });
+    expect(screen.queryByRole("button", { name: "친구에게 도전장" })).toBeNull();
+  });
+
   it("장면이 뜬 직후에 시작된 누름 → 버린다, 잠깐 뒤의 누름은 받는다", () => {
     mount([ITEM]);
     const box = screen.getByRole("button", { name: "랜덤박스 1 열기" });

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GameHost, GameModule } from "@/activities/game";
+import { keptChallenge } from "@/lib/challenge";
 import { readClear, recordClear } from "@/lib/play-record";
 import { readOwnedItems } from "@/lib/prize-box";
 import { resetRefresh } from "@/lib/refresh-state";
@@ -24,7 +25,8 @@ const fake = vi.hoisted(() => ({
 vi.mock("@/activities/games", () => ({ getGame: () => fake.game }));
 
 /** 서버 대역: 판 열기·깼다 알리기·잠긴 옷 */
-const { refreshApi, token } = vi.hoisted(() => ({
+const { refreshApi, togetherApi, token } = vi.hoisted(() => ({
+  togetherApi: { challenge: vi.fn(), send: vi.fn() },
   refreshApi: {
     locks: vi.fn(),
     me: vi.fn(),
@@ -36,6 +38,7 @@ const { refreshApi, token } = vi.hoisted(() => ({
   token: { value: null as string | null },
 }));
 vi.mock("@/lib/api/refresh", () => ({ refreshApi }));
+vi.mock("@/lib/api/together", () => ({ togetherApi }));
 vi.mock("@/lib/auth/token-store", () => ({ tokenStore: { getAccessToken: () => token.value } }));
 
 import GameShell from "./GameShell";
@@ -50,6 +53,8 @@ beforeEach(() => {
   refreshApi.clearPlay.mockResolvedValue({ first: true, reward: REWARD });
   refreshApi.ranking.mockResolvedValue({ ...WEEK, rows: [] });
   refreshApi.myRank.mockResolvedValue(WEEK);
+  togetherApi.send.mockResolvedValue("abcde12345");
+  togetherApi.challenge.mockResolvedValue(DARE);
   fake.host = null;
   fake.game = {
     id: "dots",
@@ -66,6 +71,16 @@ beforeEach(() => {
 /** 이번 주 랭킹의 머리(아무도 없는 주) */
 const WEEK = { eventId: "teum01", week: "2026W52", kind: "seconds" };
 
+/** 친구가 보낸 도전장 */
+const DARE = {
+  code: "abcde12345",
+  slug: "teum",
+  title: "틈",
+  name: "라임",
+  kind: "seconds",
+  value: 43.2,
+};
+
 /** 하루 첫 판의 보상: 10포인트 + 박스 셋(옷 하나, 덤 포인트 둘) */
 const REWARD = {
   points: 10,
@@ -77,7 +92,7 @@ const REWARD = {
 };
 
 /** 틀을 띄우고 게임 코드가 올 때까지 기다린다 */
-async function mount(eventId = "teum01") {
+async function mount(eventId = "teum01", challengeCode?: string) {
   const view = render(
     <GameShell
       locale="ko"
@@ -86,6 +101,7 @@ async function mount(eventId = "teum01") {
       slug="teum"
       activityId="dots"
       previewToken="pv"
+      challengeCode={challengeCode}
       points={10}
       boxes={3}
     />,
@@ -152,7 +168,7 @@ describe("GameShell", () => {
     refreshApi.clearPlay.mockResolvedValue({ first: false });
     await mount();
     await playThrough(7);
-    expect(screen.getByRole("status").textContent).toBe("오늘 보상은 받았어요");
+    expect(screen.getByText("오늘 보상은 받았어요").getAttribute("role")).toBe("status");
     fireEvent.click(screen.getByRole("button", { name: "RETRY" }));
     expect(fake.running.playAgain).toHaveBeenCalledTimes(1);
     act(() => fake.host?.onRound());
@@ -190,7 +206,7 @@ describe("GameShell", () => {
     refreshApi.ranking.mockResolvedValue({ ...WEEK, rows: [first] });
     await mount();
     expect(screen.getByText("MY BEST 42.0초")).toBeTruthy();
-    expect(screen.getByText("NO.1 · 일등 20.0초")).toBeTruthy();
+    expect([!!screen.getByText("일등"), !!screen.getByText("20.0초")]).toEqual([true, true]);
     expect(refreshApi.ranking).toHaveBeenCalledWith({ slug: "teum", previewToken: "pv" });
     expect(refreshApi.myRank).not.toHaveBeenCalled();
   });
@@ -210,6 +226,20 @@ describe("GameShell", () => {
     const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
     expect(rows).toEqual(["#4쉬는중28.5초", "#5YOU30.0초", "#6라임2331.0초"]);
     expect(screen.getByText("라임23 추월!")).toBeTruthy();
+  });
+
+  it("도전장 링크로 온 손님 → 시작 화면에 친구의 기록, 깨면 가입 뒤에 쓸 코드를 적어 둔다", async () => {
+    await mount("teum01", "abcde12345");
+    expect([!!screen.getByText("VS 라임"), !!screen.getByText("43.2초")]).toEqual([true, true]);
+    await playThrough(30);
+    expect(keptChallenge()).toBe("abcde12345");
+  });
+
+  it("다른 게임의 도전장 → 없는 것으로 친다", async () => {
+    togetherApi.challenge.mockResolvedValue({ ...DARE, slug: "walkies" });
+    await mount("teum01", "abcde12345");
+    await playThrough(30);
+    expect([screen.queryByText("VS 라임"), keptChallenge()]).toEqual([null, undefined]);
   });
 
   it("서버가 기록을 받지 않은 판 → 내 순위를 다시 묻지 않는다", async () => {

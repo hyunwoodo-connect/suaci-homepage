@@ -10,6 +10,7 @@ import type { Locale } from "@/i18n/routing";
 import { eventsApi } from "@/lib/api/events";
 import { refreshApi } from "@/lib/api/refresh";
 import { tokenStore } from "@/lib/auth/token-store";
+import { keepChallenge } from "@/lib/challenge";
 import type { PlayRecord } from "@/lib/compete";
 import { gameLabel, valueText } from "@/lib/game-labels";
 import { isLanguageStale } from "@/lib/game-words";
@@ -31,6 +32,7 @@ import {
 import DuoFilter from "./DuoFilter";
 import GameIntro from "./GameIntro";
 import PrizeBoxes from "./PrizeBoxes";
+import { useChallenge } from "./useChallenge";
 import { useRivals } from "./useRivals";
 
 interface GameShellProps {
@@ -43,6 +45,8 @@ interface GameShellProps {
   activityId: string;
   /** 미공개 놀거리의 미리보기 토큰 */
   previewToken?: string;
+  /** 친구가 보낸 도전장의 코드 */
+  challengeCode?: string;
   /** 하루 첫 판에 주는 포인트와 박스 수(시작 화면에 적는다. 실제 보상은 서버가 정한다) */
   points: number;
   boxes: number;
@@ -62,6 +66,7 @@ export default function GameShell({
   slug,
   activityId,
   previewToken,
+  challengeCode,
   points,
   boxes,
 }: GameShellProps) {
@@ -93,7 +98,19 @@ export default function GameShell({
     () => readBestText(eventId),
     () => null,
   );
-  const { target, standing, settle, clear: clearStanding } = useRivals({ slug, previewToken });
+  const challenge = useChallenge(challengeCode, slug);
+  /** 받은 도전장의 코드 — 게임을 다시 열지 않고 깬 순간에 읽는다 */
+  const acceptedRef = useRef<string | null>(null);
+  useEffect(() => {
+    acceptedRef.current = challenge?.code ?? null;
+  }, [challenge]);
+  const {
+    ranking,
+    target,
+    standing,
+    settle,
+    clear: clearStanding,
+  } = useRivals({ slug, previewToken });
   const game = getGame(activityId);
 
   useEffect(() => {
@@ -125,6 +142,9 @@ export default function GameShell({
             setRecord({ ...played, note });
             const at = Date.now();
             recordClear({ eventId, activityId, at, seconds, score });
+            // 가입하기 전에 깬 것이라야 선물이 있다 — 회원의 것은 적지 않는다
+            const accepted = acceptedRef.current;
+            if (accepted && tokenStore.getAccessToken() === null) keepChallenge(accepted);
             const cleared = session.clear(seconds, score, penalty).then(keepOutcome);
             pendingRef.current = cleared;
             // 서버에 판이 남은 뒤에 내 순위를 묻는다(연출이 도는 동안 온다)
@@ -183,6 +203,8 @@ export default function GameShell({
           points={points}
           bestText={bestText}
           target={target}
+          ranking={ranking}
+          challenge={challenge}
           progress={progress}
           isFailed={isFailed}
           onStart={() => setHasStarted(true)}
@@ -202,6 +224,9 @@ export default function GameShell({
           record={record}
           standing={standing}
           target={target}
+          challenge={challenge}
+          title={title}
+          slug={slug}
           next={next}
           onAgain={() => {
             setOutcome(null);

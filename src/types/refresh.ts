@@ -38,3 +38,9 @@ export type LuckyDraw = Api.LuckyDrawView;
 export type FriendIsle = Api.IslandView;
 /** 섬을 판 결과 */
 export type DigResult = Api.DigView;
+/** 오늘의 한 판과 그 순위, 어제의 1등 */
+export type Today = Api.TodayView;
+/** 어제의 1등 */
+export type Champion = Api.ChampionView;
+/** 친구가 보낸 도전장 */
+export type Challenge = Api.ChallengeView;

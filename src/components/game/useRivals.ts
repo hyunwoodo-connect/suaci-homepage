@@ -13,6 +13,8 @@ interface RivalsTarget {
 }
 
 interface Rivals {
+  /** 이번 주 랭킹(못 받았으면 null) */
+  ranking: Ranking | null;
   /** 시작 화면에 걸 넘을 기록(랭킹이 없거나 못 받았으면 null) */
   target: Target | null;
   /** 방금 깬 판 뒤의 이번 주 내 자리(회원만. 아직 묻는 중이거나 순위가 없으면 null) */
@@ -88,5 +90,5 @@ export function useRivals({ slug, previewToken }: RivalsTarget): Rivals {
   }, []);
 
   const target = pickTarget(mine, ranking);
-  return { target, standing, settle, clear };
+  return { ranking, target, standing, settle, clear };
 }

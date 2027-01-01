@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
 import { refreshApi } from "@/lib/api/refresh";
 import type { LuckyBoard } from "@/types";
@@ -16,10 +17,12 @@ interface LuckyZoneProps {
   /** 서버가 그릴 때의 오늘 — 날이 바뀌었으면 여기서 새로 받는다 */
   board: LuckyBoard;
   games: readonly LobbyGame[];
+  /** 두 칸 사이에 놓일 것(게임 목록) */
+  children?: ReactNode;
 }
 
 /** 운 놀이 두 칸: 오늘의 세 판과 상자, 캡슐 뽑기. 포인트와 뽑기권이 두 칸을 오가서 내 것을 같이 본다 */
-export default function LuckyZone({ board: drawn, games }: LuckyZoneProps) {
+export default function LuckyZone({ board: drawn, games, children }: LuckyZoneProps) {
   const lucky = useLucky();
   const [fresh, setFresh] = useState<LuckyBoard | null>(null);
   const board = fresh ?? drawn;
@@ -47,6 +50,7 @@ export default function LuckyZone({ board: drawn, games }: LuckyZoneProps) {
   return (
     <>
       <DailyQuest board={board} lucky={lucky} games={games} />
+      {children}
       <LuckyMachine board={board} lucky={lucky} />
     </>
   );

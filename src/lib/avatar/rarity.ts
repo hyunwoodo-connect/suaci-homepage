@@ -102,16 +102,6 @@ export function rarityRank(item: string): number {
   return RARITIES.indexOf(rarity);
 }
 
-/** 차림에서 자랑할 것: 에픽 이상을 드문 것부터. 서버가 준 남의 차림(칸 이름 → 고른 것)도 받는다 */
-export function showpieces(
-  look: Readonly<AvatarLook> | Readonly<Record<string, string>>,
-): string[] {
-  const items = Object.values(look),
-    worn = new Set(items);
-  const fancy = [...worn].filter((item) => rarityRank(item) >= RARITIES.indexOf("epic"));
-  return fancy.sort((a, b) => rarityRank(b) - rarityRank(a));
-}
-
 /** 전설을 하나라도 걸쳤나 */
 export function wearsLegend(look: Readonly<AvatarLook>): boolean {
   return Object.values(look).some((item) => rarityOf(item) === "legend");

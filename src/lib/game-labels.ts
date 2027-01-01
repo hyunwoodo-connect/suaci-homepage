@@ -128,6 +128,31 @@ const GAME_LABELS = {
     ja: "ログインすると報酬が保存されます",
   },
   login: "LOGIN",
+  /** 친구의 도전장 */
+  versus: "VS {name}",
+  win: "WIN!",
+  lose: "LOSE",
+  draw: "DRAW",
+  /** 도전장을 보내는 단추 */
+  challenge: { ko: "친구에게 도전장", en: "CHALLENGE A FRIEND", ja: "友だちに挑戦状" },
+  /** 도전장과 함께 가는 글 */
+  dare: {
+    ko: "{title} {record}, 이겨 봐!",
+    en: "{title}: {record}. Beat me!",
+    ja: "{title} {record}、勝ってみて！",
+  },
+  copied: "LINK COPIED",
+  sendFailed: {
+    ko: "연결 실패. 다시 시도해 주세요.",
+    en: "Couldn't connect. Try again.",
+    ja: "接続できませんでした。もう一度お試しください。",
+  },
+  /** 도전장을 받고 깬 손님에게 */
+  gift: {
+    ko: "가입하면 둘 다 뽑기권 1장",
+    en: "Sign up and you both get a ticket",
+    ja: "登録すると2人とも抽選券1枚",
+  },
 } as const satisfies Record<string, string | Words>;
 
 /** 틀의 글자 하나를 그 언어로. 서버에서도 그리는 화면(시작 화면)은 언어를 직접 넘긴다 */
@@ -142,7 +167,7 @@ export function gameLabel(
 }
 
 /** 걸린 시간을 읽는 글로: 49.4초 · 1분 12.3초(소수 한 자리) */
-export function recordText(seconds: number): string {
+export function recordText(seconds: number, locale: Locale = pageLocale()): string {
   const scaled = seconds * 10,
     // 버린다 — 게임 안 시계(preciseClockText)와 0.1초도 어긋나 보이지 않게. 1e-6 은 49.4 × 10 = 493.99999… 같은 소수 오차
     nudged = scaled + 1e-6,
@@ -150,15 +175,15 @@ export function recordText(seconds: number): string {
     spare = tenths % 600,
     minutes = (tenths - spare) / 600,
     rest = (spare / 10).toFixed(1);
-  if (minutes === 0) return gameLabel("seconds", { seconds: rest });
-  return gameLabel("minutes", { minutes, seconds: rest });
+  if (minutes === 0) return gameLabel("seconds", { seconds: rest }, locale);
+  return gameLabel("minutes", { minutes, seconds: rest }, locale);
 }
 
 /** 기록을 읽는 글로: 초는 49.4초, 점수는 1,350점 */
-export function valueText(kind: RecordKind, value: number): string {
-  if (kind === "seconds") return recordText(value);
+export function valueText(kind: RecordKind, value: number, locale: Locale = pageLocale()): string {
+  if (kind === "seconds") return recordText(value, locale);
   const score = value.toLocaleString("en-US");
-  return gameLabel("score", { score });
+  return gameLabel("score", { score }, locale);
 }
 
 /**

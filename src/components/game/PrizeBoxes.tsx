@@ -8,12 +8,15 @@ import { closetLabels } from "@/lib/avatar/closet-labels";
 import { pageLocale } from "@/lib/game-words";
 import { type Rarity, RARITY_BACKDROP, rarityOf } from "@/lib/avatar/rarity";
 import { LOGIN_PATH, REFRESH_PATH } from "@/constants/site";
+import { judgeDuel } from "@/lib/challenge";
 import type { PlayRecord, Rival, Standing, Target } from "@/lib/compete";
 import { gameLabel, selfLine, standingLine, targetLine, valueText } from "@/lib/game-labels";
 import type { NextGame } from "@/lib/next-game";
 import type { PlayOutcome } from "@/lib/play-session";
-import type { BoxPrize } from "@/types";
+import type { BoxPrize, Challenge } from "@/types";
 
+import ChallengeButton from "./ChallengeButton";
+import DuelResult from "./DuelResult";
 import { BOX_PICTURE, BURST_PICTURE } from "./pictures";
 import { usePrizePicture } from "./usePrizePicture";
 
@@ -35,6 +38,11 @@ interface PrizeBoxesProps {
   standing?: Standing | null;
   /** 손님에게 보일 이번 주 1위(서버가 준 값) */
   target?: Target | null;
+  /** 받고 온 친구의 도전장 */
+  challenge?: Challenge | null;
+  /** 게임의 이름과 주소 — 이 기록을 친구에게 보낼 때 쓴다 */
+  title: string;
+  slug: string;
   /** 다시 하기 */
   onAgain(): void;
   /** 이어서 권할 게임(없으면 그 줄을 그리지 않는다) */
@@ -58,6 +66,9 @@ export default function PrizeBoxes({
   record,
   standing = null,
   target = null,
+  challenge = null,
+  title,
+  slug,
   next = null,
   onAgain,
   onLeave,
@@ -131,6 +142,9 @@ export default function PrizeBoxes({
           record={record}
           standing={standing}
           target={target}
+          challenge={challenge}
+          title={title}
+          slug={slug}
           next={next}
           onAgain={onAgain}
           onLeave={onLeave}
@@ -353,6 +367,9 @@ interface EndSceneProps {
   record?: PlayRecord;
   standing: Standing | null;
   target: Target | null;
+  challenge: Challenge | null;
+  title: string;
+  slug: string;
   next: NextGame | null;
   onAgain(): void;
   onLeave(): void;
@@ -369,6 +386,9 @@ function EndScene({
   record,
   standing,
   target,
+  challenge,
+  title,
+  slug,
   next,
   onAgain,
   onLeave,
@@ -377,7 +397,10 @@ function EndScene({
   const items = outcome.prizes.filter((prize) => prize.kind === "item");
   const earned = earnedPoints(outcome);
   const note = outcomeNote(outcome);
-  const guest = guestNote(outcome, target);
+  const verdict = record && challenge ? judgeDuel(record, challenge) : null;
+  const isDuel = verdict !== null;
+  const guest = isDuel ? null : guestNote(outcome, target);
+  const { playId, isMember } = outcome;
   // 기록이 있으면 숫자가 주인공이다 — clear! 는 작게 물러난다
   const headingSize = record ? "text-[22px] tracking-[-0.03em]" : "text-[56px] tracking-[-0.05em]";
   return (
@@ -406,11 +429,17 @@ function EndScene({
       {/* 낮은 화면(눕힌 폰)은 둘로 나눈다 — 기록은 왼쪽, 순위·받은 것·로그인 안내는 오른쪽. 세운 화면에서는 두 묶음이 풀려 한 줄로 쌓인다 */}
       <div className="flex flex-1 flex-col items-center justify-center gap-[22px] px-[16px] py-[12px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:gap-[32px] [@media(max-height:480px)]:py-[4px]">
         <div className={RESULT_HALF}>
-          <h2 id={titleId} className={`m-0 leading-none font-medium ${headingSize}`}>
+          <h2
+            id={titleId}
+            className={isDuel ? "sr-only" : `m-0 leading-none font-medium ${headingSize}`}
+          >
             {gameLabel("cleared")}
           </h2>
-          {record ? <RecordHero record={record} /> : null}
-          {record?.note ? (
+          {record && challenge && verdict ? (
+            <DuelResult record={record} rival={challenge} verdict={verdict} />
+          ) : null}
+          {record && !isDuel ? <RecordHero record={record} /> : null}
+          {record?.note && !isDuel ? (
             <p className="m-0 max-w-[320px] text-center text-[14px] text-grey">{record.note}</p>
           ) : null}
         </div>
@@ -445,6 +474,14 @@ function EndScene({
               {note}
             </p>
           ) : null}
+          {isDuel && !isMember ? (
+            <a
+              href={`${LOGIN_PATH}?next=${REFRESH_PATH}`}
+              className="flex min-h-[44px] items-center text-center text-[17px] leading-[1.35] font-bold text-ink underline underline-offset-[4px]"
+            >
+              {gameLabel("gift")}
+            </a>
+          ) : null}
           {guest ? (
             <p className="m-0 flex flex-col items-center gap-[2px] text-center text-[14px] leading-[1.4] text-grey">
               {guest.top ? <span className="num text-[16px] text-ink">{guest.top}</span> : null}
@@ -468,6 +505,14 @@ function EndScene({
         >
           {gameLabel("again")}
         </button>
+        {playId && record ? (
+          <ChallengeButton
+            slug={slug}
+            playId={playId}
+            isMember={isMember}
+            text={dareText(title, record)}
+          />
+        ) : null}
         {next ? (
           // 게임 틀은 게임마다 새로 선다 — 앞 게임의 3D 를 확실히 내려놓게 새 문서로 연다
           <a
@@ -620,6 +665,12 @@ function prizeName(prize: BoxPrize): string {
   const locale = pageLocale(),
     { options, isles } = closetLabels(locale);
   return options[prize.item] ?? isles[prize.item] ?? prize.item;
+}
+
+// 도전장과 함께 가는 글
+function dareText(title: string, { kind, value }: PlayRecord): string {
+  const record = valueText(kind, value);
+  return gameLabel("dare", { title, record });
 }
 
 // 이번 판에 받은 포인트: 늘 주는 것 + 박스에서 나온 덤

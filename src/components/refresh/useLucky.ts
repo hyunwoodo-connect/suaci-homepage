@@ -80,9 +80,11 @@ export function useLucky(): LuckyControl {
     };
     load();
     const stop = onReturn(load);
+    window.addEventListener(TICKETS_EVENT, load);
     return () => {
       cancelled = true;
       stop();
+      window.removeEventListener(TICKETS_EVENT, load);
     };
   }, [isMember, recheckSession]);
 
@@ -174,6 +176,9 @@ export function useLucky(): LuckyControl {
     },
   };
 }
+
+/** 밖에서 뽑기권이 생겼다(도전장 선물) — 내 것을 다시 받게 알린다 */
+export const TICKETS_EVENT = "suaci:tickets";
 
 /** 화면으로 돌아올 때마다(뒤로 가기로 되살아났거나 다른 탭에서 왔거나) 부른다. 돌려준 것을 부르면 그만둔다 */
 export function onReturn(job: () => void): () => void {

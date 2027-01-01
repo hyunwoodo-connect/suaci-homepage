@@ -9,11 +9,13 @@ import { REFRESH_PATH } from "@/constants/site";
 import { ApiClientError } from "@/lib/api/errors";
 import { refreshApi } from "@/lib/api/refresh";
 import { useAuth } from "@/lib/auth/auth-context";
-import { claimHeldOnce } from "@/lib/refresh-claim";
+import { acceptKeptChallenge, claimHeldOnce } from "@/lib/refresh-claim";
 import { patchMe, reloadRefresh } from "@/lib/refresh-state";
 import type { ClaimedPlays, MeRefresh } from "@/types";
 
 import PlayIcon from "./PlayIcon";
+import { useHasCleared } from "./useHasCleared";
+import { TICKETS_EVENT } from "./useLucky";
 import { useRefresh } from "./useRefresh";
 
 /** 서버의 이름 규칙(한글·일본어·영문·숫자 2~10자)과 같다 — 보내기 전에 같은 까닭을 먼저 알린다 */
@@ -30,21 +32,34 @@ export default function RefreshMine() {
   const { status, user } = useAuth();
   const { me, isMeLoading } = useRefresh();
   const [moved, setMoved] = useState<ClaimedPlays | null>(null);
+  const [gift, setGift] = useState(0);
+  const hasCleared = useHasCleared();
   const userId = user?.userId;
 
   useEffect(() => {
     if (status !== "authenticated" || !userId) return;
     let cancelled = false;
-    void claimHeldOnce(userId).then((claimed) => {
-      if (cancelled || !claimed) return;
-      setMoved(claimed);
-      // 옮겨 온 포인트와 옷이 보이게 다시 받는다(받는 중이던 것은 옮기기 전의 값일 수 있다)
-      void reloadRefresh();
-    });
+    const settle = async () => {
+      const claimed = await claimHeldOnce(userId);
+      if (claimed && !cancelled) {
+        setMoved(claimed);
+        // 옮겨 온 포인트와 옷이 보이게 다시 받는다(받는 중이던 것은 옮기기 전의 값일 수 있다)
+        void reloadRefresh();
+      }
+      const tickets = await acceptKeptChallenge(userId);
+      if (tickets === 0) return;
+      const arrived = new Event(TICKETS_EVENT);
+      window.dispatchEvent(arrived);
+      if (!cancelled) setGift(tickets);
+    };
+    void settle();
     return () => {
       cancelled = true;
     };
   }, [status, userId]);
+
+  // 손님에게 로그인은 첫 판을 깬 뒤에 권한다 — 놀기도 전에 가입 얘기부터 꺼내지 않는다
+  if (status === "anonymous" && !hasCleared) return null;
 
   // 로그인 상태를 알기 전에도 같은 칸이 같은 높이로 서 있다 — 정해진 뒤에 아래 게임들이 밀려 내려가지 않게
   return (
@@ -71,6 +86,11 @@ export default function RefreshMine() {
       {moved ? (
         <p role="status" className="num m-0 text-[14px] leading-[1.4] text-grey">
           {t("moved", { points: moved.points, items: moved.items.length })}
+        </p>
+      ) : null}
+      {gift > 0 ? (
+        <p role="status" className="num m-0 text-[16px] leading-[1.4] font-extrabold">
+          {t("gift", { n: gift })}
         </p>
       ) : null}
     </section>

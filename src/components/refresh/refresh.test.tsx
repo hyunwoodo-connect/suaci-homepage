@@ -4,23 +4,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ko from "@/messages/ko.json";
 import { ApiClientError } from "@/lib/api/errors";
+import { keepChallenge, keptChallenge } from "@/lib/challenge";
+import { recordClear } from "@/lib/play-record";
 import { readOwnedItems } from "@/lib/prize-box";
 import { patchBalance, resetRefresh } from "@/lib/refresh-state";
 
-const { refreshApi, auth, token } = vi.hoisted(() => ({
+const { refreshApi, togetherApi, auth, token } = vi.hoisted(() => ({
+  togetherApi: { today: vi.fn(), myToday: vi.fn(), accept: vi.fn() },
   refreshApi: {
     locks: vi.fn(),
     me: vi.fn(),
     claim: vi.fn(),
     setNickname: vi.fn(),
     buy: vi.fn(),
-    ranking: vi.fn(),
-    myRank: vi.fn(),
   },
   auth: { status: "anonymous", user: null as { userId: string } | null },
   token: { value: null as string | null },
 }));
 vi.mock("@/lib/api/refresh", () => ({ refreshApi }));
+vi.mock("@/lib/api/together", () => ({ togetherApi }));
 vi.mock("@/lib/auth/auth-context", () => ({ useAuth: () => auth }));
 vi.mock("@/lib/auth/token-store", () => ({ tokenStore: { getAccessToken: () => token.value } }));
 vi.mock("@/lib/avatar/bundle", () => ({
@@ -38,8 +40,8 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 import ItemShop from "./ItemShop";
-import Rankings from "./Rankings";
 import RefreshMine from "./RefreshMine";
+import TodayMatch from "./TodayMatch";
 import { formatRankValue } from "./rank-format";
 
 const ME = {
@@ -81,11 +83,38 @@ beforeEach(() => {
   refreshApi.locks.mockResolvedValue({ items: LOCKED });
   refreshApi.me.mockResolvedValue(ME);
   refreshApi.claim.mockResolvedValue({ plays: 0, points: 0, items: [], balance: 120 });
-  refreshApi.myRank.mockResolvedValue({ eventId: "teum01", week: "2026W52", kind: "seconds" });
 });
 
 describe("RefreshMine", () => {
-  it("손님 → 로그인하면 무엇이 달라지는지와 로그인으로 가는 길(refresh 로 돌아온다)", async () => {
+  it("아직 하나도 안 깬 손님 → 로그인 얘기를 꺼내지 않는다", async () => {
+    await mount(<RefreshMine />);
+    expect(screen.queryByRole("link", { name: "LOGIN" })).toBeNull();
+  });
+
+  it("도전장을 받고 깬 뒤 로그인했으면 → 손님 때의 판을 옮긴 뒤에 선물을 받고, 적어 둔 코드를 지운다", async () => {
+    logIn();
+    keepChallenge("abcde12345");
+    togetherApi.accept.mockResolvedValue(1);
+    await mount(<RefreshMine />);
+    const claimedAt = refreshApi.claim.mock.invocationCallOrder[0];
+    const acceptedAt = togetherApi.accept.mock.invocationCallOrder[0];
+    expect([claimedAt < acceptedAt, !!screen.getByText("도전장 선물: 뽑기권 1장")]).toEqual([
+      true,
+      true,
+    ]);
+    expect(keptChallenge()).toBeUndefined();
+  });
+
+  it("선물을 받다 서버에 닿지 못하면 → 코드를 남겨 다음에 다시 묻는다", async () => {
+    logIn();
+    keepChallenge("abcde12345");
+    togetherApi.accept.mockRejectedValue(new Error("offline"));
+    await mount(<RefreshMine />);
+    expect(keptChallenge()).toBe("abcde12345");
+  });
+
+  it("깬 적이 있는 손님 → 로그인하면 무엇이 달라지는지와 로그인으로 가는 길(refresh 로 돌아온다)", async () => {
+    recordClear({ eventId: "teum01", activityId: "teum", at: 1, seconds: 40 });
     await mount(<RefreshMine />);
     const link = screen.getByRole("link", { name: "LOGIN" });
     expect(link.getAttribute("href")).toBe("/login?next=/refresh");
@@ -155,66 +184,51 @@ describe("RefreshMine", () => {
   });
 });
 
-describe("Rankings", () => {
-  const GAMES = [
-    { slug: "teum", title: "틈" },
-    { slug: "walkies", title: "산책 갈 사람?" },
-  ];
-  const rows = [1, 2, 3, 4, 5, 6].map((rank) => ({
-    rank,
-    name: `사람${rank}`,
-    value: 60 + rank,
-    achievedAt: 1,
-  }));
-  const ranking = { eventId: "teum01", week: "2026W52", kind: "seconds", rows };
-
-  it("위에서 다섯 줄만, 값은 분:초로. 손님에게는 로그인하면 오른다고", async () => {
-    refreshApi.ranking.mockResolvedValue(ranking);
-    await mount(<Rankings games={GAMES} />);
-    expect([
-      !!screen.getByRole("heading", { name: "WEEKLY RANKING" }),
-      screen.getAllByRole("listitem").length,
-      !!screen.getByText("1:01.0"),
-      !!screen.getByText("로그인하면 랭킹에 등록돼요"),
-    ]).toEqual([true, 5, true, true]);
-    expect(refreshApi.myRank).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [{ value: 83.4, rank: 12 }, "MY BEST 1:23.4 · #12"],
-    [{ value: 83.4, isBeyond: true }, "MY BEST 1:23.4 · #1,000+"],
-    [
-      { value: 83.4, rank: 5, above: { rank: 4, name: "쉬는중", value: 81.9 } },
-      "MY BEST 1:23.4 · #5 · ▲ 쉬는중 1.5s",
+describe("TodayMatch", () => {
+  const TODAY = {
+    kstDay: "20270101",
+    endsAt: Date.now() + 60 * 60 * 1000,
+    game: { eventId: "claw01", slug: "claw", title: "인형 뽑기", rank: "seconds" as const },
+    rows: [
+      { rank: 1, name: "일등", value: 41.3, achievedAt: 1 },
+      { rank: 2, name: "이등", value: 48, achievedAt: 1 },
     ],
-    [{}, "MY BEST –"],
-    [{ value: 83.4, isHidden: true }, "MY BEST –"],
-  ])("회원의 내 기록 %o → %s", async (mine, line) => {
+  };
+  const MINE = { eventId: "claw01", week: "20270101", kind: "seconds", value: 70.1, rank: 4 };
+
+  beforeEach(() => {
+    togetherApi.today.mockResolvedValue(TODAY);
+  });
+
+  it("읽는 차례는 1등부터, 빈 자리는 비었다고. 오늘의 게임으로 가는 길", async () => {
+    await mount(<TodayMatch today={TODAY} games={[]} />);
+    const seats = screen.getAllByRole("listitem").map((seat) => seat.textContent);
+    const href = screen.getByRole("link", { name: "GAME START" }).getAttribute("href");
+    expect([seats, href]).toEqual([["일등0:41.3", "이등0:48.0", "비었어요"], "/refresh/claw"]);
+    expect(togetherApi.myToday).not.toHaveBeenCalled();
+  });
+
+  it("회원 → 내 등수와 바로 위 사람까지 남은 차이", async () => {
     logIn();
-    refreshApi.ranking.mockResolvedValue({ ...ranking, rows: [] });
-    refreshApi.myRank.mockResolvedValue({
-      eventId: "teum01",
-      week: "2026W52",
-      kind: "seconds",
-      ...mine,
-    });
-    await mount(<Rankings games={GAMES} />);
-    expect([!!screen.getByText(line), !!screen.getByText("NO RECORD")]).toEqual([true, true]);
+    const above = { rank: 3, name: "느긋", value: 65.3 };
+    togetherApi.myToday.mockResolvedValue({ ...MINE, above });
+    await mount(<TodayMatch today={TODAY} games={[]} />);
+    expect([!!screen.getByText("#4"), !!screen.getByText("▲ 느긋 4.8초")]).toEqual([true, true]);
   });
 
-  it("랭킹을 받지 못하거나 랭킹이 없는 놀거리 → 줄 없이 고르는 칸만 남는다", async () => {
-    refreshApi.ranking.mockRejectedValue(new Error("offline"));
-    await mount(<Rankings games={GAMES} />);
-    expect([screen.queryByRole("list"), !!screen.getByRole("combobox")]).toEqual([null, true]);
+  it("어제의 1등이 있으면 → 시상대 옆에 선다", async () => {
+    const champion = { name: "어제왕", value: 50, title: "틈", kind: "seconds" as const };
+    const crowned = { ...TODAY, champion };
+    togetherApi.today.mockResolvedValue(crowned);
+    await mount(<TodayMatch today={crowned} games={[]} />);
+    expect([!!screen.getByText("어제왕"), !!screen.getByText("어제의 1등")]).toEqual([true, true]);
   });
 
-  it("게임을 고르면 → 그 게임의 랭킹만 새로 받는다(다른 게임은 묻지 않는다)", async () => {
-    refreshApi.ranking.mockResolvedValue(ranking);
-    await mount(<Rankings games={GAMES} />);
-    await act(async () => {
-      fireEvent.change(screen.getByRole("combobox"), { target: { value: "walkies" } });
-    });
-    expect(refreshApi.ranking.mock.calls).toEqual([[{ slug: "teum" }], [{ slug: "walkies" }]]);
+  it("오늘 열린 게임이 없으면 → 아무것도 없다", async () => {
+    const closed = { ...TODAY, game: undefined, rows: [] };
+    togetherApi.today.mockResolvedValue(closed);
+    await mount(<TodayMatch today={closed} games={[]} />);
+    expect(screen.queryByRole("link", { name: "GAME START" })).toBeNull();
   });
 });
 

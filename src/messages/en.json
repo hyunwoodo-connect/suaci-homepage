@@ -757,22 +757,8 @@
       "login": "LOGIN",
       "failed": "loading failed. refresh the page.",
       "moved": "saved {points}P and {items} items to your account.",
-      "guestName": "GUEST"
-    },
-    "ranking": {
-      "title": "WEEKLY RANKING",
-      "pick": "choose a game",
-      "resets": "resets every monday",
-      "empty": "NO RECORD",
-      "mine": "MY BEST {value} · #{rank}",
-      "mineBeyond": "MY BEST {value} · #1,000+",
-      "chaseSeconds": "▲ {name} {gap}s",
-      "chaseScore": "▲ {name} {gap}",
-      "mineNone": "MY BEST –",
-      "guest": "log in to enter the ranking",
-      "me": "YOU",
-      "failed": "couldn't load the ranking.",
-      "retry": "RETRY"
+      "guestName": "GUEST",
+      "gift": "Challenge gift: {n} ticket"
     },
     "shop": {
       "title": "SHOP",
@@ -843,6 +829,19 @@
         "same": "SAFE"
       },
       "invite": "visit a friend's island and dig for treasure."
+    },
+    "match": {
+      "title": "TODAY'S MATCH",
+      "play": "GAME START",
+      "ends": "{time} left",
+      "yesterday": "Yesterday's NO.1",
+      "empty": "Set the first record",
+      "me": "YOU",
+      "vacant": "Open",
+      "rankSeconds": "▲ {name} {gap}s",
+      "rankScore": "▲ {name} {gap}",
+      "beyond": "#1,000+",
+      "label": "Today's match ranking"
     }
   }
 }

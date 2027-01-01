@@ -17,6 +17,8 @@ export interface PlayOutcome {
   balance?: number;
   /** 회원의 판이었나(손님이면 로그인하라고 알린다) */
   isMember: boolean;
+  /** 서버에 남은 판의 번호 — 이 기록으로 도전장을 만든다(남지 않은 판이면 없다) */
+  playId?: string;
 }
 
 /** 놀거리 하나의 판을 열고 닫는 것 */
@@ -73,9 +75,10 @@ export function createPlaySession({
         const playId = await play.playId;
         const report = () => api.clearPlay(playId, seconds, play.asMember, score, penalty);
         const cleared = await withRetry(report);
-        if (!cleared.first || !cleared.reward) return { ...base, status: "repeat" };
+        const saved = { ...base, playId };
+        if (!cleared.first || !cleared.reward) return { ...saved, status: "repeat" };
         const { points, boxes } = cleared.reward;
-        return { ...base, status: "rewarded", points, prizes: boxes, balance: cleared.balance };
+        return { ...saved, status: "rewarded", points, prizes: boxes, balance: cleared.balance };
       } catch (err) {
         const isRejected = err instanceof ApiClientError && err.code === REJECTED;
         return { ...base, status: isRejected ? "rejected" : "failed" };

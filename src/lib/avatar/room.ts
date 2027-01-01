@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import type { LoadedAsset } from "@/lib/asset-kit/load";
 import { createAssetLoader } from "@/lib/asset-kit/load";
@@ -18,6 +17,7 @@ import type { RigHandle } from "./rig";
 import { setupRig } from "./rig";
 import type { AvatarLook, BodyId, Locks } from "./outfit";
 import { isleOf } from "./sets";
+import { createShadow, createStage } from "./stage";
 import type { PoseInput } from "./rig-pose";
 import type { StudioHost } from "./studio";
 import { Studio } from "./studio";
@@ -110,18 +110,11 @@ export interface OpenRoom {
   stop(): void;
 }
 
-/** 하늘빛·땅빛과 그 세기, 해의 세기 — 놀이(틈)의 꾸미기 씬과 같은 밝기 */
-const SKY_LIGHT = 0xffffff,
-  GROUND_LIGHT = 0xd2d5d4,
-  SKY_POWER = 2.0,
-  SUN_POWER = 1.3;
 /** 땅의 높이(아바타를 담은 틀 기준)와, 보드를 탔을 때 떠 있는 높이(m) */
 const GROUND = -0.8,
   BOARD_LIFT = 0.36;
-/** 발밑 그림자: 반지름(m)·짙기, 땅에서 조금 위(같은 높이면 두 면이 겹쳐 깨져 보인다) */
-const SHADOW_RADIUS = 0.72,
-  SHADOW_INK = 0.2,
-  SHADOW_Y = -0.785;
+/** 그림자는 땅에서 조금 위(같은 높이면 두 면이 겹쳐 깨져 보인다) */
+const SHADOW_Y = -0.785;
 
 /**
  * 방을 연다: 기록을 읽어 차림을 정하고, 몸과 그 차림의 부품·무늬를 받은 뒤 그리기 시작한다.
@@ -338,71 +331,6 @@ export function openAvatarRoom(
       set.dispose();
       models.dispose();
       stage.dispose();
-    },
-  };
-}
-
-/* ─── 내부 ─────────────────────────── */
-
-// 발밑 그림자: 가운데가 짙고 가장자리로 사라지는 둥근 그림자(바닥에 눕힌 원판)
-function createShadow(): THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial> {
-  const size = 128,
-    half = size / 2;
-  const pad = document.createElement("canvas");
-  pad.width = size;
-  pad.height = size;
-  const pen = pad.getContext("2d");
-  if (pen) {
-    const fade = pen.createRadialGradient(half, half, 0, half, half, half);
-    fade.addColorStop(0, `rgba(20,20,20,${SHADOW_INK})`);
-    fade.addColorStop(0.55, `rgba(20,20,20,${SHADOW_INK * 0.45})`);
-    fade.addColorStop(1, "rgba(20,20,20,0)");
-    pen.fillStyle = fade;
-    pen.fillRect(0, 0, size, size);
-  }
-  const map = new THREE.CanvasTexture(pad),
-    geometry = new THREE.CircleGeometry(SHADOW_RADIUS, 40),
-    material = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
-  const shadow = new THREE.Mesh(geometry, material);
-  shadow.rotation.x = -Math.PI / 2;
-  return shadow;
-}
-
-// 그리는 틀: 렌더러·장면·카메라·빛·반사.
-function createStage(canvas: HTMLCanvasElement) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  // 고해상도 화면도 배율 2 까지만 그린다(배율을 올리면 그릴 픽셀 수가 제곱으로 는다)
-  const deviceRatio = window.devicePixelRatio || 1;
-  const pixelRatio = Math.min(deviceRatio, 2);
-  renderer.setPixelRatio(pixelRatio);
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-  const sky = new THREE.HemisphereLight(SKY_LIGHT, GROUND_LIGHT, SKY_POWER);
-  // 해는 얼굴 앞 위쪽에서 — 어느 쪽으로 돌려 봐도 얼굴과 옷의 앞이 밝다
-  const sun = new THREE.DirectionalLight(SKY_LIGHT, SUN_POWER);
-  sun.position.set(3, 7, 6);
-  scene.add(sky, sun);
-  // 몸과 부품이 바람 넣은 풍선처럼 매끈하게 빛나게 하는 반사
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  const envTex = pmrem.fromScene(room, 0.04).texture;
-  pmrem.dispose();
-  scene.environment = envTex;
-  return {
-    renderer,
-    scene,
-    camera,
-    resize() {
-      const width = canvas.clientWidth || innerWidth,
-        height = canvas.clientHeight || innerHeight;
-      renderer.setSize(width, height, false);
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
-    },
-    dispose() {
-      envTex.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
     },
   };
 }
