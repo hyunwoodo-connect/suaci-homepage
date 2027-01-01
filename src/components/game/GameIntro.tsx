@@ -61,9 +61,9 @@ export default function GameIntro({
     locale,
   );
   const myBest = bestText === null ? null : gameLabel("myBest", { record: bestText });
-  const rival = target ? targetLine(target) : null;
-  // 1위는 아래 순위표에 있다 — 순위표를 접는 낮은 화면에서만 한 줄로 말한다
+  // 1위는 아래 순위표에 있다 — 순위표를 접는 낮은 화면에서만, 도전장의 상대가 없을 때 한 줄로 말한다
   const isListed = target?.is === "top",
+    rival = target && !(isListed && challenge) ? targetLine(target) : null,
     isOnlyListed = isListed && myBest === null;
   const leaders = ranking && ranking.kind !== "none" ? ranking.rows.slice(0, LEADERS) : [];
   const kind = ranking?.kind === "score" ? "score" : "seconds";
@@ -88,14 +88,14 @@ export default function GameIntro({
       <p className="sr-only">{goalName}</p>
       <p
         aria-hidden="true"
-        className="num m-0 mt-[24px] flex items-center gap-[10px] text-[20px] font-extrabold tracking-[-0.02em] [@media(max-height:480px)]:mt-[14px]"
+        className="num m-0 mt-[24px] flex items-center gap-[10px] text-[20px] font-extrabold tracking-[-0.02em] [@media(max-height:480px)]:mt-[8px]"
       >
         <span className="play-tag">{gameLabel("mission", {}, locale)}</span>
         {goal.name[locale]} {goal.count}
       </p>
       <p
         aria-hidden="true"
-        className="m-0 mt-[20px] mb-[16px] flex items-center [@media(max-height:480px)]:mt-[10px] gap-[10px] text-[20px] font-medium tracking-[-0.02em]"
+        className="m-0 mt-[20px] mb-[16px] flex items-center [@media(max-height:480px)]:my-[6px] gap-[10px] text-[20px] font-medium tracking-[-0.02em]"
       >
         <Image
           src={goal.picture}
@@ -138,7 +138,7 @@ export default function GameIntro({
         ) : null}
       </p>
       {challenge ? (
-        <p className="num m-0 mb-[16px] flex max-w-[420px] items-baseline gap-[12px] rounded-[18px] bg-ink px-[18px] py-[14px] text-paper [@media(max-height:480px)]:py-[8px]">
+        <p className="num m-0 mb-[16px] flex max-w-[420px] items-baseline gap-[12px] rounded-[18px] bg-ink px-[18px] py-[14px] text-paper [@media(max-height:480px)]:mb-[8px] [@media(max-height:480px)]:py-[6px]">
           <span className="min-w-0 flex-1 truncate text-[20px] font-extrabold">
             {gameLabel("versus", { name: challenge.name }, locale)}
           </span>

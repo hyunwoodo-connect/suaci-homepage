@@ -97,17 +97,17 @@ export default function TodayMatch({ today: drawn, games }: TodayMatchProps) {
   const seats = champion ? 4 : 3;
   const view: LineupView = { width: seats * SEAT, bottom: FLOOR };
 
+  // 아직 아무도 없으면 시상대만큼만 — 사람이 설 자리를 비워 두면 화면이 휑하다
+  const alone = rows.length > 0 ? "aspect-[3.24/2.75]" : "aspect-[3.24/1.1]",
+    ratio = champion ? "aspect-[4.32/2.75]" : alone;
+
   if (!game) return null;
   const listed = games.find(({ event }) => event.eventId === game.eventId);
   const title = listed?.event.card.title ?? game.title;
   const kind = game.rank;
   return (
     <section aria-label={t("label")} className="flex flex-col">
-      <Lineup
-        spots={spots}
-        view={view}
-        className={`mx-auto w-full max-w-[640px] ${champion ? "aspect-[4.32/2.75]" : "aspect-[3.24/2.75]"}`}
-      />
+      <Lineup spots={spots} view={view} className={`mx-auto w-full max-w-[640px] ${ratio}`} />
       {/* 이름과 기록은 제 사람 바로 아래. 읽는 차례는 1등부터 */}
       <ol
         className="m-0 mx-auto grid w-full max-w-[640px] list-none p-0"
