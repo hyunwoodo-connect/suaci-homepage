@@ -439,11 +439,18 @@ export class Island {
         corner = mat.attributes.position,
         weave = mat.attributes.uv,
         wayX = push[0] / force,
-        wayY = push[1] / force;
+        wayY = push[1] / force,
+        // 화살표가 가장자리에서 잘리지 않게 폭에 딱 떨어지는 줄 수로 놓는다
+        sideways = wide * wayY,
+        endways = long * wayX,
+        span = Math.abs(sideways) + Math.abs(endways),
+        columns = span / 1.1,
+        fitting = Math.round(columns),
+        lanes = Math.max(1, fitting);
       for (let i = 0; i < corner.count; i += 1) {
         const x = corner.getX(i),
           y = corner.getY(i),
-          across = (x * wayY - y * wayX) / 1.1 + 0.5,
+          across = ((x * wayY - y * wayX) / span + 0.5) * lanes,
           along = (x * wayX + y * wayY) / 0.8;
         weave.setXY(i, across, along);
       }

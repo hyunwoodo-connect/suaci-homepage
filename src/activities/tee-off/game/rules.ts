@@ -24,6 +24,8 @@ const TAIL = 0.95,
   SEEN = 2;
 /** 첫 손님을 위한 첫 홀의 너그러운 구멍 */
 const WELCOME = 2.2;
+/** 아무리 너그러워도 공의 가운데가 구멍 안에 있어야 들어간다(m): 옆을 지나는 공은 안 들어간다 */
+const RIM = 0.9;
 
 /** 일어난 일 */
 export type Happening =
@@ -130,9 +132,10 @@ export class Links {
       over = this.time - SPENT,
       spent = Math.max(0, over) / 4,
       pulled = isHasty ? 0 : Math.min(7, spent),
-      warm = this.hole === 0 ? WELCOME : 0;
+      warm = this.hole === 0 ? WELCOME : 0,
+      wider = SINK.near + helped * 0.2;
     return {
-      near: SINK.near + helped * 0.2,
+      near: Math.min(RIM, wider),
       speed: SINK.speed + (helped + pulled) * 1.5 + warm,
       reach: (helped + pulled) * 0.5,
     };

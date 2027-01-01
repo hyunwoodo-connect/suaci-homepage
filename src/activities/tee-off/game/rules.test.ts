@@ -4,7 +4,7 @@ import { type Rng, seeded } from "@/lib/game-kit/random";
 
 import { TARGET } from "../goal";
 import { type Course, DESIGNS, layRound, mirrored } from "./course";
-import { BALL, Ground } from "./ground";
+import { BALL, CUP, Ground } from "./ground";
 import { TICK } from "./roll";
 import { type Happening, Links, TIMES } from "./rules";
 import { HANDS, mash, play, shotsFrom } from "./testing";
@@ -128,6 +128,13 @@ describe("실수", () => {
     expect(links.phase).toBe("rest");
     expect([links.ball.x, links.ball.y]).toEqual([0, 0]);
     expect([links.misses, links.combo]).toEqual([1, 0]);
+  });
+
+  it("아무리 오래 돌고 많이 놓쳐도 → 구멍 밖을 지나는 공은 들어가지 않는다", () => {
+    const links = rest(PLAIN);
+    links.slips = 20;
+    links.time = 300;
+    expect(links.mercy.near).toBeLessThan(CUP);
   });
 
   it("한 홀에서 아홉 번 놓치고 물에 빠짐 → 구멍 바로 앞의 빈 자리에 내려 준다", () => {

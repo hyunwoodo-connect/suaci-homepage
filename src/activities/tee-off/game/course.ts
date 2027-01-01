@@ -255,7 +255,7 @@ const BELTS: readonly Course[] = [
     open: [1, 2],
     belts: [{ at: [0, 3.2], half: [2.2, 1.3], push: [7, 0] }],
   },
-  // 반은 앞으로, 반은 물 쪽으로
+  // 한쪽은 거꾸로, 한쪽은 앞으로: 밀어 주는 쪽으로 돌아간다
   {
     par: 1,
     tee: [-0.9, 0],
@@ -263,8 +263,8 @@ const BELTS: readonly Course[] = [
     floor: lane(2.2, 7.5),
     open: [1, 2],
     belts: [
-      { at: [-1.1, 3.3], half: [1.1, 1.3], push: [5, -3] },
-      { at: [1.1, 3.3], half: [1.1, 1.3], push: [3, 4] },
+      { at: [-1.1, 3.3], half: [1.04, 1.3], push: [0, -6] },
+      { at: [1.1, 3.3], half: [1.04, 1.3], push: [0, 5] },
     ],
   },
 ];
