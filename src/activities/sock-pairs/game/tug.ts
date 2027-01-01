@@ -1,7 +1,8 @@
 import type { Rng } from "@/lib/game-kit/random";
 
 // 줄다리기의 판정(순수 함수). 양말의 저쪽 끝을 무언가가 붙들고 있다 — 힘을 줬다(팽팽) 풀었다(느슨)를 되풀이한다.
-// 저쪽이 힘을 주는 동안 손가락을 멀리 끌고 있거나 확 당기면 툭 놓치고(한 번 당긴 만큼을 잃는다),
+// 저쪽이 힘을 주는 동안 손가락을 더 멀리 끌고 있거나 확 당기면 툭 놓치고(한 번 당긴 만큼을 잃는다),
+// 한 번 딸려 나온 뒤에는 당긴 손을 그 자리에 둬도 된다 — 거기서 더 당기면 다음 번이다.
 // 손가락을 발끝 쪽으로 늦춰 기다리다가 느슨해진 틈에 끝까지 확 당기면 한 번 딸려 나온다. 버티는 수만큼 당기면 뽑힌다.
 // 힘을 주는 길이는 버틸 때마다 크게 다르다(0.6~2.6초) — 박자를 외워서는 못 맞추고, 풀리는 순간을 보고 당겨야 한다
 
@@ -25,6 +26,10 @@ export interface Tug {
   deafMs: number;
   /** 아깝게 늦은 수: 풀린 틈을 보고 당겼는데 막 다시 붙든 참이었다 */
   nears: number;
+  /** 이미 딸려 나온 만큼(끄는 정도). 당긴 손을 그 자리에 둬도 다시 팽팽해지지 않는다 — 거기서 더 당기면 다음 번이다 */
+  given: number;
+  /** 당긴 손놀림이 마저 나가는 남은 시간(ms) — 그동안 더 나간 만큼은 같은 당김으로 친다 */
+  swingMs: number;
 }
 
 /** 한 걸음에 일어난 일: 없음 · 한 번 딸려 나옴 · 다 뽑힘 · 놓침 · 헛당김(틈을 놓치고 막 붙들 때 당겼다 — 벌은 없고, 잠깐 당김을 안 받는다) */
@@ -37,6 +42,8 @@ export const EASE_LINE = 0.45,
 export const CATCH_MS = 450,
   SNAP_MS = 300,
   CALM_MS = 600;
+/** 한 번 당긴 손이 마저 나가는 시간(ms): 이 안에 더 나간 거리는 새로 당긴 것이 아니다 */
+const SWING_MS = 300;
 /** 헛당긴 뒤 당김을 안 받는 시간(ms) */
 export const DEAF_MS = 350;
 /** 버티는 시간의 범위(ms): 느슨한 틈보다 훨씬 넓게 흩어져, 어떤 고정 박자로도 다 맞출 수 없다 */
@@ -77,7 +84,7 @@ export function easedBeat(beat: Beat, slips: number, nears = 0): Beat {
 
 /** 막 잡았다 */
 export function startTug(): Tug {
-  return { stage: 0, sinceMs: 0, strain: 0, pull: 0, deafMs: 0, nears: 0 };
+  return { stage: 0, sinceMs: 0, strain: 0, pull: 0, deafMs: 0, nears: 0, given: 0, swingMs: 0 };
 }
 
 /** 저쪽이 지금 주는 힘(0 = 느슨, 1 = 팽팽). 붙드는 순간 이미 반은 팽팽하고 곧 다 차오른다. 풀리는 것은 한순간이다 — 보이는 그대로 당기면 된다 */
@@ -97,9 +104,17 @@ export function isSlack(beat: Beat, tug: Tug): boolean {
   return tug.sinceMs % (hold + beat.slackMs) >= hold;
 }
 
-/** dtMs 만큼 흘렀다. pull: 지금 끄는 정도. tug 를 고치고 일어난 일을 돌려준다 */
-export function stepTug(beat: Beat, tug: Tug, pull: number, dtMs: number): TugStep {
-  const need = beat.holds.length,
+/** dtMs 만큼 흘렀다. reach: 손가락이 지금 끈 정도. tug 를 고치고 일어난 일을 돌려준다 */
+export function stepTug(beat: Beat, tug: Tug, reach: number, dtMs: number): TugStep {
+  // 손을 늦추면 딸려 나온 만큼도 따라 줄어, 늦춘 손은 늘 무리 없는 자리에 있다
+  const beyond = reach - EASE_LINE,
+    slackened = Math.max(0, beyond);
+  const isSwinging = tug.swingMs > 0,
+    swingLeft = tug.swingMs - dtMs;
+  tug.swingMs = Math.max(0, swingLeft);
+  tug.given = isSwinging ? slackened : Math.min(tug.given, slackened);
+  const pull = reach - tug.given,
+    need = beat.holds.length,
     isDeaf = tug.deafMs > 0,
     hasYanked = !isDeaf && tug.pull < YANK_LINE && pull >= YANK_LINE,
     eased = tug.strain - dtMs / CALM_MS,
@@ -111,6 +126,9 @@ export function stepTug(beat: Beat, tug: Tug, pull: number, dtMs: number): TugSt
   if (isSlack(beat, tug)) {
     tug.strain = calmed;
     if (pull >= YANK_LINE && !isDeaf) {
+      tug.given = slackened;
+      tug.swingMs = SWING_MS;
+      tug.pull = reach - tug.given;
       tug.stage += 1;
       tug.sinceMs = 0;
       tug.strain = 0;
@@ -119,8 +137,8 @@ export function stepTug(beat: Beat, tug: Tug, pull: number, dtMs: number): TugSt
     tug.sinceMs += dtMs;
     return "none";
   }
-  const reach = (pull - EASE_LINE) / (YANK_LINE - EASE_LINE),
-    over = Math.max(0, reach),
+  const past = (pull - EASE_LINE) / (YANK_LINE - EASE_LINE),
+    over = Math.max(0, past),
     // 막 붙드는 동안은 아직 힘이 약하다 — 당긴 손을 늦출 틈
     hold = beat.holds[tug.stage] ?? 0,
     phase = tug.sinceMs % (hold + beat.slackMs),
@@ -136,7 +154,13 @@ export function stepTug(beat: Beat, tug: Tug, pull: number, dtMs: number): TugSt
   else tug.strain = calmed;
   tug.sinceMs += dtMs;
   // 헛당겨도 저쪽 박자는 그대로 흐른다(손이 저쪽 시계를 맞출 수 없다) — 대신 잠깐 당김을 안 받는다
-  if (isLate) tug.deafMs = DEAF_MS;
+  if (isLate) {
+    tug.deafMs = DEAF_MS;
+    // 헛당긴 손도 그 자리에 둬도 된다 — 거기서 더 당기면 다시 당기는 것이다
+    tug.given = slackened;
+    tug.swingMs = SWING_MS;
+    tug.pull = reach - tug.given;
+  }
   if (tug.strain < 1) return isLate ? "late" : "none";
   tug.stage = Math.max(0, lost);
   tug.sinceMs = 0;

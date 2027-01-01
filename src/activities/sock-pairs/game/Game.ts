@@ -420,8 +420,7 @@ export class Game {
       dy = event.clientY - box.top - grab.y,
       far = Math.hypot(dx, dy);
     if (far > TAP_SLOP) grab.hasMoved = true;
-    const pull = far / PULL_REACH;
-    grab.pull = Math.min(MAX_PULL, pull);
+    grab.pull = far / PULL_REACH;
   };
 
   // 놓는다: 당겨 낸 만큼은 남고 양말은 도로 쏙 들어간다. 끌지 않고 톡 누르기만 했으면 발끝이 늘었다 돌아온다
@@ -897,7 +896,11 @@ export class Game {
     this.signal();
     if (!grab) return;
     const end = this.endOf(grab.place);
-    hero.strain(grab.pull, grab.tension, end);
+    // 몸은 이미 딸려 나온 만큼을 뺀 당김으로 기운다 — 당긴 손을 그대로 둬도 바로 선다
+    const given = grab.tug?.given ?? 0,
+      left = grab.pull - given,
+      leaning = Math.min(MAX_PULL, left);
+    hero.strain(leaning, grab.tension, end);
     const isNook = grab.place !== "foot" && !(grab.place === "cat" && this.isBitten);
     if (isNook) this.nooks.grip(grab.place as Nook, grab.tension);
     // 팽팽하면 고양이가 움찔거린다 — 버티는 쪽이 보인다
@@ -1029,6 +1032,10 @@ export class Game {
               isSlack: grab.isLoose,
               stage: grab.tug.stage,
               need: hunt.beat.holds.length,
+              strain: grab.tug.strain,
+              reach: grab.pull,
+              given: grab.tug.given,
+              sinceMs: grab.tug.sinceMs,
             }
           : null,
       toes = (hunt?.toes ?? []).map((toe) => ({

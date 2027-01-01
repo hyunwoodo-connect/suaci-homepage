@@ -22,6 +22,11 @@ function run(beat: Beat, tug: Tug, ms: number, hand: (tug: Tug) => number): TugS
 /** 박자를 읽는 손: 팽팽하면 늦추고 느슨하면 끝까지 당긴다 */
 const reader = (beat: Beat) => (tug: Tug) => (isSlack(beat, tug) ? 1.1 : 0.3);
 
+/** 성급한 손: waitMs 동안 늦추고 있다가, 붙들고 있는데도 확 당긴다 */
+function hastyHand(waitMs: number): (tug: Tug) => number {
+  return (tug) => (tug.sinceMs < waitMs ? 0.2 : 1.3);
+}
+
 describe("tug", () => {
   it("버팀이 없는 양말 → 끝까지 끌면 바로 뽑힌다", () => {
     const tug = startTug();
@@ -34,17 +39,21 @@ describe("tug", () => {
     expect(seen).toEqual(["yank", "out"]);
   });
 
-  it("팽팽한데 끝까지 당기고 있음 → 놓친다, 뽑지 못한다", () => {
+  it("단단히 붙든 뒤에 확 당김 → 놓친다, 뽑지 못한다", () => {
+    const seen = run(BEAT, startTug(), 700, hastyHand(600));
+    expect(seen).toEqual(["slip"]);
+  });
+
+  it("잡자마자 끝까지 당겨 그대로 둠 → 헛당김 한 번뿐이다. 놓치지도 뽑지도 않는다", () => {
     const seen = run(BEAT, startTug(), 5000, () => 1.2);
-    expect(seen).toContain("slip");
-    expect(seen.every((step) => step === "slip" || step === "late")).toBe(true);
+    expect(seen).toEqual(["late"]);
   });
 
   it("놓침 → 한 번 당긴 만큼을 잃는다", () => {
     const tug = startTug();
     run(BEAT, tug, 1200, reader(BEAT));
     expect(tug.stage).toBe(1);
-    run(BEAT, tug, 700, () => 1.2);
+    run(BEAT, tug, 700, hastyHand(600));
     expect(tug.stage).toBe(0);
   });
 
@@ -53,8 +62,7 @@ describe("tug", () => {
   });
 
   it("힘 → 붙드는 순간 반은 팽팽하고 곧 다 차오르며, 느슨할 때만 0 이다", () => {
-    const at = (sinceMs: number) =>
-      tensionAt(BEAT, { stage: 0, sinceMs, strain: 0, pull: 0, deafMs: 0, nears: 0 });
+    const at = (sinceMs: number) => tensionAt(BEAT, { ...startTug(), sinceMs });
     expect(at(0)).toBe(0.5);
     expect(at(200)).toBeLessThan(1);
     expect(at(500)).toBe(1);
@@ -299,5 +307,22 @@ describe("한 판을 도는 손", () => {
       const hand = watchingHand(lateMs);
       expect(clears(40, hand)).toBe(40);
     }
+  });
+});
+
+describe("당긴 손을 그대로 두는 손", () => {
+  it("풀린 틈에 당기고 손을 그 자리에 둠 → 놓치지 않는다. 거기서 더 당기면 다음 번이 딸려 나온다", () => {
+    const beat: Beat = { holds: [800, 800], slackMs: 600 },
+      tug = startTug();
+    let reach = 0.2;
+    const seen: TugStep[] = [];
+    for (let ms = 0; ms < 6000 && !seen.includes("out"); ms += 16) {
+      // 풀린 것을 보고 0.25초 뒤에 지금 자리에서 한 번 더 끈다. 되돌리지 않는다
+      const isOpen = isSlack(beat, tug) && tug.sinceMs % 1400 >= 800 + 250;
+      if (isOpen && reach - tug.given < 1) reach += 1;
+      const step = stepTug(beat, tug, reach, 16);
+      if (step !== "none") seen.push(step);
+    }
+    expect(seen).toEqual(["yank", "out"]);
   });
 });
