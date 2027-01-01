@@ -211,6 +211,11 @@ export abstract class Play<Key extends string> implements RunningGame {
     this.pops.show(text, at.x, at.y, isLoud);
   }
 
+  /** 떠 있는 글자를 모두 거둔다 */
+  protected hush() {
+    this.pops.clear();
+  }
+
   protected setTally(text: string) {
     const shown = this.isGoalOn ? text : "";
     if (this.tally.textContent === shown) return;

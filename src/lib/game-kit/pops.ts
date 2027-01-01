@@ -62,6 +62,11 @@ export class Pops {
       frames = REDUCED_MOTION ? still : lively;
     pop.animate(frames, { duration, easing: "ease-out" });
   }
+
+  /** 떠 있는 글자를 모두 거둔다 */
+  clear() {
+    for (const pop of this.pops) for (const each of pop.getAnimations()) each.cancel();
+  }
 }
 
 /** 세계의 자리를 화면의 px 로 */

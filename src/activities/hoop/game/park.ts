@@ -12,7 +12,11 @@ const LYING = [Math.PI / 2, 0, 0] as const;
 const COLORS = ["#ff6f91", "#ffc93c", "#4db8ff", "#b48cff"] as const;
 /** 후프의 반지름 · 허리와 닿는 반지름(m) */
 const RADIUS = 0.5,
-  WAIST = 0.29;
+  WAIST = 0.31;
+/** 허리보다 이만큼 아래 골반에 걸린다(m) — 양 갈래처럼 긴 머리끝이 후프를 뚫지 않는다 */
+const DROP = 0.13;
+/** 후프가 허리에서 벗어난 만큼을 따라가는 빠르기(1/초) */
+const SWING = 12;
 /** 허리에 걸린 후프 사이(m) */
 const GAP = 0.075;
 
@@ -22,11 +26,14 @@ const SKIES = [
   ["#3b4bb0", "#a673c9", "#ff9a9a", "#ff9a9a"],
   ["#1f2a6b", "#4b3f96", "#8a5ab0", "#8a5ab0"],
 ] as const;
+/** 다 돌린 뒤 후프가 발밑까지 떨어지는 빠르기(m/초²) · 눕는 데 걸리는 시간(초) */
+const PLUNGE = 11,
+  SETTLE = 0.3;
 /** 고양이가 쉬는 자리 · 후프를 치는 자리 · 방향이 바뀌기까지(초) */
 const CAT = 1.35,
   BELLY = new THREE.Vector3(0, 0.36, -0.95);
-const REST = { x: 1.06, z: 0.42 },
-  PAW = { x: 0.93, z: 0.3 };
+const REST = { x: 1.12, z: -1.05 },
+  PAW = { x: 1.1, z: -0.8 };
 
 /** 공원과 후프 */
 export class Park {
@@ -40,6 +47,11 @@ export class Park {
   private poke = 9;
   private crept = 0;
   private readonly at = new THREE.Vector3();
+  /** 다 돌린 순간 후프들의 자리와 기울기 */
+  /** 그리는 빠르기와 헛도는 만큼. 놓치는 순간에도 한 장 만에 모이거나 기울지 않게 천천히 따라간다 */
+  private pace = 0;
+  private slip = 0;
+  private readonly last: { at: THREE.Vector3; turn: THREE.Euler }[] = [];
 
   constructor(toy: THREE.Material) {
     this.skies = SKIES.map((paints, i) =>
@@ -110,6 +122,9 @@ export class Park {
   reset() {
     this.poke = 9;
     this.crept = 0;
+    this.pace = 0;
+    this.slip = 0;
+    this.last.length = 0;
   }
 
   /** 고양이가 후프를 툭 친다 */
@@ -117,11 +132,11 @@ export class Park {
     this.poke = 0;
   }
 
-  /** 후프를 허리(waist)에 건다 */
+  /** 후프를 허리(waist)에 건다. 떨어질 때는 두 발(feet)을 두르며 내려앉는다 */
   update(
     dt: number,
     time: number,
-    waist: THREE.Vector3,
+    { waist, feet }: { waist: THREE.Vector3; feet: THREE.Vector3 },
     spin: {
       angle: number;
       height: number;
@@ -134,39 +149,40 @@ export class Park {
   ) {
     this.poke += dt;
     this.prowl(dt, time, spin.isWarned, rested);
+    const caught = dt * SWING,
+      share = Math.min(1, caught),
+      slipping = spin.isSlipping ? 1 : 0,
+      wide = this.pace * 1.4,
+      reach = Math.min(1, wide),
+      // 1이면 허리를 따르고, 0이면 발을 가운데 둔다
+      hung = THREE.MathUtils.smoothstep(spin.height, 0.15, 0.7),
+      midX = THREE.MathUtils.lerp(feet.x, waist.x, hung),
+      midZ = THREE.MathUtils.lerp(feet.z, waist.z, hung);
+    this.pace += (spin.speed - this.pace) * share;
+    this.slip += (slipping - this.slip) * share;
     for (const [i, hoop] of this.hoops.entries()) {
       const star = this.stars[i];
-      hoop.visible = i < spin.count && rested < 2;
+      hoop.visible = i < spin.count;
       star.visible = i === 0 && rested < 0;
       if (!hoop.visible) continue;
       if (rested >= 0) {
-        // 다 돌렸다: 굴러서 물러난다
-        const side = i % 2 === 0 ? -1 : 1,
-          gone = rested * 1.1,
-          sunk = waist.y - rested * 2,
-          fall = Math.max(0.53, sunk);
-        const aside = side * (0.75 + gone),
-          ahead = 0.5 + i * 0.16;
-        hoop.position.set(aside, fall, ahead);
-        hoop.rotation.set(0, 0, 0);
-        hoop.children[0].rotation.z = (-side * gone) / RADIUS;
+        this.fall(hoop, i, rested);
         continue;
       }
       const lag = i * 0.5,
         angle = spin.angle - lag,
-        reach = spin.speed * 1.4,
-        off = (RADIUS - WAIST) * Math.min(1, reach) * (spin.height > 0.02 ? 1 : 0),
-        level = waist.y - 0.05 + (i - (spin.count - 1) / 2) * GAP,
+        off = (RADIUS - WAIST) * reach * hung,
+        level = waist.y - DROP + (i - (spin.count - 1) / 2) * GAP,
         low = 0.05 + i * 0.07,
         eased = Math.min(1, spin.height) ** 0.8,
-        // 너무 빠르면 허리에서 목으로 타고 오른다
+        // 너무 빠르면 허리에서 가슴으로 타고 오른다
         above = spin.height - 1,
-        climb = Math.max(0, above) * 0.34,
+        climb = Math.max(0, above) * 0.15,
         y = low + (level - low) * eased + climb,
-        steady = spin.speed / 1.6,
-        wobble = (1 - Math.min(1, steady)) * 0.14 * eased + (spin.isSlipping ? 0.12 : 0);
-      const atX = waist.x + Math.cos(angle) * off,
-        atZ = waist.z + Math.sin(angle) * off;
+        steady = this.pace / 1.6,
+        wobble = (1 - Math.min(1, steady)) * 0.14 * eased + this.slip * 0.12;
+      const atX = midX + Math.cos(angle) * off,
+        atZ = midZ + Math.sin(angle) * off;
       this.at.set(atX, y, atZ);
       hoop.position.copy(this.at);
       // 눕힌 고리: 닿는 쪽이 살짝 들린다
@@ -182,6 +198,27 @@ export class Park {
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  // 다 돌렸다: 돌던 자리에서 힘이 풀려 발밑으로 떨어져 포개진다
+  private fall(hoop: THREE.Group, i: number, rested: number) {
+    this.last[i] ??= { at: hoop.position.clone(), turn: hoop.rotation.clone() };
+    const { at, turn } = this.last[i],
+      // 아래 후프부터 떨어진다
+      waited = rested - i * 0.03,
+      since = Math.max(0, waited),
+      floor = 0.04 + i * 0.06,
+      sunk = at.y - (PLUNGE / 2) * since * since,
+      flat = THREE.MathUtils.smoothstep(since, 0, SETTLE),
+      y = Math.max(floor, sunk);
+    // 발이 고리를 밟지 않게 몸 가운데로 모인다
+    const left = 1 - flat;
+    const x = at.x * left,
+      z = at.z * left;
+    hoop.position.set(x, y, z);
+    const tiltX = turn.x + (Math.PI / 2 - turn.x) * flat,
+      tiltY = turn.y * left;
+    hoop.rotation.set(tiltX, tiltY, 0);
+  }
 
   // 고양이: 알릴 때 살금살금 다가와 웅크렸다가, 바뀌는 순간 뛰어올라 앞발로 친다. 다 끝나면 배 위에 올라온다
   private prowl(dt: number, time: number, isWarned: boolean, rested: number) {
@@ -205,7 +242,8 @@ export class Park {
         lerp(REST.z, PAW.z, this.crept),
       );
       const rear = -swipe * 0.75,
-        face = -1.25 + wiggle;
+        // 다가올수록 비스듬히 선다 — 폰에서 몸이 화면 밖으로 잘리지 않는다
+        face = -1.25 + this.crept * 0.5 + wiggle;
       cat.rotation.set(rear, face, idle, "YXZ");
       const tall = CAT * (1 - crouch);
       cat.scale.set(CAT, tall, CAT);
