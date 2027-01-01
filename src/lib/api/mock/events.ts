@@ -292,8 +292,12 @@ const MOCK_EVENTS: MockEvent[] = [
     eventId: "hoop01",
     slug: "hoop",
     activityId: "hoop",
-    card: { title: "오늘부터 운동", summary: "훌라후프 백 바퀴만 돌리고 누워요.", order: 29 },
-    copy: { upcoming: "곧 문을 열어요.", live: "빙글빙글 돌려요.", ended: "이벤트가 끝났어요." },
+    card: { title: "오늘부터 운동", summary: "훌라후프, 몇 개까지 걸 수 있어요?", order: 29 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "처진 후프를 돌던 쪽으로 쓸어 줘요.",
+      ended: "이벤트가 끝났어요.",
+    },
   },
   {
     eventId: "laundry01",

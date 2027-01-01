@@ -10,7 +10,7 @@ export const MODELS: Manifest = { version: BUNDLE.version, assets: {} };
 /** 소리의 이름 */
 export type SoundKey = "spin" | "combo" | "snap" | "drop" | "meow" | "plop" | "win";
 
-/** 소리: 한 바퀴, 열 바퀴, 방향 바뀜, 떨어뜨림, 고양이, 눕기, 깸 */
+/** 소리: 쓸기, 열 바퀴, 처짐과 고양이의 새 후프, 떨어뜨림, 고양이, 몸에 걸림과 눕기, 깸 */
 export const SOUNDS: SoundSet<SoundKey> = {
   id: "hoop",
   bundle: BUNDLE,
