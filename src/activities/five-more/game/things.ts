@@ -1,10 +1,11 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { unit } from "@/lib/game-kit/maths";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { Blanket, Bump } from "./blanket";
-import { hill, swing, unit } from "./curve";
+import { hill, swing } from "./curve";
 import type { Round, Thing } from "./round";
 import { HOP_LAP, RISE_SECONDS, SNOOZE_SECONDS } from "./round";
 import { SPOTS } from "./spots";

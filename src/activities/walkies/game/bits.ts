@@ -1,9 +1,9 @@
 import * as THREE from "three";
 
-import { wrap } from "@/lib/game-kit/maths";
+import { swing, wrap } from "@/lib/game-kit/maths";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-import { portion, wave } from "./motion";
+import { portion } from "./motion";
 import * as C from "./palette";
 
 // 흩날리는 것: 먼지·공 조각·깃털(한 묶음), 바람에 나는 꽃잎(한 묶음), 폭주할 때의 바람 줄(한 묶음)
@@ -173,7 +173,7 @@ export class Bits {
       const blown = seed.x * 14 + time * 0.7,
         fallen = seed.y * 5 + time * (0.45 + seed.w * 0.4),
         passed = seed.z * 26 + s;
-      const x = wrap(blown, 14) - 7 + wave(time, 1.6, phase) * 0.5,
+      const x = wrap(blown, 14) - 7 + swing(time, 1.6, phase) * 0.5,
         y = 5 - wrap(fallen, 5),
         z = wrap(passed, 26) - 24 - s;
       const pitch = time * 2 + phase,

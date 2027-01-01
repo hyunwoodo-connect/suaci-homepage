@@ -1,7 +1,9 @@
 import * as THREE from "three";
 
+import { swing } from "@/lib/game-kit/maths";
+
 import type { WorldUniforms } from "./bend";
-import { portion, wave } from "./motion";
+import { portion } from "./motion";
 import { BALL } from "./palette";
 
 // 목줄: 두 손에서 강아지 등까지 이어진 통통한 줄. 팽팽하면 곧고 늘어지면 처지며, 당길 때마다 물결이 지나간다.
@@ -92,11 +94,11 @@ export class Leash {
     const { time, whip } = this;
     const behind = -time * 26,
       behindSide = -time * 21 + Math.PI / 2;
-    const ripple = wave(t, 9, behind) * (0.018 + whip * 0.16) * belly;
-    const hum = wave(time, 41) * 0.012 * belly;
+    const ripple = swing(t, 9, behind) * (0.018 + whip * 0.16) * belly;
+    const hum = swing(time, 41) * 0.012 * belly;
     out.lerpVectors(from, to, t);
     out.y += -this.sag * belly + ripple + hum;
-    out.x += wave(t, 8, behindSide) * whip * 0.1 * belly;
+    out.x += swing(t, 8, behindSide) * whip * 0.1 * belly;
     // 땅에 묻히지 않게
     out.y = Math.max(out.y, THICK);
   }

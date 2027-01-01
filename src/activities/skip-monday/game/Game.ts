@@ -141,6 +141,8 @@ export class Game {
       this.hero = hero;
       this.show = show;
       show.lay(this.round);
+      // 시작 단추가 열리기 전에 첫 장면을 그려 둔다
+      this.tick(0);
       this.loop.start();
       this.host.onProgress(1);
     } catch (err) {

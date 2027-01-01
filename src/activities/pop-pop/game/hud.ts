@@ -1,3 +1,4 @@
+import type { Px } from "@/lib/game-kit/stage";
 import { add, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
@@ -6,12 +7,6 @@ import { say } from "@/lib/game-words";
 
 // 뽁뽁이의 화면 표시: 공용 틀(GameFrame)에 터뜨린 수와 판의 진행(점), 아바타의 한마디, 떠오르는 짧은 글,
 // 조작을 보여 주는 손, 자는 고양이의 z 를 더한다
-
-/** 화면의 자리(px) */
-export interface Px {
-  x: number;
-  y: number;
-}
 
 /** 한마디가 떠 있는 시간·짧은 글이 떠오르는 시간(ms) */
 const SHOUT_MS = 720,

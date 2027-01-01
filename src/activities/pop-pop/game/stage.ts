@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import type { Px } from "@/lib/game-kit/stage";
 import { BaseStage } from "@/lib/game-kit/stage";
 
 import type { Plan } from "./layout";
@@ -104,16 +105,10 @@ export class Stage extends BaseStage {
   }
 
   /** 판 안의 자리(m) → 캔버스의 자리(px) */
-  project(onMat: THREE.Vector3): Px {
+  projectMat(onMat: THREE.Vector3): Px {
     this.spot.copy(onMat);
-    this.mat.localToWorld(this.spot);
-    return this.toScreen();
-  }
-
-  /** 방 안의 자리(m) → 캔버스의 자리(px) */
-  projectRoom(inRoom: THREE.Vector3): Px {
-    this.spot.copy(inRoom);
-    return this.toScreen();
+    const { x, y, z } = this.mat.localToWorld(this.spot);
+    return this.projectAt(x, y, z);
   }
 
   /** 화면을 흔든다(0..1) */
@@ -135,14 +130,6 @@ export class Stage extends BaseStage {
   }
 
   /* ─── 내부 ─────────────────────────── */
-
-  private toScreen(): Px {
-    this.spot.project(this.camera);
-    return {
-      x: ((this.spot.x + 1) / 2) * this.canvas.clientWidth,
-      y: ((1 - this.spot.y) / 2) * this.canvas.clientHeight,
-    };
-  }
 
   private get pitch(): number {
     const degrees = this.isWide ? PITCH_WIDE : PITCH_TALL;
@@ -247,10 +234,4 @@ export class Stage extends BaseStage {
     points.push(leftEar, rightEar);
     return points;
   }
-}
-
-/** 캔버스의 자리(px) */
-interface Px {
-  x: number;
-  y: number;
 }

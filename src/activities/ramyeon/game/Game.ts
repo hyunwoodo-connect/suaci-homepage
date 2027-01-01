@@ -388,7 +388,6 @@ export class Game implements RunningGame {
     const { seconds, title, extra } = this.clock.stop();
     this.isCarried = true;
     this.sounds.play("win");
-    this.hud.frame.setClock(seconds);
     this.hud.setDone(1);
     const { spills, colds } = this.round,
       misses = spills + colds,

@@ -7,8 +7,7 @@ import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
-
-import { wave } from "./motion";
+import { swing } from "@/lib/game-kit/maths";
 
 // 끌려가는 사람: 사이트의 내 아바타. 몸짓은 '자세' 몇 개(표)를 정해 두고 그 사이를 천천히 따라가며, 그 위에 발버둥과 미끄러짐을 얹는다
 
@@ -115,10 +114,10 @@ export class Hero {
     this.roll += (wantedRoll - this.roll) * ease(12, dt);
 
     // 끌려가며 통통 튄다. 가끔은 못 이겨 발을 마구 구른다
-    const struggle = wave(this.time, 1.15) > 0.55 && act === "drag";
+    const struggle = swing(this.time, 1.15) > 0.55 && act === "drag";
     this.scurry += (Number(struggle) - this.scurry) * ease(9, dt);
-    const bump = wave(this.stride, 1.7),
-      hop = wave(this.time, 8);
+    const bump = swing(this.stride, 1.7),
+      hop = swing(this.time, 8);
     const rattle = act === "drag" ? Math.abs(bump) * 0.05 : 0;
     const sway = act === "fly" || act === "kite" ? hop * 0.1 : 0;
     const cheer = act === "cheer" ? Math.abs(hop) * 0.24 : 0;
@@ -156,12 +155,12 @@ export class Hero {
     const isAloft = act === "fly" || act === "kite" || act === "cheer";
     const beat = isAloft ? time * 17 : this.stride * 1.6;
     const kick = Math.sin(beat) * (now.kick + this.scurry * 0.75);
-    const breath = wave(time, 2.4) * 0.03;
+    const breath = swing(time, 2.4) * 0.03;
     poseBone(rig, "Hips", 0, 0);
     poseBone(rig, "Spine01", breath, 0);
     poseBone(rig, "neck", 0, 0);
     // 넘어지면 별이 돌듯 고개를 돌린다
-    const dizzy = act === "sit" ? wave(time, 9) * 0.22 : 0;
+    const dizzy = act === "sit" ? swing(time, 9) * 0.22 : 0;
     const nod = now.head + breath;
     poseBone(rig, "Head", nod, dizzy);
     const thigh = now.thigh - this.scurry * 0.3;
@@ -181,7 +180,7 @@ export class Hero {
     const heel = act === "drag" ? 0.35 : 0;
     poseBone(rig, "LeftFoot", heel, 0);
     poseBone(rig, "RightFoot", heel, 0);
-    const flap = act === "cheer" ? wave(time, 15) * 0.25 : 0;
+    const flap = act === "cheer" ? swing(time, 15) * 0.25 : 0;
     const leftSide = (now.drop + flap) * rig.leftDir,
       rightSide = -(now.drop - flap) * rig.leftDir;
     swingArm(rig, "left", now.reach, leftSide, 0, now.elbow);
@@ -205,6 +204,6 @@ function tumbleAt(fallen: number | null): { turn: number; lift: number } {
   const t = fallen / TUMBLE_SECONDS;
   const turned = 1 - (1 - t) * (1 - t);
   const turn = turned * Math.PI * 2,
-    lift = wave(t, Math.PI) * TUMBLE_HEIGHT;
+    lift = swing(t, Math.PI) * TUMBLE_HEIGHT;
   return { turn, lift };
 }

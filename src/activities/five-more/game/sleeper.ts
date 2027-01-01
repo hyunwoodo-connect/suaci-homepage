@@ -6,9 +6,10 @@ import { swingArm } from "@/lib/avatar/rig-arm";
 import { poseBone } from "@/lib/avatar/rig-pose";
 import type { Actor } from "@/lib/game-kit/actor";
 import { BODY_CENTER } from "@/lib/game-kit/actor";
+import { unit } from "@/lib/game-kit/maths";
 
 import type { Bump } from "./blanket";
-import { hill, swing, unit } from "./curve";
+import { hill, swing } from "./curve";
 import { SleepMask } from "./mask";
 import type { SleepPose } from "./poses";
 import { SLEEP_POSES } from "./poses";

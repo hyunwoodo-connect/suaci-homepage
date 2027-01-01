@@ -13,7 +13,7 @@ export interface Place {
 }
 
 /** 조각을 얼마나 곱게 깎나 — 크게 보이는 게임은 곱게, 많이 놓는 게임은 성기게 */
-export interface Cut {
+interface Cut {
   /** 둥근 모서리의 칸 수와, 따로 적지 않은 상자의 모서리 반지름(m) */
   corner: number;
   radius: number;

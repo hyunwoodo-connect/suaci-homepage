@@ -1,6 +1,8 @@
 import * as THREE from "three";
 
-import { hill, swing, unit } from "./curve";
+import { unit } from "@/lib/game-kit/maths";
+
+import { hill, swing } from "./curve";
 import { BEDDING } from "./palette";
 import type { PlushUniforms } from "./plush";
 import { plushMaterial } from "./plush";

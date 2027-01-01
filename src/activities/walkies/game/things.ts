@@ -1,10 +1,11 @@
 import * as THREE from "three";
 
+import { swing } from "@/lib/game-kit/maths";
+
 import type { WorldUniforms } from "./bend";
 import { bend } from "./bend";
 import type { Thing, ThingKind } from "./course";
 import { toyMaterial } from "./materials";
-import { wave } from "./motion";
 import { buildProp } from "./props";
 import { laneX } from "./rules";
 
@@ -240,7 +241,7 @@ export class RoadThings {
       spot.rotation.set(0.3, phase, 0);
     } else if (thing.kind === "bone") {
       const y = 0.95 + Math.sin(phase) * 0.12,
-        size = 1.35 + wave(phase, 2) * 0.08;
+        size = 1.35 + swing(phase, 2) * 0.08;
       spot.position.set(x, y, -thing.s);
       spot.rotation.set(0, phase, 0.5);
       spot.scale.setScalar(size);

@@ -198,7 +198,6 @@ function planks(): THREE.CanvasTexture {
       }
     }
   });
-  map.anisotropy = 4;
   // 그림 한 장이 방 하나(9×15칸)를 덮는다 — 그 크기 그대로 되풀이해 깐다
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;

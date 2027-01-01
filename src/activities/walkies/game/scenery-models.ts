@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 
-import { wave } from "./motion";
+import { swing } from "@/lib/game-kit/maths";
+
 import * as C from "./palette";
 import { awning } from "./props";
 import { Toy } from "./toy";
@@ -190,7 +191,7 @@ function buildBunting(): THREE.BufferGeometry {
   for (let i = 0; i < count; i += 1) {
     const t = i / (count - 1),
       x = -4.8 + t * 9.6,
-      y = 5.1 - wave(t, Math.PI) * 0.95,
+      y = 5.1 - swing(t, Math.PI) * 0.95,
       flag = y - 0.22,
       slope = (t - 0.5) * 0.62;
     const paint = paints[i % paints.length];

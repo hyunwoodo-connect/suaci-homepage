@@ -1,11 +1,11 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { swing } from "@/lib/game-kit/maths";
 import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { WorldUniforms } from "./bend";
-import { wave } from "./motion";
 import { SKY_LOW } from "./palette";
 
 // 그리는 틀: 렌더러·장면·카메라·햇빛. 카메라는 사람 뒤에서 낮게 따라가며, 강아지까지 한 화면에 담는다
@@ -117,8 +117,8 @@ export class Stage extends BaseStage {
       wide = THREE.MathUtils.clamp(spread, 0, 1);
     camera.fov = now.fov * (1 - 0.26 * wide);
     camera.updateProjectionMatrix();
-    const jitterX = wave(this.time, 65) * 0.14 * this.shake,
-      jitterY = wave(this.time, 84, 1.5) * 0.12 * this.shake;
+    const jitterX = swing(this.time, 65) * 0.14 * this.shake,
+      jitterY = swing(this.time, 84, 1.5) * 0.12 * this.shake;
     // 길 밖(난간·사람) 으로는 나가지 않는다
     const wished = this.x + now.aside,
       stand = THREE.MathUtils.clamp(wished, -EYE_REACH, EYE_REACH);
@@ -136,7 +136,7 @@ export class Stage extends BaseStage {
     camera.rotateZ(this.roll);
 
     // 길이 왼쪽으로, 오른쪽으로 천천히 휜다
-    const winding = wave(s, WINDING) * 0.0016;
+    const winding = swing(s, WINDING) * 0.0016;
     this.world.uSide.value = REDUCED_MOTION ? 0 : winding;
 
     // 해는 왼쪽 뒤에서 비스듬히 — 등이 환하고 그림자가 앞 오른쪽으로 길게 눕는다.

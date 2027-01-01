@@ -2,8 +2,7 @@ import * as THREE from "three";
 
 import { dropUnusedMaps } from "@/lib/asset-kit/material";
 import { ease } from "@/lib/avatar/motion";
-
-import { wave } from "./motion";
+import { swing } from "@/lib/game-kit/maths";
 
 // 선글라스 낀 강아지. 받은 모델에는 뼈대가 없다 — 다리·등·귀·꼬리의 점을 셰이더에서 달리는 박자에 맞춰 휘어
 // 네 발로 뛰게 만들고, 들썩임과 기울기는 그룹이 한다. 그림자도 같은 셈으로 뛴다
@@ -163,13 +162,13 @@ export class Dog {
       steer = THREE.MathUtils.clamp(pulled, -0.5, 0.5);
     const run = uRun.value,
       beat = uGait.value;
-    const bounce = wave(beat, 1, 0.4) * 0.5 + 0.5,
-      pant = wave(this.time, 11) * 0.012 * (1 - run);
+    const bounce = swing(beat, 1, 0.4) * 0.5 + 0.5,
+      pant = swing(this.time, 11) * 0.012 * (1 - run);
     const height = this.hopY + (bounce * 0.13 - 0.045) * run;
     this.root.position.set(x, height, -s);
     this.root.rotation.y = this.yaw - steer;
     // 앞뒤로 들썩인다: 앞발이 닿을 때 머리가 숙고, 뒷발이 밀 때 든다
-    const nose = wave(beat, 1, -0.7) * 0.15 * run - this.vy * 0.03,
+    const nose = swing(beat, 1, -0.7) * 0.15 * run - this.vy * 0.03,
       lean = steer * 0.7;
     this.body.rotation.set(nose, 0, lean);
     const flat = 1 - 0.3 * this.low - 0.22 * this.squash + pant,

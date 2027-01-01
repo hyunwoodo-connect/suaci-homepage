@@ -260,7 +260,7 @@ export class Game {
     const { seat } = stage.plan;
     const mouthX = seat.x + 0.22;
     this.spot.set(mouthX, 0.9, seat.z);
-    const mouth = stage.projectRoom(this.spot);
+    const mouth = stage.project(this.spot);
     this.hud.update(mouth);
     const napper = round.prowler?.mode === "nap" ? round.prowler : null;
     const snore = napper ? this.pxOf(napper, 0.13) : null;
@@ -275,7 +275,7 @@ export class Game {
   // 판 위의 자리(칸)를 화면의 자리(px)로. lift: 판에서 띄운 높이(m)
   private pxOf(spot: Spot, raised: number) {
     layOn(this.spot, spot, raised);
-    return this.stage.project(this.spot);
+    return this.stage.projectMat(this.spot);
   }
 
   private showGuide(dt: number) {
@@ -368,7 +368,7 @@ export class Game {
       this.guide.learn("big");
       this.shake(0.55);
       if (!REDUCED_MOTION) stage.zoom(1);
-      const where = stage.project(at);
+      const where = stage.projectMat(at);
       hud.float("POP!", where);
     }
     if (event.isBonus) return;
@@ -391,7 +391,7 @@ export class Game {
     const cat = this.cat.place;
     const above = cat.y + 0.16;
     this.spot.set(cat.x, above, cat.z);
-    const where = this.stage.projectRoom(this.spot);
+    const where = this.stage.project(this.spot);
     hud.float(`-${lost.length}`, where);
   }
 

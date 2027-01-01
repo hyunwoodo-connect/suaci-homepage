@@ -5,7 +5,7 @@ import type { GameFrame } from "./frame";
 import { recordSeconds } from "./frame";
 
 /** 깬 판의 기록과, 끝 화면에 적을 글 */
-export interface RoundRecord {
+interface RoundRecord {
   seconds: number;
   /** 이번 판 전까지의 내 최고(초). 깬 적이 없으면 undefined */
   before: number | undefined;

@@ -5,6 +5,7 @@ import { ease } from "@/lib/avatar/motion";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Loop } from "@/lib/game-kit/loop";
+import { swing } from "@/lib/game-kit/maths";
 import { NO_RECORD, RoundClock } from "@/lib/game-kit/round-clock";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -27,7 +28,7 @@ import { planDog } from "./guide";
 import { Hero } from "./hero";
 import { Hud } from "./hud";
 import { Leash } from "./leash";
-import { countDown, wave } from "./motion";
+import { countDown } from "./motion";
 import { DOG_LEAD, laneX, sectionAt } from "./rules";
 import type { Run, RunEvent } from "./run";
 import { DOWN_SECONDS, coastRun, comboRatio, command, fillCourse, startRun } from "./run";
@@ -409,7 +410,7 @@ export class Game {
       isWaiting = phase === "ready" || isDown || isHeld || (phase === "ending" && run.speed < 1.6);
     const time = world.uTime.value;
     // 강아지와 사람이 서로 반대로 흔들려 한 줄로 겹치지 않는다
-    const weave = phase === "play" && !isDown ? wave(time, 1.25) : 0;
+    const weave = phase === "play" && !isDown ? swing(time, 1.25) : 0;
     // 기다릴 때는 옆으로 비켜서서 사람 어깨 너머로 얼굴을 보인다
     const away = run.lane === 2 ? -1 : 1;
     const step = isWaiting ? 0.8 * away : (isTurbo ? -0.45 : -0.4) - weave * 0.14;

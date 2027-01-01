@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
+import { swing } from "@/lib/game-kit/maths";
 import { seeded } from "@/lib/game-kit/random";
 
-import { wave } from "./motion";
 import * as C from "./palette";
 import { Toy } from "./toy";
 
@@ -84,7 +84,7 @@ function buildHills(): THREE.BufferGeometry {
   rows.forEach(({ z, y, r, step, paint }, row) => {
     for (let i = -4; i <= 4; i += 1) {
       const x = i * step + row * 11,
-        tall = r * (1 + 0.22 * wave(i, 2.3, row)),
+        tall = r * (1 + 0.22 * swing(i, 2.3, row)),
         wide = tall * 1.35,
         deep = tall * 0.5;
       toy.ball(1, paint, { at: [x, y, z], size: [wide, tall, deep] }, 16);
