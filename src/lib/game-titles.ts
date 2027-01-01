@@ -33,6 +33,7 @@ const GAME_TITLES: Readonly<Record<string, Readonly<Record<Exclude<Locale, "ko">
   snowball: { en: "Snow Day", ja: "雪が降ったから" },
   "skip-rope": { en: "Lunch Break Jump Rope", ja: "昼休みの大なわとび" },
   claw: { en: "I'm the Claw", ja: "わたしがクレーン" },
+  "big-splash": { en: "Splash After Work", ja: "退勤後にドボン" },
 };
 
 /** 그 언어의 게임 이름. 옮긴 이름이 없으면 기록의 이름 그대로 */

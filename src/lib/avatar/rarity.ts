@@ -75,6 +75,7 @@ const TABLE: Readonly<Record<string, Rarity>> = {
   metro: "rare",
   hoops: "rare",
   plush: "rare",
+  shell: "rare",
   jump_rope: "rare",
   nordic: "rare",
   snack: "rare",

@@ -380,6 +380,17 @@ const MOCK_EVENTS: MockEvent[] = [
       ended: "이벤트가 끝났어요.",
     },
   },
+  {
+    eventId: "bigsplash01",
+    slug: "big-splash",
+    activityId: "big-splash",
+    card: { title: "퇴근하고 풍덩", summary: "공중에서 돌고 똑바로 물에 들어가요.", order: 38 },
+    copy: {
+      upcoming: "곧 문을 열어요.",
+      live: "누르면 돌고 떼면 몸을 펴요.",
+      ended: "이벤트가 끝났어요.",
+    },
+  },
 ];
 
 function buildMockDetail(base: MockEvent): EventDetail {
