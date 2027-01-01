@@ -4,7 +4,6 @@ import { clamp, smooth, unit } from "@/lib/game-kit/maths";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { hump } from "./beat";
-import { TOUCH } from "./rules";
 
 // 물: 수면의 물결, 튀는 방울, 배치기의 물기둥, 고래의 물줄기. 잘 들어갔는지는 글이 아니라 물이 얼마나 튀는지로 보인다
 
@@ -102,10 +101,6 @@ export class Water {
   private readonly stems: THREE.InstancedMesh;
   private readonly foam = new THREE.MeshBasicMaterial({ color: "#f4fdff" });
   private readonly jet: THREE.Mesh;
-  /** 떨어질 자리 */
-  private readonly goal: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  /** 이대로 두면 물에 닿을 때의 몸: 기울면 흰빛, 똑바르면 라임 */
-  private readonly ghost: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly spot = new THREE.Object3D();
   private next = 0;
   private nextRing = 0;
@@ -163,20 +158,7 @@ export class Water {
     const stream = new THREE.CylinderGeometry(0.2, 0.13, 1, 14, 1);
     stream.translate(0, 0.5, 0);
     this.jet = new THREE.Mesh(stream, this.foam);
-    this.goal = new THREE.Mesh(
-      new THREE.RingGeometry(0.8, 1, 48),
-      new THREE.MeshBasicMaterial({ color: "#caf15e", transparent: true, depthWrite: false }),
-    );
-    this.goal.rotation.x = -Math.PI / 2;
-    this.goal.position.y = 0.02;
-    this.goal.renderOrder = 3;
-    this.ghost = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.13, 1.5, 6, 16),
-      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
-    );
-    this.ghost.position.set(0, TOUCH, 0);
-    this.ghost.renderOrder = 4;
-    this.root.add(this.surface, this.mist, this.stems, this.jet, this.goal, this.ghost);
+    this.root.add(this.surface, this.mist, this.stems, this.jet);
     this.reset();
   }
 
@@ -255,31 +237,6 @@ export class Water {
     const many = 18 + power * 16,
       high = 5 + power * 2;
     this.spray(many, { wide: 1.1, high, size: 0.06, from: 1.1 });
-  }
-
-  /**
-   * 떨어질 자리: 고리는 물에 가까울수록 오므라들고, 그 위의 막대는 이대로 닿을 때의 몸의 기울기다.
-   * left: 닿기까지(초), 떨어지는 중이 아니면 null
-   */
-  aim(left: number | null, landing: number, isLined: boolean) {
-    const { goal, ghost } = this;
-    goal.visible = left !== null && left < 1;
-    ghost.visible = goal.visible;
-    if (left === null) return;
-    const color = isLined ? "#caf15e" : "#ffffff";
-    goal.material.color.set(color);
-    ghost.material.color.set(color);
-    const soon = 1 - left,
-      ghostIn = soon * 4,
-      goalIn = soon * 2.2,
-      solid = isLined ? 0.8 : 0.9;
-    ghost.material.opacity = Math.min(1, ghostIn) * solid;
-    const fat = isLined ? 1.35 : 1;
-    ghost.scale.set(fat, 1, fat);
-    ghost.rotation.z = -landing;
-    const reach = 0.42 + Math.max(0, left) * 1.3;
-    goal.scale.setScalar(reach);
-    goal.material.opacity = Math.min(1, goalIn);
   }
 
   /** 방울을 뿌린다. gap: 가운데를 이만큼(m) 비우고 양옆과 뒤에서만 튄다 */

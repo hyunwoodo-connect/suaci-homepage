@@ -12,8 +12,10 @@ const ARM = 0.44;
 const REACH = 0.58;
 /** 줄잡이가 비스듬히 돌아선 각(rad) */
 const TURNED = 0.22;
-/** 손이 도는 원: 가운데의 높이, 반지름, 두 손의 옆자리(m) */
-const GRIP = { y: 0.56, r: 0.11, main: 0.24, other: 0.02 } as const;
+/** 손이 도는 원: 가운데의 높이, 반지름, 줄 쥔 손의 옆자리(m) */
+const GRIP = { y: 0.56, r: 0.11, lane: 0.24 } as const;
+/** 줄을 머리 위에 세울 때 손이 더 오르는 높이(m) */
+const LIFTED = 0.12;
 /** 줄잡이가 서는 자리(가운데에서, m) */
 export const POST = 1.5;
 /** 돗자리 앞에서 줄까지 뛰어드는 시간(초) */
@@ -22,12 +24,8 @@ const LEAP = 0.4;
 const LEAP_HIGH = 0.22;
 /** 몸이 찌그러지고 늘어나는 끝 — 다리가 사라지게 눌리지 않는다 */
 export const TALL = { least: 0.86, most: 1.2 } as const;
-/** 부장 곰이 숙이는 허리의 각과 고개를 드는 각(rad), 엉덩이를 드는 높이(m) — 배 밑으로 두 발이 보인다 */
-const BOW = { waist: 1.5, head: 0.75, hip: 0.11 } as const;
-/** 숙일 때 돌아서는 각(rad) — 옆모습이 보여 다리와 등이 함께 읽힌다 */
-const BOW_TURN = 0.75,
-  /** 숙이며 물러나는 거리(m) — 내 쪽으로 숙인 머리가 나에게 닿지 않게 */
-  BOW_BACK = 0.15;
+/** 같이 걸려 벌렁 넘어간 각(rad)과 그때 등이 닿는 높이(m): 부장 곰은 뒤로, 고양이는 옆으로 */
+const TUMBLE = { boss: { turn: 1.45, lift: 0.26 }, cat: { turn: 1.5, lift: 0.1 } } as const;
 /** 기다리는 자리와 처음 나타나는 자리(z) */
 const WAIT_Z = { cat: -1.9, boss: -2.4 } as const,
   FAR_Z = -4;
@@ -42,14 +40,15 @@ export interface TurnerFrame {
   time: number;
   /** 바깥으로 물러선 거리(m) */
   room: number;
-  /** 줄 두 가닥의 바퀴, 머리 높이로 든 정도, 둘째 줄을 쥔 정도 */
-  turns: readonly [number, number];
-  raise: number;
-  second: number;
+  /** 줄의 바퀴 */
+  turn: number;
   /** 팔을 크게 젓는 정도(느린 줄일수록 크다, 0~1) */
   big: number;
-  /** 멈칫하는 중(0~1) · 줄이 떨어진 정도 */
-  held: number;
+  /** 줄을 머리 위에 세워 든 정도 · "하나 둘" 세며 까딱인 정도 · 빈 손을 번쩍 들어 알리는 정도(0~1) */
+  lift: number;
+  nod: number;
+  signal: number;
+  /** 줄이 떨어진 정도 */
   slack: number;
   rested: number;
 }
@@ -57,8 +56,8 @@ export interface TurnerFrame {
 /** 줄을 돌리는 동료. 가운데를 보고 선다 */
 export class Turner {
   readonly root = new THREE.Group();
-  /** 줄 두 가닥의 끝을 쥔 자리(세계) */
-  readonly paws = [new THREE.Vector3(), new THREE.Vector3()] as const;
+  /** 줄의 끝을 쥔 자리(세계) */
+  readonly paw = new THREE.Vector3();
   private readonly trunk = new THREE.Group();
   readonly head: THREE.Object3D;
   private readonly arms: THREE.Object3D[] = [];
@@ -88,7 +87,7 @@ export class Turner {
     this.trunk.add(kind.body, kind.head);
     for (const z of [1, -1]) {
       const arm = armOf(material, kind.fur, kind.sleeve, REACH);
-      // 늘 도는 줄은 얼굴을 가리지 않는 쪽 팔로 쥔다(곰은 먼 쪽, 토끼는 가까운 쪽)
+      // 줄은 얼굴을 가리지 않는 쪽 팔로 쥔다(곰은 먼 쪽, 토끼는 가까운 쪽)
       const across = z * kind.wide;
       arm.position.set(across, kind.shoulder, 0.02);
       this.arms.push(arm);
@@ -110,53 +109,56 @@ export class Turner {
   }
 
   update(frame: TurnerFrame) {
-    const { time, rested, big, raise, held, slack } = frame;
+    const { time, rested, big, lift, nod, signal, slack } = frame;
     if (rested > this.wait) {
       const since = rested - this.wait;
       this.lie(since, time);
       return;
     }
-    const angle = frame.turns[0] * Math.PI * 2,
-      // 줄이 내려올 때 몸을 숙이고 올라갈 때 편다. 크게 저을수록 온몸이 간다
+    const angle = frame.turn * Math.PI * 2,
+      // 줄이 내려올 때 몸을 숙이고 올라갈 때 편다. 크게 저을수록 온몸이 간다. 셀 때마다 꾸벅 숙인다
       beat = Math.cos(angle),
       effort = (1 - slack) * (0.35 + big * 0.65),
-      shiverPhase = time * 34,
-      shiver = REDUCED_MOTION ? 0 : Math.sin(shiverPhase) * held * 0.02,
-      dip = REDUCED_MOTION ? 0 : Math.max(0, beat) * 0.1 * effort,
-      tall = 1 - dip + raise * 0.07 + held * 0.05,
+      swung = REDUCED_MOTION ? 0 : Math.max(0, beat) * 0.1 * effort,
+      dip = swung + nod * 0.09,
+      tall = 1 - dip + lift * 0.05,
       wide = 1 / Math.sqrt(tall);
     this.trunk.scale.set(wide, tall, wide);
-    this.trunk.rotation.x = beat * 0.07 * effort - raise * 0.06 - held * 0.08;
-    this.trunk.rotation.z = Math.sin(angle) * 0.1 * effort * -this.side + shiver;
-    this.head.rotation.x = -raise * 0.18 + dip * 0.6 + slack * 0.25;
+    this.trunk.rotation.x = beat * 0.07 * effort - lift * 0.07 + nod * 0.12;
+    this.trunk.rotation.z = Math.sin(angle) * 0.1 * effort * -this.side;
+    this.head.rotation.x = dip * 0.6 + slack * 0.25 + nod * 0.2;
     this.head.rotation.z = Math.sin(angle) * 0.08 * effort;
     const out = this.home.x + this.side * frame.room;
     this.root.position.set(out, 0, 0);
     this.from.copy(this.root.position);
     this.trunk.updateWorldMatrix(true, true);
-    for (const i of [0, 1] as const) {
-      const turn = frame.turns[i] * Math.PI * 2,
-        size = GRIP.r * (0.75 + big * 0.5) * (1 - slack),
-        hold = i === 0 ? 1 : frame.second,
-        lane = i === 0 ? GRIP.main : GRIP.other,
-        y = GRIP.y + raise * 0.06 - slack * 0.2 - Math.cos(turn) * size,
-        z = this.side * lane - Math.sin(turn) * size,
-        shoulderZ = this.side * this.wide * (i === 0 ? 1 : -1),
-        down = y - this.shoulder,
-        across = z - shoulderZ,
-        left = REACH * REACH - down * down - across * across,
-        reach = Math.max(0.04, left),
-        ahead = -this.side * Math.sqrt(reach);
-      this.way.set(ahead, down, across);
-      // 줄이 없는 팔은 몸 옆에 늘어뜨린다 — 배 앞에 두면 몸에 묻힌다
-      const outward = shoulderZ > 0 ? 0.12 : -0.12;
-      this.idle.set(0, -REACH, outward);
-      const loose = 1 - hold;
-      this.way.lerp(this.idle, loose);
-      // 늘어뜨린 팔은 접힌 만큼 짧다 — 손이 바닥에 끌리지 않게
-      this.arms[i].scale.y = 1 - loose * 0.26;
-      this.aim(i);
-    }
+    // 줄 쥔 손: 줄을 따라 작은 원을 그린다
+    const size = GRIP.r * (0.75 + big * 0.5) * (1 - slack),
+      y = GRIP.y + lift * LIFTED - slack * 0.2 - Math.cos(angle) * size,
+      z = this.side * GRIP.lane - Math.sin(angle) * size,
+      shoulderZ = this.side * this.wide,
+      down = y - this.shoulder,
+      across = z - shoulderZ,
+      left = REACH * REACH - down * down - across * across,
+      reach = Math.max(0.04, left),
+      ahead = -this.side * Math.sqrt(reach);
+    this.way.set(ahead, down, across);
+    this.aim(0);
+    this.paw.set(0, -REACH, 0);
+    this.arms[0].localToWorld(this.paw);
+    // 빈 손: 몸 옆에 늘어뜨렸다가, 알릴 때 번쩍 들어 흔든다 — 배 앞에 두면 몸에 묻힌다
+    const outward = shoulderZ > 0 ? -0.12 : 0.12,
+      wavePhase = time * 13,
+      wave = REDUCED_MOTION ? 0 : Math.sin(wavePhase) * 0.22,
+      raisedX = -this.side * 0.1 + wave,
+      raisedZ = outward * 3.2,
+      lowered = 1 - signal;
+    this.idle.set(0, -REACH, outward);
+    this.way.set(raisedX, REACH, raisedZ);
+    this.way.lerp(this.idle, lowered);
+    // 늘어뜨린 팔은 접힌 만큼 짧다 — 손이 바닥에 끌리지 않게
+    this.arms[1].scale.y = 0.74 + signal * 0.26;
+    this.aim(1);
   }
 
   /* ─── 내부 ─────────────────────────── */
@@ -169,8 +171,6 @@ export class Turner {
     this.way.applyAxisAngle(UP, -back);
     arm.quaternion.setFromUnitVectors(DOWN, this.way);
     arm.updateWorldMatrix(true, false);
-    this.paws[i].set(0, -REACH, 0);
-    arm.localToWorld(this.paws[i]);
   }
 
   // 돗자리로 폴짝 뛰어 벌렁 눕는다
@@ -207,9 +207,9 @@ export class Turner {
 export interface GuestFrame {
   dt: number;
   time: number;
-  /** 줄 안에서 뛴 높이(m) · 엎드린 정도 */
+  /** 줄 안에서 뛴 높이(m) · 같이 걸려 넘어간 정도(0~1) */
   y: number;
-  flat: number;
+  fell: number;
   /** 줄 안에 설 자리(x) · 기다릴 자리(x) */
   x: number;
   waitX: number;
@@ -233,12 +233,8 @@ export class Friend {
   private speed = 0;
   private wasUp = false;
   private high = 0;
-  private pressed = 0;
   /** 머리(부장 곰) 또는 온몸(고양이) */
   readonly head: THREE.Object3D;
-  /** 허리 위(부장 곰) — 숙일 때 앞으로 접힌다 */
-  private readonly trunk: THREE.Object3D | null = null;
-  private readonly waist: number = 0;
   private readonly arms: THREE.Object3D[] = [];
   private readonly look: number;
   private readonly from = new THREE.Vector3();
@@ -256,25 +252,15 @@ export class Friend {
       this.root.add(cat);
       this.head = cat;
     } else {
-      const { body, head, fur, sleeve, shoulder, wide, legs, waist } = bossBody(material);
-      const trunk = new THREE.Group();
-      // 허리를 축으로 접히게 윗몸을 허리만큼 내려 담는다
-      for (const each of [body, head]) {
-        each.position.y -= waist;
-        trunk.add(each);
-      }
-      trunk.position.y = waist;
-      this.waist = waist;
-      this.trunk = trunk;
+      const { body, head, fur, sleeve, shoulder, wide } = bossBody(material);
       this.head = head;
-      this.root.add(legs, trunk);
+      this.root.add(body, head);
       for (const side of [1, -1]) {
         const arm = armOf(material, fur, sleeve),
-          armX = side * wide,
-          armY = shoulder - waist;
-        arm.position.set(armX, armY, 0);
+          armX = side * wide;
+        arm.position.set(armX, shoulder, 0);
         this.arms.push(arm);
-        trunk.add(arm);
+        this.root.add(arm);
       }
     }
     this.look = who === "cat" ? 0 : 0.5;
@@ -285,13 +271,12 @@ export class Friend {
     this.place = "none";
     this.isCalled = false;
     this.isLeaving = false;
-    this.bend(0);
+    this.spread(0.26);
     this.leap = 1;
     this.squash = 0;
     this.speed = 0;
     this.wasUp = false;
     this.high = 0;
-    this.pressed = 0;
     this.root.visible = false;
   }
 
@@ -330,7 +315,7 @@ export class Friend {
   }
 
   update(frame: GuestFrame) {
-    const { dt, y, flat, x, rested, time } = frame,
+    const { dt, y, x, rested, time } = frame,
       { root } = this;
     root.visible = this.place !== "none";
     if (!root.visible) return;
@@ -340,9 +325,6 @@ export class Friend {
       this.settle(since, time);
       return;
     }
-    const aside = this.trunk ? this.pressed * BOW_TURN : 0,
-      facing = this.look + aside;
-    root.rotation.set(0, facing, 0);
     const moved = this.leap + dt / LEAP;
     this.leap = Math.min(1, moved);
     if (this.leap >= 1 && rested < 0) this.decide(frame);
@@ -357,7 +339,6 @@ export class Friend {
       eased = -34 * dt,
       quick = 1 - Math.exp(eased);
     this.high += ((this.isIn ? y : 0) - this.high) * quick;
-    this.pressed += ((this.isIn ? flat : 0) - this.pressed) * quick;
     const hopping = this.high,
       isUp = hopping > 0.02 || this.leap < 1;
     if (this.wasUp && !isUp) this.speed = -5;
@@ -379,14 +360,16 @@ export class Friend {
       wasX = isInside ? frame.waitX : x,
       isMoving = isInside || this.isLeaving,
       nextX = isMoving ? THREE.MathUtils.lerp(wasX, out, sideways) : out,
-      height = hopping + lift + cheer;
-    const backed = this.trunk ? this.pressed * BOW_BACK : 0,
-      stoodX = nextX - backed;
-    root.position.set(stoodX, height, spot);
-    // 엎드리기: 부장 곰은 다리를 둔 채 허리를 접고, 키가 작은 고양이는 살짝 움츠리기만 한다
-    this.bend(this.pressed);
-    const crouched = this.who === "cat" ? this.pressed * 0.14 : 0,
-      tall = 1 + this.squash - crouched,
+      // 줄에 같이 걸리면 벌렁 넘어간다
+      laid = this.isIn ? frame.fell : 0,
+      tumble = TUMBLE[this.who],
+      height = hopping + lift + cheer + laid * tumble.lift;
+    root.position.set(nextX, height, spot);
+    root.rotation.set(0, this.look, 0);
+    const over = laid * tumble.turn;
+    if (this.who === "boss") root.rotateX(-over);
+    else root.rotateZ(over);
+    const tall = 1 + this.squash,
       safe = THREE.MathUtils.clamp(tall, TALL.least, TALL.most),
       across = 1 / Math.sqrt(safe);
     root.scale.set(across, safe, across);
@@ -396,16 +379,11 @@ export class Friend {
 
   /* ─── 내부 ─────────────────────────── */
 
-  // 허리를 앞으로 접고 고개를 든다. 두 팔은 몸 옆에 붙여 다리를 가리지 않는다
-  private bend(much: number, spread = 0.26) {
-    if (!this.trunk) return;
-    this.trunk.rotation.x = much * BOW.waist;
-    this.trunk.position.y = this.waist + much * BOW.hip;
-    this.head.rotation.x = -much * BOW.head;
+  // 두 팔을 몸 옆으로 벌린다(부장 곰)
+  private spread(angle: number) {
     for (const [i, arm] of this.arms.entries()) {
-      const out = i === 0 ? spread : -spread;
-      const swung = much * 0.12;
-      arm.rotation.set(swung, 0, out);
+      const out = i === 0 ? angle : -angle;
+      arm.rotation.set(0, 0, out);
     }
   }
 
@@ -428,7 +406,7 @@ export class Friend {
     const { root, rest, from } = this,
       breathPhase = time * 2.1,
       breath = Math.sin(breathPhase) * 0.02;
-    this.bend(0, 0.12);
+    this.spread(0.12);
     if (this.who === "boss") {
       layDown(root, { from, to: rest, look: this.look }, since, 0.28);
       const deep = 1 + breath;
@@ -441,6 +419,7 @@ export class Friend {
       curled = THREE.MathUtils.smoothstep(since, 0.6, 1);
     root.position.lerpVectors(from, rest, along);
     root.position.y += Math.sin(arc) * 0.5;
+    root.rotation.set(0, this.look, 0);
     const tall = 1 - curled * 0.34 + breath;
     const round = 1 + curled * 0.08;
     root.scale.set(round, tall, round);
@@ -494,12 +473,6 @@ interface Body {
   thick: number;
 }
 
-/** 허리에서 접히는 몸: 다리와 허리의 높이가 따로 있다 */
-interface Jointed extends Body {
-  legs: THREE.Object3D;
-  waist: number;
-}
-
 // 팔: 어깨에서 -y 로 뻗은 통통한 팔과 손
 function armOf(material: THREE.Material, fur: string, sleeve: string, long = ARM): THREE.Object3D {
   const upperLong = long * 0.42,
@@ -518,33 +491,22 @@ function armOf(material: THREE.Material, fur: string, sleeve: string, long = ARM
 function bearBody(material: THREE.Material): Body {
   const fur = "#c98a55",
     shirt = "#ffffff",
-    tone = { fur, shirt, vest: null, tie: "#ff6f61", light: "#f6dcb8" },
-    shape = bearShape(material, tone, 1),
-    body = new THREE.Group();
-  body.add(shape.legs, shape.body);
-  return {
-    ...shape,
-    body,
-    fur,
-    sleeve: shirt,
-  };
+    tone = { fur, shirt, vest: null, tie: "#ff6f61", light: "#f6dcb8" };
+  return { ...bearShape(material, tone, 1), fur, sleeve: shirt };
 }
 
-function bossBody(material: THREE.Material): Jointed {
+function bossBody(material: THREE.Material): Body {
   const fur = "#7d5a4a",
-    shirt = "#dfe9ff";
-  return {
-    ...bearShape(material, { fur, shirt, vest: "#3f5ea8", tie: "#ffd23f", light: "#e9c9a6" }, 0.86),
-    fur,
-    sleeve: shirt,
-  };
+    shirt = "#dfe9ff",
+    tone = { fur, shirt, vest: "#3f5ea8", tie: "#ffd23f", light: "#e9c9a6" };
+  return { ...bearShape(material, tone, 0.86), fur, sleeve: shirt };
 }
 
 function bearShape(
   material: THREE.Material,
   tone: { fur: string; shirt: string; vest: string | null; tie: string; light: string },
   size: number,
-): Omit<Jointed, "fur" | "sleeve"> {
+): Omit<Body, "fur" | "sleeve"> {
   const { fur, shirt, vest, tie, light } = tone,
     quarter = Math.PI / 2;
   const legs = new Solid()
@@ -585,21 +547,14 @@ function bearShape(
       .tube(0.01, 0.01, 0.12, "#ffd23f", { at: [0, 0.26, z], turn: [0, 0, quarter] });
   }
   const top = head.mesh(material),
-    body = torso.mesh(material),
-    lower = legs.mesh(material);
+    upper = torso.mesh(material),
+    lower = legs.mesh(material),
+    body = new THREE.Group();
+  body.add(lower, upper);
   body.scale.setScalar(size);
-  lower.scale.setScalar(size);
   top.scale.setScalar(size);
   top.position.y = 0.86 * size;
-  return {
-    body,
-    legs: lower,
-    waist: 0.38 * size,
-    head: top,
-    shoulder: 0.74 * size,
-    wide: 0.3 * size,
-    thick: 0.3 * size,
-  };
+  return { body, head: top, shoulder: 0.74 * size, wide: 0.3 * size, thick: 0.3 * size };
 }
 
 function rabbitBody(material: THREE.Material): Body {

@@ -4,7 +4,7 @@ import { seeded } from "@/lib/game-kit/random";
 
 import { TARGET } from "../goal";
 import type { Happening } from "./rules";
-import { Diver, LATE, offUpright } from "./rules";
+import { Diver, offUpright } from "./rules";
 import type { Hand } from "./testing";
 import { HANDS, masher, play, player } from "./testing";
 
@@ -30,12 +30,12 @@ function rounds(make: (rng: () => number) => Hand, limit = 300) {
   };
 }
 
-/** 첫 번 쏘아 올려진 뒤 down 초 동안 누르고 떼면 일어나는 일 */
-function firstJump(down: number, seed = 1): Happening[] {
-  const diver = new Diver(seeded(seed)),
+/** 배우는 뜀을 건너뛴 몸을 쏘아 올려, 각이 angle 을 넘는 순간 뗀다. 물에 닿아 생긴 일들 */
+function dive(angle: number, seed = 1): Happening[] {
+  const diver = new Diver(seeded(seed), true),
     out: Happening[] = diver.begin();
-  for (let t = 0; t < 2.6; t += TICK) {
-    diver.isHeld = t < down;
+  while (diver.phase === "air") {
+    diver.isHeld = diver.angle < angle;
     out.push(...diver.advance(TICK));
   }
   return out;
@@ -84,88 +84,143 @@ describe("풍덩의 손", () => {
   });
 });
 
-describe("Diver", () => {
-  it("배우는 번에 초록일 때 떼면 → 1/120초마다 언제 떼도 들어간다", () => {
-    let greens = 0;
-    for (let ticks = 6; ticks < 220; ticks += 1) {
-      const diver = new Diver(seeded(1));
-      diver.begin();
-      diver.isHeld = true;
-      for (let i = 0; i < ticks; i += 1) diver.advance(TICK);
-      if (diver.phase !== "air" || !diver.isLined) continue;
-      greens += 1;
-      diver.isHeld = false;
-      const ends: string[] = [];
-      while (diver.phase === "air") ends.push(...diver.advance(TICK).map(({ type }) => type));
-      expect(ends).toContain("clean");
-    }
-    expect(greens).toBeGreaterThan(120);
-  });
-
-  it("초록이 지나고 50ms 안에 떼면 → 어느 장에서든 들어간다", () => {
-    const found = { late: 0, lost: 0 };
+describe("규칙을 모르는 손", () => {
+  it("처음 온 손이 톡톡, 꾹, 가만히 → 10초 동안 0점", () => {
+    const taps = [
+      [0.04, 0.2],
+      [0.08, 0.25],
+      [0.1, 0.3],
+      [0.15, 0.2],
+    ];
     for (const seed of SEEDS) {
-      const rng = seeded(seed),
-        hand = player(HANDS.fair, rng),
-        diver = new Diver(seeded(seed));
-      let green = Infinity,
-        isLate = false,
-        wasHeld = false;
-      diver.begin();
-      while (!diver.isClear && diver.time < 200) {
-        diver.isHeld = hand(diver, TICK);
-        const isLined = diver.phase === "air" && diver.isHeld && diver.isLined;
-        if (isLined) green = 0;
-        else green += TICK;
-        if (diver.isHeld) isLate = false;
-        else if (wasHeld && diver.phase === "air") isLate = green <= 0.05;
-        wasHeld = diver.isHeld;
-        for (const { type } of diver.advance(TICK)) {
-          if (type === "launch") green = Infinity;
-          if (!isLate || !["clean", "flop", "ball"].includes(type)) continue;
-          found.late += 1;
-          if (type !== "clean") found.lost += 1;
-        }
+      const hands = [
+        ...taps.map(([down, up]) => masher(down, up, seeded(seed))),
+        () => true,
+        () => false,
+      ];
+      for (const hand of hands) {
+        const diver = new Diver(seeded(seed));
+        play(diver, hand, 10);
+        expect(diver.score).toBe(0);
       }
     }
-    expect(found.late).toBeGreaterThan(300);
-    expect(found.lost).toBe(0);
   });
 
-  it("초록이 지난 지 오래되어 떼면 → 받아 주지 않고, 몸이 튀지도 않는다", () => {
-    let lost = 0,
-      saved = 0;
-    for (let late = 1; late <= 16; late += 1) {
-      const diver = new Diver(seeded(4)),
-        // 배우는 번의 도움이 없는 장에서 잰다
-        waited = late * TICK;
-      diver.act = 4;
+  it("깨 본 손이라도 가볍게 톡톡, 꾹, 가만히 → 10초 동안 0점", () => {
+    for (const seed of SEEDS) {
+      const taps = masher(0.08, 0.25, seeded(seed));
+      for (const hand of [taps, () => true, () => false]) {
+        const diver = new Diver(seeded(seed), true);
+        play(diver, hand, 10);
+        expect(diver.score).toBe(0);
+      }
+    }
+  });
+});
+
+describe("배우는 뜀", () => {
+  it("누르지 않으면 → 꼭대기에 떠서 누를 때까지 기다린다", () => {
+    const diver = new Diver(seeded(1));
+    diver.begin();
+    for (let t = 0; t < 20; t += TICK) diver.advance(TICK);
+    expect(diver.cue).toBe("hold");
+    expect(diver.phase).toBe("air");
+  });
+
+  it("누르고 있으면 → 똑바로 섰을 때 멈춰 떼기를 기다리고, 떼면 한 바퀴가 점수가 된다", () => {
+    const diver = new Diver(seeded(1)),
+      out = diver.begin();
+    diver.isHeld = true;
+    while (diver.cue !== "release") diver.advance(TICK);
+    expect(offUpright(diver.angle)).toBeLessThan(0.1);
+    for (let t = 0; t < 1; t += TICK) diver.advance(TICK);
+    expect(diver.cue).toBe("release");
+    diver.isHeld = false;
+    while (diver.phase === "air") out.push(...diver.advance(TICK));
+    expect(out).toContainEqual(expect.objectContaining({ type: "clean", flips: 1 }));
+    expect(diver.score).toBe(1);
+    expect(diver.isLesson).toBe(false);
+  });
+
+  it("떼지 않으면 → 만 채로 떨어지고, 다음에도 배우는 뜀이다", () => {
+    const diver = new Diver(seeded(1)),
+      types: string[] = [];
+    diver.begin();
+    diver.isHeld = true;
+    while (diver.jumps < 2) types.push(...diver.advance(TICK).map(({ type }) => type));
+    expect(types).toContain("ball");
+    expect(diver.isLesson).toBe(true);
+    expect(diver.misses).toBe(0);
+  });
+});
+
+describe("Diver", () => {
+  it("불이 켜졌을 때 떼면 → 어느 장에서든 들어가고, 보이던 바퀴 수가 그대로 점수다", () => {
+    let lit = 0;
+    for (const act of [1, 2, 3, 4])
+      for (let ticks = 20; ticks < 200; ticks += 1) {
+        const diver = new Diver(seeded(5), true);
+        diver.act = act;
+        diver.begin();
+        diver.isHeld = true;
+        for (let i = 0; i < ticks; i += 1) diver.advance(TICK);
+        if (diver.phase !== "air" || !diver.isLit) continue;
+        lit += 1;
+        const { flips } = diver;
+        diver.isHeld = false;
+        while (diver.phase === "air") diver.advance(TICK);
+        expect(diver.score).toBe(flips);
+      }
+    expect(lit).toBeGreaterThan(40);
+  });
+
+  it("불이 꺼지고 50ms 안에 떼도 → 받아 준다", () => {
+    for (const act of [1, 2, 3, 4]) {
+      const diver = new Diver(seeded(5), true);
+      diver.act = act;
       diver.begin();
       diver.isHeld = true;
-      while (diver.left > 0.5 || !diver.isLined) diver.advance(TICK);
-      while (diver.isLined) diver.advance(TICK);
-      for (let i = 1; i < late; i += 1) diver.advance(TICK);
+      while (!diver.isLit) diver.advance(TICK);
+      while (diver.isLit) diver.advance(TICK);
+      for (let t = 0; t < 0.05 - TICK; t += TICK) diver.advance(TICK);
       diver.isHeld = false;
-      const ends: string[] = [];
-      while (diver.phase === "air") {
-        const before = diver.angle;
-        ends.push(...diver.advance(TICK).map(({ type }) => type));
-        expect(Math.abs(diver.angle - before)).toBeLessThan(0.2);
-      }
-      const isClean = ends.includes("clean");
-      if (isClean) saved += 1;
-      else lost += 1;
-      if (waited < LATE - TICK) expect(isClean).toBe(true);
+      diver.advance(TICK);
+      expect(diver.isSet).toBe(true);
     }
-    expect(saved).toBeLessThan(11);
-    expect(lost).toBeGreaterThan(4);
   });
 
-  it("배우는 번은 물에 닿기 0.2초 앞까지만 떼면 → 거의 언제나 들어간다", () => {
-    for (let down = 0.15; down < 1.55; down += 1 / 60) {
-      const ends = firstJump(down).filter(({ type }) => type === "clean" || type === "flop");
-      expect(ends[0]?.type).toBe("clean");
-    }
+  it("누운 채 떼면 → 배치기이고, 덜 돌았으면 EARLY 더 돌았으면 LATE", () => {
+    const early = dive(Math.PI * 2 - 1.1),
+      late = dive(Math.PI * 2 + 1.3);
+    expect(early).toContainEqual(expect.objectContaining({ type: "flop", isEarly: true }));
+    expect(late).toContainEqual(expect.objectContaining({ type: "flop", isEarly: false }));
+  });
+
+  it("반 바퀴만 돌고 똑바로 들어가면 → 점수가 없다", () => {
+    const types = dive(Math.PI - 0.05).map(({ type }) => type);
+    expect(types).toContain("dry");
+    expect(types).not.toContain("clean");
+  });
+
+  it("끝까지 누르고 있으면 → 만 채로 풍덩, 세지 않는다", () => {
+    const types = dive(Infinity).map(({ type }) => type);
+    expect(types).toContain("ball");
+    expect(types).not.toContain("clean");
+  });
+
+  it("기운 채 떼었다가 다시 눌러 똑바로 세우면 → 들어간다", () => {
+    const diver = new Diver(seeded(5), true);
+    diver.begin();
+    diver.isHeld = true;
+    while (diver.angle < Math.PI * 2 - 1.2) diver.advance(TICK);
+    diver.isHeld = false;
+    for (let i = 0; i < 10; i += 1) diver.advance(TICK);
+    expect(diver.isSet).toBe(false);
+    diver.isHeld = true;
+    while (!diver.isLit) diver.advance(TICK);
+    diver.isHeld = false;
+    while (diver.phase === "air") diver.advance(TICK);
+    expect(diver.score).toBe(1);
   });
 
   it("방해는 바로 이어서 되풀이되지 않는다", () => {
@@ -186,12 +241,6 @@ describe("Diver", () => {
     }
   });
 
-  it("끝까지 누르고 있으면 → 만 채로 풍덩, 세지 않는다", () => {
-    const types = firstJump(9).map(({ type }) => type);
-    expect(types).toContain("ball");
-    expect(types).not.toContain("clean");
-  });
-
   it("한 번도 누르지 않으면 → 선 채로 떨어져 벌도 점수도 없다", () => {
     const diver = new Diver(seeded(3));
     diver.begin();
@@ -202,7 +251,7 @@ describe("Diver", () => {
 
   it("남은 시간 → 딸꾹까지 셈해 실제로 닿는 때와 같다", () => {
     for (const seed of SEEDS.slice(0, 20)) {
-      const diver = new Diver(seeded(seed)),
+      const diver = new Diver(seeded(seed), true),
         hand = player(HANDS.good, seeded(seed));
       diver.begin();
       let guess = diver.left,
@@ -265,26 +314,6 @@ describe("Diver", () => {
           const same = seen.filter((each) => each === twist);
           if (twist !== "none") expect(same.length).toBeLessThanOrEqual(4);
         }
-      }
-    }
-  });
-
-  it("landing 은 손을 뗀 채 두면 실제로 닿는 각과 같다(갈매기·딸꾹까지)", () => {
-    for (const seed of SEEDS.slice(0, 20)) {
-      const diver = new Diver(seeded(seed)),
-        hand = player(HANDS.fair, seeded(seed));
-      let seen: number | null = null;
-      diver.begin();
-      while (!diver.isClear && diver.time < 200) {
-        diver.isHeld = hand(diver, TICK);
-        const wasAir = diver.phase === "air",
-          { act } = diver;
-        if (diver.isHeld) seen = null;
-        diver.advance(TICK);
-        if (wasAir && diver.phase !== "air" && seen !== null && act > 0)
-          expect(Math.abs(seen - diver.angle)).toBeLessThan(0.1);
-        if (diver.phase !== "air") seen = null;
-        else if (!diver.isHeld) seen ??= diver.landing;
       }
     }
   });

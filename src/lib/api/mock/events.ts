@@ -360,12 +360,12 @@ const MOCK_EVENTS: MockEvent[] = [
     activityId: "skip-rope",
     card: {
       title: "점심시간 줄넘기",
-      summary: "둘이 돌리는 긴 줄을 마흔다섯 번 넘어요.",
+      summary: "긴 줄을 박자에 맞춰 쉰 번 넘어요.",
       order: 34,
     },
     copy: {
       upcoming: "곧 문을 열어요.",
-      live: "줄이 오면 톡 뛰어요.",
+      live: "줄이 바닥을 칠 때 톡!",
       ended: "이벤트가 끝났어요.",
     },
   },
@@ -387,7 +387,7 @@ const MOCK_EVENTS: MockEvent[] = [
     card: { title: "퇴근하고 풍덩", summary: "공중에서 돌고 똑바로 물에 들어가요.", order: 38 },
     copy: {
       upcoming: "곧 문을 열어요.",
-      live: "누르면 돌고 떼면 몸을 펴요.",
+      live: "꾹 눌러 돌고, 똑바로 설 때 떼요.",
       ended: "이벤트가 끝났어요.",
     },
   },

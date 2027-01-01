@@ -10,33 +10,36 @@ export const MODELS: Manifest = { version: BUNDLE.version, assets: {} };
 /** 소리의 이름 */
 export type SoundKey =
   | "slap"
+  | "hat"
+  | "bass"
+  | "tick"
   | "jump"
   | "note"
   | "perfect"
   | "land"
   | "fall"
-  | "bonk"
   | "whoosh"
   | "meow"
   | "plop"
   | "win";
 
-/** 소리: 줄이 땅을 침, 뛰기, 넘음, 딱 맞음, 쿵 내려앉음, 넘어짐, 머리 콩, 줄이 멈칫·새 판, 고양이, 눕기, 깸 */
+/** 소리: 박자는 줄이 친다(바닥을 치는 slap, 머리 위를 스치는 hat, 낮은 음 bass) — 빠르기가 바뀌어 이어 도는 배경 음악은 없다. 곰이 세는 tick, 뛰기, 넘음, 딱 맞음, 내려섬, 넘어짐, 새 구간, 고양이, 눕기, 깸 */
 export const SOUNDS: SoundSet<SoundKey> = {
   id: "skip-rope",
   bundle: BUNDLE,
   volumes: {
     slap: 0.4,
-    jump: 0.3,
+    hat: 0.12,
+    bass: 0.26,
+    tick: 0.4,
+    jump: 0.25,
     note: 0.35,
     perfect: 0.4,
-    land: 0.3,
+    land: 0.25,
     fall: 0.45,
-    bonk: 0.5,
     whoosh: 0.35,
     meow: 0.45,
     plop: 0.5,
     win: 0.65,
   },
-  music: { volume: 0.2, from: 3.49, seconds: 34.286 },
 };

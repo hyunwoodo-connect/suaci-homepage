@@ -4,21 +4,23 @@ import { seeded } from "@/lib/game-kit/random";
 import type { Happening } from "./rules";
 import { LEAD, Round } from "./rules";
 
-// 테스트의 손 모형: 줄을 보고 뛰는 손(잘하는·보통·서툰)과 보지 않는 꼼수 손
+// 테스트의 손 모형: 박자를 듣고 뛰는 손(잘하는·보통·서툰)과 박자를 모르는 손
 
 const DT = 1 / 120;
 
-/** 보고 뛰는 손의 솜씨 */
+/** 박자를 듣고 뛰는 손의 솜씨 */
 export interface Skill {
   /** 때가 흔들리는 폭(표준편차, 초) */
   jitter: number;
-  /** 멈칫하는 줄에 속는 몫 · 손짓을 잘못 고르는 몫 · 오래 눌러야 할 때 짧게 떼는 몫 */
-  fooled: number;
-  wrong: number;
-  short: number;
+  /** 빠르기가 바뀔 때 앞의 박자를 따라가는 몫(0 = 바로 맞춘다) */
+  lag: number;
+  /** 줄 사이에 한 번 더 누르는 몫 · 멍하니 안 누르는 몫 · 곰이 셀 때 못 참고 누르는 몫 */
+  stray: number;
+  lapse: number;
+  eager: number;
 }
 
-/** 보고 뛰는 손이 깨는 데 걸린 시간(초)과 걸린 수. 못 깨면 Infinity */
+/** 박자를 듣고 뛰는 손이 깨는 데 걸린 시간(초)과 걸린 수. 못 깨면 Infinity */
 export function playWith(
   seed: number,
   skill: Skill,
@@ -29,80 +31,60 @@ export function playWith(
     order = seeded(seed),
     round = new Round(order),
     rand = seeded(seed2),
-    plan = new Map<number, { at: number; kind: "tap" | "hold" | "duck" }>();
-  let waited = 0,
-    letGo = -1;
+    plans = new Map<number, { at: number; extra: number }>();
+  let before = 0;
+  round.start();
   for (let clock = 0; clock < limit; clock += DT) {
     const events = round.advance(DT);
     watch?.(round, DT, events);
     if (round.isClear) return { seconds: clock, misses: round.misses };
-    if (letGo >= 0 && clock >= letGo) {
-      round.release();
-      letGo = -1;
-    }
-    const hold = (kind: "tap" | "hold" | "duck") => {
-      if (kind === "duck") {
-        round.duck();
-        return;
-      }
-      round.press();
-      letGo = clock + (kind === "hold" ? 0.4 : 0.08);
-    };
-    const { waiting } = round;
-    if (waiting) {
-      waited += DT;
-      if (waited < 0.8) continue;
-      waited = 0;
-      plan.set(waiting.id, { at: Infinity, kind: "tap" });
-      const kind = waiting.kind === "high" ? "duck" : waiting.double ? "hold" : "tap";
-      hold(kind);
-      continue;
-    }
-    const pass = round.passes.find(
-      (one) => one.double !== "second" && plan.get(one.id)?.at !== Infinity,
-    );
+    const [pass] = round.passes;
     if (!pass || round.down > 0) continue;
-    let one = plan.get(pass.id);
-    if (!one) {
-      const right = pass.kind === "high" ? "duck" : pass.double ? "hold" : "tap",
-        isWrong = rand() < skill.wrong,
-        isShort = right === "hold" && rand() < skill.short,
-        isFooled = (pass.shape === "stall" || pass.shape === "snap") && rand() < skill.fooled,
-        off = bell(rand) * skill.jitter,
-        early = isFooled ? pass.from + 0.95 : pass.at;
-      const slipped = right === "tap" ? "hold" : "tap",
-        kind = isWrong ? slipped : isShort ? "tap" : right;
-      one = { at: early - LEAD + off, kind };
-      plan.set(pass.id, one);
+    let plan = plans.get(pass.id);
+    if (!plan) {
+      // 세고 도는 줄은 앞의 박자가 없어 조금 더 흔들린다
+      const shake = pass.isCounted ? 1.3 : 1,
+        behind = pass.isCounted ? 0 : (before - pass.period) * skill.lag,
+        off = bell(rand) * skill.jitter * shake + behind,
+        isLapsed = rand() < skill.lapse,
+        isEager = pass.isCounted && rand() < skill.eager,
+        isStray = rand() < skill.stray,
+        early = isEager ? pass.at - pass.period * 1.5 : pass.at - 0.3 - rand() * 0.2,
+        extra = isEager || isStray ? early : Infinity;
+      plan = { at: isLapsed ? Infinity : pass.at - LEAD + off, extra };
+      plans.set(pass.id, plan);
+      before = pass.period;
     }
-    if (round.time < one.at) continue;
-    hold(one.kind);
-    one.at = Infinity;
+    if (round.time >= plan.extra) {
+      const shift = pass.at,
+        tapped = round.tap();
+      watch?.(round, 0, tapped);
+      plan.extra = Infinity;
+      // 곰이 다시 세면 그만큼 미뤄 뛴다
+      plan.at += pass.at - shift;
+    }
+    if (round.time < plan.at) continue;
+    const tapped = round.tap();
+    watch?.(round, 0, tapped);
+    if (round.isClear) return { seconds: clock, misses: round.misses };
+    plan.at = Infinity;
   }
   return { seconds: Infinity, misses: round.misses };
 }
 
-/** 보지 않는 손: every 초마다 act 를 한다. 가장 멀리 간 수를 돌려준다(깨면 목표 수) */
-export function playBlind(
-  seed: number,
-  every: number,
-  act: (round: Round, i: number) => void,
-  limit = 150,
-): number {
+/** 박자를 모르는 손: 시작한 뒤 every 초마다 누른다. seconds 초 뒤의 넘은 수를 돌려준다 */
+export function playBlind(seed: number, every: number, seconds: number): number {
   const order = seeded(seed),
     round = new Round(order);
-  let next = 0.5,
-    count = 0,
-    best = 0;
-  for (let clock = 0; clock < limit && !round.isClear; clock += DT) {
+  let next = every;
+  round.start();
+  for (let clock = 0; clock < seconds && !round.isClear; clock += DT) {
     round.advance(DT);
-    best = Math.max(best, round.count);
     if (clock < next) continue;
-    act(round, count);
-    count += 1;
+    round.tap();
     next += every;
   }
-  return best;
+  return round.count;
 }
 
 /* ─── 내부 ─────────────────────────── */

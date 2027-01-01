@@ -2,21 +2,20 @@ import * as THREE from "three";
 
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
-// 긴 줄 하나: 두 손에서 나와 가운데가 크게 도는 띠무늬 줄, 땅에 깔린 옅은 그늘, 지나간 자리의 바람 자국
+// 긴 줄: 두 손에서 나와 가운데가 크게 도는 띠무늬 줄, 땅에 깔린 옅은 그늘, 지나간 자리의 바람 자국
 
 const RINGS = 46,
   SIDES = 7,
   THICK = 0.03;
 /** 줄이 땅에 닿았을 때의 높이(m) */
 const GROUND = 0.03;
-/** 도는 가운데의 높이와 반지름: 발밑으로 돌 때 · 머리 높이로 돌 때 */
-const LOW = { y: 1.02, r: 1.13 },
-  HIGH = { y: 1.6, r: 0.64 };
+/** 도는 가운데의 높이와 반지름(m) */
+const SPIN = { y: 1.02, r: 1.13 };
 
 /** 그림자가 깔리는 높이(m) — 돗자리보다 조금 위 */
 const SHADE_Y = 0.046;
 
-/** 마지막 셋의 줄 색 */
+/** 마지막 구간의 줄 색 */
 const GOLD = ["#ffc400", "#ff3d8b"] as const;
 
 /** 줄의 지금 */
@@ -24,18 +23,16 @@ export interface CableFrame {
   left: THREE.Vector3;
   right: THREE.Vector3;
   turn: number;
-  raise: number;
-  /** 보이는 정도 · 두 손에서 자란 정도(1 = 가운데서 만났다) · 늘어진 정도(1 = 땅에 떨어짐) */
+  /** 보이는 정도 · 늘어진 정도(1 = 땅에 떨어짐) */
   show: number;
-  grow: number;
   slack: number;
   /** 1초에 도는 바퀴 */
   speed: number;
-  /** 마지막 셋: 금빛으로 물든 정도 */
+  /** 마지막 구간: 금빛으로 물든 정도 */
   glow: number;
 }
 
-/** 줄 한 가닥 */
+/** 긴 줄 */
 export class Cable {
   readonly root = new THREE.Group();
   private readonly rope: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
@@ -91,20 +88,19 @@ export class Cable {
   }
 
   update(frame: CableFrame) {
-    const isShown = frame.show > 0.02 && frame.grow > 0;
+    const isShown = frame.show > 0.02;
     this.root.visible = isShown;
     if (!isShown) return;
     this.curve(this.line, frame, frame.turn);
     const tint = frame.glow > 0 ? this.gold : this.plain;
     this.rope.geometry.setAttribute("color", tint);
     const thick = frame.show * (1 + frame.glow * 0.35);
-    this.wrap(thick, frame.grow);
-    const shaded = frame.show * frame.grow;
-    this.cast(shaded);
+    this.wrap(thick);
+    this.cast(frame.show);
     // 바람 자국: 조금 전에 있던 자리까지의 얇은 막
     const blown = frame.speed * 0.09,
       swept = Math.min(0.11, blown),
-      isBlown = swept > 0.02 && frame.slack < 0.1 && frame.grow >= 1 && !REDUCED_MOTION;
+      isBlown = swept > 0.02 && frame.slack < 0.1 && !REDUCED_MOTION;
     this.wind.visible = isBlown;
     if (!isBlown) return;
     const before = frame.turn - swept;
@@ -125,12 +121,10 @@ export class Cable {
   /* ─── 내부 ─────────────────────────── */
 
   private curve(out: THREE.Vector3[], frame: CableFrame, turn: number) {
-    const { left, right, raise, slack } = frame,
+    const { left, right, slack } = frame,
       angle = turn * Math.PI * 2,
-      height = THREE.MathUtils.lerp(LOW.y, HIGH.y, raise),
-      reach = THREE.MathUtils.lerp(LOW.r, HIGH.r, raise),
-      y = height - Math.cos(angle) * reach,
-      z = -Math.sin(angle) * reach,
+      y = SPIN.y - Math.cos(angle) * SPIN.r,
+      z = -Math.sin(angle) * SPIN.r,
       // 늘어진 줄은 몸 앞(뒤에 있었으면 뒤)의 땅에 눕는다
       isBehind = z < -0.12,
       near = z * 0.7,
@@ -154,23 +148,17 @@ export class Cable {
   }
 
   // 휜 길을 따라 둥근 겉을 두른다
-  private wrap(show: number, grow: number) {
+  private wrap(show: number) {
     const { position, normal } = this.rope.geometry.attributes,
       { line, along, side, lift } = this,
-      // 두 손에서 이만큼(0~0.5)까지 자랐다. 끝은 뾰족하게 여민다
-      grown = grow * 0.56;
+      thick = THICK * show;
     let at = 0;
     for (let i = 0; i <= RINGS; i += 1) {
       const after = i + 1,
         before = i - 1,
         next = Math.min(RINGS, after),
         last = Math.max(0, before),
-        spot = line[i],
-        share = i / RINGS,
-        behind = 1 - share,
-        inward = Math.min(share, behind),
-        tip = (grown - inward) / 0.06,
-        thick = THICK * show * THREE.MathUtils.clamp(tip, 0, 1);
+        spot = line[i];
       along.subVectors(line[next], line[last]).normalize();
       side.set(0, 0, 1).cross(along).normalize();
       lift.crossVectors(along, side);

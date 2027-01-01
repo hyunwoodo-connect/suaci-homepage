@@ -1,12 +1,11 @@
 import { ease } from "@/lib/avatar/motion";
-import { clamp } from "@/lib/game-kit/maths";
 import type { Rng } from "@/lib/game-kit/random";
 import { shuffled } from "@/lib/game-kit/random";
 
 import { TARGET } from "../goal";
 
 // 퇴근하고 풍덩의 규칙(화면을 모른다). 고래가 쏘아 올린 몸이 공중에서 돌다 물에 떨어진다.
-// 누르면 몸을 말아 빨리 돌고 떼면 편다. 물에 닿는 순간 똑바로(발부터든 머리부터든)면 돈 만큼 센다
+// 누르고 있는 동안만 돌고, 떼면 그 자세로 멈춘다. 똑바로 설 때 떼면 돈 바퀴 수가 그대로 점수, 기운 채 떨어지면 배치기다
 
 const TURN = Math.PI * 2,
   DEG = Math.PI / 180;
@@ -21,68 +20,57 @@ export const SIT = 0.5,
   UNDER = 0.42,
   FLOP = 1.4,
   BALL = 1;
-/** 몸을 마는 빠르기 · 펴는 빠르기(1초에 다가가는 몫) */
+/** 몸을 마는 빠르기 · 펴는 빠르기 · 똑바로 뗀 몸이 수직으로 서는 빠르기(1초에 다가가는 몫) */
 const CURL = 20,
-  OPEN = 26;
-/** 떨어질 각을 미리 돌려 보는 한 걸음(초) */
-const STEP = 1 / 120;
-/** 아직 말고 있는데 물까지 이만큼(초) 남았으면 이미 늦었다 */
-const TOO_LATE = 0.06;
-/** 보이는 것보다 이만큼 더 받아 준다: 막대가 초록일 때 뗀 손은 꼭 들어간다 */
-const GRACE = 3 * DEG;
-/** 사람의 손은 본 것보다 늦다: 막대가 초록이던 때부터 이만큼(초) 안에 뗀 손은 초록일 때 뗀 것으로 친다(50ms 에 화면 한 장을 더한 것) */
-export const LATE = 0.067;
-/** 물까지 이만큼(초) 남았을 때부터 초록이었는지를 기억한다: 막대는 1초 남았을 때부터 보인다 */
-const SEEN = 1;
+  OPEN = 26,
+  SETTLE = 24;
+/** 사람의 손은 본 것보다 늦다: 똑바른 때를 지나 이만큼(초) 안에 뗀 손까지 받아 준다 */
+const LATE = 0.067;
+/** 받아 주는 각의 한도(rad): 이르게 · 늦게. 누운 몸이 서는 일은 없다 */
+const MOST_EARLY = 42 * DEG,
+  MOST_LATE = 66 * DEG;
+/** 한 바퀴를 이만큼(rad) 남겼을 때부터 돈 것으로 센다 */
+const NEARLY = 0.5;
 /** 이보다 덜 편 몸은 만 채로 떨어진 것이다 */
 const STRAIGHT = 0.45;
-/** 이 안이면 PERFECT(rad) · 그때의 덤 · 튜브를 꿰었을 때의 덤 */
-export const PERFECT = 9 * DEG;
-const PERFECT_BONUS = 1,
-  TUBE_BONUS = 3;
+/** 똑바른 때와 이만큼(rad) 안이면 PERFECT */
+const PERFECT = 10 * DEG;
 /** 딸꾹: 떨어지다 이 높이에서 다시 이 빠르기로 솟는다 */
 const HIC = { at: 2.9, up: 6.4 } as const;
 /** 갈매기: 꼭대기를 지나 이만큼(초) 뒤에 부딪힌다 · 밀리는 각(rad) · 미는 시간(초) */
 const GULL = { after: 0.12, push: 95 * DEG, span: 0.16 } as const;
 /** 이만큼 남으면 구름 위까지 한 번에 쏜다 */
-const LAST = 9;
+const LAST = 6;
 /** 틀릴 때마다 넓혀 주는 각과 그 한도(rad) */
 const EASE = 10 * DEG,
   MOST_EASE = 24 * DEG;
+/** 배우는 뜀: 도는 동안 떨어지는 빠르기의 몫 · 뗄 때에 멈춰 기다리는 시간(초) · 이만큼(rad)도 안 돌았으면 꼭대기에 떠서 누르기를 기다린다 */
+const LESSON = { fall: 0.5, wait: 1.8, still: 0.3 * TURN } as const;
 
 /** 공중에서 생기는 일 */
 export type Twist = "none" | "tube" | "gull" | "hic" | "sky";
 
-/** 그때의 어려움. fast·slow: 만 몸·편 몸이 도는 빠르기(바퀴/초), wide: 받아 주는 각(rad), help: 편 몸이 알아서 서려고 도는 가장 큰 빠르기(바퀴/초) */
+/** 그때의 어려움. fast: 만 몸이 도는 빠르기(바퀴/초), wide: 받아 주는 각(rad) */
 interface Level {
   fast: number;
-  slow: number;
   wide: number;
-  help: number;
   heights: readonly number[];
 }
 
-const LEARN: Level = { fast: 1.45, slow: 0.22, wide: 42 * DEG, help: 1.45, heights: [5.2] },
+const LEARN: Level = { fast: 1.1, wide: 26 * DEG, heights: [5.2] },
   ACTS: readonly Level[] = [
-    { fast: 1.65, slow: 0.27, wide: 16 * DEG, help: 0, heights: [5, 6.6, 4.2] },
-    { fast: 1.8, slow: 0.3, wide: 15 * DEG, help: 0, heights: [6.8, 4.4, 5.6] },
-    { fast: 1.95, slow: 0.33, wide: 13 * DEG, help: 0, heights: [4.6, 7.2, 5.8] },
+    { fast: 1.65, wide: 13 * DEG, heights: [5, 6.6, 4.2] },
+    { fast: 1.8, wide: 11 * DEG, heights: [6.8, 4.4, 5.6] },
+    { fast: 1.95, wide: 9 * DEG, heights: [4.6, 7.2, 5.8] },
   ],
-  RUSH: Level = { fast: 2.1, slow: 0.36, wide: 12 * DEG, help: 0, heights: [7.4, 4.4, 6, 5.2] },
-  SKY: Level = { fast: 1.9, slow: 0.3, wide: 16 * DEG, help: 0, heights: [21] };
+  RUSH: Level = { fast: 2.1, wide: 8 * DEG, heights: [7.4, 4.4, 6, 5.2] },
+  SKY: Level = { fast: 1.9, wide: 16 * DEG, heights: [21] };
 /** 아무 일 없이 높이 오르는 번의 높이(m) */
 const CALM = 8.2;
 /** 한 장에서 같은 일은 이 횟수까지만 생긴다. 그 뒤로는 아무 일 없이 오른다 */
 const MOST_SAME = 4;
-/** 이 점수부터 그 장: 배우기 다음의 셋과 몰아치기 */
-const GATES = [5, 19, 33, 48] as const;
-
-/** 공중의 몸: 돈 각(rad) · 만 정도(0..1) · 물까지 남은 시간(초) */
-interface Pose {
-  angle: number;
-  tuck: number;
-  left: number;
-}
+/** 이 점수부터 그 장: 배우는 한 번 다음의 셋과 몰아치기 */
+const GATES = [1, 10, 19, 29] as const;
 
 /** 쏘아 올려질 한 번 */
 export interface Jump {
@@ -99,14 +87,15 @@ export type Phase = "ready" | "sit" | "air" | "under" | "flop" | "ball" | "done"
 export type Happening =
   | { type: "launch"; jump: Jump }
   | { type: "tuck" }
-  | { type: "open" }
+  /** 손을 뗐다: 똑바로 · 기운 채 */
+  | { type: "set" }
+  | { type: "tilt" }
   | { type: "flip"; count: number }
   | { type: "gull"; side: number }
   | { type: "hic" }
   | {
       type: "clean";
       flips: number;
-      gain: number;
       combo: number;
       isPerfect: boolean;
       isHead: boolean;
@@ -114,7 +103,7 @@ export type Happening =
       tube: "none" | "through" | "stuck";
     }
   | { type: "dry" }
-  | { type: "flop"; lost: number; isClose: boolean }
+  | { type: "flop"; lost: number; isEarly: boolean }
   | { type: "ball"; lost: number }
   | { type: "act"; act: number }
   | { type: "sit"; jump: Jump }
@@ -144,18 +133,18 @@ export class Diver {
   /** 섞은 세 장의 차례 */
   readonly twists: readonly Twist[];
   private slips = 0;
-  private hasSpun = false;
+  /** 똑바로 뗀 몸이 설 각(rad). 아직 누르고 있거나 기운 채 떼었으면 null */
+  private goal: number | null = null;
+  /** 똑바른 때와 거의 어긋나지 않게 떼었다 */
+  private isSharp = false;
+  private wasHeld = false;
+  /** 배우는 뜀에서 뗄 때를 기다려 준 시간(초) */
+  private waited = 0;
   /** 딸꾹 하고 다시 솟은 지(초). 아직이면 -1 */
   sinceHic = -1;
   /** 갈매기에 밀리는 중: 남은 시간(초). 아직이면 -1 */
   private shove = -1;
   private gullAt = Infinity;
-  /** 누른 채로 마지막으로 초록이던 지(초) · 그때 떼었으면 닿았을 각(rad) */
-  private sinceLined = Infinity;
-  private linedAt = 0;
-  /** 조금 늦게 뗀 손을 받아 주었다 · 닿을 때까지 나누어 되돌릴 각(rad) */
-  private isSaved = false;
-  private owed = 0;
   private shown = 0;
   private bag: number[] = [];
   private turnOfTwist = 0;
@@ -163,7 +152,12 @@ export class Diver {
   /** 이번 장에서 그 일이 생긴 횟수 */
   private readonly seen = new Map<Twist, number>();
 
-  constructor(private readonly rng: Rng) {
+  /** isTaught: 깨 본 손. 배우는 뜀을 건너뛴다 */
+  constructor(
+    private readonly rng: Rng,
+    isTaught = false,
+  ) {
+    this.act = isTaught ? 1 : 0;
     this.twists = shuffled<Twist>(["tube", "gull", "hic"], rng);
     this.jump = this.plan();
   }
@@ -195,31 +189,30 @@ export class Diver {
     return fallTime(y, vy, HIC.at) + fallTime(HIC.at, HIC.up, TOUCH);
   }
 
-  /** 지금 손을 떼고 그대로 두면 물에 닿을 때의 각(rad). 갈매기에 밀릴 몫까지 */
-  get landing(): number {
-    const { level, tuck, hasSpun, isHeld, jump } = this;
-    if (!hasSpun && !isHeld && this.untilGull === null) return this.angle;
-    if (level.help > 0) return this.helpedLanding() + this.owed;
-    const slow = level.slow * TURN,
-      { left } = this,
-      opened = ease(OPEN, left),
-      coast = ((level.fast * TURN - slow) * tuck * opened) / OPEN,
-      ahead = this.shove >= 0 ? this.shove : GULL.span,
-      shoved = jump.twist === "gull" ? (-jump.side * GULL.push * ahead) / GULL.span : 0;
-    return this.angle + coast + slow * left + shoved + this.owed;
+  /** 배우는 뜀인가 */
+  get isLesson(): boolean {
+    return this.act === 0;
   }
 
-  /** 그대로 두면 똑바로 들어가 세어지나 */
-  get isLined(): boolean {
-    return this.isSaved || this.isGood(this.landing);
+  /** 똑바로 펴고 떨어지는 중이다 */
+  get isSet(): boolean {
+    return this.goal !== null;
   }
 
-  /** 이 각으로 닿으면 세어지나 */
-  private isGood(landing: number): boolean {
-    const still = this.tuck * (1 - ease(OPEN, this.left));
-    // 펼 틈이 없으면 각이 맞아도 만 채로 떨어진다
-    if (still > STRAIGHT || (this.isHeld && this.left < TOO_LATE)) return false;
-    return flipsOf(landing) > 0 && offUpright(landing) <= this.wide;
+  /** 지금 떼면 점수가 된다: 한 바퀴 넘게 돌았고 똑바로 서 있다 */
+  get isLit(): boolean {
+    const upright = nearestUpright(this.angle);
+    return flipsOf(upright) > 0 && offUpright(this.angle) <= this.wide;
+  }
+
+  /** 배우는 뜀이 손을 기다린다: 누르기 · 떼기. 기다리지 않으면 null */
+  get cue(): "hold" | "release" | null {
+    if (!this.isLesson || this.phase !== "air") return null;
+    if (!this.isHeld) return this.angle < LESSON.still ? "hold" : null;
+    // 곧게 선 바로 그때 멈춘다
+    const upright = nearestUpright(this.angle),
+      isUp = Math.cos(upright) > 0 && offUpright(this.angle) <= PERFECT / 2;
+    return this.isLit && isUp && this.vy < 0 && this.waited < LESSON.wait ? "release" : null;
   }
 
   /** 갈매기가 부딪히기까지(초). 오지 않거나 지났으면 null */
@@ -284,27 +277,70 @@ export class Diver {
     this.spin = 0;
     this.tuck = 0;
     this.shown = 0;
-    this.hasSpun = false;
+    this.goal = null;
+    this.isSharp = false;
+    this.waited = 0;
     this.sinceHic = -1;
     this.shove = -1;
-    this.sinceLined = Infinity;
-    this.isSaved = false;
-    this.owed = 0;
     this.gullAt = this.vy / GRAVITY + GULL.after;
     out.push({ type: "launch", jump: this.jump });
   }
 
   private fly(dt: number, out: Happening[]) {
-    const { level, isHeld } = this;
-    this.forgive(dt);
+    const { isHeld, cue } = this;
+    this.grip(out);
     const before = this.tuck,
       rate = isHeld ? CURL : OPEN,
       share = ease(rate, dt);
     this.tuck += ((isHeld ? 1 : 0) - this.tuck) * share;
     if (before < 0.1 && this.tuck >= 0.1) out.push({ type: "tuck" });
-    if (before > 0.9 && this.tuck <= 0.9) out.push({ type: "open" });
-    if (isHeld) this.hasSpun = true;
+    if (cue === "release") {
+      // 뗄 때를 멈춰서 기다려 준다
+      this.waited += dt;
+      return;
+    }
+    const isSinking = this.isLesson && this.vy < 0,
+      pace = !isSinking ? 1 : this.angle < LESSON.still ? 0 : isHeld ? LESSON.fall : 1;
+    const fallen = dt * pace;
+    this.fall(fallen, out);
+    this.turn(dt);
+    this.meetGull(dt, out);
+    const { flips } = this;
+    if (flips > this.shown) out.push({ type: "flip", count: flips });
+    this.shown = flips;
+    if (this.vy < 0 && this.y <= TOUCH) this.land(out);
+  }
 
+  // 누르고 떼는 순간: 똑바로 선 몸은 그대로 서고, 기운 몸은 기운 채로 남는다
+  private grip(out: Happening[]) {
+    const { isHeld, wasHeld } = this;
+    this.wasHeld = isHeld;
+    if (isHeld) this.goal = null;
+    if (isHeld || !wasHeld || this.angle === 0) return;
+    const upright = nearestUpright(this.angle),
+      off = this.angle - upright;
+    // 쏘아 올려진 자세로 되돌아가지는 않는다: 짧게 눌러도 그만큼은 돈다
+    if (upright === 0 || !this.isCaught(off)) {
+      out.push({ type: "tilt" });
+      return;
+    }
+    this.goal = upright;
+    this.isSharp = off >= -PERFECT && off <= PERFECT + this.lag * 0.6;
+    if (flipsOf(upright) > 0) out.push({ type: "set" });
+  }
+
+  /** 손이 늦는 동안 몸이 더 도는 각(rad) */
+  private get lag(): number {
+    return this.level.fast * TURN * LATE;
+  }
+
+  /** 똑바른 각에서 이만큼 벗어난 몸을 받아 주나 */
+  private isCaught(off: number): boolean {
+    const late = this.wide + this.lag;
+    return off >= -Math.min(MOST_EARLY, this.wide) && off <= Math.min(MOST_LATE, late);
+  }
+
+  private fall(dt: number, out: Happening[]) {
     const pulled = this.vy - GRAVITY * dt;
     this.vy = Math.max(-TERMINAL, pulled);
     this.y += this.vy * dt;
@@ -314,86 +350,22 @@ export class Diver {
       this.vy = HIC.up;
       out.push({ type: "hic" });
     }
-
-    // 한 번도 말지 않은 몸은 돌 힘이 없다: 선 채로 떨어진다(가만히 있는 손은 아무것도 얻지 못한다)
-    const slow = this.hasSpun ? this.slowSpin(this) : 0,
-      turning = slow + (level.fast * TURN - slow) * this.tuck;
-    this.spin = turning;
-    this.angle += turning * dt;
-    this.meetGull(dt, out);
-    this.repay(dt);
-    const { flips } = this;
-    if (flips > this.shown) out.push({ type: "flip", count: flips });
-    this.shown = flips;
-    if (this.vy < 0 && this.y <= TOUCH) this.land(out);
   }
 
-  // 초록이 막 지나간 뒤에 뗀 손: 초록일 때 떼었으면 닿았을 각으로 되돌려 준다
-  private forgive(dt: number) {
-    if (this.isHeld) {
-      // 받아 준 몸을 다시 말아도 그때까지는 초록이었다
-      if (this.isSaved) this.sinceLined = 0;
-      else this.sinceLined += dt;
-      this.isSaved = false;
-      this.owed = 0;
-      if (this.left > SEEN) return;
-      const { landing } = this;
-      if (!this.isGood(landing)) return;
-      this.sinceLined = 0;
-      this.linedAt = landing;
-      return;
-    }
-    const isLate = this.sinceLined <= LATE && !this.isLined;
-    this.sinceLined = Infinity;
-    if (!isLate) return;
-    this.isSaved = true;
-    this.owed = this.linedAt - this.landing;
-  }
-
-  // 되돌릴 각은 한 번에 튀지 않게 닿을 때까지 고르게 나눈다
-  private repay(dt: number) {
-    if (this.owed === 0) return;
-    const ticks = this.left / dt + 1,
-      part = this.owed / Math.max(1, ticks);
-    this.angle += part;
-    this.owed -= part;
-  }
-
-  // 배우는 동안 지금 떼면 닿을 각: 알아서 서는 몫까지 그대로 돌려 본다
-  private helpedLanding(): number {
-    const fast = this.level.fast * TURN,
-      share = ease(OPEN, STEP);
-    let { angle, tuck } = this;
-    for (let { left } = this; left > 0; left -= STEP) {
-      tuck -= tuck * share;
-      const slow = this.slowSpin({ angle, tuck, left });
-      angle += (slow + (fast - slow) * tuck) * STEP;
-    }
-    return angle;
-  }
-
-  // 편 몸이 도는 빠르기. 배우는 동안은 닿을 때 똑바로 서도록 빨라지거나 느려진다
-  private slowSpin({ angle, tuck, left }: Pose): number {
-    const { slow, help } = this.level,
-      plain = slow * TURN;
-    if (help <= 0 || tuck > 0.5 || this.isSaved) return plain;
-    if (left < 0.03) return plain * 0.2;
-    const landing = angle + plain * left,
-      near = nearestUpright(landing),
-      // 되돌아 돌지는 않는다: 이미 많이 지났으면 다음 똑바른 각까지 마저 돈다
-      upright = angle - near > this.wide * 0.8 ? near + Math.PI : near,
-      wanted = (upright - angle) / left;
-    const fastest = help * TURN;
-    return clamp(wanted, 0, fastest);
+  // 누르고 있는 동안만 돈다
+  private turn(dt: number) {
+    const { goal } = this;
+    this.spin = this.isHeld ? this.level.fast * TURN * this.tuck : 0;
+    this.angle += this.spin * dt;
+    if (goal !== null) this.angle += (goal - this.angle) * ease(SETTLE, dt);
   }
 
   private meetGull(dt: number, out: Happening[]) {
     if (this.jump.twist !== "gull") return;
     if (this.shove < 0 && this.since >= this.gullAt) {
       this.shove = GULL.span;
+      this.goal = null;
       out.push({ type: "gull", side: this.jump.side });
-      // 선 채로 맞아도 그때부터 돈다
-      this.hasSpun = true;
     }
     if (this.shove <= 0) return;
     const pushed = Math.min(dt, this.shove);
@@ -403,44 +375,43 @@ export class Diver {
   }
 
   private land(out: Happening[]) {
-    this.angle += this.owed;
-    this.owed = 0;
-    const off = offUpright(this.angle),
+    this.angle = this.goal ?? this.angle;
+    const upright = nearestUpright(this.angle),
+      off = this.angle - upright,
       { flips } = this;
-    if (this.tuck > STRAIGHT && !this.isSaved) {
+    if (this.tuck > STRAIGHT && this.goal === null) {
       this.slip("ball");
       out.push({ type: "ball", lost: flips });
       return;
     }
-    if (off > this.wide + GRACE) {
-      const isClose = off < this.wide + 9 * DEG;
+    if (Math.abs(off) > this.wide) {
       this.slip("flop");
-      out.push({ type: "flop", lost: flips, isClose });
+      out.push({ type: "flop", lost: flips, isEarly: off < 0 });
       return;
     }
     this.enter("under");
     if (flips === 0) {
+      this.combo = 0;
+      if (!this.isLesson) this.misses += 1;
       out.push({ type: "dry" });
       return;
     }
-    this.count(flips, off, out);
+    this.count(flips, out);
   }
 
-  private count(flips: number, off: number, out: Happening[]) {
-    const isPerfect = off <= PERFECT,
-      hasTube = this.jump.twist === "tube",
-      bonus = !isPerfect ? 0 : hasTube ? TUBE_BONUS : PERFECT_BONUS,
-      gain = flips + bonus;
+  private count(flips: number, out: Happening[]) {
+    const isPerfect = this.isSharp,
+      hasTube = this.jump.twist === "tube";
     // 도움은 한 번 잘했다고 다 거두지 않는다. 한 번만 틀린 손에는 남지 않는다
     const halved = this.slips / 2;
     this.slips = Math.floor(halved);
     this.combo += 1;
     this.bestCombo = Math.max(this.bestCombo, this.combo);
-    const total = this.score + gain;
+    const total = this.score + flips;
     this.score = Math.min(TARGET, total);
     const isHead = halfTurns(this.angle) % 2 !== 0,
       tube = !hasTube ? "none" : isPerfect ? "through" : "stuck";
-    out.push({ type: "clean", flips, gain, combo: this.combo, isPerfect, isHead, tube });
+    out.push({ type: "clean", flips, combo: this.combo, isPerfect, isHead, tube });
     if (this.score >= TARGET) {
       this.enter("done");
       out.push({ type: "clear" });
@@ -457,9 +428,11 @@ export class Diver {
 
   private slip(phase: "flop" | "ball") {
     this.enter(phase);
+    this.combo = 0;
+    // 배우는 뜀은 틀려도 적지 않는다
+    if (this.isLesson) return;
     this.misses += 1;
     this.slips += 1;
-    this.combo = 0;
   }
 
   // 다음 한 번: 높이는 주머니에서 꺼내(운으로 기록이 갈리지 않게) 쓰고, 장마다 제 일이 번갈아 생긴다
@@ -506,10 +479,10 @@ export function offUpright(angle: number): number {
   return Math.abs(off) * Math.PI;
 }
 
-/** 그 각이면 몇 바퀴로 세나: 머리가 아래를 지날 때마다 하나 */
+/** 그 각까지 돈 바퀴 수 */
 function flipsOf(angle: number): number {
-  const turns = halfTurns(angle) / 2,
-    whole = Math.ceil(turns);
+  const turns = (angle + NEARLY) / TURN,
+    whole = Math.floor(turns);
   return Math.max(0, whole);
 }
 

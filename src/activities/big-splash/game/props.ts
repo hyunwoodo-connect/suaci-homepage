@@ -365,8 +365,8 @@ export class Props {
 
 // 이대로면 튜브 구멍으로 들어가지 못하나: 누웠거나 아직 말고 있다
 function isWrong(diver: Diver): boolean {
-  if (diver.isHeld) return true;
-  return offUpright(diver.landing) > diver.wide + 0.06;
+  if (diver.isSet) return false;
+  return diver.isHeld || offUpright(diver.angle) > diver.wide;
 }
 
 function toyDuck(toy: THREE.Material, tie: string): THREE.Mesh {

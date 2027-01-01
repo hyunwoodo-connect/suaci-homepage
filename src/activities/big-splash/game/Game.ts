@@ -3,13 +3,13 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import type { Actor } from "@/lib/game-kit/actor";
-import { add, style } from "@/lib/game-kit/dom";
+import { style } from "@/lib/game-kit/dom";
 import { buzz } from "@/lib/game-kit/haptic";
 import { isOnTop } from "@/lib/game-kit/input";
 import { clamp, smooth, swing } from "@/lib/game-kit/maths";
 import { Play } from "@/lib/game-kit/play";
 import { onScreen } from "@/lib/game-kit/pops";
-import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
+import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 import { say, tallyLine } from "@/lib/game-words";
 
 import { TARGET } from "../goal";
@@ -21,6 +21,7 @@ import { Hero } from "./hero";
 import { Props } from "./props";
 import type { Happening, Jump } from "./rules";
 import { Diver, TOUCH } from "./rules";
+import { Coach, Count, Verdict } from "./signs";
 import type { Hand } from "./testing";
 import { player } from "./testing";
 import { Water } from "./water";
@@ -44,9 +45,9 @@ const CONFETTI = ["#caf15e", "#ff8fb8", "#ffd23f", "#7fe0ff"],
 const TUNE = [0, 2, 4, 7, 9, 12, 14, 16] as const;
 
 const TIP = say({
-  ko: "꾹 누르면 빙글빙글, 떼면 쭉 펴고 풍덩",
-  en: "Hold to spin, let go to dive straight",
-  ja: "押すとくるくる、はなすとまっすぐ",
+  ko: "꾹 눌러 돌고, 똑바로 설 때 떼요",
+  en: "Hold to flip, let go when upright",
+  ja: "長押しで回って、まっすぐではなす",
 });
 
 /** 게임 */
@@ -57,8 +58,10 @@ export class Game extends Play<SoundKey> {
   private water: Water | null = null;
   private props: Props | null = null;
   private city: City | null = null;
-  private readonly guide = this.hand();
-  private readonly badge: HTMLElement;
+  private readonly guide = this.hand(64);
+  private readonly coach = new Coach(this.guide);
+  private readonly count = new Count(this.frame.root);
+  private readonly verdict = new Verdict(this.frame.root);
   /** 시연하는 손. 손님이 잡으면 그만둔다 */
   private demo: Hand | null = null;
   private finger: number | null = null;
@@ -83,23 +86,6 @@ export class Game extends Play<SoundKey> {
       tip: TIP,
       showAt: LAID + 2.9,
       skipAt: LAID + 0.3,
-    });
-    this.badge = add(this.frame.root, "div", {
-      position: "absolute",
-      left: "0",
-      top: "0",
-      minWidth: "38px",
-      height: "38px",
-      padding: "0 10px",
-      display: "grid",
-      placeItems: "center",
-      borderRadius: "999px",
-      background: INK,
-      color: LIME,
-      fontSize: "20px",
-      fontWeight: "800",
-      fontVariantNumeric: "tabular-nums",
-      opacity: "0",
     });
     this.showIcon();
     this.openProbe();
@@ -131,7 +117,7 @@ export class Game extends Play<SoundKey> {
     this.half = Math.max(least, across);
     style(this.frame.tip, {
       left: aspect > 1 ? "17%" : "50%",
-      // 세운 폰에서는 위에 둔다: 아래에는 겨눌 고리와 막대가 온다
+      // 세운 폰에서는 위에 둔다: 아래에는 손 그림이 온다
       top: aspect > 1 ? "auto" : "calc(64px + env(safe-area-inset-top))",
       bottom: aspect > 1 ? "34%" : "auto",
       width: aspect > 1 ? "22%" : "auto",
@@ -142,7 +128,8 @@ export class Game extends Play<SoundKey> {
       fontSize: aspect > 1 ? "15px" : "16px",
     });
     style(this.guide, {
-      left: aspect > 1 ? "17%" : "50%",
+      // 오른쪽에 글이 붙는다: 둘을 합쳐 가운데에 온다
+      left: aspect > 1 ? "17%" : "calc(50% - 44px)",
       bottom: aspect > 1 ? "10%" : "calc(min(92px, 11dvh) + env(safe-area-inset-bottom))",
       transformOrigin: "50% 15%",
     });
@@ -150,6 +137,8 @@ export class Game extends Play<SoundKey> {
 
   protected reset() {
     this.diver = new Diver(Math.random);
+    this.count.clear();
+    this.verdict.clear();
     this.finger = null;
     this.isKeyDown = false;
     this.spare = 0;
@@ -162,9 +151,7 @@ export class Game extends Play<SoundKey> {
     this.whale?.reset();
     this.water?.reset();
     this.props?.reset();
-    this.badge.style.opacity = "0";
-    this.showScore();
-    this.guide.style.display = "block";
+    this.showScore(0);
     this.startDemo();
   }
 
@@ -211,13 +198,9 @@ export class Game extends Play<SoundKey> {
       props.update(diver, hero.pivot, dt, time);
     }
     water.update(dt, time, hero.pivot.position.y, hero.lane);
-    const isFalling = phase === "air" && diver.vy < 0,
-      left = isFalling ? diver.left : null;
-    water.aim(left, diver.landing, diver.isLined);
-    // 안내 글은 오르는 동안 읽고, 떨어지기 시작하면 걷는다
-    if (isFalling && !this.demo) this.frame.showTip(false);
     this.film(dt);
-    this.showBadge();
+    this.showCount();
+    if (!this.demo) this.teach(time);
   }
 
   /* ─── 내부 ─────────────────────────── */
@@ -259,8 +242,13 @@ export class Game extends Play<SoundKey> {
     if (this.demo) {
       this.demo = null;
       this.spare = 0;
-      this.guide.style.display = "none";
-      this.diver = new Diver(Math.random);
+      this.count.clear();
+      this.verdict.clear();
+      this.showScore(0);
+      // 깨 본 손은 배우는 뜀을 건너뛴다
+      const isTaught = this.host.best() !== undefined;
+      this.diver = new Diver(Math.random, isTaught);
+      this.frame.showTip(!isTaught);
       this.hero?.reset();
       this.begin();
       this.diver.isHeld = true;
@@ -274,13 +262,14 @@ export class Game extends Play<SoundKey> {
     const { demo } = this;
     if (demo) {
       // 시작 화면이 덮고 있는 동안에는 기다린다
-      if (!isOnTop(this.canvas)) return this.point(true);
+      if (!isOnTop(this.canvas)) return this.coach.show("press");
       if (REDUCED_MOTION) return this.pose(dt);
       if (this.diver.phase === "ready" && dt > 0)
         for (const event of this.diver.begin()) this.react(event);
       // 배우는 한 번만 되풀이한다
-      if (this.diver.score > 0 && this.diver.phase === "sit") {
+      if (this.diver.score > 0 && this.diver.phase === "sit" && this.diver.since > 0.45) {
         this.diver = new Diver(Math.random);
+        this.showScore(0);
         return;
       }
     } else if (!this.isStarted || this.rested >= 0) {
@@ -293,7 +282,9 @@ export class Game extends Play<SoundKey> {
       const { diver } = this;
       diver.isHeld = demo ? demo(diver, TICK) : this.finger !== null || this.isKeyDown;
       for (const event of diver.advance(TICK)) this.react(event);
-      if (demo) this.point(diver.isHeld);
+      const isPressing = diver.isHeld && diver.cue !== "release",
+        step = isPressing ? "press" : "release";
+      if (demo) this.coach.show(step);
     }
   }
 
@@ -307,16 +298,21 @@ export class Game extends Play<SoundKey> {
     diver.y = 2.3;
     diver.isHeld = isPressed;
     diver.tuck = isPressed ? 1 : 0;
-    this.point(isPressed);
+    const step = isPressed ? "press" : "release";
+    this.coach.show(step);
   }
 
-  // 시연의 손: 누르면 작아지며 붙고, 떼면 떠오른다
-  private point(isPressed: boolean) {
-    style(this.guide, {
-      transition: "scale .12s, translate .12s",
-      translate: isPressed ? "0 0" : "14px 22px",
-      scale: isPressed ? "0.92" : "1.25",
-    });
+  // 배우는 뜀: 지금 할 손짓을 손 그림이 보인다
+  private teach(time: number) {
+    const { diver } = this,
+      { phase, cue } = diver;
+    if (!this.isStarted || !diver.isLesson || this.rested >= 0) return this.coach.show(null);
+    if (cue === "release") return this.coach.show("release");
+    const holding = diver.isLit ? "release" : "press";
+    if (phase === "air" && diver.isHeld) return this.coach.show(holding);
+    const isOver = phase === "sit" || phase === "flop" || phase === "ball";
+    const step = cue === "hold" || isOver ? "wait" : null;
+    this.coach.show(step, time);
   }
 
   private react(event: Happening) {
@@ -342,14 +338,17 @@ export class Game extends Play<SoundKey> {
         if (!isDemo) buzz(14);
         return;
       }
-      case "open":
-        sound("open", wobble);
+      case "set":
+        sound("open", 1.3);
         hero?.snap();
+        return;
+      case "tilt":
+        sound("open", 0.6);
         return;
       case "flip": {
         const rate = 0.9 + Math.min(event.count, 9) * 0.07;
         sound("spin", rate);
-        this.beat();
+        this.count.beat();
         return;
       }
       case "gull": {
@@ -376,10 +375,12 @@ export class Game extends Play<SoundKey> {
       case "dry":
         sound("plip", 0.8);
         water?.drip();
-        this.frame.showTip(true);
+        this.count.crack(0);
+        // 한 바퀴를 다 돌기 전에 떼었다
+        this.verdict.show("MISS", false, "EARLY");
         return;
       case "flop": {
-        const word = event.isClose ? "CLOSE!" : "MISS";
+        const why = event.isEarly ? "EARLY" : "LATE";
         sound("slap", wobble);
         hero?.smack();
         whale?.wince();
@@ -387,9 +388,8 @@ export class Game extends Play<SoundKey> {
         props?.rock(6);
         this.shake(1.5);
         buzz([40, 30, 60]);
-        this.call(word, 0, 3.1, 0);
-        // 아직 한 번도 못 들어간 손에는 하는 법을 다시 보인다
-        if (diver.score === 0) this.frame.showTip(true);
+        this.count.crack(event.lost);
+        this.verdict.show("FLOP!", false, why);
         return;
       }
       case "ball":
@@ -399,9 +399,8 @@ export class Game extends Play<SoundKey> {
         props?.rock(4);
         this.shake(0.9);
         buzz(40);
-        this.call("MISS", 0, 3.1, 0);
-        // 떼야 하는 것을 모르는 손에는 하는 법을 다시 보인다
-        this.frame.showTip(true);
+        this.count.crack(event.lost);
+        this.verdict.show("FLOP!", false, "LATE");
         return;
       case "act":
         sound("ring", 0.7);
@@ -423,7 +422,7 @@ export class Game extends Play<SoundKey> {
     event: Extract<Happening, { type: "clean" }>,
     sound: (key: SoundKey, rate?: number) => void,
   ) {
-    const { gain, combo, isPerfect, tube } = event,
+    const { flips, combo, isPerfect, tube } = event,
       note = Math.min(combo, TUNE.length) - 1,
       pitch = 2 ** (TUNE[note] / 12) * 0.85,
       plipRate = isPerfect ? 1.15 : 0.9,
@@ -443,18 +442,24 @@ export class Game extends Play<SoundKey> {
         for (const x of [-1.15, 1.15]) this.bits.burst([x, 0.4, -0.2], half, CONFETTI, 2);
       };
     this.water?.plip(isPerfect, shower);
+    const { score } = this.diver,
+      land = () => {
+        this.showScore(score);
+        this.bump();
+      };
+    this.count.fly(flips, this.tally, land);
+    const word = isPerfect ? "PERFECT!" : "GOOD!";
+    this.verdict.show(word, true);
     if (this.demo) return;
     if (isPerfect) buzz([10, 30, 10]);
     else buzz(10);
     this.frame.showTip(false);
-    // 얼마나 똑바른지는 물이 말한다. 수는 물줄기와 다음에 쏘아 올려질 몸을 덮지 않게 옆에 띄운다
-    this.call(`+${gain}`, 1.05, 0.9, 0.3, isPerfect);
-    this.showScore();
   }
 
   private finale() {
     if (this.demo) return;
     this.sounds.play("win");
+    this.hero?.dim();
     buzz([20, 40, 30]);
     this.water?.burst();
     this.props?.rock(4);
@@ -517,8 +522,10 @@ export class Game extends Play<SoundKey> {
       isSky = jump.twist === "sky" && isAir,
       // 오르는 동안은 몸이 가운데, 떨어지면 몸이 위쪽
       rising = ramp(vy, -4, 9),
-      lead = THREE.MathUtils.lerp(-1.75, 0.1, rising),
-      // 높이 오른 번에는 먼저 내려다본다: 빨리 떨어져도 막대가 일찍 보인다
+      // 배우는 뜀은 꼭대기에서 오래 머문다: 머리가 위의 안내 글에 가리지 않게
+      low = diver.isLesson ? -0.35 : -1.75,
+      lead = THREE.MathUtils.lerp(low, 0.1, rising),
+      // 높이 오른 번에는 먼저 내려다본다: 빨리 떨어져도 물이 일찍 보인다
       early = ramp(jump.height, 6.2, 1.6) * (1 - rising) * 0.7,
       most = this.half * 0.66,
       followed = diver.y + (lead - early) * (this.half / HALF),
@@ -555,37 +562,29 @@ export class Game extends Play<SoundKey> {
     this.sun.target.position.set(0, shadowY, -0.5);
   }
 
-  // 몸 옆에 붙어 다니는 수: 이번에 걸린 바퀴
-  private showBadge() {
-    const { diver, badge, demo } = this,
-      { flips, phase } = diver,
-      isShown = phase === "air" && flips > 0 && !demo;
-    badge.style.opacity = isShown ? "1" : "0";
-    if (!isShown) return;
-    const text = `×${flips}`;
-    if (badge.textContent !== text) badge.textContent = text;
-    const badgeY = diver.y + 0.55,
-      // 갈매기가 오른쪽에서 오는 번에는 왼쪽에 둔다
-      { twist, side } = diver.jump,
-      isLeft = twist === "gull" && side > 0;
-    const badgeX = isLeft ? -0.95 : 0.95;
-    this.mark.set(badgeX, badgeY, 0);
-    const { x, y } = onScreen(this.mark, this.camera, this.canvas),
-      rightmost = this.canvas.clientWidth - 62,
-      centered = y - 19,
-      pulled = isLeft ? x - 54 : x,
-      left = clamp(pulled, 8, rightmost),
-      top = Math.max(70, centered);
-    badge.style.translate = `${left}px ${top}px`;
+  // 몸 옆에 붙어 다니며 세는 바퀴
+  private showCount() {
+    const { diver, count, hero } = this;
+    if (diver.phase !== "air" || !hero || (this.demo && REDUCED_MOTION)) return count.hide();
+    // 갈매기가 오른쪽에서 오는 번에는 왼쪽에 둔다
+    const { twist, side } = diver.jump,
+      isLeft = twist === "gull" && side > 0,
+      x = isLeft ? -1.15 : 1.15,
+      y = hero.pivot.position.y + 0.35;
+    this.mark.set(x, y, 0);
+    const at = onScreen(this.mark, this.camera, this.canvas);
+    count.show(diver.flips, at, diver.isLit);
   }
 
-  private beat() {
+  // 날아온 수를 받은 목표 판이 통 튄다
+  private bump() {
     if (REDUCED_MOTION) return;
-    this.badge.animate([{ scale: "1.45" }, { scale: "1" }], { duration: 180, easing: "ease-out" });
+    const frames = [{ scale: "1.25" }, { scale: "1" }];
+    this.frame.pill.animate(frames, { duration: 260, easing: "ease-out" });
   }
 
-  private showScore() {
-    this.setTally(`${this.demo ? 0 : this.diver.score}/${TARGET}`);
+  private showScore(score: number) {
+    this.setTally(`${score}/${TARGET}`);
   }
 }
 

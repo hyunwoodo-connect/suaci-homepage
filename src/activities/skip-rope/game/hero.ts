@@ -32,15 +32,12 @@ export interface HeroFrame {
   x: number;
   y: number;
   vy: number;
-  isFloating: boolean;
-  isDucked: boolean;
   /** 옆에 동료가 있다 */
   isBeside: boolean;
   /** 뛸 때가 가까운 정도(0~1) */
   ready: number;
-  /** 넘어져 있는 남은 시간(초)과 까닭 */
+  /** 넘어져 있는 남은 시간(초) */
   down: number;
-  caughtBy: "low" | "high";
   rested: number;
 }
 
@@ -48,7 +45,6 @@ export interface HeroFrame {
 export class Hero {
   private squash = 0;
   private speed = 0;
-  private flat = 0;
   private spin = 0;
   private hair = 0;
   private hairSpeed = 0;
@@ -60,7 +56,6 @@ export class Hero {
   reset() {
     this.squash = 0;
     this.speed = 0;
-    this.flat = 0;
     this.spin = 0;
     this.hair = 0;
     this.hairSpeed = 0;
@@ -77,8 +72,8 @@ export class Hero {
     this.hairSpeed = -4;
   }
 
-  /** 닿았다 */
-  land(isHard: boolean) {
+  /** 닿았다. isHard: 걸려 넘어지며 쿵 */
+  land(isHard = false) {
     this.speed = isHard ? -9 : -6;
     this.hairSpeed = 7;
   }
@@ -105,17 +100,12 @@ export class Hero {
       return;
     }
     this.spring(dt);
-    const fade = -22 * dt,
-      rate = 1 - Math.exp(fade),
-      wanted = frame.isDucked ? 1 : 0;
-    this.flat += (wanted - this.flat) * rate;
     const spun = this.spin - dt * 13;
     this.spin = Math.max(0, spun);
     let y = frame.y,
-      tall = (1 + this.squash) * (1 - this.flat * 0.34),
       pitch = 0,
-      yaw = FACE + this.spin,
-      roll = 0;
+      yaw = FACE + this.spin;
+    const tall = 1 + this.squash;
     const step = stepOf("stand", time);
     this.shape(step, frame);
     if (rested >= 0) {
@@ -123,12 +113,12 @@ export class Hero {
       y = Math.sin(phase) * 0.4;
     }
     const { down } = frame;
-    if (down > 0 && frame.caughtBy === "low") {
-      const gone = DOWN.trip - down,
+    if (down > 0) {
+      const gone = DOWN - down,
         falling = gone / 0.3,
         fell = THREE.MathUtils.clamp(falling, 0, 1) ** 2,
-        upFrom = DOWN.trip - 0.62,
-        upTo = DOWN.trip - 0.14,
+        upFrom = DOWN - 0.62,
+        upTo = DOWN - 0.14,
         rising = THREE.MathUtils.smoothstep(gone, upFrom, upTo),
         laid = fell * (1 - rising),
         landed = (gone - 0.3) / 0.3,
@@ -142,25 +132,13 @@ export class Hero {
       y = laid * 0.2 + bounce;
       this.sprawl(step, laid, time);
     }
-    if (down > 0 && frame.caughtBy === "high") {
-      const gone = (DOWN.bonk - down) / DOWN.bonk,
-        left = 1 - gone,
-        phase = gone * 21,
-        struck = 1 - gone * 5,
-        hit = Math.max(0, struck);
-      roll = Math.sin(phase) * 0.2 * left;
-      tall *= 1 - hit * 0.3;
-      step.crouch += 0.32 * left;
-      step.headSide = Math.sin(phase) * 0.3 * left;
-      step.chestSide = -Math.sin(phase) * 0.14 * left;
-    }
     const safe = THREE.MathUtils.clamp(tall, 0.52, 1.2),
       thick = 1 / Math.sqrt(safe),
       wide = Math.min(1.2, thick),
       across = SIZE * wide,
       upright = SIZE * safe;
     root.position.set(x, y, 0);
-    root.rotation.set(pitch, yaw, roll);
+    root.rotation.set(pitch, yaw, 0);
     root.scale.set(across, upright, across);
     if (!rig) return;
     danceFrame(rig, step, -BODY_CENTER, 0);
@@ -171,32 +149,16 @@ export class Hero {
   /* ─── 내부 ─────────────────────────── */
 
   private shape(step: Step, frame: HeroFrame) {
-    const { y, vy, ready, isFloating, time } = frame;
+    const { y, vy, ready } = frame;
     if (y > 0.01 || frame.rested >= 0) {
-      // 오를 때는 다리를 뻗고 꼭대기에서 무릎을 모은다. 오래 뜰 때는 두 팔로 파닥인다
+      // 오를 때는 다리를 뻗고 꼭대기에서 무릎을 모은다
       const slow = 1 - Math.abs(vy) / 3,
-        top = THREE.MathUtils.clamp(slow, 0, 1),
-        flapPhase = time * 30,
-        flap = isFloating && !REDUCED_MOTION ? Math.sin(flapPhase) * 0.24 : 0,
-        pedalPhase = time * 17,
-        pedal = isFloating && !REDUCED_MOTION ? Math.sin(pedalPhase) * 0.3 : 0;
+        top = THREE.MathUtils.clamp(slow, 0, 1);
       step.crouch = 0.1 + top * 0.34;
-      step.kickL = Math.max(0, pedal);
-      step.kickR = Math.max(0, -pedal);
       step.nod = -0.08;
-      const low = -0.12 - top * 0.08 + flap;
+      const low = -0.12 - top * 0.08;
       step.left = { sw: 0, low, bend: 0.14 };
       step.right = { sw: 0, low, bend: 0.14 };
-      return;
-    }
-    if (this.flat > 0.05) {
-      // 두 다리를 앞으로 뻗고 털썩 앉아 숙인다 — 다리가 몸 밑에 묻히지 않는다
-      step.crouch = 0.06 - this.flat * 0.5;
-      step.kickL = this.flat * 1.95;
-      step.kickR = this.flat * 1.95;
-      step.nod = this.flat * 0.2;
-      step.left = { sw: 0, low: 0.1, bend: 0.14 };
-      step.right = { sw: 0, low: 0.1, bend: 0.14 };
       return;
     }
     // 줄이 다가오면 무릎을 굽혀 채비한다

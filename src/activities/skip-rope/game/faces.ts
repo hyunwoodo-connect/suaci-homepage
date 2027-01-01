@@ -22,7 +22,8 @@ const HEADS = {
 const MINE = [0.95, 1.27],
   MINE_R = 0.28;
 /** 동료의 머리 꼭대기(m) */
-const CROWN = { cat: 0.72, boss: 1.32 } as const;
+const CROWN = { cat: 0.72, boss: 1.32 } as const,
+  BEAR_CROWN = 1.42;
 
 /** 지금 보이는 얼굴들과 줄 잡는 손들 */
 export function facesIn(yard: Yard): Face[] {
@@ -46,12 +47,10 @@ export function facesIn(yard: Yard): Face[] {
     spot.y += CROWN[one.who] - r;
     out.push({ spot, r });
   }
-  for (const turner of yard.turners)
-    for (const [i, paw] of turner.paws.entries()) {
-      if (i === 1 && yard.hand < 0.05) continue;
-      const spot = paw.clone();
-      out.push({ spot, r: 0.12 });
-    }
+  for (const turner of yard.turners) {
+    const spot = turner.paw.clone();
+    out.push({ spot, r: 0.12 });
+  }
   return out;
 }
 
@@ -59,6 +58,12 @@ export function facesIn(yard: Yard): Face[] {
 export function crownOf(friend: Friend): THREE.Vector3 {
   const { x, z } = friend.root.position;
   return new THREE.Vector3(x, CROWN[friend.who], z);
+}
+
+/** 수를 세는 곰의 머리 꼭대기 */
+export function bearCrown(yard: Yard): THREE.Vector3 {
+  const { x, z } = yard.turners[0].root.position;
+  return new THREE.Vector3(x, BEAR_CROWN, z);
 }
 
 /** 그 자리에서 r(m)이 화면에서 차지하는 크기(px) */

@@ -72,8 +72,13 @@ export class Hero {
   private readonly skins: Skin[] = [];
   /** 말고 도는 동안 몸을 따라 도는 바람 줄 */
   private readonly trail: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** 똑바로 섰을 때 몸 뒤에 켜지는 둥근 빛 */
+  private readonly halo = halo();
   private readonly room: Lane = { line: new THREE.Line3(), radius: 0 };
   private blush = 0;
+  /** 똑바로 선 몸에 켜지는 불 · 기운 채 떼어 허우적대는 정도(0..1) */
+  private glow = 0;
+  private panic = 0;
   /** 튜브에 허리가 끼었다 */
   isStuck = false;
   private stretch = 0;
@@ -103,7 +108,7 @@ export class Hero {
       new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false }),
     );
     for (const arc of arcs) arc.dispose();
-    this.pivot.add(this.trail);
+    this.pivot.add(this.trail, this.halo);
     actor.root.traverse((each) => {
       if (!(each instanceof THREE.Mesh)) return;
       const paints: THREE.Material[] = Array.isArray(each.material)
@@ -122,6 +127,8 @@ export class Hero {
   reset() {
     this.blush = 0;
     this.isStuck = false;
+    this.glow = 0;
+    this.panic = 0;
     this.tint(0);
     this.stretch = 0;
     this.stretchSpeed = 0;
@@ -133,6 +140,12 @@ export class Hero {
   /** 떼는 순간 몸이 쭉 늘었다 돌아온다 */
   snap(power = 5) {
     this.stretchSpeed += power;
+  }
+
+  /** 켜진 불을 끈다 */
+  dim() {
+    this.glow = 0;
+    this.halo.visible = false;
   }
 
   /** 튜브에 끼었다: 물속으로 들어가지 못하고 버둥거린다 */
@@ -214,6 +227,11 @@ export class Hero {
         pose.crouch = lifted;
         turned = -diver.angle * (1 - ramp(since, 0, 0.4));
       }
+      // 기운 채 떼면 팔다리를 허우적댄다
+      const isLost = phase === "air" && !diver.isHeld && !diver.isSet && diver.angle > 0.3;
+      const wilder = this.panic + dt * 8;
+      this.panic = isLost ? Math.min(1, wilder) : 0;
+      if (phase === "air") pose.star = this.panic;
       // 고래 머리를 박차는 발끝이 머리 속으로 들어가지 않게
       if (phase === "air") y += 0.12 * (1 - ramp(since, 0.02, 0.15));
       this.pivot.position.set(0, y, 0);
@@ -227,8 +245,17 @@ export class Hero {
     }
     // 분홍빛은 떠 있는 동안 가득하고, 다시 쏘아 올려진 뒤 천천히 가신다
     if (phase !== "flop") this.blush = fade(this.blush, 0.55, dt);
+    const isLit = phase === "air" && diver.isLit && (diver.isHeld || diver.isSet);
+    this.glow = isLit ? 1 : fade(this.glow, 9, dt);
     this.tint(this.blush);
+    this.halo.visible = this.glow > 0 && phase === "air";
+    // 도는 동안은 은은하게 스치고(번쩍이지 않게), 똑바로 떼면 환하게 남는다
+    const isSteady = diver.isSet || diver.isLesson,
+      bright = isSteady ? 1 : 0.4;
+    this.halo.material.opacity = this.glow * bright;
     this.trail.visible = phase === "air" && diver.tuck > 0.3;
+    const streak = isLit ? "#caf15e" : "#ffffff";
+    this.trail.material.color.set(streak);
     this.trail.material.opacity = (diver.tuck - 0.3) * 0.9;
     const held = diver.isHeld ? 1 : 0;
     this.shape(time, held);
@@ -287,8 +314,10 @@ export class Hero {
     this.pivot.position.copy(at);
     this.press.scale.setScalar(1);
     this.trail.visible = false;
+    this.halo.visible = false;
     this.turner.rotation.y = 0;
     this.blush = 0;
+    this.glow = 0;
     this.tint(0);
     this.shape(time, 0);
   }
@@ -429,4 +458,28 @@ function lean(turned: number): number {
   const down = 0.3 - Math.cos(turned),
     share = smooth(down);
   return -share * UNDERSIDE;
+}
+
+// 가운데가 밝고 가장자리로 사라지는 라임 빛
+function halo(): THREE.Sprite {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const pen = canvas.getContext("2d");
+  if (pen) {
+    const light = pen.createRadialGradient(64, 64, 8, 64, 64, 64);
+    light.addColorStop(0, "rgba(226, 255, 120, 1)");
+    light.addColorStop(0.62, "rgba(202, 241, 94, .85)");
+    light.addColorStop(0.72, "rgba(202, 241, 94, .35)");
+    light.addColorStop(1, "rgba(202, 241, 94, 0)");
+    pen.fillStyle = light;
+    pen.fillRect(0, 0, 128, 128);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const paint = new THREE.SpriteMaterial({ map, depthWrite: false }),
+    sprite = new THREE.Sprite(paint);
+  sprite.scale.setScalar(3.4);
+  sprite.position.z = -0.9;
+  sprite.renderOrder = -1;
+  return sprite;
 }

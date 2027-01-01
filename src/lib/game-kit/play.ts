@@ -62,6 +62,7 @@ export abstract class Play<Key extends string> implements RunningGame {
   private readonly sizer: ResizeObserver;
   private readonly loop = new Loop((elapsed, now) => this.tick(elapsed, now));
   private readonly clock: RoundClock;
+  private finedMs = 0;
   private jolt = 0;
   private isShown = false;
   private isHanded = false;
@@ -195,13 +196,23 @@ export abstract class Play<Key extends string> implements RunningGame {
     this.clock.start(this.isGoalOn);
   }
 
+  /** 벌로 기록에 시간을 더한다(시계가 돌 때만) */
+  protected fine(ms: number) {
+    if (!this.clock.isRunning) return;
+    this.clock.fine(ms);
+    this.finedMs += ms;
+  }
+
   /** 깼다: 시계를 멈추고 기록을 알린다 */
   protected clear(note: string) {
     this.rested = 0;
     if (!this.isGoalOn) return;
     const { seconds, title, extra } = this.clock.stop();
     this.result = { note, title, extra };
-    this.host.onClear({ seconds, note });
+    // 벌로 붙은 시간은 실제로 흐르지 않았다 — 서버가 자기 시계와 댈 때 빼도록 따로 알린다
+    const penalty = this.finedMs / 1000;
+    const record = penalty > 0 ? { seconds, note, penalty } : { seconds, note };
+    this.host.onClear(record);
   }
 
   /** 세계의 자리 위에 판정을 띄운다 */
@@ -258,6 +269,7 @@ export abstract class Play<Key extends string> implements RunningGame {
   private restart() {
     this.frame.clear();
     this.clock.reset();
+    this.finedMs = 0;
     this.rested = -1;
     this.result = null;
     this.isShown = false;

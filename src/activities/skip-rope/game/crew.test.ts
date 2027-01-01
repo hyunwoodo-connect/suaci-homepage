@@ -20,40 +20,29 @@ const TOY = new THREE.MeshBasicMaterial(),
 const CAST = {
   bear: new Turner(TOY, "bear", -1, REST, 1),
   rabbit: new Turner(TOY, "rabbit", 1, REST, 1),
-  cables: [new Cable(TOY, ["#ffffff", "#000000"]), new Cable(TOY, ["#ffffff", "#000000"])],
+  cable: new Cable(TOY, ["#ffffff", "#000000"]),
 };
 
 interface Pose {
   turn: number;
-  raise: number;
-  second: number;
   big: number;
   room: number;
+  /** 줄을 머리 위에 세워 든 정도 · 빈 손을 들어 알리는 정도 */
+  lift: number;
+  signal: number;
 }
 
 function stage(screen: { w: number; h: number }, pose: Pose) {
-  const { bear, rabbit, cables } = CAST,
-    { turn, raise, second, big, room } = pose,
-    turns = [turn, turn + 0.5] as const,
-    common = { time: 0, turns, raise, second, big, held: 0, slack: 0, rested: -1 };
+  const { bear, rabbit, cable } = CAST,
+    { turn, big, room, lift, signal } = pose,
+    common = { time: 0, turn, big, lift, nod: lift, signal, slack: 0, rested: -1 };
   bear.update({ ...common, room });
-  rabbit.update({ ...common, room: 0 });
+  rabbit.update({ ...common, room: 0, signal: 0 });
   const camera = new THREE.PerspectiveCamera(50, screen.w / screen.h, 0.1, 100);
   lookOn(camera, { aspect: screen.w / screen.h, look: 0, room });
   camera.updateMatrixWorld(true);
-  for (const [i, cable] of cables.entries())
-    cable.update({
-      left: bear.paws[i],
-      right: rabbit.paws[i],
-      turn: turns[i],
-      raise: i === 0 ? raise : 0,
-      show: 1,
-      grow: 1,
-      slack: 0,
-      speed: 0,
-      glow: 0,
-    });
-  return { bear, rabbit, camera, cables };
+  cable.update({ left: bear.paw, right: rabbit.paw, turn, show: 1, slack: 0, speed: 0, glow: 0 });
+  return { bear, rabbit, camera, cable };
 }
 
 function px(spot: THREE.Vector3, camera: THREE.Camera, screen: { w: number; h: number }) {
@@ -71,8 +60,7 @@ function gapOf(who: "bear" | "rabbit", screen: { w: number; h: number }, pose: P
     side = new THREE.Vector3(1, 0, 0).applyQuaternion(all.camera.quaternion),
     edge = middle.clone().addScaledVector(side, size.r),
     radius = px(edge, all.camera, screen).distanceTo(face);
-  const ropes = pose.second > 0 ? all.cables : [all.cables[0]];
-  const spots = ropes.flatMap((one, i) => [...one.line, turner.paws[i]]);
+  const spots = [...all.cable.line, turner.paw];
   const near = spots.map((spot) => px(spot, all.camera, screen).distanceTo(face) / radius - 1);
   return Math.min(...near);
 }
@@ -97,51 +85,38 @@ function spanOf(who: "bear" | "rabbit", screen: { w: number; h: number }, pose: 
 }
 
 const TURNS = Array.from({ length: 16 }, (_, i) => i / 16);
-const POSES = [0, 1].flatMap((big) => [
-  { raise: 0, second: 0, big, room: 0 },
-  { raise: 0, second: 1, big, room: 0 },
-  { raise: 0, second: 1, big, room: 0.5 },
-  { raise: 0.5, second: 1, big, room: 0 },
-  { raise: 0.5, second: 1, big, room: 0.5 },
-  { raise: 1, second: 0, big, room: 0 },
-  { raise: 1, second: 0, big, room: 0.5 },
+// 도는 줄(느린·빠른, 동료가 껴 물러선 곰, 빈 손을 든 곰)과 머리 위에 세운 줄
+const TURNING = [0, 1].flatMap((big) => [
+  { big, room: 0, lift: 0, signal: 0 },
+  { big, room: 0.5, lift: 0, signal: 0 },
+  { big, room: 0, lift: 0, signal: 1 },
+  { big, room: 0.5, lift: 0, signal: 1 },
 ]);
+const POSES: Pose[] = [
+  ...TURNING.flatMap((pose) => TURNS.map((turn) => ({ ...pose, turn }))),
+  { turn: 0.5, big: 0.6, room: 0, lift: 1, signal: 0 },
+  { turn: 0.5, big: 0.6, room: 0.5, lift: 1, signal: 0 },
+  { turn: 0.5, big: 0.6, room: 0, lift: 0.5, signal: 0 },
+];
 
 describe("줄잡이", () => {
   it.each(SCREENS)(
-    "$w×$h: 줄이 어디를 돌든 → 줄과 손이 곰·토끼의 얼굴에 겹치지 않는다",
+    "$w×$h: 줄이 어디를 돌든, 머리 위에 세워도 → 줄과 손이 곰·토끼의 얼굴에 겹치지 않는다",
     (screen) => {
       for (const who of ["bear", "rabbit"] as const) {
-        const gaps = POSES.flatMap((pose) =>
-          TURNS.map((turn) => gapOf(who, screen, { ...pose, turn })),
-        );
-        if (process.env.SHOW)
-          POSES.forEach((pose, i) =>
-            console.log(
-              screen.w,
-              who,
-              JSON.stringify(pose),
-              gaps
-                .slice(i * 16, i * 16 + 16)
-                .map((g) => g.toFixed(1))
-                .join(" "),
-            ),
-          );
+        const gaps = POSES.map((pose) => gapOf(who, screen, pose));
         expect.soft(Math.min(...gaps)).toBeGreaterThan(0.12);
       }
     },
   );
 
   it.each(SCREENS)("$w×$h: 팔을 뻗어도 → 토끼 옆에 16px 이 남고 곰도 다 보인다", (screen) => {
-    const spans = POSES.flatMap((pose) =>
-      TURNS.filter((_, i) => i % 4 === 0).map((turn) => ({
-        bear: spanOf("bear", screen, { ...pose, turn }),
-        rabbit: spanOf("rabbit", screen, { ...pose, turn }),
-      })),
-    );
+    const spans = POSES.filter((_, i) => i % 4 === 0).map((pose) => ({
+      bear: spanOf("bear", screen, pose),
+      rabbit: spanOf("rabbit", screen, pose),
+    }));
     const right = Math.max(...spans.map((one) => one.rabbit.right)),
       left = Math.min(...spans.map((one) => one.bear.left));
-    if (process.env.SHOW) console.log(screen.w, "span", left | 0, right | 0);
     expect(right).toBeLessThan(screen.w - 16);
     expect(left).toBeGreaterThan(4);
   });
