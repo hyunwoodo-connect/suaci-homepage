@@ -5,7 +5,7 @@
 //   · 그리기 호출 · 삼각형 · 셰이더 프로그램 · 도형 · 텍스처 수
 //   · 무엇이 삼각형을 쓰나(재질 이름별, 이름 없는 도형은 도형 종류와 하나당 삼각형 수로)
 // 프레임 시간은 이 컴퓨터의 GPU 로 잰 값이라 폰의 시간이 아니다 — 전후를 견주는 데만 쓴다. 삼각형·그리기 호출 수는 어디서나 같다.
-// 사용: 개발 서버(`next dev`, 에셋은 tools/serve.mjs)를 띄우고
+// 사용: 개발 서버(`next dev`, 에셋은 tools/assets/serve.mjs)를 띄우고
 //   node perf.mjs <origin> <out.json> [지도] [화면 배율]        잰다(지도를 안 주면 기본 지도, 배율은 2)
 //   node perf.mjs --compare <before.json> <after.json>           전후를 나란히 보인다
 // 크롬은 깔려 있는 것을 쓴다: TEUM_CHROME 으로 바꾼다

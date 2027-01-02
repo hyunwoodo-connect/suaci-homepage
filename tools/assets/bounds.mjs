@@ -1,9 +1,7 @@
 // 원본 .glb 의 크기 상자(장면 기준). three 의 Box3.setFromObject(정밀 아님)와 같은 셈:
 // 메시마다 POSITION 의 min·max 상자를 노드의 세계 행렬로 옮긴 뒤 합친다.
 // 게임은 모델을 받기 전에 이 상자로 배치를 끝낸다(배치가 받는 순서에 흔들리지 않게).
-// 사용: node bounds.mjs <raw 폴더> <manifest.json> — 이미 만든 배포본 manifest 에 상자만 채워 넣는다.
 import fs from "node:fs";
-import path from "node:path";
 
 const NORMALIZED = { 5120: 1 / 127, 5121: 1 / 255, 5122: 1 / 32767, 5123: 1 / 65535 };
 
@@ -106,25 +104,4 @@ function unionTransformed(box, min, max, e) {
         box[4] = Math.max(box[4], py);
         box[5] = Math.max(box[5], pz);
       }
-}
-
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const [raw, manifestPath] = process.argv.slice(2);
-  if (!raw || !manifestPath) {
-    console.error("사용: node bounds.mjs <raw 폴더> <manifest.json>");
-    process.exit(1);
-  }
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  let n = 0;
-  for (const [k, a] of Object.entries(manifest.assets)) {
-    const src = path.join(raw, `${k}.glb`);
-    if (!fs.existsSync(src)) continue;
-    const box = boxOf(src);
-    if (box) {
-      a.box = box;
-      n++;
-    }
-  }
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 1));
-  console.log(`상자 ${n}개를 채웠다: ${manifestPath}`);
 }

@@ -48,3 +48,7 @@ next-env.d.ts
 
 # 디자인 리뷰 도구(Impeccable)가 남기는 로컬 기록 — 저장소에 올리지 않는다
 .impeccable/
+
+# 도구 전용 패키지(앱 의존성과 따로)
+/tools/*/node_modules
+/src/activities/*/tools/node_modules

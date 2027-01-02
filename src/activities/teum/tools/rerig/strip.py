@@ -5,7 +5,7 @@
 
 차례: ① strip.py <base.glb> <body-front.glb> → ② 힉스필드 3d_rigging(height_meters 1.2, 움직임 없음)에 올린다
 → ③ transplant.py <base.glb> <뼈대를 입힌 glb> <새 base.glb> → ④ rigcheck.py <새 base.glb> 로 손 살이 손뼈에 묶였는지 본다
-→ ⑤ 새 버전 폴더에 넣고 upload.sh. numpy·pillow 가 필요하다.
+→ ⑤ 원본 나무의 avatar/body/ 에 넣고 tools/assets 로 빌드·올리기. numpy·pillow 가 필요하다.
 """
 import io
 import json
