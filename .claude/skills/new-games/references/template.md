@@ -77,10 +77,10 @@
 
 게임마다 그 게임의 상자에서만 나오는 무늬가 하나 있다. 먼저 `consistency.test.ts` 의 "아직 열지 않은 게임의 옷"에 남은 것을 본다(2027-01-01 에는 `leaf`·`shell`·`golf`). 이미 CDN 에 올라가 있어 켜기만 하면 된다. 게임과 어울리는 것이 있으면 그것을 쓴다.
 
-새로 만들 때는 아바타 에셋 묶음의 새 버전을 올려야 한다. 여러 개면 한 번에 모아서 한다.
+새로 만들 때는 그 그림 한 장만 더한다(나머지 에셋은 받지도 다시 올리지도 않는다 — 나무와 도구의 설명은 `tools/assets/README.md`).
 
-1. 원본을 받는다: AWS 계정 확인 뒤 `aws s3 sync s3://suaci-main-mediabucket-qtuvosjyqpbf/events/teum/source/ <스크래치>/raw/ --exclude "retired/*" --profile suaci`
-2. 이어 붙는 512px 무늬를 `<스크래치>/raw/print_<이름>.webp` 로 넣고 `teum/tools/catalog.mjs` 의 무늬 줄에 더한다
-3. `teum/tools` 에서 `npm i && node build.mjs <raw> <out> <다음 버전>`, 이어서 `upload.sh <out>/<버전> <raw> <버전>`. 버전 폴더는 덮어쓰지 않는다
-4. 새 manifest 사본을 `teum/assets/manifest.<버전>.json` 으로 두고 옛 것을 지운다. `git grep <옛 버전>` 으로 나오는 곳(`lib/avatar/bundle.ts` 와 테스트들)을 모두 바꾼다
+1. 이어 붙는 512px 무늬를 `<스크래치>/source/avatar/print/<이름>.webp`(또는 `.png`)로 둔다. 원본 나무에는 더할 것만 있으면 된다
+2. `cd tools/assets && npm ci`(처음 한 번) 뒤 레포 뿌리에서 `node tools/assets/build.mjs <스크래치>/source <스크래치>/dist`. 레포의 목록(`src/lib/asset-kit/live/`)에 `print_<이름>` 한 줄과 새 목록 이름이 적힌다
+3. `node tools/assets/upload.mjs <스크래치>/source <스크래치>/dist`. 계정을 스스로 확인하고 없는 것만 더한다
+4. 위 표의 `items.ts` 한 줄을 더하고 `live/` 와 같이 커밋한다. 테스트에 적힌 판 번호 같은 것은 없다
 5. 옷을 입은 아바타를 화면에서 본다. 이은 자리가 보이면 다시 만든다
