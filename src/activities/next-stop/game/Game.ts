@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import type { Actor } from "@/lib/game-kit/actor";
-import { add, isLyingPhone, style } from "@/lib/game-kit/dom";
+import { add, isLyingPhone, isPcScreen, style } from "@/lib/game-kit/dom";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Play } from "@/lib/game-kit/play";
 import { drawTexture } from "@/lib/game-kit/solid";
@@ -108,6 +108,8 @@ export class Game extends Play<SoundKey> {
   protected build(actor: Actor) {
     this.hero = new Hero(actor);
     this.car = new Car(this.toy);
+    const isPc = isPcScreen(this.canvas);
+    this.car.widen(isPc);
     this.scene.add(this.car.root, this.riders.root);
     this.shade(4.2, 4.6, 24);
   }
@@ -117,6 +119,8 @@ export class Game extends Play<SoundKey> {
       slope = 2.25 / far / aspect,
       wide = Math.atan(slope) * 2 * THREE.MathUtils.RAD2DEG;
     this.camera.fov = THREE.MathUtils.clamp(wide, 33, 56);
+    const isPc = isPcScreen(this.canvas);
+    this.car?.widen(isPc);
     const isAside = isLyingPhone(this.canvas);
     // 눕힌 폰에서는 안내가 주인공을 덮지 않게 옆으로 비킨다
     style(this.frame.tip, {
@@ -445,7 +449,9 @@ export class Game extends Play<SoundKey> {
       ahead = isWide ? -1.6 : -1.1,
       // 반대쪽 문이 열리면 그 문이 화면에 들어오게 내려다본다
       isBack = this.ride.side === 1 && this.rested < 0,
-      end = reach + (isBack ? 1.9 : 0),
+      // PC 화면의 큰 안내가 맨 뒤에 선 몸을 덮지 않게 조금 더 내려다본다
+      under = isPcScreen(this.canvas) ? 0.6 : 0,
+      end = reach + (isBack ? 1.9 : under),
       lead = isBack ? 1.5 : ahead,
       aim = z + lead,
       wanted = THREE.MathUtils.clamp(aim, -reach, end),

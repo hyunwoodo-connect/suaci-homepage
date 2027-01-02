@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 
-import { add, style } from "./dom";
+import { add, isPcScreen, style } from "./dom";
 import { INK, LIME, REDUCED_MOTION } from "./theme";
 
 // 화면에 잠깐 튀어 오르는 게임 말(PERFECT, MISS …). 몇 개를 돌려 쓴다
@@ -33,8 +33,14 @@ export class Pops {
     const pop = this.pops[this.next];
     this.next = (this.next + 1) % COUNT;
     pop.textContent = text;
+    // PC 는 멀리서 본다 — 글자를 키우고, 커진 위 표시를 비킨다
+    const isPc = isPcScreen(this.root),
+      size = isLoud ? 26 : 18,
+      grown = isPc ? size * 1.45 : size,
+      roof = isPc ? 92 : 70,
+      lowest = roof + 4;
     style(pop, {
-      fontSize: isLoud ? "26px" : "18px",
+      fontSize: `${grown}px`,
       background: isLoud ? LIME : INK,
       color: isLoud ? INK : LIME,
     });
@@ -43,9 +49,9 @@ export class Pops {
       capped = Math.min(room, x),
       least = half + 10,
       left = Math.max(least, capped) - half,
-      top = Math.max(74, y),
-      above = top - 34,
-      higher = Math.max(70, above),
+      top = Math.max(lowest, y),
+      above = top - grown * 1.9,
+      higher = Math.max(roof, above),
       from = `translate(${left}px, ${top}px)`,
       to = `translate(${left}px, ${higher}px)`,
       still = [

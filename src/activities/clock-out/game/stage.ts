@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { BaseStage } from "@/lib/game-kit/stage";
 
 import { BACKDROP } from "./palette";
@@ -18,6 +19,9 @@ const NEAREST = 9.5,
 const RUSH_FOV = 7;
 /** 걷는 사람보다 이만큼 앞을 본다(m) — 앞의 눈이 먼저 보이게 */
 const LOOK_AHEAD = 2.7;
+/** PC: 아래 가운데의 안내가 사람을 덮지 않게 조금 더 물러서서 덜 앞을 본다(m) */
+const PC_NEAREST = 10.4,
+  PC_AHEAD = 2;
 /** 그림자가 드는 네모의 반 크기(m) */
 const SHADOW_REACH = 8;
 
@@ -33,6 +37,8 @@ export class Stage extends BaseStage {
   private speed = 0;
   private isRushing = false;
   private time = 0;
+  /** PC 화면인가 */
+  isPc = false;
 
   constructor(canvas: HTMLCanvasElement) {
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 60);
@@ -51,6 +57,7 @@ export class Stage extends BaseStage {
   /** 캔버스 크기에 맞춘다 */
   resize() {
     const { width, height } = this.fitCanvas();
+    this.isPc = isPcScreen(this.canvas);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }
@@ -91,10 +98,11 @@ export class Stage extends BaseStage {
     }
     const halfFov = THREE.MathUtils.degToRad(FOV) / 2;
     const wide = FRAME_WIDTH / 2 / (Math.tan(halfFov) * this.camera.aspect);
-    const fitted = THREE.MathUtils.clamp(wide, NEAREST, FARTHEST);
+    const nearest = this.isPc ? PC_NEAREST : NEAREST,
+      fitted = THREE.MathUtils.clamp(wide, nearest, FARTHEST);
     const distance = fitted * (1 - 0.34 * this.closeUp);
     const pitch = PITCH - 0.3 * this.closeUp;
-    const ahead = LOOK_AHEAD * (1 - this.closeUp);
+    const ahead = (this.isPc ? PC_AHEAD : LOOK_AHEAD) * (1 - this.closeUp);
     const z = -(this.focus + ahead);
     const phase = this.time * 70,
       jitter = Math.sin(phase) * 0.16 * this.shake;

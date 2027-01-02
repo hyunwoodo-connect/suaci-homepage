@@ -87,6 +87,7 @@ export class Hud {
       pointerEvents: "none",
       transition: "opacity .6s",
     });
+    this.hint.className = "game-tip";
     this.stick = document.createElement("div");
     Object.assign(this.stick.style, {
       position: "fixed",
@@ -156,11 +157,12 @@ export class Hud {
       left: "50%",
       top: "110px",
       transform: "translate(-50%, -100%)",
-      maxWidth: "230px",
+      // 폰에서는 13px 이고, PC 처럼 큰 화면에서만 글과 함께 커진다
+      maxWidth: "calc(230em / 13)",
       background: "#fff",
       borderRadius: "14px",
-      padding: "9px 13px",
-      fontSize: "13px",
+      padding: "calc(9em / 13) 1em",
+      fontSize: "clamp(13px, min(1.25vw, 2.2vh), 20px)",
       lineHeight: "1.45",
       fontFamily: HUD_FONT,
       color: "#2b2e2d",
@@ -233,6 +235,7 @@ export class Hud {
     if (this.mute) return;
     const b = document.createElement("button");
     b.type = "button";
+    b.className = "game-corner";
     Object.assign(b.style, {
       position: "fixed",
       top: "calc(8px + env(safe-area-inset-top))",
@@ -273,6 +276,7 @@ export class Hud {
     if (this.leave) return;
     const b = document.createElement("button");
     b.type = "button";
+    b.className = "game-corner";
     b.innerHTML = LEAVE_ICON;
     b.setAttribute("aria-label", EXIT_LABEL);
     Object.assign(b.style, {

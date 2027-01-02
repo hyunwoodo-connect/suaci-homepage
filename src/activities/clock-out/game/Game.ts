@@ -122,6 +122,7 @@ export class Game {
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
       this.hud.layout();
+      this.office?.widen(this.stage.isPc);
       if (this.office) this.stage.render();
     });
     this.sizer.observe(canvas);
@@ -403,6 +404,7 @@ export class Game {
     this.office = office;
     this.watchers = floor.watchers.map((w) => createWatcher(this.kit, w));
     for (const view of this.watchers) office.root.add(view.root);
+    office.widen(this.stage.isPc);
     this.stage.scene.add(office.root);
     this.stage.jumpTo(0);
     const depth = at - FLOORS.length + 1;

@@ -1,4 +1,4 @@
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isPcScreen, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -24,6 +24,7 @@ const LOW_SCREEN = 480;
 const TIP_BOTTOM = "calc(44px + env(safe-area-inset-bottom))";
 /** 켜진 스위치가 머무는 높이(px, 화면 위에서)와 올라가기 전에 가운데 머무는 시간(ms) */
 const SWITCH_REST = 82,
+  SWITCH_REST_PC = 104,
   SWITCH_HOLD = 640;
 /** 낮은 화면에서 켜진 스위치가 머무는 자리(px): 수 표시의 왼쪽 옆, 같은 줄 */
 const SWITCH_BESIDE = { x: -128, y: 26 };
@@ -200,7 +201,7 @@ export class Hud {
       background: LIME,
       color: INK,
       border: `2px solid ${INK}`,
-      fontSize: "16px",
+      fontSize: isPcScreen(this.root) ? "24px" : "16px",
       fontWeight: "800",
       whiteSpace: "nowrap",
     });
@@ -273,6 +274,7 @@ export class Hud {
       bottom: isLow ? "calc(14px + env(safe-area-inset-bottom))" : TIP_BOTTOM,
       transform: isLow ? "none" : "translateX(-50%)",
     });
+    this.bubble.style.fontSize = isPcScreen(this.root) ? "26px" : "19px";
   }
 
   /** 끝 화면·스위치·말풍선·손을 모두 거둔다(한 번 더, 계속 놀기) */
@@ -302,7 +304,8 @@ export class Hud {
     const isLow = this.root.clientHeight < LOW_SCREEN,
       from = this.root.clientHeight * 0.3,
       // 가로로 든 폰은 창이 수 표시 바로 밑이라, 수 표시 옆으로 비킨다
-      top = isLow ? SWITCH_BESIDE.y : SWITCH_REST,
+      below = isPcScreen(this.root) ? SWITCH_REST_PC : SWITCH_REST,
+      top = isLow ? SWITCH_BESIDE.y : below,
       aside = isLow ? SWITCH_BESIDE.x : 0,
       rise = top - from,
       rest = `translate(${aside}px, ${rise}px) scale(.4)`;

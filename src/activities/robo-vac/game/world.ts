@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -122,7 +123,7 @@ class World implements View {
   private wasPushing = false;
 
   constructor(
-    canvas: HTMLCanvasElement,
+    private readonly canvas: HTMLCanvasElement,
     private readonly rider: Rider,
     private readonly props: Props,
   ) {
@@ -310,7 +311,8 @@ class World implements View {
 
   // 판이 깔릴 때 다 들어와야 하는 점들: 방의 네 귀와 소파 위
   private mustSee(): THREE.Vector3[] {
-    this.den.turn(false);
+    const isPc = isPcScreen(this.canvas);
+    this.den.turn(false, isPc);
     const halfX = COLS / 2 + SIDE_EDGE,
       halfZ = ROWS / 2 + EDGE,
       points = [

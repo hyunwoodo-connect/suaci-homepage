@@ -1,4 +1,4 @@
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isPcScreen, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -11,6 +11,11 @@ import { TOSS_IT_GOAL } from "../goal";
 /** 한마디가 떠 있는 시간·이름표가 떠 있는 시간(ms) */
 const WORD_MS = 900,
   REPORT_MS = 1500;
+/** 한마디의 글자 크기(px) · 이름표가 내려와 앉는 자리: 폰 · PC(위 판이 커서 더 아래) */
+const WORD_SIZE = 20,
+  WORD_SIZE_PC = 28,
+  REPORT_TOP = "calc(72px + env(safe-area-inset-top))",
+  REPORT_TOP_PC = "88px";
 const BALL_ICON = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.5l4.2 1.6 3.6 3 .9 4.6-1.5 4.6-3.6 3.4-4.8 1.3-4.4-1.9-3-3.9-.4-4.9 2.3-4.3 3.9-2.6z" fill="${INK}"/><path d="M7.5 8.5l4 2.5 3.500-3M11.5 11l-1 5M11.5 11l5 2.5" fill="none" stroke="${LIME}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const HAND_ICON = `<svg viewBox="0 0 48 60" width="48" height="60" aria-hidden="true"><path d="M18 4c3 0 5 2 5 5v17l2-.5c2-2 6-1.5 7 1 2.5-1.500 6-.5 7 2 3-.5 5.5 1.5 5.5 5v10c0 9-6 15-15 15h-3c-6 0-9-3-12-8L7 37c-2-3.5 2.5-7 5.5-4l.5.5V9c0-3 2-5 5-5z" fill="${LIME}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></svg>`;
 
@@ -74,7 +79,7 @@ export class Hud {
         display: "none",
         padding: "7px 14px",
         borderRadius: "999px",
-        fontSize: "20px",
+        fontSize: `${WORD_SIZE}px`,
         fontWeight: "800",
         letterSpacing: "-0.03em",
         whiteSpace: "nowrap",
@@ -85,7 +90,7 @@ export class Hud {
     this.report = add(this.root, "div", {
       position: "absolute",
       left: "50%",
-      top: "calc(72px + env(safe-area-inset-top))",
+      top: REPORT_TOP,
       display: "none",
       alignItems: "center",
       gap: "10px",
@@ -183,7 +188,8 @@ export class Hud {
     this.wordAt = (this.wordAt + 1) % this.words.length;
     word.textContent = text;
     // 화면 밖으로 잘리지 않게
-    const half = text.length * 11 + 16,
+    const size = isPcScreen(this.root) ? WORD_SIZE_PC : WORD_SIZE,
+      half = text.length * size * 0.55 + 16,
       right = this.root.clientWidth - half - 8,
       left = half + 8,
       inside = Math.max(left, at.x),
@@ -191,6 +197,7 @@ export class Hud {
       y = Math.max(96, at.y);
     style(word, {
       display: "block",
+      fontSize: `${size}px`,
       background: isGood ? INK : LIME,
       color: isGood ? LIME : INK,
       border: isGood ? "0" : `2px solid ${INK}`,
@@ -216,7 +223,12 @@ export class Hud {
   /** 새로 반려된 보고서의 이름표: 이름이 내려오고 '반려' 도장이 쾅 */
   showReport(name: string) {
     this.reportName.textContent = name;
-    this.report.style.display = "flex";
+    const isPc = isPcScreen(this.root);
+    style(this.report, {
+      display: "flex",
+      top: isPc ? REPORT_TOP_PC : REPORT_TOP,
+      fontSize: isPc ? "22px" : "17px",
+    });
     if (!REDUCED_MOTION) {
       this.report.animate(
         [

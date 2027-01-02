@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
-import { isLyingPhone } from "@/lib/game-kit/dom";
+import { isLyingPhone, isPcScreen } from "@/lib/game-kit/dom";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Loop } from "@/lib/game-kit/loop";
@@ -69,6 +69,9 @@ const LOST_AFTER = 50;
 const HEAD_ROOM = 118,
   HEAD_ROOM_NARROW = 150,
   NARROW = 376;
+/** 가로 화면에서 머리 위에 비워 두는 높이(px): 눕힌 폰은 위 판이 옆으로 비켜 있어 화면 위 끝까지 쓰고, PC 는 가운데에 있는 위 판 아래까지 */
+const HEAD_ROOM_LOW = 8,
+  HEAD_ROOM_PC = 88;
 /** 머리 위 한마디: 꼭대기에서 이만큼(px) 위에, 위 판 아래로는 이보다 올라가지 않는다 */
 const WORD_ABOVE = 26,
   WORD_TOP = 94;
@@ -291,8 +294,9 @@ export class Game {
     this.stage.resize();
     const { clientWidth, clientHeight } = this.canvas,
       isLow = clientWidth > clientHeight;
-    const isLying = isLyingPhone(this.canvas);
-    this.hud.stepAside(isLying);
+    const isLying = isLyingPhone(this.canvas),
+      isPc = isPcScreen(this.canvas);
+    this.hud.stepAside(isLying, isPc);
     this.nooks = isLow ? WIDE_NOOKS : NOOKS;
     this.goods.fit(isLow);
     this.step(0);
@@ -304,10 +308,10 @@ export class Game {
   private clearHead() {
     const { hero, stage } = this;
     if (!hero || this.phase === "ending") return;
-    // 눕힌 폰에서는 위 판이 옆으로 비켜 있고 한마디도 얼굴 옆에 뜬다 — 화면 위 끝까지 쓴다
     const { clientWidth, clientHeight } = this.canvas,
       room = clientWidth < NARROW ? HEAD_ROOM_NARROW : HEAD_ROOM,
-      ceiling = clientWidth > clientHeight ? 8 : room;
+      roomWide = isPcScreen(this.canvas) ? HEAD_ROOM_PC : HEAD_ROOM_LOW,
+      ceiling = clientWidth > clientHeight ? roomWide : room;
     for (let k = 0; k < 16 && stage.project(hero.tallest).y < ceiling; k += 1)
       if (!stage.backOff()) break;
   }

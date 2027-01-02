@@ -16,6 +16,10 @@ const HAND_ICON = `<svg viewBox="0 0 64 72" width="54" height="60" aria-hidden="
 const GOAL_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" fill="${LIME}" stroke="${LIME}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M9 7c0-1.5 1.5-1.5 1.5-3M14 7c0-1.5 1.5-1.5 1.5-3" fill="none"/></svg>`;
 /** 이보다 낮은 화면(눕힌 전화)은 아래 표시를 구석으로 옮긴다(px) */
 const LOW_SCREEN = 480;
+/** 세운 화면의 자리: 한마디(시계 판 바로 아래) · 진행 막대(맨 아래) · 손 그림(조작 안내 바로 위) */
+const LINE_TOP = "calc(env(safe-area-inset-top) + 62px)",
+  GOAL_FOOT = "calc(env(safe-area-inset-bottom) + 10px)",
+  GUIDE_FOOT = "calc(env(safe-area-inset-bottom) + 93px)";
 /** 이보다 낮은 세운 화면은 손 그림을 줄인다(px) */
 const SHORT_SCREEN = 700;
 
@@ -25,6 +29,10 @@ export class Hud extends TallyHud {
   private readonly goal: HTMLElement;
   private isFull = false;
   private readonly guide: HTMLElement;
+  private readonly track: HTMLElement;
+  /** 그때그때의 한마디(말풍선) */
+  private readonly line: HTMLElement | null;
+  private readonly isLow: boolean;
   private readonly hand: HTMLElement;
   private readonly ring: HTMLElement;
   private readonly word: HTMLElement;
@@ -43,19 +51,20 @@ export class Hud extends TallyHud {
       on,
     );
     const isLow = window.innerHeight < LOW_SCREEN;
+    this.isLow = isLow;
     // 한마디(말풍선)는 지금 틀의 맨 끝(막) 바로 앞에 놓인 요소다 — 다른 것을 덧붙이기 전에 찾아 둔다
     const bubble = this.frame.root.lastElementChild?.previousElementSibling;
+    this.line = bubble instanceof HTMLElement ? bubble : null;
     if (isLow) this.layLow(bubble);
     // 세운 화면: 한마디를 시계 판 바로 아래로 올려 붙인다 — 큰 머리 장식을 덮지 않는다
-    else if (bubble instanceof HTMLElement)
-      bubble.style.top = "calc(env(safe-area-inset-top) + 62px)";
+    else if (bubble instanceof HTMLElement) bubble.style.top = LINE_TOP;
     // 진행 막대: 그릇 그림 + 막대. 세운 화면에서는 맨 아래 띠에 둔다 — 밥상에 놓인 완성 그릇을 덮지 않는다.
     // 눕힌 화면에서는 오른쪽 아래 구석에 둔다
     this.goal = add(this.frame.root, "div", {
       position: "absolute",
       left: isLow ? "auto" : "50%",
       right: isLow ? "calc(env(safe-area-inset-right) + 24px)" : "auto",
-      bottom: isLow ? "14px" : "calc(env(safe-area-inset-bottom) + 10px)",
+      bottom: isLow ? "14px" : GOAL_FOOT,
       marginLeft: isLow ? "0" : "-106px",
       display: "flex",
       alignItems: "center",
@@ -73,7 +82,7 @@ export class Hud extends TallyHud {
       flex: "none",
     });
     badge.innerHTML = GOAL_ICON;
-    const track = add(this.goal, "div", {
+    this.track = add(this.goal, "div", {
       width: "176px",
       height: "14px",
       borderRadius: "7px",
@@ -82,7 +91,7 @@ export class Hud extends TallyHud {
       boxSizing: "border-box",
       border: `2px solid ${INK}`,
     });
-    this.fill = add(track, "div", {
+    this.fill = add(this.track, "div", {
       width: "100%",
       height: "100%",
       background: LIME,
@@ -92,13 +101,12 @@ export class Hud extends TallyHud {
     // 손 그림은 화면 아래 빈 곳 가운데(조작 안내 바로 위)에 둔다 — 진행 막대와 떨어져 있고 냄비·불·다이얼·아바타를 가리지 않는다.
     // 낮은 세운 화면에서는 조금 줄여 다이얼에 닿지 않게 한다
     const isShort = window.innerHeight < SHORT_SCREEN;
-    const guideFoot = isPcScreen(this.frame.root) ? 104 : 93;
     this.guide = add(this.frame.root, "div", {
       position: "absolute",
       left: isLow ? "auto" : "50%",
       marginLeft: isLow ? "0" : "-27px",
       right: isLow ? "calc(env(safe-area-inset-right) + 306px)" : "auto",
-      bottom: isLow ? "22px" : `calc(env(safe-area-inset-bottom) + ${guideFoot}px)`,
+      bottom: isLow ? "22px" : GUIDE_FOOT,
       display: "none",
       pointerEvents: "none",
       transform: isShort && !isLow ? "scale(.8)" : "none",
@@ -137,6 +145,34 @@ export class Hud extends TallyHud {
       display: isLow ? "none" : "block",
     });
     this.setBowl(0);
+  }
+
+  /**
+   * 화면 크기에 맞춘다. PC 에서는 진행 막대를 크게 해 커진 시계 판 아래로 올리고 한마디를 그 밑에 둔다 —
+   * 아래 가운데는 커진 조작 안내의 자리이고, 밥상에 놓인 그릇도 가리지 않는다
+   */
+  fit() {
+    if (this.isLow) return;
+    const isPc = isPcScreen(this.frame.root);
+    style(this.goal, {
+      top: isPc ? "84px" : "auto",
+      bottom: isPc ? "auto" : GOAL_FOOT,
+      marginLeft: isPc ? "-158px" : "-106px",
+    });
+    this.track.style.width = isPc ? "280px" : "176px";
+    this.track.style.height = isPc ? "20px" : "14px";
+    this.track.style.borderRadius = isPc ? "10px" : "7px";
+    // 손 그림은 커진 안내의 오른쪽에 나란히 — 위로 올리면 불 다이얼을 덮는다
+    style(this.guide, {
+      marginLeft: isPc ? "244px" : "-27px",
+      bottom: isPc ? "34px" : GUIDE_FOOT,
+    });
+    if (!this.line) return;
+    style(this.line, {
+      top: isPc ? "124px" : LINE_TOP,
+      padding: isPc ? "10px 22px" : "8px 16px",
+      fontSize: isPc ? "24px" : "16px",
+    });
   }
 
   /** 시작 전의 손 그림을 보이고 감춘다 */

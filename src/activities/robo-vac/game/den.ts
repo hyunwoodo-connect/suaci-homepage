@@ -33,6 +33,7 @@ const FLOOR_REACH = 90;
 /** 옆벽의 키·두께와 방 가장자리에서 띄운 틈, 걸레받이의 키 */
 const WALL_TALL = 2.2,
   WALL_THICK = 30,
+  PC_WALL_THICK = 0.5,
   WALL_GAP = 0.42,
   SKIRT_TALL = 0.3;
 /** 가구의 키(칸) */
@@ -60,6 +61,9 @@ export class Den {
   private readonly shell = new THREE.Group();
   private walls: Lump | null = null;
   private isTurned = false;
+  /** PC 화면에서만 보이는 옆방 둘 */
+  private readonly annex: Lump;
+  private isPc = false;
   private readonly toys = new THREE.Group();
 
   constructor(private readonly props: Props) {
@@ -79,28 +83,34 @@ export class Den {
     this.lounge.add(lounge);
     this.lounge.scale.setScalar(LOUNGE_SCALE);
     furnishLounge(this.lounge, props);
+    this.annex = buildAnnex(this.matte);
+    this.fixed.push(this.annex);
     this.shell.add(floor);
-    this.root.add(this.shell, ground, this.lounge, this.toys);
-    this.turn(false);
+    this.root.add(this.shell, ground, this.lounge, this.toys, this.annex);
+    this.turn(false, false);
   }
 
   /**
    * 소파 자리를 화면 뒤쪽으로 옮긴다: 세운 폰은 방의 위, 눕힌 화면은 방의 오른쪽.
-   * 방의 옆벽과 문턱도 같이 돈다 — 화면 앞쪽은 벽 없이 마루가 화면 아래 끝까지 이어진다
+   * 방의 옆벽과 문턱도 같이 돈다 — 화면 앞쪽은 벽 없이 마루가 화면 아래 끝까지 이어진다.
+   * PC 화면은 옆이 넓다 — 옆벽을 얇게 세우고 그 너머에 옆방을 보인다
    */
-  turn(isTurned: boolean) {
+  turn(isTurned: boolean, isPc: boolean) {
     const halfWide = (isTurned ? ROWS : COLS) / 2,
       halfDeep = (isTurned ? COLS : ROWS) / 2,
-      yaw = isTurned ? -Math.PI / 2 : 0;
+      yaw = isTurned ? -Math.PI / 2 : 0,
+      thick = isPc ? PC_WALL_THICK : WALL_THICK;
     if (isTurned) this.lounge.position.set(halfDeep, 0, 0);
     else this.lounge.position.set(0, 0, -halfDeep);
     this.lounge.rotation.y = yaw;
     this.lounge.updateMatrixWorld(true);
-    if (this.walls && this.isTurned === isTurned) return;
+    if (this.walls && this.isTurned === isTurned && this.isPc === isPc) return;
     this.isTurned = isTurned;
+    this.isPc = isPc;
+    this.annex.visible = isPc;
     this.walls?.removeFromParent();
     this.walls?.geometry.dispose();
-    this.walls = buildWalls(halfWide, halfDeep, this.matte);
+    this.walls = buildWalls(halfWide, halfDeep, thick, this.matte);
     this.shell.rotation.y = yaw;
     this.shell.add(this.walls);
   }
@@ -207,17 +217,66 @@ function planks(): THREE.CanvasTexture {
   return map;
 }
 
-// 방의 옆벽(잘라 낸 낮은 벽과 흰 걸레받이)과 화면 앞쪽의 문턱. halfWide·halfDeep: 화면에서 본 방의 반 너비·반 깊이
+// 옆방 둘(PC): 왼쪽은 침실(카펫·침대·화분), 오른쪽은 부엌(타일·식탁·찬장). 벽 너머라 청소기의 방과 섞여 보이지 않는다
+function buildAnnex(material: THREE.MeshStandardMaterial): Lump {
+  const solid = new Solid();
+  // 침실
+  solid.box([30, 0.04, 60], C.TABLE_TOP, { at: [-20.4, 0.01, 6] }, 0.01);
+  solid.box([4.4, 0.8, 6.2], C.TRIM, { at: [-9, 0.42, -2.6] }, 0.16);
+  solid.box([4.5, 0.5, 4.3], C.POUF, { at: [-9, 0.78, -1.6] }, 0.2);
+  solid.box([4.5, 0.54, 0.7], C.TRIM, { at: [-9, 0.8, -3.5] }, 0.2);
+  solid.box([4.6, 1.7, 0.4], C.CRATE, { at: [-9, 0.85, -5.8] }, 0.16);
+  for (const x of [-10, -8]) solid.box([1.6, 0.4, 0.9], C.SOFA, { at: [x, 1, -4.8] }, 0.18);
+  solid.tube(1.5, 1.5, 0.05, C.RUG_RIM, { at: [-8.6, 0.05, 4.6] });
+  solid.tube(1.3, 1.3, 0.07, C.SOFA, { at: [-8.6, 0.05, 4.6] });
+  addBush(solid, -6.6, -6.4);
+  addBush(solid, -11.4, 3.2);
+  // 부엌
+  solid.box([30, 0.04, 60], C.RUG, { at: [20.4, 0.01, 6] }, 0.01);
+  for (let i = -6; i <= 8; i += 1) {
+    const z = i * 1.6;
+    solid.box([30, 0.02, 0.05], C.RUG_RIM, { at: [20.4, 0.035, z] }, 0.005);
+  }
+  for (let i = 0; i < 9; i += 1) {
+    const x = 6.4 + i * 1.6;
+    solid.box([0.05, 0.02, 60], C.RUG_RIM, { at: [x, 0.035, 6] }, 0.005);
+  }
+  solid.tube(0.3, 0.5, 1, C.TRIM, { at: [9, 0.5, 0.6] });
+  solid.tube(1.7, 1.7, 0.16, C.TRIM, { at: [9, 1.05, 0.6] });
+  solid.tube(0.5, 0.36, 0.3, C.CUSHION, { at: [9, 1.28, 0.6] });
+  for (const [x, z] of [
+    [9, 2.9],
+    [9, -1.7],
+    [11.4, 0.6],
+  ] as const)
+    solid.tube(0.55, 0.45, 0.6, C.SOFA_DARK, { at: [x, 0.32, z] });
+  solid.box([5, 1.3, 1.4], C.TRIM, { at: [8.8, 0.67, -5.6] }, 0.08);
+  solid.box([5.1, 0.14, 1.5], C.CRATE, { at: [8.8, 1.38, -5.6] }, 0.05);
+  solid.tube(0.42, 0.42, 0.5, C.POT, { at: [7.6, 1.7, -5.6] });
+  solid.tube(0.4, 0.5, 0.6, C.SKY, { at: [9.6, 1.75, -5.6] });
+  addBush(solid, 7, 6);
+  return solid.mesh(material);
+}
+
+function addBush(solid: Solid, x: number, z: number) {
+  solid.tube(0.55, 0.4, 0.8, C.POT, { at: [x, 0.42, z] });
+  solid.ball(0.8, C.LEAF, { at: [x, 1.3, z] });
+  const top = x + 0.2;
+  solid.ball(0.55, C.LEAF, { at: [top, 2, z] });
+}
+
+// 방의 옆벽(잘라 낸 낮은 벽과 흰 걸레받이)과 화면 앞쪽의 문턱. halfWide·halfDeep: 화면에서 본 방의 반 너비·반 깊이, thick: 옆벽의 두께
 function buildWalls(
   halfWide: number,
   halfDeep: number,
+  thick: number,
   material: THREE.MeshStandardMaterial,
 ): Lump {
   const solid = new Solid(),
     long = FLOOR_REACH / 2,
     middle = long / 2 - halfDeep,
     inner = halfWide + WALL_GAP,
-    wallX = inner + WALL_THICK / 2,
+    wallX = inner + thick / 2,
     skirtX = inner - 0.03,
     sill = halfWide * 2 + WALL_GAP * 2,
     sillZ = halfDeep + 0.2;
@@ -226,8 +285,8 @@ function buildWalls(
     const x = side * wallX,
       wallY = WALL_TALL / 2,
       capY = WALL_TALL + 0.04;
-    solid.box([WALL_THICK, WALL_TALL, long], C.WALL_BAND, { at: [x, wallY, middle] });
-    solid.box([WALL_THICK, 0.08, long], C.CURB, { at: [x, capY, middle] }, 0.02);
+    solid.box([thick, WALL_TALL, long], C.WALL_BAND, { at: [x, wallY, middle] });
+    solid.box([thick, 0.08, long], C.CURB, { at: [x, capY, middle] }, 0.02);
     solid.box(
       [0.1, SKIRT_TALL, long],
       C.TRIM,

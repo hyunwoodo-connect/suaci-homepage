@@ -1,4 +1,4 @@
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isPcScreen, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -187,6 +187,17 @@ export class Hud {
       bottom: isLow ? "calc(14px + env(safe-area-inset-bottom))" : "calc(112px + env(safe-area-inset-bottom))", // prettier-ignore
       transform: isLow ? "none" : "translateX(-50%)",
     });
+    // PC 에서는 위 판이 커진다: 이은 수는 그 아래로 내리고 글자를 키운다
+    const isPc = isPcScreen(this.frame.root);
+    style(this.chain, {
+      top: isPc ? "84px" : "calc(62px + env(safe-area-inset-top))",
+      fontSize: isPc ? "20px" : "15px",
+    });
+    style(this.banner, {
+      top: isPc ? "126px" : "calc(96px + env(safe-area-inset-top))",
+      fontSize: isPc ? "22px" : "16px",
+    });
+    for (const box of this.says) box.style.fontSize = isPc ? "26px" : "18px";
   }
 
   /** 모은 도장. goal 이 null 이면 목표 없이 센다. change: 늘었다(톡 튄다)·줄었다(덜컥 흔들린다) */

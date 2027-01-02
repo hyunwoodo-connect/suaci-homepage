@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import type { Px } from "@/lib/game-kit/stage";
 import { BaseStage } from "@/lib/game-kit/stage";
 
@@ -17,11 +18,13 @@ import { COLS, ROWS } from "./sheets";
 const FOV = 24;
 /** 내려다보는 각(도): 세로 화면·가로 화면 */
 const PITCH_TALL = 33,
-  PITCH_WIDE = 56;
+  PITCH_WIDE = 56,
+  PITCH_PC = 53;
 /** 이보다 가로로 길면 판을 돌린다(가로/세로) */
 const WIDE_ASPECT = 1.15;
 /** 화면 가장자리에서 비우는 만큼(px): 위는 HUD, 아래는 안내 한 줄 */
-const INSET = { top: 80, side: 10, bottom: 72 };
+const INSET = { top: 80, side: 10, bottom: 72 },
+  PC_INSET = { top: 100, side: 40, bottom: 112 };
 /** 꼭 보여야 하는 판의 여백(칸)과 무릎 꿇은 아바타의 키·어깨(m) */
 const SHEET_MARGIN = 0.35,
   HERO_TOP = 1.38,
@@ -43,6 +46,7 @@ export class Stage extends BaseStage {
   readonly mat = new THREE.Group();
   /** 가로로 긴 화면인가 · 지금의 배치 */
   isWide = false;
+  private isPc = false;
   plan: Plan = arrange(false, false);
   private readonly sun = new THREE.DirectionalLight("#fff3dc", 1.45);
   private readonly ray = new THREE.Raycaster();
@@ -76,7 +80,8 @@ export class Stage extends BaseStage {
     this.camera.updateProjectionMatrix();
     this.isWide = this.camera.aspect > WIDE_ASPECT;
     const isShort = !this.isWide && height < SHORT_BELOW;
-    this.plan = arrange(this.isWide, isShort);
+    this.isPc = this.isWide && isPcScreen(this.canvas);
+    this.plan = arrange(this.isWide, isShort, this.isPc);
     const { board } = this.plan;
     this.board.position.set(board.x, board.y, board.z);
     this.board.rotation.x = board.tilt;
@@ -132,7 +137,8 @@ export class Stage extends BaseStage {
   /* ─── 내부 ─────────────────────────── */
 
   private get pitch(): number {
-    const degrees = this.isWide ? PITCH_WIDE : PITCH_TALL;
+    const wide = this.isPc ? PITCH_PC : PITCH_WIDE,
+      degrees = this.isWide ? wide : PITCH_TALL;
     return THREE.MathUtils.degToRad(degrees);
   }
 
@@ -154,12 +160,13 @@ export class Stage extends BaseStage {
 
   // 꼭 보여야 하는 점들이 안쪽 네모(HUD 와 안내를 뺀 자리)에 꽉 차게 들어오는 가장 가까운 거리를 찾는다
   private fit(width: number, height: number) {
-    const points = this.mustSee();
+    const points = this.mustSee(),
+      inset = this.isPc ? PC_INSET : INSET;
     const safe = {
-      left: (INSET.side / width) * 2 - 1,
-      right: 1 - (INSET.side / width) * 2,
-      top: 1 - (INSET.top / height) * 2,
-      bottom: (INSET.bottom / height) * 2 - 1,
+      left: (inset.side / width) * 2 - 1,
+      right: 1 - (inset.side / width) * 2,
+      top: 1 - (inset.top / height) * 2,
+      bottom: (inset.bottom / height) * 2 - 1,
     };
     let near = 1,
       far = 14;

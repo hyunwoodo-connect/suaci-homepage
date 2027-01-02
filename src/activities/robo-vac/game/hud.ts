@@ -254,7 +254,8 @@ export class Hud {
     // 눕힌 폰은 방이 화면 가운데를 다 쓴다 — 손 그림과 안내는 오른쪽 아래 빈 바닥으로 간다
     const isLow = !isTurned && this.frame.root.clientHeight < LOW_SCREEN,
       isAside = isTurned || isLow,
-      upright = isPcScreen(this.frame.root) ? PC_FINGER_FOOT : FINGER_FOOT,
+      isPc = isPcScreen(this.frame.root),
+      upright = isPc ? PC_FINGER_FOOT : FINGER_FOOT,
       fingerFoot = isLow ? "60px" : upright;
     Object.assign(this.finger.style, {
       left: isAside ? "auto" : "50%",
@@ -286,6 +287,8 @@ export class Hud {
       left: isTurned ? "12px" : "50%",
       transform: isTurned ? "none" : "translateX(-50%)",
       maxWidth: isTurned ? "140px" : "none",
+      padding: isPc ? "12px 24px" : "9px 16px",
+      fontSize: isPc ? "26px" : "16px",
       whiteSpace: isTurned ? "normal" : "nowrap",
       borderRadius: isTurned ? "16px" : "999px",
       wordBreak: "keep-all",

@@ -1,5 +1,5 @@
 import type { GameHost } from "@/activities/game";
-import { add, isLyingPhone } from "@/lib/game-kit/dom";
+import { add, isLyingPhone, isPcScreen } from "@/lib/game-kit/dom";
 import { GameFrame, recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -65,6 +65,9 @@ const PC_STAGE = 1,
   PC_SHARE = 0.62,
   PC_SCALE = 1.4,
   PANEL = 450;
+/** PC 화면에서 주문표가 쓰는 높이와, 그 아래 옆 단추 줄이 쓰는 높이(px, 확대하기 전). 손님의 말이 길어져도 화장대가 움직이지 않는다 */
+const TICKET_TALL = 176,
+  RAIL_TALL = 68;
 
 /** 모양을 벗어난 넓이가 한 획에 이만큼(밑그림의 몫) 늘면 틀렸다고 알린다 — 곱게 그은 획에는 울리지 않을 만큼 */
 const SLIP = 0.08;
@@ -292,10 +295,9 @@ export class Game {
       column = Math.min(byHeight, byWidth),
       left = this.isWide ? Math.round(column) : null;
     const roomy = (width - column) / PANEL,
-      atMost = Math.min(PC_SCALE, roomy),
-      fitted = Math.max(1, atMost),
-      scale = isLying ? 1 : fitted;
-    vanity.setWide(left, scale);
+      scale = isLying ? 1 : Math.min(PC_SCALE, roomy);
+    const deskTop = this.isWide && isPcScreen(parent) ? (TICKET_TALL + RAIL_TALL) * scale : null;
+    vanity.setWide(left, scale, deskTop);
     ticket.setWide(left, scale);
     const trayHeight = left === null ? vanity.height : 0,
       trayWidth = left === null ? 0 : width - left;

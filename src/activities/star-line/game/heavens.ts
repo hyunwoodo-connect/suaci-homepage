@@ -73,8 +73,9 @@ const STARS = 9,
   FLEET = 6;
 /** 세로 화면의 윗줄이 차지하는 폭(화면 폭의 비율) */
 const ROW_SPAN = 0.78;
-/** 누운 화면의 윗줄: 왼쪽 단추를 비킨 자리 · 가운데 알림을 비킬 폭 · 높이(px) */
-const WIDE_ROW = { left: 68, right: 96, y: 36 };
+/** 누운 화면의 윗줄: 왼쪽 단추를 비킨 자리 · 가운데 알림을 비킬 폭 · 높이(px). PC 는 단추와 알림이 크다 */
+const WIDE_ROW = { left: 68, right: 96, y: 36 },
+  PC_ROW = { left: 92, right: 190, y: 43 };
 /** 가루의 수와 사는 시간(초) */
 const SPARKS = 72,
   SPARK_TRIPLES = SPARKS * 3,
@@ -268,7 +269,8 @@ export class Heavens {
   }
 
   /** 화면 크기 */
-  resize(width: number, height: number) {
+  resize(width: number, height: number, isPc: boolean) {
+    this.row = isPc ? PC_ROW : WIDE_ROW;
     this.width = width;
     this.height = height;
   }
@@ -283,7 +285,8 @@ export class Heavens {
     this.showStars(frame, isLive);
     this.showLines(frame, isLive);
     this.showTraffic(round, now, fit, isLive);
-    for (const badge of this.badges) badge.update(dt, this.width, this.height, fit, isEnding);
+    for (const badge of this.badges)
+      badge.update(dt, this.width, this.height, fit, this.row, isEnding);
     this.sparks.update(dt);
   }
 
@@ -311,6 +314,7 @@ export class Heavens {
 
   private width = 1;
   private height = 1;
+  private row = WIDE_ROW;
 
   private place(at: Point, depth: number, out: THREE.Vector3): THREE.Vector3 {
     const right = at.x - this.width / 2,
@@ -793,7 +797,7 @@ class Badge {
     this.root.add(this.toy);
   }
 
-  update(dt: number, width: number, height: number, fit: Fit, isEnding: boolean) {
+  update(dt: number, width: number, height: number, fit: Fit, row: Row, isEnding: boolean) {
     this.age += dt;
     // 장난감이 차오르는 순간: 크게 부풀었다가 제 크기로 앉는다
     const grown = this.age / TOY_POP,
@@ -808,7 +812,7 @@ class Badge {
     this.toy.scale.setScalar(size);
     this.toy.rotation.set(0.1, yaw, roll);
     const isHome = this.age > BADGE_HOLD || isEnding;
-    const home = isEnding ? endSlot(this.slot, width, height) : rowSlot(this.slot, width, fit);
+    const home = isEnding ? endSlot(this.slot, width, height) : rowSlot(this.slot, width, fit, row);
     const goal = isHome ? home : { ...this.center, size: this.span },
       rate = REDUCED_MOTION ? 1 : ease(BADGE_RATE, dt);
     this.at.x += (goal.x - this.at.x) * rate;
@@ -903,13 +907,21 @@ class Sparks {
   }
 }
 
+/** 누운 화면의 윗줄이 놓이는 자리(px) */
+type Row = typeof WIDE_ROW;
+
 // 윗줄의 칸(HUD 아래 한 줄): 다 그린 별자리가 작게 모인다
-function rowSlot(slot: number, width: number, fit: Fit): { x: number; y: number; size: number } {
+function rowSlot(
+  slot: number,
+  width: number,
+  fit: Fit,
+  row: Row,
+): { x: number; y: number; size: number } {
   // 누운 화면: 닫기 단추와 가운데 알림 사이의 좁은 틈에 한 줄로
   if (fit.arena.w > fit.arena.h) {
-    const strip = width / 2 - WIDE_ROW.left - WIDE_ROW.right,
+    const strip = width / 2 - row.left - row.right,
       step = strip / SLOTS;
-    return { x: WIDE_ROW.left + step * (slot + 0.5), y: WIDE_ROW.y, size: step * 0.8 };
+    return { x: row.left + step * (slot + 0.5), y: row.y, size: step * 0.8 };
   }
   // 오른쪽 위 구석은 달의 자리다 — 그 앞에서 줄을 끝낸다
   const inner = (width - 36) * ROW_SPAN,

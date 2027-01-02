@@ -1,4 +1,4 @@
-import { add, style } from "@/lib/game-kit/dom";
+import { add, style, isPcScreen } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -184,6 +184,8 @@ export class Hud {
   /** 낮은 화면(가로로 든 폰)에서는 안내 글이 아바타의 다리를 덮지 않게 바닥에 붙인다 */
   setShort(isShort: boolean) {
     const gap = isShort ? "6px" : "44px";
+    // 넓은 PC 화면에서는 손가락이 탑에서 너무 멀어지지 않게 몸 옆에 붙인다
+    this.finger.style.left = isPcScreen(this.frame.root) ? "calc(50% + 18vh)" : "74%";
     style(this.frame.tip, {
       bottom: `calc(${gap} + env(safe-area-inset-bottom))`,
       padding: isShort ? "8px 16px" : "13px 20px",

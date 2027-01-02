@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { Solid, toyMaterial } from "@/lib/game-kit/solid";
 import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -28,6 +29,8 @@ const COOK = { eye: [0, 2.98, 3.92], look: [0, 0.84, 0.2] } as const,
  * 저녁상은 화면 한가운데에 둔다 — 그릇 셋이 다 들어오고 머리는 시계 판 아래에 온다 */
 const COOK_WIDE = { eye: [0.86, 1.98, 4.45], look: [0.86, 1.02, 0.3] } as const,
   EAT_WIDE = { eye: [0, 1, 4], look: [0, 0.78, 1.3] } as const;
+/** PC 화면의 카메라: 눕힌 화면과 같은 높이에서 무대를 한가운데에 둔다 — 안내와 막대는 위아래에 놓인다 */
+const COOK_PC = { eye: [0, 1.98, 4.6], look: [0, 0.98, 0.3] } as const;
 /** 뒷벽의 밤 창: 가운데와 크기(m) — 퇴근한 밤이다. 달은 눕힌 화면에서도 보이게 낮게 건다 */
 const WINDOW = { x: 0, y: 1.3, wide: 1.9, tall: 0.86 } as const,
   MOON = { x: 0.6, y: 0.955 } as const;
@@ -51,6 +54,8 @@ export class Stage extends BaseStage {
   private seat = 0;
   private isSeated = false;
   private isWide = false;
+  private isPc = false;
+  private readonly annex: THREE.Mesh;
   private held: { eye: readonly number[]; look: readonly number[] } | null = null;
   private readonly eye = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
@@ -67,7 +72,8 @@ export class Stage extends BaseStage {
     this.shade(sun, { view, bias: 0, normalBias: 0 });
     const room = this.room();
     this.range = this.cooker();
-    this.scene.add(sky, sun, room, this.range);
+    this.annex = this.kitchen();
+    this.scene.add(sky, sun, room, this.range, this.annex);
     this.resize();
   }
 
@@ -78,6 +84,8 @@ export class Stage extends BaseStage {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.isWide = isWide;
+    this.isPc = isWide && isPcScreen(this.canvas);
+    this.annex.visible = this.isPc;
     this.camera.fov = isWide ? 32 : 40;
     this.camera.updateProjectionMatrix();
   }
@@ -110,7 +118,8 @@ export class Stage extends BaseStage {
     this.seat += (goal - this.seat) * ease;
     const phase = time * 46,
       sway = REDUCED_MOTION ? 0 : Math.sin(phase) * 0.03 * this.shake;
-    const cook = this.isWide ? COOK_WIDE : COOK,
+    const wideCook = this.isPc ? COOK_PC : COOK_WIDE,
+      cook = this.isWide ? wideCook : COOK,
       eat = this.isWide ? EAT_WIDE : EAT;
     this.eye.fromArray(cook.eye);
     this.far.fromArray(eat.eye);
@@ -162,6 +171,45 @@ export class Stage extends BaseStage {
     const room = solid.mesh(this.material);
     room.castShadow = false;
     return room;
+  }
+
+  // PC 화면에서만 보이는 부엌의 양옆: 왼쪽에 냉장고와 화분, 오른쪽에 밥솥과 주전자를 올린 찬장
+  private kitchen(): THREE.Mesh {
+    const solid = new Solid(),
+      back = -0.66,
+      face = -0.33,
+      knob = face + 0.02,
+      note = face + 0.01,
+      door = face - 0.01;
+    solid.box([0.92, 1.24, 0.66], "#8fd6c0", { at: [-2.45, 0.66, back] }, 0.07);
+    solid.box([0.92, 0.56, 0.66], "#8fd6c0", { at: [-2.45, 1.58, back] }, 0.07);
+    solid.box([0.05, 0.4, 0.05], "#ffffff", { at: [-2.12, 1, knob] }, 0.02);
+    solid.box([0.05, 0.24, 0.05], "#ffffff", { at: [-2.12, 1.52, knob] }, 0.02);
+    solid.box([0.16, 0.2, 0.02], "#fff2a8", { at: [-2.6, 1.02, note] }, 0.005);
+    solid.box([0.13, 0.13, 0.02], "#ff8a5c", { at: [-2.4, 1.62, note] }, 0.005);
+    solid.box([1.7, 0.74, 0.62], "#ffffff", { at: [2.6, 0.4, back] }, 0.04);
+    solid.box([1.78, 0.07, 0.7], "#e8b184", { at: [2.6, 0.8, back] }, 0.02);
+    for (const x of [2.18, 3.02]) {
+      solid.box([0.76, 0.56, 0.03], "#d7f0e6", { at: [x, 0.42, door] }, 0.03);
+      solid.box([0.2, 0.035, 0.04], "#d9a273", { at: [x, 0.62, knob] }, 0.015);
+    }
+    solid.box([0.46, 0.34, 0.4], "#ffffff", { at: [2.15, 1, back] }, 0.1);
+    solid.box([0.48, 0.05, 0.42], "#ff8a5c", { at: [2.15, 1.08, back] }, 0.02);
+    solid.ball(0.04, "#ffd23f", { at: [2.15, 1.18, back] });
+    solid.tube(0.11, 0.16, 0.24, "#3aa8ff", { at: [2.78, 0.96, back] });
+    solid.ball(0.035, "#fff2a8", { at: [2.78, 1.1, back] });
+    solid.ring(0.1, 0.018, "#fff2a8", { at: [2.78, 1.12, back] });
+    solid.box([1.3, 0.05, 0.26], "#d9a273", { at: [2.55, 1.62, -0.88] }, 0.02);
+    for (const [x, tint] of [
+      [2.1, "#ffd23f"],
+      [2.38, "#ff8a5c"],
+      [2.66, "#8fd6c0"],
+      [2.94, "#ff5a3c"],
+    ] as const) {
+      solid.tube(0.08, 0.08, 0.2, tint, { at: [x, 1.745, -0.88] });
+      solid.tube(0.085, 0.085, 0.04, "#ffffff", { at: [x, 1.86, -0.88] });
+    }
+    return solid.mesh(this.material);
   }
 
   // 밤 창: 흰 틀 안에 짙은 밤하늘, 달과 별, 창살 하나

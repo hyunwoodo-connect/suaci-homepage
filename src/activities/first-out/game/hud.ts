@@ -1,4 +1,4 @@
-import { add } from "@/lib/game-kit/dom";
+import { add, isPcScreen } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -202,6 +202,8 @@ export class Hud {
   /** 화면 가운데에 크게 알린다(차단기가 내려온다). 빈 글이면 거둔다 */
   warn(text: string) {
     if (text) this.alarm.textContent = text;
+    // PC 에서는 출구 간판이 그 높이에 걸린다 — 간판 위로 올린다
+    this.alarm.style.top = isPcScreen(this.frame.root) ? "15%" : "30%";
     this.alarm.style.opacity = text ? "1" : "0";
   }
 
@@ -284,6 +286,7 @@ export class Hud {
       this.said = text;
       bubble.style.opacity = text ? "1" : "0";
       if (text) bubble.textContent = text;
+      bubble.style.fontSize = isPcScreen(this.frame.root) ? "21px" : "15px";
     }
     if (!text) return;
     // 화면 밖으로 나가지 않게 옆을 붙든다

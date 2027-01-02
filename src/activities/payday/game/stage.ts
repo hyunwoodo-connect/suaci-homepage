@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { BaseStage } from "@/lib/game-kit/stage";
 
 import { BACKDROP } from "./palette";
@@ -16,6 +17,9 @@ const FRAME_WIDTH = 4.4,
 /** 누운 화면은 높이가 모자라 사람이 콩알만 해진다 — 꼭대기를 조금 잘라 크게 본다(바닥의 그림자가 먼저 알려 준다) */
 const WIDE_HEIGHT = 6.2,
   WIDE_CENTER_Y = 2.55;
+/** PC 화면: 꼭대기는 그대로 두고 바닥을 더 보인다 — 아래 가운데의 큰 안내가 발을 덮지 않는다 */
+const PC_HEIGHT = 6.5,
+  PC_CENTER_Y = 2.4;
 /** 카메라가 가운데보다 높이 있는 만큼(m) — 살짝 내려다봐야 바닥의 그림자가 보인다 */
 const EYE_ABOVE = 1.25;
 /** 그림자가 드는 네모의 반 크기(m) */
@@ -54,8 +58,11 @@ export class Stage extends BaseStage {
     const halfFov = THREE.MathUtils.degToRad(FOV) / 2,
       slope = Math.tan(halfFov);
     const isWide = aspect > 1,
-      frameHeight = isWide ? WIDE_HEIGHT : FRAME_HEIGHT;
-    this.centerY = isWide ? WIDE_CENTER_Y : CENTER_Y;
+      isPc = isPcScreen(this.canvas),
+      wideHeight = isPc ? PC_HEIGHT : WIDE_HEIGHT,
+      wideCenter = isPc ? PC_CENTER_Y : WIDE_CENTER_Y,
+      frameHeight = isWide ? wideHeight : FRAME_HEIGHT;
+    this.centerY = isWide ? wideCenter : CENTER_Y;
     const forWidth = FRAME_WIDTH / 2 / (slope * aspect),
       forHeight = frameHeight / 2 / slope;
     this.distance = Math.max(forWidth, forHeight);

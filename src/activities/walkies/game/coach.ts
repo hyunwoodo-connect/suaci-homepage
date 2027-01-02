@@ -1,4 +1,4 @@
-import { add } from "@/lib/game-kit/dom";
+import { add, isPcScreen } from "@/lib/game-kit/dom";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import type { Phase } from "./acting";
@@ -17,6 +17,9 @@ const SIZE = 108,
   REACH = 25;
 /** 화면 가운데에서 동그라미까지(px) */
 const GAP = 58;
+/** 화면 아래에서 동그라미까지 — PC 는 안내 글이 커서 더 올린다 */
+const BOTTOM = "calc(104px + env(safe-area-inset-bottom))",
+  BOTTOM_PC = "136px";
 /** 손 그림의 크기와 그 안의 손끝 자리(px) */
 const HAND_WIDTH = 38,
   HAND_HEIGHT = 50,
@@ -56,11 +59,11 @@ export class Coach {
   /** 배우는 줄 앞에 서 있은 시간(초) */
   private stood = 0;
 
-  constructor(root: HTMLElement) {
+  constructor(private readonly root: HTMLElement) {
     this.badge = add(root, "div", {
       position: "absolute",
       left: "50%",
-      bottom: "calc(104px + env(safe-area-inset-bottom))",
+      bottom: BOTTOM,
       width: `${SIZE}px`,
       height: `${SIZE}px`,
       borderRadius: "50%",
@@ -142,6 +145,7 @@ export class Coach {
     this.badge.style.opacity = move ? "0.94" : "0";
     this.badge.style.transform = move ? "none" : "scale(.6)";
     if (!move) return;
+    this.badge.style.bottom = isPcScreen(this.root) ? BOTTOM_PC : BOTTOM;
     const [x, y] = WAYS[move];
     this.arrow.innerHTML = arrowOf(x, y);
     const from = `translate(${-x * REACH}px, ${-y * REACH}px)`,

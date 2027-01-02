@@ -1,4 +1,4 @@
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isPcScreen, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -154,6 +154,7 @@ export class Hud {
       bottom: isLow ? "calc(14px + env(safe-area-inset-bottom))" : TIP_BOTTOM,
       transform: isLow ? "none" : "translateX(-50%)",
     });
+    this.bubble.style.fontSize = isPcScreen(this.root) ? "26px" : "19px";
   }
 
   /** 손 그림: 지금 손이 할 일. null 이면 감춘다. isLoud: 손이 그와 다르게 하고 있다. feet: 걷는 사람의 발(px) */
@@ -174,7 +175,7 @@ export class Hud {
       background: LIME,
       color: INK,
       border: `3px solid ${INK}`,
-      fontSize: "22px",
+      fontSize: isPcScreen(this.root) ? "30px" : "22px",
       fontWeight: "800",
       letterSpacing: "-0.04em",
       whiteSpace: "nowrap",

@@ -1,4 +1,4 @@
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isLyingPhone, isPcScreen, style } from "@/lib/game-kit/dom";
 import { INK, LIME } from "@/lib/game-kit/theme";
 
 /** 화면의 한 자리(px) */
@@ -15,6 +15,11 @@ export interface Keep extends Spot {
 /** 꼬리의 길이와 가릴 것에서 떨어지는 틈(px) */
 const TAIL = 9,
   GAP = 5;
+
+/** 말풍선의 크기: 세운 폰 · 눕힌 폰 · PC */
+const PHONE = { padding: "9px 15px", fontSize: "17px" },
+  LYING = { padding: "6px 11px", fontSize: "14px" },
+  PC = { padding: "11px 20px", fontSize: "24px" };
 
 /** 말을 읽을 틈(초) */
 const READ = 0.8;
@@ -106,12 +111,11 @@ export class Bubble {
     return isLeft ? Math.min(x, edge) : Math.max(x, edge);
   }
 
-  /** 말한다. isSmall: 낮은 가로 화면에서는 작게 */
-  say(text: string, isSmall: boolean, seconds = 1.3) {
+  /** 말한다. 눕힌 폰에서는 작게, PC 에서는 크게 */
+  say(text: string, seconds = 1.3) {
     this.text.textContent = text;
-    const padding = isSmall ? "6px 11px" : "9px 15px",
-      fontSize = isSmall ? "14px" : "17px";
-    style(this.text, { padding, fontSize });
+    const look = isLyingPhone(this.root) ? LYING : isPcScreen(this.root) ? PC : PHONE;
+    style(this.text, look);
     this.left = seconds;
     this.said = 0;
     this.top = Infinity;

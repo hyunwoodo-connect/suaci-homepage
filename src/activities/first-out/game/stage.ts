@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
@@ -23,6 +24,8 @@ interface Side {
   fov: number;
 }
 const WIDE: Side = { perSpan: 0.8, least: 7.6, most: 9.5, behind: -0.16, yaw: 0.27, rise: 0.3, lift: 0.9, aimY: 1.55, fov: 40 }; // prettier-ignore
+/** PC: 눕힌 폰보다 화면이 덜 길쭉하다 — 왼쪽 끝의 아바타가 잘리지 않게 덜 틀고 더 물러선다 */
+const PC: Side = { ...WIDE, perSpan: 0.92, least: 8.7, most: 11, behind: -0.13, yaw: 0.2 };
 /**
  * 세운 폰의 옆모습(아바타의 발밑에서): 화각 · 아바타 뒤와 빈 칸 끝 너머로 더 담는 길이(m) · 통로에서 떨어지는 거리의 범위 ·
  * 아바타 쪽으로 살짝 물러선 각(가까운 아바타가 크고, 통로가 오른쪽 위로 뻗는다) · 눈높이(거리의 배수 + m) · 보는 높이
@@ -125,7 +128,7 @@ export class Stage extends BaseStage {
       this.wantAim.copy(target).add(FINALE_AIM);
     } else if (!isWide) this.profile(target, span);
     else {
-      const side = WIDE,
+      const side = isPcScreen(this.canvas) ? PC : WIDE,
         raw = span * side.perSpan,
         away = THREE.MathUtils.clamp(raw, side.least, side.most),
         back = away * side.behind,

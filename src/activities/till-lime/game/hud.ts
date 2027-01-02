@@ -42,6 +42,9 @@ const WAIT_RING =
 /** 차례의 점 크기(px): 가장 작은 과일과 라임 */
 const STEP_SMALL = 12,
   STEP_LARGE = 26;
+/** 과일의 차례가 놓이는 자리: 판 바로 아래 · PC 는 판의 오른쪽(판의 가운데에서 잰다) */
+const LADDER_TOP = "calc(64px + env(safe-area-inset-top))",
+  LADDER_PC = { left: "calc(50% + 116px)", top: "17px" };
 
 /** 화면 표시 */
 export class Hud {
@@ -111,6 +114,7 @@ export class Hud {
       transition: "opacity .2s",
     });
     this.button.type = "button";
+    this.button.className = "game-corner";
     this.button.innerHTML = SHAKE_ICON;
     const dotRow = add(this.button, "span", {
       position: "absolute",
@@ -173,13 +177,15 @@ export class Hud {
     this.popIn(this.tally);
   }
 
-  /** 낮고 넓은 화면에서는 판을 왼쪽으로 비켜 준다 — 가운데 두면 그네 탄 사람을 가린다 */
-  stepAside(isLow: boolean) {
+  /** 낮고 넓은 화면에서는 판을 왼쪽으로 비켜 준다 — 가운데 두면 그네 탄 사람을 가린다.
+   * PC 에서는 과일의 차례가 커진 판 밑에 깔리지 않게 판의 오른쪽에 나란히 선다 */
+  stepAside(isLow: boolean, isPc: boolean) {
     const { pill } = this.frame;
     pill.style.left = isLow ? "calc(68px + env(safe-area-inset-left))" : "50%";
     pill.style.transform = isLow ? "none" : "translateX(-50%)";
-    this.ladder.style.left = pill.style.left;
-    this.ladder.style.transform = pill.style.transform;
+    this.ladder.style.left = isPc ? LADDER_PC.left : pill.style.left;
+    this.ladder.style.top = isPc ? LADDER_PC.top : LADDER_TOP;
+    this.ladder.style.transform = isPc ? "none" : pill.style.transform;
   }
 
   /** 과일이 자라는 차례에서 지금까지 만든 가장 큰 것(tier)까지 불을 켠다 */
@@ -301,7 +307,7 @@ export class Hud {
   private addLadder(root: HTMLElement): HTMLElement {
     const ladder = add(root, "div", {
       position: "absolute",
-      top: "calc(64px + env(safe-area-inset-top))",
+      top: LADDER_TOP,
       left: "50%",
       transform: "translateX(-50%)",
       height: "34px",
@@ -312,6 +318,7 @@ export class Hud {
       borderRadius: "999px",
       background: "rgba(31,36,25,.5)",
     });
+    ladder.className = "game-pill";
     ladder.setAttribute("aria-hidden", "true");
     const last = FRUITS.length - 1;
     FRUITS.forEach((_, i) => {

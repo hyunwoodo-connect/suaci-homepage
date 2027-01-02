@@ -24,15 +24,17 @@ export interface BalloonPin {
 const EDGE_TOP = 78,
   EDGE_BOTTOM = 100,
   EDGE_SIDE = 30;
-/** 핀: 크기(px) · 까딱이는 폭(px)과 빠르기 */
-const PIN_SIZE = 22,
-  PIN_BOB = 3,
+/** 화살표와 핀의 크기: 폰의 크기에서, PC 처럼 큰 화면에서만 커진다 */
+const ARROW_SIZE = "clamp(30px, min(3.1vw, 5.4vh), 44px)",
+  PIN_SIZE = "clamp(22px, min(2.2vw, 3.9vh), 32px)";
+/** 핀이 까딱이는 폭(px)과 빠르기 */
+const PIN_BOB = 3,
   PIN_BOB_RATE = 4;
 /** 개수가 오를 때 알약이 커져 있는 시간(초)과 그때의 크기 */
 const BUMP_SECONDS = 0.14,
   BUMP_SCALE = 1.24;
-/** 위·아래 표시: 크기(px) · 화면 위에서부터의 자리(높이의 몫 — 내 머리 위쪽) · 그쪽으로 까딱이는 폭(px)과 빠르기 */
-const CLIMB_SIZE = 46,
+/** 위·아래 표시: 크기 · 화면 위에서부터의 자리(높이의 몫 — 내 머리 위쪽) · 그쪽으로 까딱이는 폭(px)과 빠르기 */
+const CLIMB_SIZE = "clamp(46px, min(4.6vw, 8.1vh), 64px)",
   CLIMB_TOP = 0.4,
   CLIMB_BOB = 7,
   CLIMB_BOB_RATE = 7;
@@ -70,6 +72,7 @@ export class WaterBalloonHud {
 
     // 개수 알약: 소리 단추(오른쪽 위 44px)와 같은 줄, 가운데
     this.pill = document.createElement("div");
+    this.pill.className = "game-pill";
     this.pill.setAttribute("role", "status");
     Object.assign(this.pill.style, {
       position: "absolute",
@@ -90,7 +93,7 @@ export class WaterBalloonHud {
       transform: "translateX(-50%) scale(1)",
       transition: REDUCED_MOTION ? "none" : "transform .3s cubic-bezier(.3,1.7,.5,1)",
     });
-    const drop = droplet(16, LIME);
+    const drop = droplet("16px", LIME);
     drop.style.border = `2px solid ${INK}`;
     // 뾰족한 끝(오른쪽 위)을 위로 세운다
     drop.style.transform = "rotate(-45deg)";
@@ -112,13 +115,13 @@ export class WaterBalloonHud {
       position: "absolute",
       left: "0",
       top: "0",
-      width: "30px",
-      height: "30px",
-      margin: "-15px 0 0 -15px",
+      width: ARROW_SIZE,
+      height: ARROW_SIZE,
+      margin: `calc(${ARROW_SIZE} / -2) 0 0 calc(${ARROW_SIZE} / -2)`,
       display: "none",
       filter: "drop-shadow(0 2px 5px rgba(0,0,0,.3))",
     });
-    this.arrowDrop = droplet(30, LIME);
+    this.arrowDrop = droplet("100%", LIME);
     this.arrowDrop.style.border = `3px solid ${INK}`;
     this.arrow.append(this.arrowDrop);
 
@@ -130,9 +133,9 @@ export class WaterBalloonHud {
       position: "absolute",
       left: "50%",
       top: `${CLIMB_TOP * 100}%`,
-      width: `${CLIMB_SIZE}px`,
-      height: `${CLIMB_SIZE}px`,
-      margin: `${-CLIMB_SIZE / 2}px 0 0 ${-CLIMB_SIZE / 2}px`,
+      width: CLIMB_SIZE,
+      height: CLIMB_SIZE,
+      margin: `calc(${CLIMB_SIZE} / -2) 0 0 calc(${CLIMB_SIZE} / -2)`,
       display: "none",
       alignItems: "center",
       justifyContent: "center",
@@ -274,13 +277,13 @@ export class WaterBalloonHud {
       position: "absolute",
       left: "0",
       top: "0",
-      width: `${PIN_SIZE}px`,
-      height: `${PIN_SIZE}px`,
-      margin: `${-PIN_SIZE * 1.25}px 0 0 ${-PIN_SIZE / 2}px`,
+      width: PIN_SIZE,
+      height: PIN_SIZE,
+      margin: `calc(${PIN_SIZE} * -1.25) 0 0 calc(${PIN_SIZE} / -2)`,
       display: "none",
       filter: "drop-shadow(0 2px 4px rgba(0,0,0,.3))",
     });
-    const drop = droplet(PIN_SIZE, LIME);
+    const drop = droplet("100%", LIME);
     drop.style.border = `2px solid ${INK}`;
     // 뾰족한 끝(오른쪽 위)을 아래로
     drop.style.transform = "rotate(135deg)";
@@ -294,11 +297,11 @@ export class WaterBalloonHud {
 
 // CSS 로 그린 물방울: 세 귀를 둥글린 네모 — 남은 한 귀(오른쪽 위)가 뾰족한 끝이다. 흰 점은 물풍선의 반짝임.
 // 라임은 밝은 바탕에서 묻히므로 쓰는 쪽이 먹색 테두리를 두른다
-function droplet(size: number, tint: string): HTMLDivElement {
+function droplet(size: string, tint: string): HTMLDivElement {
   const el = document.createElement("div");
   Object.assign(el.style, {
-    width: `${size}px`,
-    height: `${size}px`,
+    width: size,
+    height: size,
     boxSizing: "border-box",
     borderRadius: "50% 0 50% 50%",
     background: tint,

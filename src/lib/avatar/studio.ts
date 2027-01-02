@@ -146,7 +146,8 @@ export class Studio {
       y = (TOP + FLOOR) / 2 - offset * span;
     camera.fov = FOV;
     // 판이 오른쪽에 서면 그만큼 그림을 왼쪽으로 민다 — 아바타가 남은 자리의 가운데에 선다
-    camera.setViewOffset(innerWidth, height, covered / 2, 0, innerWidth, height);
+    const shift = covered / 2;
+    camera.setViewOffset(innerWidth, height, shift, 0, innerWidth, height);
     camera.up.set(0, 1, 0);
     const eye = y + 0.35;
     camera.position.set(0, eye, distance);

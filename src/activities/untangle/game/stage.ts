@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
@@ -23,8 +24,10 @@ const SIDE = HALF_W - 0.01,
   HEAD = new THREE.Vector3(0, 1.1, -1.08),
   HEAD_LOW = 0.62,
   HEAD_HALF = 0.32;
-/** 위와 아래에 비워 두는 자리(px): 세로 화면은 위의 판과 아래 안내 글, 낮은 화면은 둘 다 옆으로 비켜 있다 */
+/** 위와 아래에 비워 두는 자리(px): 세로 화면은 위의 판과 아래 안내 글, 낮은 화면은 둘 다 옆으로 비켜 있다.
+ * PC 는 위의 판이 크고 자리도 넉넉해 머리 꼭대기까지 담는다 */
 const TOP_ROOM = 70,
+  TOP_ROOM_PC = 112,
   BOTTOM_ROOM = 104,
   LOW_ROOM = 10;
 /** 이보다 낮으면(px) 낮은 화면이다(눕힌 폰) */
@@ -93,7 +96,8 @@ export class Stage extends BaseStage {
     camera.updateProjectionMatrix();
     this.pitch = this.isLow ? PITCH_LOW : PITCH;
     this.headHigh = this.isLow ? HEAD_LOW : HEAD.y;
-    const top = this.isLow ? LOW_ROOM : TOP_ROOM,
+    const usual = isPcScreen(this.canvas) ? TOP_ROOM_PC : TOP_ROOM,
+      top = this.isLow ? LOW_ROOM : usual,
       bottom = this.isLow ? LOW_ROOM : BOTTOM_ROOM,
       room = (height - top - bottom) / height;
     let near = 1.5,

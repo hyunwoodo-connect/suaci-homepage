@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import type { Actor } from "@/lib/game-kit/actor";
-import { isLyingPhone, style } from "@/lib/game-kit/dom";
+import { isLyingPhone, isPcScreen, style } from "@/lib/game-kit/dom";
 import { buzz } from "@/lib/game-kit/haptic";
 import { isOnTop } from "@/lib/game-kit/input";
 import { clamp, smooth, swing } from "@/lib/game-kit/maths";
@@ -128,10 +128,14 @@ export class Game extends Play<SoundKey> {
       borderRadius: isAside ? "22px" : "999px",
       fontSize: isAside ? "15px" : "16px",
     });
+    // PC 에서는 아래 가운데에 안내가 있다: 손 그림은 그 위에 둔다
+    const above = isPcScreen(this.canvas)
+      ? "116px"
+      : "calc(min(92px, 11dvh) + env(safe-area-inset-bottom))";
     style(this.guide, {
       // 오른쪽에 글이 붙는다: 둘을 합쳐 가운데에 온다
       left: isAside ? "17%" : "calc(50% - 44px)",
-      bottom: isAside ? "10%" : "calc(min(92px, 11dvh) + env(safe-area-inset-bottom))",
+      bottom: isAside ? "10%" : above,
       transformOrigin: "50% 15%",
     });
   }

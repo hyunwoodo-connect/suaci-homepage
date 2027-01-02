@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { Loop } from "@/lib/game-kit/loop";
 import { NO_RECORD, RoundClock } from "@/lib/game-kit/round-clock";
 import { fetchCast } from "@/lib/game-kit/fetch";
@@ -413,7 +414,11 @@ export class Game {
     }
     const full = fullSwipe(canvas.clientWidth, canvas.clientHeight),
       swipe = swipeOf(shown, full);
-    const x = canvas.clientWidth * 0.62 + swipe.right,
+    // PC 에서는 고양이를 가리지 않게 고양이와 화분 사이에서 민다
+    const beside = isPcScreen(canvas)
+      ? canvas.clientWidth / 2 + canvas.clientHeight * 0.34
+      : canvas.clientWidth * 0.62;
+    const x = beside + swipe.right,
       y = canvas.clientHeight * 0.8 - swipe.up;
     hud.showHand({ x, y }, this.guide.fade);
   }

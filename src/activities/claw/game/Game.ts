@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import type { Actor } from "@/lib/game-kit/actor";
-import { isLyingPhone, style } from "@/lib/game-kit/dom";
+import { isLyingPhone, isPcScreen, style } from "@/lib/game-kit/dom";
 import { buzz } from "@/lib/game-kit/haptic";
 import { isOnTop } from "@/lib/game-kit/input";
 import { Play } from "@/lib/game-kit/play";
@@ -129,11 +129,13 @@ export class Game extends Play<SoundKey> {
       near = far - 0.95,
       isWide = aspect > 1,
       across = 1.47 / near / aspect,
-      // 눕힌 폰은 수레부터 더미까지만 본다: 뽑은 인형은 옆 진열장으로 간다
-      along = isWide ? 2.05 / near : 2.5 / near,
+      isPc = isPcScreen(this.canvas),
+      // 눕힌 폰은 수레부터 더미까지만 본다: 뽑은 인형은 옆 진열장으로 간다. PC 는 아래 안내가 더미를 덮지 않게 조작판까지 본다
+      tall = isPc ? 2.45 : isWide ? 2.05 : 2.5,
+      along = tall / near,
       slope = Math.max(across, along),
       half = Math.atan(slope),
-      eye = isWide ? 2.33 : 1.62;
+      eye = isPc ? 2.1 : isWide ? 2.33 : 1.62;
     this.view = { eye, far };
     this.isWide = isWide;
     this.machine?.widen(isWide);

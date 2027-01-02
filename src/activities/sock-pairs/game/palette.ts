@@ -18,6 +18,9 @@ export const CHEST = "#7aa8ff",
   CHEST_INSIDE = "#4f76c9",
   /** 닫힌 서랍 사이의 틈 */
   CHEST_GAP = "#2c447d";
+/** 화분의 잎과 화분 */
+export const PLANT = "#4fb888",
+  PLANT_POT = "#ff9f6b";
 /** 든 양말에 두르는 테두리 */
 export const RIM = "#2b2340";
 /** 스탠드 불빛 */

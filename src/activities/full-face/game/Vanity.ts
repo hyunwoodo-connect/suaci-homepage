@@ -74,6 +74,13 @@ const ART = "/events/full-face";
 /** 색 칸과 선반 한 칸의 크기(px) */
 const PAN = 44,
   SLOT = 62;
+/** PC 화면에서 펼친 화장대: 가장 큰 화장품 그림의 크기, 그림 둘레의 틈, 색 두 줄이 들어가는 칸의 높이(px) */
+const SLOT_MOST = 104,
+  SLOT_GAP = 14,
+  PANS_TALL = 138;
+/** 펼친 선반의 안쪽 여백과, 셔터 칸의 너비(px) */
+const SHELF_PAD = 10,
+  SIDE = 84;
 /** 화장대의 판 색(상아)과 그늘 */
 const BOARD = "#FFF8EE",
   SHELF = "#F3E6D4";
@@ -112,6 +119,8 @@ export class Vanity {
 
   private readonly root: HTMLDivElement;
   private readonly pans: HTMLDivElement;
+  private readonly shelf: HTMLDivElement;
+  private readonly row: HTMLDivElement;
   private readonly slots = new Map<ShelfId, HTMLButtonElement>();
   private readonly badges = new Map<ShelfId, HTMLSpanElement>();
   private readonly rails: HTMLDivElement[] = [];
@@ -125,10 +134,11 @@ export class Vanity {
   private hair: string | null = null;
   private lens: string | null = null;
   private done = 0;
-  private row: HTMLDivElement | null = null;
   private applied: readonly ProductId[] = [];
   private wanted: Readonly<Partial<Record<ProductId, string>>> = {};
   private wideLeft: number | null = null;
+  /** 화장품을 밀지 않고 모두 펼쳐 놓았나(PC) */
+  private isSpread = false;
   /** 그리는 배율 — PC 화면에서는 멀리서 보므로 크게 그린다 */
   private scale = 1;
 
@@ -160,13 +170,13 @@ export class Vanity {
       overflowX: "auto",
       scrollbarWidth: "none",
     });
-    const shelf = add(this.root, "div", {
+    this.shelf = add(this.root, "div", {
       display: "flex",
       alignItems: "stretch",
       background: SHELF,
       borderTop: "1px solid rgba(8,52,30,.12)",
     });
-    const row = add(shelf, "div", {
+    this.row = add(this.shelf, "div", {
       flex: "1",
       display: "flex",
       alignItems: "flex-end",
@@ -176,15 +186,15 @@ export class Vanity {
       overflowX: "auto",
       scrollbarWidth: "none",
     });
-    this.row = row;
+    const { row } = this;
     for (const product of makeup.products) this.addSlot(row, product.id, product.name);
     this.addSlot(row, "lens", LENSES_TEXT);
     this.addSlot(row, "hair", HAIRSTYLE_TEXT);
 
-    const side = add(shelf, "div", {
+    const side = add(this.shelf, "div", {
       display: "grid",
       placeItems: "center",
-      width: "84px",
+      width: `${SIDE}px`,
       borderLeft: "1px solid rgba(8,52,30,.12)",
     });
     this.shutter = add(side, "button", {
@@ -315,9 +325,9 @@ export class Vanity {
   /** 선반 맨 앞에 이 제품들을 이 순서로 놓는다(주문받은 것이 먼저 보이게) */
   setFirst(ids: readonly ProductId[]) {
     const slots = ids.map((id) => this.slots.get(id)).filter((slot) => slot !== undefined);
-    this.row?.prepend(...slots);
+    this.row.prepend(...slots);
     // 지난 판에서 밀어 둔 줄을 맨 앞으로 돌린다(고른 것이 화면 밖에 있지 않게)
-    this.row?.scrollTo({ left: 0 });
+    this.row.scrollTo({ left: 0 });
   }
 
   /** 밖에서 제품을 집는다(주문표의 칸을 눌렀다) */
@@ -325,14 +335,16 @@ export class Vanity {
     this.pick(id);
   }
 
-  /** 누운 화면이면 화장대를 얼굴 칸 오른쪽(left px 부터)에 scale 배로 세운다. 세운 폰이면 null */
-  setWide(left: number | null, scale: number) {
+  /** 누운 화면이면 화장대를 얼굴 칸 오른쪽(left px 부터)에 scale 배로 세운다. 세운 폰이면 null.
+   * top(px)을 주면 거기서 바닥까지 화장대를 펼쳐 화장품과 색을 밀지 않고 모두 보인다(PC). null 이면 한 줄로 민다 */
+  setWide(left: number | null, scale: number, top: number | null) {
     this.scale = left === null ? 1 : scale;
     const edge = (left ?? 0) / this.scale;
     for (const part of [this.root, ...this.rails]) part.style.zoom = String(this.scale);
     this.root.style.left = `${edge}px`;
     this.root.style.borderRadius = left === null ? "22px 22px 0 0" : "22px 0 0 0";
     this.wideLeft = left;
+    this.spread(top);
   }
 
   /** 보이는 것을 지금 상태에 맞춘다. applied 는 넉넉히 바른 제품들 */
@@ -416,8 +428,7 @@ export class Vanity {
 
   /** 끝 화면 동안 감추고, 돌아오면 다시 보인다 */
   setShown(isShown: boolean) {
-    const display = isShown ? "" : "none";
-    this.root.style.display = display;
+    this.root.style.visibility = isShown ? "visible" : "hidden";
     for (const rail of this.rails) rail.style.display = isShown ? "flex" : "none";
   }
 
@@ -441,6 +452,53 @@ export class Vanity {
   }
 
   /* ─── 내부 ─────────────────────────── */
+
+  // 화장대를 top(px)에서 바닥까지 펼친다. null 이면 한 줄짜리로 되돌린다
+  private spread(top: number | null) {
+    const { root, pans, shelf, row } = this,
+      isSpread = top !== null;
+    this.isSpread = isSpread;
+    style(root, {
+      top: isSpread ? `${top / this.scale}px` : "auto",
+      display: isSpread ? "flex" : "block",
+      flexDirection: "column",
+    });
+    style(pans, {
+      flexWrap: isSpread ? "wrap" : "nowrap",
+      alignContent: isSpread ? "center" : "normal",
+      gap: isSpread ? "14px 8px" : "10px",
+      height: `${isSpread ? PANS_TALL : 66}px`,
+      padding: isSpread ? "0 12px" : "0 14px",
+      flex: isSpread ? "none" : "",
+    });
+    shelf.style.flex = isSpread ? "1" : "";
+    shelf.style.minHeight = isSpread ? "0" : "";
+    style(row, {
+      display: isSpread ? "grid" : "flex",
+      placeItems: isSpread ? "center" : "",
+      alignItems: isSpread ? "center" : "flex-end",
+      height: isSpread ? "auto" : "92px",
+      padding: isSpread ? `${SHELF_PAD}px` : "0 8px 8px",
+      overflowX: isSpread ? "visible" : "auto",
+    });
+    let size = SLOT;
+    if (isSpread) {
+      // 그림이 칸을 밀어 늘리지 않게, 비운 채로 남은 자리를 잰다
+      for (const slot of this.slots.values()) style(slot, { width: "0", height: "0" });
+      const wide = row.clientWidth - SHELF_PAD * 2,
+        tall = row.clientHeight - SHELF_PAD * 2,
+        best = bestGrid(this.slots.size, wide, tall),
+        fitting = best.cell - SLOT_GAP;
+      size = Math.min(SLOT_MOST, fitting);
+      row.style.gridTemplateColumns = `repeat(${best.columns}, 1fr)`;
+    }
+    for (const slot of this.slots.values()) {
+      slot.style.width = `${size}px`;
+      slot.style.height = `${size}px`;
+      const art = slot.querySelector("img");
+      if (art) style(art, { width: "100%", height: "100%" });
+    }
+  }
 
   private addSlot(row: HTMLElement, id: ShelfId, name: string) {
     const slot = add(row, "button", {
@@ -488,8 +546,10 @@ export class Vanity {
       this.on.onPick();
     }
     this.fillPans();
-    const behavior = REDUCED_MOTION ? "auto" : "smooth";
-    this.slots.get(id)?.scrollIntoView({ behavior, inline: "center", block: "nearest" });
+    if (!this.isSpread) {
+      const behavior = REDUCED_MOTION ? "auto" : "smooth";
+      this.slots.get(id)?.scrollIntoView({ behavior, inline: "center", block: "nearest" });
+    }
     this.on.onChange();
   }
 
@@ -725,6 +785,20 @@ export class Vanity {
 }
 
 /* ─── 내부 ─────────────────────────── */
+
+// count 개를 wide×tall(px)에 깔 때 칸이 가장 커지는 줄 수와 그 칸의 한 변
+function bestGrid(count: number, wide: number, tall: number): { columns: number; cell: number } {
+  let best = { columns: 1, cell: 0 };
+  for (let columns = 1; columns <= count; columns += 1) {
+    const full = count / columns,
+      rows = Math.ceil(full),
+      across = wide / columns,
+      down = tall / rows,
+      cell = Math.min(across, down);
+    if (cell > best.cell) best = { columns, cell };
+  }
+  return best;
+}
 
 // 켜짐·꺼짐을 읽어 주는 속성
 function flag(el: HTMLElement, name: string, isOn: boolean) {

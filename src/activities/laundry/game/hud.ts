@@ -58,6 +58,10 @@ const PRESS_STEPS = [
   { opacity: 0.85, transform: "scale(1)", offset: 0.9 },
   { opacity: 0, transform: "scale(1)", offset: 1 },
 ];
+/** PC 화면에서 가운데 선 몸의 옆자리(화면 가운데에서, 높이의 몫) — 한마디는 왼쪽, 손 시연은 오른쪽. 구석에 두면 눈이 못 간다 */
+const BESIDE = { word: "26vh", demo: "22vh" } as const;
+/** PC 화면에서 손 시연을 크게 그리는 배율 */
+const PC_DEMO = 1.35;
 /** 옷장 문이 닫혀 가는 것을 보이는 줄의 폭(px) */
 const DOOR_BAR = 92;
 
@@ -221,6 +225,11 @@ export class Hud extends TallyHud {
       ? "calc(env(safe-area-inset-left) + 20px)"
       : "calc(env(safe-area-inset-left) + 10px)";
     word.style.maxWidth = isWide ? "calc(100% - 48px)" : "128px";
+    const isPc = isPcScreen(this.frame.root);
+    if (isPc) word.style.left = "auto";
+    word.style.right = isPc ? `calc(50% + ${BESIDE.word})` : "auto";
+    word.style.top = isPc ? "26vh" : "calc(env(safe-area-inset-top) + 76px)";
+    word.style.fontSize = isPc ? "28px" : "16px";
     word.style.opacity = "1";
     this.frame.after(ms, () => {
       if (word.textContent === text) word.style.opacity = "0";
@@ -236,14 +245,18 @@ export class Hud extends TallyHud {
   /** 누워 쉬는 장면: 웃긴 한 줄(line)을 크게, 그 아래 기록(record)과 견준 말(extra) */
   showRest(line: string, record: string, extra: string) {
     const { rest } = this;
-    const isWide = window.innerWidth > window.innerHeight;
+    const isWide = window.innerWidth > window.innerHeight,
+      isPc = isPcScreen(this.frame.root),
+      wideTop = isPc ? "108px" : "64px",
+      wideSize = isPc ? "64px" : "26px";
     rest.replaceChildren();
-    rest.style.top = isWide ? "64px" : "calc(env(safe-area-inset-top) + 92px)";
+    rest.style.top = isWide ? wideTop : "calc(env(safe-area-inset-top) + 92px)";
+    rest.style.left = isPc ? "56px" : "20px";
     rest.style.right = isWide ? "auto" : "20px";
     rest.style.width = isWide ? "32%" : "auto";
     rest.style.textAlign = isWide ? "left" : "center";
     const big = add(rest, "div", {
-      fontSize: isWide ? "26px" : "clamp(27px, 8.4vw, 36px)",
+      fontSize: isWide ? wideSize : "clamp(27px, 8.4vw, 36px)",
       fontWeight: "800",
       letterSpacing: "-0.04em",
       lineHeight: "1.18",
@@ -254,7 +267,7 @@ export class Hud extends TallyHud {
     });
     big.textContent = line;
     const small = add(rest, "div", {
-      fontSize: "17px",
+      fontSize: isPc ? "26px" : "17px",
       fontWeight: "700",
       fontVariantNumeric: "tabular-nums",
     });
@@ -273,7 +286,13 @@ export class Hud extends TallyHud {
     this.door.style.display = open === null ? "none" : "flex";
     if (open === null) return;
     const isWide = window.innerWidth > window.innerHeight;
-    this.door.style.top = isWide ? "64px" : "calc(env(safe-area-inset-top) + 124px)";
+    const isPc = isPcScreen(this.frame.root),
+      shortTop = isPc ? "24vh" : "64px";
+    // PC 화면에서는 닫혀 가는 옷장 바로 위에 크게 둔다
+    this.door.style.zoom = isPc ? "1.5" : "1";
+    this.door.style.left = isPc ? "56%" : "auto";
+    this.door.style.right = isPc ? "auto" : "calc(env(safe-area-inset-right) + 12px)";
+    this.door.style.top = isWide ? shortTop : "calc(env(safe-area-inset-top) + 124px)";
     this.doorLeft.style.transform = `scaleX(${open})`;
     this.doorLeft.style.background = open < 0.3 ? "#ff7a59" : LIME;
   }
@@ -293,22 +312,36 @@ export class Hud extends TallyHud {
     const isLying = isLyingPhone(this.frame.root),
       isAside = kind === "down",
       isSplit = isLying && !isAside,
-      upright = isPcScreen(this.frame.root) ? "56px" : "calc(env(safe-area-inset-bottom) + 132px)",
+      isPc = isPcScreen(this.frame.root),
+      upright = isPc ? "22px" : "calc(env(safe-area-inset-bottom) + 132px)",
       low = isLying ? "6px" : upright,
       high = isLying ? "64px" : "calc(env(safe-area-inset-top) + 76px)";
     const { style } = this.demo;
     style.left = isAside ? "auto" : "50%";
     style.right = isAside ? "calc(env(safe-area-inset-right) + 10px)" : "auto";
-    style.width = isAside ? "auto" : "220px";
-    style.marginLeft = isAside ? "0" : "-110px";
+    const span = isPc ? 480 : 220;
+    style.width = isAside ? "auto" : `${span}px`;
+    style.marginLeft = isAside ? "0" : `${-span / 2}px`;
     style.bottom = isAside ? "auto" : low;
     style.top = isAside ? high : "auto";
+    style.zoom = isPc ? String(PC_DEMO) : "1";
+    // PC 화면에서는 위아래로 미는 시연을 몸 바로 옆에서 보인다 — 발치의 손잡이 줄을 덮지 않고 구석에도 가지 않는다
+    if (isPc && (kind === "up" || isAside)) {
+      const beside = `calc(50% + ${BESIDE.demo} / ${PC_DEMO})`;
+      Object.assign(style, { left: beside, right: "auto", top: "36%", bottom: "auto" });
+      Object.assign(style, { width: "auto", marginLeft: "0" });
+    }
     this.hint.style.position = isSplit ? "absolute" : "static";
     this.hint.style.right = "calc(50% + 86px)";
     this.hint.style.bottom = "8px";
     this.frame.tip.style.left = isLying ? "76%" : "50%";
     // 위로 미는 그림에서는 글을 손가락 아래에 둔다(올라가는 손가락이 글을 덮지 않게)
-    this.demo.style.flexDirection = kind === "up" ? "column-reverse" : "column";
+    // PC 화면에서는 꾹 누르는 그림을 글 옆에 나란히 둔다 — 위로 쌓으면 발을 덮는다
+    const isRow = isPc && kind === "hold",
+      stacked = kind === "up" ? "column-reverse" : "column";
+    this.demo.style.flexDirection = isRow ? "row" : stacked;
+    this.demo.style.justifyContent = isRow ? "center" : "normal";
+    this.demo.style.gap = isRow ? `${HOLD_SLIDE + 8}px` : "6px";
     this.hint.textContent = DEMO_HINT[kind];
     this.hint.style.display = DEMO_HINT[kind] ? "" : "none";
     const pushed = DEMO_MOVE[kind];

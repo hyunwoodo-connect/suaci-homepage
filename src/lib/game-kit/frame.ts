@@ -1,6 +1,6 @@
 import { say } from "@/lib/game-words";
 import type { Css } from "./dom";
-import { add, style } from "./dom";
+import { add, style, isPcScreen } from "./dom";
 import { INK, LIME, REDUCED_MOTION } from "./theme";
 
 /** 나가기·소리 단추를 읽어 주는 이름 */
@@ -119,13 +119,21 @@ export class GameFrame {
   /** 끝 화면: 라임이 (화면 높이의 fromY% 에서) 번지고 note 한 줄과 큰 글 title. extra 는 그 아래 한 줄(기록 비교 등) */
   showEnding(note: string, title: string, fromY = 42, extra = "") {
     this.ending.replaceChildren();
-    const small = add(this.ending, "div", { fontSize: "20px", fontWeight: "600" });
+    // PC 에서는 왼쪽 끝에 작게 붙지 않게 가운데에 크게 띄운다
+    const isPc = isPcScreen(this.root),
+      noteSize = isPc ? "30px" : "20px",
+      most = isPc ? 220 : 120;
+    style(this.ending, {
+      alignItems: isPc ? "center" : "stretch",
+      textAlign: isPc ? "center" : "left",
+    });
+    const small = add(this.ending, "div", { fontSize: noteSize, fontWeight: "600" });
     small.textContent = note;
     const perLetter = 96 / title.length,
       size = Math.min(26, perLetter);
     const big = add(this.ending, "div", {
       marginTop: "8px",
-      fontSize: `min(${size}vw, 120px)`,
+      fontSize: `min(${size}vw, ${most}px)`,
       fontWeight: "800",
       letterSpacing: "-0.07em",
       lineHeight: "1",
@@ -135,7 +143,7 @@ export class GameFrame {
     if (extra) {
       const under = add(this.ending, "div", {
         marginTop: "16px",
-        fontSize: "20px",
+        fontSize: noteSize,
         fontWeight: "600",
         fontVariantNumeric: "tabular-nums",
       });

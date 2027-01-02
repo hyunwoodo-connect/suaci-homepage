@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { drawTexture } from "@/lib/game-kit/solid";
 import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -13,19 +14,23 @@ import { SEAT, WALL_TOP, WALL_Z } from "./roof";
 // 끝 장면에서는 하늘로 올라가 대자로 누운 사람을 내려다본다.
 // 하늘의 것(별·선·구름·장난감)은 카메라에 매단 한 겹(sky)에 화면의 px 자리로 놓는다 — 손가락이 닿는 자리와 그림이 어긋나지 않는다
 
-/** 카메라의 자리와 보는 곳(앉은 자리에서 잰다): 세로 화면 · 눕힌 화면 · 끝 장면(세로) · 끝 장면(눕힌) */
+/** 카메라의 자리와 보는 곳(앉은 자리에서 잰다): 세로 화면 · 눕힌 화면 · 끝 장면(세로) · 끝 장면(눕힌) · 끝 장면(PC) */
 const PLAY_TALL = {
     eye: new THREE.Vector3(-0.35, 1.3, 4.5),
     aim: new THREE.Vector3(-0.35, 3.14, -5.5),
   },
   PLAY_WIDE = { eye: new THREE.Vector3(1.6, 0.8, 3.5), aim: new THREE.Vector3(1.6, 2.6, -5.8) },
   REST_TALL = { eye: new THREE.Vector3(0, 4.2, 0.9), aim: new THREE.Vector3(0, 0, -0.4) },
-  REST_WIDE = { eye: new THREE.Vector3(0, 4.7, 0.9), aim: new THREE.Vector3(0, 0, -0.44) };
+  REST_WIDE = { eye: new THREE.Vector3(0, 4.7, 0.9), aim: new THREE.Vector3(0, 0, -0.44) },
+  // PC 에서는 위쪽에 난간 너머가 띠로 남지 않게 조금 내려와 본다
+  REST_PC = { eye: new THREE.Vector3(0, 4.5, 1.22), aim: new THREE.Vector3(0, 0, -0.12) };
 const FOV_TALL = 56,
   FOV_WIDE = 50;
 /** 이 가로세로비부터 가로 화면의 화각으로 바뀌기 시작해, 이 비에서 다 바뀐다 */
 const TALL_ASPECT = 0.62,
   WIDE_ASPECT = 1.4;
+/** 눕힌 폰의 가로세로비. PC 처럼 이보다 덜 넓으면 그만큼 카메라가 사람 쪽으로 온다 — 왼쪽에 앉은 사람이 화면 밖으로 잘리지 않는다 */
+const LYING_ASPECT = 2.16;
 /** 하늘의 겹이 카메라에서 떨어진 거리(m) — 난간보다 멀고 건너편 건물보다 가깝다. 끝 장면에서는 누운 사람 위로 내려온다 */
 const SKY_DEPTH = 9,
   REST_DEPTH = 1.5;
@@ -47,6 +52,9 @@ export class Stage extends BaseStage {
   private readonly ruler = new THREE.PerspectiveCamera();
   /** 눕힌 화면인 정도(0..1) */
   private wide = 0;
+  /** 가로 화면에서 카메라가 옆으로 나가는 몫(0..1) */
+  private aside = 1;
+  private isPc = false;
   private shake = 0;
   /** 끝 장면으로 넘어간 정도(0..1) */
   private rest = 0;
@@ -85,10 +93,20 @@ export class Stage extends BaseStage {
     const along = (aspect - TALL_ASPECT) / (WIDE_ASPECT - TALL_ASPECT),
       wide = THREE.MathUtils.clamp(along, 0, 1);
     this.wide = wide;
+    this.isPc = isPcScreen(this.canvas);
+    const lying = aspect / LYING_ASPECT;
+    this.aside = Math.min(1, lying);
     this.camera.aspect = aspect;
     this.camera.fov = FOV_TALL + (FOV_WIDE - FOV_TALL) * wide;
     this.camera.updateProjectionMatrix();
     this.hangSky();
+  }
+
+  // 놀 때의 카메라: 세로 화면의 자리와 가로 화면의 자리 사이
+  private stand(tall: THREE.Vector3, wide: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
+    out.copy(wide);
+    out.x *= this.aside;
+    return out.lerpVectors(tall, out, this.wide);
   }
 
   // 하늘의 겹에서 1 은 화면의 1px
@@ -103,8 +121,8 @@ export class Stage extends BaseStage {
 
   /** 난간 윗선이 화면의 어느 높이(px)에 있나 — 별은 그 위의 하늘에만 뜬다. 놀 때의 카메라로 잰다 */
   railY(): number {
-    this.far.lerpVectors(PLAY_TALL.eye, PLAY_WIDE.eye, this.wide).add(SEAT);
-    this.spot.lerpVectors(PLAY_TALL.aim, PLAY_WIDE.aim, this.wide).add(SEAT);
+    this.stand(PLAY_TALL.eye, PLAY_WIDE.eye, this.far).add(SEAT);
+    this.stand(PLAY_TALL.aim, PLAY_WIDE.aim, this.spot).add(SEAT);
     this.ruler.fov = this.camera.fov;
     this.ruler.aspect = this.camera.aspect;
     this.ruler.position.copy(this.far);
@@ -127,12 +145,13 @@ export class Stage extends BaseStage {
     this.shake *= 1 - ease(9, dt);
     const goal = Number(isResting);
     this.rest = REDUCED_MOTION ? goal : this.rest + (goal - this.rest) * ease(3.2, dt);
-    const { wide, rest } = this;
-    this.eye.lerpVectors(PLAY_TALL.eye, PLAY_WIDE.eye, wide);
-    this.far.lerpVectors(REST_TALL.eye, REST_WIDE.eye, wide);
+    const { wide, rest } = this,
+      lying = this.isPc ? REST_PC : REST_WIDE;
+    this.stand(PLAY_TALL.eye, PLAY_WIDE.eye, this.eye);
+    this.far.lerpVectors(REST_TALL.eye, lying.eye, wide);
     this.eye.lerp(this.far, rest).add(SEAT);
-    this.aim.lerpVectors(PLAY_TALL.aim, PLAY_WIDE.aim, wide);
-    this.far.lerpVectors(REST_TALL.aim, REST_WIDE.aim, wide);
+    this.stand(PLAY_TALL.aim, PLAY_WIDE.aim, this.aim);
+    this.far.lerpVectors(REST_TALL.aim, lying.aim, wide);
     this.aim.lerp(this.far, rest).add(SEAT);
     this.hangSky();
     const phase = this.time * 62,

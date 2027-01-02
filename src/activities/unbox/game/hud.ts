@@ -155,13 +155,14 @@ export class Hud {
     this.wordMotion?.cancel();
   }
 
-  /** 눕힌 폰에서는 조작 안내가 상자를 가리므로 왼쪽 아래로 작게 비킨다. 위 판도 옆으로 비키고, 한마디도 작아진다 */
-  stepAside(isLow: boolean) {
+  /** 눕힌 폰에서는 조작 안내가 상자를 가리므로 왼쪽 아래로 작게 비킨다. 위 판도 옆으로 비키고, 한마디도 작아진다. PC 에서는 한마디가 크다 */
+  stepAside(isLow: boolean, isPc: boolean) {
     const { tip, pill } = this.frame;
     // 위 판(뜯은 수·시계)은 눕힌 폰에서 사람 머리를 가린다 — 나가기 단추 옆으로 비킨다
     pill.style.left = isLow ? "calc(68px + env(safe-area-inset-left))" : "50%";
     pill.style.transform = isLow ? "none" : "translateX(-50%)";
-    this.word.style.fontSize = isLow ? "15px" : "17px";
+    const usual = isPc ? "22px" : "17px";
+    this.word.style.fontSize = isLow ? "15px" : usual;
     this.word.style.borderRadius = isLow ? "18px" : "999px";
     tip.style.left = isLow ? "calc(16px + env(safe-area-inset-left))" : "50%";
     tip.style.transform = isLow ? "none" : "translateX(-50%)";

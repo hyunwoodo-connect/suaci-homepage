@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import { Bits } from "@/lib/game-kit/bits";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { Loop } from "@/lib/game-kit/loop";
 import { seeded } from "@/lib/game-kit/random";
@@ -194,6 +195,8 @@ export class Game {
 
   private resize() {
     this.stage.resize();
+    const isPc = isPcScreen(this.canvas);
+    this.room.widen(isPc);
     if (this.hero) this.stage.render();
   }
 

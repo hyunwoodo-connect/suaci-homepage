@@ -585,13 +585,13 @@ export class Stage {
       tall = this.stageHeight * this.pixelRatio,
       height = Math.round(tall);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    this.painter.draw(ctx, width, height, view, this.style, this.isBare, now);
-    if (this.isBare) return;
-    // 눕힌 폰에서는 얼굴 칸 오른쪽이 화장대다 — 별과 밑그림이 그 위로 넘어가지 않게 얼굴 칸으로 오린다
+    // 누운 화면에서는 얼굴 칸 오른쪽이 화장대다 — 얼굴·별·밑그림이 그 위로 넘어가지 않게 얼굴 칸으로 오린다
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, width, height);
     ctx.clip();
+    this.painter.draw(ctx, width, height, view, this.style, this.isBare, now);
+    if (this.isBare) return ctx.restore();
     this.drawStars(now, width);
     const guide = this.guide;
     if (!guide || this.makeup.tool === "smudge") return ctx.restore();

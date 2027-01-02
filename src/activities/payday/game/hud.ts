@@ -1,4 +1,4 @@
-import { add, style } from "@/lib/game-kit/dom";
+import { add, style, isPcScreen } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -219,6 +219,13 @@ export class Hud {
   /** 위 가운데 띠: seconds 동안 줄어드는 막대와 함께 뜬다 */
   showBanner(text: string, seconds: number) {
     this.bannerText.textContent = text;
+    // PC 화면에서는 위의 판이 커서, 그 아래로 내려 크게 띄운다
+    const isPc = isPcScreen(this.frame.root),
+      high = isPc ? "84px" : "66px";
+    style(this.banner, {
+      top: `calc(${high} + env(safe-area-inset-top))`,
+      fontSize: isPc ? "26px" : "17px",
+    });
     this.banner.style.display = "block";
     this.bannerRun?.cancel();
     this.bannerRun = this.bannerBar.animate(

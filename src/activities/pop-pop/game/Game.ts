@@ -107,6 +107,7 @@ export class Game {
     canvas.style.setProperty("-webkit-touch-callout", "none");
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
+      this.hud.fit();
       this.room.arrange(this.stage.plan);
       if (this.hero) this.draw(0);
     });

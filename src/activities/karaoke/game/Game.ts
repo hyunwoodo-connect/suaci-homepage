@@ -3,7 +3,7 @@ import { MathUtils } from "three";
 import type { GameHost } from "@/activities/game";
 import type { Actor } from "@/lib/game-kit/actor";
 import { FLOPPED } from "@/lib/game-kit/flop";
-import { isLyingPhone, style } from "@/lib/game-kit/dom";
+import { isLyingPhone, isPcScreen, style } from "@/lib/game-kit/dom";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Play } from "@/lib/game-kit/play";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -88,11 +88,16 @@ export class Game extends Play<SoundKey> {
     const far = 6.6,
       slope = 1.24 / far / aspect,
       wide = Math.atan(slope) * 2 * (180 / Math.PI);
-    this.camera.fov = MathUtils.clamp(wide, 31, 56);
+    // PC 화면에서는 위는 그대로 두고 무대 아래를 더 보인다 — 아래 가운데의 큰 안내가 발을 덮지 않고, 손 그림은 몸 옆에 선다
+    const isPc = isPcScreen(this.canvas),
+      least = isPc ? 33.7 : 31;
+    this.camera.fov = MathUtils.clamp(wide, least, 56);
     const isWide = aspect > 1,
-      eye = isWide ? 1.4 : 1.42,
+      wideEye = isPc ? 1.23 : 1.4,
+      eye = isWide ? wideEye : 1.42,
       isAside = isLyingPhone(this.canvas),
-      handAt = isAside ? "80%" : "50%";
+      besideBody = isPc ? "60%" : "50%",
+      handAt = isAside ? "80%" : besideBody;
     this.camera.position.set(0, 1.85, far);
     this.camera.lookAt(0, eye, 0);
     // 눕힌 폰에서는 안내를 옆으로 비킨다

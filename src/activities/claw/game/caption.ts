@@ -1,4 +1,4 @@
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isPcScreen, style } from "@/lib/game-kit/dom";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 // 게임 위에 뜨는 말은 늘 하나다: 판정·점수·단계 이름이 알약 하나를 나눠 쓴다.
@@ -83,12 +83,13 @@ export class Caption {
     const { text, x, y, rank, isLoud } = line,
       { pill } = this,
       isSame = this.live?.rank === rank,
-      duration = LINGER[rank];
+      duration = LINGER[rank],
+      size = rank === "stage" ? 28 : isLoud ? 22 : 18;
     this.now = line;
     this.until = performance.now() + duration;
     pill.textContent = text;
     style(pill, {
-      fontSize: rank === "stage" ? "28px" : isLoud ? "22px" : "18px",
+      fontSize: `${size * (isPcScreen(this.root) ? 1.35 : 1)}px`,
       background: isLoud ? LIME : INK,
       color: isLoud ? INK : LIME,
     });

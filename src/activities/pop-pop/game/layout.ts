@@ -34,8 +34,8 @@ const SHORT_SINK = 0.32;
 /** 골판지가 판보다 넓은 만큼(m) */
 const SLAB_MARGIN = 0.035;
 
-/** 화면 모양에 맞는 배치(isShort: 세로인데 키가 낮은 화면) */
-export function arrange(isWide: boolean, isShort: boolean): Plan {
+/** 화면 모양에 맞는 배치(isShort: 세로인데 키가 낮은 화면, isPc: 넓고 높은 화면) */
+export function arrange(isWide: boolean, isShort: boolean, isPc = false): Plan {
   const across = (isWide ? ROWS : COLS) * CELL,
     depth = (isWide ? COLS : ROWS) * CELL,
     half = depth / 2 + SLAB_MARGIN,
@@ -51,7 +51,10 @@ export function arrange(isWide: boolean, isShort: boolean): Plan {
       board,
       matTurn: Math.PI / 2,
       slab,
-      seat: { x: seatX, z: z + 0.42, turn: 0.7, spread: 0.16, chin: 0.42, sink: 0 },
+      // PC: 판의 왼쪽 뒤로 물러앉는다 — 카메라에서 멀어져 머리가 화면을 덮지 않고 판이 주인공이 된다
+      seat: isPc
+        ? { x: seatX + 0.02, z: z + 0.12, turn: 0.55, spread: 0.16, chin: 0.2, sink: 0 }
+        : { x: seatX, z: z + 0.42, turn: 0.7, spread: 0.16, chin: 0.42, sink: 0 },
       box: { x: x + 0.3, z: far - 0.3, turn: -0.25 },
       pile: { x: seatX + 0.05, z: far - 0.32 },
     };

@@ -5,6 +5,7 @@ import { Solid, drawTexture, toyMaterial } from "@/lib/game-kit/solid";
 import { ease } from "@/lib/avatar/motion";
 
 import {
+  CHEST,
   CUSHION,
   CUSHION_BUTTON,
   FLOOR,
@@ -12,6 +13,8 @@ import {
   LAMP,
   LAMP_POST,
   RUG,
+  PLANT,
+  PLANT_POT,
   RUG_EDGE,
   SKY_LOW,
   SKY_TOP,
@@ -51,6 +54,8 @@ export class Room {
   private readonly floor: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   private readonly sky: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly sofa: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+  /** PC 화면에서만 보이는 방의 양옆 */
+  private readonly sides: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   /** 빨래 바구니(양말을 쏟을 때 앞으로 기운다) */
   private readonly basket = new THREE.Group();
   /** 바구니가 기운 정도(0..1, 쏟으면 1 이 되었다가 잦아든다) */
@@ -62,9 +67,15 @@ export class Room {
     this.rug = buildRug();
     this.sky = buildSky();
     this.sofa = buildSofa();
+    this.sides = buildSides();
     this.sofa.position.copy(SOFA_AT);
     this.basket.position.copy(BASKET_AT);
-    this.root.add(this.floor, this.solid, this.rug, this.sky, this.sofa, this.basket);
+    this.root.add(this.floor, this.solid, this.rug, this.sky, this.sofa, this.sides, this.basket);
+  }
+
+  /** 넓은 화면에서는 러그 양옆의 빈 마루를 살림으로 채운다 */
+  widen(isPc: boolean) {
+    this.sides.visible = isPc;
   }
 
   /** 받은 바구니를 제자리에 놓는다 */
@@ -93,7 +104,7 @@ export class Room {
 
   dispose() {
     this.root.removeFromParent();
-    for (const mesh of [this.floor, this.solid, this.rug, this.sky, this.sofa]) {
+    for (const mesh of [this.floor, this.solid, this.rug, this.sky, this.sofa, this.sides]) {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
@@ -233,6 +244,56 @@ function buildSofa(): Built {
     solid.tube(0.05, 0.04, 0.08, TRIM, { at: [x, 0.04, 0.3] });
   const fuzzy = toyMaterial(0.9);
   return solid.mesh(fuzzy);
+}
+
+// 러그 양옆의 살림(PC): 왼쪽은 책장·화분·앉은뱅이 방석, 오른쪽은 화분·갠 빨래를 쌓은 상자·실내화. 러그와 떨어져 있어 양말로 보이지 않는다
+function buildSides(): Built {
+  const solid = new Solid();
+  addShelf(solid, -4);
+  addPlant(solid, -2.72, -2.15, 1);
+  addPlant(solid, 3.05, -2.05, 1.25);
+  solid.tube(0.55, 0.6, 0.3, SOFA, { at: [-3.2, 0.17, 0.5] });
+  solid.tube(0.46, 0.55, 0.08, SOFA_SEAT, { at: [-3.2, 0.35, 0.5] });
+  solid.box([0.5, 0.05, 0.36], CHEST, { at: [-3.15, 0.42, 0.5], turn: [0, 0.4, 0] }, 0.02);
+  // 갠 빨래 상자
+  solid.box([1, 0.42, 0.72], LAMP, { at: [3.3, 0.22, 0.35], turn: [0, -0.25, 0] }, 0.05);
+  const folded = [CUSHION, TRIM, CHEST, SOFA];
+  folded.forEach((color, i) => {
+    const y = 0.48 + i * 0.1;
+    solid.box([0.74, 0.1, 0.5], color, { at: [3.3, y, 0.35], turn: [0, -0.25, 0] }, 0.04);
+  });
+  const matte = toyMaterial(0.7);
+  return solid.mesh(matte);
+}
+
+function addShelf(solid: Solid, x: number) {
+  solid.box([1.5, 0.95, 0.42], SOFA_SEAT, { at: [x, 0.5, -2.3] }, 0.04);
+  for (const y of [0.3, 0.72])
+    solid.box([1.36, 0.34, 0.04], FLOOR_SEAM, { at: [x, y, -2.1] }, 0.01);
+  const books = [CUSHION, CHEST, LAMP, PLANT, SOFA, PLANT_POT];
+  books.forEach((color, i) => {
+    const low = x - 0.58 + i * 0.13,
+      high = x + 0.58 - i * 0.13;
+    solid.box([0.11, 0.28, 0.1], color, { at: [low, 0.28, -2.07] }, 0.01);
+    solid.box([0.11, 0.26, 0.1], color, { at: [high, 0.69, -2.07] }, 0.01);
+  });
+  const side = x + 0.4;
+  solid.ball(0.16, CUSHION, { at: [side, 1.12, -2.3] });
+}
+
+function addPlant(solid: Solid, x: number, z: number, scale: number) {
+  const pot = 0.34 * scale,
+    low = pot + 0.24 * scale,
+    high = pot + 0.56 * scale,
+    rim = 0.24 * scale,
+    foot = 0.17 * scale,
+    middle = pot / 2,
+    bush = 0.34 * scale,
+    tuft = 0.25 * scale,
+    leaning = x + 0.12 * scale;
+  solid.tube(rim, foot, pot, PLANT_POT, { at: [x, middle, z] });
+  solid.ball(bush, PLANT, { at: [x, low, z] });
+  solid.ball(tuft, PLANT, { at: [leaning, high, z] });
 }
 
 /** 창밖 그림에 곱하는 색: 노을 그대로 · 밤 */

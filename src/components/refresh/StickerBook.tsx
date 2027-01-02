@@ -27,8 +27,10 @@ export default function StickerBook({ games }: StickerBookProps) {
   const { done, total, takenToday } = useCleared(games);
   if (total === 0) return null;
   const left = total - done.length;
-  const blanks = Math.min(left, vacantIn(STICKERS_PER_ROW, done.length));
-  const wideBlanks = Math.min(left, vacantIn(STICKERS_PER_WIDE_ROW, done.length));
+  const vacant = vacantIn(STICKERS_PER_ROW, done.length);
+  const wideVacant = vacantIn(STICKERS_PER_WIDE_ROW, done.length);
+  const blanks = Math.min(left, vacant);
+  const wideBlanks = Math.min(left, wideVacant);
   return (
     <div className="play-panel flex flex-col gap-[16px] px-[16px] pt-[18px] pb-[20px] md:px-[28px] md:py-[26px]">
       <h2 className="play-title num m-0 flex items-center gap-[10px] text-[26px] leading-[1.1] tracking-[-0.03em] md:text-[34px]">

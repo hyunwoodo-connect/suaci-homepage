@@ -18,6 +18,10 @@ const WALL_HEIGHT = 2.5,
   WALL_THICK = 0.16;
 /** 층 앞뒤로 더 깔아 두는 길이(m) */
 const APRON = 9;
+/** 복도 옆 방(PC 에서만 보인다): 바깥 끝(m)·칸막이 사이(m)·소품이 서는 두 줄(m) */
+const ROOM_X = 17,
+  ROOM_LONG = 5.2,
+  ROOM_ROWS = [4.6, 8.4] as const;
 /** 엘리베이터: 문까지(층의 끝에서 m)·입구 너비·높이·깊이 */
 const LIFT_AHEAD = 1,
   LIFT_WIDTH = 1.7,
@@ -111,6 +115,8 @@ export interface Office {
   root: THREE.Group;
   /** 엘리베이터 문을 연다(0 닫힘..1 열림) */
   setDoors(open: number): void;
+  /** 넓은 화면인가: 벽 너머가 빈 바탕으로 남지 않게 옆 방들을 보인다 */
+  widen(isWide: boolean): void;
   /** 이 층에서만 쓴 것을 치운다 */
   dispose(): void;
 }
@@ -141,11 +147,18 @@ export function buildOffice(kit: OfficeKit, floor: Floor): Office {
   addWindows(kit, floor, root);
   addProps(kit, floor, root);
   const lift = addLift(kit, floor, root);
+  let rooms: Rooms | null = null;
   return {
     root,
     setDoors: lift.setDoors,
+    widen(isWide) {
+      // 폰에서는 짓지도 않는다
+      if (isWide && !rooms) rooms = addRooms(kit, floor, root);
+      if (rooms) rooms.root.visible = isWide;
+    },
     dispose() {
       root.removeFromParent();
+      rooms?.dispose();
       ground.geometry.dispose();
       lift.sign.geometry.dispose();
       lift.sign.material.map?.dispose();
@@ -196,6 +209,56 @@ function addProps(kit: OfficeKit, floor: Floor, root: THREE.Group) {
     if (w.kind === "camera" || w.kind === "patrol") put(after, across);
     if (w.kind === "camera") put(w.at, w.side);
   }
+}
+
+/** 복도 옆 방들 */
+interface Rooms {
+  root: THREE.Group;
+  dispose(): void;
+}
+
+// 복도 옆 방: 바닥과 칸막이, 빈 책상들. 사람은 두지 않는다 — 보는 눈으로 잘못 읽힌다
+function addRooms(kit: OfficeKit, floor: Floor, parent: THREE.Group): Rooms {
+  const root = new THREE.Group();
+  const total = floor.length + LIFT_AHEAD,
+    depth = total + APRON,
+    middle = -(total - APRON) / 2,
+    inner = WALL_X + WALL_THICK,
+    width = ROOM_X - inner,
+    center = inner + width / 2;
+  const plane = new THREE.PlaneGeometry(width, depth);
+  scaleTiles(plane, width, depth);
+  const kinds: readonly ModelKey[] = ["desk", "plant", "desk", "copier", "desk", "cooler"];
+  let turn = floor.label.charCodeAt(0);
+  for (const side of [-1, 1]) {
+    const x = side * center,
+      endZ = -total - 0.1;
+    const ground = new THREE.Mesh(plane, kit.ground);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(x, 0, middle);
+    ground.receiveShadow = true;
+    // 복도 벽의 두께까지 덮어 모서리에 틈이 없게
+    const endX = side * (center - WALL_THICK / 2),
+      endWidth = width + WALL_THICK;
+    const end = kit.slab(kit.wall, [endX, 1.5, endZ], [endWidth, 3, 0.2]);
+    root.add(ground, end);
+    for (let s = ROOM_LONG / 2 - APRON; s < total; s += ROOM_LONG) {
+      const divider = kit.slab(kit.wall, [x, 0.8, -s], [width, 1.6, WALL_THICK]);
+      root.add(divider);
+      for (const row of ROOM_ROWS) {
+        const kind = kinds[turn % kinds.length],
+          prop = kit.prop(kind);
+        turn += 1;
+        const at = side * row,
+          z = -s - ROOM_LONG / 2;
+        prop.position.set(at, 0, z);
+        prop.rotation.y = side * (Math.PI / 2);
+        root.add(prop);
+      }
+    }
+  }
+  parent.add(root);
+  return { root, dispose: () => plane.dispose() };
 }
 
 // 복도 끝의 엘리베이터: 가운데가 뚫린 벽, 라임으로 빛나는 안쪽, 양쪽으로 열리는 문, 위의 층 표지

@@ -54,6 +54,8 @@ export class Car {
   private readonly ground: THREE.MeshStandardMaterial;
   private readonly home: THREE.Mesh;
   private readonly lawn: THREE.Mesh;
+  /** PC 화면에서만 보이는 양옆: 이어지는 승강장과 선로 */
+  private readonly sides: THREE.Mesh;
   /** 열차에 딸린 것 모두 — 우리 동네에서는 감춘다 */
   private readonly train = new THREE.Group();
 
@@ -90,7 +92,9 @@ export class Car {
     for (const side of [-1, 1] as const) for (const at of SPOTS) this.gate(toy, side, at);
     this.ground = new THREE.MeshStandardMaterial({ color: STATIONS[0], roughness: 0.9 });
     const platform = this.platform(toy);
-    this.train.add(platform);
+    this.sides = this.beyond(toy);
+    this.sides.visible = false;
+    this.train.add(platform, this.sides);
     // 승강장은 화면 끝까지 이어진다
     const ground = new THREE.BoxGeometry(60, 0.1, 60),
       floor = new THREE.Mesh(ground, this.ground);
@@ -156,6 +160,11 @@ export class Car {
     this.lawn.position.set(0, -0.02, HOME_Z);
     this.lawn.receiveShadow = true;
     this.root.add(this.home, this.lawn, this.cat);
+  }
+
+  /** 옆이 넓은 PC 화면이면 승강장과 선로를 화면 끝까지 잇는다 */
+  widen(isWide: boolean) {
+    this.sides.visible = isWide;
   }
 
   /** 새 칸: 승강장의 빛이 바뀐다 */
@@ -263,6 +272,40 @@ export class Car {
         .box([1.5, 0.34, 0.08], "#ffb08f", { at: [0, 0.56, restZ] }, 0.03)
         .box([0.09, 0.3, 0.34], "#8a93b8", { at: [-0.55, 0.14, seatZ] }, 0.02)
         .box([0.09, 0.3, 0.34], "#8a93b8", { at: [0.55, 0.14, seatZ] }, 0.02);
+    }
+    return set.mesh(toy);
+  }
+
+  // 넓은 화면의 양옆: 점자 줄과 타일 금과 기둥이 이어지고, 열차 아래로 선로가 지나간다
+  private beyond(toy: THREE.Material): THREE.Mesh {
+    const set = new Solid();
+    for (const dir of [-1, 1]) {
+      for (const side of [-1, 1]) {
+        const at = (far: number) => side * (ROOM.z + far),
+          dots = at(0.52),
+          colZ = at(2.2),
+          dotsX = dir * 9.5;
+        set.box([10, 0.03, 0.22], "#ffd23f", { at: [dotsX, -0.01, dots] }, 0.01);
+        for (let i = 0; i < 9; i += 1) {
+          const colX = dir * (5.5 + i * 1.1);
+          set.box([0.035, 0.012, 3], "#ffffff", { at: [colX, -0.015, colZ] }, 0.004);
+        }
+      }
+      const poleZ = -(ROOM.z + 1.9);
+      for (const far of [6.3, 10.5]) {
+        const x = dir * far;
+        set
+          .tube(0.11, 0.13, 1.5, "#ffffff", { at: [x, 0.73, poleZ] })
+          .tube(0.14, 0.14, 0.14, "#6fb7e8", { at: [x, 0.6, poleZ] });
+      }
+      const from = ROOM.x + 0.9;
+      for (let i = 0; i < 16; i += 1) {
+        const x = dir * (from + i * 0.72);
+        set.box([0.26, 0.05, 4.4], "#b98d6e", { at: [x, -0.3, 0] }, 0.02);
+      }
+      const railX = dir * (from + 5.5);
+      for (const z of [-1.5, 1.5])
+        set.box([12, 0.08, 0.12], "#8a93b8", { at: [railX, -0.24, z] }, 0.02);
     }
     return set.mesh(toy);
   }

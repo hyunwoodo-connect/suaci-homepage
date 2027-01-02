@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Loop } from "@/lib/game-kit/loop";
@@ -142,7 +143,8 @@ export class Game {
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
       this.shop.showShelves(this.stage.isWide);
-      this.hud.stepAside(this.stage.isLow);
+      const isPc = isPcScreen(canvas);
+      this.hud.stepAside(this.stage.isLow, isPc);
       if (this.hero) this.stage.render();
     });
     this.sizer.observe(canvas);

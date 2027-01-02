@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { buzz } from "@/lib/game-kit/haptic";
 import { isOnTop } from "@/lib/game-kit/input";
@@ -85,7 +86,9 @@ const CHEER_SECONDS = 0.6,
 const MOON_TALL = { x: 0.88, y: 0.105, size: 0.13 },
   MOON_WIDE = { x: 0.3, y: 0.3, size: 0.17 },
   MOON_REST = { x: 0.8, y: 0.1, size: 0.14 },
-  MOON_REST_WIDE = { x: 0.08, y: 0.3, size: 0.17 };
+  MOON_REST_WIDE = { x: 0.08, y: 0.3, size: 0.17 },
+  // PC: 다 그린 별자리의 줄을 가리지 않게 그 위로
+  MOON_REST_PC = { x: 0.14, y: 0.13, size: 0.17 };
 /** 먼 별로 치는 거리(짧은 변의 비율) — 여기까지 뻗으면 엉덩이를 다 든다 */
 const FAR_REACH = 0.95;
 /** 손 모양이 긋는 법을 보여 주는 한 바퀴(초)와 그 안의 때(0..1): 끌기 시작한다 · 다 그었다 · 거둔다 — 첫 별에 눌린 채 나타나 다음 별까지 선을 끌고, 닿으면 사라졌다가 첫 별에서 다시 한다(돌아가는 길은 안 보인다) */
@@ -155,8 +158,9 @@ export class Game {
     this.stage.sky.add(this.heavens.root);
     const width = canvas.clientWidth || innerWidth,
       height = canvas.clientHeight || innerHeight;
-    const rail = this.stage.railY();
-    this.fit = fitSky(width, height, rail);
+    const rail = this.stage.railY(),
+      isPc = isPcScreen(canvas);
+    this.fit = fitSky(width, height, rail, isPc);
     const seed = newSeed();
     this.round = startRound(GOAL, seed, this.fit.arena);
     const parent = canvas.parentElement ?? document.body;
@@ -283,10 +287,11 @@ export class Game {
       width = canvas.clientWidth || innerWidth,
       height = canvas.clientHeight || innerHeight;
     this.stage.resize();
-    const rail = this.stage.railY();
-    this.fit = fitSky(width, height, rail);
-    this.heavens.resize(width, height);
-    this.hud.layout(width, height);
+    const rail = this.stage.railY(),
+      isPc = isPcScreen(canvas);
+    this.fit = fitSky(width, height, rail, isPc);
+    this.heavens.resize(width, height, isPc);
+    this.hud.layout(width, height, isPc);
     this.hangMoon();
     this.hero?.face(width > height);
     this.cat.face(width > height);
@@ -301,7 +306,8 @@ export class Game {
       height = canvas.clientHeight || innerHeight,
       isWide = width > height,
       isResting = (this.wonFor ?? 0) > LIE_AFTER,
-      resting = isWide ? MOON_REST_WIDE : MOON_REST,
+      lying = isPcScreen(canvas) ? MOON_REST_PC : MOON_REST_WIDE,
+      resting = isWide ? lying : MOON_REST,
       playing = isWide ? MOON_WIDE : MOON_TALL,
       moon = isResting ? resting : playing,
       size = Math.min(width, height) * moon.size;

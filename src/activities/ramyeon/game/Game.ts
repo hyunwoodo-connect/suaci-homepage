@@ -153,7 +153,10 @@ export class Game implements RunningGame {
     window.addEventListener("keydown", this.onKey);
     window.addEventListener("keyup", this.onKey);
     window.addEventListener("blur", this.onBlur);
-    this.sizer = new ResizeObserver(() => this.stage.resize());
+    this.sizer = new ResizeObserver(() => {
+      this.stage.resize();
+      this.hud.fit();
+    });
     this.sizer.observe(canvas);
     // 개발 빌드에서만: 자동으로 해 보는 도구가 판과 지금의 띠를 읽는다(상태를 억지로 만들 때는 판을 직접 고친다)
     if (process.env.NODE_ENV !== "production")

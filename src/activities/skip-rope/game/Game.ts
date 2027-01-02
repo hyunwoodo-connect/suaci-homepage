@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import type { Actor } from "@/lib/game-kit/actor";
-import { add, isLyingPhone, style } from "@/lib/game-kit/dom";
+import { add, isLyingPhone, isPcScreen, style } from "@/lib/game-kit/dom";
 import { FLOPPED } from "@/lib/game-kit/flop";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Play } from "@/lib/game-kit/play";
@@ -37,7 +37,8 @@ const SKIP_AT = 1.5,
 /** 판정 글이 뜨는 높이(m) — 뛰어오른 머리와 말풍선보다 위다 */
 const OVERHEAD = 2.4,
   /** 가장 긴 판정 글의 반 너비(px) */
-  VERDICT_HALF = 84;
+  VERDICT_HALF = 84,
+  PC_VERDICT_HALF = 118;
 const BITS = ["#caf15e", "#ffd23f", "#ff8fb0", "#7fd6ff"],
   DUST = ["#ffffff", "#ffe9cf"];
 /** 이어 넘을 때마다 오르는 가락(반음) */
@@ -74,7 +75,8 @@ const COUNTS = [
 const HELLO_AFTER = 0.5,
   HELLO_BY = 0.7;
 /** 말풍선은 이보다(px) 위로 가지 않는다 — 위 표시줄의 자리 */
-const BUBBLE_TOP = 62;
+const BUBBLE_TOP = 62,
+  PC_BUBBLE_TOP = 84;
 const HELLO = {
   cat: { ko: "나도 할래!", en: "Me too!", ja: "わたしも！" },
   boss: { ko: "나도 좀 껴 줘!", en: "Room for one more?", ja: "私も入れて！" },
@@ -304,13 +306,15 @@ export class Game extends Play<SoundKey> {
       words = say(word);
     this.sounds.play("tick", pitch);
     buzz(8);
-    this.counting.say(words, this.aspect > 1, 0.5);
+    this.counting.say(words, 0.5);
   }
 
-  // 빠르기가 바뀐다고 알린다. 눕힌 폰에서는 머리 위가 좁다: 판정과 겹치지 않게 옆에 띄운다
+  // 빠르기가 바뀐다고 알린다. 가로 화면에서는 머리 위가 좁다: 판정과 겹치지 않게 옆에 띄운다
+  // (눕힌 폰은 오른쪽, PC 는 오른쪽 끝에 토끼가 있어 왼쪽)
   private announce(call: Call) {
-    const isWide = this.aspect > 1,
-      at = isWide ? { x: 2, y: 2.2 } : { x: 0, y: 3.6 },
+    const aside = isPcScreen(this.canvas) ? -1.6 : 2,
+      isWide = this.aspect > 1,
+      at = isWide ? { x: aside, y: 2.2 } : { x: 0, y: 3.6 },
       pitch = call === "slow" ? 0.6 : 0.8;
     this.sounds.play("whoosh", pitch);
     this.call(CALLS[call], at.x, at.y, 0, true);
@@ -367,7 +371,8 @@ export class Game extends Play<SoundKey> {
     const at = onScreen(this.above, this.camera, this.canvas);
     if (!isOpen) return { ...at, floor: Infinity };
     if (isTall) return { ...at, floor: this.bubble.top - 8 };
-    const x = this.bubble.besides(at.x, VERDICT_HALF);
+    const half = isPcScreen(this.canvas) ? PC_VERDICT_HALF : VERDICT_HALF,
+      x = this.bubble.besides(at.x, half);
     return { x, y: at.y, floor: Infinity };
   }
 
@@ -441,11 +446,12 @@ export class Game extends Play<SoundKey> {
 
   // 말풍선 둘: 곰이 세는 말, 그리고 새 동료의 인사(기다리는 자리에 서서, 곰이 다 세고 판정이 걷힌 다음에)
   private speak(dt: number) {
-    const { yard, hello, bubble, counting, round } = this;
+    const { yard, hello, bubble, counting, round } = this,
+      top = isPcScreen(this.canvas) ? PC_BUBBLE_TOP : BUBBLE_TOP;
     if (counting.isOpen) {
       const crown = bearCrown(yard),
         { at, keep } = this.facesFrom(crown);
-      counting.update(dt, at, keep, BUBBLE_TOP);
+      counting.update(dt, at, keep, top);
     }
     const { friend } = yard;
     if (!friend) return;
@@ -454,8 +460,7 @@ export class Game extends Play<SoundKey> {
       const isQuiet = !this.verdict.isShowing || hello.wait < -HELLO_BY,
         isFree = !round.isHolding && !counting.isOpen;
       if (hello.wait < 0 && isQuiet && isFree && yard.canGreet) {
-        const isWide = this.aspect > 1;
-        bubble.say(hello.words, isWide);
+        bubble.say(hello.words);
         this.hello = null;
       }
     }
@@ -467,7 +472,7 @@ export class Game extends Play<SoundKey> {
     }
     const crown = crownOf(friend),
       { at, keep } = this.facesFrom(crown);
-    bubble.update(dt, at, keep, BUBBLE_TOP);
+    bubble.update(dt, at, keep, top);
   }
 
   // 말하는 이의 머리 꼭대기와, 말풍선이 덮으면 안 되는 얼굴·손의 화면 자리

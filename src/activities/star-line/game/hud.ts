@@ -26,6 +26,8 @@ const HAND_ICON = `<svg viewBox="0 0 48 60" width="${HAND.w}" height="${HAND.h}"
 const WORD_UP = 0.352,
   WORD_WIDE_TOP = 64,
   WORD_EDGE = 12;
+/** PC 에서 한마디의 자리: 왼쪽에 앉은 사람의 머리 위(화면의 비율) */
+const WORD_PC = { left: "5%", right: "auto", top: "auto", bottom: "53%" };
 
 /** 누운 장면의 한 줄: 화면 아래에서 띄우는 높이(세로 화면 · 눕힌 화면, 화면 높이의 비율) — 돗자리 아래 빈 하늘에 앉힌다 */
 const VERDICT_UP = 0.07,
@@ -44,6 +46,7 @@ export class Hud {
   private hush: ReturnType<typeof setTimeout> | null = null;
   private isTipOn = true;
   private isWide = false;
+  private isPc = false;
   private done = "";
   private fade: ReturnType<typeof setTimeout> | null = null;
 
@@ -140,7 +143,7 @@ export class Hud {
   showVerdict(line: string, record: string) {
     this.verdict.replaceChildren();
     const big = add(this.verdict, "div", {
-      fontSize: this.isWide ? "22px" : "clamp(22px, 6.6vw, 30px)",
+      fontSize: this.isPc ? "34px" : this.isWide ? "22px" : "clamp(22px, 6.6vw, 30px)",
       fontWeight: "800",
       letterSpacing: "-0.03em",
       lineHeight: "1.25",
@@ -150,7 +153,7 @@ export class Hud {
     big.textContent = line;
     const small = add(this.verdict, "div", {
       marginTop: this.isWide ? "2px" : "8px",
-      fontSize: "17px",
+      fontSize: this.isPc ? "22px" : "17px",
       fontWeight: "700",
       opacity: "0.86",
       fontVariantNumeric: "tabular-nums",
@@ -207,16 +210,19 @@ export class Hud {
   }
 
   /** 화면 크기에 맞춰 한마디와 시작 안내의 자리를 잡는다 — 사람을 덮지 않는 한 자리를 같이 쓴다 */
-  layout(width: number, height: number) {
+  layout(width: number, height: number, isPc: boolean) {
     const isWide = width > height,
       lifted = height * WORD_UP,
       up = Math.round(lifted),
       spot = isWide
         ? { left: `${WORD_EDGE}px`, right: "auto", top: `${WORD_WIDE_TOP}px`, bottom: "auto" }
         : { left: `${WORD_EDGE}px`, right: "auto", top: "auto", bottom: `${up}px` };
-    style(this.word, spot);
+    const wordSpot = isPc && isWide ? WORD_PC : spot;
+    style(this.word, wordSpot);
+    this.word.style.fontSize = isPc ? "22px" : "16px";
     style(this.frame.tip, { ...spot, transform: "none" });
     this.isWide = isWide;
+    this.isPc = isPc;
     const rise = isWide ? VERDICT_UP_WIDE : VERDICT_UP,
       raised = height * rise,
       lift = Math.round(raised);

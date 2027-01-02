@@ -1,4 +1,4 @@
-import { add } from "@/lib/game-kit/dom";
+import { add, isPcScreen } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { Pops } from "@/lib/game-kit/pops";
@@ -26,6 +26,9 @@ const SOCK =
     "INK",
     INK,
   );
+
+/** PC 에서 한마디가 정수리에서 왼쪽으로 떨어지는 만큼(px) */
+const PC_BESIDE = 76;
 
 /** 게임 위에 얹는 것 */
 export class Hud {
@@ -112,12 +115,15 @@ export class Hud {
     if (this.wordLeft <= 0) return;
     this.wordLeft -= dt;
     if (this.wordLeft <= 0) this.word.style.opacity = "0";
+    const isPc = isPcScreen(this.frame.root);
+    this.word.style.fontSize = isPc ? "24px" : "16px";
     const width = this.word.offsetWidth,
       room = this.frame.root.clientWidth - width - 8,
-      wanted = at.x - width / 2,
+      // PC 에서는 커진 위의 판이 머리 바로 위까지 온다 — 말은 머리의 왼쪽에 붙인다
+      wanted = isPc ? at.x - width - PC_BESIDE : at.x - width / 2,
       fitted = Math.min(room, wanted),
       x = Math.max(8, fitted),
-      above = at.y - 54,
+      above = isPc ? at.y + 10 : at.y - 54,
       y = Math.max(64, above);
     this.word.style.transform = `translate(${x}px, ${y}px)`;
   }

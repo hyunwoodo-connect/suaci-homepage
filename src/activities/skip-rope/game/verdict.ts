@@ -1,4 +1,4 @@
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isPcScreen, style } from "@/lib/game-kit/dom";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 // 판정 글자. 한 자리에 하나만 뜬다 — 새것이 뜨면 앞의 것은 바로 사라진다
@@ -29,10 +29,13 @@ export class Verdict {
   /** 자리를 가운데로 판정을 띄운다. isLoud: 크게 */
   say(text: string, at: Place, isLoud = false) {
     this.box.textContent = text;
+    const isPc = isPcScreen(this.root),
+      quiet = isPc ? "25px" : "18px",
+      loud = isPc ? "36px" : "26px";
     style(this.box, {
       padding: "4px 12px",
       borderRadius: "999px",
-      fontSize: isLoud ? "26px" : "18px",
+      fontSize: isLoud ? loud : quiet,
       background: isLoud ? LIME : INK,
       color: isLoud ? INK : LIME,
     });
@@ -62,7 +65,8 @@ export class Verdict {
       centered = y - box.offsetHeight / 2,
       middle = Math.min(centered, lowest),
       // 위 표시줄을 덮지 않는다
-      top = Math.max(68, middle),
+      highest = isPcScreen(root) ? 84 : 68,
+      top = Math.max(highest, middle),
       place = `translate(${left}px, ${top}px)`;
     this.motion?.cancel();
     const lively = [

@@ -1,4 +1,4 @@
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isPcScreen, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -39,6 +39,8 @@ export class Hud {
   private readonly tip: HTMLElement | null;
   /** 눕힌 폰인가 */
   isShort = false;
+  /** 글의 배수 — PC 는 멀리서 보므로 키운다 */
+  private textSize = 1;
   private meterSize = 1;
   private popAt = 0;
   private shown = "";
@@ -140,7 +142,14 @@ export class Hud {
   fit() {
     const isShort = this.root.clientHeight < SHORT;
     this.isShort = isShort;
-    this.meterSize = isShort ? 0.72 : 1;
+    const isPc = isPcScreen(this.root),
+      // 눈금은 침대와 같이 큰다 — 바로 위 시계의 숫자를 덮지 않게
+      grown = this.root.clientHeight / 900,
+      capped = Math.min(1.25, grown),
+      usual = isPc ? Math.max(1, capped) : 1;
+    this.meterSize = isShort ? 0.72 : usual;
+    this.textSize = isPc ? 1.35 : 1;
+    this.bubble.style.fontSize = `${20 * this.textSize}px`;
     if (this.tip) this.tip.style.left = isShort ? "18%" : "50%";
   }
 
@@ -183,7 +192,8 @@ export class Hud {
     const pop = this.pops[this.popAt];
     this.popAt = (this.popAt + 1) % POPS;
     pop.textContent = text;
-    pop.style.fontSize = isBig ? "30px" : "17px";
+    const size = isBig ? 30 : 17;
+    pop.style.fontSize = `${size * this.textSize}px`;
     pop.style.padding = isBig ? "6px 16px" : "3px 9px";
     // 긴 글도 화면 밖으로 나가지 않게, 글의 반 너비만큼 가장자리에서 띄운다
     const half = pop.offsetWidth / 2,

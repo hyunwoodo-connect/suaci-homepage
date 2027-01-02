@@ -1,5 +1,5 @@
 import type { Px } from "@/lib/game-kit/stage";
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isPcScreen, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -11,6 +11,8 @@ import { say } from "@/lib/game-words";
 /** 한마디가 떠 있는 시간·짧은 글이 떠오르는 시간(ms) */
 const SHOUT_MS = 720,
   FLOAT_MS = 800;
+/** 판의 점 줄이 놓이는 자리: 위의 판 바로 아래 */
+const DOTS_TOP = "calc(61px + env(safe-area-inset-top))";
 /** 방울 그림 */
 const BUBBLE_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="currentColor"/><path d="M7.2 10.2a5.2 5.2 0 013.6-3.7" fill="none" stroke="#CAF15E" stroke-width="2.2" stroke-linecap="round"/></svg>';
@@ -64,7 +66,7 @@ export class Hud {
     this.frame.pill.prepend(row);
     this.dotRow = add(this.frame.root, "div", {
       position: "absolute",
-      top: "calc(61px + env(safe-area-inset-top))",
+      top: DOTS_TOP,
       left: "50%",
       transform: "translateX(-50%)",
       display: "flex",
@@ -136,6 +138,15 @@ export class Hud {
       });
       this.floats.push(float);
     }
+  }
+
+  /** 화면 크기에 맞춘다: PC 에서는 위의 판이 커지므로 점 줄을 그 아래로 내리고, 떠오르는 글을 키운다 */
+  fit() {
+    const isPc = isPcScreen(this.frame.root);
+    this.dotRow.style.top = isPc ? "76px" : DOTS_TOP;
+    this.shoutBox.style.fontSize = isPc ? "26px" : "19px";
+    this.snore.style.fontSize = isPc ? "20px" : "15px";
+    for (const float of this.floats) float.style.fontSize = isPc ? "24px" : "17px";
   }
 
   /** 터뜨린 수. isBump: 늘었다 — 톡 튄다. isLoss: 줄었다 — 덜컥 */

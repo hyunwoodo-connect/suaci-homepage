@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
@@ -47,6 +48,9 @@ const CUTS: Record<Cut, View> = {
 /** 이 가로세로비부터 눕힌 화면의 카메라로 바뀌기 시작해, 여기서 다 바뀐다 */
 const TALL_ASPECT = 0.7,
   WIDE_ASPECT = 1.5;
+/** 이보다 낮은 PC 화면(px)에서는 낮은 만큼 물러난다 — 커진 위의 판이 내 얼굴을 덮지 않게 */
+const PC_ROOMY = 860,
+  PC_BACK = 1 / 1800;
 /** 그림자가 드는 네모의 반 크기(m) */
 const SHADOW_REACH = 4.6;
 
@@ -111,7 +115,9 @@ export class Stage extends BaseStage {
     this.room.fov = TALL.fov + (WIDE.fov - TALL.fov) * wide;
     // 좁은 화면일수록 물러나야 러그의 양옆이 다 들어온다
     const slim = 0.46 / aspect,
-      narrow = Math.max(1, slim);
+      short = PC_ROOMY - height,
+      lacking = isPcScreen(this.canvas) ? Math.max(0, short) : 0,
+      narrow = Math.max(1, slim) + lacking * PC_BACK;
     const { eye, aim } = this.room;
     aim.lerpVectors(TALL.aim, WIDE.aim, wide);
     eye.lerpVectors(TALL.eye, WIDE.eye, wide).sub(aim);

@@ -1,4 +1,4 @@
-import { add } from "@/lib/game-kit/dom";
+import { add, isPcScreen } from "@/lib/game-kit/dom";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
 
 import { ART } from "./assets";
@@ -22,7 +22,7 @@ export interface CardSpec {
   line: string;
   /** 단추의 글자 */
   action: string;
-  /** 눕힌 폰인가(사진과 글을 옆으로 놓는다) */
+  /** 누운 화면인가(사진과 글을 옆으로 놓는다) */
   isWide: boolean;
   onAction(): void;
   /** 다시 화장하기 단추를 보일까 */
@@ -45,6 +45,11 @@ const STAMP_MS = 380;
 /** 민낯을 보여 주다 화장한 얼굴로 넘어가기까지, 그리고 넘어가는 데 드는 시간(ms) */
 const BARE_MS = 520,
   WIPE_MS = 900;
+
+/** PC 화면에서는 사진과 글을 크게 본다: 화면의 높이·너비가 이만큼(px)일 때를 1배로, 많아야 PC_MOST 배 */
+const PC_TALL = 560,
+  PC_WIDE = 900,
+  PC_MOST = 1.6;
 
 /** 완성 카드를 parent 에 올린다 */
 export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
@@ -148,6 +153,12 @@ export function openCard(parent: HTMLElement, spec: CardSpec): HTMLDivElement {
     background: "#fff",
     transform: "rotate(45deg)",
   });
+  if (isPcScreen(parent)) {
+    const byHeight = parent.clientHeight / PC_TALL,
+      byWidth = parent.clientWidth / PC_WIDE,
+      zoom = Math.min(PC_MOST, byHeight, byWidth);
+    for (const part of [print, side]) part.style.zoom = String(zoom);
+  }
   // 가지마다의 점수: 어디서 깎였는지 보인다. 가장 낮은 칸은 뒤집어 짚는다
   const lowest = Math.min(...spec.steps.map((step) => step.score));
   const marks = add(side, "div", {
