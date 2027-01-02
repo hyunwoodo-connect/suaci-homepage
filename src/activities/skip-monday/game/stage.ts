@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
@@ -16,6 +17,8 @@ const PITCH = 0.62,
 /** 화면이 적어도 담는 너비와 높이(m) — 평소와, 넓은 주말 섬에 있을 때 */
 const NEAR_VIEW = { width: 4.75, height: 6.2 },
   WIDE_VIEW = { width: 6.6, height: 7.6 };
+/** PC 에서 평소에 담는 높이보다 끝 장면에 더 담는 높이(m) — 파라솔 꼭대기가 위 표시에 가리지 않게 */
+const ENDING_MORE = 0.95;
 /** 보는 자리를 화면 한가운데보다 이만큼 아래에 둔다(화면 높이의 비율) — 앞길이 더 보이게 */
 const LOWER = 0.1;
 /** 그림자가 드는 네모의 반 크기(m) */
@@ -24,12 +27,21 @@ const SHADOW_REACH = 7.5;
 const GRID = 3.2,
   FLOOR_SIZE = 64;
 
+/** 카메라가 따라가는 법 */
+interface Gaze {
+  isWide: boolean;
+  isOver: boolean;
+  rate: number;
+}
+
 /** 그리는 틀 */
 export class Stage extends BaseStage<THREE.OrthographicCamera> {
   private readonly sun = new THREE.DirectionalLight("#fffdf6", 2.05);
   private readonly floor: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>;
   private readonly focus = new THREE.Vector3();
   private wide = 0;
+  /** 끝 장면으로 물러난 정도(0..1) */
+  private ending = 0;
   private punch = 0;
   private shake = 0;
   private time = 0;
@@ -61,6 +73,7 @@ export class Stage extends BaseStage<THREE.OrthographicCamera> {
   jumpTo(at: Spot) {
     this.focus.set(at.x, 0, at.z);
     this.wide = 0;
+    this.ending = 0;
     this.shake = 0;
   }
 
@@ -76,13 +89,14 @@ export class Stage extends BaseStage<THREE.OrthographicCamera> {
     this.punch = Math.max(this.punch, power);
   }
 
-  /** 보는 자리로 따라간다. isWide: 넓게 본다 · rate: 따라가는 빠르기(초당) */
-  follow(at: Spot, isWide: boolean, rate: number, dt: number) {
+  /** 보는 자리로 따라간다. isWide: 넓게 본다 · isOver: 다 깼다 · rate: 따라가는 빠르기(초당) */
+  follow(at: Spot, { isWide, isOver, rate }: Gaze, dt: number) {
     this.time += dt;
     const step = ease(rate, dt);
     this.focus.x += (at.x - this.focus.x) * step;
     this.focus.z += (at.z - this.focus.z) * step;
     this.wide += (Number(isWide) - this.wide) * ease(3.2, dt);
+    this.ending += (Number(isOver) - this.ending) * ease(3.2, dt);
     this.punch *= 1 - ease(6, dt);
     this.shake *= 1 - ease(8, dt);
     this.frame();
@@ -110,7 +124,8 @@ export class Stage extends BaseStage<THREE.OrthographicCamera> {
     }
     const aspect = width / height;
     const wantWidth = THREE.MathUtils.lerp(NEAR_VIEW.width, WIDE_VIEW.width, this.wide),
-      wantHeight = THREE.MathUtils.lerp(NEAR_VIEW.height, WIDE_VIEW.height, this.wide);
+      more = isPcScreen(this.canvas) ? ENDING_MORE * this.ending : 0,
+      wantHeight = THREE.MathUtils.lerp(NEAR_VIEW.height, WIDE_VIEW.height, this.wide) + more;
     const heightForWidth = wantWidth / aspect,
       fitted = Math.max(wantHeight, heightForWidth);
     const tall = fitted * (1 - this.punch * 0.07);

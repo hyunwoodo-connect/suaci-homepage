@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
@@ -29,9 +30,16 @@ const END_PITCH = 0.98,
   END_AIM = new THREE.Vector3(0, 0.1, -0.3),
   END_SPAN = 1.7,
   END_WIDE = 1.55;
+/** PC 의 끝 장면: 위 판이 가운데에 있어 누운 머리가 닿지 않게 더 물러난다(m) · 머리 장식이 나온 만큼의 몇 배를 더 담나 */
+const END_SPAN_PC = 1.85,
+  END_BULK = 1;
 /** 머리 장식이 큰 사람에게 물러날 때 한 번에 물러나는 비율 · 가장 멀리 */
 const BACK_OFF = 1.03,
   BACK_MOST = 1.5;
+/** PC 에서 머리 장식이 기본보다 1m 더 나왔을 때 더 물러날 수 있는 비율. 그만큼은 한 번에 LIFT(m)씩 위를 보며 물러난다 —
+ * 상자가 아래 안내 바로 위에 그대로 있어, 물러나기만 할 때보다 덜 작아진다 */
+const BACK_PER_BULK = 1.5,
+  LIFT = 0.024;
 /** 낮 → 노을 → 보랏빛 → 밤: 해 · 하늘빛 · 바닥에서 되비치는 빛 · 화면에 곱해 덮는 빛 */
 const SUN = [0xfff1dd, 0xff6a2e, 0xc07ae0, 0x8a94e0].map(toColor),
   AIR = [0xfff6ea, 0xff9a6c, 0xb090e6, 0x8088d8].map(toColor),
@@ -55,6 +63,8 @@ export class Stage extends BaseStage {
   /** 끝 장면에서 물러날 거리(m) · 머리 장식 때문에 더 물러난 비율 */
   private farDistance = 2;
   private extra = 1;
+  /** 머리 장식이 기본 머리보다 위로 더 나온 만큼(m) */
+  private bulk = 0;
   /** 화면에 곱해 덮는 저녁 빛 — 빛만으로는 방이 어두워지는 것이 잘 안 보인다 */
   private readonly veil = document.createElement("div");
   private readonly veilColor = new THREE.Color();
@@ -105,7 +115,9 @@ export class Stage extends BaseStage {
       forWidth = BOX_SIZE / (2 * slope * aspect * BOX_SHARE) + nearer,
       span = isWide ? WIDE_SPAN : TALL_SPAN,
       forHeight = span / (2 * slope),
-      forBody = END_SPAN / (2 * slope),
+      isPc = isPcScreen(this.canvas),
+      endSpan = isPc ? END_SPAN_PC + this.bulk * END_BULK : END_SPAN,
+      forBody = endSpan / (2 * slope),
       // 누운 사람 양옆의 물건까지 담기게
       forRing = END_WIDE / (2 * slope * aspect);
     this.renderer.setSize(width, height, false);
@@ -126,10 +138,18 @@ export class Stage extends BaseStage {
     if (!REDUCED_MOTION) this.shake = Math.max(this.shake, power);
   }
 
+  /** 머리에 쓴 것이 기본보다 위로 얼마나 더 나왔는지(m) 알려 준다 */
+  wear(above: number) {
+    this.bulk = above;
+  }
+
   /** 머리 꼭대기가 위 판에 가리면 부른다: 조금 물러난다(더 물러날 수 없으면 false) */
   backOff(): boolean {
-    if (this.extra >= BACK_MOST) return false;
+    const isUsual = this.extra < BACK_MOST,
+      most = isPcScreen(this.canvas) ? BACK_MOST + this.bulk * BACK_PER_BULK : BACK_MOST;
+    if (!isUsual && this.extra >= most) return false;
     this.extra *= BACK_OFF;
+    if (!isUsual) this.aim.y += LIFT;
     this.update(0, false);
     return true;
   }

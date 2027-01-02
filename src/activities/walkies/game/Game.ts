@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Loop } from "@/lib/game-kit/loop";
@@ -54,6 +55,9 @@ const POSE_FACING = REDUCED_MOTION ? 0.42 : 2.15;
 /** 다 모으면 앞을 이만큼 비운다(m) — 카메라가 앞에 선다 */
 const FINALE_ROOM = 20,
   FINALE_NEAR = 11;
+/** PC 의 끝 장면에서 강아지와 사람이 길 가운데에서 서로 비켜서는 거리(m) — 넓은 화면에서 강아지가 사람을 가리지 않는다 */
+const PC_DOG_ASIDE = 1.5,
+  PC_HERO_ASIDE = -0.9;
 /** 줄을 바꿀 때 카메라가 따라가는 만큼(1 이면 사람이 늘 가운데) */
 const TRACK = 0.62;
 /** 넘어진 순간 화면이 멎는 시간(초), 다 모은 순간 잠깐 느려지는 시간(초)과 그 빠르기 */
@@ -93,7 +97,7 @@ export class Game {
   private heroSway = -0.35;
 
   constructor(
-    canvas: HTMLCanvasElement,
+    private readonly canvas: HTMLCanvasElement,
     private readonly host: GameHost,
   ) {
     this.stage = new Stage(canvas, this.world);
@@ -413,10 +417,13 @@ export class Game {
     const weave = phase === "play" && !isDown ? swing(time, 1.25) : 0;
     // 기다릴 때는 옆으로 비켜서서 사람 어깨 너머로 얼굴을 보인다
     const away = run.lane === 2 ? -1 : 1;
-    const step = isWaiting ? 0.8 * away : (isTurbo ? -0.45 : -0.4) - weave * 0.14;
+    const isSideBySide = phase === "ending" && isPcScreen(this.canvas),
+      dogAside = isSideBySide ? PC_DOG_ASIDE : 0.8 * away,
+      heroAside = isSideBySide ? PC_HERO_ASIDE : -0.35 * away;
+    const step = isWaiting ? dogAside : (isTurbo ? -0.45 : -0.4) - weave * 0.14;
     // 달릴 때 사람은 판정의 자리(run.x)에서 거의 벗어나지 않는다 — 보이는 대로 부딪힌다
     const dogWanted = laneX(run.lane) + step,
-      aside = isHeld ? 0 : -0.35 * away,
+      aside = isHeld ? 0 : heroAside,
       sway = isWaiting ? aside : (isTurbo ? 0.2 : 0.14) + weave * 0.06;
     this.heroSway += (sway - this.heroSway) * ease(8, dt);
     const heroX = run.x + this.heroSway;

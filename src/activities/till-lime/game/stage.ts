@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { BaseStage } from "@/lib/game-kit/stage";
 
 import { DUSK_MIDDLE } from "./palette";
@@ -18,6 +19,11 @@ const LOW_TOP = 5.56,
   LOW_BOTTOM = -0.62;
 /** 이보다 낮으면(px) 낮은 화면이다 */
 const LOW_HEIGHT = 520;
+/** 라임으로 다가가는 정도(거리의 비율). PC 는 머리 위 과일의 높이(m)를 제자리에 두고 조금만 다가간다 —
+ *  그냥 다가가면 머리가 위 표시 뒤로 들어간다 */
+const CLOSER = 0.09,
+  PC_CLOSER = 0.055,
+  PC_HOLD_Y = 5.1;
 /** 카메라가 정면에서 조금 위에 있다(m) */
 const RAISE = 1.5;
 
@@ -29,6 +35,7 @@ export class Stage extends BaseStage {
   private middle = 2;
   /** 다가가는 정도(0..1)와 그 자리 */
   private zoom = 0;
+  private isPc = false;
   private readonly subject = new THREE.Vector3();
   private shake = 0;
   private time = 0;
@@ -68,6 +75,7 @@ export class Stage extends BaseStage {
     const { width, height } = this.fitCanvas();
     const { camera } = this;
     camera.aspect = width / height;
+    this.isPc = isPcScreen(this.canvas);
     const isLow = height < LOW_HEIGHT,
       top = isLow ? LOW_TOP : FRAME_TOP,
       bottom = isLow ? LOW_BOTTOM : FRAME_BOTTOM;
@@ -98,8 +106,11 @@ export class Stage extends BaseStage {
       jolt = Math.cos(joltPhase) * 0.07 * this.shake;
     const lean = this.zoom * 0.12;
     const x = this.subject.x * lean + jitter,
-      y = this.middle + (this.subject.y - this.middle) * lean + jolt;
-    const distance = this.distance * (1 - 0.09 * this.zoom);
+      closer = (this.isPc ? PC_CLOSER : CLOSER) * this.zoom,
+      toSubject = (this.subject.y - this.middle) * lean,
+      toHold = (PC_HOLD_Y - this.middle) * closer,
+      y = this.middle + (this.isPc ? toHold : toSubject) + jolt;
+    const distance = this.distance * (1 - closer);
     const eyeY = y + RAISE;
     this.camera.position.set(x, eyeY, distance);
     this.camera.lookAt(x, y, 0);

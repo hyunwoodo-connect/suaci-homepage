@@ -29,6 +29,8 @@ const INSET = { top: 80, side: 10, bottom: 72 },
 const SHEET_MARGIN = 0.35,
   HERO_TOP = 1.38,
   HERO_HALF = 0.34;
+/** PC 에서 깬 뒤 물러나는 몫 — 만세를 부르며 들썩이는 머리가 화면 위로 나가지 않게 */
+const CHEER_BACK = 0.22;
 /** 그림자가 드는 네모의 반 크기(m) */
 const SHADOW_REACH = 1.5;
 
@@ -59,6 +61,8 @@ export class Stage extends BaseStage {
   private distance = 4;
   private shake = 0;
   private punch = 0;
+  /** 깬 뒤 물러난 정도(0..1) */
+  private away = 0;
   private time = 0;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -135,9 +139,11 @@ export class Stage extends BaseStage {
     this.punch = Math.max(this.punch, power);
   }
 
-  /** 흔들림과 당김을 가라앉히고 카메라를 놓는다 */
-  update(dt: number) {
+  /** 흔들림과 당김을 가라앉히고 카메라를 놓는다. isWon: 깨서 만세를 부르는 중 */
+  update(dt: number, isWon: boolean) {
     this.time += dt;
+    const isAway = isWon && this.isPc;
+    this.away += (Number(isAway) - this.away) * ease(7, dt);
     this.shake *= 1 - ease(9, dt);
     this.punch *= 1 - ease(11, dt);
     this.placeCamera();
@@ -153,7 +159,7 @@ export class Stage extends BaseStage {
 
   private placeCamera() {
     const { camera, target, pitch } = this;
-    const distance = this.distance * (1 - this.punch * 0.035);
+    const distance = this.distance * (1 - this.punch * 0.035 + this.away * CHEER_BACK);
     const phase = this.time * 71,
       jitterX = Math.sin(phase) * 0.012 * this.shake,
       sway = phase * 1.3,
@@ -202,6 +208,7 @@ export class Stage extends BaseStage {
     for (let pass = 0; pass < 5; pass += 1) {
       this.shake = 0;
       this.punch = 0;
+      this.away = 0;
       this.placeCamera();
       camera.updateMatrixWorld(true);
       let left = Infinity,

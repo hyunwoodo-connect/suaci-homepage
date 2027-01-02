@@ -335,9 +335,10 @@ export class Show {
       this.look.z += (jump.to.z - this.look.z) * step;
     }
     const isWeekend = days[at].weekday === WEEKEND;
-    const isWide = isWeekend && mode !== "done";
+    const isOver = mode === "done",
+      isWide = isWeekend && !isOver;
     const rate = mode === "back" ? 6 : isWaiting ? 20 : 4.2;
-    this.stage.follow(this.look, isWide, rate, dt);
+    this.stage.follow(this.look, { isWide, isOver, rate }, dt);
   }
 }
 

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ease } from "@/lib/avatar/motion";
+import { isPcScreen } from "@/lib/game-kit/dom";
 import { BaseStage } from "@/lib/game-kit/stage";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
 
@@ -24,6 +25,11 @@ const SHADOW_REACH = 7;
 /** 카메라가 날아가는 종이를 따라 고개를 돌리는 정도 */
 const FOLLOW = 0.07;
 
+/** 마지막 골에 통 쪽으로 다가가는 정도(거리의 비율). PC 는 사람이 화면 아래에 걸리므로 덜 다가가고 이만큼(m) 아래를 본다 */
+const CLOSER = 0.16,
+  PC_CLOSER = 0.1,
+  PC_SINK = 0.45;
+
 /** 그리는 틀 */
 export class Stage extends BaseStage {
   private readonly sun = new THREE.DirectionalLight(0xfff1dd, 1.5);
@@ -33,6 +39,7 @@ export class Stage extends BaseStage {
   private shake = 0;
   /** 다가간 정도(0..1) — 마지막 골에 통 쪽으로 다가간다 */
   private closeUp = 0;
+  private isPc = false;
   private time = 0;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -54,6 +61,7 @@ export class Stage extends BaseStage {
   /** 캔버스 크기에 맞춘다 */
   resize() {
     const { width, height } = this.fitCanvas();
+    this.isPc = isPcScreen(this.canvas);
     const aspect = width / height;
     const along = (aspect - TALL_ASPECT) / (WIDE_ASPECT - TALL_ASPECT),
       wide = THREE.MathUtils.clamp(along, 0, 1);
@@ -81,9 +89,11 @@ export class Stage extends BaseStage {
     this.gaze.lerp(this.spot, pull);
     const phase = this.time * 62,
       jitter = Math.sin(phase) * 0.07 * this.shake,
-      near = 1 - 0.16 * this.closeUp;
+      near = 1 - (this.isPc ? PC_CLOSER : CLOSER) * this.closeUp,
+      sink = this.isPc ? PC_SINK * this.closeUp : 0,
+      lookY = this.gaze.y - sink;
     this.camera.position.copy(this.gaze).lerp(this.eye, near);
     this.camera.position.y += jitter;
-    this.camera.lookAt(this.gaze);
+    this.camera.lookAt(this.gaze.x, lookY, this.gaze.z);
   }
 }

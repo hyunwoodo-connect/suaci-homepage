@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
+import { headBulk } from "@/lib/game-kit/bulk";
 import { isLyingPhone, isPcScreen } from "@/lib/game-kit/dom";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { buzz } from "@/lib/game-kit/haptic";
@@ -72,6 +73,8 @@ const HEAD_ROOM = 118,
 /** 가로 화면에서 머리 위에 비워 두는 높이(px): 눕힌 폰은 위 판이 옆으로 비켜 있어 화면 위 끝까지 쓰고, PC 는 가운데에 있는 위 판 아래까지 */
 const HEAD_ROOM_LOW = 8,
   HEAD_ROOM_PC = 88;
+/** 카메라가 물러나는 걸음의 끝 */
+const BACK_STEPS = 40;
 /** 머리 위 한마디: 꼭대기에서 이만큼(px) 위에, 위 판 아래로는 이보다 올라가지 않는다 */
 const WORD_ABOVE = 26,
   WORD_TOP = 94;
@@ -191,6 +194,8 @@ export class Game {
         isStopped: () => this.loop.isStopped,
       });
       if (!actor) return;
+      const { above } = headBulk(actor);
+      this.stage.wear(above);
       this.hero = new Hero(actor);
       this.stage.scene.add(this.hero.root);
       this.fresh();
@@ -312,7 +317,7 @@ export class Game {
       room = clientWidth < NARROW ? HEAD_ROOM_NARROW : HEAD_ROOM,
       roomWide = isPcScreen(this.canvas) ? HEAD_ROOM_PC : HEAD_ROOM_LOW,
       ceiling = clientWidth > clientHeight ? roomWide : room;
-    for (let k = 0; k < 16 && stage.project(hero.tallest).y < ceiling; k += 1)
+    for (let k = 0; k < BACK_STEPS && stage.project(hero.tallest).y < ceiling; k += 1)
       if (!stage.backOff()) break;
   }
 

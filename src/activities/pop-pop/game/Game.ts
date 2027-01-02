@@ -273,7 +273,7 @@ export class Game {
     this.showGuide(dt);
     const cursor = this.isKeyboard ? this.cursor : null;
     this.sheet.setCursor(cursor, this.isKeyDown);
-    stage.update(dt);
+    stage.update(dt, round.mode === "done");
     stage.render();
   }
 
