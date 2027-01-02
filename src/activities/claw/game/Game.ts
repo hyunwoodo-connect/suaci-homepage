@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import type { Actor } from "@/lib/game-kit/actor";
-import { style } from "@/lib/game-kit/dom";
+import { isLyingPhone, style } from "@/lib/game-kit/dom";
 import { buzz } from "@/lib/game-kit/haptic";
 import { isOnTop } from "@/lib/game-kit/input";
 import { Play } from "@/lib/game-kit/play";
@@ -144,19 +144,20 @@ export class Game extends Play<SoundKey> {
     const height = Math.max(1, this.canvas.clientHeight);
     this.perPixel = (slope * far * 2) / height;
     // 눕힌 폰에서는 안내를 기계 옆으로 비킨다
+    const isAside = isLyingPhone(this.canvas);
     style(this.frame.tip, {
-      left: isWide ? "15%" : "50%",
-      bottom: isWide ? "40%" : "calc(min(14px, 2dvh) + env(safe-area-inset-bottom))",
-      whiteSpace: isWide ? "normal" : "nowrap",
-      width: isWide ? "20%" : "auto",
+      left: isAside ? "15%" : "50%",
+      bottom: isAside ? "40%" : "calc(min(14px, 2dvh) + env(safe-area-inset-bottom))",
+      whiteSpace: isAside ? "normal" : "nowrap",
+      width: isAside ? "20%" : "auto",
       textAlign: "center",
       wordBreak: "keep-all",
-      borderRadius: isWide ? "22px" : "999px",
+      borderRadius: isAside ? "22px" : "999px",
     });
     // 시연하는 손은 몸을 가리지 않게 눕힌 폰에서는 기계 옆에서 끈다
     style(this.guide, {
-      left: isWide ? "15%" : "50%",
-      bottom: isWide ? "14%" : "calc(min(110px, 15dvh) + env(safe-area-inset-bottom))",
+      left: isAside ? "15%" : "50%",
+      bottom: isAside ? "14%" : "calc(min(110px, 15dvh) + env(safe-area-inset-bottom))",
       transformOrigin: "50% 20%",
     });
   }

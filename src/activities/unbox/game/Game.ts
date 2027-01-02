@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
+import { isLyingPhone } from "@/lib/game-kit/dom";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Loop } from "@/lib/game-kit/loop";
@@ -290,7 +291,7 @@ export class Game {
     this.stage.resize();
     const { clientWidth, clientHeight } = this.canvas,
       isLow = clientWidth > clientHeight;
-    this.hud.stepAside(isLow);
+    this.hud.stepAside(isLyingPhone(this.canvas));
     this.nooks = isLow ? WIDE_NOOKS : NOOKS;
     this.goods.fit(isLow);
     this.step(0);

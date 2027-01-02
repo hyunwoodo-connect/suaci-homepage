@@ -60,7 +60,7 @@ export default function GameLobby({ games }: GameLobbyProps) {
           </p>
         ) : null}
       </div>
-      <ul className="m-0 grid list-none grid-cols-2 gap-x-[12px] gap-y-[18px] p-0 md:grid-cols-4 md:gap-x-[18px] md:gap-y-[26px]">
+      <ul className="m-0 grid list-none grid-cols-2 gap-x-[12px] gap-y-[18px] p-0 md:grid-cols-[repeat(auto-fill,minmax(176px,1fr))] md:gap-x-[18px] md:gap-y-[26px]">
         {fresh.map((game) => (
           <li key={game.event.eventId}>
             <GameTile game={game} />
@@ -102,7 +102,7 @@ function GameTile({ game, isDone = false }: GameTileProps) {
             src={thumbnail}
             alt=""
             fill
-            sizes="(min-width: 1024px) 17vw, (min-width: 768px) 25vw, 50vw"
+            sizes="(min-width: 768px) 260px, 50vw"
             className={`object-cover group-hover:scale-[1.04] group-active:scale-[0.95] ${PRESS} ${phase === "ended" ? "opacity-50" : ""}`}
           />
         ) : null}

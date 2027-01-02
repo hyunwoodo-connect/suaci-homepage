@@ -46,7 +46,7 @@ export default function DailyQuest({ board, lucky, games }: DailyQuestProps) {
   const next = board.quest.find((game) => !cleared.has(game.eventId));
   const hasQuest = board.quest.length > 0;
   return (
-    <section className="play-panel flex flex-col gap-[18px] px-[16px] pt-[18px] pb-[22px] md:px-[28px] md:py-[24px] lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-x-[28px]">
+    <section className="play-panel flex flex-col gap-[18px] px-[16px] pt-[18px] pb-[22px] md:px-[28px] md:py-[24px] roomy:grid roomy:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] roomy:items-start roomy:gap-x-[28px]">
       <div className="flex flex-col gap-[18px]">
         <h2 className="play-title num m-0 flex items-baseline justify-between text-[28px] leading-[1.1] tracking-[-0.03em] md:text-[40px]">
           {t("quest")}

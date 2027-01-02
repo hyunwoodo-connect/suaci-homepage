@@ -1,5 +1,5 @@
 import type { GameHost } from "@/activities/game";
-import { add } from "@/lib/game-kit/dom";
+import { add, isLyingPhone } from "@/lib/game-kit/dom";
 import { GameFrame, recordSeconds } from "@/lib/game-kit/frame";
 import { Sounds } from "@/lib/game-kit/sound";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -60,6 +60,11 @@ const WIDE_FROM = 0.9;
 /** 눕힌 폰에서 얼굴 칸의 너비: 높이의 이 배, 화면 너비의 이 몫을 넘지 않는다 */
 const WIDE_STAGE = 0.8,
   WIDE_SHARE = 0.5;
+/** PC 화면에서는 얼굴을 더 크게 본다: 화면 높이만큼, 오른쪽에는 화장대가 들어갈 폭만 남기고 그 칸은 크게 그린다(옆 단추 여덟 개가 겹치지 않는 폭이 PANEL px) */
+const PC_STAGE = 1,
+  PC_SHARE = 0.62,
+  PC_SCALE = 1.4,
+  PANEL = 450;
 
 /** 모양을 벗어난 넓이가 한 획에 이만큼(밑그림의 몫) 늘면 틀렸다고 알린다 — 곱게 그은 획에는 울리지 않을 만큼 */
 const SLIP = 0.08;
@@ -281,12 +286,15 @@ export class Game {
     const width = parent.clientWidth,
       height = Math.max(1, parent.clientHeight);
     this.isWide = width / height > WIDE_FROM;
-    const byHeight = height * WIDE_STAGE,
-      byWidth = width * WIDE_SHARE,
+    const isLying = isLyingPhone(parent),
+      byHeight = height * (isLying ? WIDE_STAGE : PC_STAGE),
+      byWidth = width * (isLying ? WIDE_SHARE : PC_SHARE),
       column = Math.min(byHeight, byWidth),
       left = this.isWide ? Math.round(column) : null;
-    vanity.setWide(left);
-    ticket.setWide(left);
+    const roomy = (width - column) / PANEL,
+      scale = isLying ? 1 : Math.max(1, Math.min(PC_SCALE, roomy));
+    vanity.setWide(left, scale);
+    ticket.setWide(left, scale);
     const trayHeight = left === null ? vanity.height : 0,
       trayWidth = left === null ? 0 : width - left;
     stage.setTray(trayHeight, trayWidth);

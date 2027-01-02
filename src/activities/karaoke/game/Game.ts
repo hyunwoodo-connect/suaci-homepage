@@ -3,7 +3,7 @@ import { MathUtils } from "three";
 import type { GameHost } from "@/activities/game";
 import type { Actor } from "@/lib/game-kit/actor";
 import { FLOPPED } from "@/lib/game-kit/flop";
-import { style } from "@/lib/game-kit/dom";
+import { isLyingPhone, style } from "@/lib/game-kit/dom";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Play } from "@/lib/game-kit/play";
 import { REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -91,13 +91,14 @@ export class Game extends Play<SoundKey> {
     this.camera.fov = MathUtils.clamp(wide, 31, 56);
     const isWide = aspect > 1,
       eye = isWide ? 1.4 : 1.42,
-      handAt = isWide ? "80%" : "50%";
+      isAside = isLyingPhone(this.canvas),
+      handAt = isAside ? "80%" : "50%";
     this.camera.position.set(0, 1.85, far);
     this.camera.lookAt(0, eye, 0);
     // 눕힌 폰에서는 안내를 옆으로 비킨다
     style(this.frame.tip, {
-      left: isWide ? "18%" : "50%",
-      bottom: isWide ? "34%" : "calc(min(44px, 5dvh) + env(safe-area-inset-bottom))",
+      left: isAside ? "18%" : "50%",
+      bottom: isAside ? "34%" : "calc(min(44px, 5dvh) + env(safe-area-inset-bottom))",
     });
     style(this.guide, { left: handAt });
   }

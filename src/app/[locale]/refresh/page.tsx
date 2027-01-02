@@ -73,8 +73,8 @@ function RefreshMid() {
   const t = useTranslations("store.refresh");
   return (
     <>
-      {/* 폰의 섬은 낮아서 제목이 설 자리가 없다 */}
-      <h1 className="store-title max-md:sr-only">{t("title")}</h1>
+      {/* 폰의 섬은 낮아서 제목이 설 자리가 없고, 넓은 화면에서는 바로 위 메뉴가 같은 말을 한다 */}
+      <h1 className="store-title max-md:sr-only split:sr-only">{t("title")}</h1>
       <p className="store-lead">{t("body")}</p>
     </>
   );

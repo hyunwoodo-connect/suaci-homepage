@@ -131,7 +131,7 @@ export default function AvatarStage({ gameNames = {}, corner }: AvatarStageProps
     <section aria-labelledby={headingId}>
       <figure className="m-0">
         {/* 오른쪽 칸의 끝에서 끝까지(홈의 사진 컷처럼). 이 칸은 꾸미는 동안에도 자리를 지킨다 — 틀이 화면을 덮으러 나가도 아래가 밀려 올라오지 않는다 */}
-        <div className="relative h-[max(270px,39svh)] md:h-[max(300px,42svh)] bg-[var(--sky-low)]">
+        <div className="relative h-[max(270px,39svh)] md:h-[max(300px,42svh)] split:h-[calc(100dvh-var(--store-bar))] bg-[var(--sky-low)]">
           <div ref={frameRef} tabIndex={-1} {...frameProps}>
             <canvas
               ref={canvasRef}
@@ -142,7 +142,7 @@ export default function AvatarStage({ gameNames = {}, corner }: AvatarStageProps
             />
           </div>
           {corner ? (
-            <div className="pointer-events-none absolute inset-x-[12px] top-[60px] z-[7] md:top-[112px] md:right-[28px] md:left-1/2">
+            <div className="pointer-events-none absolute inset-x-[12px] top-[60px] z-[7] md:top-[112px] md:right-[28px] md:left-1/2 split:top-[196px] split:left-[28px]">
               {corner}
             </div>
           ) : null}
@@ -150,7 +150,7 @@ export default function AvatarStage({ gameNames = {}, corner }: AvatarStageProps
           <p
             data-testid="swipe-tip"
             aria-hidden="true"
-            className={`play-hint pointer-events-none absolute top-[134px] left-[12px] m-0 text-ink md:top-[252px] md:left-[28px] transition-opacity duration-500 motion-reduce:transition-none ${isTipShown ? "opacity-100" : "opacity-0"}`}
+            className={`play-hint pointer-events-none absolute top-[134px] left-[12px] m-0 text-ink md:top-[252px] md:left-[28px] split:top-[196px] transition-opacity duration-500 motion-reduce:transition-none ${isTipShown ? "opacity-100" : "opacity-0"}`}
           >
             <span className="inline-flex rounded-full bg-white/85 px-2.5 py-0.5 text-ink">
               <PlayIcon name="swipe" size={32} />
@@ -181,10 +181,10 @@ export default function AvatarStage({ gameNames = {}, corner }: AvatarStageProps
             </div>
           ) : null}
           {/* 아바타를 미는 손을 막지 않게 단추만 누를 수 있다 */}
-          <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-[8px] px-[16px] pb-[10px] md:gap-[12px] md:pb-[20px]">
+          <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-[8px] px-[16px] pb-[10px] md:gap-[12px] md:pb-[20px] split:gap-[18px] split:pb-[36px]">
             <h2
               id={headingId}
-              className="play-title m-0 text-[20px] leading-none md:text-[32px] [@media(max-height:430px)]:sr-only"
+              className="play-title m-0 text-[20px] leading-none md:text-[32px] split:text-[40px] [@media(max-height:430px)]:sr-only"
             >
               {t("island")}
             </h2>

@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import type { Actor } from "@/lib/game-kit/actor";
-import { style } from "@/lib/game-kit/dom";
+import { isLyingPhone, style } from "@/lib/game-kit/dom";
 import { buzz } from "@/lib/game-kit/haptic";
 import { isOnTop } from "@/lib/game-kit/input";
 import { clamp, smooth, swing } from "@/lib/game-kit/maths";
@@ -115,22 +115,23 @@ export class Game extends Play<SoundKey> {
     const across = 1.45 / aspect;
     const least = aspect > 1 ? 2.75 : HALF;
     this.half = Math.max(least, across);
+    const isAside = isLyingPhone(this.canvas);
     style(this.frame.tip, {
-      left: aspect > 1 ? "17%" : "50%",
+      left: isAside ? "17%" : "50%",
       // 세운 폰에서는 위에 둔다: 아래에는 손 그림이 온다
-      top: aspect > 1 ? "auto" : "calc(64px + env(safe-area-inset-top))",
-      bottom: aspect > 1 ? "34%" : "auto",
-      width: aspect > 1 ? "22%" : "auto",
-      whiteSpace: aspect > 1 ? "normal" : "nowrap",
+      top: isAside ? "auto" : "calc(64px + env(safe-area-inset-top))",
+      bottom: isAside ? "34%" : "auto",
+      width: isAside ? "22%" : "auto",
+      whiteSpace: isAside ? "normal" : "nowrap",
       textAlign: "center",
       wordBreak: "keep-all",
-      borderRadius: aspect > 1 ? "22px" : "999px",
-      fontSize: aspect > 1 ? "15px" : "16px",
+      borderRadius: isAside ? "22px" : "999px",
+      fontSize: isAside ? "15px" : "16px",
     });
     style(this.guide, {
       // 오른쪽에 글이 붙는다: 둘을 합쳐 가운데에 온다
-      left: aspect > 1 ? "17%" : "calc(50% - 44px)",
-      bottom: aspect > 1 ? "10%" : "calc(min(92px, 11dvh) + env(safe-area-inset-bottom))",
+      left: isAside ? "17%" : "calc(50% - 44px)",
+      bottom: isAside ? "10%" : "calc(min(92px, 11dvh) + env(safe-area-inset-bottom))",
       transformOrigin: "50% 15%",
     });
   }

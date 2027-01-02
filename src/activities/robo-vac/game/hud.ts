@@ -1,4 +1,4 @@
-import { add } from "@/lib/game-kit/dom";
+import { add, isPcScreen } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -23,7 +23,8 @@ const SIDE_TOP = "calc(72px + env(safe-area-inset-top))";
 /** 세운 폰에서 조작 안내의 자리: 맨 아래 — 그 위는 시연하는 손가락의 자리다 */
 const TIP_FOOT = "calc(8px + env(safe-area-inset-bottom))";
 /** 세운 폰에서 시연하는 손가락의 자리: 조작 안내 위 — 아래로 밀어도 안내 한 줄에 닿지 않게 띄운다 */
-const FINGER_FOOT = "calc(64px + env(safe-area-inset-bottom))";
+const FINGER_FOOT = "calc(64px + env(safe-area-inset-bottom))",
+  PC_FINGER_FOOT = "104px";
 /** 시연하는 손 그림: 라임 동그라미의 지름과 손끝이 가는 반 길이(px) — walkies·toss-it 와 같은 그림이다 */
 const FINGER = 104,
   REACH = 26;
@@ -253,7 +254,8 @@ export class Hud {
     // 눕힌 폰은 방이 화면 가운데를 다 쓴다 — 손 그림과 안내는 오른쪽 아래 빈 바닥으로 간다
     const isLow = !isTurned && this.frame.root.clientHeight < LOW_SCREEN,
       isAside = isTurned || isLow,
-      fingerFoot = isLow ? "60px" : FINGER_FOOT;
+      upright = isPcScreen(this.frame.root) ? PC_FINGER_FOOT : FINGER_FOOT,
+      fingerFoot = isLow ? "60px" : upright;
     Object.assign(this.finger.style, {
       left: isAside ? "auto" : "50%",
       right: isAside ? "48px" : "auto",

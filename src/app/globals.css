@@ -6,6 +6,13 @@
    전부 소문자. 키컬러는 점·작은 디테일에만 (넓게 깔지 않는다).
    ══════════════════════════════════════════════════ */
 
+/* 넓은 화면의 이름들 — 눕힌 폰은 폭이 넓어도 낮아서 어디에도 들지 않는다.
+   pc: 게임 틀(시작·끝·게임 안의 표시)이 두 칸으로 벌어진다 / split: refresh 가 섬과 탭으로 나뉜다 / snug·roomy: 그때 탭 내용의 칸이 좁다·넉넉하다 */
+@custom-variant pc (@media (min-width: 1024px) and (min-height: 600px));
+@custom-variant split (@media (min-width: 1200px) and (min-height: 600px));
+@custom-variant snug (@media (min-width: 1200px) and (max-width: 1699.98px) and (min-height: 600px));
+@custom-variant roomy (@media ((min-width: 1024px) and (max-width: 1199.98px)) or (min-width: 1700px));
+
 @theme inline {
   /* ── 색 ── 사이트의 색은 둘뿐이다: 바탕(paper)과 글씨·아이콘·선(ink). 값은 아래 :root 한 곳(2026-12-09 오너).
      buy 버튼·흐르는 띠·현재 메뉴처럼 뒤집는 곳은 bg-ink + text-paper.
@@ -810,7 +817,8 @@ video {
   --sky-top: #6cc9f2;
   --sky-low: #dcf5ff;
   display: block;
-  background: linear-gradient(var(--sky-low), #f3fbe0 72%, var(--paper));
+  /* 섬 아래로 하늘이 끊겨 보이지 않게, 섬이 끝나는 곳까지는 섬의 아래 하늘빛 그대로다 */
+  background: linear-gradient(var(--sky-low) max(360px, 50svh), #f3fbe0 82%, var(--paper));
 }
 .store-shell[data-view="refresh"] .store-nav {
   position: absolute;
@@ -1146,6 +1154,76 @@ button.play-chip {
   /* 탭을 바꾸면 위에 붙은 띠와 탭 줄 바로 아래에서 시작한다 */
   .play-tabpanel {
     scroll-margin-top: calc(var(--store-bar) + 84px);
+  }
+}
+/* 넓은 화면의 refresh: 다른 화면처럼 반으로 나눈다 — 왼쪽은 화면 높이만큼 큰 내 섬이 붙어 있고, 오른쪽에서 탭과 내용이 스크롤된다.
+   섬이 맨 아래까지 붙어 있게 섬·탭·법적 표시가 한 격자에 놓인다 */
+@media (min-width: 1200px) and (min-height: 600px) {
+  .store-shell[data-view="refresh"]:has(.play-split) {
+    display: grid;
+    grid-template-columns: 42% 58%;
+    background: linear-gradient(var(--sky-low), #f3fbe0 72%, var(--paper));
+  }
+  .store-shell:has(.play-split) .store-nav {
+    position: sticky;
+    inset: var(--store-bar) auto auto;
+    grid-area: 1 / 1;
+  }
+  .store-shell:has(.play-split) .store-right {
+    display: grid;
+    grid-area: 1 / 1 / 2 / -1;
+    grid-template-columns: 42% 58%;
+    grid-template-rows: 1fr auto;
+  }
+  .store-pane:has(.play-split),
+  .play-split {
+    display: contents;
+  }
+  .play-home {
+    position: sticky;
+    top: var(--store-bar);
+    grid-area: 1 / 1 / 3 / 2;
+    align-self: start;
+    border-right: 3px solid var(--ink);
+  }
+  /* 붙어 있는 칸은 자기 층을 만든다 — 옷장이 화면을 덮을 때 메뉴와 띠보다 위로 올린다 */
+  .play-home:has([role="dialog"]) {
+    z-index: 60;
+  }
+  .play-side {
+    grid-area: 1 / 2;
+    min-width: 0;
+    transition: transform 0.42s var(--ease-swap);
+  }
+  .store[data-swap="true"] .play-side {
+    transform: translateY(100dvh);
+  }
+  .store-shell:has(.play-split) .store-legal {
+    grid-area: 2 / 2;
+    padding: 16px 28px calc(var(--store-foot-h, 40px) + 12px);
+  }
+  .store-shell[data-view="refresh"]:has(.play-split) .store-foot {
+    grid-area: 1 / 2;
+    align-self: end;
+  }
+}
+/* 게임 안의 표시(lib/game-kit/frame.ts). 넓은 화면에서는 멀리서 보므로 크게 그리고, 조작 안내는 어느 게임이든 아래 가운데다 —
+   게임이 정한 자리(눕힌 폰에서 놀이판을 비키는 자리)는 폰에서만 쓴다 */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .game-pill,
+  .game-corner {
+    zoom: 1.25;
+  }
+  .game-tip {
+    padding: 16px 28px !important;
+    border-radius: 999px !important;
+    font-size: 22px !important;
+    inset: auto auto 36px 50% !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    transform: translateX(-50%) !important;
+    white-space: nowrap !important;
   }
 }
 /* 시상대: 글자와 왕관의 크기가 시상대의 폭을 따른다(cqw) */

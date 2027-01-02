@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
+import { isLyingPhone } from "@/lib/game-kit/dom";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Loop } from "@/lib/game-kit/loop";
@@ -116,7 +117,7 @@ export class Game {
     });
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
-      this.hud.layout(canvas.clientWidth > canvas.clientHeight);
+      this.hud.layout(isLyingPhone(canvas));
       if (this.hero) this.draw(0);
     });
     this.sizer.observe(canvas);

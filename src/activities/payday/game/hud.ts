@@ -252,20 +252,20 @@ export class Hud {
     this.guide.style.display = isShown ? "grid" : "none";
   }
 
-  /** 화면 모양에 맞춘다: 누운 화면에서는 손 그림과 안내 알약이 가운데의 아바타를 덮으므로 왼쪽으로 비킨다 */
-  layout(isWide: boolean) {
+  /** 화면 모양에 맞춘다: 눕힌 폰에서는 손 그림과 안내 알약이 가운데의 아바타를 덮으므로 왼쪽으로 비킨다 */
+  layout(isAside: boolean) {
     const inset = "calc(18px + env(safe-area-inset-left))";
     style(this.guide, {
-      left: isWide ? inset : "50%",
-      top: isWide ? "calc(72px + env(safe-area-inset-top))" : "calc(17% + 40px)",
-      transform: isWide ? "none" : "translateX(-50%)",
+      left: isAside ? inset : "50%",
+      top: isAside ? "calc(72px + env(safe-area-inset-top))" : "calc(17% + 40px)",
+      transform: isAside ? "none" : "translateX(-50%)",
     });
     style(this.frame.tip, {
-      left: isWide ? inset : "50%",
-      bottom: isWide
+      left: isAside ? inset : "50%",
+      bottom: isAside
         ? "calc(18px + env(safe-area-inset-bottom))"
         : "calc(44px + env(safe-area-inset-bottom))",
-      transform: isWide ? "none" : "translateX(-50%)",
+      transform: isAside ? "none" : "translateX(-50%)",
     });
   }
 

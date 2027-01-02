@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { GameHost } from "@/activities/game";
 import { ease } from "@/lib/avatar/motion";
 import type { Actor } from "@/lib/game-kit/actor";
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isLyingPhone, style } from "@/lib/game-kit/dom";
 import { FLOPPED } from "@/lib/game-kit/flop";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Play } from "@/lib/game-kit/play";
@@ -151,15 +151,15 @@ export class Game extends Play<SoundKey> {
 
   protected fit(aspect: number) {
     this.aspect = aspect;
-    const isWide = aspect > 1;
+    const isAside = isLyingPhone(this.canvas);
     // 눕힌 폰에서는 안내를 옆으로 비킨다
     style(this.frame.tip, {
-      left: isWide ? "20%" : "50%",
-      bottom: isWide ? "8%" : "calc(min(44px, 5dvh) + env(safe-area-inset-bottom))",
+      left: isAside ? "20%" : "50%",
+      bottom: isAside ? "8%" : "calc(min(44px, 5dvh) + env(safe-area-inset-bottom))",
     });
     // 손 그림은 발밑을 가리지 않게 안내의 왼쪽 위에 둔다
-    const handAt = isWide ? "92%" : "24%",
-      above = isWide ? "8%" : "calc(min(112px, 14dvh) + env(safe-area-inset-bottom))";
+    const handAt = isAside ? "92%" : aspect > 1 ? "40%" : "24%",
+      above = isAside ? "8%" : "calc(min(112px, 14dvh) + env(safe-area-inset-bottom))";
     style(this.guide, { left: handAt, bottom: above });
   }
 

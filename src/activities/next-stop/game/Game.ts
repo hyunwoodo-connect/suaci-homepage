@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import type { Actor } from "@/lib/game-kit/actor";
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isLyingPhone, style } from "@/lib/game-kit/dom";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Play } from "@/lib/game-kit/play";
 import { drawTexture } from "@/lib/game-kit/solid";
@@ -117,11 +117,11 @@ export class Game extends Play<SoundKey> {
       slope = 2.25 / far / aspect,
       wide = Math.atan(slope) * 2 * THREE.MathUtils.RAD2DEG;
     this.camera.fov = THREE.MathUtils.clamp(wide, 33, 56);
-    const isWide = aspect > 1;
+    const isAside = isLyingPhone(this.canvas);
     // 눕힌 폰에서는 안내가 주인공을 덮지 않게 옆으로 비킨다
     style(this.frame.tip, {
-      left: isWide ? "20%" : "50%",
-      bottom: isWide ? "40%" : "calc(min(44px, 5dvh) + env(safe-area-inset-bottom))",
+      left: isAside ? "20%" : "50%",
+      bottom: isAside ? "40%" : "calc(min(44px, 5dvh) + env(safe-area-inset-bottom))",
     });
   }
 

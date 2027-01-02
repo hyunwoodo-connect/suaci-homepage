@@ -30,7 +30,7 @@ export class GameFrame {
   /** 위 가운데 라임 판 — 게임이 목표의 수를 여기 앞쪽에 넣는다(prepend) */
   readonly pill: HTMLElement;
   private readonly clock: HTMLElement;
-  /** 조작 안내 한 줄 — 아래에 단추를 둔 게임은 자리를 올린다 */
+  /** 조작 안내 한 줄 — 아래에 단추를 둔 게임은 자리를 올린다. 넓은 화면의 크기와 자리는 globals.css 의 .game-tip 이 정한다 */
   readonly tip: HTMLElement;
   /** 끝 화면(글 세 줄) — 그 위에 그림을 이어 얹는 게임은 글의 자리를 좁힌다 */
   readonly ending: HTMLElement;
@@ -60,6 +60,7 @@ export class GameFrame {
       background: LIME,
       whiteSpace: "nowrap",
     });
+    this.pill.className = "game-pill";
     this.clock = add(this.pill, "span", {
       minWidth: "34px",
       textAlign: "right",
@@ -86,6 +87,7 @@ export class GameFrame {
       transition: "opacity .25s",
     });
     this.tip.textContent = tip;
+    this.tip.className = "game-tip";
 
     this.ending = add(this.root, "div", {
       position: "absolute",
@@ -214,6 +216,7 @@ export class GameFrame {
       pointerEvents: "auto",
     });
     button.type = "button";
+    button.className = "game-corner";
     button.setAttribute("aria-label", label);
     return button;
   }

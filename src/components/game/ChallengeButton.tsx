@@ -67,7 +67,7 @@ export default function ChallengeButton({ slug, playId, isMember, text }: Challe
   }
 
   return (
-    <span className="relative mx-auto flex w-full max-w-[420px] [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1">
+    <span className="relative mx-auto flex w-full max-w-[420px] pc:min-w-0 pc:max-w-none pc:flex-1 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1">
       <button
         type="button"
         data-tone="sun"

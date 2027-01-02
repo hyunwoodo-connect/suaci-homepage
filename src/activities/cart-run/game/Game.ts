@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
 import type { Actor } from "@/lib/game-kit/actor";
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isLyingPhone, style } from "@/lib/game-kit/dom";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Play } from "@/lib/game-kit/play";
 import { onScreen } from "@/lib/game-kit/pops";
@@ -229,12 +229,12 @@ export class Game extends Play<SoundKey> {
     // 눕힌 폰에서는 카트를 화면 아래로 내려, 다음 모서리가 위 표시줄 밑에 보이게 한다
     this.lift = aspect > 1 ? 2.55 : tall * 0.2;
     // 눕힌 폰에서는 안내를 옆으로 비킨다
-    const isWide = aspect > 1;
+    const isAside = isLyingPhone(this.canvas);
     style(this.frame.tip, {
-      left: isWide ? "22%" : "50%",
-      bottom: isWide ? "10%" : "calc(min(44px, 5dvh) + env(safe-area-inset-bottom))",
+      left: isAside ? "22%" : "50%",
+      bottom: isAside ? "10%" : "calc(min(44px, 5dvh) + env(safe-area-inset-bottom))",
     });
-    this.lot?.frame(isWide);
+    this.lot?.frame(aspect > 1);
   }
 
   protected reset() {

@@ -1,4 +1,4 @@
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isPcScreen, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { TallyHud } from "@/lib/game-kit/tally-hud";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -92,12 +92,13 @@ export class Hud extends TallyHud {
     // 손 그림은 화면 아래 빈 곳 가운데(조작 안내 바로 위)에 둔다 — 진행 막대와 떨어져 있고 냄비·불·다이얼·아바타를 가리지 않는다.
     // 낮은 세운 화면에서는 조금 줄여 다이얼에 닿지 않게 한다
     const isShort = window.innerHeight < SHORT_SCREEN;
+    const guideFoot = isPcScreen(this.frame.root) ? 104 : 93;
     this.guide = add(this.frame.root, "div", {
       position: "absolute",
       left: isLow ? "auto" : "50%",
       marginLeft: isLow ? "0" : "-27px",
       right: isLow ? "calc(env(safe-area-inset-right) + 306px)" : "auto",
-      bottom: isLow ? "22px" : "calc(env(safe-area-inset-bottom) + 93px)",
+      bottom: isLow ? "22px" : `calc(env(safe-area-inset-bottom) + ${guideFoot}px)`,
       display: "none",
       pointerEvents: "none",
       transform: isShort && !isLow ? "scale(.8)" : "none",

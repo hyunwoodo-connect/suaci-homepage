@@ -198,6 +198,7 @@ export default function GameShell({
         <GameIntro
           locale={locale}
           title={title}
+          cover={game.thumbnail}
           goal={game.goal}
           boxes={boxes}
           points={points}

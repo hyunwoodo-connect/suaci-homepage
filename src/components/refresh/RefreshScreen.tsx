@@ -37,7 +37,7 @@ interface RefreshScreenProps {
 }
 
 /**
- * refresh 한 화면: 위에는 내 섬, 아래에는 탭 하나(PLAY · MATCH · QUEST · SHOP). 탭은 주소에 남는다(`?tab=`).
+ * refresh 한 화면: 위에는 내 섬, 아래에는 탭 하나(PLAY · MATCH · QUEST · SHOP). 넓은 화면에서는 섬이 왼쪽에 붙어 서고 탭은 오른쪽이다. 탭은 주소에 남는다(`?tab=`).
  * 탭을 바꿔도 섬(3D)은 그대로 서 있고, 여러 탭이 같이 보는 것(뽑기와 상자·오늘의 한 판)은 여기서 든다 — 탭이 사라져도 답을 기다리던 뽑기의 키를 잃지 않게
  */
 export default function RefreshScreen({ games, gameNames, board, today }: RefreshScreenProps) {
@@ -51,14 +51,18 @@ export default function RefreshScreen({ games, gameNames, board, today }: Refres
   };
   const mine = <RefreshMine tickets={lucky.mine?.tickets} />;
   return (
-    <>
+    <div className="play-split">
       {/* 아바타는 열린 게임이 없어도 늘 서 있다(오너 12/22) — refresh 는 내 아바타가 사는 곳이다 */}
-      <AvatarStage gameNames={gameNames} corner={mine} />
+      <div className="play-home">
+        <AvatarStage gameNames={gameNames} corner={mine} />
+      </div>
       {/* 주소의 쿼리는 브라우저만 안다 — 서버는 기본 탭을 그려 두고, 화면이 뜨면 주소의 탭으로 선다 */}
-      <Suspense fallback={<Tabs {...shared} tab="play" />}>
-        <AddressTabs {...shared} />
-      </Suspense>
-    </>
+      <div className="play-side">
+        <Suspense fallback={<Tabs {...shared} tab="play" />}>
+          <AddressTabs {...shared} />
+        </Suspense>
+      </div>
+    </div>
   );
 }
 

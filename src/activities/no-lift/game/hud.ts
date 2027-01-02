@@ -1,4 +1,4 @@
-import { add, style } from "@/lib/game-kit/dom";
+import { add, isLyingPhone, style } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { GameFrame } from "@/lib/game-kit/frame";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -32,11 +32,11 @@ export class Hud {
     style(this.floor, { fontSize: "17px", fontWeight: "800", fontVariantNumeric: "tabular-nums" });
     this.floor.setAttribute("role", "status");
     pill.prepend(this.floor);
-    const isWide = parent.clientWidth > parent.clientHeight;
+    const isAside = isLyingPhone(parent);
     this.guide = add(root, "div", {
       position: "absolute",
-      // 눕힌 화면에서는 몸을 가리지 않게 옆에서 보여 준다
-      left: isWide ? "22%" : "50%",
+      // 눕힌 폰에서는 몸을 가리지 않게 옆에서 보여 준다
+      left: isAside ? "22%" : "50%",
       bottom: "calc(min(118px, 24dvh) + env(safe-area-inset-bottom))",
       width: "54px",
       height: "60px",

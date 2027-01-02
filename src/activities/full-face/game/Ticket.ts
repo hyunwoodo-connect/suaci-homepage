@@ -258,9 +258,12 @@ export class Ticket {
     this.root.style.display = isShown ? "flex" : "none";
   }
 
-  /** 눕힌 폰이면 얼굴 칸 오른쪽(left px 부터)에 놓는다. 세운 폰이면 null */
-  setWide(left: number | null) {
-    this.root.style.left = left === null ? "0" : `${left}px`;
+  /** 누운 화면이면 얼굴 칸 오른쪽(left px 부터)에 scale 배로 놓는다. 세운 폰이면 null */
+  setWide(left: number | null, scale: number) {
+    const size = left === null ? 1 : scale,
+      edge = (left ?? 0) / size;
+    this.root.style.zoom = String(size);
+    this.root.style.left = `${edge}px`;
     this.bubble.style.margin = left === null ? "0 64px" : "0 64px 0 12px";
   }
 

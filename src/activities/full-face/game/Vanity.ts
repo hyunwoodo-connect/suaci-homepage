@@ -129,6 +129,8 @@ export class Vanity {
   private applied: readonly ProductId[] = [];
   private wanted: Readonly<Partial<Record<ProductId, string>>> = {};
   private wideLeft: number | null = null;
+  /** 그리는 배율 — PC 화면에서는 멀리서 보므로 크게 그린다 */
+  private scale = 1;
 
   constructor(
     private readonly parent: HTMLElement,
@@ -323,9 +325,12 @@ export class Vanity {
     this.pick(id);
   }
 
-  /** 눕힌 폰이면 화장대를 얼굴 칸 오른쪽(left px 부터)에 세운다. 세운 폰이면 null */
-  setWide(left: number | null) {
-    this.root.style.left = left === null ? "0" : `${left}px`;
+  /** 누운 화면이면 화장대를 얼굴 칸 오른쪽(left px 부터)에 scale 배로 세운다. 세운 폰이면 null */
+  setWide(left: number | null, scale: number) {
+    this.scale = left === null ? 1 : scale;
+    const edge = (left ?? 0) / this.scale;
+    for (const part of [this.root, ...this.rails]) part.style.zoom = String(this.scale);
+    this.root.style.left = `${edge}px`;
     this.root.style.borderRadius = left === null ? "22px 22px 0 0" : "22px 0 0 0";
     this.wideLeft = left;
   }
@@ -506,14 +511,15 @@ export class Vanity {
   placeRails() {
     const wide = this.wideLeft,
       isWide = wide !== null,
-      bottom = `${this.height + 12}px`,
+      tall = this.root.getBoundingClientRect().height / this.scale,
+      bottom = `${tall + 12}px`,
       [first, second] = this.rails;
     // 눕힌 폰: 단추 줄이 얼굴(볼)을 가리지 않게 화장대 칸 위에 가로로 눕힌다
     for (const rail of this.rails) {
       rail.style.bottom = bottom;
       rail.style.flexDirection = isWide ? "row" : "column";
     }
-    first.style.left = isWide ? `${wide + 12}px` : "10px";
+    first.style.left = isWide ? `${wide / this.scale + 12}px` : "10px";
     second.style.right = "10px";
     // 세운 폰: 네 개를 한 줄로 세우면 맨 위 단추가 쉐딩 자리를 가린다 — 하나씩은 맨 아래 단추 옆으로 눕힌다
     const face = this.presetButtons.get("full"),

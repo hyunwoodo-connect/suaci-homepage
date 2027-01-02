@@ -1,4 +1,4 @@
-import { add } from "@/lib/game-kit/dom";
+import { add, isLyingPhone, isPcScreen } from "@/lib/game-kit/dom";
 import type { FrameHandlers } from "@/lib/game-kit/frame";
 import { TallyHud } from "@/lib/game-kit/tally-hud";
 import { INK, LIME, REDUCED_MOTION } from "@/lib/game-kit/theme";
@@ -290,11 +290,12 @@ export class Hud extends TallyHud {
     if (kind === null) return;
     // 조작하는 자리(손잡이 줄)에 둔다. 눕힌 화면은 아래가 좁다 — 손가락은 줄 위에, 글은 그 왼쪽 맨 아래 띠에 둔다
     // 살살 가라는 시연(down)만은 방해물이 다가오는 길(화면 아래쪽) 밖, 오른쪽 위(소리 단추 아래)에 둔다 — 다가오는 고양이·오리를 덮지 않는다
-    const isWide = window.innerWidth > window.innerHeight,
+    const isLying = isLyingPhone(this.frame.root),
       isAside = kind === "down",
-      isSplit = isWide && !isAside,
-      low = isWide ? "6px" : "calc(env(safe-area-inset-bottom) + 132px)",
-      high = isWide ? "64px" : "calc(env(safe-area-inset-top) + 76px)";
+      isSplit = isLying && !isAside,
+      upright = isPcScreen(this.frame.root) ? "56px" : "calc(env(safe-area-inset-bottom) + 132px)",
+      low = isLying ? "6px" : upright,
+      high = isLying ? "64px" : "calc(env(safe-area-inset-top) + 76px)";
     const { style } = this.demo;
     style.left = isAside ? "auto" : "50%";
     style.right = isAside ? "calc(env(safe-area-inset-right) + 10px)" : "auto";
@@ -305,7 +306,7 @@ export class Hud extends TallyHud {
     this.hint.style.position = isSplit ? "absolute" : "static";
     this.hint.style.right = "calc(50% + 86px)";
     this.hint.style.bottom = "8px";
-    this.frame.tip.style.left = isWide ? "76%" : "50%";
+    this.frame.tip.style.left = isLying ? "76%" : "50%";
     // 위로 미는 그림에서는 글을 손가락 아래에 둔다(올라가는 손가락이 글을 덮지 않게)
     this.demo.style.flexDirection = kind === "up" ? "column-reverse" : "column";
     this.hint.textContent = DEMO_HINT[kind];
@@ -340,11 +341,11 @@ export class Hud extends TallyHud {
   setPush(push: number | null, drive = 0.6) {
     this.track.style.opacity = push === null ? "0" : "0.9";
     if (push === null) return;
-    // 눕힌 화면에서는 줄이 아바타의 발을 덮지 않게 맨 아래로 내린다
-    const isWide = window.innerWidth > window.innerHeight;
-    this.track.style.bottom = isWide ? "26px" : "calc(env(safe-area-inset-bottom) + 96px)";
-    // 눕힌 화면은 줄 아래가 좁다 — 손잡이가 화면 밖으로 나가지 않게 덜 움직인다
-    const span = isWide ? 30 : 70,
+    // 눕힌 폰에서는 줄이 아바타의 발을 덮지 않게 맨 아래로 내린다
+    const isLying = isLyingPhone(this.frame.root);
+    this.track.style.bottom = isLying ? "26px" : "calc(env(safe-area-inset-bottom) + 96px)";
+    // 눕힌 폰은 줄 아래가 좁다 — 손잡이가 화면 밖으로 나가지 않게 덜 움직인다
+    const span = isLying ? 30 : 70,
       offset = push * TRACK,
       lift = (0.6 - drive) * span;
     this.knob.style.transform = `translate(${offset}px, ${lift}px)`;

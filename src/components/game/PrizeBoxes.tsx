@@ -26,9 +26,9 @@ export const SHAKE_MS = 700;
 /** 새 장면이 뜬 뒤 이만큼은 손가락을 받지 않는다 — 게임을 깨며 두드리던 손이 상자·기록을 그대로 지나치지 않게 */
 export const SETTLE_MS = 900;
 
-/** 끝 화면의 한 묶음 — 세운 화면에서는 풀려서 부모의 한 줄에 쌓이고, 낮은 화면에서는 반쪽 기둥이 된다 */
+/** 끝 화면의 한 묶음 — 세운 화면에서는 풀려서 부모의 한 줄에 쌓이고, 낮은 화면과 넓은 화면에서는 반쪽 기둥이 된다(빈 묶음은 자리를 차지하지 않는다) */
 const RESULT_HALF =
-  "contents [@media(max-height:480px)]:flex [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1 [@media(max-height:480px)]:flex-col [@media(max-height:480px)]:items-center [@media(max-height:480px)]:justify-center [@media(max-height:480px)]:gap-[10px]";
+  "contents empty:hidden! pc:flex pc:min-w-0 pc:flex-1 pc:flex-col pc:items-center pc:justify-center pc:gap-[24px] [@media(max-height:480px)]:flex [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1 [@media(max-height:480px)]:flex-col [@media(max-height:480px)]:items-center [@media(max-height:480px)]:justify-center [@media(max-height:480px)]:gap-[10px]";
 
 interface PrizeBoxesProps {
   /** 이번에 깬 판의 결과: 보상이 있으면 박스의 속(서버가 깬 순간 뽑았다 — 여기서는 하나씩 열어 보인다), 없으면 그 까닭 */
@@ -174,7 +174,7 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
   }
   return (
     <div className="absolute inset-0 flex flex-col items-center bg-paper text-ink">
-      <div className="relative mt-[12dvh] flex size-[min(88vw,420px,50dvh)] items-center justify-center">
+      <div className="relative mt-[12dvh] pc:mt-[7dvh] flex size-[min(88vw,420px,50dvh)] pc:size-[min(560px,56dvh)] items-center justify-center">
         {/* 도는 것은 바깥 칸, 두 색으로 찍는 것은 그림 — 필터를 건 채 돌리면 프레임마다 다시 찍는다 */}
         <div className="absolute inset-0 animate-[game-spin_24s_linear_infinite] motion-reduce:animate-none">
           <Image
@@ -188,7 +188,7 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
         </div>
         <h2
           id={titleId}
-          className="relative m-0 animate-[game-pop_0.5s_cubic-bezier(.3,1.6,.5,1)_both] text-[52px] [@media(max-height:480px)]:text-[26px] leading-none font-medium tracking-[-0.04em]"
+          className="relative m-0 animate-[game-pop_0.5s_cubic-bezier(.3,1.6,.5,1)_both] text-[52px] pc:text-[72px] [@media(max-height:480px)]:text-[26px] leading-none font-medium tracking-[-0.04em]"
         >
           {gameLabel("cleared")}
         </h2>
@@ -201,7 +201,7 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
               type="button"
               aria-label={openLabel}
               onClick={onOpen}
-              className="size-[min(28vw,112px,22dvh)] animate-[game-drop_0.6s_cubic-bezier(.3,1.4,.5,1)_both] cursor-pointer border-0 bg-transparent p-0 motion-reduce:animate-none"
+              className="size-[min(28vw,112px,22dvh)] pc:size-[148px] animate-[game-drop_0.6s_cubic-bezier(.3,1.4,.5,1)_both] cursor-pointer border-0 bg-transparent p-0 motion-reduce:animate-none"
               style={{ animationDelay: `${0.25 + i * 0.12}s` }}
             >
               <Image
@@ -251,7 +251,7 @@ function OpenScene({ titleId, prize, index, total, isPopped, onNext }: OpenScene
   const opened = isPopped ? index + 1 : index;
   return (
     <div className="absolute inset-0 flex flex-col items-center bg-paper text-ink">
-      <div className="relative mt-[14dvh] flex size-[min(88vw,400px,42dvh)] items-center justify-center">
+      <div className="relative mt-[14dvh] pc:mt-[9dvh] flex size-[min(88vw,400px,42dvh)] pc:size-[min(520px,52dvh)] items-center justify-center">
         {isPopped ? (
           <>
             {/* 전설은 뒤에서 무지갯빛이 돈다 */}
@@ -409,7 +409,9 @@ function EndScene({
   const guest = isDuel ? null : guestNote(outcome, target);
   const { playId, isMember } = outcome;
   // 기록이 있으면 숫자가 주인공이다 — clear! 는 작게 물러난다
-  const headingSize = record ? "text-[22px] tracking-[-0.03em]" : "text-[56px] tracking-[-0.05em]";
+  const headingSize = record
+    ? "text-[22px] tracking-[-0.03em] pc:text-[30px]"
+    : "text-[56px] tracking-[-0.05em]";
   return (
     <div className="absolute inset-0 flex flex-col overflow-y-auto bg-paper text-ink">
       <div className="flex h-[50px] shrink-0 items-center px-[4px] pt-[6px]">
@@ -434,7 +436,7 @@ function EndScene({
         </button>
       </div>
       {/* 낮은 화면(눕힌 폰)은 둘로 나눈다 — 기록은 왼쪽, 순위·받은 것·로그인 안내는 오른쪽. 세운 화면에서는 두 묶음이 풀려 한 줄로 쌓인다 */}
-      <div className="flex flex-1 flex-col items-center justify-center gap-[22px] px-[16px] py-[12px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:gap-[32px] [@media(max-height:480px)]:py-[4px]">
+      <div className="flex flex-1 flex-col items-center justify-center gap-[22px] px-[16px] py-[12px] pc:mx-auto pc:w-full pc:max-w-[1080px] pc:flex-row pc:gap-[56px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:gap-[32px] [@media(max-height:480px)]:py-[4px]">
         <div className={RESULT_HALF}>
           <h2
             id={titleId}
@@ -504,11 +506,11 @@ function EndScene({
         </div>
       </div>
       {/* 낮은 화면(눕힌 폰)에서도 다시 하기가 첫 화면에 있게 바닥에 붙인다 — 내용은 그 위에서 스크롤된다 */}
-      <div className="sticky bottom-0 flex shrink-0 flex-col gap-[8px] bg-paper px-[16px] pt-[8px] pb-[28px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:pb-[10px]">
+      <div className="sticky bottom-0 flex shrink-0 flex-col gap-[8px] bg-paper px-[16px] pt-[8px] pb-[28px] pc:mx-auto pc:w-full pc:max-w-[1080px] pc:flex-row pc:items-center pc:gap-[14px] pc:pb-[48px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:pb-[10px]">
         <button
           type="button"
           onClick={onAgain}
-          className="play-btn mx-auto w-full max-w-[420px] [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1"
+          className="play-btn mx-auto w-full max-w-[420px] pc:min-w-0 pc:max-w-none pc:flex-1 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1"
         >
           {gameLabel("again")}
         </button>
@@ -526,7 +528,7 @@ function EndScene({
             href={`${REFRESH_PATH}/${next.slug}`}
             data-tone="white"
             data-size="sm"
-            className="play-btn mx-auto w-full max-w-[420px] no-underline [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1"
+            className="play-btn mx-auto w-full max-w-[420px] no-underline pc:min-h-[60px]! pc:min-w-0 pc:max-w-none pc:flex-1 [@media(max-height:480px)]:min-w-0 [@media(max-height:480px)]:flex-1"
           >
             <span className="truncate">{gameLabel("nextGame", { title: next.title })}</span>
           </a>
@@ -555,18 +557,23 @@ function RecordHero({ record }: RecordHeroProps) {
   const { stamp, text } = selfLine(record);
   const value = valueText(record.kind, record.value);
   // "1분 12.3초"처럼 긴 기록은 펑 밖으로 나가지 않게 줄인다
-  const heroSize = value.length > LONG_RECORD ? "text-[min(38px,10vw)]" : "text-[min(52px,13vw)]";
+  const heroSize =
+    value.length > LONG_RECORD
+      ? "text-[min(38px,10vw)] pc:text-[50px]"
+      : "text-[min(52px,13vw)] pc:text-[66px]";
   if (!stamp) {
     return (
       <p className="m-0 flex flex-col items-center gap-[8px]">
-        <span className="num text-[48px] leading-none font-medium tracking-[-0.04em]">{value}</span>
+        <span className="num text-[48px] pc:text-[88px] leading-none font-medium tracking-[-0.04em]">
+          {value}
+        </span>
         <span className="num text-[16px] font-medium">{text}</span>
       </p>
     );
   }
   return (
     <p className="m-0 flex flex-col items-center gap-[4px]">
-      <span className="relative flex size-[min(64vw,248px,30dvh)] items-center [@media(max-height:480px)]:size-[42dvh] justify-center">
+      <span className="relative flex size-[min(64vw,248px,30dvh)] pc:size-[min(380px,46dvh)] items-center [@media(max-height:480px)]:size-[42dvh] justify-center">
         {/* 도는 것은 바깥 칸, 두 색으로 찍는 것은 그림(ClearScene 과 같다) */}
         <span
           aria-hidden="true"
