@@ -291,7 +291,8 @@ export class Game {
     this.stage.resize();
     const { clientWidth, clientHeight } = this.canvas,
       isLow = clientWidth > clientHeight;
-    this.hud.stepAside(isLyingPhone(this.canvas));
+    const isLying = isLyingPhone(this.canvas);
+    this.hud.stepAside(isLying);
     this.nooks = isLow ? WIDE_NOOKS : NOOKS;
     this.goods.fit(isLow);
     this.step(0);

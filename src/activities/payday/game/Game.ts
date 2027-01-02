@@ -117,7 +117,8 @@ export class Game {
     });
     this.sizer = new ResizeObserver(() => {
       this.stage.resize();
-      this.hud.layout(isLyingPhone(canvas));
+      const isLying = isLyingPhone(canvas);
+      this.hud.layout(isLying);
       if (this.hero) this.draw(0);
     });
     this.sizer.observe(canvas);

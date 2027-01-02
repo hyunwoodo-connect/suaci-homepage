@@ -292,7 +292,9 @@ export class Game {
       column = Math.min(byHeight, byWidth),
       left = this.isWide ? Math.round(column) : null;
     const roomy = (width - column) / PANEL,
-      scale = isLying ? 1 : Math.max(1, Math.min(PC_SCALE, roomy));
+      atMost = Math.min(PC_SCALE, roomy),
+      fitted = Math.max(1, atMost),
+      scale = isLying ? 1 : fitted;
     vanity.setWide(left, scale);
     ticket.setWide(left, scale);
     const trayHeight = left === null ? vanity.height : 0,
