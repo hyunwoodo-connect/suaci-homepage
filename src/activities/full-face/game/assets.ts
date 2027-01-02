@@ -4,10 +4,10 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 // 이 게임의 에셋은 사이트와 같이 싣는다(public/events/full-face): 얼굴과 자리 그림, 화장품 그림(item/), 소리
 
 /** 에셋 주소: /events/full-face/<파일> */
-export const BUNDLE: BundleAddress = { base: "/events", version: "full-face" };
+export const BUNDLE: BundleAddress = { root: "/events/full-face" };
 
 /** 그림이 있는 곳 */
-export const ART = `${BUNDLE.base}/${BUNDLE.version}`;
+export const ART = BUNDLE.root;
 
 /** 소리: 제품 집기 · 톡 바름 · 한 가지 다 바름 · 사진 찍을 준비 · 셔터 */
 export const SOUNDS: SoundSet<"pick" | "dab" | "done" | "ready" | "shutter"> = {

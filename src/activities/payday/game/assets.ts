@@ -4,11 +4,10 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 // 이 게임의 에셋. 떨어지는 것과 금고는 코드로 짓고, 파일은 돼지저금통과 소리뿐이다(public/events/payday)
 
 /** 에셋 주소: /events/payday/<파일> */
-export const BUNDLE: BundleAddress = { base: "/events", version: "payday" };
+export const BUNDLE: BundleAddress = { root: "/events/payday" };
 
 /** 모델 목록(bytes 는 받는 동안의 진행 막대에 쓴다) */
 export const MODELS: Manifest = {
-  version: BUNDLE.version,
   assets: {
     piggy: { file: "piggy.glb", category: "prop", bytes: 55576 },
   },

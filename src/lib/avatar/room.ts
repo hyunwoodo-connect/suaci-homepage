@@ -1,10 +1,10 @@
 import * as THREE from "three";
 
-import type { LoadedAsset } from "@/lib/asset-kit/load";
+import type { AssetLoader, LoadedAsset } from "@/lib/asset-kit/load";
 import { createAssetLoader } from "@/lib/asset-kit/load";
 import type { Manifest } from "@/lib/asset-kit/manifest";
 
-import { AVATAR_BUNDLE, avatarAssetUrl } from "./bundle";
+import { REFRESH_BUNDLE, avatarAssetUrl, loadWorldManifest } from "./bundle";
 import { closetLabels } from "./closet-labels";
 import { Dancer } from "./dance";
 import { legacyAvatar } from "./legacy-record";
@@ -128,7 +128,7 @@ export function openAvatarRoom(
 ): OpenRoom {
   const stage = createStage(canvas);
   const { renderer, scene, camera } = stage;
-  const loader = createAssetLoader(AVATAR_BUNDLE, manifest);
+  const loader = createAssetLoader(REFRESH_BUNDLE, manifest);
   const outfit = blankOutfit();
   const models = new AvatarModels(manifest, loader, outfit);
   // 아바타가 선 자리: 장면의 가운데에서 위(+y)를 이고 앞(+z)을 본다
@@ -193,10 +193,18 @@ export function openAvatarRoom(
   const poke = () => dancer.next();
   const canPlay = () => isStarted && !isDressing && !stopped;
   const onTurn = () => on.onTurn();
+  // 섬 둘레의 것은 세상의 묶음에 있다 — 섬이 부를 때 그 목록을 받는다
+  let worldLoader: AssetLoader | null = null;
   const load: SetParts["load"] = (keys, onEach) => {
-    void loader.loadMany(keys, (key, asset) => {
-      if (!stopped && asset.kind === "model") onEach(key, asset.scene);
-    });
+    loadWorldManifest()
+      .then((world) => {
+        if (stopped) return;
+        worldLoader ??= createAssetLoader(REFRESH_BUNDLE, world);
+        return worldLoader.loadMany(keys, (key, asset) => {
+          if (!stopped && asset.kind === "model") onEach(key, asset.scene);
+        });
+      })
+      .catch((err) => console.error("isle models", err));
   };
   const look = () => wardrobe.look;
   const { locks } = options;

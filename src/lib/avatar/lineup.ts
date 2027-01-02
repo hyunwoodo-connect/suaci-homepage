@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { createAssetLoader } from "@/lib/asset-kit/load";
 import type { Manifest } from "@/lib/asset-kit/manifest";
 
-import { AVATAR_BUNDLE } from "./bundle";
+import { REFRESH_BUNDLE } from "./bundle";
 import { Crown } from "./crown";
 import type { Step } from "./dance";
 import { Dancer, stepOf } from "./dance";
@@ -207,7 +207,7 @@ class Person {
   private dress(body: THREE.Group, manifest: Manifest, raw: object): AvatarModels {
     const look = readLook(raw);
     // 사람마다 모델을 따로 받는다 — 같은 몸을 둘이 나눠 쓰면 한 사람만 보인다(파일은 브라우저가 한 번만 받는다)
-    const loader = createAssetLoader(AVATAR_BUNDLE, manifest);
+    const loader = createAssetLoader(REFRESH_BUNDLE, manifest);
     const outfit = blankOutfit();
     const models = new AvatarModels(manifest, loader, outfit);
     const waiting: ((rig: RigHandle) => void)[] = [];

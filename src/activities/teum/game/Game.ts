@@ -3,13 +3,13 @@ import * as THREE from "three";
 import type { AssetLoader } from "@/lib/asset-kit/load";
 import type { Manifest } from "@/lib/asset-kit/manifest";
 import { assetUrl } from "@/lib/asset-kit/manifest";
+import { REFRESH_BUNDLE } from "@/lib/avatar/bundle";
 import { legacyAvatar } from "@/lib/avatar/legacy-record";
 import type { Locks } from "@/lib/avatar/outfit";
 import { AvatarProfile } from "@/lib/avatar/profile";
 import { LocalAvatarStore } from "@/lib/avatar/record";
 import { Wardrobe } from "@/lib/avatar/wardrobe";
 
-import { TEUM_BUNDLE } from "../assets/config";
 import { BACKGROUND_MUSIC, SOUND_EFFECTS, SOUND_VOLUME } from "../assets/settings";
 import { Avatar } from "./avatar/avatar";
 import { Trail } from "./avatar/trail";
@@ -300,7 +300,7 @@ export class Game {
     this.sound = new SoundManager({
       events,
       manifest,
-      urlOf: (file) => assetUrl(TEUM_BUNDLE, file),
+      urlOf: (file) => assetUrl(REFRESH_BUNDLE, file),
       effects: SOUND_EFFECTS,
       music: BACKGROUND_MUSIC,
       volume: SOUND_VOLUME,

@@ -72,7 +72,7 @@ export class Hud {
     style(tally, { display: "flex", alignItems: "center", gap: "7px" });
     tally.setAttribute("role", "status");
     const icon = add(tally, "img", { width: "26px", height: "26px", filter: "url(#suaci-duo)" });
-    icon.src = `${BUNDLE.base}/${BUNDLE.version}/alarm.webp`;
+    icon.src = `${BUNDLE.root}/alarm.webp`;
     icon.alt = "";
     this.count = add(tally, "span", {
       fontSize: "17px",

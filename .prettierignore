@@ -2,3 +2,5 @@ pnpm-lock.yaml
 public/
 # suaci-api `yarn contract --sync` 가 만든 파일
 src/types/api.gen.d.ts
+# tools/assets 의 build 가 쓴 에셋 목록(내용 해시가 이름이라 한 글자도 바꾸지 않는다)
+src/lib/asset-kit/live/*.json

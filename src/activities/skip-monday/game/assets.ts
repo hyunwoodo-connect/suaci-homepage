@@ -4,14 +4,13 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 // 이 게임의 에셋. 모두 합쳐 1MB 가 안 되어 사이트와 같이 싣는다(public/events/skip-monday)
 
 /** 에셋 주소: /events/skip-monday/<파일> */
-export const BUNDLE: BundleAddress = { base: "/events", version: "skip-monday" };
+export const BUNDLE: BundleAddress = { root: "/events/skip-monday" };
 
 /** 주말 섬의 장난감 모델. 파일은 <이름>.glb */
 export type ModelKey = "chair" | "duck";
 
 /** 모델 목록(bytes 는 받는 동안의 진행 막대에 쓴다) */
 export const MODELS: Manifest = {
-  version: BUNDLE.version,
   assets: {
     chair: { file: "chair.glb", category: "beach", bytes: 80632 },
     duck: { file: "duck.glb", category: "beach", bytes: 44580 },

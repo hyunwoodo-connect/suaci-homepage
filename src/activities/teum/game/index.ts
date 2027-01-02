@@ -1,10 +1,10 @@
 import type { LoadedAsset } from "@/lib/asset-kit/load";
 import { createAssetLoader } from "@/lib/asset-kit/load";
 import type { Manifest } from "@/lib/asset-kit/manifest";
+import { REFRESH_BUNDLE } from "@/lib/avatar/bundle";
 import type { Locks } from "@/lib/avatar/outfit";
 import { recordSeconds } from "@/lib/game-kit/frame";
 
-import { TEUM_BUNDLE } from "../assets/config";
 import { firstScreenKeys } from "../assets/firstScreen";
 import { devFestival, devMap, devSeed, exposeGame } from "./debug";
 import { Game } from "./Game";
@@ -89,7 +89,7 @@ export function start(
     }
     onProgress?.(ratio);
   };
-  const loader = createAssetLoader(TEUM_BUNDLE, assets);
+  const loader = createAssetLoader(REFRESH_BUNDLE, assets);
   game.useLoader(loader);
   let unexpose = () => {};
   game.wardrobe.ready

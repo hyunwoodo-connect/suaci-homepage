@@ -4,10 +4,10 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 // 이 게임의 에셋. 모두 합쳐 1MB 가 안 되어 사이트와 같이 싣는다(public/events/untangle). 책상·줄·고양이 발은 코드로 짓는다 — 받을 모델이 없다
 
 /** 에셋 주소: /events/untangle/<파일> */
-export const BUNDLE: BundleAddress = { base: "/events", version: "untangle" };
+export const BUNDLE: BundleAddress = { root: "/events/untangle" };
 
 /** 소품 모델은 없다(아바타만 받는다) */
-export const MODELS: Manifest = { version: BUNDLE.version, assets: {} };
+export const MODELS: Manifest = { assets: {} };
 
 /** 소리의 이름 */
 export type SoundKey =

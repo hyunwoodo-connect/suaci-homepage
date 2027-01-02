@@ -4,11 +4,10 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 // 이 게임의 에셋: 소리와 소품 모델. 작아서 사이트와 같이 싣는다(public/events/first-out)
 
 /** 에셋 주소: /events/first-out/<파일> */
-export const BUNDLE: BundleAddress = { base: "/events", version: "first-out" };
+export const BUNDLE: BundleAddress = { root: "/events/first-out" };
 
 /** 받을 소품 모델(bytes 는 받는 동안의 진행 막대에 쓴다): 장난감 차 · 버스 · 짝인 양 · 길 건너 정류장 · 화단의 꽃 */
 export const MODELS: Manifest = {
-  version: BUNDLE.version,
   assets: {
     car: { file: "car.glb", category: "lot", bytes: 79984 },
     bus: { file: "bus.glb", category: "lot", bytes: 120508 },

@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Manifest } from "@/lib/asset-kit/manifest";
+import NAMES from "@/lib/asset-kit/live/names.json";
 
 const BODY = {
-  version: "v4r10",
   assets: {
-    thumb_board: { file: "avatar/thumbs/board.webp", category: "avatar/thumbs", bytes: 9 },
+    thumb_board: { file: "avatar/thumb/board.1a2b3c4d.webp", category: "avatar/thumb", bytes: 9 },
   },
 };
 
@@ -19,13 +18,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("loadAvatarManifest", () => {
-  it("여러 번 불러도 → 한 번만 받는다", async () => {
-    const fetchMock = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(BODY) }));
+describe("loadAvatarManifest · loadWorldManifest", () => {
+  it("여러 번 불러도 → 목록마다 한 번만, 저마다의 주소에서 받는다", async () => {
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve({ ok: Boolean(url), json: () => Promise.resolve(BODY) }),
+    );
     vi.stubGlobal("fetch", fetchMock);
-    const { loadAvatarManifest } = await fresh();
-    const [a, b] = await Promise.all([loadAvatarManifest(), loadAvatarManifest()]);
-    expect([a === b, fetchMock.mock.calls.length]).toEqual([true, 1]);
+    const { REFRESH_BUNDLE, loadAvatarManifest, loadWorldManifest } = await fresh();
+    await Promise.all([loadAvatarManifest(), loadAvatarManifest(), loadWorldManifest()]);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      `${REFRESH_BUNDLE.root}/${NAMES.avatar}`,
+      `${REFRESH_BUNDLE.root}/${NAMES.world}`,
+    ]);
   });
 
   it("받지 못했으면 → 다음에 부를 때 다시 받는다", async () => {
@@ -37,16 +41,18 @@ describe("loadAvatarManifest", () => {
     const { loadAvatarManifest } = await fresh();
     await expect(loadAvatarManifest()).rejects.toThrow();
     const manifest = await loadAvatarManifest();
-    expect([manifest.version, fetchMock.mock.calls.length]).toEqual(["v4r10", 2]);
+    expect([Object.keys(manifest.assets), fetchMock.mock.calls.length]).toEqual([
+      ["thumb_board"],
+      2,
+    ]);
   });
 });
 
 describe("avatarAssetUrl", () => {
-  it("목록에 있는 키 → 묶음 주소/버전/파일, 없는 키 → null", async () => {
-    const { AVATAR_BUNDLE, avatarAssetUrl } = await fresh();
-    const manifest = BODY as Manifest;
-    expect([avatarAssetUrl(manifest, "thumb_board"), avatarAssetUrl(manifest, "nope")]).toEqual([
-      `${AVATAR_BUNDLE.base}/${AVATAR_BUNDLE.version}/avatar/thumbs/board.webp`,
+  it("목록에 있는 키 → 묶음 주소/파일, 없는 키 → null", async () => {
+    const { REFRESH_BUNDLE, avatarAssetUrl } = await fresh();
+    expect([avatarAssetUrl(BODY, "thumb_board"), avatarAssetUrl(BODY, "nope")]).toEqual([
+      `${REFRESH_BUNDLE.root}/avatar/thumb/board.1a2b3c4d.webp`,
       null,
     ]);
   });

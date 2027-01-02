@@ -6,11 +6,10 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 // 이 게임의 에셋. 고양이·바구니는 모델로 받고, 양말·서랍장·방은 코드로 빚는다. 모두 합쳐 1MB 가 안 되어 사이트와 같이 싣는다(public/events/sock-pairs)
 
 /** 에셋 주소: /events/sock-pairs/<파일> */
-export const BUNDLE: BundleAddress = { base: "/events", version: "sock-pairs" };
+export const BUNDLE: BundleAddress = { root: "/events/sock-pairs" };
 
 /** 소품 모델(bytes 는 받는 동안의 진행 막대에 쓴다) */
 export const MODELS: Manifest = {
-  version: BUNDLE.version,
   assets: {
     cat: { file: "cat.glb", category: "room", bytes: 79532 },
     basket: { file: "basket.glb", category: "room", bytes: 56440 },

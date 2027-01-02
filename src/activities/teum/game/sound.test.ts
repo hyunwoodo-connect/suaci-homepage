@@ -52,7 +52,6 @@ class FakeAudioContext {
 }
 
 const MANIFEST: Manifest = {
-  version: "v3",
   assets: {
     pop: { file: "audio/sfx/pop.m4a", category: "audio/sfx", bytes: 9000 },
     ding: { file: "audio/sfx/ding.m4a", category: "audio/sfx", bytes: 7000 },
@@ -111,7 +110,7 @@ describe("SoundManager", () => {
   });
 
   it("manifest 에 소리 에셋이 없으면(옛 에셋 판) → 아무것도 듣지 않는다", () => {
-    const { sound } = manager({ manifest: { version: "v2", assets: {} } });
+    const { sound } = manager({ manifest: { assets: {} } });
     expect(sound.hasSounds).toBe(false);
     sound.dispose();
   });

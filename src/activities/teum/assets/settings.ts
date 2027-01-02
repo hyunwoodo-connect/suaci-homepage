@@ -1,8 +1,8 @@
 import type { GameEventMap, GameEventName, RideName } from "../game/events";
 
 // 에셋 종류마다의 설정(종류·굽기·생물·색조 tint·줄무늬 pat·조형물 목록)을 한곳에 둔다.
-// 생물·조형물을 늘릴 때: 파일을 raw/ 에 넣고 → tools/catalog.mjs 에 한 줄 → 여기 표에 한 줄.
-// 소리도 같다: 파일을 raw/ 에 넣고 → catalog 의 audio 분류에 한 줄 → 아래 SOUND_EFFECTS(또는 BACKGROUND_MUSIC)에 한 줄.
+// 생물·조형물을 늘릴 때: 원본 나무에 파일을 넣고(tools/assets/README.md) → 여기 표에 한 줄.
+// 소리도 같다: 원본 나무의 audio/ 에 파일을 넣고 → 아래 SOUND_EFFECTS(또는 BACKGROUND_MUSIC)에 한 줄.
 
 /** 색조: 에셋 키 → [정해진 색, 세기]. 에셋의 명암은 두고 색만 바꾼다(흰 부분은 희게 남는다) */
 export const MODEL_TINT: Readonly<Record<string, readonly [number, number]>> = {

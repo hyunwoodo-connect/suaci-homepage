@@ -4,10 +4,10 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 // 이 게임의 에셋. 보이는 것은 모두 코드로 지어서 파일은 소리뿐이다(public/events/pop-pop)
 
 /** 에셋 주소: /events/pop-pop/<파일> */
-export const BUNDLE: BundleAddress = { base: "/events", version: "pop-pop" };
+export const BUNDLE: BundleAddress = { root: "/events/pop-pop" };
 
 /** 모델 목록 — 받을 모델이 없다(아바타만 받는다) */
-export const MODELS: Manifest = { version: BUNDLE.version, assets: {} };
+export const MODELS: Manifest = { assets: {} };
 
 /** 소리의 이름 */
 export type SoundKey =

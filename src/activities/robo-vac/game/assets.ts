@@ -5,11 +5,10 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 // 모두 합쳐 1MB 가 안 되어 사이트와 같이 싣는다(public/events/robo-vac)
 
 /** 에셋 주소: /events/robo-vac/<파일> */
-export const BUNDLE: BundleAddress = { base: "/events", version: "robo-vac" };
+export const BUNDLE: BundleAddress = { root: "/events/robo-vac" };
 
 /** 소품 모델(bytes 는 받는 동안의 진행 막대에 쓴다) */
 export const MODELS: Manifest = {
-  version: BUNDLE.version,
   assets: {
     bot: { file: "bot.glb", category: "den", bytes: 124016 },
     sofa: { file: "sofa.glb", category: "den", bytes: 46584 },

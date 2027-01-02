@@ -6,7 +6,6 @@ import { firstScreenKeys } from "./firstScreen";
 
 describe("firstScreenKeys", () => {
   const manifest: Manifest = {
-    version: "v2",
     assets: {
       SUACI_AV: { file: "avatar/body/base.glb", category: "avatar/body", bytes: 1 },
       hair_bob: { file: "avatar/hair/hair-bob.glb", category: "avatar/hair", bytes: 1 },

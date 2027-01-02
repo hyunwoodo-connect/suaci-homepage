@@ -74,7 +74,7 @@ beforeEach(() => {
   token.value = null;
   refreshApi.locks.mockResolvedValue({ items: [{ item: "board", source: "틈", price: 150 }] });
   refreshApi.saveLook.mockResolvedValue(undefined);
-  fetchManifest.mockResolvedValue({ version: "v9", assets: {} });
+  fetchManifest.mockResolvedValue({ assets: {} });
   openAvatarRoom.mockReturnValue(room);
 });
 

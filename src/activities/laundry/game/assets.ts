@@ -2,11 +2,10 @@ import type { BundleAddress, Manifest } from "@/lib/asset-kit/manifest";
 import type { SoundSet } from "@/lib/game-kit/sound";
 
 /** 이 게임의 파일이 놓인 곳 */
-export const BUNDLE: BundleAddress = { base: "/events", version: "laundry" };
+export const BUNDLE: BundleAddress = { root: "/events/laundry" };
 
 /** 받을 소품 모델: 길에 앉은 고양이 */
 export const MODELS: Manifest = {
-  version: BUNDLE.version,
   assets: { cat: { file: "cat.glb", category: "home", bytes: 59136 } },
 };
 

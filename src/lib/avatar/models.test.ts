@@ -10,7 +10,6 @@ import { AVATAR_BODY } from "./parts";
 
 const BOX = [0, 0, 0, 1, 1, 1] as const;
 const MANIFEST: Manifest = {
-  version: "v9",
   assets: {
     [AVATAR_BODY]: { file: "avatar/body.glb", category: "avatar", bytes: 10, box: BOX },
     hair_bob: { file: "avatar/hair/hair_bob.glb", category: "avatar/hair", bytes: 10, box: BOX },

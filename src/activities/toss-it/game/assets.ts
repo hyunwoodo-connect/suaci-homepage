@@ -4,11 +4,10 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 // 이 게임의 에셋. 모두 합쳐 1MB 가 안 되어 사이트와 같이 싣는다(public/events/toss-it)
 
 /** 에셋 주소: /events/toss-it/<파일> */
-export const BUNDLE: BundleAddress = { base: "/events", version: "toss-it" };
+export const BUNDLE: BundleAddress = { root: "/events/toss-it" };
 
 /** 소품 모델(bytes 는 받는 동안의 진행 막대에 쓴다) */
 export const MODELS: Manifest = {
-  version: BUNDLE.version,
   assets: {
     cat: { file: "cat.glb", category: "office", bytes: 59136 },
   },

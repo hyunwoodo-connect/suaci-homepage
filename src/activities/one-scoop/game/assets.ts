@@ -4,11 +4,10 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 // 이 게임의 에셋. 거의 모두 코드로 지어서 파일은 비둘기와 소리뿐이다(public/events/one-scoop)
 
 /** 에셋 주소: /events/one-scoop/<파일> */
-export const BUNDLE: BundleAddress = { base: "/events", version: "one-scoop" };
+export const BUNDLE: BundleAddress = { root: "/events/one-scoop" };
 
 /** 모델 목록(bytes 는 받는 동안의 진행 막대에 쓴다) */
 export const MODELS: Manifest = {
-  version: BUNDLE.version,
   assets: {
     pigeon: { file: "pigeon.glb", category: "roof", bytes: 55420 },
   },

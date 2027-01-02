@@ -3,7 +3,7 @@ import type * as THREE from "three";
 import { createAssetLoader } from "@/lib/asset-kit/load";
 import type { LoadedAsset } from "@/lib/asset-kit/load";
 import type { BundleAddress, Manifest } from "@/lib/asset-kit/manifest";
-import { AVATAR_BUNDLE, loadAvatarManifest } from "@/lib/avatar/bundle";
+import { REFRESH_BUNDLE, loadAvatarManifest } from "@/lib/avatar/bundle";
 import type { Locks } from "@/lib/avatar/outfit";
 
 import { Actor } from "./actor";
@@ -26,7 +26,7 @@ export async function fetchCast(request: CastRequest): Promise<Actor | null> {
   const { bundle, models, isStopped } = request;
   const manifest = await loadAvatarManifest();
   if (isStopped()) return null;
-  const avatarLoader = createAssetLoader(AVATAR_BUNDLE, manifest);
+  const avatarLoader = createAssetLoader(REFRESH_BUNDLE, manifest);
   const actor = new Actor(manifest, avatarLoader, request.locks);
   await actor.ready;
   const actorKeys = actor.assetKeys(),

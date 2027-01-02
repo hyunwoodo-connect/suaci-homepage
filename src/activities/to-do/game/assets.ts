@@ -4,10 +4,10 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 // 이 게임의 에셋. 방·포스트잇·공은 코드로 그리고, 여기에는 소리와 목록의 그림만 있다(public/events/to-do)
 
 /** 에셋 주소: /events/to-do/<파일> */
-export const BUNDLE: BundleAddress = { base: "/events", version: "to-do" };
+export const BUNDLE: BundleAddress = { root: "/events/to-do" };
 
 /** 소품 모델은 없다 — 아바타만 받는다 */
-export const MODELS: Manifest = { version: BUNDLE.version, assets: {} };
+export const MODELS: Manifest = { assets: {} };
 
 /** 소리 */
 export const SOUNDS: SoundSet<

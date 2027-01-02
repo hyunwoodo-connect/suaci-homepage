@@ -1,20 +1,18 @@
-// 에셋 묶음: 한 번 빌드해 CDN 의 버전 폴더에 올린 모델·그림·소리와 그 목록(manifest.json).
-// 놀이와 아바타가 저마다 제 묶음의 주소(BundleAddress)를 갖고 여기 것으로 목록을 받는다
+// 에셋 묶음: 모델·그림·소리가 놓인 한 주소와, 무엇이 어디 있는지 적은 목록(manifest).
+// 아바타·세상 묶음은 CDN 에 있고 목록을 받아 온다(avatar/bundle). 다른 게임의 묶음은 사이트와 같이 실리고 목록을 코드에 적는다
 
 /** 에셋 묶음 하나가 있는 곳 */
 export interface BundleAddress {
-  /** 버전 폴더들이 있는 주소 */
-  base: string;
-  /** 받을 버전. 올린 버전 폴더는 덮어쓰지 않는다 — 에셋을 바꾸면 새 버전으로 올리고 이 값만 바꾼다 */
-  version: string;
+  /** 파일들이 놓인 폴더의 주소(끝에 / 없이) */
+  root: string;
 }
 
-/** 원본 모델의 크기 상자 [minX, minY, minZ, maxX, maxY, maxZ] — `tools/bounds.mjs` 가 three Box3 와 같은 셈으로 만든다 */
+/** 원본 모델의 크기 상자 [minX, minY, minZ, maxX, maxY, maxZ] — `tools/assets/bounds.mjs` 가 three Box3 와 같은 셈으로 만든다 */
 type AssetBox = readonly [number, number, number, number, number, number];
 
-/** manifest.json 의 에셋 한 줄 */
+/** 목록의 에셋 한 줄 */
 interface AssetEntry {
-  /** 버전 폴더 안 경로 (`creatures/common/teapot.glb`) */
+  /** 묶음 안 경로 (`world/creatures/common/teapot.1a2b3c4d.glb`) */
   file: string;
   category: string;
   bytes: number;
@@ -24,33 +22,29 @@ interface AssetEntry {
   box?: AssetBox;
 }
 
-/** 한 버전의 에셋 목록 — 키는 코드가 쓰는 이름 그대로 */
+/** 에셋 목록 — 키는 코드가 쓰는 이름 그대로 */
 export interface Manifest {
-  version: string;
   assets: Record<string, AssetEntry>;
 }
 
-/** 버전 폴더 안 파일 → 받을 주소 */
+/** 묶음 안 파일 → 받을 주소 */
 export function assetUrl(bundle: BundleAddress, file: string): string {
-  return `${bundle.base}/${bundle.version}/${file}`;
+  return `${bundle.root}/${file}`;
 }
 
-/**
- * 그 묶음의 manifest 를 받는다. 앱 데이터가 아니라 CDN 의 정적 파일이라 `@/lib/api` 를 거치지 않는다.
- * 모양이 다르거나 버전이 다르면 던진다(다른 버전의 파일을 섞어 받지 않게).
- */
-export async function fetchManifest(bundle: BundleAddress): Promise<Manifest> {
-  const url = assetUrl(bundle, "manifest.json");
+/** 그 묶음의 목록(file)을 받는다. 앱 데이터가 아니라 CDN 의 정적 파일이라 `@/lib/api` 를 거치지 않는다. 모양이 다르면 던진다 */
+export async function fetchManifest(bundle: BundleAddress, file: string): Promise<Manifest> {
+  const url = assetUrl(bundle, file);
   const res = await fetch(url);
   if (!res.ok) throw new Error(`manifest ${res.status}`);
   const body: unknown = await res.json();
-  return parseManifest(body, bundle.version);
+  return parseManifest(body);
 }
 
-/** 받은 JSON 이 manifest 모양이고 받으려던 버전(version)인지 본다 */
-export function parseManifest(body: unknown, version: string): Manifest {
-  if (!isRecord(body) || body.version !== version || !isRecord(body.assets)) {
-    throw new Error("manifest 모양이나 버전이 다르다");
+/** 받은 JSON 이 목록의 모양인지 본다 */
+export function parseManifest(body: unknown): Manifest {
+  if (!isRecord(body) || !isRecord(body.assets)) {
+    throw new Error("manifest 모양이 다르다");
   }
   const assets: Record<string, AssetEntry> = {};
   for (const [key, value] of Object.entries(body.assets)) {
@@ -59,7 +53,7 @@ export function parseManifest(body: unknown, version: string): Manifest {
     }
     assets[key] = value as unknown as AssetEntry;
   }
-  return { version, assets };
+  return { assets };
 }
 
 /* ─── 내부 ─────────────────────────── */

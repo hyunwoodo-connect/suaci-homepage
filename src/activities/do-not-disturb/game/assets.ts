@@ -4,10 +4,10 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 // 이 게임의 에셋. 방과 알림은 코드로 지어서 받을 모델이 없고, 소리만 사이트와 같이 싣는다(public/events/do-not-disturb)
 
 /** 에셋 주소: /events/do-not-disturb/<파일> */
-export const BUNDLE: BundleAddress = { base: "/events", version: "do-not-disturb" };
+export const BUNDLE: BundleAddress = { root: "/events/do-not-disturb" };
 
 /** 받을 소품 모델은 없다(내 아바타만 받는다) */
-export const MODELS: Manifest = { version: BUNDLE.version, assets: {} };
+export const MODELS: Manifest = { assets: {} };
 
 /** 소리: 긋기 · 꺼짐 · 알림 · 진동 · 반가운 것을 그음 · 한 획 덤 · 반가운 알림 · 다 끔 */
 export const SOUNDS: SoundSet<

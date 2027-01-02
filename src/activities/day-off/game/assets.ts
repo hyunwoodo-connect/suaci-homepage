@@ -4,10 +4,10 @@ import type { SoundSet } from "@/lib/game-kit/sound";
 // 이 게임의 에셋. 받는 모델은 없다 — 비행기·도장·풍경·섬 모두 코드로 짓는다. 소리만 받는다
 
 /** 에셋 주소: /events/day-off/<파일> */
-export const BUNDLE: BundleAddress = { base: "/events", version: "day-off" };
+export const BUNDLE: BundleAddress = { root: "/events/day-off" };
 
 /** 모델 목록(없다 — 아바타만 받는다) */
-export const MODELS: Manifest = { version: BUNDLE.version, assets: {} };
+export const MODELS: Manifest = { assets: {} };
 
 /** 소리 */
 export const SOUNDS: SoundSet<

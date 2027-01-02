@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { AVATAR_BUNDLE } from "@/lib/avatar/bundle";
+import { REFRESH_BUNDLE } from "@/lib/avatar/bundle";
 import { DEFAULT_LOOK } from "@/lib/avatar/outfit";
 import { AVATAR_KEY } from "@/lib/avatar/record";
 import type { ArmSide } from "@/lib/avatar/rig-arm";
@@ -71,8 +71,8 @@ export function startPoseLab(canvas: HTMLCanvasElement, query: URLSearchParams):
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 50);
   saveLook(query);
   const cast = fetchCast({
-    bundle: AVATAR_BUNDLE,
-    models: { version: AVATAR_BUNDLE.version, assets: {} },
+    bundle: REFRESH_BUNDLE,
+    models: { assets: {} },
     locks: () => new Map(),
     onProp: () => {},
     onProgress: () => {},

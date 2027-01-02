@@ -2,14 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import avatarList from "@/lib/asset-kit/live/avatar.json";
+import worldList from "@/lib/asset-kit/live/world.json";
 import { assetKeyOf, dollKey } from "@/lib/avatar/asset-keys";
 import { ITEMS } from "@/lib/avatar/items";
 import { AVATAR_BODY, AVATAR_BODY_B, AVATAR_COMPANION, BODIES, PARTS } from "@/lib/avatar/parts";
 
 import { MAPS } from "../game/maps";
-import { CATALOG, RETIRED } from "../tools/catalog.mjs";
-import { TEUM_BUNDLE } from "./config";
-import manifestJson from "./manifest.v4r10.json";
 import {
   BIG_FLOWERS,
   CREATURES,
@@ -19,7 +18,7 @@ import {
   TREE_CROWN_BASE,
 } from "./settings";
 
-// 배포본 manifest(v4r10 사본)와 분류표·코드가 서로 맞는지 본다
+// 지금 쓰는 에셋 목록(asset-kit/live)과 코드가 서로 맞는지 본다
 
 /** 올라가 있지만 일부러 받지 않는 에셋과 그 까닭 */
 const INTENTIONALLY_UNUSED: Record<string, string> = {
@@ -33,44 +32,21 @@ const INTENTIONALLY_UNUSED: Record<string, string> = {
   print_leaf: "열지 않은 게임의 옷 무늬 — 지금 쓰는 게임이 없다",
 };
 
-const assets: Record<string, { category: string; box?: number[] }> = manifestJson.assets;
-/** 모델이 아닌 것(하늘 그림·소리·옷 무늬·옷장 칸 그림) — 크기 상자가 없다 */
-const isModel = (key: string, category: string) =>
-  category !== "sky" && !category.startsWith("audio/") && !CATALOG[key]?.image;
+const assets: Record<string, { category: string }> = {
+  ...avatarList.assets,
+  ...worldList.assets,
+};
 const GAME_DIR = path.resolve(__dirname, "../game");
-
-describe("manifest 사본", () => {
-  it("버전 → 게임이 받는 버전과 같다", () => {
-    expect(manifestJson.version).toBe(TEUM_BUNDLE.version);
-  });
-
-  it("하늘 말고 모든 키 → 분류표에 같은 분류로 있다", () => {
-    const models = Object.entries(assets).filter(([, a]) => a.category !== "sky");
-    for (const [k, a] of models) expect(CATALOG[k]?.cat, k).toBe(a.category);
-  });
-
-  it("분류표의 모든 키 → manifest 에 있고, 쓰지 않는 옛 에셋은 없다", () => {
-    for (const k of Object.keys(CATALOG)) expect(assets[k], k).toBeDefined();
-    for (const k of RETIRED) expect(assets[k], k).toBeUndefined();
-  });
-
-  it("모든 모델 → 배치에 쓸 크기 상자(6개 숫자)가 있다", () => {
-    for (const [k, a] of Object.entries(assets)) {
-      if (!isModel(k, a.category)) continue;
-      expect(a.box?.length, k).toBe(6);
-    }
-  });
-});
 
 describe("코드가 쓰는 에셋 키", () => {
   const used = referencedKeys();
 
-  it("코드가 쓰는 키 → 모두 manifest 에 있다", () => {
+  it("코드가 쓰는 키 → 모두 목록에 있다", () => {
     const missing = [...used].filter((k) => !Object.hasOwn(assets, k));
     expect(missing).toEqual([]);
   });
 
-  it("manifest 의 키 → 코드가 쓰거나 일부러 받지 않는 것(까닭 있음)", () => {
+  it("목록의 키 → 코드가 쓰거나 일부러 받지 않는 것(까닭 있음)", () => {
     const unused = Object.keys(assets).filter(
       (k) => !used.has(k) && assets[k].category !== "sky" && !INTENTIONALLY_UNUSED[k],
     );
@@ -83,11 +59,10 @@ describe("코드가 쓰는 에셋 키", () => {
 });
 
 describe("아이템 표", () => {
-  it("아이템의 종류 → 에셋의 분류와 같다(부품의 모델은 avatar/<칸>, 무늬는 avatar/prints)", () => {
+  it("아이템의 종류 → 에셋의 분류와 같다(부품의 모델은 avatar/<칸>, 무늬는 avatar/print)", () => {
     for (const [id, { kind }] of Object.entries(ITEMS)) {
-      const isPrint = kind === "print",
-        key = assetKeyOf(id, isPrint ? "picture" : "model");
-      expect(assets[key]?.category, id).toBe(isPrint ? "avatar/prints" : `avatar/${kind}`);
+      const key = assetKeyOf(id, kind === "print" ? "picture" : "model");
+      expect(assets[key]?.category, id).toBe(`avatar/${kind}`);
     }
   });
 });
