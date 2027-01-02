@@ -45,7 +45,7 @@ export default function DuelResult({ record, rival, verdict }: DuelResultProps) 
     ];
   }, [myLook, rival.look, verdict]);
   return (
-    <section className="flex w-full max-w-[360px] flex-col items-center">
+    <section className="flex w-full max-w-[360px] flex-col items-center pc:max-w-[460px]">
       <p className="m-0 animate-[game-pop_0.5s_cubic-bezier(.3,1.6,.5,1)_both] text-[56px] leading-none font-black tracking-[-0.04em] motion-reduce:animate-none [@media(max-height:480px)]:text-[34px]">
         {gameLabel(VERDICT_LABEL[verdict])}
       </p>

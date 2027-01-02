@@ -60,7 +60,7 @@ export default function BottomSheet({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className={`box-border flex w-full flex-col gap-[12px] rounded-t-[24px] px-[24px] pt-[26px] pb-[28px] outline-none transition-transform duration-300 ease-out motion-reduce:transition-none starting:translate-y-full ${
+        className={`box-border flex w-full flex-col gap-[12px] rounded-t-[24px] px-[24px] pt-[26px] pb-[28px] outline-none pc:mx-auto pc:max-w-[528px] transition-transform duration-300 ease-out motion-reduce:transition-none starting:translate-y-full ${
           tone === "paper" ? "bg-(--tf-paper)" : "bg-(--tf-cream)"
         }`}
       >

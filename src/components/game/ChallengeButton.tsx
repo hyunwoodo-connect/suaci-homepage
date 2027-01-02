@@ -71,7 +71,7 @@ export default function ChallengeButton({ slug, playId, isMember, text }: Challe
       <button
         type="button"
         data-tone="sun"
-        className="play-btn w-full [@media(max-height:480px)]:px-[10px] [@media(max-height:480px)]:text-[15px]"
+        className="play-btn w-full pc:px-[12px]! pc:text-[min(20px,1.7vw)]! [@media(max-height:480px)]:px-[10px] [@media(max-height:480px)]:text-[15px]"
         onClick={() => void send()}
       >
         {gameLabel("challenge")}

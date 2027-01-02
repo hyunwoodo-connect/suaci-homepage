@@ -7,10 +7,9 @@
    ══════════════════════════════════════════════════ */
 
 /* 넓은 화면의 이름들 — 눕힌 폰은 폭이 넓어도 낮아서 어디에도 들지 않는다.
-   pc: 게임 틀(시작·끝·게임 안의 표시)이 두 칸으로 벌어진다 / split: refresh 가 섬과 탭으로 나뉜다 / snug·roomy: 그때 탭 내용의 칸이 좁다·넉넉하다 */
+   pc: 게임 틀(시작·끝·게임 안의 표시)이 두 칸으로 벌어진다 / split: refresh 가 섬과 탭으로 나뉜다 / roomy: 탭 내용의 칸이 넉넉해 판 안을 두 칸으로 가른다 */
 @custom-variant pc (@media (min-width: 1024px) and (min-height: 600px));
 @custom-variant split (@media (min-width: 1200px) and (min-height: 600px));
-@custom-variant snug (@media (min-width: 1200px) and (max-width: 1699.98px) and (min-height: 600px));
 @custom-variant roomy (@media ((min-width: 1024px) and (max-width: 1199.98px)) or (min-width: 1700px));
 
 @theme inline {
@@ -1074,6 +1073,18 @@ video {
 button.play-chip {
   flex-shrink: 1;
 }
+/* 옷장의 칸(lib/avatar/closet.ts) — 마우스가 닿으면 떠오른다 */
+.play-cell {
+  transition:
+    transform 0.12s ease-out,
+    filter 0.12s ease-out;
+}
+@media (hover: hover) {
+  .play-cell:hover {
+    filter: brightness(1.05);
+    transform: translateY(-2px);
+  }
+}
 /* 탭 줄: 폰은 화면 맨 아래(엄지 자리)에 붙고, 넓은 화면은 섬 아래에 있다가 스크롤하면 위에 남는다 */
 .play-tabs {
   position: fixed;
@@ -1154,6 +1165,20 @@ button.play-chip {
   /* 탭을 바꾸면 위에 붙은 띠와 탭 줄 바로 아래에서 시작한다 */
   .play-tabpanel {
     scroll-margin-top: calc(var(--store-bar) + 84px);
+  }
+}
+/* PC 화면: 붙어 있는 탭 줄 뒤로 지나가는 카드가 탭 둘레에 조각나 보이지 않게 하늘 한 겹을 깐다 */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .play-side::before {
+    position: sticky;
+    top: var(--store-bar);
+    z-index: 9;
+    display: block;
+    height: 104px;
+    margin-bottom: -104px;
+    background: linear-gradient(var(--sky-low) 72%, transparent);
+    pointer-events: none;
+    content: "";
   }
 }
 /* 넓은 화면의 refresh: 다른 화면처럼 반으로 나눈다 — 왼쪽은 화면 높이만큼 큰 내 섬이 붙어 있고, 오른쪽에서 탭과 내용이 스크롤된다.
@@ -1253,7 +1278,8 @@ button.play-chip {
 }
 @media (prefers-reduced-motion: reduce) {
   .play-btn,
-  .play-card {
+  .play-card,
+  .play-cell {
     transition: none;
   }
 }

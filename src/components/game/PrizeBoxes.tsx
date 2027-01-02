@@ -188,7 +188,7 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
         </div>
         <h2
           id={titleId}
-          className="relative m-0 animate-[game-pop_0.5s_cubic-bezier(.3,1.6,.5,1)_both] text-[52px] pc:text-[72px] [@media(max-height:480px)]:text-[26px] leading-none font-medium tracking-[-0.04em]"
+          className="relative m-0 animate-[game-pop_0.5s_cubic-bezier(.3,1.6,.5,1)_both] text-[52px] pc:text-[min(72px,7.6dvh)] [@media(max-height:480px)]:text-[26px] leading-none font-medium tracking-[-0.04em]"
         >
           {gameLabel("cleared")}
         </h2>
@@ -456,7 +456,7 @@ function EndScene({
           {standing ? <WeekLadder standing={standing} /> : null}
           {earned > 0 ? (
             <p className="m-0 flex flex-col items-center gap-[6px]">
-              <span className="num text-[40px] leading-none font-medium tracking-[-0.04em]">
+              <span className="num text-[40px] leading-none font-medium tracking-[-0.04em] pc:text-[56px]">
                 {gameLabel("earned", { points: earned })}
               </span>
               {outcome.balance === undefined ? null : (
@@ -469,7 +469,7 @@ function EndScene({
           {items.length > 0 ? (
             <ul
               aria-label={gameLabel("won")}
-              className="m-0 flex w-full max-w-[420px] list-none justify-center gap-[10px] p-0"
+              className="m-0 flex w-full max-w-[420px] list-none justify-center gap-[10px] p-0 pc:max-w-[540px]"
             >
               {items.map((prize, i) => (
                 <li key={i} className="w-[calc((100%-20px)/3)]">
@@ -492,12 +492,14 @@ function EndScene({
             </a>
           ) : null}
           {guest ? (
-            <p className="m-0 flex flex-col items-center gap-[2px] text-center text-[14px] leading-[1.4] text-grey">
-              {guest.top ? <span className="num text-[16px] text-ink">{guest.top}</span> : null}
+            <p className="m-0 flex flex-col items-center gap-[2px] text-center text-[14px] leading-[1.4] text-grey pc:text-[17px]">
+              {guest.top ? (
+                <span className="num text-[16px] text-ink pc:text-[19px]">{guest.top}</span>
+              ) : null}
               {guest.text}
               <a
                 href={`${LOGIN_PATH}?next=${REFRESH_PATH}`}
-                className="flex min-h-[44px] items-center text-[15px] font-medium text-ink underline underline-offset-[4px]"
+                className="flex min-h-[44px] items-center text-[15px] font-medium text-ink underline underline-offset-[4px] pc:text-[18px]"
               >
                 {gameLabel("login")}
               </a>
@@ -559,8 +561,8 @@ function RecordHero({ record }: RecordHeroProps) {
   // "1분 12.3초"처럼 긴 기록은 펑 밖으로 나가지 않게 줄인다
   const heroSize =
     value.length > LONG_RECORD
-      ? "text-[min(38px,10vw)] pc:text-[50px]"
-      : "text-[min(52px,13vw)] pc:text-[66px]";
+      ? "text-[min(38px,10vw)] pc:text-[min(44px,5.4dvh)]"
+      : "text-[min(52px,13vw)] pc:text-[min(66px,8dvh)]";
   if (!stamp) {
     return (
       <p className="m-0 flex flex-col items-center gap-[8px]">
@@ -620,7 +622,7 @@ function WeekLadder({ standing }: WeekLadderProps) {
   return (
     <section
       aria-label={gameLabel("week")}
-      className="flex w-full max-w-[420px] animate-[game-rise_0.4s_ease-out_both] flex-col gap-[10px] motion-reduce:animate-none"
+      className="flex w-full max-w-[420px] pc:max-w-[480px] animate-[game-rise_0.4s_ease-out_both] flex-col gap-[10px] motion-reduce:animate-none"
     >
       <p aria-hidden="true" className="m-0 text-[13px] leading-none text-grey">
         {gameLabel("week")}
@@ -631,7 +633,7 @@ function WeekLadder({ standing }: WeekLadderProps) {
             <li
               key={row.rank}
               aria-current={row.isMe ? "true" : undefined}
-              className={`num grid h-[40px] grid-cols-[44px_1fr_auto] items-center gap-[8px] px-[12px] text-[16px] ${row.isMe ? "rounded-[2px] bg-ink font-medium text-paper" : ""}`}
+              className={`num grid h-[40px] grid-cols-[44px_1fr_auto] items-center gap-[8px] px-[12px] text-[16px] pc:h-[48px] pc:text-[19px] ${row.isMe ? "rounded-[2px] bg-ink font-medium text-paper" : ""}`}
             >
               <span className="text-[14px]">{gameLabel("rank", { rank: row.rank })}</span>
               <span className="min-w-0 truncate">{row.name}</span>
@@ -663,7 +665,9 @@ function PrizeTile({ prize }: PrizeTileProps) {
           <BodyMark item={prize.item} className="absolute right-[-4px] bottom-[-4px] size-[36px]" />
         ) : null}
       </span>
-      <figcaption className="text-center text-[13px] leading-[1.3]">{prizeName(prize)}</figcaption>
+      <figcaption className="text-center text-[13px] leading-[1.3] pc:text-[16px]">
+        {prizeName(prize)}
+      </figcaption>
     </figure>
   );
 }

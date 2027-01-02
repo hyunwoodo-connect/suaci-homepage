@@ -1,3 +1,5 @@
+import { isPcScreen } from "@/lib/game-kit/dom";
+
 import {
   BACK_ICON,
   BODY_ICON,
@@ -20,6 +22,7 @@ import { canMoveIn, ISLE_IDS, MOVE_IN, ownedOf, piecesOf, wearsOwned } from "./s
 import { SET_TRIAL } from "./wardrobe";
 
 // 꾸미기 씬의 화면. 아바타 양옆에 장비 칸(지금 걸친 것), 아래에 섬마다의 한 벌(도감)이나 고른 칸의 옷 서랍, 위에 뒤로·되돌리기·아무거나.
+// PC 화면에서는 아바타가 왼쪽에 크게 서고, 옷 판은 오른쪽에 화면 높이만큼 선다.
 // 무엇을 할지는 꾸미기 씬(Studio)이 정한다 — 여기는 그리고, 눌린 것을 알리기만 한다. 누르는 칸은 44px 이상.
 // 단추 모양은 refresh 의 것(globals.css 의 play-*)을 쓴다
 
@@ -27,7 +30,7 @@ const FONT = '-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans 
 // 사이트의 두 색(globals.css `:root` 의 `--ink`·`--paper`)
 const INK = "#08341e",
   PAPER = "#caf15e";
-/** 옷장 판이 오르내리는 움직임. 닫힐 때는 다 내려간 뒤에 숨긴다 */
+/** 옷장 판이 들어오고 나가는 움직임. 닫힐 때는 다 나간 뒤에 숨긴다 */
 const SHEET_OPENING = "transform .28s cubic-bezier(.2,1.1,.4,1)",
   SHEET_CLOSING = "transform .2s, visibility 0s linear .2s";
 /** 섬의 카드 바탕(하늘색을 옅게) */
@@ -49,6 +52,16 @@ const UNDER_SUIT: readonly LookTab[] = ["top", "bot", "shoe"];
 const SLOTS_TOP = 78,
   SLOT_GAP = 7,
   SHORT_PX = 480;
+/** PC 화면의 옷 판: 화면 폭에서 차지하는 몫과 가장 좁은·넓은 폭(px) */
+const SIDE_SHARE = 0.44,
+  SIDE_MIN = 440,
+  SIDE_MAX = 760;
+/** PC 화면의 장비 칸 크기(px)와 무대 가운데에서 떨어진 거리(무대 폭의 몫), 발밑에 섬이 보이게 비우는 몫(화면 높이) */
+const PC_SLOT = 60,
+  PC_SLOT_REACH = 0.38,
+  PC_FOOT = 0.14;
+/** PC 화면의 서랍 한 줄에 서는 옷의 수 */
+const PC_CELLS = 5;
 /** 섬 카드의 가장 좁은 폭(px)과, 카드의 칸에 등급 이름을 적지 않는 화면 폭(px) */
 const CARD_PX = 270,
   NARROW_PX = 360;
@@ -113,6 +126,8 @@ export class Closet {
   private readonly slots = new Map<LookTab, HTMLButtonElement>();
   /** 장비 칸의 높이(px). 0 이면 화면 높이를 따른다 */
   private slotSize = 0;
+  /** PC 화면인가 — 판이 아래가 아니라 오른쪽에 선다 */
+  private isWide = false;
   private readonly labels: ClosetLabels;
   private tab: LookTab = "top";
   /** 아래 판에 섬의 한 벌을 보이나(아니면 고른 칸의 서랍) */
@@ -167,16 +182,10 @@ export class Closet {
     this.sheet = document.createElement("div");
     Object.assign(this.sheet.style, {
       position: "fixed",
-      left: "0",
       right: "0",
       bottom: "0",
-      margin: "0 auto",
-      maxWidth: "760px",
       background: "#fff",
       border: `3px solid ${INK}`,
-      borderBottom: "0",
-      borderRadius: "28px 28px 0 0",
-      padding: "12px 14px calc(14px + env(safe-area-inset-bottom))",
       transform: "translateY(110%)",
       transition: SHEET_CLOSING,
       visibility: "hidden",
@@ -192,8 +201,6 @@ export class Closet {
     this.tip.className = "play-tag";
     Object.assign(this.tip.style, {
       position: "absolute",
-      left: "50%",
-      bottom: "calc(100% + 10px)",
       transform: "translateX(-50%)",
       margin: "0",
       whiteSpace: "nowrap",
@@ -228,9 +235,18 @@ export class Closet {
     parent.append(this.stage, this.sheet);
   }
 
-  /** 옷장 판의 높이(px) — 카메라가 그 위에 아바타를 담는다 */
-  get sheetHeight(): number {
-    return this.sheet.offsetHeight;
+  /** 아바타의 발밑 아래로 비워 둘 높이(px) — 카메라가 그 위에 아바타를 담는다 */
+  get footRoom(): number {
+    return this.isWide ? innerHeight * PC_FOOT : this.sheet.offsetHeight;
+  }
+
+  /** 오른쪽에 선 판이 덮는 폭(px). 아래에 깔린 판이면 0 */
+  get sideWidth(): number {
+    if (!this.isWide) return 0;
+    const share = innerWidth * SIDE_SHARE,
+      atLeast = Math.max(SIDE_MIN, share),
+      width = Math.min(SIDE_MAX, atLeast);
+    return Math.round(width);
   }
 
   /** 화면 가장자리에서 장비 칸의 안쪽 끝까지(px) — 펫이 그 뒤에 숨지 않게 카메라가 물러선다 */
@@ -244,47 +260,100 @@ export class Closet {
     return edge;
   }
 
-  /** 화면 크기에 맞춘다: 장비 칸은 판에 가리지 않게 줄을 나누고, 눕힌 폰에서는 판을 줄인다(뒤로 단추가 있어 OK 는 접는다) */
+  /** 화면 크기에 맞춘다: 판을 아래나 오른쪽에 놓고, 장비 칸은 판에 가리지 않게 줄을 나누고, 눕힌 폰에서는 판을 줄인다(뒤로 단추가 있어 OK 는 접는다) */
   fit() {
+    this.place();
     const isShort = innerHeight < SHORT_PX;
     // 눕힌 폰은 낮아서 보기 단추 둘을 옷장 왼쪽에 세운다
-    this.sheet.style.display = isShort ? "flex" : "block";
-    this.sheet.style.gap = "12px";
+    this.sheet.style.display = isShort || this.isWide ? "flex" : "block";
+    this.sheet.style.flexDirection = this.isWide ? "column" : "row";
+    this.sheet.style.gap = this.isWide ? "8px" : "12px";
     this.heading.style.flexDirection = isShort ? "column" : "row";
     this.heading.style.alignItems = isShort ? "stretch" : "center";
     this.grid.style.flex = "1";
+    this.grid.style.minHeight = "0";
     this.done.style.display = isShort ? "none" : "";
     // 섬 카드는 옷 다섯 칸까지 한눈에 들어와야 한다
-    const shortHeight = this.isSets ? "min(152px, 42vh)" : "104px";
-    this.grid.style.height = isShort ? shortHeight : "min(196px, 26vh)";
+    const shortHeight = this.isSets ? "min(152px, 42vh)" : "104px",
+      tallHeight = this.isWide ? "auto" : "min(196px, 26vh)";
+    this.grid.style.height = isShort ? shortHeight : tallHeight;
+    this.grid.style.gridTemplateColumns = this.gridColumns;
     // 낮은 화면에서는 장비 칸을 위 단추들의 안쪽에 세운다 — 단추 아래에는 한 줄 자리뿐이라 아바타의 얼굴을 덮는다
     const top = isShort ? 12 : SLOTS_TOP,
       inset = isShort ? 76 : 12,
-      free = innerHeight - this.sheetHeight - top - 6,
-      threeRows = (free - 2 * SLOT_GAP) / 3,
-      fitting = Math.min(48, threeRows),
-      size = isShort ? Math.max(36, fitting) : 0;
-    this.slotSize = size;
+      reach = this.isWide ? (innerWidth - this.sideWidth) * PC_SLOT_REACH : 330,
+      covered = this.isWide ? 0 : this.sheet.offsetHeight,
+      free = innerHeight - covered - top - 6;
+    this.slotSize = this.fittingSlot(free, isShort);
     for (const [i, column] of this.columns.entries()) {
       const side = i === 0 ? "left" : "right";
       column.style.top = `calc(${top}px + env(safe-area-inset-top))`;
-      column.style[side] = `max(${inset}px + env(safe-area-inset-${side}), 50vw - 330px)`;
+      column.style[side] = `max(${inset}px + env(safe-area-inset-${side}), 50% - ${reach}px)`;
       column.style.height = `${free}px`;
     }
     for (const slot of this.slots.values()) this.resize(slot);
+  }
+
+  // 판의 자리: PC 화면은 오른쪽에 높게, 나머지는 아래에 낮게. 무대는 판이 덮지 않는 곳만 차지한다
+  private place() {
+    const isWide = isPcScreen(document.documentElement);
+    this.isWide = isWide;
+    const side = this.sideWidth;
+    this.stage.style.right = `${side}px`;
+    Object.assign(this.sheet.style, {
+      top: isWide ? "0" : "auto",
+      left: isWide ? "auto" : "0",
+      width: isWide ? `${side}px` : "auto",
+      maxWidth: isWide ? "none" : "760px",
+      margin: isWide ? "0" : "0 auto",
+      borderWidth: isWide ? "0 0 0 3px" : "3px 3px 0",
+      borderRadius: isWide ? "28px 0 0 28px" : "28px 28px 0 0",
+      padding: isWide ? "20px 22px" : "12px 14px calc(14px + env(safe-area-inset-bottom))",
+    });
+    // 이름표는 판 바로 위, 판이 옆에 서면 아바타의 발밑
+    this.tip.style.left = isWide ? `calc((${side}px - 100vw) / 2)` : "50%";
+    this.tip.style.bottom = isWide ? "28px" : "calc(100% + 10px)";
+  }
+
+  // 장비 칸의 크기: 눕힌 폰은 세 줄이 서게 줄이고, PC 화면은 한 줄로 다 서는 만큼 키운다. 0 이면 화면 높이를 따른다
+  private fittingSlot(free: number, isShort: boolean): number {
+    if (isShort) {
+      const threeRows = (free - 2 * SLOT_GAP) / 3,
+        fitting = Math.min(48, threeRows);
+      return Math.max(36, fitting);
+    }
+    if (!this.isWide) return 0;
+    const rows = LOOK_TABS.length - LEFT_TABS.length,
+      oneColumn = (free - (rows - 1) * SLOT_GAP) / rows,
+      fitting = Math.min(PC_SLOT, oneColumn);
+    return Math.max(44, fitting);
+  }
+
+  private get gridColumns(): string {
+    if (this.isSets) return `repeat(auto-fill,minmax(min(${CARD_PX}px,100%),1fr))`;
+    return this.isWide ? `repeat(${PC_CELLS},1fr)` : "repeat(auto-fill,minmax(70px,1fr))";
   }
 
   private resize(slot: HTMLButtonElement) {
     const isFree = this.slotSize === 0;
     slot.style.height = isFree ? "min(48px, 7.2vh)" : `${this.slotSize}px`;
     slot.style.minHeight = isFree ? "44px" : "0";
+    slot.style.width = this.isWide ? `${this.slotSize}px` : "48px";
   }
 
   /** 열고 닫는다 */
   show(on: boolean) {
     this.stage.style.display = on ? "block" : "none";
+    this.fit();
+    const away = this.isWide ? "translateX(110%)" : "translateY(110%)";
+    if (on) {
+      // 들어올 쪽에 먼저 가져다 둔다 — 닫혀 있는 동안 창 크기가 바뀌었을 수 있다
+      this.sheet.style.transition = "none";
+      this.sheet.style.transform = away;
+      void this.sheet.offsetWidth;
+    }
     this.sheet.style.transition = on ? SHEET_OPENING : SHEET_CLOSING;
-    this.sheet.style.transform = on ? "none" : "translateY(110%)";
+    this.sheet.style.transform = on ? "none" : away;
     this.sheet.style.visibility = on ? "visible" : "hidden";
     this.sheet.inert = !on;
     if (!on) this.tip.style.visibility = "hidden";
@@ -304,7 +373,7 @@ export class Closet {
   cheerSet(name: string) {
     if (!("animate" in this.stage)) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const middle = (innerHeight - this.sheetHeight) / 2 + 30,
+    const middle = (innerHeight - this.footRoom) / 2 + 30,
       { count, colors } = BURST.legend;
     for (let i = 0; i < count; i++) {
       const color = colors[i % colors.length];
@@ -320,7 +389,7 @@ export class Closet {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const rarity = rarityOf(value),
       { count, colors } = BURST[rarity];
-    const middle = (innerHeight - this.sheetHeight) / 2 + 30;
+    const middle = (innerHeight - this.footRoom) / 2 + 30;
     for (let i = 0; i < count; i++) {
       const color = colors[i % colors.length];
       this.throwBit(color, middle);
@@ -351,9 +420,7 @@ export class Closet {
     const cells = this.isSets
       ? isles.map((isle) => this.setCard(isle, look, locks))
       : values.map((value) => this.cell(this.tab, value, look, locks));
-    this.grid.style.gridTemplateColumns = this.isSets
-      ? `repeat(auto-fill,minmax(min(${CARD_PX}px,100%),1fr))`
-      : "repeat(auto-fill,minmax(70px,1fr))";
+    this.grid.style.gridTemplateColumns = this.gridColumns;
     const scrolled = this.grid.scrollTop;
     this.grid.replaceChildren(...cells);
     this.grid.scrollTop = scrolled;
@@ -401,6 +468,7 @@ export class Closet {
       isOn = this.isSets === isSets,
       pressed = String(isOn);
     b.type = "button";
+    b.className = "play-cell";
     b.textContent = text;
     b.dataset.value = isSets ? "view:sets" : "view:slot";
     b.setAttribute("aria-pressed", pressed);
@@ -530,6 +598,7 @@ export class Closet {
     const isOn = look[tab] === value,
       b = document.createElement("button");
     b.type = "button";
+    b.className = "play-cell";
     b.dataset.value = value;
     Object.assign(b.style, {
       position: "relative",
@@ -643,7 +712,6 @@ export class Closet {
     const column = document.createElement("div");
     Object.assign(column.style, {
       position: "absolute",
-      top: `calc(${SLOTS_TOP}px + env(safe-area-inset-top))`,
       display: "flex",
       flexDirection: "column",
       // 세로로 다 못 서면 아바타 쪽으로 한 줄 더 선다
@@ -652,14 +720,13 @@ export class Closet {
       // 줄 사이의 빈 곳은 무대다 — 밀어서 돌리는 손을 막지 않는다
       pointerEvents: "none",
       gap: `${SLOT_GAP}px`,
-      // 넓은 화면에서는 아바타 가까이 선다
-      [side]: `max(12px + env(safe-area-inset-${side}), 50vw - 330px)`,
     });
     const isLeft = side === "left";
     for (const tab of LOOK_TABS) {
       if (LEFT_TABS.includes(tab) !== isLeft) continue;
       const slot = document.createElement("button");
       slot.type = "button";
+      slot.className = "play-cell";
       slot.addEventListener("click", () => {
         this.tab = tab;
         this.open(false);
@@ -687,7 +754,6 @@ export class Closet {
     slot.replaceChildren();
     slot.style.cssText = "";
     Object.assign(slot.style, {
-      width: "48px",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",

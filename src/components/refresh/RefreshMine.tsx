@@ -133,8 +133,8 @@ function Member({ me, tickets }: MemberProps) {
   const counted = useCountUp(me.points.balance);
   const shown = counted.toLocaleString("en-US");
   return (
-    <div className="pointer-events-auto relative flex w-full items-center justify-between gap-[6px] md:justify-end md:gap-[10px]">
-      {/* 폰에서는 양 끝으로 갈라 선다 — 가운데에 아바타의 얼굴이 있다 */}
+    <div className="pointer-events-auto relative flex w-full items-center justify-between gap-[6px] md:justify-end md:gap-[10px] split:flex-col split:items-end">
+      {/* 폰에서는 양 끝으로 갈라 서고, 섬이 왼쪽 반에 서는 화면에서는 오른쪽에 두 줄로 쌓인다 — 가운데에 아바타의 얼굴이 있다 */}
       <div className="flex shrink-0 gap-[6px] md:gap-[10px]">
         <p className="play-chip num m-0">
           <span className="sr-only">{t("points")}</span>
@@ -156,7 +156,7 @@ function Member({ me, tickets }: MemberProps) {
         type="button"
         aria-label={`${t("rename")} — ${me.name}`}
         aria-expanded={isEditing}
-        className="play-chip min-w-0 cursor-pointer"
+        className="play-chip min-w-0 cursor-pointer split:max-w-[36%]"
         onClick={() => setIsEditing((was) => !was)}
       >
         <span className="truncate">{me.name}</span>

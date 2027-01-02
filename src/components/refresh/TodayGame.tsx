@@ -40,7 +40,7 @@ export default function TodayGame({ games }: TodayGameProps) {
       href={`${REFRESH_PATH}/${event.slug}`}
       className="play-panel group block overflow-hidden md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
     >
-      <div className="relative aspect-[2/1] overflow-hidden bg-[#e8f8ff] max-md:border-b-[3px] max-md:border-ink md:aspect-[4/3] md:border-r-[3px] md:border-ink">
+      <div className="relative aspect-[2/1] overflow-hidden bg-[#e8f8ff] max-md:border-b-[3px] max-md:border-ink md:aspect-[4/3] pc:aspect-auto pc:min-h-[320px] md:border-r-[3px] md:border-ink">
         {thumbnail ? (
           <Image
             src={thumbnail}

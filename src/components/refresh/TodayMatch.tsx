@@ -47,7 +47,7 @@ export default function TodayMatch({ today, games, gameNames = {} }: TodayMatchP
   return (
     <section
       aria-label={t("label")}
-      className="play-panel grid gap-x-[36px] gap-y-[10px] px-[14px] pt-[14px] pb-[16px] md:grid-cols-2 snug:grid-cols-1! snug:grid-rows-none! roomy:grid-cols-[minmax(0,1fr)_500px] md:grid-rows-[auto_auto_auto_auto_auto_1fr] md:gap-y-[16px] md:px-[26px] md:pt-[22px] md:pb-[26px]"
+      className="play-panel grid gap-x-[36px] gap-y-[10px] px-[14px] pt-[14px] pb-[16px] md:grid-cols-2 split:grid-cols-1! split:grid-rows-none! roomy:grid-cols-[minmax(0,1fr)_500px] md:grid-rows-[auto_auto_auto_auto_auto_1fr] md:gap-y-[16px] md:px-[26px] md:pt-[22px] md:pb-[26px]"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-[10px] gap-y-[6px]">
         <h2 className="m-0 text-[21px] leading-none font-extrabold tracking-[-0.04em] md:text-[32px]">
@@ -81,7 +81,7 @@ export default function TodayMatch({ today, games, gameNames = {} }: TodayMatchP
       <p className="m-0 text-[13px] leading-[1.35] font-semibold break-keep md:text-[17px]">
         {t("how")}
       </p>
-      <div className="md:col-start-2 md:row-span-6 md:row-start-1 snug:col-start-1! snug:row-auto! snug:mx-auto snug:w-full snug:max-w-[600px]">
+      <div className="md:col-start-2 md:row-span-6 md:row-start-1 split:col-start-1! split:row-auto! split:mx-auto split:w-full split:max-w-[600px] min-[1700px]:max-w-[720px]!">
         <Podium rows={rows} kind={game.rank} />
       </div>
       <MyPlace today={today} href={href} key={kstDay} />

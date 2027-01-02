@@ -131,7 +131,7 @@ export default function AvatarStage({ gameNames = {}, corner }: AvatarStageProps
     <section aria-labelledby={headingId}>
       <figure className="m-0">
         {/* 오른쪽 칸의 끝에서 끝까지(홈의 사진 컷처럼). 이 칸은 꾸미는 동안에도 자리를 지킨다 — 틀이 화면을 덮으러 나가도 아래가 밀려 올라오지 않는다 */}
-        <div className="relative h-[max(270px,39svh)] md:h-[max(300px,42svh)] split:h-[calc(100dvh-var(--store-bar))] bg-[var(--sky-low)]">
+        <div className="relative h-[max(270px,39svh)] md:h-[max(300px,42svh)] pc:h-[56svh] split:h-[calc(100dvh-var(--store-bar))] bg-[var(--sky-low)]">
           <div ref={frameRef} tabIndex={-1} {...frameProps}>
             <canvas
               ref={canvasRef}

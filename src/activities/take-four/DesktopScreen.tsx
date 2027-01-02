@@ -19,7 +19,7 @@ interface DesktopScreenProps {
 /** PC 안내. 부스는 폰 전용이라 QR이나 주소로 폰으로 옮겨 가게 한다. */
 export default function DesktopScreen({ slug, url, label }: DesktopScreenProps) {
   return (
-    <Screen tone="lime">
+    <Screen tone="lime" isWide>
       {/* 시안 PC 칸(420)은 실제 주소가 한 줄에 안 들어가 480으로 넓힌다. Screen 여백(20·24·28)에 더해 시안 PC 여백 28·40·40을 맞춘다 */}
       <div className="flex flex-1 flex-col px-[16px] pt-[8px] pb-[12px]">
         <TopBar start={<Wordmark size="lg" />} label={label} />

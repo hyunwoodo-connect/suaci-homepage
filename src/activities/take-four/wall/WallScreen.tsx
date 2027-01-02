@@ -224,7 +224,7 @@ export default function WallScreen({ event, now }: WallScreenProps) {
         ) : null}
       </div>
 
-      <div className="fixed inset-x-[24px] bottom-[28px] z-[5]">
+      <div className="fixed inset-x-[24px] pc:inset-x-[calc(50%-240px)] bottom-[28px] z-[5]">
         <PillButton href={`${base}/booth`}>나도 찍기</PillButton>
       </div>
 

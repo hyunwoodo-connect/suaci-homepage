@@ -103,6 +103,7 @@ export class Studio {
       for (const key of Object.keys(PARTS)) this.host.need(key);
       this.wardrobe.prefetchPrints(PRINTS);
     } else {
+      this.host.camera.clearViewOffset();
       this.wardrobe.endTrial();
       // 꾸몄다고 적은 뒤에 알린다 — 듣는 쪽이 꾸민 차림만 계정에 올린다
       this.wardrobe.markDressed();
@@ -126,13 +127,14 @@ export class Studio {
     const { camera } = this.host;
     // 단추 줄과 옷장 판 사이에 머리끝부터 발밑까지 담기는 거리
     const height = Math.max(1, innerHeight),
-      foot = height - this.closet.sheetHeight,
+      foot = height - this.closet.footRoom,
       free = foot - HEAD_PX,
       room = Math.max(120, free),
       perPx = (TOP - FLOOR) / room,
       halfFov = THREE.MathUtils.degToRad(FOV) / 2,
       // 펫은 몸 옆에 떠 있다 — 좁은 화면에서는 장비 칸 뒤에 숨지 않을 만큼 물러선다
-      beside = innerWidth / 2 - this.closet.slotsWidth,
+      covered = this.closet.sideWidth,
+      beside = (innerWidth - covered) / 2 - this.closet.slotsWidth,
       side = Math.max(56, beside),
       wide = this.wardrobe.look.pet === "" ? 0 : PET_REACH / side,
       want = Math.max(perPx, wide);
@@ -143,7 +145,8 @@ export class Studio {
     const offset = height / 2 - (HEAD_PX + room / 2),
       y = (TOP + FLOOR) / 2 - offset * span;
     camera.fov = FOV;
-    camera.updateProjectionMatrix();
+    // 판이 오른쪽에 서면 그만큼 그림을 왼쪽으로 민다 — 아바타가 남은 자리의 가운데에 선다
+    camera.setViewOffset(innerWidth, height, covered / 2, 0, innerWidth, height);
     camera.up.set(0, 1, 0);
     const eye = y + 0.35;
     camera.position.set(0, eye, distance);

@@ -13,8 +13,9 @@ import { useCleared } from "./useCleared";
 
 // 누르면 살짝 눌린다 — 손짓에 답하는 움직임이라 줄어든 움직임에서도 크기만 그대로 둔다
 const PRESS = "transition-transform duration-200 ease-out motion-reduce:transition-none";
-/** 한 줄의 스티커 수(폰) — 빈 자리는 이 줄을 채울 만큼만 그린다 */
-const STICKERS_PER_ROW = 4;
+/** 한 줄의 스티커 수(폰·PC) — 빈 자리는 이 줄을 채울 만큼만 그린다 */
+const STICKERS_PER_ROW = 4,
+  STICKERS_PER_WIDE_ROW = 8;
 
 interface StickerBookProps {
   games: readonly LobbyGame[];
@@ -25,12 +26,9 @@ export default function StickerBook({ games }: StickerBookProps) {
   const t = useTranslations("refresh");
   const { done, total, takenToday } = useCleared(games);
   if (total === 0) return null;
-  const need = done.length / STICKERS_PER_ROW,
-    filled = Math.ceil(need),
-    rows = Math.max(1, filled);
   const left = total - done.length;
-  const vacant = rows * STICKERS_PER_ROW - done.length;
-  const blanks = Math.min(left, vacant);
+  const blanks = Math.min(left, vacantIn(STICKERS_PER_ROW, done.length));
+  const wideBlanks = Math.min(left, vacantIn(STICKERS_PER_WIDE_ROW, done.length));
   return (
     <div className="play-panel flex flex-col gap-[16px] px-[16px] pt-[18px] pb-[20px] md:px-[28px] md:py-[26px]">
       <h2 className="play-title num m-0 flex items-center gap-[10px] text-[26px] leading-[1.1] tracking-[-0.03em] md:text-[34px]">
@@ -50,8 +48,12 @@ export default function StickerBook({ games }: StickerBookProps) {
             />
           </li>
         ))}
-        {Array.from({ length: blanks }, (_, index) => (
-          <li key={index} aria-hidden="true">
+        {Array.from({ length: wideBlanks }, (_, index) => (
+          <li
+            key={index}
+            aria-hidden="true"
+            className={index < blanks ? "" : "hidden pc:list-item"}
+          >
             <span className="flex aspect-square items-center justify-center rounded-full border-[3px] border-dashed border-ink/30 text-[24px] font-extrabold text-ink/30">
               ?
             </span>
@@ -111,4 +113,14 @@ function Sticker({ game, isTilted, hasReward }: StickerProps) {
       ) : null}
     </Link>
   );
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 마지막 줄까지 채우려면 비는 자리 수(하나도 없으면 한 줄)
+function vacantIn(perRow: number, count: number): number {
+  const need = count / perRow,
+    filled = Math.ceil(need),
+    rows = Math.max(1, filled);
+  return rows * perRow - count;
 }

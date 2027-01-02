@@ -46,7 +46,9 @@ export default function DailyQuest({ board, lucky, games }: DailyQuestProps) {
   const next = board.quest.find((game) => !cleared.has(game.eventId));
   const hasQuest = board.quest.length > 0;
   return (
-    <section className="play-panel flex flex-col gap-[18px] px-[16px] pt-[18px] pb-[22px] md:px-[28px] md:py-[24px] roomy:grid roomy:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] roomy:items-start roomy:gap-x-[28px]">
+    <section
+      className={`play-panel flex flex-col gap-[18px] px-[16px] pt-[18px] pb-[22px] md:px-[28px] md:py-[24px] ${hasQuest ? "roomy:grid roomy:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] roomy:gap-x-[28px]" : ""}`}
+    >
       <div className="flex flex-col gap-[18px]">
         <h2 className="play-title num m-0 flex items-baseline justify-between text-[28px] leading-[1.1] tracking-[-0.03em] md:text-[40px]">
           {t("quest")}
@@ -100,7 +102,7 @@ function QuestTile({ slug, title, picture, isDone }: QuestTileProps) {
       href={`${REFRESH_PATH}/${slug}`}
       className="group flex flex-col gap-[7px] text-center text-ink no-underline"
     >
-      <span className="relative block aspect-square overflow-hidden rounded-[20px] border-[3px] border-ink bg-[#e8f8ff] shadow-[0_5px_0_var(--ink)] transition-transform duration-100 group-active:translate-y-[4px]">
+      <span className="relative block aspect-square overflow-hidden rounded-[20px] border-[3px] border-ink bg-[#e8f8ff] shadow-[0_5px_0_var(--ink)] transition-transform duration-100 group-hover:-translate-y-[3px] group-active:translate-y-[4px]">
         {picture ? (
           <Image
             src={picture}
@@ -192,7 +194,7 @@ function Chest({ board, lucky, isQuestDone }: ChestProps) {
     <div
       ref={boxRef}
       tabIndex={-1}
-      className="flex flex-col gap-[14px] rounded-[24px] border-[3px] border-ink bg-[#fff8dc] px-[14px] py-[14px] outline-none md:px-[24px] md:py-[20px]"
+      className="flex flex-col gap-[14px] rounded-[24px] border-[3px] border-ink bg-[#fff8dc] px-[14px] py-[14px] outline-none md:px-[24px] md:py-[20px] roomy:justify-evenly"
     >
       <div className="flex items-center gap-[14px]">
         <span

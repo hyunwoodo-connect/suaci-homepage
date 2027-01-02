@@ -22,6 +22,8 @@ import PrizeReveal, { PrizeAmount, Ticket } from "./PrizeReveal";
 import { formatRankValue } from "./rank-format";
 import { TIER_COLORS } from "./tiers";
 
+/** PC 화면의 섬 칸: 화면 높이만큼 크게 왼쪽에 선다(내 섬과 같다) */
+const STAGE_PC = "pc:h-[calc(100dvh-var(--store-bar))] pc:border-r-[3px] pc:border-ink";
 /** 보물이 묻힌 자리 */
 const SPOTS = [0, 1, 2] as const;
 /** 하루에 파는 섬의 수(서버의 DIGS_PER_DAY 와 같다) — 손님에게 알리는 말에만 쓴다 */
@@ -33,7 +35,7 @@ interface FriendIslandProps {
   code: string;
 }
 
-/** 친구의 섬: 친구의 아바타가 자기 섬에서 춤추고, 아래에 이번 주 기록과 보물 세 자리가 있다 */
+/** 친구의 섬: 친구의 아바타가 자기 섬에서 춤추고, 아래에(PC 화면에서는 오른쪽에) 이번 주 기록과 보물 세 자리가 있다 */
 export default function FriendIsland({ code }: FriendIslandProps) {
   const t = useTranslations("refresh.lucky");
   const [isle, setIsle] = useState<FriendIsle | null>(null);
@@ -57,11 +59,13 @@ export default function FriendIsland({ code }: FriendIslandProps) {
 
   const trouble = status === "gone" ? t("gone") : t("failed");
   return (
-    <>
+    <div className="pc:grid pc:grid-cols-[56%_44%]">
       {isle ? (
         <FriendStage isle={isle} />
       ) : (
-        <div className="flex h-[max(480px,70svh)] items-center justify-center bg-[var(--sky-low)] px-[24px]">
+        <div
+          className={`flex h-[max(480px,70svh)] items-center justify-center bg-[var(--sky-low)] px-[24px] ${STAGE_PC}`}
+        >
           {status === "loading" ? (
             <span
               role="status"
@@ -75,14 +79,14 @@ export default function FriendIsland({ code }: FriendIslandProps) {
           )}
         </div>
       )}
-      <div className="mx-auto flex w-full max-w-[640px] flex-col gap-[32px] px-[16px] pt-[28px] pb-[64px]">
+      <div className="mx-auto flex w-full max-w-[640px] flex-col gap-[32px] px-[16px] pt-[28px] pb-[64px] pc:justify-center pc:px-[28px] pc:pt-[96px] pc:pb-[40px]">
         {isle ? <Treasure code={code} /> : null}
         {isle && isle.records.length > 0 ? <Records records={isle.records} /> : null}
         <Link href={REFRESH_PATH} data-tone="sun" className="play-btn w-full">
           {t("myIsland")}
         </Link>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -124,7 +128,7 @@ function FriendStage({ isle }: { isle: FriendIsle }) {
   }, [isle, locale]);
 
   return (
-    <div className="relative h-[max(330px,78svh)] bg-[var(--sky-low)]">
+    <div className={`relative h-[max(330px,78svh)] bg-[var(--sky-low)] ${STAGE_PC}`}>
       <div className="absolute inset-0">
         <canvas
           ref={canvasRef}
