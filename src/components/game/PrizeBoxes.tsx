@@ -214,7 +214,10 @@ function ClearScene({ titleId, count, onOpen }: ClearSceneProps) {
             </button>
           ))}
         </div>
-        <p aria-hidden="true" className="m-0 flex items-center gap-[6px] text-[14px] font-semibold">
+        <p
+          aria-hidden="true"
+          className="m-0 flex items-center gap-[6px] text-[14px] font-semibold pc:text-[20px]"
+        >
           <svg
             width="20"
             height="20"
