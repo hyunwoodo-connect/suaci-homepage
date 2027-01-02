@@ -48,6 +48,8 @@ export class Stage extends BaseStage {
   isWide = false;
   private isPc = false;
   plan: Plan = arrange(false, false);
+  /** 기본 머리보다 차림이 더 나온 만큼(m): 위로·옆으로 — PC 에서는 그만큼 더 담고, 판을 덮지 않게 더 비켜 앉는다 */
+  private bulk = { above: 0, beside: 0 };
   private readonly sun = new THREE.DirectionalLight("#fff3dc", 1.45);
   private readonly ray = new THREE.Raycaster();
   private readonly inverse = new THREE.Matrix4();
@@ -82,6 +84,7 @@ export class Stage extends BaseStage {
     const isShort = !this.isWide && height < SHORT_BELOW;
     this.isPc = this.isWide && isPcScreen(this.canvas);
     this.plan = arrange(this.isWide, isShort, this.isPc);
+    if (this.isPc) this.plan.seat.x -= this.bulk.beside;
     const { board } = this.plan;
     this.board.position.set(board.x, board.y, board.z);
     this.board.rotation.x = board.tilt;
@@ -89,6 +92,12 @@ export class Stage extends BaseStage {
     this.board.updateMatrixWorld(true);
     this.fit(width, height);
     this.placeCamera();
+  }
+
+  /** 머리에 쓴 것이 기본보다 얼마나 더 나왔는지(m) 알려 준다 */
+  wear(above: number, beside: number) {
+    this.bulk = { above, beside };
+    this.resize();
   }
 
   /** 화면의 자리(px) → 판 위의 자리(칸). 판의 면과 만나지 않으면 null */
@@ -233,9 +242,11 @@ export class Stage extends BaseStage {
       return this.mat.localToWorld(point);
     });
     const { seat } = this.plan;
-    const reach = seat.x - HERO_HALF,
+    const beside = this.isPc ? this.bulk.beside : 0,
+      above = this.isPc ? this.bulk.above : 0;
+    const reach = seat.x - HERO_HALF - beside,
       shoulder = seat.x + HERO_HALF;
-    const top = HERO_TOP - seat.sink;
+    const top = HERO_TOP + above - seat.sink;
     const leftEar = new THREE.Vector3(reach, top, seat.z),
       rightEar = new THREE.Vector3(shoulder, top, seat.z);
     points.push(leftEar, rightEar);

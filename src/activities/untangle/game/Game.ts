@@ -1,4 +1,5 @@
 import type { GameHost } from "@/activities/game";
+import { headBulk } from "@/lib/game-kit/bulk";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { buzz } from "@/lib/game-kit/haptic";
 import { isOnTop } from "@/lib/game-kit/input";
@@ -126,6 +127,8 @@ export class Game {
         isStopped: () => this.loop.isStopped,
       });
       if (!actor) return;
+      const { above } = headBulk(actor);
+      this.stage.wear(above);
       this.hero = new Hero(actor);
       this.stage.scene.add(this.hero.root);
       this.fresh(false);

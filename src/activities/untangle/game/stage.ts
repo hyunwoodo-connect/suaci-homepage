@@ -48,6 +48,8 @@ export class Stage extends BaseStage {
   private distance = 4;
   private pitch = PITCH;
   private headHigh = HEAD.y;
+  /** 큰 모자가 기본 머리보다 더 높은 만큼(m) — PC 에서만 더 담는다 */
+  private above = 0;
   /** 위아래로 옮겨 담는 양(px) */
   private shift = 0;
   /** 흔들림(용수철로 돌아온다)과 다가감 */
@@ -95,8 +97,10 @@ export class Stage extends BaseStage {
     camera.clearViewOffset();
     camera.updateProjectionMatrix();
     this.pitch = this.isLow ? PITCH_LOW : PITCH;
-    this.headHigh = this.isLow ? HEAD_LOW : HEAD.y;
-    const usual = isPcScreen(this.canvas) ? TOP_ROOM_PC : TOP_ROOM,
+    const isPc = isPcScreen(this.canvas),
+      hatTop = isPc ? HEAD.y + this.above : HEAD.y;
+    this.headHigh = this.isLow ? HEAD_LOW : hatTop;
+    const usual = isPc ? TOP_ROOM_PC : TOP_ROOM,
       top = this.isLow ? LOW_ROOM : usual,
       bottom = this.isLow ? LOW_ROOM : BOTTOM_ROOM,
       room = (height - top - bottom) / height;
@@ -117,6 +121,12 @@ export class Stage extends BaseStage {
       middleWanted = (top + (height - bottom)) / 2 / height;
     this.shift = (middleNow - middleWanted) * height;
     this.place();
+  }
+
+  /** 머리에 쓴 것이 기본보다 얼마나 더 높은지(m) 알려 준다 */
+  wear(above: number) {
+    this.above = above;
+    this.resize();
   }
 
   /** 화면을 (x, y) 쪽으로 민다 — 밀렸다가 돌아온다 */

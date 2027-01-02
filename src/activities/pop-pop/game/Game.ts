@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { GameHost } from "@/activities/game";
+import { headBulk } from "@/lib/game-kit/bulk";
 import { fetchCast } from "@/lib/game-kit/fetch";
 import { buzz } from "@/lib/game-kit/haptic";
 import { Loop } from "@/lib/game-kit/loop";
@@ -126,9 +127,12 @@ export class Game {
         isStopped: () => this.loop.isStopped,
       });
       if (!actor) return;
+      const { above, beside } = headBulk(actor);
       const hero = new Hero(actor);
       this.hero = hero;
       this.stage.scene.add(hero.root);
+      this.stage.wear(above, beside);
+      this.room.arrange(this.stage.plan);
       this.restart();
       this.loop.start();
       this.host.onProgress(1);
