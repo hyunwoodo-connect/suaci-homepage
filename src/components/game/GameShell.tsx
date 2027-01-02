@@ -116,7 +116,10 @@ export default function GameShell({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !game) return;
-    if (isLanguageStale()) return window.location.reload();
+    // 한 번 쓴 캔버스는 그래픽이 꺼져 있다(게임이 멈추며 끈다) — 그 위에 다시 띄우면 하얗기만 하니 새로 연다.
+    // 개발 중에 파일을 저장해 틀이 다시 돌 때 생긴다
+    const isSpent = canvas.dataset.spent === "1";
+    if (isLanguageStale() || isSpent) return window.location.reload();
     let running: RunningGame | null = null;
     let cancelled = false;
     // 잠긴 옷을 먼저 알아야 게임 안의 옷장이 맞게 잠긴다(못 받으면 이 기기에 적어 둔 지난 목록으로 간다)
@@ -178,6 +181,7 @@ export default function GameShell({
     return () => {
       cancelled = true;
       gameRef.current = null;
+      if (running) canvas.dataset.spent = "1";
       running?.stop();
     };
   }, [game, eventId, slug, activityId, router, session, settle, clearStanding]);

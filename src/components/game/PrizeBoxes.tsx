@@ -364,7 +364,7 @@ function BoxRow({ total, opened }: BoxRowProps) {
           width={435}
           height={480}
           alt=""
-          className={`game-duo size-[36px] transition-opacity ${i < opened ? "opacity-25" : ""}`}
+          className={`game-duo size-[36px] transition-opacity pc:size-[52px] ${i < opened ? "opacity-25" : ""}`}
         />
       ))}
     </div>
@@ -416,8 +416,8 @@ function EndScene({
     ? "text-[22px] tracking-[-0.03em] pc:text-[30px]"
     : "text-[56px] tracking-[-0.05em]";
   return (
-    <div className="absolute inset-0 flex flex-col overflow-y-auto bg-paper text-ink">
-      <div className="flex h-[50px] shrink-0 items-center px-[4px] pt-[6px]">
+    <div className="absolute inset-0 flex flex-col overflow-y-auto bg-paper text-ink pc:justify-center-safe">
+      <div className="flex h-[50px] shrink-0 items-center px-[4px] pt-[6px] pc:absolute pc:top-0 pc:left-0">
         <button
           type="button"
           aria-label={gameLabel("close")}
@@ -439,7 +439,7 @@ function EndScene({
         </button>
       </div>
       {/* 낮은 화면(눕힌 폰)은 둘로 나눈다 — 기록은 왼쪽, 순위·받은 것·로그인 안내는 오른쪽. 세운 화면에서는 두 묶음이 풀려 한 줄로 쌓인다 */}
-      <div className="flex flex-1 flex-col items-center justify-center gap-[22px] px-[16px] py-[12px] pc:mx-auto pc:w-full pc:max-w-[1080px] pc:flex-row pc:gap-[56px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:gap-[32px] [@media(max-height:480px)]:py-[4px]">
+      <div className="flex flex-1 flex-col items-center justify-center gap-[22px] px-[16px] py-[12px] pc:mx-auto pc:w-full pc:max-w-[1080px] pc:flex-none pc:flex-row pc:gap-[56px] pc:py-[24px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:gap-[32px] [@media(max-height:480px)]:py-[4px]">
         <div className={RESULT_HALF}>
           <h2
             id={titleId}
@@ -463,7 +463,7 @@ function EndScene({
                 {gameLabel("earned", { points: earned })}
               </span>
               {outcome.balance === undefined ? null : (
-                <span className="num text-[14px] text-grey">
+                <span className="num text-[14px] text-grey pc:text-[17px]">
                   {gameLabel("balance", { balance: outcome.balance })}
                 </span>
               )}
@@ -511,7 +511,7 @@ function EndScene({
         </div>
       </div>
       {/* 낮은 화면(눕힌 폰)에서도 다시 하기가 첫 화면에 있게 바닥에 붙인다 — 내용은 그 위에서 스크롤된다 */}
-      <div className="sticky bottom-0 flex shrink-0 flex-col gap-[8px] bg-paper px-[16px] pt-[8px] pb-[28px] pc:mx-auto pc:w-full pc:max-w-[1080px] pc:flex-row pc:items-center pc:gap-[14px] pc:pb-[48px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:pb-[10px]">
+      <div className="sticky bottom-0 flex shrink-0 flex-col gap-[8px] bg-paper px-[16px] pt-[8px] pb-[28px] pc:mx-auto pc:w-full pc:max-w-[1080px] pc:static pc:mt-[32px] pc:flex-row pc:items-center pc:gap-[14px] pc:pb-[24px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:items-center [@media(max-height:480px)]:pb-[10px]">
         <button
           type="button"
           onClick={onAgain}
@@ -541,7 +541,7 @@ function EndScene({
         <button
           type="button"
           onClick={onLeave}
-          className="mx-auto h-[48px] shrink-0 cursor-pointer border-0 bg-transparent px-[16px] text-[15px] text-ink underline underline-offset-[3px]"
+          className="mx-auto h-[48px] shrink-0 cursor-pointer border-0 bg-transparent px-[16px] text-[15px] text-ink underline underline-offset-[3px] pc:text-[18px]"
         >
           {gameLabel("leave")}
         </button>
