@@ -1,76 +1,24 @@
+import { assetKeyOf } from "./asset-keys";
+import type { IsleId } from "./items";
+import { ISLE_IDS, ITEMS } from "./items";
 import type { AvatarLook, BodyId, Locks, LookTab } from "./outfit";
 import { bodyOf, firstHair, settled } from "./outfit";
-import { fitsBody, PARTS } from "./parts";
+import type { PartSlot } from "./parts";
+import { fitsBody, PART_SLOTS } from "./parts";
 
 // 한 벌: 섬 하나에 사는 옷 다섯 칸. 쉬는 방법마다 섬이 하나씩 있고, 한 벌을 다 모으면 그 섬으로 이사한다.
 // 섬의 모습(하늘·땅·소품)은 lib/refresh-world/isles 가 같은 이름으로 가진다. 무엇을 가졌는지는 잠긴 옷 목록(서버)이 정한다
 
-/** 한 벌이 사는 섬의 이름. 모으기 쉬운 것부터 */
-export const ISLE_IDS = [
-  "holiday",
-  "spa",
-  "camp",
-  "candy",
-  "moonlight",
-  "orbit",
-  "cloudtop",
-] as const;
+export type { IsleId } from "./items";
+export { ISLE_IDS } from "./items";
 
-/** 섬 하나 */
-export type IsleId = (typeof ISLE_IDS)[number];
+/** 한 벌을 보여 주는 칸의 차례: 의상과 모자가 먼저, 나머지는 부품 칸의 차례대로 */
+const PIECE_ORDER = [...new Set<PartSlot>(["suit", "hat", ...PART_SLOTS])];
 
-/** 한 벌의 다섯 칸: 칸 이름 → 옷 */
-export const SETS: Readonly<Record<IsleId, Readonly<Partial<Record<LookTab, string>>>>> = {
-  holiday: {
-    suit: "suit_aloha",
-    hat: "sun_hat",
-    face: "sunglass",
-    board: "board",
-    pet: "pet_turtle",
-  },
-  spa: {
-    suit: "suit_robe",
-    hat: "towel_turban",
-    face: "face_pack",
-    waist: "duck_ring",
-    pet: "pet_duck",
-  },
-  camp: {
-    suit: "suit_camper",
-    hat: "beanie",
-    back: "camp_pack",
-    hand: "lantern",
-    pet: "gumiho",
-  },
-  candy: {
-    suit: "suit_scoop",
-    hat: "cupcake_hat",
-    face: "glass_heart",
-    back: "butterfly",
-    pet: "unicorn",
-  },
-  moonlight: {
-    suit: "suit_pajama",
-    hat: "nightcap",
-    hair: "hair_holo",
-    waist: "moon_ring",
-    pet: "star_whale",
-  },
-  orbit: {
-    suit: "suit_astro",
-    hat: "helmet_astro",
-    back: "jetpack",
-    board: "ray_board",
-    pet: "moon_jelly",
-  },
-  cloudtop: {
-    suit: "suit_cloud",
-    hat: "winged_crown",
-    back: "angel_wings",
-    waist: "cloud_ring",
-    pet: "pet_sheep",
-  },
-};
+/** 한 벌의 다섯 칸: 칸 이름 → 옷. 아이템 표의 isle 에서 뽑는다 */
+export const SETS = Object.fromEntries(ISLE_IDS.map((isle) => [isle, setOf(isle)])) as Readonly<
+  Record<IsleId, Readonly<Partial<Record<LookTab, string>>>>
+>;
 
 /** 섬의 옷들을 [칸, 옷] 으로. body 를 주면 그 몸이 입을 수 있는 것만(그 몸의 한 벌) */
 export function piecesOf(isle: IsleId, body?: BodyId): [LookTab, string][] {
@@ -149,7 +97,17 @@ export function isleOf(item: string): IsleId | null {
 
 /** 한 벌의 옷 가운데 뼈에 끼우는 부품의 에셋 키 */
 export function setModelKeys(isle: IsleId): string[] {
-  return piecesOf(isle)
-    .map(([, item]) => item)
-    .filter((item) => Object.hasOwn(PARTS, item));
+  return piecesOf(isle).map(([, item]) => assetKeyOf(item, "model"));
+}
+
+/* ─── 내부 ─────────────────────────── */
+
+// 그 섬에 드는 아이템을 칸마다
+function setOf(isle: IsleId): Partial<Record<PartSlot, string>> {
+  const pieces = PIECE_ORDER.flatMap((slot) =>
+    Object.entries(ITEMS)
+      .filter(([, item]) => "isle" in item && item.isle === isle && item.kind === slot)
+      .map(([id]) => [slot, id]),
+  );
+  return Object.fromEntries(pieces);
 }

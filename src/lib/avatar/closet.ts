@@ -11,10 +11,10 @@ import {
   TAB_ICONS,
   UNDO_ICON,
 } from "./closet-icons";
+import { assetKeyOf, dollKey } from "./asset-keys";
 import type { ClosetLabels } from "./closet-labels";
 import type { AvatarLook, BodyId, Locks, LookTab } from "./outfit";
-import { bodyOf, isPartTab, isPrint, LOOK_TABS, optionsFor, printKey } from "./outfit";
-import { thumbKey } from "./parts";
+import { bodyOf, isPartTab, isPrint, LOOK_TABS, optionsFor } from "./outfit";
 import type { Rarity } from "./rarity";
 import { RARITY_BACKDROP, rarityOf, rarityRank } from "./rarity";
 import type { IsleId } from "./sets";
@@ -437,7 +437,8 @@ export class Closet {
 
   // 몸 바꾸기 단추에는 바뀔 몸의 얼굴이 보인다. 그 몸에 새 옷이 있으면 점이 붙는다
   private drawBody(look: Readonly<AvatarLook>) {
-    const doll = look.body === "b" ? "thumb_doll_a" : "thumb_doll_b",
+    const next = look.body === "b" ? "a" : "b",
+      doll = dollKey(next),
       url = this.urlOf(doll),
       hasNews = this.state.hasNewsOnOther;
     const { body, newClothes } = this.labels,
@@ -675,7 +676,7 @@ export class Closet {
   // 칸의 그림: 소품은 옷장 칸 그림, 무늬는 무늬 그림, 색은 그 색, 기본 윗옷은 원래 스웨터의 분홍·라임
   private paint(b: HTMLButtonElement, tab: LookTab, value: string) {
     if (isPartTab(tab)) {
-      const thumb = value ? thumbKey(value) : null,
+      const thumb = value ? assetKeyOf(value, "picture") : null,
         url = thumb ? this.urlOf(thumb) : null;
       if (url) b.style.backgroundImage = `url("${url}")`;
       else if (value) b.textContent = this.optionLabel(tab, value);
@@ -683,7 +684,7 @@ export class Closet {
       return;
     }
     if (isPrint(value)) {
-      const key = printKey(value),
+      const key = assetKeyOf(value, "picture"),
         url = this.urlOf(key);
       if (url) b.style.backgroundImage = `url("${url}")`;
       return;

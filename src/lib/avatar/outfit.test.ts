@@ -1,30 +1,22 @@
 import { describe, expect, it } from "vitest";
 
+import { ITEMS } from "./items";
 import { DEFAULT_LOOK, LOOK_TABS, lookAssetKeys, optionsFor, randomLook, readLook } from "./outfit";
 import { BODIES, PARTS } from "./parts";
 
+const idsOf = (kind: string) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind);
+
 describe("optionsFor", () => {
   it("소품 탭 → '없음'과 그 칸의 부품만, 머리는 맨머리가 없다", () => {
-    expect(optionsFor("hand")).toEqual(["", "bouquet", "bag", "lantern"]);
-    expect(optionsFor("hair")).toEqual([
-      "hair_bob",
-      "scarf",
-      "hair_buns",
-      "hair_twin",
-      "hair_holo",
-      "hair_crop",
-      "hair_perm",
-      "hair_wolf",
-      "hair_lime",
-      "hair_flame",
-      "hair_pony",
-    ]);
+    expect(optionsFor("hand")).toEqual(["", ...idsOf("hand")]);
+    expect(optionsFor("hair")).toEqual(idsOf("hair"));
   });
 
   it("몸을 주면 → 그 몸의 머리와 허리 장식만, 나머지 탭은 두 몸이 같다", () => {
     const [a, b] = BODIES.map((body) => optionsFor("hair", body));
-    expect(a).toEqual(["hair_bob", "scarf", "hair_buns", "hair_twin", "hair_holo", "hair_pony"]);
-    expect(b).toEqual(["hair_crop", "hair_perm", "hair_wolf", "hair_lime", "hair_flame"]);
+    expect([a.includes("hair_bob"), a.includes("hair_crop")]).toEqual([true, false]);
+    expect([b.includes("hair_bob"), b.includes("hair_crop")]).toEqual([false, true]);
+    expect([...a, ...b].sort()).toEqual(idsOf("hair").sort());
     const [skirted, plain] = BODIES.map((body) => optionsFor("waist", body).includes("tutu"));
     expect([skirted, plain]).toEqual([true, false]);
     const shared = LOOK_TABS.filter((tab) => tab !== "hair" && tab !== "waist");

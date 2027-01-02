@@ -9,6 +9,7 @@ import PlayIcon from "@/components/refresh/PlayIcon";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { useCloseOnBack } from "@/hooks/useCloseOnBack";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { dollKey } from "@/lib/avatar/asset-keys";
 import { avatarAssetUrl, loadAvatarManifest } from "@/lib/avatar/bundle";
 import type { BodyId, Locks } from "@/lib/avatar/outfit";
 import type { OpenRoom } from "@/lib/avatar/room";
@@ -67,10 +68,11 @@ export default function AvatarStage({ gameNames = {}, corner }: AvatarStageProps
     Promise.all([manifestJob, roomJob, worldJob, refreshJob])
       .then(([manifest, room, world]) => {
         if (cancelled) return;
-        setPictures({
-          a: avatarAssetUrl(manifest, "thumb_doll_a"),
-          b: avatarAssetUrl(manifest, "thumb_doll_b"),
-        });
+        const keyA = dollKey("a"),
+          keyB = dollKey("b"),
+          a = avatarAssetUrl(manifest, keyA),
+          b = avatarAssetUrl(manifest, keyB);
+        setPictures({ a, b });
         const locks = () => namedLocks(currentLocks(), namesRef.current);
         const options = { locale, locks, set: world.myIsland };
         roomRef.current = room.openAvatarRoom(canvas, manifest, options, {

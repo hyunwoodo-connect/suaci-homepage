@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { assetKeyOf } from "@/lib/avatar/asset-keys";
 import { avatarAssetUrl, loadAvatarManifest } from "@/lib/avatar/bundle";
-import { printKey } from "@/lib/avatar/outfit";
-import { thumbKey } from "@/lib/avatar/parts";
 import type { BoxPrize } from "@/types";
 
 /**
@@ -21,13 +20,8 @@ export function usePrizePicture(prize: BoxPrize): string | null {
     loadAvatarManifest()
       .then((manifest) => {
         if (cancelled) return;
-        // 옷장 칸 그림이 없으면(무늬) 무늬 그림으로
-        const thumb = thumbKey(item);
-        let url = avatarAssetUrl(manifest, thumb);
-        if (url === null) {
-          const print = printKey(item);
-          url = avatarAssetUrl(manifest, print);
-        }
+        const key = assetKeyOf(item, "picture"),
+          url = avatarAssetUrl(manifest, key);
         setPicture({ item, url });
       })
       .catch(() => {});

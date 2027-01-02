@@ -25,11 +25,6 @@ describe("sets", () => {
     }
   });
 
-  it("옷 하나는 한 섬에만 든다", () => {
-    const items = ISLE_IDS.flatMap((isle) => piecesOf(isle)).map(([, item]) => item);
-    expect(new Set(items).size).toBe(items.length);
-  });
-
   it("다음 섬 → 가장 많이 모은 것, 다 모은 섬은 뺀다", () => {
     const locks = lockAll();
     expect(nextIsle(locks, "a")).toBe("holiday");

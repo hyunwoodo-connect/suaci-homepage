@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { dollKey } from "@/lib/avatar/asset-keys";
 import { avatarAssetUrl, loadAvatarManifest } from "@/lib/avatar/bundle";
 import { PARTS } from "@/lib/avatar/parts";
 
@@ -22,7 +23,8 @@ export default function BodyMark({ item, className = "" }: BodyMarkProps) {
     loadAvatarManifest()
       .then((manifest) => {
         if (cancelled) return;
-        const url = avatarAssetUrl(manifest, `thumb_doll_${body}`);
+        const doll = dollKey(body),
+          url = avatarAssetUrl(manifest, doll);
         setPictures({ [body]: url });
       })
       .catch(() => {});

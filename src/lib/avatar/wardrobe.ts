@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { AvatarLook, BodyId, Locks, LookTab } from "./outfit";
+import { assetKeyOf } from "./asset-keys";
 import { Aura } from "./aura";
 import {
   bodyOf,
@@ -10,7 +11,6 @@ import {
   isShimmer,
   lookAssetKeys,
   ownClothes,
-  printKey,
   randomLook,
   settled,
   skinKey,
@@ -343,7 +343,7 @@ export class Wardrobe {
     if (!loader) return;
     let job = this.prints.get(name);
     if (!job) {
-      const key = printKey(name);
+      const key = assetKeyOf(name, "picture");
       job = loader.fetch(key).then((asset) => {
         if (asset.kind !== "texture") throw new Error(`${key} 는 그림이 아니다`);
         const t = asset.texture;

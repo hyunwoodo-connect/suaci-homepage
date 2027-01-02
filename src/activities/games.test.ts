@@ -3,7 +3,9 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { listGames } from "./games";
+import { ITEMS } from "@/lib/avatar/items";
+
+import { getGame, listGames } from "./games";
 import { getActivity } from "./index";
 
 describe("games", () => {
@@ -30,5 +32,12 @@ describe("games", () => {
         .map((address) => `${id}: ${address}`),
     );
     expect(missing).toEqual([]);
+  });
+
+  it("아이템이 나오는 게임으로 적은 것 → 정말 있는 게임의 id 다", () => {
+    const unknown = Object.entries(ITEMS)
+      .filter(([, { game }]) => game !== undefined && !getGame(game))
+      .map(([id, { game }]) => `${id}: ${game}`);
+    expect(unknown).toEqual([]);
   });
 });

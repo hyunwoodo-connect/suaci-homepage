@@ -91,37 +91,14 @@ function check(id) {
   if (!read("src/lib/api/events.test.ts").includes(`"${id}"`))
     must.push("events.test.ts 목록에 없다");
 
-  for (const line of prints(id)) must.push(line);
+  if (isNew(id) && !read("src/lib/avatar/items.ts").includes(`game: "${id}"`))
+    must.push(`이 게임에서만 나오는 옷 무늬를 더하지 않았다(items.ts 에 game: "${id}")`);
   return { must, look };
 }
 
-// 이 게임을 만들며 더한 무늬가 이름·등급까지 갖췄나. 어느 무늬가 이 게임 것인지는 코드에 없어(서버의 상자 기록) 무늬 모두를 본다
-function prints(id) {
-  const table =
-    /export const PRINTS = \[([\s\S]*?)\]/.exec(read("src/lib/avatar/outfit.ts"))?.[1] ?? "";
-  const names = [...table.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
-  const labels = read("src/lib/avatar/closet-labels.ts"),
-    rarity = read("src/lib/avatar/rarity.ts");
-  const wrong = [];
-  // 처음부터 있던 무늬 여섯은 등급이 없다(기본)
-  for (const name of names.slice(6)) {
-    const count = labels.match(new RegExp(`^\\s*${name}:`, "gm"))?.length ?? 0;
-    if (count < 3) wrong.push(`옷 무늬 ${name}: 세 언어 이름이 모자라다(${count}/3)`);
-    if (!has(rarity, name)) wrong.push(`옷 무늬 ${name}: rarity.ts 에 등급이 없다`);
-  }
-  const isNew = !git([
-    "ls-tree",
-    "-r",
-    "--name-only",
-    "origin/main",
-    `src/activities/${id}/index.ts`,
-  ]);
-  if (isNew) {
-    const before = git(["show", "origin/main:src/lib/avatar/outfit.ts"]);
-    if (!names.some((name) => !before.includes(`"${name}"`)))
-      wrong.push("이 게임에서만 나오는 옷 무늬를 더하지 않았다(outfit.ts 의 PRINTS)");
-  }
-  return wrong;
+// origin/main 에 아직 없는 게임인가. 무늬의 이름과 등급은 아이템 표의 타입이 막으므로 새 게임에 제 무늬가 있는지만 본다
+function isNew(id) {
+  return !git(["ls-tree", "-r", "--name-only", "origin/main", `src/activities/${id}/index.ts`]);
 }
 
 function git(args) {

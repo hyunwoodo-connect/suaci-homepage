@@ -2,8 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { PRINTS, printKey } from "@/lib/avatar/outfit";
-import { AVATAR_BODY, AVATAR_BODY_B, AVATAR_COMPANION, PARTS, thumbKey } from "@/lib/avatar/parts";
+import { assetKeyOf, dollKey } from "@/lib/avatar/asset-keys";
+import { ITEMS } from "@/lib/avatar/items";
+import { AVATAR_BODY, AVATAR_BODY_B, AVATAR_COMPANION, BODIES, PARTS } from "@/lib/avatar/parts";
 
 import { MAPS } from "../game/maps";
 import { CATALOG, RETIRED } from "../tools/catalog.mjs";
@@ -81,6 +82,16 @@ describe("코드가 쓰는 에셋 키", () => {
   });
 });
 
+describe("아이템 표", () => {
+  it("아이템의 종류 → 에셋의 분류와 같다(부품의 모델은 avatar/<칸>, 무늬는 avatar/prints)", () => {
+    for (const [id, { kind }] of Object.entries(ITEMS)) {
+      const isPrint = kind === "print",
+        key = assetKeyOf(id, isPrint ? "picture" : "model");
+      expect(assets[key]?.category, id).toBe(isPrint ? "avatar/prints" : `avatar/${kind}`);
+    }
+  });
+});
+
 /* ─── 내부 ─────────────────────────── */
 
 // 설정 표·지도(모든 지도의 자리표·브랜드 오브젝트)·코드의 호출(fit·inst·crit 등에 글자 그대로 넘긴 키)에서 모은다
@@ -90,11 +101,9 @@ function referencedKeys(): Set<string> {
     AVATAR_BODY,
     AVATAR_BODY_B,
     AVATAR_COMPANION,
-    "thumb_doll_a",
-    "thumb_doll_b",
-    ...Object.keys(PARTS),
-    ...Object.keys(PARTS).map(thumbKey),
-    ...PRINTS.map(printKey),
+    ...BODIES.map(dollKey),
+    ...Object.keys(PARTS).map((id) => assetKeyOf(id, "model")),
+    ...Object.keys(ITEMS).map((id) => assetKeyOf(id, "picture")),
     ...Object.keys(CREATURES),
     ...Object.keys(SCULPTURES),
     ...Object.keys(TREE_CROWN_BASE),

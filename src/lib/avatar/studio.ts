@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { assetKeyOf } from "./asset-keys";
 import { Closet } from "./closet";
 import type { ClosetLabels } from "./closet-labels";
 import type { Locks, LookTab } from "./outfit";
@@ -100,7 +101,10 @@ export class Studio {
       this.wardrobe.clearHistory();
       this.wardrobe.markSeen();
       // 고르는 순간 바로 입게 옷장의 부품·무늬를 미리 받아 둔다
-      for (const key of Object.keys(PARTS)) this.host.need(key);
+      for (const id of Object.keys(PARTS)) {
+        const key = assetKeyOf(id, "model");
+        this.host.need(key);
+      }
       this.wardrobe.prefetchPrints(PRINTS);
     } else {
       this.host.camera.clearViewOffset();

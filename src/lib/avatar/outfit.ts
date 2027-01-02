@@ -1,3 +1,5 @@
+import { assetKeyOf } from "./asset-keys";
+import { ISLE_IDS, ITEMS } from "./items";
 import type { BodyId, PartSlot } from "./parts";
 import { AVATAR_BODY_B, BODIES, fitsBody, PART_SLOTS, PARTS } from "./parts";
 import { rarityRank } from "./rarity";
@@ -8,42 +10,8 @@ import { rarityRank } from "./rarity";
 
 export type { BodyId } from "./parts";
 
-/** 옷 무늬(512px 그림, 에셋 키는 print_<이름>) */
-export const PRINTS = [
-  "daisy",
-  "ditsy",
-  "stripe",
-  "patch",
-  "rose",
-  "gingham",
-  // 게임마다 하나씩 — 그 게임의 랜덤박스에서 나온다(무엇이 잠겼는지는 서버의 잠긴 옷 목록이 정한다)
-  "calendar",
-  "moon",
-  "ice_cream",
-  "lime_slice",
-  "sticky",
-  "coin",
-  "paper_ball",
-  "bubble",
-  "chat",
-  "recycle",
-  "campfire",
-  "paper_plane",
-  "yarn",
-  "window",
-  "melody",
-  "metro",
-  "hoops",
-  "plush",
-  "jump_rope",
-  "nordic",
-  "snack",
-  "golf",
-  "shell",
-  // 전설·에픽 옷감 — 빛이 흐른다(outfit-shader 의 uTopFx·uBotFx)
-  "aurora",
-  "galaxy",
-] as const;
+/** 옷 무늬(512px 그림) — 아이템 표에서 뽑는다 */
+export const PRINTS: readonly string[] = Object.keys(ITEMS).filter((id) => isPrint(id));
 
 /** 처음 입는 흰 윗옷. 흰색은 이것 하나다(다른 윗옷은 무늬) */
 const PLAIN_TOP = "#ffffff";
@@ -59,17 +27,6 @@ export const LOOK_TABS = ["top", "bot", "shoe", ...PART_SLOTS] as const;
 
 /** 옷장 탭 하나 */
 export type LookTab = (typeof LOOK_TABS)[number];
-
-/** 이사할 수 있는 섬(sets.ts 의 섬 이름과 같다). 빈 값은 처음 섬 */
-const ISLES: readonly string[] = [
-  "holiday",
-  "spa",
-  "camp",
-  "candy",
-  "moonlight",
-  "orbit",
-  "cloudtop",
-];
 
 /** 몸마다의 처음 머리 */
 const FIRST_HAIR: Readonly<Record<BodyId, string>> = { a: "hair_bob", b: "hair_crop" };
@@ -101,11 +58,6 @@ const OWN_TABS = ["hair", "bot", "waist"] as const;
 
 /** 한 몸이 마지막에 입었던 제 것 */
 export type OwnClothes = Pick<AvatarLook, (typeof OWN_TABS)[number]>;
-
-/** 무늬 이름 → 에셋 키 */
-export function printKey(name: string): string {
-  return `print_${name}`;
-}
 
 /** 그 차림의 몸(아직 안 골랐으면 a) */
 export function bodyOf(look: Readonly<AvatarLook>): BodyId {
@@ -186,15 +138,13 @@ export function randomLook(rand: () => number, locks: Locks, body: BodyId): Avat
 /** 키컬러를 바꾸기 전(2026-12-30 전)에 저장된 라임 값 — 지금 라임으로 읽는다 */
 const OLD_LIME: Readonly<Record<string, string>> = { "#a9ff39": "#caf15e", "#d2f074": "#caf15e" };
 
-/** 몸을 감싸 내려오는 망토 — 허리의 고리가 뚫고 나온다 */
-const CAPE = "moon_cape";
-
 /** 같이 걸칠 수 없는 것을 벗긴 차림: 의상과 그 밑의 옷, 망토와 허리 고리 가운데 방금 고른 쪽(picked)을 남긴다 */
 export function settled(look: Readonly<AvatarLook>, picked: LookTab): AvatarLook {
   // 윗옷·아래옷·신발을 고르면 그 옷이 보이게 의상을 벗는다. 의상을 입는 동안 그 셋은 지워지지 않고 쉰다
   const isUnder = picked === "top" || picked === "bot" || picked === "shoe",
     out = isUnder ? { ...look, suit: "" } : { ...look };
-  if (out.back !== CAPE || out.waist === "") return out;
+  const isCaped = ITEMS[out.back]?.trait === "cape";
+  if (!isCaped || out.waist === "") return out;
   return picked === "waist" ? { ...out, back: "" } : { ...out, waist: "" };
 }
 
@@ -210,7 +160,7 @@ export function readLook(raw: unknown): AvatarLook {
       v = typeof saved === "string" ? (OLD_LIME[saved] ?? saved) : saved;
     if (typeof v === "string" && optionsFor(tab, body).includes(v)) look[tab] = v;
   }
-  if (typeof rec.isle === "string" && ISLES.includes(rec.isle)) look.isle = rec.isle;
+  look.isle = ISLE_IDS.find((id) => id === rec.isle) ?? "";
   look.body = picked ?? "";
   return settled(look, "back");
 }
@@ -219,23 +169,19 @@ export function readLook(raw: unknown): AvatarLook {
 export function lookAssetKeys(look: Readonly<AvatarLook>): string[] {
   const worn = PART_SLOTS.filter((slot) => slot !== "suit").map((slot) => look[slot]),
     skin = skinKey(look),
-    keys = [skin, ...worn].filter((k) => k !== "");
-  for (const v of [look.top, look.bot]) {
-    if (!isPrint(v)) continue;
-    const key = printKey(v);
-    keys.push(key);
-  }
-  return keys;
+    models = [skin, ...worn].filter((id) => id !== "").map((id) => assetKeyOf(id, "model")),
+    prints = [look.top, look.bot].filter(isPrint).map((id) => assetKeyOf(id, "picture"));
+  return [...models, ...prints];
 }
 
 /** 무늬 이름인가 */
 export function isPrint(v: string): boolean {
-  return (PRINTS as readonly string[]).includes(v);
+  return ITEMS[v]?.kind === "print";
 }
 
 /** 빛이 흐르는 옷감인가 */
 export function isShimmer(v: string): boolean {
-  return v === "aurora" || v === "galaxy";
+  return ITEMS[v]?.trait === "shimmer";
 }
 
 /* ─── 내부 ─────────────────────────── */

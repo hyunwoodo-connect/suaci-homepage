@@ -1,6 +1,9 @@
+import type { PartItem } from "./items";
+import { ITEMS } from "./items";
+
 // 아바타 꾸미기 부품. 몸은 그대로 두고 뼈에 부품을 끼운다. 칸(slot)마다 하나씩, 같은 칸에 새로 끼우면 바뀐다.
-// 부품을 늘리려면 avatar/<칸> 분류로 에셋을 빌드하고(옷장 칸 그림은 avatar/thumbs 의 thumb_<이름>) PARTS 에 한 줄만 더하면 된다.
-// 숫자는 머리·손 크기에 대한 비율이고, 모두 눈으로 맞춘 값이다(폰 크기 화면에서 다시 본 값)
+// 부품은 아이템 표(items.ts)에 적는다.
+// 맞춤 숫자는 머리·손 크기에 대한 비율이고, 모두 눈으로 맞춘 값이다(폰 크기 화면에서 다시 본 값)
 
 /** 뼈대가 있는 몸 에셋 */
 export const AVATAR_BODY = "SUACI_AV";
@@ -62,66 +65,10 @@ export type PartFit = { body?: BodyId } & (
   | { slot: "pet"; size: number; turn?: number }
 );
 
-/** 끼울 수 있는 부품(키 = 에셋 키) */
-export const PARTS: Readonly<Record<string, PartFit>> = {
-  hair_bob: { slot: "hair", body: "a", w: 1.16, top: 0.04 },
-  scarf: { slot: "hair", body: "a", w: 1.19, top: 0.56, f: -0.06 },
-  glass_heart: { slot: "face", w: 0.9, y: -0.2, f: 0.1 },
-  sunglass: { slot: "face", w: 0.84, y: -0.2, f: 0.13 },
-  earring: { slot: "ear", h: 0.46, y: -0.14 },
-  bouquet: { slot: "hand", bone: "RightHand", size: 0.27 },
-  bag: { slot: "hand", bone: "LeftHand", size: 0.27, hang: true },
-  board: { slot: "board", len: 0.82 },
-  hair_buns: { slot: "hair", body: "a", w: 1.4, top: 0.2 },
-  hair_twin: { slot: "hair", body: "a", w: 1.85, top: 0.24 },
-  hair_holo: { slot: "hair", body: "a", w: 1.3, top: 0.05 },
-  nose_glasses: { slot: "face", w: 0.84, y: -0.36, f: 0.18 },
-  bunny_mask: { slot: "face", w: 1, y: 0.12, f: 0.24 },
-  ribbon: { slot: "hat", w: 0.78, sink: 0.26 },
-  crown: { slot: "hat", w: 0.6, sink: 0.06 },
-  winged_crown: { slot: "hat", w: 1.25, sink: 0.08 },
-  butterfly: { slot: "back", w: 0.95, y: 0.52 },
-  angel_wings: { slot: "back", w: 1.25, y: 0.53, isTwoFaced: true },
-  ray_board: { slot: "board", len: 0.9 },
-  unicorn: { slot: "pet", size: 0.34 },
-  moon_jelly: { slot: "pet", size: 0.32 },
-  star_whale: { slot: "pet", size: 0.42 },
-  gumiho: { slot: "pet", size: 0.38 },
-  baby_dragon: { slot: "pet", size: 0.4 },
-  hair_crop: { slot: "hair", body: "b", w: 1.18, top: 0.25 },
-  hair_perm: { slot: "hair", body: "b", w: 1.26, top: 0.17, f: -0.09 },
-  hair_wolf: { slot: "hair", body: "b", w: 1.22, top: 0.2 },
-  hair_lime: { slot: "hair", body: "b", w: 1.2, top: 0.55 },
-  hair_flame: { slot: "hair", body: "b", w: 1.2, top: 0.54 },
-  hair_pony: { slot: "hair", body: "a", w: 1.24, top: 0.42, f: -0.42 },
-  // ---- 전신 의상(섬마다 하나) ----
-  suit_aloha: { slot: "suit" },
-  suit_robe: { slot: "suit" },
-  suit_camper: { slot: "suit" },
-  suit_scoop: { slot: "suit" },
-  suit_pajama: { slot: "suit" },
-  suit_astro: { slot: "suit" },
-  suit_cloud: { slot: "suit" },
-  // ---- 섬의 한 벌(sets.ts) ----
-  towel_turban: { slot: "hat", w: 1.14, sink: 0.42 },
-  beanie: { slot: "hat", w: 1.12, sink: 0.42 },
-  helmet_astro: { slot: "hat", w: 1.6, sink: 1.46, isClosed: true },
-  face_pack: { slot: "face", w: 0.74, y: -0.27, f: 0.1 },
-  camp_pack: { slot: "back", w: 0.34, y: 0.48, turn: 180 },
-  jetpack: { slot: "back", w: 0.34, y: 0.5, turn: 180 },
-  lantern: { slot: "hand", bone: "RightHand", size: 0.27, hang: true },
-  pet_duck: { slot: "pet", size: 0.34 },
-  nightcap: { slot: "hat", w: 1.2, sink: 0.42 },
-  sun_hat: { slot: "hat", w: 1.75, sink: 0.4 },
-  cupcake_hat: { slot: "hat", w: 1.05, sink: 0.24 },
-  moon_cape: { slot: "back", w: 0.78, y: 0.36, thin: 0.4 },
-  moon_ring: { slot: "waist", w: 0.6, y: -0.05 },
-  tutu: { slot: "waist", body: "a", w: 0.74, y: 0 },
-  duck_ring: { slot: "waist", w: 0.6, y: -0.03, turn: 90 },
-  cloud_ring: { slot: "waist", w: 0.62, y: -0.05 },
-  pet_turtle: { slot: "pet", size: 0.42, turn: 45 },
-  pet_sheep: { slot: "pet", size: 0.34, turn: 90 },
-};
+/** 끼울 수 있는 부품(키 = 아이템 id) — 아이템 표에서 뽑는다 */
+export const PARTS: Readonly<Record<string, PartFit>> = Object.fromEntries(
+  Object.entries(ITEMS).flatMap(([id, item]) => (item.kind === "print" ? [] : [[id, fitOf(item)]])),
+);
 
 /** 그 몸이 입을 수 있는 것인가(무늬·색·빈 값은 두 몸의 것이다) */
 export function fitsBody(item: string, body: BodyId): boolean {
@@ -149,17 +96,21 @@ export function isSuit(key: string): boolean {
   return PARTS[key]?.slot === "suit";
 }
 
-/** 무지갯빛이 흐르는 부품인가(진주빛 바탕이라 그대로 두면 하얗게 날아간다) */
+/** 무지갯빛이 흐르는 부품인가 */
 export function isPearl(key: string): boolean {
-  return key === "angel_wings";
+  return ITEMS[key]?.trait === "pearl";
 }
 
-/** 스스로 밝은 부품인가(구름 — 그늘에서 잿빛으로 가라앉지 않게) */
+/** 스스로 밝은 부품인가 */
 export function isGlowing(key: string): boolean {
-  return key === "cloud_ring";
+  return ITEMS[key]?.trait === "glow";
 }
 
-/** 옷장 칸에 보이는 부품 그림의 에셋 키 */
-export function thumbKey(part: string): string {
-  return `thumb_${part}`;
+/* ─── 내부 ─────────────────────────── */
+
+// 표의 한 줄에서 끼우는 데 드는 것만(의상은 맞출 숫자가 없다)
+function fitOf(item: PartItem): PartFit {
+  const owner = item.body ? { body: item.body } : {},
+    fit = item.kind === "suit" ? {} : item.fit;
+  return { slot: item.kind, ...owner, ...fit } as PartFit;
 }

@@ -63,17 +63,15 @@
 
 ## 공용 파일 — 메인이 채운다
 
-| 파일                                             | 무엇                                                        |
-| ------------------------------------------------ | ----------------------------------------------------------- |
-| `src/activities/games.ts`                        | `pnpm new:game` 이 넣는다                                   |
-| `src/lib/game-titles.ts`                         | 영어·일본어 이름                                            |
-| `src/lib/api/mock/events.ts`                     | 로컬 목록의 기록 한 줄(한국어 이름·한 줄 설명·순서·안내 글) |
-| `src/lib/api/events.test.ts`                     | 목록의 차례와 개수                                          |
-| `src/lib/avatar/outfit.ts` `PRINTS`              | 이 게임에서만 나오는 옷 무늬                                |
-| `src/lib/avatar/closet-labels.ts`                | 무늬 이름 세 언어                                           |
-| `src/lib/avatar/rarity.ts`                       | `rare`                                                      |
-| `src/activities/teum/assets/consistency.test.ts` | 쓰기 시작한 무늬를 "아직 열지 않은 옷"에서 뺀다             |
-| `docs/project-context.md`                        | 게임 목록 줄                                                |
+| 파일                                             | 무엇                                                                                        |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `src/activities/games.ts`                        | `pnpm new:game` 이 넣는다                                                                   |
+| `src/lib/game-titles.ts`                         | 영어·일본어 이름                                                                            |
+| `src/lib/api/mock/events.ts`                     | 로컬 목록의 기록 한 줄(한국어 이름·한 줄 설명·순서·안내 글)                                 |
+| `src/lib/api/events.test.ts`                     | 목록의 차례와 개수                                                                          |
+| `src/lib/avatar/items.ts`                        | 이 게임에서만 나오는 옷 무늬 한 줄: `kind: "print"`·등급 `rare`·이름 세 언어·`game: "<id>"` |
+| `src/activities/teum/assets/consistency.test.ts` | 쓰기 시작한 무늬를 "아직 열지 않은 옷"에서 뺀다                                             |
+| `docs/project-context.md`                        | 게임 목록 줄                                                                                |
 
 ## 옷 무늬
 
