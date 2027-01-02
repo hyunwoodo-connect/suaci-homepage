@@ -1,4 +1,4 @@
-// 게임을 실제 손길로 놀며 사진을 찍는다(폰 크기, 처음 온 손님). 디렉터와 제작자가 같이 쓴다.
+// 게임을 실제 손길로 놀며 사진을 찍는다(처음 온 손님). 크기가 PC(1024×600 이상)면 손가락 대신 마우스로 논다. 디렉터와 제작자가 같이 쓴다.
 // 사용: node play.mjs <id> --out <폴더> [--steps <손.mjs>] [--size 390x844] [--body a|b] [--look '{"hat":"sun_hat"}'] [--lang en-US] [--reduce] [--gray]
 //
 // 손.mjs 는 놀 차례를 적는다. 없으면 첫 10초만 찍는다:
@@ -9,13 +9,12 @@
 //     await zoom("손", 195, 430, 160);         // 그 자리 둘레 160px 를 3배로
 //     await during("돌리기", () => circle(195, 600, 70, { turns: 3, ms: 2400 }), 10, 120); // 손을 움직이는 동안 찍기
 //   };
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import { createRequire } from "node:module";
-import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+
+import { deviceFor, isPcSize, launch, makeSheet } from "./shared.mjs";
 
 const { values: opts, positionals } = parseArgs({
   allowPositionals: true,
@@ -37,16 +36,6 @@ if (!id || !opts.out) {
   process.exit(2);
 }
 
-// 레포의 의존성에 넣지 않는다 — 이 도구만 쓰고, 크롬은 기계에 깔린 것을 쓴다
-const TOOLS = path.join(os.homedir(), ".cache/suaci-new-games");
-let chromium;
-try {
-  ({ chromium } = createRequire(path.join(TOOLS, "index.js"))("playwright-core"));
-} catch {
-  console.error(`playwright-core 가 없다. 한 번만: npm i --prefix ${TOOLS} playwright-core`);
-  process.exit(2);
-}
-
 const [width, height] = opts.size.split("x").map(Number);
 // 지난번 사진이 섞이면 묶음이 거짓말을 한다
 if (fs.existsSync(opts.out) && fs.readdirSync(opts.out).length > 0) {
@@ -54,16 +43,11 @@ if (fs.existsSync(opts.out) && fs.readdirSync(opts.out).length > 0) {
   process.exit(2);
 }
 fs.mkdirSync(opts.out, { recursive: true });
-const browser = await chromium.launch({
-  channel: "chrome",
-  headless: true,
-  args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"],
-});
+const browser = await launch(opts.base);
 const context = await browser.newContext({
-  viewport: { width, height },
+  ...deviceFor(width, height),
+  // 확대 사진(zoom)이 또렷하게
   deviceScaleFactor: 3,
-  hasTouch: true,
-  isMobile: true,
   locale: opts.lang,
   reducedMotion: opts.reduce ? "reduce" : "no-preference",
 });
@@ -105,9 +89,20 @@ const hands = {
   page,
   wait,
   /** 누른 채로 두거나(down) 옮기거나(move) 뗀다(up) — 아래 손짓으로 안 되는 것에 */
-  down: (x, y) => send("touchStart", [[x, y]]),
-  move: (x, y) => send("touchMove", [[x, y]]),
-  up: () => send("touchEnd", []),
+  ...(isPcSize(width, height)
+    ? {
+        down: async (x, y) => {
+          await page.mouse.move(x, y);
+          await page.mouse.down();
+        },
+        move: (x, y) => page.mouse.move(x, y),
+        up: () => page.mouse.up(),
+      }
+    : {
+        down: (x, y) => send("touchStart", [[x, y]]),
+        move: (x, y) => send("touchMove", [[x, y]]),
+        up: () => send("touchEnd", []),
+      }),
   tap: async (x, y) => hands.hold(x, y, 40),
   hold: async (x, y, ms) => {
     await hands.down(x, y);
@@ -173,7 +168,7 @@ try {
   await hands.shot("intro");
   if (opts.gray)
     await touch.send("Emulation.setEmulatedVisionDeficiency", { type: "achromatopsia" });
-  await start.tap();
+  await start.click();
   await wait(300);
   await page.evaluate(() => (window.__gaps.length = 0));
   if (opts.steps) {
@@ -193,7 +188,8 @@ try {
 const bests = await page.evaluate(() => localStorage.getItem("suaci.plays")).catch(() => null);
 const gaps = (await page.evaluate(() => window.__gaps).catch(() => [])).sort((a, b) => a - b);
 await browser.close();
-const sheet = makeSheet();
+const isPc = isPcSize(width, height),
+  sheet = isPc ? makeSheet(opts.out, 4, 480) : makeSheet(opts.out);
 const report = {
   id,
   size: opts.size,
@@ -210,23 +206,4 @@ process.exit(failed ? 1 : 0);
 
 function round(value) {
   return value === undefined ? null : Math.round(value * 10) / 10;
-}
-
-// 찍은 차례대로 한 장에 묶는다(확대 사진은 빼고). 한 장씩 여는 것보다 흐름이 잘 보인다
-function makeSheet() {
-  const shots = fs.readdirSync(opts.out).filter((name) => /^\d{3}-(?!zoom-).*\.png$/.test(name));
-  const list = path.join(opts.out, "sheet.txt"),
-    file = path.join(opts.out, "sheet.png");
-  const lines = shots
-    .sort()
-    .slice(0, 40)
-    .map((name) => `file '${name}'\nduration 1`);
-  fs.writeFileSync(list, lines.join("\n"));
-  const rows = Math.ceil(lines.length / 8);
-  const made = spawnSync("ffmpeg", [
-    ...["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list],
-    ...["-vf", `fps=1,scale=240:-1,tile=8x${rows}:padding=4`, "-frames:v", "1", file],
-  ]);
-  fs.rmSync(list);
-  return made.status === 0 ? file : null;
 }

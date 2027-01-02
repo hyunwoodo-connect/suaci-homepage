@@ -8,9 +8,9 @@ const PASS = 7.5;
 const FLOOR = 7;
 /** rubric.md 의 표와 같아야 한다. 합은 10 */
 const WEIGHTS = {
-  first10: 1.5,
+  first10: 1.25,
   input: 1.25,
-  juice: 1.25,
+  juice: 1,
   body: 1.25,
   fair: 1,
   arc: 1,
@@ -18,6 +18,7 @@ const WEIGHTS = {
   ending: 0.75,
   touch: 0.5,
   solid: 0.5,
+  screens: 0.5,
 };
 
 const files = process.argv.slice(2);
